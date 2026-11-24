@@ -1,13 +1,27 @@
 {
+  "enabledPlugins": {
+    "hallmark@hallmark": true,
+    "dart-flutter@dart-flutter": true,
+    "firebase@firebase": true
+  },
   "extraKnownMarketplaces": {
     "hallmark": {
       "source": {
         "source": "github",
         "repo": "nutlope/hallmark"
       }
+    },
+    "dart-flutter": {
+      "source": {
+        "source": "github",
+        "repo": "flutter/agent-plugins"
+      }
+    },
+    "firebase": {
+      "source": {
+        "source": "github",
+        "repo": "firebase/agent-skills"
+      }
     }
-  },
-  "enabledPlugins": {
-    "hallmark@hallmark": true
   }
 }
