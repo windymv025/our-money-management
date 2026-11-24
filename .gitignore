@@ -1,6 +1,6 @@
 # Miscellaneous
 *.class
-*.lock
+# pubspec.lock / package-lock.json được commit để build ổn định
 *.log
 *.pyc
 *.swp
@@ -23,7 +23,6 @@
 /dev/integration_tests/**/xcuserdata
 /dev/integration_tests/**/Pods
 /packages/flutter/coverage/
-version
 analysis_benchmark.json
 
 # packages file containing multi-root paths
@@ -113,6 +112,28 @@ coverage/
 
 # Symbols
 app.*.symbols
+
+# Firebase
+.firebase/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+functions/node_modules/
+functions/lib/
+.runtimeconfig.json
+
+# Cloudflare
+.wrangler/
+.dev.vars
+
+# Secrets & local settings
+.env
+.env.*
+!.env.example
+*.keystore
+service-account*.json
+.claude/settings.local.json
 
 # Exceptions to above rules.
 !**/ios/**/default.mode1v3
