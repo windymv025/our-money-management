@@ -594,7 +594,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | Mã | Yêu cầu | Hạn |
 | --- | --- | --- |
 | CR-1 | Màn hình đồng ý xử lý dữ liệu khi đăng ký, nêu rõ dữ liệu nhạy cảm và mục đích; rút lại được (rút lại được xử lý như yêu cầu xoá tài khoản, FR-31); lưu bằng chứng đồng ý (ai, lúc nào, phiên bản điều khoản). | P1 |
-| CR-2 | Chính sách bảo mật công khai trên website (FR-48; cũng bắt buộc với Google Play, App Store, AdMob). Màn hình đồng ý và chính sách có bản tiếng Việt và tiếng Anh; khi hai bản khác nhau, bản tiếng Việt có giá trị. `[ASSUMPTION]` | P2 |
+| CR-2 | Chính sách bảo mật công khai trên website (FR-48; cũng bắt buộc với Google Play, App Store, AdMob). Màn hình đồng ý và chính sách có bản tiếng Việt và tiếng Anh; khi hai bản khác nhau, bản tiếng Việt có giá trị. `[ASSUMPTION]` | Bản tối thiểu tiếng Việt: P1, trước lần đầu lên Google Play. Bản đầy đủ song ngữ trên website: P2 |
 | CR-3 | Xuất và xoá toàn bộ dữ liệu của Người dùng hoặc cả Hộ (FR-31). | P1 |
 | CR-4 | Quảng cáo không cá nhân hoá; không chia sẻ dữ liệu chi tiêu cho mạng quảng cáo (FR-35). | P3 |
 | CR-5 | Nhật ký thao tác quản trị (thao tác của Chủ sản phẩm và đội vận hành trên dữ liệu người dùng) `[ASSUMPTION: phạm vi]`; quy trình xử lý và thông báo khi lộ lọt dữ liệu. | P2 |
@@ -623,8 +623,8 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2 (FR-21); app iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-8, FR-11 (lưu mã tiền tệ, chỉ VND), FR-12…FR-17, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-23…FR-25, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`; CR-1, CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]`
-- **Điều kiện đưa lên Google Play:** xoá tài khoản trong app và qua link web (FR-31, CR-10) phải chạy được trước lần phát hành đầu tiên qua Google Play, kể cả kênh thử nghiệm cho gia đình. Google Play cũng đòi link chính sách bảo mật ngay từ lúc đó, nên nếu P1 phát hành qua Google Play thì một trang chính sách bảo mật tối thiểu (CR-2) phải có sớm hơn P2. `[ASSUMPTION: P1 phát hành cho gia đình qua kênh thử nghiệm của Google Play]`
+- **Tính năng:** FR-1…FR-8, FR-11 (lưu mã tiền tệ, chỉ VND), FR-12…FR-17, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-23…FR-25, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]`
+- **Điều kiện đưa lên Google Play:** xoá tài khoản trong app và qua link web (FR-31, CR-10) phải chạy được trước lần phát hành đầu tiên qua Google Play, kể cả kênh thử nghiệm. P1 phát hành cho gia đình qua kênh thử nghiệm của Google Play (quyết định của chủ sản phẩm), và Google Play đòi link chính sách bảo mật ngay từ lúc đó, nên trang chính sách bảo mật tối thiểu (CR-2) phải có từ P1.
 - **Cổng sang P2:** SM-1 đạt.
 
 ### 9.2 P2 — Beta công khai
@@ -752,7 +752,6 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 **Dữ liệu người dùng**
 - FR-30 — Nhập lại cùng file không tạo trùng.
 - FR-31 — Thời hạn xoá (Q7); Giao dịch của người đã xoá tài khoản đổi tên Người tạo thành "Thành viên cũ"; Chủ hộ xoá tài khoản không bị chặn, quyền Chủ hộ tự chuyển cho Người ghi vào Hộ sớm nhất nếu không chọn; rút lại đồng ý xử lý như xoá tài khoản.
-- §9.1 — P1 phát hành cho gia đình qua kênh thử nghiệm của Google Play, nên cần xoá tài khoản (CR-10) và trang chính sách bảo mật tối thiểu ngay từ P1.
 - FR-49 — Khôi phục từ file xuất là tính năng mới, P2; luôn vào Hộ mới; không khôi phục Thành viên.
 - §4.10 — Luồng làm quen (FR-32) là tính năng mới, P2.
 - §4.15 — Website công khai (FR-48) thành yêu cầu.
