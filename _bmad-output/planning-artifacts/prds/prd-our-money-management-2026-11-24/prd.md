@@ -14,16 +14,22 @@ PRD này dành cho chủ sản phẩm (anh Vương) và các bước tiếp theo
 
 Cách đọc:
 - Thuật ngữ ở §3 được dùng đúng nguyên văn trong toàn bộ tài liệu.
-- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-49. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47, FR-48, FR-49 được thêm sau nên nằm trong nhóm tính năng liên quan (§4.2, §4.15, §4.9), không theo thứ tự số.
-- FR không ghi giai đoạn thuộc P1. FR ghi `— P2` hoặc `— P3` ra mắt ở giai đoạn đó. Ý nào trong một FR chỉ áp dụng từ giai đoạn sau thì được ghi tại chỗ, ví dụ "(áp dụng từ P3)". Danh sách đầy đủ theo giai đoạn ở §9.
-- Chỗ suy ra mà chưa được xác nhận gắn `[ASSUMPTION]` và được liệt kê lại ở §13. Chỗ chủ sản phẩm cố ý đổi so với tài liệu kỹ thuật được ghi tại chỗ (ví dụ FR-11, §4.13).
-- Đầu vào: tài liệu kỹ thuật tổng quan (24/11/2026), bản trích xuất [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md), nghiên cứu thị trường [research-landscape.md](research-landscape.md).
+- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-57. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
+- FR không ghi giai đoạn thuộc P1. FR ghi `— P2` hoặc `— P3` ra mắt ở giai đoạn đó. Nhãn giai đoạn ở tiêu đề mục §4.x (ví dụ "§4.10 … — P2") áp cho mọi FR trong mục. Ý nào trong một FR chỉ áp dụng từ giai đoạn sau thì được ghi tại chỗ, ví dụ "(áp dụng từ P3)". Nhãn `— Miễn phí` (FR-11, FR-26) là nhãn giá — có ở mọi Gói — không phải nhãn giai đoạn. Danh sách đầy đủ theo giai đoạn ở §9.
+- Chỗ suy ra mà chưa được xác nhận gắn `[ASSUMPTION]` và được liệt kê lại ở §13. Chỗ chủ sản phẩm cố ý đổi so với tài liệu kỹ thuật được ghi tại chỗ (ví dụ FR-11, FR-13, §4.13).
+- Đầu vào: tài liệu kỹ thuật tổng quan (24/11/2026), bản trích xuất [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md), nghiên cứu thị trường [research-landscape.md](research-landscape.md), so sánh tính năng với Money Manager [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md) (25/11/2026).
+- **Quy tắc Money Manager** (quyết định của chủ sản phẩm, 25/11/2026): với tính năng OurMoney có chung với Money Manager, khi logic của OurMoney khác hành vi của Money Manager thì theo Money Manager. Thứ tự ưu tiên:
+  1. Điều PRD đã ghi rõ thắng, kể cả các chỗ ghi "khác Money Manager có chủ đích" và danh sách "Không chép" ở [addendum.md](addendum.md) §11.
+  2. Với chi tiết PRD chưa viết của một tính năng chung, theo Money Manager bản Android 4.13.3 (bản đã dùng để đối chiếu, [addendum.md](addendum.md) §11).
+  3. Quy tắc này không quyết thay cho phần riêng của OurMoney mà Money Manager không có (Hộ, Vai trò, Quỹ riêng, Gói, Trợ lý AI); khi có nghi ngờ thì hỏi chủ sản phẩm.
+
+  Chỗ áp quy tắc này được ghi "(theo Money Manager)". "MM" trong thẻ `[ASSUMPTION: kiểm tra trên máy đang dùng MM]` là viết tắt của Money Manager.
 
 ## 1. Tầm nhìn
 
 OurMoney là **một cuốn sổ chi tiêu chung cho cả hộ gia đình**. Vợ chồng — và sau này là con — cùng ghi vào một sổ, thấy cùng một con số trên mọi thiết bị trong vài giây, kể cả khi vừa ghi lúc mất mạng. Mỗi người có vai trò rõ ràng: người quản lý, người ghi, người chỉ xem.
 
-Gia đình Việt hiện tiêu tiền qua nhiều ngân hàng, MoMo, ZaloPay và tiền mặt, nhưng mỗi người ghi trên một app riêng, trên máy riêng. Khoản chi chung phải ghi hai lần, chuyển khoản giữa các ví bị đếm trùng, cuối tháng không ai chắc con số nào đúng. OurMoney giải quyết đúng điểm đó: một sổ duy nhất, chuyển khoản nội bộ là một bản ghi, đối chiếu thoải mái trên màn hình máy tính.
+Gia đình Việt hiện tiêu tiền qua nhiều ngân hàng, MoMo, ZaloPay và tiền mặt, nhưng mỗi người ghi trên một app riêng, trên máy riêng. Khoản chi chung phải ghi hai lần, chuyển khoản giữa các ví bị đếm trùng, cuối tháng không ai chắc con số nào đúng. OurMoney giải quyết đúng điểm đó: một sổ duy nhất, chuyển khoản nội bộ là một bản ghi, quỹ chung của nhà (như quỹ nhóm MoMo) cũng là một tài khoản trong sổ, đối chiếu thoải mái trên màn hình máy tính.
 
 Ghi chép phải nhẹ như nhắn tin. Ngoài form nhập nhanh, OurMoney có **Trợ lý AI**: người dùng nhắn "vừa ăn sáng hết 20k" hoặc chụp hoá đơn, Trợ lý AI hiểu và đề xuất Giao dịch đã điền sẵn Danh mục, người dùng chỉ cần xác nhận.
 
@@ -34,9 +40,10 @@ Sản phẩm bắt đầu từ nhu cầu của chính gia đình tác giả (b�
 Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 2 và 15) là tiêu chí khi phải cắt phạm vi hoặc chọn giữa hai cách làm:
 
 1. **Ra mắt nhanh để thử thị trường.** Khi phải chọn, ưu tiên đưa một giai đoạn ra sớm hơn là làm đủ tính năng. Tính năng không cần cho cổng của giai đoạn (§9) thì lùi sang giai đoạn sau.
+   - **Ngoại lệ có chủ đích ở P1** (quyết định của chủ sản phẩm, 25/11/2026): P1 phát hành cho gia đình **một lần, khi đủ phạm vi**, gồm mọi tính năng ngang bằng Money Manager (§9.1), không chia nhiều bản. Lý do: ngang bằng Money Manager là điều kiện của SM-1. Chủ sản phẩm chấp nhận P1 ra chậm hơn nguyên tắc này đòi hỏi (rủi ro ở §11).
 2. **Chi phí vận hành gần như bằng 0** ở giai đoạn đầu (NFR-4). Tính năng làm chi phí tăng theo số người dùng phải có nguồn bù (Gói trả phí hoặc quảng cáo).
 3. **Không bao giờ đánh mất khả năng đổi backend** (NFR-7), kể cả để ra mắt nhanh hơn.
-4. **Đồng bộ là giá trị cốt lõi và luôn miễn phí.** Money Manager thu phí đồng bộ mà vẫn bị chê. Ở OurMoney, sổ chung đồng bộ tức thì giữa các Thành viên có ở mọi Gói. Gói chỉ giới hạn số người, số Quỹ chung, dung lượng ảnh, Lượt AI và quảng cáo (§5), không bao giờ giới hạn đồng bộ.
+4. **Đồng bộ là giá trị cốt lõi và luôn miễn phí.** Money Manager thu phí đồng bộ mà vẫn bị chê. Ở OurMoney, sổ chung đồng bộ tức thì giữa các Thành viên có ở mọi Gói. Gói chỉ giới hạn số người, số Quỹ chung, dung lượng ảnh, Lượt AI, quảng cáo và Báo cáo nâng cao (FR-27, §5); không bao giờ giới hạn đồng bộ hay tính năng ghi chép cơ bản.
 5. **Đơn giản.** Ghi chép nhẹ như nhắn tin; tính năng làm luồng ghi dài hơn phải chứng minh được giá trị. Người dùng không phải tự lo sao lưu (NFR-9, FR-49).
 
 ## 2. Người dùng mục tiêu
@@ -73,23 +80,23 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
   - **Ngoại lệ:** file xuất có Danh mục không khớp Danh mục mặc định → app đề xuất tạo Danh mục mới hoặc gộp vào Danh mục có sẵn trước khi ghi.
 
 - **UJ-2. Lan ghi tiền đi chợ dưới hầm siêu thị không có sóng.**
-  - **Bối cảnh:** Lan vừa thanh toán bằng MoMo, đang xuống hầm lấy xe, mất mạng.
+  - **Bối cảnh:** Lan vừa thanh toán bằng quỹ nhóm MoMo của cả nhà (trong sổ là Quỹ chung "Quỹ chi tiêu nhà"), đang xuống hầm lấy xe, mất mạng.
   - **Điểm vào:** mở OurMoney đã ghim trên màn hình chính iPhone (bản web), nhập PIN.
-  - **Diễn biến:** chạm Mẫu giao dịch "Đi chợ" (đã điền sẵn Danh mục, Tài khoản tiền MoMo, Quỹ "Chi tiêu nhà") → gõ `350+42` trong ô số tiền, ô tự cộng → lưu.
+  - **Diễn biến:** chạm Mẫu giao dịch "Đi chợ" (đã điền sẵn Danh mục và Tài khoản tiền "Quỹ chi tiêu nhà") → gõ `350000+42000` trong ô số tiền (phím `000` giúp gõ nhanh; ô hiểu theo đồng), ô tự cộng và hiện 392.000 ₫ → lưu.
   - **Cao trào:** Giao dịch hiện ngay trong sổ với dấu "chờ đồng bộ"; khi Lan lên khỏi hầm, dấu biến mất và Minh nhận được Giao dịch trên máy mình.
-  - **Kết thúc:** Số dư MoMo và Quỹ "Chi tiêu nhà" cập nhật trên mọi thiết bị.
+  - **Kết thúc:** Số dư "Quỹ chi tiêu nhà" cập nhật trên mọi thiết bị.
   - **Ngoại lệ:** Minh và Lan cùng sửa Giao dịch này lúc cả hai mất mạng → khi đồng bộ, bản sửa muộn hơn được giữ theo quy tắc của FR-15, Lịch sử sửa hiện cả hai phiên bản để Lan kiểm tra.
 
 - **UJ-3. Minh đối chiếu cuối kỳ trên laptop.**
   - **Bối cảnh:** ngày 4, trước khi sang Kỳ mới; Minh mở sao kê Techcombank trên một tab, OurMoney bản web trên tab khác.
-  - **Diễn biến:** lọc Giao dịch theo Tài khoản tiền Techcombank trong Kỳ → so từng dòng với sao kê → phát hiện thiếu khoản chuyển 2 triệu sang MoMo → ghi một Chuyển khoản nội bộ Techcombank → MoMo → xem báo cáo theo Danh mục và theo Quỹ (từ P2: so Ngân sách với thực chi, FR-26).
-  - **Cao trào:** Số dư Techcombank và MoMo trong app khớp với ngân hàng và ví; tổng chi không bị đếm trùng khoản chuyển.
+  - **Diễn biến:** lọc Giao dịch theo Tài khoản tiền Techcombank trong Kỳ → so từng dòng với sao kê → phát hiện thiếu khoản chuyển 2 triệu sang MoMo → ghi một Chuyển khoản nội bộ từ Techcombank sang MoMo kèm phí 3.300đ (FR-14) → mở thẻ tín dụng, so số phải trả với sao kê thẻ (gồm phần tháng này của khoản Trả góp tủ lạnh, đã trả 3/6) rồi bấm Trả từ Techcombank (FR-9, FR-53) → nạp 5 triệu từ Techcombank vào "Quỹ chi tiêu nhà" cho Kỳ mới (FR-13) → xem báo cáo theo Danh mục và theo Quỹ, thấy khoản chuyển đóng bảo hiểm tháng này được tính là Chi (FR-50), so Ngân sách với thực chi (FR-26).
+  - **Cao trào:** Số dư Techcombank, MoMo và dư nợ thẻ trong app khớp với ngân hàng, ví và sao kê thẻ; tổng chi không bị đếm trùng khoản chuyển.
   - **Kết thúc:** Minh xuất CSV lưu trữ; Kỳ mới tự bắt đầu từ ngày 5.
 
 - **UJ-4. Bin vào xem sổ miễn phí, bà ngoại cần ghi thì nhà mua Premium.** *(Diễn ra từ P3, khi giới hạn Gói được bật.)*
   - **Bối cảnh:** Hộ dùng Gói Miễn phí; Minh (Chủ hộ) và Lan (Người ghi) đã dùng hết 2 chỗ Thành viên được ghi. Minh muốn Bin xem chi tiêu để học quản lý tiền. Vài tháng sau, bà ngoại sang ở cùng và hay đi chợ giúp.
   - **Diễn biến:**
-    - *Bin:* Minh mời Bin với Vai trò Người xem, đánh dấu Bin là Thành viên trẻ em và xác nhận đồng ý với tư cách cha mẹ (FR-47) → Bin vào ngay, không cần trả tiền (chỗ Người xem duy nhất của Gói Miễn phí) → Bin thấy sổ chung nhưng không thấy chi tiết Quỹ riêng của bố mẹ, không có nút ghi và không thấy quảng cáo.
+    - *Bin:* Minh mời Bin với Vai trò Người xem, đánh dấu Bin là Thành viên trẻ em và xác nhận đồng ý với tư cách cha mẹ (FR-47) → Bin vào ngay, không cần trả tiền (chỗ Người xem duy nhất của Gói Miễn phí) → Bin thấy sổ chung nhưng không thấy Quỹ riêng của bố mẹ (chỉ thấy các khoản chuyển vào, ra mang nhãn "Quỹ riêng"), không có nút ghi và không thấy quảng cáo.
     - *Bà ngoại:* Khi Minh mời bà ngoại, app báo Hộ đã đủ 3 Thành viên của Gói Miễn phí (2 Thành viên được ghi + 1 Người xem) và giới thiệu Gói trả phí (Premium: bỏ quảng cáo, không giới hạn Thành viên và Vai trò, không giới hạn Quỹ chung, 50 Lượt AI/ngày) → Minh mua Premium gói năm qua Google Play, áp cho Hộ "Nhà Minh" → mời bà ngoại với Vai trò Người ghi.
   - **Cao trào:** quảng cáo biến mất trên máy Minh và cả máy Lan; bà ngoại vào Hộ và ghi được khoản đi chợ đầu tiên.
   - **Kết thúc:** Gói đang áp, người mua (Minh) và ngày hết hạn hiển thị trong phần cài đặt Hộ, ai trong nhà cũng thấy.
@@ -102,7 +109,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 
 - **UJ-6. Lan ghi bằng một câu nhắn và một tấm ảnh.** *(Diễn ra từ P3, sau UJ-4: Hộ đã có Premium.)*
   - **Bối cảnh:** sáng thứ Hai, Lan vừa mua bánh mì trước cổng công ty, tay còn cầm cốc cà phê, không muốn mở form.
-  - **Diễn biến:** mở app → chạm Trợ lý AI → gõ "vừa mua đồ ăn sáng hết 20k" → Trợ lý AI trả về Giao dịch đề xuất: Chi 20.000đ, Danh mục "Ăn uống › Ăn sáng", Tài khoản tiền "Tiền mặt", Quỹ "Chi tiêu nhà", hôm nay 7:40 → Lan chạm Xác nhận. Tối đó đi siêu thị về, Lan chụp hoá đơn dài 12 món → Trợ lý AI đề xuất một Giao dịch 1.284.000đ tách thành 3 Dòng tách (Thực phẩm, Đồ gia dụng, Đồ dùng cho Bin) → Lan đổi Tài khoản tiền sang MoMo rồi xác nhận.
+  - **Diễn biến:** mở app → chạm Trợ lý AI → gõ "vừa mua đồ ăn sáng hết 20k" → Trợ lý AI trả về Giao dịch đề xuất: Chi 20.000đ, Danh mục "Ăn uống › Ăn sáng", Tài khoản tiền "Tiền mặt", hôm nay 7:40 → Lan chạm Xác nhận. Tối đó đi siêu thị về, Lan chụp hoá đơn dài 12 món → Trợ lý AI đề xuất một Giao dịch 1.284.000đ tách thành 3 Dòng tách (Thực phẩm, Đồ gia dụng, Đồ dùng cho Bin) → Lan đổi Tài khoản tiền sang MoMo rồi xác nhận.
   - **Cao trào:** hai Giao dịch nằm trong sổ, ảnh hoá đơn đính kèm sẵn; Minh thấy ngay trên máy mình.
   - **Kết thúc:** dòng nhỏ dưới ô nhắn báo "Hộ còn 47/50 lượt hôm nay".
   - **Ngoại lệ:** hết lượt trong ngày → Trợ lý AI báo hết lượt, mở sẵn form ghi tay, và giới thiệu Gói cao hơn. Mất mạng → Trợ lý AI báo cần mạng và mở form ghi tay.
@@ -113,7 +120,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Hộ** — một sổ chung khép kín. Mọi dữ liệu tài chính thuộc về đúng một Hộ. Một Hộ có 1 Chủ hộ và tại mỗi thời điểm ở một Gói: Gói Miễn phí, hoặc Gói trả phí do một Thành viên áp cho Hộ.
 - **Thành viên** — Người dùng thuộc một Hộ, mang đúng một Vai trò trong Hộ đó.
 - **Vai trò** — quyền của Thành viên trong Hộ, một trong ba:
-  - **Chủ hộ** (owner) — toàn quyền: quản lý Tài khoản tiền, Quỹ chung, Danh mục, Thành viên; mua Gói trả phí.
+  - **Chủ hộ** (owner) — toàn quyền: quản lý Tài khoản tiền (kể cả Quỹ chung), Danh mục, Thành viên; mua Gói trả phí.
   - **Người ghi** (editor) — đọc và ghi Giao dịch, tạo Quỹ riêng của mình, mua Gói trả phí; không quản lý Tài khoản tiền, Quỹ chung, Danh mục hay Thành viên.
   - **Người xem** (viewer) — chỉ đọc.
 - **Người ghi tạm khoá** — Người ghi vẫn giữ Vai trò Người ghi nhưng tạm chỉ được đọc, vì Hộ đã về Gói Miễn phí và có nhiều Người ghi hơn giới hạn (FR-34). Không chiếm chỗ Người xem. Có lại quyền ghi khi Hộ có Gói trả phí trở lại hoặc khi Chủ hộ chọn người đó giữ quyền ghi.
@@ -121,24 +128,30 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Thành viên trẻ em** — Thành viên được Chủ hộ đánh dấu là dưới 16 tuổi (FR-47). `[ASSUMPTION: ngưỡng tuổi — Q12]`
 - **Người tạo** — Thành viên đã tạo một Giao dịch (Chủ hộ hoặc Người ghi). Khác với Vai trò Người ghi.
 - **Lời mời** — link hoặc mã để một người tham gia Hộ với Vai trò định sẵn; có hạn dùng.
-- **Tài khoản tiền** — nơi tiền thật nằm: tiền mặt, tài khoản ngân hàng, ví điện tử, thẻ tín dụng, khoản vay, khoản tiết kiệm, khoản cho mượn/đi mượn. Có số dư ban đầu. *Khác với tài khoản đăng nhập của Người dùng.*
-- **Số dư** — số dư ban đầu cộng mọi Giao dịch liên quan; luôn được tính, không nhập tay.
-- **Quỹ** — nhãn phân bổ tiền theo mục đích, độc lập với Tài khoản tiền (ví dụ "Chi tiêu nhà", "Du lịch"). Có hai loại:
-  - **Quỹ chung** — của cả Hộ; Chủ hộ quản lý.
-  - **Quỹ riêng** — của một Thành viên (chủ Quỹ). Thành viên khác, kể cả Chủ hộ, chỉ thấy là "Quỹ riêng", không có tên (FR-13).
-  `[ASSUMPTION: Quỹ là phân bổ ảo, không gắn với Tài khoản tiền]`
+- **Tài khoản tiền** — nơi tiền nằm: tiền mặt, tài khoản ngân hàng, thẻ ghi nợ, ví điện tử, Quỹ, thẻ tín dụng, thấu chi, khoản vay, khoản tiết kiệm, khoản đầu tư, bảo hiểm, bất động sản, khoản cho mượn/đi mượn (FR-7, FR-9, FR-10, FR-13). Có tiền tệ, số dư ban đầu, thuộc một nhóm, và có thể được loại khỏi tổng (FR-7). *Khác với tài khoản đăng nhập của Người dùng.*
+- **Số dư** — số dư ban đầu cộng mọi Giao dịch liên quan, theo tiền tệ của Tài khoản tiền đó; luôn được tính, không nhập tay.
+- **Tính vào tổng** — tuỳ chọn của một Tài khoản tiền: tắt thì Số dư của nó không cộng vào tổng tài sản, tổng nợ, tài sản ròng (FR-7).
+- **Tài khoản tiền thanh toán** — Tài khoản tiền dùng để trả một thẻ tín dụng (FR-9).
+- **Chu kỳ sao kê** — khoảng giữa hai ngày chốt sao kê của một thẻ tín dụng (FR-9). Khác với Kỳ của Hộ.
+- **Quỹ** — Tài khoản tiền loại Quỹ: tiền để dành cho một mục đích, như quỹ nhóm MoMo (ví dụ "Quỹ chi tiêu nhà", "Quỹ du lịch"). Nạp, chi, rút và Số dư của Quỹ tính như mọi Tài khoản tiền (FR-7, FR-13). Giao dịch không có trường Quỹ: Quỹ của một Giao dịch chính là Tài khoản tiền của nó. Có hai loại (FR-13):
+  - **Quỹ chung** — mọi Thành viên thấy; Chủ hộ quản lý.
+  - **Quỹ riêng** — của một Thành viên (chủ Quỹ). Chỉ chủ Quỹ thấy tên, Số dư và Thu/Chi ghi trong Quỹ. Thành viên khác, kể cả Chủ hộ, chỉ thấy các Chuyển khoản nội bộ vào hoặc ra khỏi Quỹ, mang nhãn "Quỹ riêng" không tên.
 - **Danh mục** — phân loại Thu hoặc Chi, có thể có danh mục con.
 - **Giao dịch** — một bản ghi tiền vào/ra, gồm ba loại:
-  - **Thu**, **Chi** — gắn một Tài khoản tiền, một Danh mục, tuỳ chọn một Quỹ.
-  - **Chuyển khoản nội bộ** — một bản ghi duy nhất từ Tài khoản tiền này sang Tài khoản tiền khác trong cùng Hộ; không tính là Thu hay Chi.
+  - **Thu**, **Chi** — gắn một Tài khoản tiền (có thể là một Quỹ) và một Danh mục. Số tiền có thể âm để ghi hoàn tiền (FR-14).
+  - **Chuyển khoản nội bộ** — một bản ghi duy nhất từ Tài khoản tiền này sang Tài khoản tiền khác trong cùng Hộ, có thể kèm phí; không có Danh mục. Nạp vào, rút ra khỏi Quỹ đều là Chuyển khoản nội bộ. Khi hai Tài khoản tiền khác tiền tệ, Chuyển khoản lưu số tiền nguồn, tỷ giá và số tiền đích (FR-11). Không tính là Thu hay Chi, **trừ một ngoại lệ**: chuyển vào Tài khoản tiền đã bật Chuyển khoản tính như Chi được tính là Chi trong báo cáo (FR-50).
+- **Chuyển khoản tính như Chi** — tuỳ chọn của Tài khoản tiền loại tiết kiệm, bảo hiểm, đầu tư, khoản vay: Chuyển khoản nội bộ vào nó được tính là Chi (FR-50).
 - **Giao dịch điều chỉnh** — Giao dịch hệ thống tạo khi Chủ hộ nhập số dư thực tế của một Tài khoản tiền (FR-8).
-- **Dòng tách** — một phần của Giao dịch đã tách, có Danh mục/Quỹ riêng; tổng các Dòng tách bằng số tiền Giao dịch.
-- **Giao dịch định kỳ** — quy tắc lặp sinh ra Giao dịch theo ngày/tuần/tháng/năm.
+- **Dòng tách** — một phần của Giao dịch Thu hoặc Chi đã tách, mỗi dòng có Danh mục của nó; tổng các Dòng tách bằng số tiền Giao dịch.
+- **Giao dịch định kỳ** — quy tắc lặp sinh ra Giao dịch theo mỗi N ngày/tuần/tháng/năm (FR-17).
+- **Trả góp** — một khoản Chi trên thẻ tín dụng được ghi đủ số tiền vào ngày mua và trả dần trong n tháng; app chỉ theo dõi đã trả x/n và số còn lại (FR-53).
 - **Mẫu giao dịch** — Giao dịch điền sẵn để ghi nhanh.
+- **Ghi chú theo ngày** — ghi chú gắn với một ngày trong sổ, không phải Giao dịch, không có số tiền (FR-55). Khác với ô ghi chú của một Giao dịch.
 - **Tag** — nhãn tự do gắn vào Giao dịch để tìm và lọc (FR-14, FR-25).
-- **Kỳ** — khoảng thời gian báo cáo của Hộ, bắt đầu từ ngày do Hộ chọn (mặc định ngày 1).
+- **Kỳ** — khoảng thời gian báo cáo của Hộ, bắt đầu từ ngày do Hộ chọn (mặc định ngày 1). Tuần trong báo cáo bắt đầu từ ngày đầu tuần do Hộ chọn (FR-23).
+- **Chuyển số dư sang Kỳ sau (Carry-over)** — cài đặt của Hộ: số Còn lại cuối Kỳ hiện thành dòng đầu Kỳ kế tiếp trên các cách xem sổ (FR-54). Miễn phí, P1.
 - **Ngân sách** — hạn mức chi theo Danh mục trong một Kỳ (FR-26).
-- **Ngân sách nâng cao** — phần mở rộng của Ngân sách (FR-27): chuyển phần dư hoặc phần vượt sang Kỳ sau, Ngân sách theo Quỹ, so sánh Ngân sách qua nhiều Kỳ. `[ASSUMPTION: nội dung — Q4]`
+- **Ngân sách nâng cao** — phần mở rộng của Ngân sách (FR-27): **Chuyển Ngân sách dư/vượt** sang Kỳ sau (khác Carry-over ở FR-54), Ngân sách theo Quỹ (theo Tài khoản tiền loại Quỹ), so sánh Ngân sách qua nhiều Kỳ. `[ASSUMPTION: nội dung — Q4]`
 - **Lịch sử sửa** — các phiên bản trước của một Giao dịch, kèm ai sửa, khi nào.
 - **Gói** — mức dịch vụ đang áp cho một Hộ: **Miễn phí**, **Premium** hoặc **AI Ultra Plus**. AI Ultra Plus gồm mọi quyền lợi của Premium. `[ASSUMPTION]`
 - **Gói trả phí** — Premium hoặc AI Ultra Plus. Một Thành viên mua Gói trả phí (**người mua Gói**) và áp cho một Hộ mình chọn; mọi Thành viên của Hộ đó dùng chung quyền lợi. Gói đi theo người mua (FR-33, FR-34).
@@ -149,6 +162,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Giao dịch đề xuất** — Giao dịch do Trợ lý AI điền sẵn, **chưa nằm trong sổ** cho đến khi một Thành viên xác nhận.
 - **Lượt AI** — một tin nhắn hoặc một ảnh Người dùng gửi cho Trợ lý AI; cái gì tính và không tính ở FR-40. Hạn mức Lượt AI tính theo Hộ, theo ngày.
 - **Tiền chính của Hộ** — đơn vị tiền tệ dùng để quy đổi báo cáo; mặc định VND.
+- **Tiền tệ phụ** — ngoại tệ Hộ dùng bên cạnh Tiền chính, có tỷ giá quy đổi về Tiền chính (FR-11). Mỗi tiền tệ có số chữ số thập phân của nó (VND: không có).
 - **Ngôn ngữ giao diện** — ngôn ngữ app hiển thị cho một Người dùng (tiếng Việt hoặc tiếng Anh). Thuộc về Người dùng, không thuộc về Hộ.
 
 ## 4. Tính năng
@@ -172,7 +186,7 @@ Người dùng có thể bật khoá app bằng PIN hoặc vân tay/Face ID, và
 **Mô tả:** Mọi dữ liệu thuộc về một Hộ. Chủ hộ mời người khác qua Lời mời và gán Vai trò. Từ P3, Gói Miễn phí cho **tối đa 3 Thành viên: 2 Thành viên được ghi (Chủ hộ + 1 Người ghi) và 1 Người xem**; không có Thành viên thứ 4. Gói trả phí bỏ giới hạn số Thành viên và Vai trò. Realizes UJ-1, UJ-4.
 
 #### FR-3: Tạo Hộ (F02)
-Người dùng có thể tạo Hộ, trở thành Chủ hộ, chọn ngày bắt đầu Kỳ và Tiền chính của Hộ (P1–P2 cố định VND, FR-11).
+Người dùng có thể tạo Hộ, trở thành Chủ hộ, chọn ngày bắt đầu Kỳ và Tiền chính của Hộ (mặc định VND, FR-11).
 - Hộ mới có sẵn bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ (FR-12, FR-44).
 - Người dùng thuộc nhiều Hộ có thể chuyển qua lại giữa các Hộ; mỗi lúc chỉ xem một Hộ. `[ASSUMPTION]`
 
@@ -187,7 +201,7 @@ Chủ hộ có thể tạo Lời mời (link hoặc mã) với Vai trò định 
 #### FR-5: Phân quyền theo Vai trò (F02)
 Hệ thống áp quyền theo bảng sau, ở cả giao diện lẫn phía máy chủ:
 
-| Vai trò | Đọc sổ | Ghi Giao dịch | Quản lý Tài khoản tiền, Quỹ chung, Danh mục | Tạo, sửa Quỹ riêng của mình | Mời, xoá Thành viên | Mua Gói trả phí |
+| Vai trò | Đọc sổ | Ghi Giao dịch | Quản lý Tài khoản tiền (kể cả Quỹ chung), Danh mục | Tạo, sửa Quỹ riêng của mình | Mời, xoá Thành viên | Mua Gói trả phí |
 | --- | --- | --- | --- | --- | --- | --- |
 | Chủ hộ | Có | Có | Có | Có | Có | Có |
 | Người ghi | Có | Có | Không | Có | Không | Có |
@@ -207,9 +221,9 @@ Chủ hộ có thể đổi Vai trò, xoá Thành viên, và chuyển quyền Ch
 - Người mua Gói trả phí đang áp cho Hộ rời Hộ hoặc bị xoá khỏi Hộ → Hộ mất Gói ngay (FR-33, FR-34). App báo trước điều này cho người mua khi họ rời Hộ, và cho Chủ hộ khi xoá Thành viên là người mua Gói.
 - Giao dịch do Thành viên đã rời/bị xoá tạo vẫn giữ nguyên và vẫn hiện tên Người tạo. `[ASSUMPTION]`
 - Quỹ riêng của Thành viên rời Hộ được lưu trữ ẩn danh, không chuyển cho ai:
-  - Không ai, kể cả Chủ hộ, xem được tên, Số dư hay danh sách Giao dịch của Quỹ đó.
-  - Không gắn được Giao dịch mới vào Quỹ đó, và không ai bỏ lưu trữ được.
-  - Giao dịch đã gắn vẫn ở lại sổ và vẫn tính vào Số dư Tài khoản tiền; trường Quỹ hiện "Quỹ riêng" như mọi Quỹ riêng người xem không được xem chi tiết (FR-13).
+  - Không ai, kể cả Chủ hộ, xem được tên, Số dư hay Thu/Chi ghi trong Quỹ đó; các Thu/Chi này tiếp tục bị ẩn với mọi người.
+  - Không ghi được Giao dịch mới vào, ra hay trong Quỹ đó, và không ai bỏ lưu trữ được.
+  - Các Chuyển khoản nội bộ vào hoặc ra khỏi Quỹ đó vẫn ở lại sổ, vẫn tính vào Số dư của Tài khoản tiền phía bên kia, và phía Quỹ vẫn hiện "Quỹ riêng" như mọi Quỹ riêng của người khác (FR-13).
 
 #### FR-47: Thành viên trẻ em — P2
 Chủ hộ có thể đánh dấu một Thành viên (khi tạo Lời mời, hoặc sau đó trong cài đặt Hộ) là Thành viên trẻ em. Chỉ Chủ hộ sửa được dấu này. `[ASSUMPTION: cách đánh dấu; ngưỡng dưới 16 tuổi — Q12]` Realizes UJ-4.
@@ -219,84 +233,159 @@ Chủ hộ có thể đánh dấu một Thành viên (khi tạo Lời mời, ho�
 
 ### 4.3 Tài khoản tiền
 
-**Mô tả:** Chủ hộ khai báo nơi tiền thật nằm. Số dư luôn tính từ Giao dịch. Realizes UJ-1, UJ-3.
+**Mô tả:** Chủ hộ khai báo nơi tiền nằm: tiền mặt, ngân hàng, thẻ ghi nợ, ví, Quỹ, thẻ tín dụng, thấu chi, tiết kiệm, đầu tư, bảo hiểm, khoản vay, bất động sản. Số dư luôn tính từ Giao dịch. Cách tổ chức và xem Tài khoản tiền theo Money Manager. Realizes UJ-1, UJ-2, UJ-3.
 
 #### FR-7: Quản lý Tài khoản tiền (F03)
-Chủ hộ có thể tạo, sửa, ẩn Tài khoản tiền loại tiền mặt, ngân hàng, ví điện tử, thẻ tín dụng, với số dư ban đầu.
-- Số dư mỗi Tài khoản tiền = số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ.
-- Ẩn Tài khoản tiền không xoá Giao dịch của nó; báo cáo lịch sử vẫn đúng.
+Chủ hộ có thể tạo, sửa, ẩn, xoá Tài khoản tiền loại tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử, Quỹ (FR-13), thẻ tín dụng (FR-9) và các loại ở FR-10, với tiền tệ (FR-11) và số dư ban đầu. Riêng Quỹ riêng do chủ Quỹ tạo và quản lý (FR-5, FR-13).
+- Số dư mỗi Tài khoản tiền = số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (phí chuyển khoản là một khoản Chi, FR-14), tính theo tiền tệ của Tài khoản tiền đó.
+- **Thẻ ghi nợ:** Tài khoản tiền loại thẻ ghi nợ gắn với một Tài khoản tiền ngân hàng (tài khoản liên kết) và trừ tiền như tài khoản liên kết đó: Chi bằng thẻ ghi nợ làm giảm Số dư của tài khoản liên kết, còn Giao dịch vẫn mang tên thẻ để lọc và xem. (Theo Money Manager.) `[ASSUMPTION: cách thẻ ghi nợ trừ vào tài khoản liên kết — kiểm tra trên máy đang dùng MM]`
+- **Nhóm:** mỗi Tài khoản tiền thuộc một nhóm (mặc định theo loại: Tiền mặt, Ngân hàng, Thẻ, Tiết kiệm…); Chủ hộ tạo, đổi tên nhóm và chuyển Tài khoản tiền giữa các nhóm. Mỗi Người dùng thu gọn hoặc mở rộng được từng nhóm trên màn của mình. (Theo Money Manager.)
+- **Thứ tự:** Chủ hộ sắp xếp thứ tự Tài khoản tiền trong nhóm và thứ tự các nhóm; mọi Thành viên thấy cùng thứ tự.
+- **Tính vào tổng:** mỗi Tài khoản tiền có tuỳ chọn "Tính vào tổng" (mặc định bật). Khi tắt (ví dụ tiền gửi có kỳ hạn), Số dư của nó không cộng vào tổng tài sản, tổng nợ và tài sản ròng (FR-10), nhưng Giao dịch của nó vẫn hiện trong sổ và vẫn tính trong báo cáo Thu/Chi (FR-24, FR-25). (Theo Money Manager.)
+- **Ẩn:** Tài khoản tiền đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch của nó vẫn ở lại, báo cáo lịch sử vẫn đúng.
+- **Xoá và khôi phục:** Chủ hộ xoá được Tài khoản tiền và khôi phục Tài khoản tiền đã xoá từ danh sách "Tài khoản tiền đã xoá". Xoá cần xác nhận và nói rõ số Giao dịch bị ảnh hưởng. `[ASSUMPTION: như Money Manager, Thu/Chi của Tài khoản tiền đã xoá không hiện trong sổ và báo cáo cho tới khi khôi phục; khôi phục không giới hạn thời gian — kiểm tra trên máy đang dùng MM]`
+  - Chuyển khoản nội bộ giữa Tài khoản tiền bị xoá và một Tài khoản tiền còn dùng (kể cả lần Trả thẻ tín dụng, FR-9) vẫn hiện ở phía còn dùng và vẫn tính vào Số dư của nó, để Số dư các Tài khoản tiền khác không đổi khi xoá. Màn xác nhận xoá liệt kê các Tài khoản tiền khác có Chuyển khoản với Tài khoản tiền bị xoá. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+- **Chi tiết Tài khoản tiền:** mọi Thành viên xem được một Tài khoản tiền theo ngày, tháng hoặc năm: Giao dịch, tổng tiền vào, tổng tiền ra và Số dư cuối mỗi khoảng — trừ Quỹ riêng của người khác (FR-13).
 
 #### FR-8: Điều chỉnh số dư
 Chủ hộ có thể nhập số dư thực tế của một Tài khoản tiền; hệ thống tạo một Giao dịch điều chỉnh bằng chênh lệch. `[ASSUMPTION: cần cho đối chiếu UJ-3; tương đương tính năng của Money Manager]`
 - Giao dịch điều chỉnh được đánh dấu riêng và có thể loại khỏi báo cáo Thu/Chi.
 
-#### FR-9: Thẻ tín dụng (F22) — P2
-Chủ hộ có thể khai báo ngày sao kê, hạn thanh toán cho thẻ tín dụng và theo dõi kế hoạch trả góp.
-- App hiện dư nợ và số phải trả của kỳ sao kê hiện tại.
+#### FR-9: Thẻ tín dụng (F22)
+Chủ hộ có thể khai báo cho thẻ tín dụng: Tài khoản tiền thanh toán (tài khoản dùng để trả thẻ), ngày chốt sao kê và ngày thanh toán. (Theo Money Manager.)
+- Thẻ hiện hai con số:
+  - **Dư nợ** = tổng Chi trên thẻ chưa trả, gồm **đủ số tiền** của các khoản Trả góp (FR-53) ngay từ ngày mua; tức là Số dư của thẻ đổi dấu.
+  - **Số phải trả** của chu kỳ sao kê đã chốt gần nhất = Chi trong chu kỳ đó **không tính các khoản có Trả góp**, cộng phần Trả góp đến hạn trong chu kỳ đó, trừ phần đã trả. Mỗi khoản Chi chỉ vào số phải trả một lần: hoặc cả khoản, hoặc từng phần Trả góp, không bao giờ cả hai. `[ASSUMPTION: cách tính số phải trả khi có Trả góp — kiểm tra trên máy đang dùng MM]`
+  - Ví dụ: chu kỳ sao kê chốt ngày 20. Ngày 15/3 mua tủ lạnh 12.000.000đ trả góp 6 tháng và ăn tối 500.000đ, cùng bằng thẻ. Báo cáo Chi tháng 3 có đủ 12.500.000đ; dư nợ 12.500.000đ; số phải trả của chu kỳ chốt 20/3 là 500.000đ + 2.000.000đ = 2.500.000đ, và khoản Trả góp hiện đã trả 1/6, còn lại 10.000.000đ. Trả 2.500.000đ từ Tài khoản tiền thanh toán thì dư nợ còn 10.000.000đ.
+- Khoản chi bằng thẻ là Chi tại thời điểm chi (vào báo cáo theo ngày chi), không phải lúc trả thẻ — kể cả khoản Trả góp, được ghi đủ số tiền vào ngày mua (FR-53).
+- Nút **Trả** tạo một Chuyển khoản nội bộ từ Tài khoản tiền thanh toán sang thẻ, số tiền điền sẵn bằng số phải trả và sửa được. Trả sớm trước ngày thanh toán, trả một phần hoặc trả nhiều lần đều được; mỗi lần trả làm giảm dư nợ và số phải trả.
+- Ngày chốt sao kê hoặc ngày thanh toán là 29–31 mà tháng không có ngày đó thì dùng ngày cuối tháng (cùng quy tắc FR-17).
 
-#### FR-10: Vay nợ và tài sản (F23) — P2
-Chủ hộ có thể tạo Tài khoản tiền loại khoản vay, tiết kiệm, cho mượn/đi mượn và xem biểu đồ tài sản ròng theo thời gian.
-- Tài sản ròng = tổng Số dư mọi Tài khoản tiền, trong đó khoản vay và khoản đi mượn tính là số âm; biểu đồ có một điểm cho mỗi Kỳ. `[ASSUMPTION]`
+#### FR-10: Vay nợ và tài sản (F23)
+Chủ hộ có thể tạo Tài khoản tiền loại khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản, cho mượn/đi mượn; mọi Thành viên xem được biểu đồ xu hướng tài sản ròng theo thời gian. (Theo Money Manager.)
+- **Thấu chi:** tài khoản ngân hàng được phép âm; Số dư âm là nợ. **Bất động sản:** tài sản như nhà, đất, xe; giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh (FR-8). `[ASSUMPTION: hai loại này hành xử như nhóm Overdrafts và tài sản khác của Money Manager — kiểm tra trên máy đang dùng MM]`
+- Tài sản ròng = tổng Số dư mọi Tài khoản tiền đang "Tính vào tổng" (FR-7), trong đó khoản vay, khoản đi mượn, thấu chi đang âm và dư nợ thẻ tín dụng tính là số âm; biểu đồ có một điểm cho mỗi Kỳ, cùng đường tổng tài sản và tổng nợ. `[ASSUMPTION]`
+- Số dư bằng Tiền tệ phụ được quy đổi về Tiền chính theo quy tắc của FR-11 (tỷ giá đã lưu của từng Giao dịch).
+- Tài sản ròng mỗi Thành viên thấy chỉ gồm Quỹ riêng của chính họ, không gồm Quỹ riêng của người khác (FR-13), nên có thể khác nhau giữa các Thành viên.
+- Tài khoản tiền loại đầu tư chỉ ghi số tiền bỏ vào, rút ra và giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh (FR-8); OurMoney không theo dõi giá thị trường hay danh mục đầu tư (§8).
+- Tài khoản tiền loại tiết kiệm, đầu tư, bảo hiểm, khoản vay có tuỳ chọn Chuyển khoản tính như Chi (FR-50).
 
-#### FR-11: Đa tiền tệ (F27) — P3, Miễn phí
-Chủ hộ có thể tạo Tài khoản tiền bằng ngoại tệ; báo cáo quy đổi về Tiền chính của Hộ. Có ở mọi Gói — đổi so với tài liệu kỹ thuật (vốn xếp đa tiền tệ vào Premium) theo quyết định của chủ sản phẩm.
-- Mọi số tiền được lưu kèm mã tiền tệ **ngay từ P1**, dù giao diện P1–P2 chỉ cho chọn VND. `[ASSUMPTION: giải quyết mâu thuẫn "amount số nguyên VND" trong tài liệu kỹ thuật]`
-- Báo cáo quy đổi theo tỷ giá của ngày Giao dịch. Tỷ giá lấy tự động từ một nguồn công khai; Chủ hộ sửa được tỷ giá của từng Giao dịch. `[ASSUMPTION: cách quy đổi; nguồn tỷ giá do kiến trúc chọn]`
+#### FR-50: Chuyển khoản tính như Chi
+Với từng Tài khoản tiền loại tiết kiệm, bảo hiểm, đầu tư hoặc khoản vay, Chủ hộ có thể bật tuỳ chọn "Chuyển khoản tính như Chi" (mặc định tắt). Khi bật, mọi Chuyển khoản nội bộ **vào** Tài khoản tiền đó được tính là Chi trong báo cáo (FR-24) và trong tổng Thu/Chi của sổ (FR-25). Đây là **ngoại lệ có chủ đích** với quy tắc "Chuyển khoản nội bộ không tính là Thu hay Chi" (§3), theo Money Manager: đóng bảo hiểm, gửi tiết kiệm hay trả nợ vay được xem là tiền đã chi của tháng.
+- Giao dịch vẫn là một Chuyển khoản nội bộ: không có Danh mục, Số dư hai Tài khoản tiền tính như mọi Chuyển khoản.
+- Trong báo cáo theo Tài khoản tiền và theo Quỹ (FR-24), khoản Chi này thuộc Tài khoản tiền nguồn (ví dụ đóng bảo hiểm từ "Quỹ chi tiêu nhà" là Chi của Quỹ đó), nên tổng các dòng của báo cáo theo Tài khoản tiền bằng tổng Chi của sổ. `[ASSUMPTION]`
+- Bật hay tắt tuỳ chọn áp cho cả Chuyển khoản cũ lẫn mới; báo cáo được tính lại. `[ASSUMPTION]`
+- Chuyển khoản **ra** khỏi Tài khoản tiền đó (rút tiết kiệm, nhận tiền bảo hiểm) vẫn là Chuyển khoản nội bộ, không tính là Thu. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+- Cách khoản này hiện trong báo cáo theo Danh mục: một dòng riêng mang tên Tài khoản tiền đích. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]` Khoản này không vào Ngân sách theo Danh mục (FR-26) vì không có Danh mục. `[ASSUMPTION]`
+
+#### FR-11: Đa tiền tệ (F27) — Miễn phí
+Chủ hộ có thể thêm Tiền tệ phụ và tạo Tài khoản tiền bằng Tiền tệ phụ; báo cáo quy đổi về Tiền chính của Hộ. Có ở mọi Gói — đổi so với tài liệu kỹ thuật (vốn xếp đa tiền tệ vào Premium) theo quyết định của chủ sản phẩm; có từ P1 như Money Manager.
+- Mọi số tiền được lưu kèm mã tiền tệ. `[ASSUMPTION: giải quyết mâu thuẫn "amount số nguyên VND" trong tài liệu kỹ thuật]`
+- Tiền chính chọn lúc tạo Hộ (FR-3). `[ASSUMPTION: không đổi được Tiền chính khi Hộ đã có Giao dịch]`
+- Mỗi Tiền tệ phụ có một tỷ giá hiện hành trong cài đặt Hộ. Khi ghi Giao dịch bằng Tiền tệ phụ, tỷ giá hiện hành được điền sẵn và người ghi sửa được tỷ giá cho riêng Giao dịch đó; Giao dịch giữ tỷ giá đã lưu, báo cáo quy đổi theo tỷ giá này. (Theo Money Manager — thay quy tắc cũ "quy đổi theo tỷ giá của ngày Giao dịch".)
+- Chủ hộ cập nhật được tất cả tỷ giá hiện hành cùng lúc, lấy tự động từ một nguồn công khai hoặc nhập tay; cập nhật áp cho Giao dịch mới, không đổi Giao dịch cũ. `[ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]`
+- Thu, Chi được ghi bằng tiền tệ của Tài khoản tiền của nó. `[ASSUMPTION: không ghi Thu/Chi bằng tiền tệ khác tiền tệ của Tài khoản tiền — kiểm tra trên máy đang dùng MM]`
+- **Chuyển khoản nội bộ khác tiền tệ** (theo Money Manager): khi Tài khoản tiền nguồn và đích khác tiền tệ, Chuyển khoản lưu số tiền nguồn theo tiền tệ nguồn, tỷ giá, và số tiền đích đã quy đổi theo tiền tệ đích. Tỷ giá điền sẵn từ tỷ giá hiện hành; người ghi sửa được tỷ giá hoặc số tiền đích, cái còn lại tự tính lại. Số dư mỗi bên đổi theo tiền tệ của nó. Phí (FR-14) tính theo tiền tệ của Tài khoản tiền nguồn.
+- **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản và tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính Giao dịch đó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. `[ASSUMPTION: tỷ giá cho số dư ban đầu]`
+- **Chữ số thập phân:** mỗi tiền tệ có số chữ số thập phân theo chuẩn của tiền tệ đó (VND: không có; USD, EUR: 2). Ô nhập, máy tính trong ô số tiền (FR-16) và mọi chỗ hiển thị số tiền dùng đúng số chữ số này; cách gõ dấu thập phân ở FR-45. `[ASSUMPTION: theo chuẩn tiền tệ, Người dùng không tự chọn số chữ số như ở Money Manager]`
 
 ### 4.4 Quỹ và Danh mục
 
-**Mô tả:** Quỹ trả lời câu hỏi "tiền này để làm gì"; Danh mục trả lời "tiền đã tiêu vào việc gì". Từ P3, Gói Miễn phí **giới hạn số Quỹ chung**; Quỹ riêng không giới hạn. Realizes UJ-2, UJ-3.
+**Mô tả:** Quỹ trả lời câu hỏi "tiền này để làm gì"; Danh mục trả lời "tiền đã tiêu vào việc gì". Quỹ là một loại Tài khoản tiền giữ tiền cho một mục đích, như quỹ nhóm MoMo của cả nhà. Từ P3, Gói Miễn phí **giới hạn số Quỹ chung**; Quỹ riêng không giới hạn. Realizes UJ-2, UJ-3.
 
 #### FR-12: Danh mục
 Chủ hộ có thể tạo, sửa, ẩn, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ (FR-44).
 - Danh mục đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch cũ vẫn giữ Danh mục đó, vẫn hiện tên và vẫn được tính trong báo cáo. `[ASSUMPTION]`
+- Chủ hộ bật/tắt được Danh mục con (mặc định bật). Khi tắt, lúc ghi Giao dịch chỉ chọn Danh mục cấp cha; Giao dịch cũ đã gắn Danh mục con vẫn giữ nguyên và báo cáo vẫn đúng. (Theo Money Manager.)
+- **Khác Money Manager có chủ đích:** ở Money Manager đây là cài đặt của app trên từng máy; ở OurMoney đây là cài đặt của Hộ. Lý do: nhiều người cùng ghi một sổ; nếu mỗi người một cài đặt thì người này ghi Danh mục con, người kia chỉ ghi Danh mục cha, và báo cáo theo Danh mục con của Hộ mất ý nghĩa.
 
 #### FR-13: Quỹ chung và Quỹ riêng (F04)
-Chủ hộ có thể tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Người ghi có thể tạo, sửa Quỹ riêng của mình (FR-5). Một Giao dịch gắn tối đa một Quỹ (mỗi Dòng tách gắn một Quỹ).
-- (Áp dụng từ P3) Ở Gói Miễn phí, tạo Quỹ chung vượt giới hạn bị chặn và app giới thiệu Gói trả phí. Con số giới hạn chỉnh từ xa được, không cần phát hành app (FR-36, Q3). Quỹ chung đã lưu trữ không tính vào giới hạn. `[ASSUMPTION]`
-- Lưu trữ Quỹ không xoá Giao dịch của Quỹ và báo cáo lịch sử vẫn đúng; Quỹ đã lưu trữ không gắn được Giao dịch mới cho tới khi Chủ hộ bỏ lưu trữ. `[ASSUMPTION]`
+Quỹ là Tài khoản tiền loại Quỹ (§3): tiền để dành cho một mục đích, như quỹ nhóm MoMo của cả nhà. Chủ hộ có thể tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Người ghi có thể tạo, sửa, lưu trữ Quỹ riêng của mình (FR-5). Mô hình này thay mô hình "Quỹ là nhãn phân bổ gắn trên Giao dịch" của tài liệu kỹ thuật, theo quyết định của chủ sản phẩm (25/11/2026).
+- **Tiền vào, ra Quỹ:** nạp tiền = Chuyển khoản nội bộ từ Tài khoản tiền khác vào Quỹ; chi từ Quỹ = Chi có Tài khoản tiền là Quỹ đó; rút ra hay chuyển sang Quỹ khác = Chuyển khoản nội bộ ra khỏi Quỹ. Thu ghi thẳng vào Quỹ cũng được (ví dụ tiền mừng).
+- **Số dư Quỹ** tính như mọi Tài khoản tiền: số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (FR-7). Quỹ có mọi tính năng của Tài khoản tiền: tiền tệ (FR-11), nhóm, thứ tự, Tính vào tổng, ẩn, xoá và khôi phục, chi tiết theo ngày/tháng/năm (FR-7). `[ASSUMPTION: Quỹ mới mặc định thuộc nhóm "Quỹ"]`
+- Giao dịch **không còn trường Quỹ**; Quỹ của một Giao dịch chính là Tài khoản tiền của nó. Báo cáo theo Quỹ là báo cáo theo các Tài khoản tiền loại Quỹ (FR-24); lọc theo Quỹ là lọc theo Tài khoản tiền (FR-25).
+- **Lưu trữ Quỹ** là ẩn Tài khoản tiền đó (FR-7): không ghi được Giao dịch mới vào, ra hay trong Quỹ; Giao dịch cũ và báo cáo lịch sử giữ nguyên; Chủ hộ (với Quỹ chung) hoặc chủ Quỹ (với Quỹ riêng) bỏ lưu trữ được. `[ASSUMPTION]`
+- (Áp dụng từ P3) Ở Gói Miễn phí, tạo Quỹ chung vượt giới hạn bị chặn và app giới thiệu Gói trả phí. Giới hạn chỉ đếm Tài khoản tiền loại Quỹ chung; các loại Tài khoản tiền khác và Quỹ riêng không giới hạn. Con số giới hạn chỉnh từ xa được, không cần phát hành app (FR-36, Q3). Quỹ chung đã lưu trữ không tính vào giới hạn. `[ASSUMPTION]`
+- Khi Hộ về Gói Miễn phí (FR-34) và số Quỹ chung vượt giới hạn: không Quỹ nào bị xoá; các Quỹ chung vượt giới hạn (tạo sau cùng) chuyển sang chỉ đọc cho đến khi Hộ có Gói trả phí trở lại hoặc Chủ hộ lưu trữ bớt Quỹ chung. Quỹ chỉ đọc vẫn hiện Số dư và vẫn tính vào tổng; không ghi được Thu, Chi hay Chuyển khoản vào Quỹ, nhưng vẫn rút được tiền ra (Chuyển khoản ra) để tiền không bị kẹt; Giao dịch cũ vẫn sửa được. `[ASSUMPTION]`
 - **Riêng tư của Quỹ riêng** — thực thi ở máy chủ, không chỉ ẩn trên giao diện.
-  - Tên, Số dư và danh sách Giao dịch của một Quỹ riêng chỉ chủ Quỹ xem được. Chủ hộ không có ngoại lệ: Chủ hộ chịu trách nhiệm cả sổ nhưng không đọc được Quỹ riêng của người khác, kể cả của vợ/chồng.
-  - Với Thành viên khác, kể cả Chủ hộ, Giao dịch gắn Quỹ riêng đó vẫn hiện trong sổ và vẫn tính vào Số dư Tài khoản tiền, nhưng trường Quỹ chỉ hiện "Quỹ riêng", không có tên.
-  - Trong báo cáo, các Quỹ riêng này gộp thành một dòng "Quỹ riêng".
-  - Quy tắc áp cho mọi nơi dữ liệu đi ra: Lịch sử sửa (FR-15), báo cáo (FR-24, FR-27), tìm kiếm và lọc (FR-25), file xuất (FR-31), dữ liệu gửi Trợ lý AI (FR-41, CR-9), thông báo đẩy. `[ASSUMPTION]`
+  - Chỉ chủ Quỹ thấy tên, Số dư và mọi Thu, Chi ghi trong Quỹ riêng của mình. Chủ hộ không có ngoại lệ: Chủ hộ chịu trách nhiệm cả sổ nhưng không đọc được Quỹ riêng của người khác, kể cả của vợ/chồng.
+  - Thành viên khác, kể cả Chủ hộ, chỉ thấy các Chuyển khoản nội bộ vào hoặc ra khỏi Quỹ riêng: phía Quỹ hiện "Quỹ riêng", không có tên. Các Chuyển khoản này vẫn tính vào Số dư của Tài khoản tiền phía bên kia.
+  - Thu, Chi ghi trong Quỹ riêng **bị ẩn hoàn toàn** với người khác: không có trong sổ, báo cáo, Ngân sách, tìm kiếm và lọc, file xuất, Lịch sử sửa, widget, nhắc và thông báo, dữ liệu gửi Trợ lý AI của họ. Số dư Quỹ riêng của người khác không cộng vào tổng tài sản, tài sản ròng họ xem (FR-10). `[ASSUMPTION: Số dư Quỹ riêng không vào tổng của người khác]`
+  - **Báo cáo khác nhau theo người xem:** với cùng một Hộ và cùng một Kỳ, tổng Thu, Chi, Còn lại, thực chi so với Ngân sách và tài sản ròng mà chủ Quỹ riêng thấy có thể khác con số Thành viên khác thấy. Đây là hệ quả có chủ đích của riêng tư Quỹ riêng; app ghi rõ trên báo cáo rằng con số không gồm Quỹ riêng của người khác. `[ASSUMPTION: cách ghi chú trên báo cáo do UX chốt]`
+  - Chủ Quỹ ghi, sửa, xoá mọi Giao dịch có Quỹ riêng của mình. Thành viên được ghi khác có thể ghi một Chuyển khoản **vào** Quỹ riêng của người khác (chọn đích hiện là "Quỹ riêng" của người đó, không thấy tên và Số dư), sửa hoặc xoá Chuyển khoản do chính mình tạo; không ghi được Chuyển khoản ra hay Thu/Chi bên trong Quỹ riêng của người khác. (Quyết định của chủ sản phẩm, 25/11/2026; giải Q15.)
+  - Mỗi Thành viên có Quỹ riêng chọn một Quỹ riêng làm **Quỹ nhận mặc định**. Người khác chỉ thấy một đích "Quỹ riêng của <tên>"; tiền chuyển vào đó vào Quỹ nhận mặc định, chủ Quỹ tự chuyển tiếp giữa các Quỹ riêng của mình. (Quyết định của chủ sản phẩm, 25/11/2026, từ review UX.)
+  - Giao dịch định kỳ (FR-17) có Quỹ riêng chỉ do thiết bị của chủ Quỹ sinh; Mẫu giao dịch (FR-16) dùng Quỹ riêng chỉ chủ Quỹ thấy. `[ASSUMPTION]`
+  - Quy tắc áp cho mọi nơi dữ liệu đi ra: sổ và mọi cách xem (FR-25), chi tiết Tài khoản tiền (FR-7), tài sản ròng (FR-10), danh sách lần lặp sắp tới (FR-17), Lịch sử sửa (FR-15), Mẫu giao dịch và gợi ý ghi chú (FR-16), báo cáo kể cả xu hướng (FR-24, FR-27), Ngân sách (FR-26), Carry-over (FR-54), tìm kiếm và lọc (FR-25), sao chép và sửa hàng loạt (FR-51, FR-52), widget (FR-22), file xuất Excel/CSV/JSON/PDF (FR-27, FR-31), nhập Excel (FR-57), dữ liệu gửi Trợ lý AI (FR-41, CR-9), thông báo đẩy và nhắc (FR-28, FR-29, FR-56).
 - Quỹ riêng của Thành viên rời Hộ hoặc xoá tài khoản được lưu trữ ẩn danh (FR-6, FR-31).
-- Khi Hộ về Gói Miễn phí (FR-34) và số Quỹ chung vượt giới hạn: không Quỹ nào bị xoá; các Quỹ chung vượt giới hạn (tạo sau cùng) chuyển sang chỉ đọc — không gắn thêm Giao dịch mới, còn Giao dịch đã gắn vẫn sửa được các trường khác — cho đến khi Hộ có Gói trả phí trở lại hoặc Chủ hộ lưu trữ bớt Quỹ chung. `[ASSUMPTION]`
 
 ### 4.5 Giao dịch
 
 **Mô tả:** Trái tim của sản phẩm: ghi nhanh, ghi offline, ghi đúng. Realizes UJ-2, UJ-3, UJ-5.
 
 #### FR-14: Ghi Giao dịch (F05)
-Chủ hộ và Người ghi có thể tạo, sửa, xoá Giao dịch Thu, Chi, Chuyển khoản nội bộ với số tiền, ngày giờ, Tài khoản tiền, Danh mục, Quỹ, ghi chú, Tag.
-- Chuyển khoản nội bộ là **một** bản ghi có Tài khoản tiền nguồn và đích; không xuất hiện trong tổng Thu hay Chi.
+Chủ hộ và Người ghi có thể tạo, sửa, xoá Giao dịch Thu, Chi, Chuyển khoản nội bộ.
+- **Thu, Chi:** số tiền, ngày giờ, Tài khoản tiền (có thể là một Quỹ, FR-13), Danh mục, ghi chú, Tag, ảnh (FR-19).
+- **Số tiền âm:** Thu hoặc Chi được phép có số tiền âm để ghi hoàn tiền, cashback, hoặc người khác trả lại phần của họ, vào cùng Danh mục với khoản gốc. Báo cáo, Ngân sách và mọi tổng cộng trừ thẳng (ví dụ Chi −25.000đ làm giảm tổng Chi của Danh mục đó). (Theo Money Manager.)
+- **Chuyển khoản nội bộ** là **một** bản ghi gồm: Tài khoản tiền nguồn, Tài khoản tiền đích, số tiền, phí (tuỳ chọn), ghi chú, Tag, ngày giờ. Chuyển khoản nội bộ **không có Danh mục**. Nạp vào, rút ra khỏi Quỹ và chuyển giữa các Quỹ đều là Chuyển khoản nội bộ (FR-13). Khi ghi, đổi chiều nguồn ⇄ đích được bằng một chạm. (Theo Money Manager.)
+- Chuyển khoản giữa hai Tài khoản tiền khác tiền tệ: thêm tỷ giá và số tiền đích (FR-11).
+- Quy tắc "Chuyển khoản không có Danh mục" áp ở mọi nơi tạo Giao dịch: Mẫu giao dịch Chuyển khoản không có Danh mục (FR-16); Chuyển khoản không tách được (FR-18); Giao dịch đề xuất là Chuyển khoản không có Danh mục (FR-37, FR-41); dòng Chuyển khoản trong file nhập bỏ qua cột Danh mục (FR-30, FR-57).
+- Chuyển khoản nội bộ không xuất hiện trong tổng Thu hay Chi, trừ ngoại lệ Chuyển khoản tính như Chi (FR-50).
+- **Phí chuyển khoản** được ghi thành một khoản Chi từ Tài khoản tiền nguồn, bằng tiền tệ của Tài khoản tiền nguồn, gắn với Chuyển khoản đó: Tài khoản tiền nguồn giảm số tiền cộng phí, Tài khoản tiền đích tăng đúng số tiền. Phí là Chi của Tài khoản tiền nguồn, kể cả khi nguồn là một Quỹ. Sửa hoặc xoá Chuyển khoản thì phí đi theo. (Theo Money Manager.) `[ASSUMPTION: khoản phí vào Danh mục Chi "Phí" có sẵn trong bộ mặc định, đổi được]`
 - Mỗi Giao dịch lưu Người tạo và người sửa cuối.
 - Xoá Giao dịch là xoá mềm, khôi phục được trong 30 ngày. `[ASSUMPTION: thời hạn]`
 
+#### FR-51: Sao chép Giao dịch
+Chủ hộ và Người ghi có thể sao chép một Giao dịch thành Giao dịch mới, chọn **giữ ngày gốc** hoặc **lấy ngày hôm nay**. (Theo Money Manager.)
+- Bản sao mở ở form ghi để sửa trước khi lưu, rồi là một Giao dịch độc lập với Người tạo là người sao chép. `[ASSUMPTION]`
+- Bản sao không chép ảnh (FR-19), Lịch sử sửa, hay liên kết Giao dịch định kỳ và Trả góp. `[ASSUMPTION]`
+- Nếu Giao dịch gốc là Chuyển khoản vào hoặc ra Quỹ riêng của người khác, bản sao để trống phía Quỹ riêng đó để người sao chép chọn lại Tài khoản tiền (FR-13). `[ASSUMPTION]`
+
+#### FR-52: Sửa hàng loạt
+Chủ hộ và Người ghi có thể chọn nhiều Giao dịch, hoặc chọn tất cả kết quả tìm kiếm/lọc (FR-25), rồi cùng lúc đổi ngày, ghi chú và các trường khác, hoặc xoá. (Theo Money Manager.)
+- Trường đổi được cùng lúc: ngày, ghi chú, Tài khoản tiền, Danh mục, Tag. `[ASSUMPTION: danh sách trường ngoài ngày và ghi chú]`
+  - Danh mục chỉ áp cho Giao dịch cùng loại với Danh mục (Danh mục Chi cho Chi, Danh mục Thu cho Thu).
+  - Tài khoản tiền chỉ áp cho Thu, Chi; Chuyển khoản nội bộ trong lựa chọn được bỏ qua với trường này.
+  - Giao dịch bị bỏ qua được nêu rõ số lượng trên màn xác nhận. `[ASSUMPTION]`
+- Trước khi áp, app hiện số Giao dịch sẽ đổi và xin xác nhận. Mỗi Giao dịch bị đổi có một mục trong Lịch sử sửa (FR-15); xoá hàng loạt là xoá mềm (FR-14).
+- Tài khoản tiền mới chỉ chọn được trong các Tài khoản tiền người sửa được xem (kể cả Quỹ riêng của chính họ). Chuyển khoản vào/ra Quỹ riêng của người khác không chọn được để sửa hàng loạt (FR-13).
+
 #### FR-15: Lịch sử sửa
-Mọi Thành viên có thể xem Lịch sử sửa của một Giao dịch: ai sửa, lúc nào, giá trị trước và sau. Tên Quỹ riêng mà người xem không được xem chi tiết hiện là "Quỹ riêng" (FR-13). `[ASSUMPTION: Lịch sử sửa là tính năng mới, tài liệu kỹ thuật chưa có]`
+Mọi Thành viên có thể xem Lịch sử sửa của một Giao dịch mình được xem: ai sửa, lúc nào, giá trị trước và sau. Theo FR-13, người khác không thấy Lịch sử sửa của Thu/Chi trong Quỹ riêng, và phía Quỹ riêng của Chuyển khoản hiện là "Quỹ riêng" ở mọi phiên bản. `[ASSUMPTION: Lịch sử sửa là tính năng mới, tài liệu kỹ thuật chưa có]`
 - Khi hai Thành viên sửa cùng Giao dịch lúc mất mạng, bản có thời điểm sửa trên thiết bị muộn hơn được giữ, bản còn lại nằm trong Lịch sử sửa; không bản sửa nào mất hẳn. Realizes UJ-2.
 - Xung đột được giải quyết theo cả Giao dịch, không ghép từng trường. Xoá thắng sửa; Giao dịch bị xoá vẫn khôi phục được (FR-14). Nếu thời điểm sửa trên thiết bị muộn hơn giờ máy chủ lúc nhận (đồng hồ máy chạy nhanh), hệ thống dùng giờ máy chủ lúc nhận. `[ASSUMPTION]`
 
 #### FR-16: Nhập nhanh (F17)
-Chủ hộ và Người ghi có thể tạo Mẫu giao dịch và ghi từ Mẫu bằng một chạm; ô số tiền tự tính phép tính (`+ − × ÷`).
+Chủ hộ và Người ghi có thể tạo Mẫu giao dịch và ghi từ Mẫu bằng một chạm; ô số tiền tự tính phép tính (`+ − × ÷`), giữ phần thập phân theo tiền tệ của Tài khoản tiền (FR-11).
+- Mẫu Thu, Chi điền sẵn Danh mục, Tài khoản tiền (kể cả Quỹ), và tuỳ chọn số tiền, ghi chú, Tag; không có trường Quỹ (FR-13). Mẫu Chuyển khoản điền Tài khoản tiền nguồn và đích, không có Danh mục (FR-14). `[ASSUMPTION: các trường của Mẫu]`
 - Từ lúc mở app (đã mở khoá) đến lúc lưu một Giao dịch từ Mẫu không quá 3 thao tác. `[ASSUMPTION: mục tiêu UX]`
 - Mục tiêu trên áp dụng cho cả app Android lẫn bản web trên trình duyệt điện thoại (FR-21), ngay từ P1.
+- **Tự hoàn thành ghi chú:** khi gõ ghi chú, app gợi ý các ghi chú đã dùng; chọn một gợi ý thì điền ghi chú đó. Người dùng xoá (đặt lại) được lịch sử gợi ý trong cài đặt. (Theo Money Manager.) `[ASSUMPTION: gợi ý lấy từ ghi chú của các Giao dịch người dùng được xem trong Hộ; đặt lại chỉ áp cho người đó]`
 
 #### FR-17: Giao dịch định kỳ (F16)
-Chủ hộ và Người ghi có thể tạo Giao dịch định kỳ Thu, Chi, Chuyển khoản nội bộ theo ngày/tuần/tháng/năm; sửa hoặc bỏ qua một lần mà không đổi cả chuỗi.
+Chủ hộ và Người ghi có thể tạo Giao dịch định kỳ Thu, Chi, Chuyển khoản nội bộ lặp **mỗi N ngày, tuần, tháng hoặc năm** (ví dụ mỗi 2 tuần, mỗi 3 tháng); sửa hoặc bỏ qua một lần mà không đổi cả chuỗi. (Theo Money Manager.)
+- Mỗi Giao dịch định kỳ chọn cách lần lặp kế tiếp hiện trong sổ: **vào đúng ngày** của nó, hoặc **từ ngày đầu Kỳ** chứa ngày đó (FR-23; hiện trước như Giao dịch có ngày trong tương lai). `[ASSUMPTION: "đầu tháng" của Money Manager là đầu Kỳ của Hộ; lần lặp hiện trước tính vào Số dư và báo cáo theo ngày của nó — kiểm tra trên máy đang dùng MM]`
+- Lần lặp hằng tháng hoặc hằng năm vào ngày 29–31 rơi vào tháng không có ngày đó thì dùng ngày cuối tháng. Quy tắc này cũng áp cho ngày chốt sao kê và ngày thanh toán thẻ (FR-9). `[ASSUMPTION]`
+- Thành viên xem được danh sách các lần lặp sắp tới của mọi Giao dịch định kỳ mình được xem, sắp theo ngày; Giao dịch định kỳ có Quỹ riêng của người khác xử lý theo FR-13.
 - Một lần lặp chỉ sinh đúng một Giao dịch dù nhiều thiết bị trong Hộ cùng mở app.
 - Lần lặp đến hạn khi tất cả thiết bị đều mất mạng sẽ được sinh khi thiết bị đầu tiên có mạng trở lại, với ngày giờ đúng của lần lặp.
 - Chỉ thiết bị của Thành viên được ghi sinh lần lặp, khi app được mở lúc có mạng; thiết bị của Người xem không sinh. `[ASSUMPTION]`
 
-#### FR-18: Tách Giao dịch (F21) — P2
-Chủ hộ và Người ghi có thể tách một Giao dịch thành nhiều Dòng tách, mỗi dòng một Danh mục và Quỹ.
-- Tổng Dòng tách phải bằng số tiền Giao dịch; app không cho lưu nếu lệch.
-- Báo cáo theo Danh mục/Quỹ tính theo từng Dòng tách.
+#### FR-53: Trả góp
+Khi ghi một khoản Chi trên thẻ tín dụng (FR-9), Chủ hộ và Người ghi có thể chọn trả góp n tháng. (Theo Money Manager.) Mua trả góp ngoài thẻ (ví dụ công ty tài chính) ghi bằng Tài khoản tiền loại khoản vay (FR-10).
+- **Cả số tiền là một khoản Chi vào ngày mua** (quyết định của chủ sản phẩm, 25/11/2026, như Money Manager gia đình đang dùng): báo cáo, Ngân sách và dư nợ thẻ tính đủ số tiền từ ngày mua. App không ghi thêm Giao dịch nào cho từng phần, nên không có Chi bị đếm hai lần.
+- Theo dõi Trả góp chỉ hiện: đã trả x/n, số tiền còn lại, tổng số tiền. Mỗi phần = tổng chia n; phần lẻ do chia không hết dồn vào phần đầu. Một phần được tính là đã trả khi nó đến hạn trong một chu kỳ sao kê đã chốt. `[ASSUMPTION: x/n tính theo chu kỳ sao kê đã chốt]`
+- Phần đến hạn mỗi chu kỳ chỉ dùng để tính số phải trả của thẻ (FR-9), thay cho cả khoản (ví dụ ở FR-9).
+- Sửa hoặc dừng Trả góp (ví dụ tất toán sớm): khoản Chi gốc giữ nguyên; các phần chưa đến hạn được tính lại hoặc dồn hết vào chu kỳ sao kê kế tiếp. `[ASSUMPTION]`
 
-#### FR-19: Ảnh hoá đơn (F25) — P2
-Chủ hộ và Người ghi có thể đính kèm ảnh vào Giao dịch.
+#### FR-18: Tách Giao dịch (F21) — P2
+Chủ hộ và Người ghi có thể tách một Giao dịch Thu hoặc Chi thành nhiều Dòng tách, mỗi dòng một Danh mục. Mọi Dòng tách dùng chung Tài khoản tiền (kể cả Quỹ) của Giao dịch; Chuyển khoản nội bộ không tách được (FR-14).
+- Tổng Dòng tách phải bằng số tiền Giao dịch; app không cho lưu nếu lệch.
+- Báo cáo theo Danh mục và Ngân sách tính theo từng Dòng tách.
+
+#### FR-19: Ảnh hoá đơn (F25)
+Chủ hộ và Người ghi có thể đính kèm **nhiều ảnh** vào một Giao dịch, chụp mới hoặc chọn từ máy; mọi Thành viên xem được ảnh và lưu ảnh về máy. (Theo Money Manager.)
 - Ảnh được nén trước khi tải lên.
+- Ảnh đính kèm lúc mất mạng được tải lên khi có mạng lại (FR-20). `[ASSUMPTION]`
 - (Áp dụng từ P3) Gói Miễn phí có giới hạn dung lượng ảnh mỗi Hộ (Q3). `[ASSUMPTION: giới hạn dung lượng ảnh vẫn thuộc khác biệt Gói như tài liệu gốc]`
 
 ### 4.6 Đồng bộ và đa nền tảng
@@ -312,53 +401,98 @@ Mọi Thành viên xem được sổ khi mất mạng; Thành viên được ghi
 Thành viên có thể dùng toàn bộ tính năng của sổ trên trình duyệt, cả máy tính lẫn điện thoại, và cài như PWA.
 - Bản web chạy độc lập: không cần điện thoại mở app hay cùng mạng Wi-Fi, và không khoá app mobile trong lúc dùng (khác PC Manager của Money Manager).
 - Trên máy tính, bố cục tận dụng màn hình rộng cho việc đối chiếu: danh sách Giao dịch dạng bảng, lọc nhiều điều kiện cùng lúc (FR-25). Realizes UJ-3.
-- **Từ P1**, trên trình duyệt điện thoại (kể cả Safari trên iPhone), bố cục một cột vừa màn hình và ghi nhanh từ Mẫu đạt cùng mục tiêu số thao tác như app Android (FR-16). Đây là cách người dùng iPhone ghi sổ ở P1–P2 (§9.1). Realizes UJ-1, UJ-2.
+- **Từ P1**, trên trình duyệt điện thoại (kể cả Safari trên iPhone), bố cục một cột vừa màn hình và ghi nhanh từ Mẫu đạt cùng mục tiêu số thao tác như app Android (FR-16). Đây là cách người dùng iPhone ghi sổ ở P1–P2, với mọi tính năng ngang bằng Money Manager của §9.1 trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-56). Realizes UJ-1, UJ-2.
 - Bản web ghi được khi mất mạng (FR-20) sau khi đã mở ít nhất một lần lúc có mạng. `[ASSUMPTION]`
-- Trên bản web, khoá app (FR-2) dùng PIN; sinh trắc học chỉ có khi trình duyệt hỗ trợ. Tính năng phụ thuộc nền tảng (widget, thông báo đẩy) có thể bị giới hạn trên bản web cho tới khi có app iOS; giới hạn cụ thể ở [addendum.md](addendum.md) §10. `[ASSUMPTION]`
+- Trên bản web, khoá app (FR-2) dùng PIN; sinh trắc học chỉ có khi trình duyệt hỗ trợ. Tính năng phụ thuộc nền tảng bị giới hạn trên bản web cho tới khi có app iOS: không có widget (FR-22); thông báo đẩy và nhắc ghi sổ (FR-56) chỉ ở mức cố gắng; giới hạn cụ thể ở [addendum.md](addendum.md) §10. `[ASSUMPTION]`
 - Bản web không có quảng cáo (FR-35).
 
-#### FR-22: Widget (F26) — P2 (Android), P3 (iOS)
-Người dùng có thể đặt widget trên màn hình chính để ghi nhanh và xem tổng thu chi Kỳ hiện tại.
+#### FR-22: Widget (F26) — P1 (Android), P3 (iOS)
+Người dùng có thể đặt widget trên màn hình chính Android để ghi nhanh và xem tổng thu chi Kỳ hiện tại. (Theo Money Manager.)
+- **Widget ghi nhanh:** nút Thu, Chi, Chuyển khoản nội bộ mở thẳng form ghi; tuỳ chọn hiện các Mẫu giao dịch (FR-16) để ghi bằng một chạm. `[ASSUMPTION: các kiểu widget cụ thể do UX chốt theo 3 kiểu widget của Money Manager]`
+- **Widget tổng:** Thu, Chi, Còn lại của Kỳ hiện tại, cùng quy tắc tổng của FR-25 (gồm ngoại lệ FR-50) và theo quyền xem của người dùng (FR-13).
+- Người dùng chỉnh được độ trong suốt của widget.
 - Widget theo quyền Vai trò: Người xem và Người ghi tạm khoá không thấy nút ghi. `[ASSUMPTION]`
-- Khi khoá app (FR-2) đang bật, widget không hiện số tiền. `[ASSUMPTION]`
+- Khi khoá app (FR-2) đang bật, widget không hiện số tiền, và nút ghi mở form chỉ sau khi mở khoá. `[ASSUMPTION]`
+- Widget tuân theo quy tắc riêng tư của Quỹ riêng (FR-13): không hiện Quỹ riêng hay Thu/Chi trong Quỹ riêng của người khác. Không có widget trên bản web ([addendum.md](addendum.md) §10).
 
 ### 4.7 Báo cáo, Ngân sách, tìm kiếm
 
 **Mô tả:** Biết tiền đi đâu, theo Kỳ của Hộ. Realizes UJ-3.
 
 #### FR-23: Kỳ tuỳ chỉnh (F20)
-Chủ hộ có thể chọn ngày bắt đầu Kỳ (1–28); mọi báo cáo và Ngân sách tính theo Kỳ này.
-- Đổi ngày bắt đầu Kỳ thì báo cáo các Kỳ cũ được tính lại theo quy tắc mới.
-- Ngân sách (FR-26) áp ngày bắt đầu mới từ Kỳ kế tiếp; Ngân sách của Kỳ hiện tại giữ nguyên tới hết Kỳ. `[ASSUMPTION]`
+Chủ hộ có thể chọn ngày bắt đầu Kỳ (1–28) và ngày đầu tuần; mọi báo cáo và Ngân sách tính theo Kỳ này, mọi báo cáo và cách xem theo tuần (FR-24, FR-25) tính theo ngày đầu tuần này.
+- Có cài đặt ngày đầu tuần như Money Manager (thay quy tắc cũ "ngày đầu tuần theo Ngôn ngữ giao diện" ở FR-45). `[ASSUMPTION: mặc định Thứ Hai]`
+- **Khác Money Manager có chủ đích:** ở Money Manager ngày đầu tuần là cài đặt của app trên từng máy; ở OurMoney đây là cài đặt của Hộ. Lý do: nếu mỗi người một ngày đầu tuần, tổng theo tuần của cùng một sổ sẽ khác nhau giữa vợ và chồng, đúng điều OurMoney muốn tránh. Ngày bắt đầu Kỳ cũng là cài đặt của Hộ vì cùng lý do.
+- Đổi ngày bắt đầu Kỳ có hiệu lực ngay cho cả báo cáo lẫn Ngân sách: mọi Kỳ, kể cả Kỳ hiện tại, được tính lại theo ranh giới mới; Ngân sách theo Danh mục giữ hạn mức đã đặt của mỗi Kỳ, chỉ đổi ranh giới, để biểu đồ Ngân sách so với thực chi luôn dùng cùng một khoảng. `[ASSUMPTION: như Money Manager, nơi ngày bắt đầu tháng là cài đặt hiển thị — kiểm tra trên máy đang dùng MM]`
 
 #### FR-24: Báo cáo cơ bản (F07)
-Thành viên có thể xem Thu, Chi, chênh lệch theo Kỳ, theo Danh mục, theo Quỹ, theo Tài khoản tiền, theo Người tạo.
-- Chuyển khoản nội bộ không bao giờ xuất hiện trong tổng Thu hay Chi.
-- Trong báo cáo theo Quỹ, các Quỹ riêng mà người xem báo cáo không được xem chi tiết gộp thành một dòng "Quỹ riêng" không tên (FR-13).
+Thành viên có thể xem Thu, Chi, chênh lệch theo Kỳ, theo Danh mục, theo Tài khoản tiền, theo Quỹ (các Tài khoản tiền loại Quỹ, FR-13), theo Người tạo.
+- **Loại khoảng thời gian:** tuần (theo ngày đầu tuần, FR-23), tháng (theo Kỳ), năm, hoặc khoảng tuỳ chọn. (Theo Money Manager.)
+- **Xu hướng nhiều khoảng** (Miễn phí, theo Money Manager; chuyển từ FR-27): biểu đồ Thu, Chi qua nhiều khoảng liên tiếp. Chạm một Danh mục trong báo cáo để xem biểu đồ xu hướng của riêng Danh mục đó qua nhiều khoảng. Bảng so sánh mọi Danh mục qua nhiều Kỳ đặt cạnh nhau thuộc Báo cáo nâng cao (FR-27).
+- Chuyển khoản nội bộ không xuất hiện trong tổng Thu hay Chi, trừ ngoại lệ Chuyển khoản tính như Chi (FR-50). Phí chuyển khoản tính là Chi (FR-14). Số tiền âm được trừ thẳng vào Danh mục của nó (FR-14).
+- Giao dịch của Tài khoản tiền đã tắt "Tính vào tổng" vẫn được tính (FR-7).
+- Mọi tổng bằng Tiền chính, quy đổi theo tỷ giá đã lưu của từng Giao dịch (FR-11).
+- **Báo cáo theo Tài khoản tiền và theo Quỹ:** mỗi khoản Chi thuộc đúng một Tài khoản tiền, kể cả phí chuyển khoản và Chuyển khoản tính như Chi (thuộc Tài khoản tiền nguồn, FR-14, FR-50), nên tổng các dòng bằng tổng Chi của báo cáo. Báo cáo theo Quỹ chỉ gồm các Tài khoản tiền loại Quỹ: Thu, Chi của từng Quỹ, và tiền nạp vào, rút ra (Chuyển khoản, không tính là Thu/Chi). `[ASSUMPTION: báo cáo theo Quỹ hiện cả tiền nạp, rút]`
+- Mỗi người xem chỉ thấy Quỹ riêng của chính mình; Thu/Chi trong Quỹ riêng của người khác không có trong báo cáo của họ, nên báo cáo khác nhau theo người xem (FR-13).
 
-#### FR-25: Tìm kiếm và hiển thị (F19)
-Thành viên có thể tìm theo ghi chú, lọc theo Tài khoản tiền, Danh mục, Quỹ, Người tạo, Tag, khoảng thời gian; xem dạng lịch; chọn giao diện sáng/tối.
-- Lọc nhiều điều kiện cùng lúc lấy những Giao dịch thoả tất cả điều kiện; danh sách kết quả hiện tổng Thu và tổng Chi của kết quả. `[ASSUMPTION]`
-- Không tìm hay lọc được theo Quỹ riêng mà người tìm không được xem chi tiết (FR-13).
+#### FR-25: Xem sổ, tìm kiếm và hiển thị (F19)
+Thành viên có thể xem sổ theo nhiều cách, tìm theo ghi chú, lọc theo Tài khoản tiền (một hay nhiều Tài khoản tiền, hoặc theo loại — ví dụ mọi Quỹ), Danh mục, Người tạo, Tag, khoảng thời gian; chọn giao diện sáng/tối. (Cách xem sổ theo Money Manager.)
+- **Các cách xem sổ:**
+  - **Ngày** — Giao dịch nhóm theo ngày, có Thu, Chi mỗi ngày.
+  - **Lịch** — lịch tháng có Thu, Chi, Còn lại từng ngày.
+  - **Tuần** — tổng Thu, Chi, Còn lại của từng tuần trong Kỳ (tuần bắt đầu theo FR-23); tuần đầu và tuần cuối của Kỳ có thể ít hơn 7 ngày vì bị cắt ở ranh giới Kỳ. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+  - **Tháng** — tổng Thu, Chi, Còn lại của từng Kỳ trong năm (mỗi "tháng" là một Kỳ, FR-23), để so các tháng với nhau.
+  - **Tổng kết** — Thu, Chi, Còn lại của Kỳ, chi theo Tài khoản tiền và tình hình Ngân sách (FR-26).
+- Mỗi cách xem hiện tổng Thu, Chi, Còn lại của khoảng đang xem; Chuyển khoản nội bộ không tính vào các tổng này, trừ ngoại lệ FR-50. Tổng bằng Tiền chính theo FR-11 và theo quyền xem của người xem (FR-13).
+- Ghi chú theo ngày (FR-55) hiện ở cách xem Ngày và Lịch; dòng chuyển số dư từ Kỳ trước (FR-54) hiện khi Hộ bật.
+- Mỗi Người dùng chọn màn mở đầu của sổ: Ngày hoặc Lịch. `[ASSUMPTION: theo từng Người dùng]`
+- Mỗi Người dùng đổi được màu hiển thị Thu và Chi (mặc định theo thiết kế). (Theo Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
+- Tìm kiếm theo ghi chú cũng tìm trong Ghi chú theo ngày (FR-55).
+- Lọc nhiều điều kiện cùng lúc lấy những Giao dịch thoả tất cả điều kiện; danh sách kết quả hiện tổng Thu và tổng Chi của kết quả (cùng quy tắc Chuyển khoản như trên) và chọn được tất cả kết quả để sửa hàng loạt (FR-52). `[ASSUMPTION]`
+- Tìm kiếm và lọc không trả về Thu/Chi trong Quỹ riêng của người khác, và không lọc được theo Quỹ riêng của người khác (FR-13).
 
-#### FR-26: Ngân sách cơ bản (F24) — P2, Miễn phí
-Chủ hộ có thể đặt Ngân sách theo Danh mục cho mỗi Kỳ; mọi Thành viên xem được biểu đồ Ngân sách so với thực chi.
-- Ngân sách của Kỳ trước được sao làm mặc định cho Kỳ mới; phần dư hoặc phần vượt không chuyển sang Kỳ sau (việc đó thuộc Ngân sách nâng cao, FR-27). `[ASSUMPTION]`
+#### FR-54: Chuyển số dư sang Kỳ sau (Carry-over)
+Chủ hộ có thể bật cài đặt Hộ "Chuyển số dư sang Kỳ sau" (mặc định tắt). Khi bật, số Còn lại (Thu − Chi) cuối mỗi Kỳ được chuyển sang đầu Kỳ kế tiếp trên các cách xem sổ (FR-25), và Còn lại của Kỳ mới tính cả phần chuyển sang. (Theo Money Manager.)
+- Phần chuyển sang hiện thành một dòng riêng đầu Kỳ, không phải Giao dịch, và đã gồm phần chuyển từ các Kỳ trước nữa. Chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch trong Hộ, kể cả dữ liệu nhập từ Money Manager (FR-30), dù cài đặt được bật sau đó. `[ASSUMPTION: điểm bắt đầu — kiểm tra trên máy đang dùng MM]`
+- Dòng chuyển sang hiện ở cách xem Ngày, Lịch và Tổng kết; cách xem Tuần và Tháng không có dòng này. `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+- Còn lại tính theo cùng quy tắc tổng của FR-25 (gồm ngoại lệ FR-50) và theo quyền xem của người xem (FR-13).
+- Màn Tài khoản tiền luôn hiện Số dư lũy kế, dù bật hay tắt cài đặt này.
+- Dòng chuyển sang không tính vào báo cáo Thu/Chi (FR-24) hay Ngân sách (FR-26). `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`
+
+#### FR-55: Ghi chú theo ngày
+Chủ hộ và Người ghi có thể tạo, sửa, xoá Ghi chú theo ngày: nội dung chữ gắn với một ngày, không phải Giao dịch, không có số tiền, tuỳ chọn một màu. (Theo Money Manager — tab Note.)
+- Một ngày có thể có nhiều Ghi chú theo ngày. Ghi chú theo ngày hiện ở cách xem Ngày và Lịch (FR-25), có danh sách riêng, và tìm được (FR-25).
+- Mọi Thành viên của Hộ thấy mọi Ghi chú theo ngày. `[ASSUMPTION: cả Hộ thấy]`
+- Ghi, sửa được khi mất mạng và đồng bộ như Giao dịch (FR-20); có trong file xuất của Hộ (FR-31). `[ASSUMPTION]`
+
+#### FR-26: Ngân sách cơ bản (F24) — Miễn phí
+Chủ hộ có thể đặt Ngân sách theo Danh mục cho mỗi Kỳ; mọi Thành viên xem được biểu đồ Ngân sách so với thực chi. Có từ P1, như Money Manager.
+- Thực chi tính theo cùng quy tắc của báo cáo (FR-24): số tiền âm được trừ thẳng; quy đổi về Tiền chính theo tỷ giá đã lưu của từng Giao dịch (FR-11); theo quyền xem của người xem, nên không gồm Chi trong Quỹ riêng của người khác (FR-13).
+- Ngân sách của Kỳ trước được sao làm mặc định cho Kỳ mới; phần dư hoặc phần vượt không chuyển sang Kỳ sau (Chuyển Ngân sách dư/vượt thuộc Ngân sách nâng cao, FR-27; khác Carry-over ở FR-54). `[ASSUMPTION]`
 
 #### FR-27: Báo cáo nâng cao (F14) — P3
-Thành viên có thể xem xu hướng nhiều Kỳ, so sánh Kỳ và xuất PDF/Excel; Chủ hộ có thể dùng Ngân sách nâng cao (§3).
-- File PDF/Excel chỉ chứa dữ liệu người xuất được xem (FR-13).
+Thành viên có thể so sánh chi tiết các Kỳ theo từng Danh mục và xuất báo cáo PDF; Chủ hộ có thể dùng Ngân sách nâng cao (§3).
+- **So sánh chi tiết các Kỳ:** một bảng đặt mọi Danh mục qua N Kỳ cạnh nhau, có chênh lệch số tiền và phần trăm giữa các Kỳ. Phần này khác biểu đồ xu hướng của một Danh mục ở FR-24 (Miễn phí). `[ASSUMPTION: nội dung so sánh — Q4]`
+- Xu hướng nhiều khoảng (FR-24), cách xem Tháng so các tháng theo tổng (FR-25) và xuất Excel (FR-31) là Miễn phí và đã chuyển khỏi FR-27, theo Money Manager.
+- File PDF chỉ chứa dữ liệu người xuất được xem (FR-13).
 - `[ASSUMPTION: thuộc Gói trả phí như tài liệu gốc — chờ xác nhận, Q4]`
 
-### 4.8 Thông báo nhắc — P2
+### 4.8 Thông báo nhắc
 
-**Mô tả:** Nhắc đúng lúc để sổ không bị sót. Realizes UJ-5. `[ASSUMPTION: cả tính năng — tài liệu kỹ thuật có dịch vụ đẩy thông báo nhưng chưa định nghĩa thông báo nào]`
+**Mô tả:** Nhắc đúng lúc để sổ không bị sót. Nhắc ghi sổ hằng ngày (FR-56) có từ P1 như Money Manager; nhắc Giao dịch định kỳ và cảnh báo Ngân sách từ P2. Realizes UJ-5. `[ASSUMPTION: FR-28, FR-29 — tài liệu kỹ thuật có dịch vụ đẩy thông báo nhưng chưa định nghĩa thông báo nào]`
 
-#### FR-28: Nhắc Giao dịch định kỳ
+#### FR-56: Nhắc ghi sổ hằng ngày
+Chủ hộ và Người ghi có thể bật nhắc ghi sổ hằng ngày vào giờ tự chọn; mặc định tắt. (Theo Money Manager.)
+- Cài đặt theo từng Người dùng và từng thiết bị. `[ASSUMPTION: theo thiết bị]`
+- **App Android:** nhắc là thông báo cục bộ hẹn giờ trên thiết bị, chạy cả khi mất mạng.
+- **Bản web (kể cả iPhone), có từ P1 ở mức cố gắng:** trình duyệt không tự hẹn giờ được khi trang đã đóng, nên nhắc là thông báo đẩy gửi qua mạng từ máy chủ. Nhắc chỉ tới khi thiết bị có mạng lúc đến giờ và Người dùng đã cho phép thông báo; trên iPhone, chỉ khi bản web đã được thêm vào màn hình chính (iOS 16.4 trở lên). Trình duyệt có thể trễ hoặc không hiện; app không hứa nhắc luôn tới. Chi tiết ở [addendum.md](addendum.md) §10. `[ASSUMPTION: có nhắc trên bản web ở P1]`
+- Nội dung nhắc không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
+
+#### FR-28: Nhắc Giao dịch định kỳ — P2
 Thành viên nhận thông báo đẩy trước ngày đến hạn của Giao dịch định kỳ (mặc định trước 1 ngày, tắt được).
 
-#### FR-29: Cảnh báo Ngân sách
-Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Danh mục đạt 80% và 100% Ngân sách (tắt được).
+#### FR-29: Cảnh báo Ngân sách — P2
+Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Danh mục đạt 80% và 100% Ngân sách (tắt được). Số đã chi tính theo quyền xem của người nhận (FR-13, FR-26).
 - Nội dung thông báo không hiện số tiền trên màn hình khoá nếu khoá app (FR-2) đang bật.
 
 ### 4.9 Dữ liệu của người dùng: nhập, xuất, xoá
@@ -368,14 +502,26 @@ Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Dan
 #### FR-30: Nhập từ Money Manager (F15)
 Chủ hộ có thể nhập file xuất Excel/CSV của Money Manager (Realbyte): Tài khoản tiền, Danh mục, Giao dịch.
 - Trước khi ghi, app hiện bản xem trước, số dòng hợp lệ, và từng dòng lỗi với lý do.
-- Danh mục/Tài khoản tiền chưa có được đề xuất tạo mới hoặc ánh xạ vào cái có sẵn.
+- Danh mục/Tài khoản tiền chưa có được đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản của Money Manager ánh xạ được thành Quỹ chung (FR-13). `[ASSUMPTION]`
 - Nhập lại cùng một file không tạo Giao dịch trùng. `[ASSUMPTION]`
+- **Được nhập:** Tài khoản tiền (tên, nhóm, tiền tệ, số dư ban đầu), Danh mục và Danh mục con, Thu và Chi (kể cả số tiền âm), Chuyển khoản, ghi chú, ngày giờ, tiền tệ. Hai dòng chuyển đi và chuyển đến của cùng một Chuyển khoản được ghép thành **một** Chuyển khoản nội bộ; phí thành khoản Chi gắn kèm (FR-14); Chuyển khoản khác tiền tệ giữ số tiền hai phía (FR-11). Khoản Chi trả góp vào sổ với đủ số tiền ở ngày mua (FR-53). `[ASSUMPTION: theo nội dung file xuất của Money Manager — cần file mẫu thật, §11]`
+- **Không nhập được, khai lại bằng tay sau khi nhập:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt sao kê, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại này. `[ASSUMPTION: file xuất của Money Manager không chứa các phần này]`
+
+#### FR-57: Nhập hàng loạt từ file Excel theo mẫu
+Chủ hộ có thể tải file Excel mẫu trong app, điền Giao dịch vào đó (từ bất kỳ nguồn nào, không chỉ Money Manager) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
+- Mẫu có các cột: ngày giờ, loại (Thu, Chi, Chuyển khoản nội bộ), số tiền, tiền tệ, Tài khoản tiền, Tài khoản tiền đích, tỷ giá và số tiền đích (cho Chuyển khoản khác tiền tệ, FR-11), phí, Danh mục, Danh mục con, ghi chú, Tag. Không có cột Quỹ: Quỹ là một Tài khoản tiền (FR-13). Tên cột theo Ngôn ngữ giao diện (FR-43). `[ASSUMPTION: bộ cột của mẫu]`
+- Xem trước, báo dòng hợp lệ và từng dòng lỗi kèm lý do, ánh xạ Danh mục/Tài khoản tiền và chống nhập trùng như FR-30.
+- Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Ở dòng Chuyển khoản, cột Danh mục bị bỏ qua (FR-14).
+- File Excel xuất từ OurMoney (FR-31) dùng cùng bộ cột với mẫu này, nên nhập lại được qua FR-57 (theo Money Manager, nơi file xuất và file mẫu nhập dùng chung định dạng). `[ASSUMPTION]`
 
 #### FR-31: Xuất dữ liệu và xoá tài khoản (F08 + pháp lý + Google Play)
-Chủ hộ có thể xuất toàn bộ dữ liệu Hộ ra CSV/JSON. Người dùng có thể tự xoá tài khoản của mình và dữ liệu đi kèm; Chủ hộ có thể xoá cả Hộ. Xoá tài khoản là **điều kiện bắt buộc để đưa app lên Google Play** (CR-10), nên có từ bản đầu tiên phát hành qua Google Play.
+Mọi Thành viên có thể xuất dữ liệu Hộ mà mình được xem (FR-13), toàn bộ hoặc một khoảng thời gian, ra Excel, CSV hoặc JSON. Xuất Excel là Miễn phí, theo Money Manager (chuyển từ FR-27). `[ASSUMPTION: chọn khoảng thời gian khi xuất; mọi Thành viên, kể cả Người xem, đều xuất được như ở Money Manager]` Người dùng có thể tự xoá tài khoản của mình và dữ liệu đi kèm; Chủ hộ có thể xoá cả Hộ. Xoá tài khoản là **điều kiện bắt buộc để đưa app lên Google Play** (CR-10), nên có từ bản đầu tiên phát hành qua Google Play.
 
 **Xuất dữ liệu**
-- File xuất dùng tên cột theo Ngôn ngữ giao diện (FR-43) và tuân theo quy tắc riêng tư của Quỹ riêng (FR-13).
+- Mọi định dạng tuân theo quy tắc riêng tư của Quỹ riêng (FR-13): file chỉ chứa Quỹ riêng của chính người xuất; Chuyển khoản vào/ra Quỹ riêng của người khác ghi "Quỹ riêng". Vì vậy không ai, kể cả Chủ hộ, xuất được Quỹ riêng của người khác.
+- File Excel và CSV dùng tên cột theo Ngôn ngữ giao diện (FR-43); file Excel dùng cùng bộ cột với file mẫu nhập (FR-57).
+- File JSON dùng tên trường kỹ thuật cố định, không theo ngôn ngữ, kèm phiên bản định dạng, để khôi phục được (FR-49) dù người xuất và người khôi phục dùng ngôn ngữ khác nhau.
+- File xuất gồm cả Ghi chú theo ngày (FR-55), Trả góp (FR-53) và cài đặt Tài khoản tiền (loại, kể cả Quỹ; nhóm; Tính vào tổng; Chuyển khoản tính như Chi; cài đặt thẻ). `[ASSUMPTION]`
 
 **Xoá tài khoản**
 - **Hai đường vào:** (1) trong app, ở Cài đặt → Tài khoản, tìm được không quá 3 lần chạm từ màn hình chính; (2) trên bản web (FR-21), qua một link công khai không cần cài app — người đã gỡ app vẫn đăng nhập và xoá được. Link này được khai báo trong mục An toàn dữ liệu (Data safety) trên Google Play.
@@ -384,7 +530,7 @@ Chủ hộ có thể xuất toàn bộ dữ liệu Hộ ra CSV/JSON. Người d�
 - Dữ liệu được giữ lại sau khi xoá (vì nghĩa vụ pháp lý hoặc vì thuộc Hộ còn Thành viên khác) và thời hạn giữ được nêu rõ trên màn hình xác nhận và trong chính sách bảo mật.
 - Người dùng bị xoá không còn trong Hộ nào; Giao dịch họ tạo trong Hộ còn Thành viên khác vẫn ở lại Hộ nhưng tên Người tạo đổi thành "Thành viên cũ". Quỹ riêng của họ xử lý như khi rời Hộ (FR-6). `[ASSUMPTION]`
 - Hộ mà người xoá là Thành viên duy nhất bị xoá cùng tài khoản.
-- Chủ hộ của một Hộ còn Thành viên khác **không bị chặn xoá tài khoản**: ngay trong luồng xoá, app yêu cầu chọn Chủ hộ mới; nếu bỏ qua, quyền Chủ hộ chuyển cho Người ghi vào Hộ sớm nhất, không có Người ghi thì cho Thành viên vào Hộ sớm nhất. `[ASSUMPTION]`
+- Chủ hộ của một Hộ còn Thành viên khác **không bị chặn xoá tài khoản**: ngay trong luồng xoá, app yêu cầu chọn Chủ hộ mới; nếu bỏ qua, quyền Chủ hộ chuyển cho Người ghi vào Hộ sớm nhất, không có Người ghi thì cho Thành viên vào Hộ sớm nhất; Thành viên trẻ em không bao giờ được chọn (FR-47). `[ASSUMPTION]`
 - Người dùng đang là người mua Gói trả phí: trước khi xoá, app nhắc rằng gói đăng ký phải tự huỷ trên Google Play/App Store (app không huỷ thay được) và mở trang quản lý gói của cửa hàng. Khi tài khoản bị xoá, Hộ đang được áp Gói đó về Gói Miễn phí theo FR-34.
 - Rút lại đồng ý xử lý dữ liệu (CR-1) được xử lý như yêu cầu xoá tài khoản, qua cùng màn hình xác nhận hai bước. `[ASSUMPTION]`
 - Từ P3, app iOS có cùng luồng xoá trong app theo yêu cầu của App Store.
@@ -394,6 +540,7 @@ Chủ hộ có thể tạo Hộ mới từ file JSON do OurMoney xuất (FR-31),
 - Khôi phục luôn vào một Hộ mới, không trộn vào Hộ đang có, để không sinh Giao dịch trùng. `[ASSUMPTION]`
 - Trước khi ghi, app hiện bản xem trước như FR-30; file hỏng hoặc khác phiên bản định dạng được báo lỗi rõ.
 - Thành viên không được khôi phục theo; Giao dịch giữ tên Người tạo dạng chữ, và Chủ hộ mời lại Thành viên qua Lời mời (FR-4). `[ASSUMPTION]`
+- File chỉ có những gì người xuất được xem (FR-31): Quỹ riêng của chính người xuất trở thành Quỹ riêng của người khôi phục; Quỹ riêng của người khác không có trong file, nên Hộ mới chỉ thấy các Chuyển khoản vào/ra của chúng, phía Quỹ ghi "Quỹ riêng" và trỏ tới một Quỹ riêng lưu trữ ẩn danh. `[ASSUMPTION]`
 - Người dùng không cần tự giữ file này để dữ liệu an toàn: dữ liệu đã được sao lưu ở máy chủ (NFR-9).
 
 ### 4.10 Làm quen lần đầu — P2
@@ -428,7 +575,7 @@ Khi Gói trả phí đang áp cho Hộ hết hạn mà không gia hạn, hoặc 
 - Nếu Hộ có hơn 1 Người ghi, Chủ hộ chọn một Người ghi giữ quyền ghi; những Người ghi còn lại thành Người ghi tạm khoá (§3) cho đến khi Hộ có Gói trả phí trở lại.
 - Chủ hộ chọn được từ khi app báo Gói sắp hết hạn (7 ngày trước), hoặc ngay khi Hộ mất Gói vì lý do khác, và đổi lựa chọn được bất cứ lúc nào sau đó. Khi Chủ hộ chưa chọn, Người ghi vào Hộ sớm nhất giữ quyền ghi. Khi Người ghi đang giữ quyền ghi rời Hộ, Người ghi tạm khoá vào Hộ sớm nhất có lại quyền ghi. `[ASSUMPTION]`
 - Người ghi tạm khoá không chiếm chỗ Người xem. Chủ hộ có thể đổi Người ghi tạm khoá thành Người xem nếu còn chỗ (FR-6).
-- Hộ có Người ghi tạm khoá hoặc vượt 3 Thành viên vẫn giữ mọi Thành viên nhưng không mời thêm được ai đến khi có Gói trả phí trở lại hoặc tự giảm về đúng giới hạn.
+- Hộ có Người ghi tạm khoá hoặc đang vượt giới hạn Gói Miễn phí (§5, FR-4) vẫn giữ mọi Thành viên nhưng không mời thêm được ai đến khi có Gói trả phí trở lại hoặc tự giảm về đúng giới hạn.
 - Quỹ chung vượt giới hạn xử lý theo FR-13. Ảnh đã tải vẫn giữ; ảnh mới bị chặn khi Hộ vượt dung lượng ảnh của Gói Miễn phí (FR-19). `[ASSUMPTION]`
 - Hạn mức Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp (00:00 giờ Việt Nam, FR-40). `[ASSUMPTION]`
 - Quảng cáo xuất hiện lại (FR-35).
@@ -452,7 +599,7 @@ Chủ sản phẩm có thể bật/tắt tính năng, chỉnh giới hạn từn
 
 ### 4.13 Trợ lý AI — P3
 
-**Mô tả:** Chủ hộ và Người ghi ghi Giao dịch bằng câu nhắn tự nhiên (tiếng Việt hoặc tiếng Anh, FR-46) hoặc ảnh hoá đơn. Trợ lý AI hiểu số tiền viết kiểu đời thường ("20k", "1tr2", "50 nghìn"), suy ra loại Giao dịch, Danh mục, Tài khoản tiền, Quỹ, thời gian, rồi trả về Giao dịch đề xuất. **Không có gì vào sổ khi Người dùng chưa xác nhận.** Số Lượt AI mỗi ngày tuỳ Gói. Trợ lý AI cần mạng; khi mất mạng, app mở form ghi tay. Người xem và Người ghi tạm khoá không dùng Trợ lý AI vì không có quyền ghi. Tính năng này đổi so với tài liệu kỹ thuật (vốn loại tính năng AI phân loại giao dịch) theo quyết định của chủ sản phẩm. Realizes UJ-6.
+**Mô tả:** Chủ hộ và Người ghi ghi Giao dịch bằng câu nhắn tự nhiên (tiếng Việt hoặc tiếng Anh, FR-46) hoặc ảnh hoá đơn. Trợ lý AI hiểu số tiền viết kiểu đời thường ("20k", "1tr2", "50 nghìn"), suy ra loại Giao dịch, Danh mục, Tài khoản tiền (kể cả Quỹ), thời gian, rồi trả về Giao dịch đề xuất. **Không có gì vào sổ khi Người dùng chưa xác nhận.** Số Lượt AI mỗi ngày tuỳ Gói. Trợ lý AI cần mạng; khi mất mạng, app mở form ghi tay. Người xem và Người ghi tạm khoá không dùng Trợ lý AI vì không có quyền ghi. Tính năng này đổi so với tài liệu kỹ thuật (vốn loại tính năng AI phân loại giao dịch) theo quyết định của chủ sản phẩm. Realizes UJ-6.
 
 #### FR-37: Ghi bằng tin nhắn
 Chủ hộ và Người ghi có thể nhắn cho Trợ lý AI một câu mô tả khoản thu/chi/chuyển và nhận lại Giao dịch đề xuất.
@@ -487,7 +634,7 @@ Hệ thống giới hạn số Lượt AI mỗi Hộ mỗi ngày: **Miễn phí 
 - Hạn mức từng Gói chỉnh từ xa được (FR-36). Các con số trên là tạm thời cho tới khi có ước tính chi phí mỗi Lượt AI (§5).
 
 #### FR-41: Đề xuất theo thói quen của Hộ
-Trợ lý AI dùng Danh mục, Tài khoản tiền, Quỹ và Mẫu giao dịch của chính Hộ khi đề xuất, không tự tạo Danh mục mới. Trong các Quỹ riêng, chỉ dùng Quỹ riêng của chính người nhắn (FR-13).
+Trợ lý AI dùng Danh mục, Tài khoản tiền và Mẫu giao dịch của chính Hộ khi đề xuất, không tự tạo Danh mục mới. Tài khoản tiền chỉ gồm những cái người nhắn được xem: Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác (FR-13). Giao dịch đề xuất là Chuyển khoản thì không có Danh mục (FR-14).
 - Khi Thành viên sửa Danh mục trên thẻ đề xuất, lần sau câu nhắn tương tự trong Hộ ưu tiên Danh mục đã sửa. `[ASSUMPTION]`
 - Tài khoản tiền mặc định khi câu nhắn không nói rõ: Tài khoản tiền Thành viên đó dùng gần nhất. `[ASSUMPTION]`
 
@@ -513,7 +660,7 @@ Lần đầu dùng, Người dùng được giải thích dữ liệu nào gửi
 Người dùng có thể chọn Ngôn ngữ giao diện (tiếng Việt hoặc tiếng Anh) trong cài đặt; lần đầu mở app, ngôn ngữ mặc định theo ngôn ngữ thiết bị.
 - P1: khung đa ngôn ngữ đủ và tiếng Việt hoàn chỉnh; tiếng Anh có thể chưa đủ mọi màn hình (chỗ chưa dịch hiện tiếng Việt), và ngôn ngữ thiết bị chưa hỗ trợ mặc định tiếng Việt. Từ P2, tiếng Anh hoàn chỉnh cho mọi màn hình, và ngôn ngữ thiết bị chưa hỗ trợ mặc định tiếng Anh. `[ASSUMPTION]`
 - Đổi ngôn ngữ có hiệu lực ngay, không cần đăng nhập lại, và đồng bộ theo Người dùng trên mọi thiết bị.
-- Mọi chữ do app tạo ra đều theo ngôn ngữ đã chọn: màn hình, thông báo lỗi, thông báo đẩy (FR-28, FR-29), email, luồng làm quen (FR-32), màn hình đồng ý và chính sách bảo mật (CR-1, CR-2), file xuất (tên cột trong FR-31).
+- Mọi chữ do app tạo ra đều theo ngôn ngữ đã chọn: màn hình, thông báo lỗi, thông báo đẩy và nhắc (FR-28, FR-29, FR-56), email, luồng làm quen (FR-32), màn hình đồng ý và chính sách bảo mật (CR-1, CR-2), file xuất (tên cột trong FR-31) và file Excel mẫu (FR-57).
 - Bản web dùng cùng lựa chọn ngôn ngữ với app.
 - Từ P2, trang giới thiệu trên Google Play/App Store có cả hai ngôn ngữ.
 
@@ -522,8 +669,9 @@ Tên Danh mục, Tài khoản tiền, Quỹ, Mẫu giao dịch, ghi chú là d�
 - Bộ Danh mục mặc định của Hộ mới (FR-3, FR-12) được tạo theo ngôn ngữ của người tạo Hộ; sau đó là dữ liệu của Hộ như mọi Danh mục khác. `[ASSUMPTION]`
 
 #### FR-45: Định dạng theo ngôn ngữ
-Số tiền, ngày giờ, ngày đầu tuần hiển thị theo quy ước của ngôn ngữ đã chọn (ví dụ `20.000 ₫` và `24/11/2026` ở tiếng Việt; `₫20,000` và `Nov 24, 2026` ở tiếng Anh), độc lập với Tiền chính của Hộ.
+Số tiền và ngày giờ hiển thị theo quy ước của ngôn ngữ đã chọn (ví dụ `20.000 ₫` và `24/11/2026` ở tiếng Việt; `₫20,000` và `Nov 24, 2026` ở tiếng Anh), độc lập với Tiền chính của Hộ. Ngày đầu tuần không theo ngôn ngữ mà theo cài đặt của Hộ (FR-23).
 - Ô nhập số tiền hiểu dấu phân cách theo Ngôn ngữ giao diện. Với tiền tệ không có phần thập phân (như VND), cả `.` và `,` đều là dấu phân cách hàng nghìn. Ô nhập luôn hiện số tiền đã hiểu trước khi lưu. `[ASSUMPTION]`
+- Với tiền tệ có phần thập phân (như USD, EUR — FR-11): dấu thập phân theo Ngôn ngữ giao diện (tiếng Việt `,`, tiếng Anh `.`), dấu còn lại là phân cách hàng nghìn; số chữ số sau dấu thập phân không vượt số chữ số của tiền tệ đó. Ví dụ ở tiếng Việt, `1.500,5` USD là một nghìn năm trăm phẩy năm đô; ở tiếng Anh viết `1,500.5`. Hiển thị luôn đủ số chữ số của tiền tệ (`1.500,50 US$`). `[ASSUMPTION]`
 
 #### FR-46: Trợ lý AI song ngữ — P3
 Trợ lý AI (§4.13) hiểu tin nhắn tiếng Việt và tiếng Anh (kể cả trộn lẫn hai thứ tiếng trong một câu) và trả lời theo Ngôn ngữ giao diện của Người dùng. `[ASSUMPTION: Trợ lý AI song ngữ ngay khi ra mắt]`
@@ -557,13 +705,14 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | Thành viên được ghi (Chủ hộ + Người ghi) | **Tối đa 2** | Không giới hạn | Không giới hạn |
 | Người xem | **Tối đa 1** | Không giới hạn | Không giới hạn |
 | Tổng số Thành viên | **Tối đa 3** | Không giới hạn | Không giới hạn |
-| Số Quỹ chung | **Giới hạn** (Q3) | Không giới hạn | Không giới hạn |
+| Số Quỹ chung (Tài khoản tiền loại Quỹ chung, FR-13; các loại Tài khoản tiền khác không giới hạn) | **Giới hạn** (Q3) | Không giới hạn | Không giới hạn |
 | Quỹ riêng | Không giới hạn `[ASSUMPTION]` | Không giới hạn | Không giới hạn |
 | Quảng cáo trên app mobile | Có, vừa phải | Không | Không |
 | **Lượt AI mỗi ngày (FR-40)** | **5** | 50 | Không giới hạn (có ngưỡng sử dụng hợp lý) |
 | Ngân sách cơ bản (FR-26) | Có | Có | Có |
 | Dung lượng ảnh hoá đơn | **Giới hạn** (Q3) | Lớn hơn `[ASSUMPTION]` | Như Premium `[ASSUMPTION]` |
-| Báo cáo nâng cao, Ngân sách nâng cao, xuất PDF/Excel (FR-27) | Không `[ASSUMPTION]` | Có `[ASSUMPTION]` | Có `[ASSUMPTION]` |
+| Xu hướng nhiều khoảng (FR-24), xuất Excel (FR-31) | Có | Có | Có |
+| Báo cáo nâng cao: so sánh Kỳ theo Danh mục, xuất PDF; Ngân sách nâng cao (FR-27) | Không `[ASSUMPTION]` | Có `[ASSUMPTION]` | Có `[ASSUMPTION]` |
 | Đa tiền tệ (FR-11) | Có | Có | Có |
 
 - **Đồng bộ luôn miễn phí** (nguyên tắc 4, §1.1).
@@ -573,13 +722,13 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 - `[NOTE FOR PM]` 5 Lượt AI/ngày ở Gói Miễn phí được bù bằng quảng cáo không cá nhân hoá, không có trên web; cả chi phí mỗi Lượt AI lẫn doanh thu quảng cáo mỗi Hộ đều chưa có số (SM-C4). Hạn mức 5/50 là tạm thời, chỉnh qua FR-36. Ước tính chi phí mỗi Lượt AI là điều kiện trước khi chốt giá (Q2).
 - Bán theo tháng và theo năm; không bán gói trọn đời vì chi phí vận hành là chi phí định kỳ.
 - Khoảng giá tham chiếu thị trường VN: 39–59 nghìn đồng/tháng, 149–449 nghìn đồng/năm (xem [research-landscape.md](research-landscape.md)). Giá chưa chốt (Q2).
-- Ngân sách cơ bản là Miễn phí; chỉ Ngân sách nâng cao thuộc Gói trả phí (Q4) — sửa mâu thuẫn trong tài liệu kỹ thuật.
+- Ngân sách cơ bản (theo Danh mục), xu hướng nhiều khoảng, xuất Excel và đa tiền tệ là Miễn phí như ở Money Manager (quyết định của chủ sản phẩm, 25/11/2026); xếp Ngân sách cơ bản vào Miễn phí cũng sửa mâu thuẫn trong tài liệu kỹ thuật. Chỉ Ngân sách nâng cao thuộc Gói trả phí (Q4).
 
 ## 6. Yêu cầu phi chức năng xuyên suốt
 
 - **NFR-1 Offline:** mọi thao tác xem, tạo, sửa Giao dịch dùng được khi mất mạng; không mất dữ liệu đã ghi khi app bị tắt trước lúc đồng bộ.
 - **NFR-2 Đồng bộ:** khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Phụ thuộc vùng đặt dữ liệu (Q13). `[ASSUMPTION: tài liệu gốc ghi "vài giây"]`
-- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget (chỉ app mobile), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21.
+- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget (chỉ app mobile), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
 - **NFR-4 Chi phí:** chi phí hạ tầng 0 USD ở giai đoạn gia đình; gần 0 USD tới khoảng 1.000 người dùng hoạt động/ngày; có cảnh báo khi chi phí vượt ngân sách đặt trước. Chi phí AI được đo riêng theo Hộ và theo Gói; có cảnh báo và có thể tạm tắt Trợ lý AI từ xa khi chi phí vượt ngân sách.
 - **NFR-5 Mở rộng:** phục vụ tới 10.000 Hộ hoạt động, mỗi Hộ tới 10 Thành viên và 5.000 Giao dịch/năm, mà không phải thay kiến trúc. `[ASSUMPTION: con số]`
 - **NFR-6 Bảo mật:** dữ liệu mã hoá khi truyền và khi lưu; mỗi Hộ chỉ đọc được dữ liệu của mình (FR-5); không bao giờ lưu mật khẩu ngân hàng.
@@ -587,7 +736,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 - **NFR-8 Quan sát:** ghi nhận lỗi crash, số liệu sử dụng ẩn danh, cảnh báo chi phí. Số liệu sử dụng không chứa số tiền, ghi chú, tên Tài khoản tiền hay Danh mục.
 - **NFR-9 Sao lưu:** dữ liệu được sao lưu định kỳ ở máy chủ, Người dùng không phải tự sao lưu; mất dữ liệu tối đa 24 giờ khi khôi phục từ sao lưu. `[ASSUMPTION: RPO]`
 - **NFR-10 Độ ổn định:** tỷ lệ phiên không crash ≥ 99,5%. `[ASSUMPTION]`
-- **NFR-11 Khả năng tiếp cận:** hỗ trợ cỡ chữ hệ thống và trình đọc màn hình ở các luồng ghi Giao dịch và xem báo cáo; cỡ chữ hệ thống tới 200% không làm vỡ luồng ghi Giao dịch. `[ASSUMPTION]`
+- **NFR-11 Khả năng tiếp cận:** hỗ trợ cỡ chữ hệ thống và trình đọc màn hình ở các luồng ghi Giao dịch và xem báo cáo; cỡ chữ hệ thống tới 200% không làm vỡ luồng ghi Giao dịch. `[ASSUMPTION]` App có cài đặt "Cỡ chữ" riêng (100–200%, mặc định theo hệ thống trên app native), vì Safari trên iPhone không truyền cỡ chữ hệ thống cho bản web (chủ sản phẩm quyết 25/11/2026, từ review UX).
 - **NFR-12 Thời gian:** ngày giờ lưu theo chuẩn quốc tế (UTC), hiển thị theo múi giờ thiết bị. Các mốc theo ngày của hệ thống (đặt lại Lượt AI FR-40, huỷ Giao dịch đề xuất FR-39) dùng giờ Việt Nam.
 
 ## 7. Quyền riêng tư và pháp lý
@@ -598,13 +747,13 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | --- | --- | --- |
 | CR-1 | Màn hình đồng ý xử lý dữ liệu khi đăng ký, nêu rõ dữ liệu nhạy cảm và mục đích; rút lại được (rút lại được xử lý như yêu cầu xoá tài khoản, FR-31); lưu bằng chứng đồng ý (ai, lúc nào, phiên bản điều khoản). | P1 |
 | CR-2 | Chính sách bảo mật công khai trên website (FR-48; cũng bắt buộc với Google Play, App Store, AdMob). Màn hình đồng ý và chính sách có bản tiếng Việt và tiếng Anh; khi hai bản khác nhau, bản tiếng Việt có giá trị. `[ASSUMPTION]` | Bản tối thiểu tiếng Việt: P1, trước lần đầu lên Google Play. Bản đầy đủ song ngữ trên website: P2 |
-| CR-3 | Xuất và xoá toàn bộ dữ liệu của Người dùng hoặc cả Hộ (FR-31). | P1 |
+| CR-3 | Xuất dữ liệu mà Người dùng được xem, gồm toàn bộ dữ liệu của chính họ kể cả Quỹ riêng (FR-31); xoá toàn bộ dữ liệu của Người dùng hoặc cả Hộ (FR-31). | P1 |
 | CR-4 | Quảng cáo không cá nhân hoá; không chia sẻ dữ liệu chi tiêu cho mạng quảng cáo (FR-35). | P3 |
 | CR-5 | Nhật ký thao tác quản trị (thao tác của Chủ sản phẩm và đội vận hành trên dữ liệu người dùng) `[ASSUMPTION: phạm vi]`; quy trình xử lý và thông báo khi lộ lọt dữ liệu. | P2 |
 | CR-6 | Hồ sơ đánh giá tác động xử lý dữ liệu (DPIA) và hồ sơ đánh giá chuyển dữ liệu ra nước ngoài, gửi cơ quan có thẩm quyền; hồ sơ nêu vùng đặt dữ liệu (Q13). | Trước beta công khai (P2) `[ASSUMPTION]` |
 | CR-7 | Chỉ định người phụ trách bảo vệ dữ liệu cá nhân. | Trước beta công khai (P2) `[ASSUMPTION]` |
 | CR-8 | Dữ liệu của Thành viên trẻ em (FR-47): Lời mời cho Thành viên trẻ em cần đồng ý của cha mẹ/người giám hộ theo luật, có lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. `[ASSUMPTION: ngưỡng tuổi — Q12]` | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
-| CR-9 | Trợ lý AI: (1) Đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42). (2) Chỉ gửi tối thiểu cần thiết: câu nhắn/ảnh, tên Danh mục, Tài khoản tiền, Quỹ chung và Quỹ riêng của chính người nhắn, Mẫu giao dịch của Hộ, ánh xạ học từ thói quen (FR-41), giờ hiện tại. Không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên. (3) Hợp đồng với nhà cung cấp cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý. (4) Nhà cung cấp AI được đưa vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6). (5) Lịch sử trò chuyện tự xoá sau 30 ngày. `[ASSUMPTION: thời hạn 30 ngày]` | P3 |
+| CR-9 | Trợ lý AI: (1) Đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42). (2) Chỉ gửi tối thiểu cần thiết: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác), Mẫu giao dịch người nhắn được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại. Không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên. (3) Hợp đồng với nhà cung cấp cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý. (4) Nhà cung cấp AI được đưa vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6). (5) Lịch sử trò chuyện tự xoá sau 30 ngày. `[ASSUMPTION: thời hạn 30 ngày]` | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá được trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật dữ liệu, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store có yêu cầu tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
 
 `[NOTE FOR PM]` Cần người có chuyên môn pháp lý xác nhận CR-6…CR-9 (thời điểm bắt buộc, có được miễn trừ cho cá nhân/khởi nghiệp không, ngưỡng tuổi trẻ em — Q12, vùng đặt dữ liệu — Q13) trước khi mở beta công khai. Mức phạt có thể tới 5% doanh thu.
@@ -612,8 +761,8 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 ## 8. Ngoài mục tiêu (Non-Goals)
 
 - Không phải app kế toán doanh nghiệp hay hộ kinh doanh.
-- Không quản lý đầu tư, chứng khoán, tiền số.
-- Không giữ tiền, không chuyển tiền thật, không kết nối thanh toán — OurMoney chỉ ghi sổ.
+- Không quản lý đầu tư, chứng khoán, tiền số. Tài khoản tiền loại đầu tư (FR-10) chỉ ghi số dư như Money Manager, không theo dõi giá hay danh mục đầu tư.
+- Không giữ tiền, không chuyển tiền thật, không kết nối thanh toán — OurMoney chỉ ghi sổ. Quỹ (FR-13) cũng chỉ là sổ ghi cho tiền đang nằm ở nơi khác (quỹ nhóm MoMo, tiền mặt để riêng…).
 - Không đọc thông báo ngân hàng và không đồng bộ ngân hàng trong P1–P3 (để ở backlog, §9.4).
 - Không mã hoá đầu cuối, không có bản desktop native.
 - Trợ lý AI không tự ghi vào sổ khi chưa có xác nhận, không tư vấn tài chính hay đầu tư, không trả lời ngoài chủ đề ghi Giao dịch (§4.13).
@@ -625,14 +774,17 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 ### 9.1 P1 — Bản cho gia đình
 
-- **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2 (FR-21); app iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-8, FR-11 (lưu mã tiền tệ, chỉ VND), FR-12…FR-17, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-23…FR-25, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]`
+- **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]`
+- **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 chưa chốt (Q14).
+- **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
+- **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.
 - **Điều kiện đưa lên Google Play:** xoá tài khoản trong app và qua link web (FR-31, CR-10) phải chạy được trước lần phát hành đầu tiên qua Google Play, kể cả kênh thử nghiệm. P1 phát hành cho gia đình qua kênh thử nghiệm của Google Play (quyết định của chủ sản phẩm), và Google Play đòi link chính sách bảo mật ngay từ lúc đó, nên trang chính sách bảo mật tối thiểu (CR-2) phải có từ P1.
 - **Cổng sang P2:** SM-1 đạt.
 
 ### 9.2 P2 — Beta công khai
 
-- **Thêm:** FR-9, FR-10, FR-18, FR-19, FR-22 (Android), FR-26, FR-28, FR-29, FR-32, FR-47, FR-48 (trang giới thiệu, chính sách), FR-49; tiếng Anh hoàn chỉnh cho mọi màn hình, và từ đây không phát hành màn hình chỉ có một ngôn ngữ (FR-43, §4.14); CR-2, CR-5…CR-7, CR-8 (đồng ý của cha mẹ cho Thành viên trẻ em). `[ASSUMPTION: tiếng Anh đủ từ P2 vì gia đình dùng tiếng Việt]`
+- **Thêm:** FR-18, FR-28, FR-29, FR-32, FR-47, FR-48 (trang giới thiệu, chính sách), FR-49; tiếng Anh hoàn chỉnh cho mọi màn hình, và từ đây không phát hành màn hình chỉ có một ngôn ngữ (FR-43, §4.14); CR-2, CR-5…CR-7, CR-8 (đồng ý của cha mẹ cho Thành viên trẻ em). `[ASSUMPTION: tiếng Anh đủ từ P2 vì gia đình dùng tiếng Việt]`
 - **Gói và quảng cáo:** chưa bán Gói trả phí và chưa có quảng cáo (quyết định của chủ sản phẩm). Chưa áp giới hạn Gói Miễn phí nào — Thành viên, Quỹ chung, dung lượng ảnh — để không làm hỏng trải nghiệm beta (Trợ lý AI chưa có nên chưa có giới hạn Lượt AI). `[ASSUMPTION]`
 - **Cổng sang P3:** SM-2 và SM-3 đạt; không có lỗi mất dữ liệu nào chưa xử lý.
 
@@ -640,7 +792,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 - **Thêm:**
   - Nền tảng: app iOS (kèm Sign in with Apple ở FR-1, widget iOS ở FR-22).
-  - Tính năng: FR-27, FR-33, FR-34, FR-35, FR-11 (ngoại tệ), FR-48 (`app-ads.txt`); Trợ lý AI FR-37…FR-42 và FR-46.
+  - Tính năng: FR-27, FR-33, FR-34, FR-35, FR-48 (`app-ads.txt`); Trợ lý AI FR-37…FR-42 và FR-46.
   - Pháp lý: CR-4, CR-8 (không quảng cáo cho Thành viên trẻ em), CR-9.
   - Gói: Gói AI Ultra Plus; bật bốn giới hạn Gói Miễn phí: Thành viên (2 Thành viên được ghi + 1 Người xem), số Quỹ chung, dung lượng ảnh, 5 Lượt AI/ngày. Quảng cáo ra cùng lúc với Gói trả phí và CR-8 (quyết định của chủ sản phẩm). `[ASSUMPTION: Trợ lý AI ra ở P3 vì hạn mức gắn với Gói trả phí]`
 - **Thứ tự trong P3:** có thể phát hành theo hai đợt để đo riêng tác động lên SM-4 — đợt 1: app iOS, Premium, giới hạn Gói, quảng cáo, CR-4, CR-8; đợt 2: Trợ lý AI, AI Ultra Plus, CR-9. `[ASSUMPTION]`
@@ -649,7 +801,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 ### 9.4 Backlog — làm sau cùng
 
-- **Đọc thông báo biến động số dư trên Android** (F10) để gợi ý Giao dịch, kèm hàng chờ xác nhận — quyết định của chủ sản phẩm: không còn là điểm khác biệt (Money Lover, MISA đã có), rủi ro chính sách Google Play và không làm được trên iOS. Khi làm: hàng chờ cho phép gán Quỹ ngay lúc xác nhận; mẫu nhận diện thông báo của từng ngân hàng chỉnh từ xa được (FR-36), không cần phát hành app.
+- **Đọc thông báo biến động số dư trên Android** (F10) để gợi ý Giao dịch, kèm hàng chờ xác nhận — quyết định của chủ sản phẩm: không còn là điểm khác biệt (Money Lover, MISA đã có), rủi ro chính sách Google Play và không làm được trên iOS. Khi làm: hàng chờ cho phép chọn Tài khoản tiền (kể cả Quỹ) và Danh mục ngay lúc xác nhận; mẫu nhận diện thông báo của từng ngân hàng chỉnh từ xa được (FR-36), không cần phát hành app.
 - **Đồng bộ ngân hàng qua Casso/SePay** (F13), dự kiến thuộc Gói trả phí như tài liệu kỹ thuật vì có phí dịch vụ. `[ASSUMPTION: đi cùng F10 vì cùng nhóm nhập tự động]`
 - Nguyên tắc giữ lại cho backlog: mọi Giao dịch đến từ nguồn tự động phải vào hàng chờ để Người dùng xác nhận, không ghi thẳng vào sổ.
 
@@ -658,14 +810,14 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 **Hộ hoạt động:** Hộ có ít nhất 1 Giao dịch mới trong 7 ngày gần nhất. Dùng cho SM-3, SM-4, SM-8, SM-C3. `[ASSUMPTION]`
 
 **Chính**
-- **SM-1 Gia đình chuyển hẳn:** cả hai người lớn trong nhà tác giả chỉ ghi trên OurMoney (app Android, hoặc bản web trên điện thoại với người dùng iPhone) trong 4 tuần liên tục, không mở Money Manager; số dư các Tài khoản tiền khớp ngân hàng khi đối chiếu cuối Kỳ. Validates FR-14, FR-20, FR-21, FR-30. `[ASSUMPTION]`
+- **SM-1 Gia đình chuyển hẳn:** cả hai người lớn trong nhà tác giả chỉ ghi trên OurMoney (app Android, hoặc bản web trên điện thoại với người dùng iPhone) trong 4 tuần liên tục, không mở Money Manager; số dư các Tài khoản tiền và dư nợ thẻ tín dụng khớp ngân hàng khi đối chiếu cuối Kỳ. Validates FR-9, FR-14, FR-20, FR-21, FR-30, FR-50, FR-53, FR-57 và các FR ngang bằng Money Manager ở §9.1. `[ASSUMPTION]`
 - **SM-2 Giữ chân Hộ beta:** ≥ 30 Hộ beta; ≥ 40% Hộ beta còn ít nhất 1 Giao dịch/tuần ở tuần thứ 4. Validates FR-16, FR-20, FR-32. `[ASSUMPTION]`
 - **SM-3 Sổ thật sự là sổ chung:** ≥ 60% Hộ hoạt động có ≥ 2 Thành viên cùng ghi Giao dịch trong một Kỳ. Validates FR-4, FR-5, FR-20 — đây là điểm khác biệt cốt lõi. `[ASSUMPTION]`
 - **SM-4 Chuyển đổi trả phí:** 3–5% Hộ hoạt động được áp Gói trả phí trong 90 ngày sau P3. Validates FR-33. `[ASSUMPTION]`
 
 **Phụ**
 - **SM-5 Độ tin cậy đồng bộ:** 0 báo cáo mất Giao dịch đã ghi; tỷ lệ phiên không crash ≥ 99,5% (lấy từ NFR-10). Validates FR-15, FR-20, NFR-10.
-- **SM-6 Tốc độ ghi:** trung vị thời gian từ mở form tới lưu Giao dịch ≤ 10 giây. Validates FR-16. `[ASSUMPTION]`
+- **SM-6 Tốc độ ghi:** trung vị thời gian từ mở form tới lưu Giao dịch ≤ 10 giây. Validates FR-16, FR-22. SM-6 cũng là chỉ số đối trọng cho độ phức tạp của form ghi ở P1 (phí, tỷ giá, Trả góp — nguyên tắc 5 "Đơn giản"). `[ASSUMPTION]`
 - **SM-7 Độ chính xác Trợ lý AI:** ≥ 80% Giao dịch đề xuất được xác nhận mà không sửa số tiền hay Danh mục. Validates FR-37, FR-38, FR-41. `[ASSUMPTION]`
 - **SM-8 Trợ lý AI được dùng thật:** ≥ 30% Hộ hoạt động có ít nhất 1 Giao dịch qua Trợ lý AI mỗi tuần sau P3. Validates FR-37, FR-38. `[ASSUMPTION]`
 
@@ -680,18 +832,20 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 | Rủi ro | Ảnh hưởng | Cách giảm |
 | --- | --- | --- |
 | **Thị trường** | | |
-| Đối thủ lớn (Money Lover, MISA) thêm sổ chung có phân quyền | Mất điểm khác biệt | Ra P1 sớm; đo SM-3 để chứng minh giá trị sổ chung |
+| Đối thủ lớn (Money Lover, MISA) thêm sổ chung có phân quyền | Mất điểm khác biệt | P1 nay ra chậm hơn vì phát hành một lần khi đủ ngang bằng Money Manager (đã chấp nhận, §1.1), nên rủi ro này cao hơn trước; giữ P2 gọn để mở beta sớm sau SM-1; đo SM-3 để chứng minh giá trị sổ chung |
 | Giới hạn Thành viên của Gói Miễn phí làm Hộ bỏ đi thay vì trả tiền | Không có doanh thu, mất người dùng | Theo dõi SM-C2; giới hạn chỉnh từ xa được |
 | **Nền tảng và chuyển đổi** | | |
-| Người lớn dùng iPhone phải ghi qua bản web ở P1–P2 (offline, khoá app, thông báo kém hơn app) | Bỏ dở, kẹt SM-1 | Tiêu chí ghi nhanh trên điện thoại ở FR-21; ghim bản web lên màn hình chính; đưa app iOS lên sớm hơn nếu cổng P2 kẹt vì lý do này |
+| Người lớn dùng iPhone phải ghi qua bản web ở P1–P2 (offline, khoá app, thông báo, nhắc ghi sổ kém hơn app; không có widget) | Bỏ dở, kẹt SM-1 | Tiêu chí ghi nhanh trên điện thoại ở FR-21; ghim bản web lên màn hình chính (cũng là điều kiện để nhận nhắc trên iPhone, FR-56); đưa app iOS lên sớm hơn nếu cổng P2 kẹt vì lý do này |
 | Định dạng file xuất Money Manager khác dự kiến | Không chuyển được dữ liệu cũ, kẹt SM-1 | Lấy file mẫu thật từ máy đang dùng trước khi làm FR-30 |
-| So sánh tính năng với Money Manager chưa xong ở bản Android (trả góp, sao lưu Google Drive, xuất Excel chưa đối chiếu) | Thiếu tính năng ngang bằng, kẹt SM-1 | Đối chiếu trên máy Android đang dùng trước khi chốt phạm vi P1 |
+| Hành vi Money Manager PRD giả định nhưng chưa kiểm tra (các chỗ gắn `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`: FR-7, FR-9, FR-10, FR-11, FR-17, FR-23, FR-25, FR-50, FR-54) | Làm sai so với thói quen của gia đình, kẹt SM-1 | Chủ sản phẩm kiểm tra trên máy đang dùng Money Manager: FR-9 (số phải trả khi có Trả góp) và FR-50 **trước bước kiến trúc** vì quyết định cách tính báo cáo; các chỗ còn lại trước khi làm FR đó |
+| Phạm vi P1 lớn hơn nhiều sau khi thêm tính năng ngang bằng Money Manager | P1 ra chậm, trái nguyên tắc 1 (§1.1) | **Chấp nhận** (quyết định của chủ sản phẩm, 25/11/2026): P1 phát hành cho gia đình một lần khi đủ phạm vi, không chia bản. Giảm bằng: chủ sản phẩm tự dùng bản đang làm trên máy mình song song với Money Manager trước khi đưa cả nhà `[ASSUMPTION]`; danh sách ngang bằng ở §9.1 làm danh sách kiểm tra trước phát hành; thứ tự làm bên trong P1 (Q14); cổng SM-1 giữ nguyên |
+| Báo cáo khác nhau theo người xem vì Quỹ riêng (FR-13) | Vợ chồng thấy hai con số tổng khác nhau, nghi sổ sai | Báo cáo ghi rõ con số không gồm Quỹ riêng của người khác (FR-13); Chuyển khoản vào/ra Quỹ riêng vẫn hiện với mọi người nên Số dư các Tài khoản tiền chung vẫn khớp |
 | Chính sách Google Play/App Store (mua trong app, Sign in with Apple) | Chậm duyệt | Đọc chính sách trước khi làm FR-1 (iOS), FR-33 |
 | Tài khoản Google Play cá nhân mới có thể phải qua thử nghiệm kín trước khi phát hành công khai | Chậm phát hành công khai | Rủ người thử từ sớm |
 | **Kỹ thuật và chi phí** | | |
 | Xung đột khi hai người sửa cùng Giao dịch offline | Mất chỉnh sửa | FR-15 Lịch sử sửa |
 | Chi phí hạ tầng tăng theo lượt đọc | Hoá đơn tăng nhanh | NFR-4 cảnh báo chi phí; SM-C3 |
-| Firestore là NoSQL nên báo cáo phức tạp (Kỳ tuỳ chỉnh tính lại, theo Người tạo, Dòng tách, báo cáo nâng cao) khó làm và tốn lượt đọc | Báo cáo chậm, chi phí tăng | Tính trên máy, bảng tổng hợp, phân trang; khi lớn chuyển báo cáo sang kho phân tích hoặc đổi backend (NFR-7, [addendum.md](addendum.md) §4, §5) |
+| Firestore là NoSQL nên báo cáo phức tạp (Kỳ tuỳ chỉnh tính lại, theo Người tạo, Dòng tách, xu hướng nhiều khoảng, Chuyển khoản tính như Chi, quy đổi tiền tệ theo từng Giao dịch, báo cáo theo người xem vì Quỹ riêng, báo cáo nâng cao) khó làm và tốn lượt đọc | Báo cáo chậm, chi phí tăng | Tính trên máy, bảng tổng hợp, phân trang; khi lớn chuyển báo cáo sang kho phân tích hoặc đổi backend (NFR-7, [addendum.md](addendum.md) §4, §5) |
 | Phụ thuộc một nhà cung cấp hạ tầng | Chuyển đi tốn công | NFR-7 |
 | **Trợ lý AI** | | |
 | Chi phí AI vượt doanh thu (nhất là AI Ultra Plus không giới hạn) | Lỗ trên mỗi Hộ dùng nhiều | Ngưỡng sử dụng hợp lý (FR-40), đo SM-C4, hạn mức chỉnh từ xa, tạm tắt AI từ xa (NFR-4) |
@@ -709,12 +863,14 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - **Q5.** Hộ beta đang vượt giới hạn Gói Miễn phí (Thành viên, Quỹ chung, dung lượng ảnh) khi ra P3: tặng Premium một thời gian, hay giữ quyền vĩnh viễn? (Mặc định tạm ở §9.3.)
 - **Q6.** Phí RevenueCat cho tài khoản cá nhân hiện là bao nhiêu? (Casso/SePay hoãn theo backlog.)
 - **Q7.** Thời hạn xoá hoàn toàn dữ liệu sau khi Người dùng yêu cầu, và dữ liệu đã xoá còn nằm trong bản sao lưu (NFR-9) tối đa bao lâu? Cần chốt trước bước kiến trúc.
-- **Q8.** Các câu hỏi mô hình dữ liệu cần chốt trước kiến trúc (Kỳ tuỳ chỉnh, Dòng tách, Giao dịch định kỳ, loại Tài khoản tiền mới, lưu ảnh, riêng tư Quỹ riêng, Gói đi theo người mua) — xem [addendum.md](addendum.md) §5.
+- **Q8.** Các câu hỏi mô hình dữ liệu cần chốt trước kiến trúc (Kỳ tuỳ chỉnh, Dòng tách, Giao dịch định kỳ, loại Tài khoản tiền mới kể cả Quỹ, Chuyển khoản khác tiền tệ, lưu ảnh, riêng tư Quỹ riêng, Gói đi theo người mua) — xem [addendum.md](addendum.md) §5.
 - **Q9.** Trợ lý AI có cần trả lời câu hỏi về chi tiêu ("tháng này ăn uống hết bao nhiêu?") không, và nếu có thì từ giai đoạn nào?
 - **Q10.** Ngưỡng sử dụng hợp lý của AI Ultra Plus là bao nhiêu Lượt AI/ngày, và "tạm chậm lại" khi vượt ngưỡng là gì cụ thể?
 - **Q11.** Ngôn ngữ thứ ba là gì và khi nào?
 - **Q12.** Ngưỡng tuổi của Thành viên trẻ em theo luật (mặc định dưới 16, FR-47) và hình thức đồng ý của cha mẹ/người giám hộ nào đủ giá trị pháp lý? Cần chốt trước beta công khai (CR-8).
 - **Q13.** Đặt dữ liệu (Firestore) ở vùng nào — ví dụ `asia-southeast1` (Singapore) để độ trễ thấp với người dùng VN? Ảnh hưởng hồ sơ chuyển dữ liệu ra nước ngoài (CR-6) và độ trễ đồng bộ (NFR-2); xem [addendum.md](addendum.md) §5.
+- **Q14.** Thứ tự làm bên trong P1: tính năng nào chặn SM-1 (ví dụ thẻ tín dụng, Trả góp, nhập từ Money Manager, đối chiếu Số dư) phải làm trước, tính năng nào chỉ cho đủ ngang bằng (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú…) làm sau? Vì P1 phát hành một lần (§9.1), đây là công cụ cắt phạm vi duy nhất còn lại nếu P1 kéo dài.
+- ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
 
 ## 13. Danh sách giả định
 
@@ -723,39 +879,50 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 **Người dùng, hành trình, thuật ngữ**
 - §2 — Phân khúc thương mại hoá là gia đình trẻ VN (kể cả gia đình có người nước ngoài); Tiền chính mặc định VND.
 - §2.2 — Người dùng ngoài VN hoặc cần ngôn ngữ thứ ba không thuộc v1.
-- §2.3 — Nhân vật và tình huống UJ-1…UJ-6 là minh hoạ.
-- §3 — Người dùng thuộc được nhiều Hộ; Quỹ là phân bổ ảo, không gắn Tài khoản tiền; AI Ultra Plus gồm mọi quyền lợi Premium; Thành viên trẻ em là dưới 16 tuổi (Q12); nội dung Ngân sách nâng cao (Q4).
+- §2.3 — Nhân vật và tình huống UJ-1…UJ-6 là minh hoạ; UJ-2 (thanh toán từ "Quỹ chi tiêu nhà") và UJ-3 (bước thẻ tín dụng, Trả góp, nạp Quỹ) đã chỉnh theo mô hình Quỹ mới, chờ anh xác nhận.
+- §3 — Người dùng thuộc được nhiều Hộ; AI Ultra Plus gồm mọi quyền lợi Premium; Thành viên trẻ em là dưới 16 tuổi (Q12); nội dung Ngân sách nâng cao (Q4).
 
-**Hộ, Thành viên, Quỹ**
+**Hộ, Thành viên, Danh mục, Quỹ**
 - FR-3 — Chuyển qua lại giữa các Hộ, mỗi lúc chỉ xem một Hộ.
 - FR-4 — Lời mời hết hạn sau 7 ngày.
 - FR-5 — Người ghi không được quản lý Danh mục; Người ghi tạm khoá vẫn mua được Gói trả phí.
 - FR-6 — Giao dịch của Thành viên đã rời được giữ.
 - FR-47 — Chủ hộ đánh dấu Thành viên trẻ em khi mời hoặc trong cài đặt; Thành viên trẻ em không thấy quảng cáo, không dùng Trợ lý AI, không làm Chủ hộ.
 - FR-12 — Danh mục đã ẩn vẫn hiện ở Giao dịch cũ và trong báo cáo.
-- FR-13 — Lưu trữ Quỹ chung, Quỹ đã lưu trữ không tính vào giới hạn; riêng tư Quỹ riêng thực thi ở máy chủ trên mọi bề mặt; Quỹ chung vượt giới hạn chuyển chỉ đọc khi Hộ về Gói Miễn phí.
+- FR-13 — Quỹ mới mặc định thuộc nhóm "Quỹ"; lưu trữ Quỹ là ẩn Tài khoản tiền; Quỹ đã lưu trữ không tính vào giới hạn, giới hạn chỉ đếm Quỹ chung; Quỹ chung vượt giới hạn chuyển chỉ đọc nhưng vẫn rút được tiền ra; Số dư Quỹ riêng không vào tổng của người khác; app ghi chú trên báo cáo rằng con số không gồm Quỹ riêng của người khác; Giao dịch định kỳ có Quỹ riêng chỉ do thiết bị chủ Quỹ sinh; Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy.
 
 **Tài khoản tiền, Giao dịch, báo cáo**
+- FR-7 — Thu/Chi của Tài khoản tiền đã xoá bị ẩn khỏi sổ và báo cáo tới khi khôi phục; khôi phục không giới hạn thời gian; Chuyển khoản với Tài khoản tiền còn dùng vẫn hiện ở phía còn dùng; cách thẻ ghi nợ trừ vào tài khoản liên kết (mọi mục: kiểm tra trên máy đang dùng MM).
 - FR-8 — Có Giao dịch điều chỉnh số dư.
-- FR-10 — Cách tính tài sản ròng.
-- FR-11 — Lưu mã tiền tệ từ P1; quy đổi theo tỷ giá ngày Giao dịch, nguồn tỷ giá tự động, Chủ hộ sửa được.
-- FR-14 — Xoá mềm khôi phục được trong 30 ngày.
+- FR-9 — Cách tính số phải trả khi có Trả góp (kiểm tra trên máy đang dùng MM, trước bước kiến trúc).
+- FR-10 — Cách tính tài sản ròng (chỉ Tài khoản tiền "Tính vào tổng", nợ, thấu chi âm và dư nợ thẻ tính âm); thấu chi và bất động sản hành xử như Money Manager (kiểm tra trên máy đang dùng MM).
+- FR-50 — Bật/tắt Chuyển khoản tính như Chi tính lại cả Chuyển khoản cũ; chuyển ra không tính là Thu (kiểm tra trên máy đang dùng MM); hiện thành dòng riêng theo Tài khoản tiền đích trong báo cáo theo Danh mục (kiểm tra trên máy đang dùng MM); không vào Ngân sách theo Danh mục; thuộc Tài khoản tiền nguồn trong báo cáo theo Tài khoản tiền.
+- FR-11 — Lưu mã tiền tệ; không đổi được Tiền chính khi Hộ đã có Giao dịch; nguồn tỷ giá tự động do kiến trúc chọn; Thu/Chi chỉ ghi bằng tiền tệ của Tài khoản tiền (kiểm tra trên máy đang dùng MM); số dư ban đầu quy đổi theo tỷ giá lúc tạo Tài khoản tiền; số chữ số thập phân theo chuẩn tiền tệ, Người dùng không tự chọn.
+- FR-14 — Xoá mềm khôi phục được trong 30 ngày; phí chuyển khoản vào Danh mục "Phí" mặc định.
+- FR-51 — Bản sao mở ở form để sửa; không chép ảnh, Lịch sử sửa, liên kết định kỳ/Trả góp; để trống phía Quỹ riêng của người khác.
+- FR-52 — Danh sách trường sửa hàng loạt ngoài ngày và ghi chú; nêu số Giao dịch bị bỏ qua.
 - FR-15 — Lịch sử sửa là tính năng mới; quy tắc xung đột (giờ thiết bị, xoá thắng sửa, theo cả Giao dịch, giờ máy chủ khi đồng hồ chạy nhanh).
-- FR-16 — Ghi từ Mẫu không quá 3 thao tác.
-- FR-17 — Chỉ thiết bị của Thành viên được ghi sinh lần lặp.
-- FR-19 — Giới hạn dung lượng ảnh là khác biệt Gói.
+- FR-16 — Ghi từ Mẫu không quá 3 thao tác; các trường của Mẫu; gợi ý ghi chú lấy từ Giao dịch người dùng được xem, đặt lại theo từng người.
+- FR-17 — Chỉ thiết bị của Thành viên được ghi sinh lần lặp; "đầu tháng" là đầu Kỳ, lần lặp hiện trước tính vào Số dư theo ngày của nó (kiểm tra trên máy đang dùng MM); ngày 29–31 dùng ngày cuối tháng.
+- FR-53 — Chỉ thẻ tín dụng có Trả góp; mua trả góp ngoài thẻ ghi bằng khoản vay (chủ sản phẩm xác nhận 25/11/2026); x/n tính theo chu kỳ sao kê đã chốt; sửa/dừng tính lại phần chưa đến hạn.
+- FR-19 — Giới hạn dung lượng ảnh là khác biệt Gói; ảnh đính kèm lúc mất mạng tải lên sau.
 - FR-21 — Bản web ghi offline sau lần mở đầu có mạng; khoá bằng PIN trên web, giới hạn tính năng phụ thuộc nền tảng tới P3.
-- FR-22 — Widget theo quyền Vai trò, không hiện số tiền khi khoá app bật.
-- FR-23 — Ngân sách theo ngày bắt đầu Kỳ mới từ Kỳ kế tiếp.
-- FR-25 — Lọc nhiều điều kiện lấy giao; hiện tổng của kết quả.
+- FR-22 — Widget theo quyền Vai trò, không hiện số tiền khi khoá app bật; các kiểu widget do UX chốt.
+- FR-23 — Đổi ngày bắt đầu Kỳ áp ngay cho cả báo cáo và Ngân sách (kiểm tra trên máy đang dùng MM); ngày đầu tuần mặc định Thứ Hai.
+- FR-24 — Báo cáo theo Quỹ hiện cả tiền nạp, rút.
+- FR-25 — Lọc nhiều điều kiện lấy giao; hiện tổng của kết quả; màn mở đầu và màu Thu/Chi theo từng Người dùng; tuần đầu/cuối Kỳ bị cắt ở ranh giới Kỳ (kiểm tra trên máy đang dùng MM).
+- FR-54 — Dòng Carry-over không vào báo cáo Thu/Chi và Ngân sách; chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch; chỉ hiện ở cách xem Ngày, Lịch, Tổng kết (cả ba: kiểm tra trên máy đang dùng MM).
+- FR-55 — Cả Hộ thấy Ghi chú theo ngày; ghi offline và có trong file xuất.
 - FR-26 — Ngân sách sao từ Kỳ trước, không chuyển phần dư.
-- FR-27 — Báo cáo nâng cao thuộc Gói trả phí (Q4).
-- §4.8 — Thông báo nhắc (FR-28, FR-29) là tính năng mới, P2.
+- FR-27 — Báo cáo nâng cao thuộc Gói trả phí; nội dung so sánh chi tiết các Kỳ (Q4).
+- §4.8 — Nhắc Giao dịch định kỳ và cảnh báo Ngân sách (FR-28, FR-29) là tính năng mới, P2.
+- FR-56 — Nhắc ghi sổ cài theo thiết bị; có nhắc trên bản web ở P1, ở mức cố gắng.
 
 **Dữ liệu người dùng**
-- FR-30 — Nhập lại cùng file không tạo trùng.
-- FR-31 — Thời hạn xoá (Q7); Giao dịch của người đã xoá tài khoản đổi tên Người tạo thành "Thành viên cũ"; Chủ hộ xoá tài khoản không bị chặn, quyền Chủ hộ tự chuyển cho Người ghi vào Hộ sớm nhất nếu không chọn; rút lại đồng ý xử lý như xoá tài khoản.
-- FR-49 — Khôi phục từ file xuất là tính năng mới, P2; luôn vào Hộ mới; không khôi phục Thành viên.
+- FR-30 — Nhập lại cùng file không tạo trùng; tài khoản Money Manager ánh xạ được thành Quỹ chung; danh sách phần được nhập và phần phải khai lại bằng tay (cần file mẫu thật).
+- FR-57 — Bộ cột của file Excel mẫu; file Excel xuất dùng cùng bộ cột để nhập lại được.
+- FR-31 — Xuất theo khoảng thời gian; mọi Thành viên, kể cả Người xem, xuất được dữ liệu mình được xem; file xuất gồm Ghi chú theo ngày, Trả góp, cài đặt Tài khoản tiền; thời hạn xoá (Q7); Giao dịch của người đã xoá tài khoản đổi tên Người tạo thành "Thành viên cũ"; Chủ hộ xoá tài khoản không bị chặn, quyền Chủ hộ tự chuyển cho Người ghi vào Hộ sớm nhất nếu không chọn (không bao giờ cho Thành viên trẻ em); rút lại đồng ý xử lý như xoá tài khoản.
+- FR-49 — Khôi phục từ file xuất là tính năng mới, P2; luôn vào Hộ mới; không khôi phục Thành viên; Quỹ riêng của người xuất thành Quỹ riêng của người khôi phục, Quỹ riêng của người khác thành Quỹ riêng lưu trữ ẩn danh.
 - §4.10 — Luồng làm quen (FR-32) là tính năng mới, P2.
 - §4.15 — Website công khai (FR-48) thành yêu cầu.
 
@@ -778,7 +945,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - §4.14 — Thị trường vẫn là VN; ngôn ngữ theo từng Người dùng; giao diện chịu được chữ dài hơn 40%; quy tắc đủ hai ngôn ngữ áp dụng từ P2.
 - FR-43 — P1 tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ, ngôn ngữ chưa hỗ trợ mặc định tiếng Việt; từ P2 mặc định tiếng Anh.
 - FR-44 — Danh mục mặc định theo ngôn ngữ người tạo Hộ, không tự dịch.
-- FR-45 — Cách hiểu dấu phân cách trong ô số tiền.
+- FR-45 — Cách hiểu dấu phân cách trong ô số tiền, kể cả dấu thập phân của tiền tệ có phần lẻ.
 - FR-46 — Trợ lý AI song ngữ ngay khi ra mắt.
 - CR-2 — Bản tiếng Việt của văn bản pháp lý có giá trị khi khác nhau.
 
@@ -793,3 +960,4 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - §9.3 — Trợ lý AI ra ở P3; có thể chia P3 thành hai đợt; Hộ beta được tặng Premium 3 tháng rồi áp FR-34 (chờ Q5); tiêu chí hoàn thành P3.
 - §9.4 — Casso/SePay vào backlog cùng đọc thông báo.
 - §10 — Định nghĩa Hộ hoạt động; các ngưỡng SM-1…SM-4, SM-6…SM-8; ngưỡng 20% của SM-C2.
+- §11 — Chủ sản phẩm tự dùng bản đang làm song song với Money Manager trước khi đưa cả nhà, để giảm rủi ro của P1 phát hành một lần.
