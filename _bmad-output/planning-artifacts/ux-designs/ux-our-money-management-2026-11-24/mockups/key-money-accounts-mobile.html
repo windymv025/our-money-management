@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money accounts (mobile)</title>
+<style>
+/* ==========================================================================
+   KEY SCREEN: S24 Money accounts (Household hub > Money accounts), compact 390.
+   Viewer: Minh (Owner), Minh's home. Theme A light. Data as of Nov 25, 2026.
+
+   Governing spine sections
+   - EXPERIENCE.md
+     * Information Architecture > Surface catalogue S24 (and S26/S27/S28 entry points);
+       placement decisions C (net-worth chart at the top) and G ("Deleted Money
+       accounts" entry at the bottom); Khung dieu huong (Household hub; level-2
+       screens = back button + title, no household switcher).
+     * Component Patterns rows: top-app-bar, bottom-nav, account-group-header +
+       account-card, net-worth-chart, chart-frame.
+     * State Patterns rows: "Da an / da luu tru" (collapsed "Hidden (N)" group at the
+       end of S24), "Tai khoan tien da xoa" (S28), "Trong: tai san rong < 2 Ky" (n/a).
+     * HV-15 (S24 row: chart on top, collapsible groups, name / type / balance,
+       negative with sign, "Not in totals" tag, debit card without own balance
+       "Deducted from <linked account>", Hidden group + Deleted entry at the end).
+     * HV-3 / FR-50 (Counts-as-expense account), FR-7 (groups, Include in totals,
+       debit card), FR-10 (net worth = included balances, card debt negative).
+     * Quyen rieng tu Quy rieng: "Tai khoan tien, Quy, ... tai san rong" row -> NO row
+       for Lan's Private fund, totals exclude it, fund count never revealed.
+     * Voice and Tone: vocabulary table; amount format; say what a figure excludes.
+     * Accessibility Floor: spoken amounts (Balance rows), "expanded/collapsed" on
+       group headers, chart = text summary + "View as table", 48px targets.
+   - DESIGN.md components: top-app-bar, bottom-nav, fab-record, chart-frame,
+     net-worth-chart, account-group-header, account-card, row-tag, button-text,
+     focus-ring (not shown: no focused state on this screen). Colors: theme A light,
+     chart-line, primary for net-worth line; expense-text for negative balance.
+   Arithmetic (included accounts only):
+     assets  = 1,250,000 + 18,400,000 + 2,310,000 + 9,600,000 + 3,450,000 = 35,010,000
+     debt    = 9,070,000 (VIB Card)            net worth = 25,940,000
+     group totals sum: 1,250,000 + 18,400,000 + 2,310,000 - 9,070,000 + 9,600,000
+                       + 3,450,000 + 0 (Hidden) = 25,940,000
+     Term deposit 12M (50,000,000) has Include in totals OFF -> in no total.
+   ========================================================================== */
+:root{
+  --primary:#0F766E; --on-primary:#FFFFFF; --primary-fixed:#9CF2E8; --on-primary-fixed-variant:#00504A;
+  --income:#10B981; --expense:#F43F5E; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --surface:#FAF8FF; --surface-container-lowest:#FFFFFF; --surface-container-low:#F2F3FF;
+  --surface-container:#EAEDFF; --surface-container-high:#E2E7FF; --surface-container-highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  --chart-line:#1E1B4B;
+  --level-1:0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05);
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom:0 -4px 20px rgba(15,118,110,0.06);
+  --r-sm:4px; --r:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-full:9999px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E7E9EF;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--on-surface);padding:24px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.caption{font-size:13px;line-height:18px;color:#3E4947;max-width:390px;text-align:center}
+.num{font-variant-numeric:tabular-nums}
+
+/* Device frame */
+.phone{width:390px;background:var(--surface);border-radius:44px;box-shadow:0 0 0 10px #1B1F27,0 24px 60px rgba(0,0,0,.25);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.statusbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:13px;font-weight:600;color:var(--on-surface);background:var(--surface)}
+.statusbar .dots{display:flex;gap:6px;align-items:center}
+
+/* top-app-bar, level-2 variant: back + title (no switcher) */
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 4px 0 4px;background:rgba(250,248,255,.85);box-shadow:var(--bar-top);position:relative;z-index:2}
+.iconbtn{width:48px;height:48px;border:0;background:transparent;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center;color:var(--on-surface);cursor:pointer}
+.appbar h1{flex:1;font-size:20px;line-height:28px;font-weight:600}
+
+main{padding:16px 16px 24px;display:flex;flex-direction:column;gap:24px}
+
+/* chart-frame + net-worth-chart */
+.chart-frame{background:var(--surface-container-lowest);border-radius:var(--r-lg);padding:16px;box-shadow:var(--level-1);display:flex;flex-direction:column;gap:12px}
+.chart-frame h2{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.chart-summary{font-size:14px;line-height:20px;color:var(--on-surface)}
+.chart-summary strong{font-weight:700}
+.chart-scope{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.chart svg{display:block;width:100%;height:160px}
+.axis{font-size:12px;font-weight:600;fill:var(--on-surface-variant);letter-spacing:.02em}
+.legend{display:flex;flex-direction:column;gap:6px;list-style:none}
+.legend li{display:flex;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--on-surface)}
+.legend .lbl{flex:1}
+.legend .val{font-weight:600}
+.btn-text{min-height:48px;border:0;background:transparent;color:var(--primary);font:600 14px/20px "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.01em;padding:0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:6px;cursor:pointer;align-self:flex-start;margin-left:-12px}
+
+/* account-group-header + account-card */
+.group{display:flex;flex-direction:column;gap:8px}
+.group-header{min-height:48px;width:100%;border:0;background:transparent;display:flex;align-items:center;gap:8px;padding:0 4px;cursor:pointer;text-align:left;font-family:inherit}
+.group-header .name{flex:1;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface-variant)}
+.group-header .total{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.group-header .chev{color:var(--on-surface-variant);display:flex;transition:none}
+.group-header[aria-expanded="true"] .chev svg{transform:rotate(180deg)}
+.cards{display:flex;flex-direction:column;gap:8px}
+.account-card{background:var(--surface-container-lowest);border-radius:var(--r-md);padding:12px 16px;min-height:64px;box-shadow:var(--level-1);display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.acc-icon{width:40px;height:40px;border-radius:var(--r-full);background:var(--surface-container);color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.acc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.acc-name{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.acc-type{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.row-tag{display:inline-flex;align-items:center;background:var(--surface-container-high);color:var(--on-surface-variant);font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;border-radius:var(--r-full);padding:2px 8px}
+.balance{font-size:16px;line-height:22px;font-weight:600;color:var(--on-surface);text-align:right;flex-shrink:0;white-space:nowrap}
+.balance.neg{color:var(--expense-text)}
+
+/* Deleted Money accounts entry (decision G) */
+.entry-row{min-height:56px;display:flex;align-items:center;gap:12px;padding:8px 4px;border-top:1px solid var(--outline-variant);color:var(--on-surface);text-decoration:none}
+.entry-row .lbl{flex:1;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.entry-row .ic{color:var(--on-surface-variant);display:flex}
+
+/* bottom-nav (Owner: 5 slots, Household active) */
+.bottom-nav{min-height:64px;background:rgba(250,248,255,.9);box-shadow:var(--bar-bottom);display:flex;align-items:flex-end;justify-content:space-around;padding:6px 4px 10px;position:relative}
+.nav-item{min-width:64px;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;text-decoration:none}
+.nav-ind{width:64px;height:32px;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center}
+.nav-item.active{color:var(--on-surface);font-weight:700}
+.nav-item.active .nav-ind{background:var(--primary);color:var(--on-primary)}
+.fab{width:56px;height:56px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;box-shadow:var(--level-2);transform:translateY(-20px);text-decoration:none}
+.homebar{height:20px;display:flex;align-items:center;justify-content:center;background:rgba(250,248,255,.9)}
+.homebar span{width:120px;height:4px;border-radius:2px;background:#131B2E;opacity:.8}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<p class="caption">S24 Money accounts · viewer Minh (Owner) · Nov 25, 2026 · light theme A</p>
+
+<div class="phone">
+  <div class="statusbar"><span class="num">14:32</span><span class="dots" aria-hidden="true">
+    <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3H9zM13 11h2V0h-2z" fill="#131B2E"/></svg>
+    <svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="19" height="11" rx="3" fill="none" stroke="#131B2E"/><rect x="2" y="2" width="13" height="8" rx="1.5" fill="#131B2E"/><rect x="20.5" y="4" width="1.5" height="4" rx=".75" fill="#131B2E"/></svg>
+  </span></div>
+
+  <!-- top-app-bar, level-2 screen: back + title. No household switcher, no notification bell. -->
+  <header class="appbar">
+    <button class="iconbtn" aria-label="Back to Household">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>Money accounts</h1>
+  </header>
+
+  <main>
+    <!-- net-worth-chart (decision C: top of Money accounts). chart-frame: title, one-line text summary,
+         chart, legend (marker + name + value), "View as table". One point per Period (Period starts on the 5th).
+         Net worth line = primary 2px; total assets = chart-line solid; total debt = chart-line dashed. -->
+    <section class="chart-frame" aria-labelledby="nw-title">
+      <h2 id="nw-title">Net worth</h2>
+      <p class="chart-summary">Net worth <strong class="num">₫25,940,000</strong> on Nov 25, 2026, up <span class="num">₫2,540,000</span> from Period Oct 5 – Nov 4, 2026.</p>
+      <div class="chart" aria-hidden="true">
+        <svg viewBox="0 0 326 160" preserveAspectRatio="none">
+          <!-- gridlines at 0 / 10 / 20 / 30 / 40 million (outline-variant, decorative) -->
+          <g stroke="#BDC9C6" stroke-width="1">
+            <line x1="20" y1="8" x2="326" y2="8"/><line x1="20" y1="40" x2="326" y2="40"/>
+            <line x1="20" y1="72" x2="326" y2="72"/><line x1="20" y1="104" x2="326" y2="104"/>
+            <line x1="20" y1="136" x2="326" y2="136"/>
+          </g>
+          <!-- total assets (solid chart-line) -->
+          <polyline fill="none" stroke="#1E1B4B" stroke-width="1.5" points="30,37.4 87,35.2 144,33.9 201,29.4 258,27.0 315,24.0"/>
+          <!-- total debt (dashed chart-line) -->
+          <polyline fill="none" stroke="#1E1B4B" stroke-width="1.5" stroke-dasharray="5 4" points="30,132.2 87,133.0 144,93.3 201,93.8 258,101.9 315,107.0"/>
+          <!-- net worth (primary 2px) with 6px points -->
+          <polyline fill="none" stroke="#0F766E" stroke-width="2" points="30,41.3 87,38.2 144,76.6 201,71.7 258,61.1 315,53.0"/>
+          <g fill="#0F766E" stroke="#FFFFFF" stroke-width="1">
+            <circle cx="30" cy="41.3" r="3.5"/><circle cx="87" cy="38.2" r="3.5"/><circle cx="144" cy="76.6" r="3.5"/>
+            <circle cx="201" cy="71.7" r="3.5"/><circle cx="258" cy="61.1" r="3.5"/><circle cx="315" cy="53.0" r="3.5"/>
+          </g>
+          <g class="axis" text-anchor="middle">
+            <text x="30" y="155">Jun 5</text><text x="87" y="155">Jul 5</text><text x="144" y="155">Aug 5</text>
+            <text x="201" y="155">Sep 5</text><text x="258" y="155">Oct 5</text><text x="306" y="155">Nov 5</text>
+          </g>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><line x1="0" y1="6" x2="16" y2="6" stroke="#0F766E" stroke-width="3"/><circle cx="8" cy="6" r="3" fill="#0F766E"/></svg><span class="lbl">Net worth</span><span class="val num">₫25,940,000</span></li>
+        <li><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><line x1="0" y1="6" x2="16" y2="6" stroke="#1E1B4B" stroke-width="2"/></svg><span class="lbl">Total assets</span><span class="val num">₫35,010,000</span></li>
+        <li><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><line x1="0" y1="6" x2="16" y2="6" stroke="#1E1B4B" stroke-width="2" stroke-dasharray="4 3"/></svg><span class="lbl">Total debt</span><span class="val num">₫9,070,000</span></li>
+      </ul>
+      <p class="chart-scope">Only Money accounts set to Include in totals. Excludes other members' Private funds.</p>
+      <button class="btn-text">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>
+        View as table
+      </button>
+    </section>
+
+    <!-- Groups: account-group-header (whole row toggles; expanded/collapsed per User, FR-7) + account-card -->
+
+    <section class="group" aria-labelledby="g-cash">
+      <button class="group-header" aria-expanded="true" id="g-cash">
+        <span class="name">Cash</span><span class="total num" aria-label="Cash group total 1,250,000 dong">₫1,250,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Cash</span><span class="acc-type">Cash</span></span>
+          <span class="balance num" aria-label="Cash balance 1,250,000 dong">₫1,250,000</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="g-bank">
+      <button class="group-header" aria-expanded="true" id="g-bank">
+        <span class="name">Bank</span><span class="total num" aria-label="Bank group total 18,400,000 dong">₫18,400,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Techcombank</span><span class="acc-type">Bank account</span></span>
+          <span class="balance num" aria-label="Techcombank balance 18,400,000 dong">₫18,400,000</span>
+        </a>
+        <!-- Debit card: no balance of its own; "Deducted from <linked account>" [ASSUMPTION in HV-15 / DESIGN account-card] -->
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Techcombank debit card</span><span class="acc-type">Debit card · Deducted from Techcombank</span></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="g-ewallet">
+      <button class="group-header" aria-expanded="true" id="g-ewallet">
+        <span class="name">E-wallet</span><span class="total num" aria-label="E-wallet group total 2,310,000 dong">₫2,310,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7l12-3v3"/><path d="M16 13.5h2"/></svg></span>
+          <span class="acc-main"><span class="acc-name">MoMo</span><span class="acc-type">E-wallet</span></span>
+          <span class="balance num" aria-label="MoMo balance 2,310,000 dong">₫2,310,000</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="g-cc">
+      <button class="group-header" aria-expanded="true" id="g-cc">
+        <span class="name">Credit cards</span><span class="total num" aria-label="Credit cards group total minus 9,070,000 dong">−₫9,070,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <!-- Credit card: negative balance with sign + expense-text (account-card balanceNegativeColor). Tap -> S27. -->
+        <a class="account-card" href="key-credit-card-mobile.html">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>
+          <span class="acc-main"><span class="acc-name">VIB Card</span><span class="acc-type">Credit card</span></span>
+          <span class="balance neg num" aria-label="VIB Card balance minus 9,070,000 dong">−₫9,070,000</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="g-sav">
+      <button class="group-header" aria-expanded="true" id="g-sav">
+        <span class="name">Savings &amp; insurance</span><span class="total num" aria-label="Savings and insurance group total 9,600,000 dong">₫9,600,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <!-- FR-50 account. The "Counted as expense" row-tag on an account-card is NOT specified in the spines
+             (row-tag label exists for transaction rows only) - rendered at the caller's request, flagged in report. -->
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Life insurance</span><span class="acc-type">Insurance</span>
+            <span class="tags"><span class="row-tag">Counted as expense</span></span></span>
+          <span class="balance num" aria-label="Life insurance balance 9,600,000 dong">₫9,600,000</span>
+        </a>
+        <!-- Include in totals OFF: row-tag "Not in totals"; balance shown but not added to group total / net worth (FR-7, HV-15) -->
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V7M15.5 12H17"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Term deposit 12M</span><span class="acc-type">Savings</span>
+            <span class="tags"><span class="row-tag">Not in totals</span></span></span>
+          <span class="balance num" aria-label="Term deposit 12M balance 50,000,000 dong, not in totals">₫50,000,000</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Funds group (default group "Funds", FR-13). Minh sees the Shared fund only.
+         Lan's Private fund: NO row, no placeholder, not in any total (privacy table: Money accounts row). -->
+    <section class="group" aria-labelledby="g-funds">
+      <button class="group-header" aria-expanded="true" id="g-funds">
+        <span class="name">Funds</span><span class="total num" aria-label="Funds group total 3,450,000 dong">₫3,450,000</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+      <div class="cards">
+        <a class="account-card" href="#">
+          <span class="acc-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15.5 14.2c2.8.1 5.5 1.4 5.5 4.3"/></svg></span>
+          <span class="acc-main"><span class="acc-name">Household spending fund</span><span class="acc-type">Shared fund</span></span>
+          <span class="balance num" aria-label="Household spending fund balance 3,450,000 dong">₫3,450,000</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Collapsed "Hidden (N)" group at the end of S24 (State: Da an / da luu tru; HV-15) -->
+    <section class="group" aria-labelledby="g-hidden">
+      <button class="group-header" aria-expanded="false" id="g-hidden">
+        <span class="name">Hidden (1)</span><span class="total num" aria-label="Hidden group total 0 dong">₫0</span>
+        <span class="chev" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      </button>
+    </section>
+
+    <!-- Decision G: "Deleted Money accounts" entry at the bottom -> S28 -->
+    <a class="entry-row" href="#">
+      <span class="ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
+      <span class="lbl">Deleted Money accounts</span>
+      <span class="ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+  </main>
+
+  <!-- bottom-nav: Home · Book · [+] · Reports · Household (Household active: pill + filled icon + bold label) -->
+  <nav class="bottom-nav" aria-label="Main">
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></span>Home</a>
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12"/></svg></span>Book</a>
+    <a class="fab" href="#" aria-label="Record a Transaction"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></span>Reports</a>
+    <a class="nav-item active" href="#" aria-current="page"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zM16 20c0-2.2-.7-4-2-5.3.9-.4 2-.6 3-.6 2.9 0 5.5 1.5 5.5 4.6V20z"/></svg></span>Household</a>
+  </nav>
+  <div class="homebar" aria-hidden="true"><span></span></div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1500">
+<title>Key screen · Book table (desktop) · UJ-3</title>
+<style>
+/* =====================================================================================
+   KEY SCREEN: Book table on desktop web (slug book-desktop), 1440 px browser frame, theme A light.
+   Moment: UJ-3 step 5. Dec 4, 2026, last day of Period Nov 5 – Dec 4. Minh (Owner) filtered the
+   Book by Money account = Techcombank, compared it by eye with the bank statement open in another
+   browser tab (the app never sees the statement) and has just saved the missing Internal transfer
+   Techcombank → MoMo ₫2,000,000, fee ₫3,300, dated Nov 27 (statement date). The new row sits in
+   date order, holds keyboard focus and shows Pending sync until it syncs.
+
+   Governing spine sections
+   - EXPERIENCE.md
+     · IA › Khung điều hướng › Expanded (sidebar order; Templates/Recurring/Trash under Settings = L)
+     · Danh mục bề mặt: S14 Sổ dạng bảng; S9 household switcher; S11 record-form-panel entry points
+     · Component Patterns rows: sidebar-nav, household-switcher, role-chip, period-selector,
+       filter-chip / filter-chip-active, summary-card (per-Money-account card S14 + "Tổng của kết quả"),
+       transaction-row variants (transfer + fee, Refund, Private fund), pending-pill, private-fund-badge,
+       checkbox (disabled for transfer with another member's Private fund, FR-52), button-primary
+     · State Patterns: Chờ đồng bộ (pill on recorder's device; sidebar "N changes pending sync")
+     · Interaction Primitives › Bàn phím trên desktop (row focus, focus order, skip link), Chọn nhiều
+       (Expanded: selection column always visible), Lọc và tìm
+     · Accessibility Floor › Đọc số tiền (row "Ô bảng S14", Chuyển khoản, Hoàn tiền), Tiêu điểm
+       ("desktop: focus goes to the newly added row")
+     · Key Flows › UJ-3 steps 1–5
+     · Quyền riêng tư Quỹ riêng (S14 row: transfer into "Lan's private fund"; no inner Income/Expense)
+     · HV-5 (refund display), Voice and Tone (vocabulary, amount/date formats)
+   - DESIGN.md components: sidebar-nav, household-switcher, role-chip, period-selector, filter-chip,
+     filter-chip-active, text-field, button-primary, button-text, summary-card (tiles), book-table,
+     checkbox, focus-ring, pending-pill, private-fund-badge, row-tag; Colors theme A (income-text /
+     expense-text for amount text, transfer neutral, amber only for Pending sync); Layout › Expanded.
+   - PRD: FR-7 (balance formula), FR-13, FR-14 (fee = Expense of source), FR-25, FR-50, FR-52.
+   ===================================================================================== */
+
+:root{
+  /* colors (DESIGN.md theme A, light) */
+  --primary:#0F766E; --on-primary:#FFFFFF; --primary-container:#0F766E; --on-primary-container:#A3FAEF;
+  --income:#10B981; --expense:#F43F5E; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --pending:#D97706; --pending-container:#FEF3C7; --on-pending-container:#92400E;
+  --surface:#FAF8FF; --surface-container-lowest:#FFFFFF; --surface-container-low:#F2F3FF;
+  --surface-container:#EAEDFF; --surface-container-high:#E2E7FF; --surface-container-highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  /* elevation */
+  --level-1:0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  /* rounded */
+  --r-sm:4px; --r:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-full:9999px;
+  --font:"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#C9CDD4;font-family:var(--font);color:var(--on-surface);padding:24px 0 48px}
+
+/* ---------- browser frame (not app UI) ---------- */
+.browser{width:1440px;margin:0 auto;border-radius:12px;overflow:hidden;background:#DEE1E6;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.tabs{display:flex;align-items:flex-end;gap:2px;height:40px;padding:0 12px 0 84px;position:relative}
+.dots{position:absolute;left:16px;top:14px;display:flex;gap:8px}
+.dots i{width:12px;height:12px;border-radius:50%;background:#B9BDC4;display:block}
+.tab{height:32px;min-width:220px;max-width:260px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:12px;color:#3C4043;border-radius:8px 8px 0 0}
+.tab.on{background:#FFFFFF;color:#202124}
+.tab .fav{width:14px;height:14px;border-radius:4px;background:var(--primary);flex:none}
+.tab .fav.bank{background:#9AA0A6}
+.toolbar{height:44px;background:#FFFFFF;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid #DADCE0}
+.toolbar .nav{color:#5F6368;font-size:16px;letter-spacing:6px}
+.url{flex:1;height:30px;border-radius:15px;background:#F1F3F4;display:flex;align-items:center;padding:0 14px;font-size:13px;color:#3C4043}
+
+/* ---------- app shell ---------- */
+.app{display:flex;background:linear-gradient(to right,var(--surface-container-lowest) 288px,var(--surface) 288px);min-height:900px}
+.skip{position:absolute;left:-9999px}
+.sidebar{width:288px;flex:none;align-self:flex-start;position:sticky;top:0;height:900px;background:var(--surface-container-lowest);box-shadow:var(--bar-top);display:flex;flex-direction:column;justify-content:space-between;padding:24px 16px 16px}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 16px;font-size:18px;line-height:24px;font-weight:700;color:var(--primary)}
+.brand .mark{width:32px;height:32px;border-radius:var(--r);background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center}
+.switcher{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:var(--r-full);background:var(--surface-container-low);color:var(--on-surface);font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.switcher svg.ico{color:var(--primary)}
+.switcher .grow{flex:1}
+.role-chip{display:inline-flex;align-items:center;margin:8px 0 16px 8px;padding:2px 8px;border-radius:var(--r-full);background:var(--surface-container-high);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.nav-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.nav-list a{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;color:var(--on-surface-variant);font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.nav-list a[aria-current="page"]{background:var(--primary-container);color:var(--on-primary-container)}
+.side-foot{display:flex;flex-direction:column;gap:8px}
+.user{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 8px;border-radius:var(--r-md)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--surface-container-high);color:var(--on-surface);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.user .who{flex:1;display:flex;flex-direction:column}
+.user .who b{font-size:14px;line-height:20px}
+.user .who span{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.icon-btn{width:40px;height:40px;border:0;background:transparent;border-radius:var(--r);display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant)}
+
+/* pills and tags */
+.pending-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--r-full);background:var(--pending-container);color:var(--on-pending-container);font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;white-space:nowrap}
+.pending-pill svg{color:var(--pending)}
+.side-foot .pending-pill{align-self:flex-start;margin-left:8px;font-size:12px;line-height:18px;padding:4px 12px}
+.pf-badge,.row-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--r-full);background:var(--surface-container-high);color:var(--on-surface-variant);font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;white-space:nowrap;vertical-align:middle}
+
+/* main */
+main{flex:1;min-width:0;padding:0 32px 32px}
+.page-head{display:flex;align-items:center;justify-content:space-between;min-height:80px;gap:16px}
+.page-head h1{margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.actions{display:flex;align-items:center;gap:8px}
+.btn-text{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:0;border-radius:var(--r-full);background:transparent;color:var(--primary);font:600 14px/20px var(--font);letter-spacing:.01em}
+.btn-primary{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border:0;border-radius:var(--r-lg);background:var(--primary);color:var(--on-primary);font:600 14px/20px var(--font);letter-spacing:.01em;box-shadow:var(--level-2)}
+
+/* toolbar: period, search, chips */
+.controls{display:flex;flex-direction:column;gap:16px;margin-bottom:24px}
+.row-1{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.period{display:flex;flex-direction:column;gap:4px}
+.period-box{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--surface-container-low)}
+.step{width:40px;height:40px;border-radius:var(--r);border:0;background:transparent;color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center}
+.period-label{display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.period-label svg{color:var(--primary)}
+.caption{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.field{flex:1;min-width:320px;max-width:520px;min-height:56px;border:1px solid var(--outline);border-radius:var(--r);background:var(--surface-container-lowest);padding:6px 16px;display:flex;flex-direction:column;justify-content:center}
+.field label{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.field .val{display:flex;align-items:center;gap:8px;font-size:16px;line-height:24px;color:var(--on-surface-variant)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:var(--r-full);background:var(--surface-container-low);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;border:0}
+.chip-active{display:inline-flex;align-items:center;border-radius:var(--r-full);background:var(--primary-container);color:var(--on-primary-container)}
+.chip-active .main{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 4px 4px 12px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.chip-active .clear{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:2px}
+.chip-label{font-size:12px;line-height:18px;font-weight:600;color:var(--on-surface-variant);margin-right:4px}
+
+/* per-Money-account summary card (summary-card + tiles) */
+.summary{background:var(--surface-container-lowest);border-radius:var(--r-md);padding:16px;box-shadow:var(--level-1);margin-bottom:24px}
+.summary-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+.eyebrow{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.eyebrow b{color:var(--on-surface)}
+.formula{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr) 1.55fr;gap:12px;align-items:stretch}
+.tile{background:var(--surface-container-low);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:4px}
+.tile .k{display:flex;align-items:center;gap:6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.tile .v{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile .c{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.closing{padding:12px 4px 12px 16px;border-left:1px solid var(--outline-variant);display:flex;flex-direction:column;gap:2px}
+.closing .fig{font-size:32px;line-height:42px;font-weight:700;letter-spacing:-.02em;color:var(--primary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.inc{color:var(--income-text)} .exp{color:var(--expense-text)} .trf{color:var(--transfer)}
+
+/* book-table */
+.table-card{background:var(--surface-container-lowest);border-radius:var(--r-md);box-shadow:var(--level-1);overflow:hidden}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;line-height:20px}
+caption{text-align:left;padding:16px 16px 8px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+caption span{font-weight:400;color:var(--on-surface-variant)}
+thead th{background:var(--surface-container-low);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;text-align:left;padding:12px;white-space:nowrap}
+tbody td{padding:12px;vertical-align:top;border-bottom:1px solid var(--outline-variant);min-height:48px;background:var(--surface-container-lowest)}
+tbody tr:last-child td{border-bottom:0}
+th.amt,td.amt{text-align:right;position:sticky;right:0}
+td.amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+td.amt .fee{display:block;font-size:12px;line-height:18px;font-weight:400;color:var(--expense-text)}
+td.sel,th.sel{width:48px;padding:12px 15px}
+.cb{width:18px;height:18px;border:2px solid var(--on-surface-variant);border-radius:var(--r-sm);display:block;background:transparent;margin-top:1px}
+.cb.disabled{opacity:.38}
+.muted{color:var(--on-surface-variant)}
+.date{font-weight:600;white-space:nowrap}
+.just{display:block;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;color:var(--primary);margin-top:2px}
+.sub{display:block;margin-top:4px}
+.cat .parent{font-weight:600}
+.cat .sep{color:var(--on-surface-variant);margin:0 4px}
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-weight:600}
+.route .arrow{color:var(--on-surface-variant);font-weight:400}
+/* keyboard focus on the whole row: focus-ring = 2px surface inner + 2px on-surface outer */
+tr.focused td{box-shadow:inset 0 2px 0 var(--on-surface),inset 0 4px 0 var(--surface),inset 0 -2px 0 var(--on-surface),inset 0 -4px 0 var(--surface)}
+tr.focused td:first-child{box-shadow:inset 2px 0 0 var(--on-surface),inset 4px 0 0 var(--surface),inset 0 2px 0 var(--on-surface),inset 0 4px 0 var(--surface),inset 0 -2px 0 var(--on-surface),inset 0 -4px 0 var(--surface);border-radius:var(--r-sm) 0 0 var(--r-sm)}
+tr.focused td:last-child{box-shadow:inset -2px 0 0 var(--on-surface),inset -4px 0 0 var(--surface),inset 0 2px 0 var(--on-surface),inset 0 4px 0 var(--surface),inset 0 -2px 0 var(--on-surface),inset 0 -4px 0 var(--surface);border-radius:0 var(--r-sm) var(--r-sm) 0}
+
+/* results totals ("Tổng của kết quả") */
+.results{background:var(--surface-container-low);padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;border-top:1px solid var(--outline-variant)}
+.results .count{font-size:14px;line-height:20px;font-weight:600}
+.results .fig{font-size:14px;line-height:20px;color:var(--on-surface-variant)}
+.results .fig b{font-variant-numeric:tabular-nums}
+.results .scope{flex-basis:100%;font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.results .spacer{flex:1}
+
+svg.ico{width:20px;height:20px;flex:none}
+svg.sm{width:16px;height:16px;flex:none}
+svg.xs{width:12px;height:12px;flex:none}
+</style>
+</head>
+<body>
+
+<div class="browser">
+  <!-- Browser chrome: the Techcombank statement is open in another tab; OurMoney never sees it (UJ-3). -->
+  <div class="tabs">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="tab on"><span class="fav"></span>Book · OurMoney</div>
+    <div class="tab"><span class="fav bank"></span>Techcombank · account statement</div>
+  </div>
+  <div class="toolbar"><span class="nav">‹ › ⟳</span><div class="url">OurMoney web app &nbsp;/&nbsp; book</div></div>
+
+  <div class="app">
+    <a class="skip" href="#book-table">Skip to transactions table</a>
+
+    <!-- ================= Sidebar (sidebar-nav, expanded) ================= -->
+    <nav class="sidebar" aria-label="Main">
+      <div>
+        <div class="brand"><span class="mark"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/><path d="M6 6l9-3 1 3"/></svg></span>OurMoney</div>
+
+        <!-- household-switcher (S9) + read-only role-chip -->
+        <button class="switcher" style="width:100%;border:0" aria-haspopup="listbox" aria-label="Household: Minh's home. Change Household">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+          <span class="grow" style="text-align:left">Minh's home</span>
+          <svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg>
+        </button>
+        <span class="role-chip">Owner</span>
+
+        <ul class="nav-list">
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a></li>
+          <li><a href="#" aria-current="page"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h11a3 3 0 0 1 3 3v15H7a2 2 0 0 1-2-2zM8 7v2h8V7zm0 4v2h6v-2z"/></svg>Book</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Reports</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg>Money accounts</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h10l1 3v9a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-9z"/><path d="M9 4h6v3H9z"/><path d="M12 11v6M10 13h4"/></svg>Funds</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><circle cx="16.5" cy="16.5" r="3.5"/></svg>Categories</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 14.5c3 0 5 1.5 5 4"/></svg>Household &amp; members</a></li>
+          <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a></li>
+        </ul>
+      </div>
+
+      <!-- Sidebar foot: sync status (pending-pill style, hidden when 0) + user (menu: Sign out) -->
+      <div class="side-foot">
+        <span class="pending-pill" role="status"><svg class="xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 13a8 8 0 0 0 14 4.5l2-2.5"/><path d="M4 4v5h5M20 20v-5h-5"/></svg>1 change pending sync</span>
+        <div class="user">
+          <span class="avatar" aria-hidden="true">M</span>
+          <span class="who"><b>Minh</b><span>Owner</span></span>
+          <button class="icon-btn" aria-label="Account menu"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ================= Main: S14 Book table ================= -->
+    <main>
+      <div class="page-head">
+        <h1>Book</h1>
+        <div class="actions">
+          <button class="btn-text"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export</button>
+          <button class="btn-text"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Internal transfer</button>
+          <button class="btn-primary"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>New transaction</button>
+        </div>
+      </div>
+
+      <!-- Focus order: period → search → filter chips → summary → table -->
+      <div class="controls">
+        <div class="row-1">
+          <div class="period">
+            <div class="period-box" role="group" aria-label="Period">
+              <button class="step" aria-label="Previous Period"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <span class="period-label"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Nov 5 – Dec 4, 2026</span>
+              <button class="step" aria-label="Next Period"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+            <span class="caption" style="padding-left:4px">Period starts on the 5th</span>
+          </div>
+
+          <div class="field">
+            <label for="q">Search notes</label>
+            <div class="val"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span id="q"></span></div>
+          </div>
+        </div>
+
+        <div class="chips" role="group" aria-label="Filters">
+          <span class="chip-label">Filter</span>
+          <!-- filter-chip-active: leading check + separate clear button (own target) -->
+          <span class="chip-active">
+            <span class="main"><svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5 9-10"/></svg>Money account: Techcombank<svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg></span>
+            <span class="clear" role="button" aria-label="Clear Money account filter"><svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          </span>
+          <button class="chip">Type: All<svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg></button>
+          <button class="chip">Category: All<svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg></button>
+          <button class="chip">Created by: Everyone<svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg></button>
+          <button class="chip">Tag: All<svg class="sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l5 5 5-5"/></svg></button>
+        </div>
+      </div>
+
+      <!-- Per-Money-account card (summary-card, S14). FR-7: Closing = Opening + Income − Expense + Transfers in − Transfers out.
+           18,240,000 + 14,000,000 − 11,468,300 + 1,500,000 − 9,500,000 = 12,771,700.
+           Expense = 11,490,000 (11 rows) − 25,000 refund + 3,300 transfer fee = 11,468,300. -->
+      <section class="summary" aria-labelledby="sum-h">
+        <div class="summary-head">
+          <span class="eyebrow" id="sum-h"><b>Techcombank</b> · this Period</span>
+          <span class="formula">Closing balance = Opening balance + Income − Expense + Internal transfers in − Internal transfers out. Transfer fees count as Expense.</span>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <span class="k">Opening balance</span>
+            <span class="v">₫18,240,000</span>
+            <span class="c">Nov 5, 2026</span>
+          </div>
+          <div class="tile">
+            <span class="k"><span class="dot" style="background:var(--income)"></span>Income</span>
+            <span class="v inc">+₫14,000,000</span>
+            <span class="c">2 transactions</span>
+          </div>
+          <div class="tile">
+            <span class="k"><span class="dot" style="background:var(--expense)"></span>Expense</span>
+            <span class="v exp">−₫11,468,300</span>
+            <span class="c">11 transactions + 1 transfer fee</span>
+          </div>
+          <div class="tile">
+            <span class="k">Internal transfers in</span>
+            <span class="v trf">₫1,500,000</span>
+            <span class="c">1 transfer</span>
+          </div>
+          <div class="tile">
+            <span class="k">Internal transfers out</span>
+            <span class="v trf">₫9,500,000</span>
+            <span class="c">4 transfers</span>
+          </div>
+          <div class="closing">
+            <span class="eyebrow">Closing balance</span>
+            <span class="fig">₫12,771,700</span>
+            <span class="c" style="font-size:12px;line-height:18px;color:var(--on-surface-variant)">Dec 4, 2026</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- book-table: selection column (expanded: always visible) · Date · Type · Category · Money account · Note · Created by · Amount -->
+      <section class="table-card">
+        <div class="scroll">
+        <table id="book-table" aria-describedby="res-count">
+          <caption>Transactions <span>· Money account: Techcombank · Nov 5 – Dec 4, 2026 · newest first</span></caption>
+          <colgroup>
+            <col style="width:48px"><col style="width:88px"><col style="width:136px"><col style="width:170px"><col style="width:200px"><col><col style="width:96px"><col style="width:140px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="sel" scope="col"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select all loaded rows"></span></th>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Category</th>
+              <th scope="col">Money account</th>
+              <th scope="col">Note</th>
+              <th scope="col">Created by</th>
+              <th scope="col" class="amt">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Dec 4</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Food</span><span class="sep">›</span>Groceries</td>
+              <td>Techcombank</td>
+              <td>Annam Gourmet market run</td>
+              <td>Lan</td>
+              <td class="amt exp" aria-label="Amount, expense 392,000 dong">−₫392,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Dec 3</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Home</span><span class="sep">›</span>Maintenance</td>
+              <td>Techcombank</td>
+              <td>AC filter replacement</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 450,000 dong">−₫450,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Dec 2</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Home</span><span class="sep">›</span>Electricity</td>
+              <td>Techcombank</td>
+              <td>EVN bill for November</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 1,280,000 dong">−₫1,280,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Dec 1</td>
+              <td>Internal transfer</td>
+              <td class="muted" aria-label="No Category">—</td>
+              <td><span class="route">Techcombank <span class="arrow">→</span> MoMo</span></td>
+              <td>MoMo monthly top-up</td>
+              <td>Minh</td>
+              <td class="amt trf" aria-label="Amount, transfer 1,000,000 dong, Techcombank to MoMo">₫1,000,000</td>
+            </tr>
+            <!-- Transfer into another member's Private fund: the only trace others (incl. the Owner) see of it.
+                 Label shows the owner's member name, never the fund name or balance. Not batch-selectable (FR-52). -->
+            <tr>
+              <td class="sel"><span class="cb disabled" role="checkbox" aria-checked="false" aria-disabled="true" tabindex="0" aria-label="Select. Unavailable: a transfer with Lan's private fund can't be batch edited" title="A transfer with Lan's private fund can't be batch edited"></span></td>
+              <td class="date">Nov 30</td>
+              <td>Internal transfer</td>
+              <td class="muted" aria-label="No Category">—</td>
+              <td><span class="route">Techcombank <span class="arrow">→</span> <span class="pf-badge"><svg class="xs" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>Lan's private fund</span></span></td>
+              <td>Monthly allowance</td>
+              <td>Minh</td>
+              <td class="amt trf" aria-label="Amount, transfer 1,500,000 dong, Techcombank to Private fund of Lan, fund name and balance hidden">₫1,500,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 28</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Home</span><span class="sep">›</span>Rent &amp; building</td>
+              <td>Techcombank</td>
+              <td>Apartment management and parking</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 2,350,000 dong">−₫2,350,000</td>
+            </tr>
+            <!-- UJ-3 climax: the missing transfer Minh just recorded, dated Nov 27 (statement date), in date order,
+                 holding keyboard focus (focus-ring on the whole row), Pending sync until it syncs.
+                 Fee shown as a sub-line of the transfer row (UX-Q25 interim), counted in Expense. -->
+            <tr class="focused" tabindex="0" aria-label="Transfer 2,000,000 dong, Techcombank to MoMo, fee 3,300 dong, Created by Minh, Nov 27, pending sync">
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 27<span class="just">Just added</span></td>
+              <td>Internal transfer<span class="sub"><span class="pending-pill"><svg class="xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 13a8 8 0 0 0 14 4.5l2-2.5"/><path d="M4 4v5h5M20 20v-5h-5"/></svg>Pending sync</span></span></td>
+              <td class="muted" aria-label="No Category">—</td>
+              <td><span class="route">Techcombank <span class="arrow">→</span> MoMo</span></td>
+              <td>MoMo top-up</td>
+              <td>Minh</td>
+              <td class="amt trf" aria-label="Amount, transfer 2,000,000 dong, Techcombank to MoMo, fee 3,300 dong">₫2,000,000<span class="fee">Fee −₫3,300</span></td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 25</td>
+              <td>Income</td>
+              <td class="cat"><span class="parent">Salary</span><span class="sep">›</span>Monthly salary</td>
+              <td>Techcombank</td>
+              <td>Lan's November salary</td>
+              <td>Lan</td>
+              <td class="amt inc" aria-label="Amount, income 12,000,000 dong">+₫12,000,000</td>
+            </tr>
+            <!-- Refund = negative Expense: +₫25,000 in income-text with a Refund tag, still under its Expense Category (HV-5) -->
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 21</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Food</span><span class="sep">›</span>Groceries <span class="row-tag" style="margin-left:4px">Refund</span></td>
+              <td>Techcombank</td>
+              <td>Co.opmart refund, broken eggs</td>
+              <td>Lan</td>
+              <td class="amt inc" aria-label="Amount, refund, Food, 25,000 dong">+₫25,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 20</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Food</span><span class="sep">›</span>Groceries</td>
+              <td>Techcombank</td>
+              <td>Weekly supermarket run</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 1,680,000 dong">−₫1,680,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 18</td>
+              <td>Internal transfer</td>
+              <td class="muted" aria-label="No Category">—</td>
+              <td><span class="route">Cash <span class="arrow">→</span> Techcombank</span></td>
+              <td>Deposit leftover cash</td>
+              <td>Minh</td>
+              <td class="amt trf" aria-label="Amount, transfer 1,500,000 dong, Cash to Techcombank">₫1,500,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 16</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Transport</span><span class="sep">›</span>Fuel</td>
+              <td>Techcombank</td>
+              <td>Petrolimex fill-up</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 850,000 dong">−₫850,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 14</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Home</span><span class="sep">›</span>Internet</td>
+              <td>Techcombank</td>
+              <td>VNPT fiber, November</td>
+              <td>Lan</td>
+              <td class="amt exp" aria-label="Amount, expense 330,000 dong">−₫330,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 11</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Personal care</span><span class="sep">›</span>Haircut</td>
+              <td>Techcombank</td>
+              <td>Haircuts for the family</td>
+              <td>Lan</td>
+              <td class="amt exp" aria-label="Amount, expense 620,000 dong">−₫620,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 10</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Education</span><span class="sep">›</span>Tuition</td>
+              <td>Techcombank</td>
+              <td>Bin's tuition</td>
+              <td>Lan</td>
+              <td class="amt exp" aria-label="Amount, expense 3,000,000 dong">−₫3,000,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 8</td>
+              <td>Income</td>
+              <td class="cat"><span class="parent">Interest</span><span class="sep">›</span>Savings interest</td>
+              <td>Techcombank</td>
+              <td>Quarterly interest</td>
+              <td>Minh</td>
+              <td class="amt inc" aria-label="Amount, income 2,000,000 dong">+₫2,000,000</td>
+            </tr>
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 6</td>
+              <td>Expense</td>
+              <td class="cat"><span class="parent">Transport</span><span class="sep">›</span>Ride-hailing</td>
+              <td>Techcombank</td>
+              <td>Grab to the airport and back</td>
+              <td>Minh</td>
+              <td class="amt exp" aria-label="Amount, expense 538,000 dong">−₫538,000</td>
+            </tr>
+            <!-- A Shared fund is a Money account: topping it up is an Internal transfer (FR-13) -->
+            <tr>
+              <td class="sel"><span class="cb" role="checkbox" aria-checked="false" aria-label="Select"></span></td>
+              <td class="date">Nov 5</td>
+              <td>Internal transfer</td>
+              <td class="muted" aria-label="No Category">—</td>
+              <td><span class="route">Techcombank <span class="arrow">→</span> Household spending fund</span></td>
+              <td>Household spending for this Period</td>
+              <td>Minh</td>
+              <td class="amt trf" aria-label="Amount, transfer 5,000,000 dong, Techcombank to Household spending fund">₫5,000,000</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+
+        <!-- "Tổng của kết quả": Income 14,000,000 − Expense 11,468,300 = Remaining 2,531,700 -->
+        <div class="results" role="status">
+          <span class="count" id="res-count">18 transactions match</span>
+          <span class="fig">Income <b class="inc">+₫14,000,000</b></span>
+          <span class="fig">Expense <b class="exp">−₫11,468,300</b></span>
+          <span class="fig">Remaining <b class="trf">₫2,531,700</b></span>
+          <span class="spacer"></span>
+          <button class="btn-text">Select all results</button>
+          <span class="scope">Excludes internal transfers, except transfers counted as expense. Excludes other members' private funds.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key screen: Quick add from Template (mobile)</title>
+<style>
+/*
+  KEY SCREEN — quick-add-mobile (S11 Form Giao dịch, opened from a Template; compact 390 px, theme A light)
+  Spines win over this mock. Governing sections:
+  EXPERIENCE.md
+    - Danh mục bề mặt: S11 Form Giao dịch (FR-14, FR-16, FR-19, FR-45)
+    - §S11 Form Giao dịch: Loại, Thứ tự trường, Danh mục, Tài khoản tiền, Ngày giờ, Ghi chú, Tag/Ảnh, Lưu
+      (Save bar sits directly above the numeric keypad while the keypad is open)
+    - Component Patterns rows: template-chip (opens S11 prefilled, focus in amount), amount-input + keypad-key,
+      offline-banner, button-primary (label carries the interpreted amount; disabled = reason line below),
+      bottom-nav (hidden while S11 is open), top-app-bar (level-2 screen: close + title, no switcher)
+    - State Patterns: "Offline, đang ghi"; Interaction Primitives › Ô số tiền (plain dong, 000 key,
+      × ÷ before + −) and its expression-error table (row "Kết thúc bằng phép tính")
+    - Accessibility Floor › Đọc số tiền (amount field, result line, Save button) and keypad key labels
+    - Key Flows UJ-2 steps 2–5; HV-16 (note suggestions); HV-12 (Photo chip)
+  DESIGN.md
+    - Components › Form ghi (S11): type-selector, amount-input (focused / error), keypad-key, keypad-key-operator,
+      date-time-field, text-field + note-suggestion, input-chip; button-primary (Save variant + disabled);
+      field-error; offline-banner; top-app-bar
+    - Colors theme A (expense-text for the result line; amber NOT used: offline is neutral);
+      Typography (display-lg-mobile expression, headline-md result); Layout compact (thumb zone); Elevation level-2
+  Frame: 390 px wide phone. Height is a full-height capture so every field is visible;
+  on a 390 × 844 viewport the area between the offline banner and the Save bar scrolls.
+*/
+:root{
+  --primary:#0F766E; --on-primary:#FFFFFF;
+  --surface:#FAF8FF; --lowest:#FFFFFF; --low:#F2F3FF; --container:#EAEDFF; --high:#E2E7FF; --highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  --error:#BA1A1A; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom:0 -4px 20px rgba(15,118,110,0.06);
+  --font:"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);background:#E6E8EE;color:var(--on-surface);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:default}
+.tab{font-variant-numeric:tabular-nums}
+/* typography tokens */
+.t-display-m{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-0.015em}
+.t-head-lg{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em}
+.t-head-md{font-size:20px;line-height:28px;font-weight:600}
+.t-head-sm{font-size:18px;line-height:24px;font-weight:600}
+.t-body-lg{font-size:16px;line-height:24px;font-weight:400}
+.t-body-md{font-size:14px;line-height:20px;font-weight:400}
+.t-body-sm{font-size:12px;line-height:18px;font-weight:400}
+.t-label-lg{font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.01em}
+.t-label-md{font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.02em}
+.ic{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic-20{width:20px;height:20px}.ic-18{width:18px;height:18px}.ic-16{width:16px;height:16px}
+
+/* board (presentation chrome, not product UI) */
+.page-head{max-width:1000px;margin:0 auto;padding:32px 32px 0}
+.page-head h1{margin:0 0 4px;font-size:22px;line-height:30px}
+.page-head p{margin:0;font-size:14px;line-height:20px;color:#3E4947}
+.board{display:flex;flex-wrap:wrap;gap:48px;justify-content:center;align-items:flex-start;padding:28px 32px 48px}
+figure{margin:0;width:410px}
+figcaption{margin:0 0 14px;font-size:13px;line-height:19px;color:#3E4947;min-height:118px}
+figcaption strong{display:block;font-size:15px;line-height:22px;color:#131B2E}
+
+/* device */
+.phone{width:390px;padding:10px;background:#1B1F27;border-radius:54px;box-shadow:0 24px 60px rgba(15,23,42,.28)}
+.screen{width:390px;background:var(--surface);border-radius:44px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;font:600 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--on-surface)}
+.status .sb{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.batt{width:25px;height:12px;border:1.5px solid var(--on-surface);border-radius:4px;position:relative;padding:1.5px}
+.batt i{display:block;width:60%;height:100%;background:var(--on-surface);border-radius:1.5px}
+.homebar{height:34px;display:grid;place-items:center;background:var(--surface)}
+.homebar i{width:134px;height:5px;border-radius:3px;background:var(--on-surface)}
+
+/* top-app-bar, level-2 screen */
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--surface);box-shadow:var(--bar-top);position:relative;z-index:1}
+.appbar h1{margin:0;flex:1}
+.icon-btn{width:48px;height:48px;border:0;background:transparent;border-radius:9999px;display:grid;place-items:center;color:var(--on-surface)}
+
+/* offline-banner (neutral, never amber) */
+.offline{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;background:var(--highest);color:var(--on-surface)}
+
+/* form */
+.form{padding:16px;display:flex;flex-direction:column;gap:12px}
+/* type-selector */
+.seg{display:flex;gap:4px;padding:4px;background:var(--container);border-radius:9999px}
+.seg button{flex:1 1 auto;white-space:nowrap;min-height:40px;border:0;border-radius:9999px;background:transparent;color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.seg button.on{background:var(--primary);color:var(--on-primary);font-weight:700}
+/* amount-input */
+.amount{background:var(--low);border:1px solid var(--outline);border-radius:16px;padding:16px}
+.amount.focus{border:2px solid var(--primary);padding:15px}
+.amount.err{border:2px solid var(--error);padding:15px}
+.amount .lbl{color:var(--on-surface-variant)}
+.expr{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:2px;min-height:36px}
+.expr .cur{color:var(--on-surface-variant)}
+.expr .val{color:var(--on-surface);word-break:break-all}
+.caret{display:inline-block;width:2px;height:30px;background:var(--primary);border-radius:1px;margin-left:-3px}
+.result{text-align:center;margin-top:2px}
+.result.exp{color:var(--expense-text)}
+.result.tr{color:var(--transfer)}
+.ferr{display:flex;justify-content:center;align-items:flex-start;gap:6px;margin-top:6px;color:var(--error)}
+.ferr .ic{margin-top:1px}
+/* text-field / picker field */
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tf{background:var(--lowest);border:1px solid var(--outline);border-radius:8px;min-height:56px;padding:12px 16px;display:flex;align-items:center;gap:8px}
+.tf.focus{border:2px solid var(--primary);padding:11px 15px}
+.tf .body{flex:1;min-width:0}
+.tf .lbl{display:block;color:var(--on-surface-variant)}
+.tf .v{display:block;color:var(--on-surface);overflow-wrap:break-word}
+.tf .trail{color:var(--on-surface-variant)}
+/* date-time-field */
+.dt{padding:4px 4px 4px 16px;gap:12px}
+.dt .lead{color:var(--primary)}
+.dt .steps{display:flex}
+.step{width:48px;height:48px;border:0;background:transparent;display:grid;place-items:center;color:var(--on-surface-variant);padding:0}
+.step span{width:40px;height:40px;border-radius:8px;display:grid;place-items:center}
+/* input-chip pair (Tag, Photo) */
+.chips{display:flex;gap:8px;margin-top:-4px}
+.chip-hit{min-height:48px;display:flex;align-items:center;border:0;background:transparent;padding:0}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--outline);border-radius:9999px;background:var(--low);color:var(--on-surface)}
+.chip .ic{color:var(--primary)}
+/* Save bar + keypad */
+.savebar{padding:8px 16px;background:var(--surface);box-shadow:var(--bar-bottom);position:relative}
+.btn-primary{width:100%;min-height:52px;border:0;border-radius:16px;background:var(--primary);color:var(--on-primary);box-shadow:var(--level-2);font-size:18px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.btn-primary[disabled]{background:var(--high);color:var(--on-surface-variant);box-shadow:none}
+.reason{text-align:center;color:var(--on-surface-variant);margin:6px 0 0}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 16px 4px;background:var(--surface)}
+.key{min-height:52px;border:0;border-radius:12px;background:var(--container);color:var(--on-surface);font-size:18px;line-height:24px;font-weight:600;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.key.op{background:var(--high);color:var(--primary);font-size:20px;line-height:28px}
+/* detail: note-suggestion */
+.detail{margin-top:28px;background:var(--surface);border-radius:20px;padding:16px;box-shadow:0 8px 24px rgba(15,23,42,.10)}
+.detail h3{margin:0 0 2px;font-size:14px;line-height:20px}
+.detail p{margin:0 0 12px;font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.sugg{list-style:none;margin:4px 0 0;padding:4px 0;background:var(--lowest);border-radius:8px;box-shadow:var(--level-2)}
+.sugg li{min-height:48px;display:flex;align-items:center;padding:0 16px;color:var(--on-surface)}
+.sugg b{font-weight:700}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.6 6.1A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.7 6.9"/><path d="M17 19H7a5 5 0 0 1-1.3-9.8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-expand-more" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12.6V4a1 1 0 0 1 1-1h8.6a1 1 0 0 1 .7.3l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-7.6 7.6a1.5 1.5 0 0 1-2.1 0L3.3 13.3a1 1 0 0 1-.3-.7z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7.5h3L9 5h6l2 2.5h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+    <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+  </defs>
+</svg>
+
+<header class="page-head">
+  <h1>Quick add from Template — mobile (S11, UJ-2)</h1>
+  <p>Lan (Recorder), offline in a supermarket basement, Minh's home. Template "Groceries" prefilled Category and Money account; she typed <span class="tab">350000+42000</span> with the 000 key. Theme A light, 390 px phone.</p>
+</header>
+
+<main class="board">
+
+  <!-- ============ 1 · CANONICAL ============ -->
+  <figure>
+    <figcaption><strong>1 · Ready to save, offline</strong>Focus in the amount field, numeric keypad open, interpreted line "= ₫392,000" before Save; Save bar directly above the keypad in thumb reach. Full-height capture: on a 390 × 844 viewport the fields above the Save bar scroll.</figcaption>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>18:42</span><span class="sb">No Service <span class="batt"><i></i></span></span></div>
+
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">Template: Groceries</h1>
+      </header>
+
+      <div class="offline t-label-lg" role="status"><svg class="ic ic-20"><use href="#i-cloud-off"/></svg>Offline · will sync when online</div>
+
+      <div class="form">
+        <div class="seg" role="tablist" aria-label="Transaction type">
+          <button class="on" role="tab" aria-selected="true"><svg class="ic ic-16"><use href="#i-check"/></svg>Expense</button>
+          <button role="tab" aria-selected="false">Income</button>
+          <button role="tab" aria-selected="false">Internal transfer</button>
+        </div>
+
+        <div class="amount focus" role="group" aria-label="Amount, expense, 350000 plus 42000, equals 392,000 dong">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">350000+42000</span><span class="caret" aria-hidden="true"></span></div>
+          <div class="result exp t-head-md tab" aria-label="equals 392,000 dong">= ₫392,000</div>
+        </div>
+
+        <div class="stack">
+          <div class="tf" role="button" aria-label="Category, Food › Groceries">
+            <div class="body"><span class="lbl t-label-md">Category</span><span class="v t-body-lg">Food › Groceries</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+          <div class="tf" role="button" aria-label="Money account, Household spending fund">
+            <div class="body"><span class="lbl t-label-md">Money account</span><span class="v t-body-lg">Household spending fund</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+        </div>
+
+        <div class="tf dt">
+          <svg class="ic lead"><use href="#i-calendar"/></svg>
+          <div class="body"><span class="lbl t-label-md">Date &amp; time</span><span class="v t-body-lg">Today, 18:42</span></div>
+          <div class="steps">
+            <button class="step" aria-label="Previous day"><span><svg class="ic ic-20"><use href="#i-chev-left"/></svg></span></button>
+            <button class="step" aria-label="Next day"><span><svg class="ic ic-20"><use href="#i-chev-right"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="tf">
+          <div class="body"><span class="lbl t-label-md">Note</span><span class="v t-body-lg">&nbsp;</span></div>
+        </div>
+
+        <div class="chips">
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-tag"/></svg>Tag</span></button>
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-photo"/></svg>Photo</span></button>
+        </div>
+      </div>
+
+      <div class="savebar">
+        <button class="btn-primary" aria-label="Save expense 392,000 dong">Save · ₫392,000</button>
+      </div>
+
+      <div class="keypad" role="group" aria-label="Numeric keypad">
+        <button class="key">7</button><button class="key">8</button><button class="key">9</button><button class="key op" aria-label="divide">÷</button>
+        <button class="key">4</button><button class="key">5</button><button class="key">6</button><button class="key op" aria-label="times">×</button>
+        <button class="key">1</button><button class="key">2</button><button class="key">3</button><button class="key op" aria-label="minus">−</button>
+        <button class="key" aria-label="triple zero">000</button><button class="key">0</button><button class="key" aria-label="delete">⌫</button><button class="key op" aria-label="plus">+</button>
+      </div>
+      <div class="homebar"><i></i></div>
+    </div></div>
+
+    <section class="detail" aria-label="Detail: note suggestions">
+      <h3>Detail · Note with suggestions (HV-16)</h3>
+      <p>When Lan types in Note: up to 5 earlier notes float under the field, matched part bold; tap or Enter fills it. Screen reader hears "3 suggestions". Notes are household data, shown untranslated.</p>
+      <div class="tf focus">
+        <div class="body"><span class="lbl t-label-md">Note</span><span class="v t-body-lg">Big<span class="caret" style="height:20px;margin-left:1px;vertical-align:-4px"></span></span></div>
+      </div>
+      <ul class="sugg t-body-md" role="listbox" aria-label="3 suggestions">
+        <li role="option"><span><b>Big</b> C Thăng Long</span></li>
+        <li role="option"><span><b>Big</b> C – sữa cho Bin</span></li>
+        <li role="option"><span><b>Big</b> C Long Biên</span></li>
+      </ul>
+    </section>
+  </figure>
+
+  <!-- ============ 2 · ERROR STATE ============ -->
+  <figure>
+    <figcaption><strong>2 · Amount error: expression ends with an operator</strong>Lan paused after <span class="tab">350000+</span>. The field-error replaces the result line (announced politely after ~1 s), border turns error, Save is disabled with the same reason directly below it and stays focusable.</figcaption>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>18:42</span><span class="sb">No Service <span class="batt"><i></i></span></span></div>
+
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">Template: Groceries</h1>
+      </header>
+
+      <div class="offline t-label-lg" role="status"><svg class="ic ic-20"><use href="#i-cloud-off"/></svg>Offline · will sync when online</div>
+
+      <div class="form">
+        <div class="seg" role="tablist" aria-label="Transaction type">
+          <button class="on" role="tab" aria-selected="true"><svg class="ic ic-16"><use href="#i-check"/></svg>Expense</button>
+          <button role="tab" aria-selected="false">Income</button>
+          <button role="tab" aria-selected="false">Internal transfer</button>
+        </div>
+
+        <div class="amount err" role="group" aria-label="Amount, expense, 350000 plus. Incomplete — remove the trailing + or keep typing">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">350000+</span><span class="caret" aria-hidden="true"></span></div>
+          <div class="ferr t-body-sm" role="status"><svg class="ic ic-16"><use href="#i-error"/></svg><span>Incomplete — remove the trailing + or keep typing</span></div>
+        </div>
+
+        <div class="stack">
+          <div class="tf" role="button" aria-label="Category, Food › Groceries">
+            <div class="body"><span class="lbl t-label-md">Category</span><span class="v t-body-lg">Food › Groceries</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+          <div class="tf" role="button" aria-label="Money account, Household spending fund">
+            <div class="body"><span class="lbl t-label-md">Money account</span><span class="v t-body-lg">Household spending fund</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+        </div>
+
+        <div class="tf dt">
+          <svg class="ic lead"><use href="#i-calendar"/></svg>
+          <div class="body"><span class="lbl t-label-md">Date &amp; time</span><span class="v t-body-lg">Today, 18:42</span></div>
+          <div class="steps">
+            <button class="step" aria-label="Previous day"><span><svg class="ic ic-20"><use href="#i-chev-left"/></svg></span></button>
+            <button class="step" aria-label="Next day"><span><svg class="ic ic-20"><use href="#i-chev-right"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="tf">
+          <div class="body"><span class="lbl t-label-md">Note</span><span class="v t-body-lg">&nbsp;</span></div>
+        </div>
+
+        <div class="chips">
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-tag"/></svg>Tag</span></button>
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-photo"/></svg>Photo</span></button>
+        </div>
+      </div>
+
+      <div class="savebar">
+        <button class="btn-primary" disabled aria-disabled="true" aria-describedby="save-reason">Save</button>
+        <p id="save-reason" class="reason t-body-sm">Incomplete — remove the trailing + or keep typing</p>
+      </div>
+
+      <div class="keypad" role="group" aria-label="Numeric keypad">
+        <button class="key">7</button><button class="key">8</button><button class="key">9</button><button class="key op" aria-label="divide">÷</button>
+        <button class="key">4</button><button class="key">5</button><button class="key">6</button><button class="key op" aria-label="times">×</button>
+        <button class="key">1</button><button class="key">2</button><button class="key">3</button><button class="key op" aria-label="minus">−</button>
+        <button class="key" aria-label="triple zero">000</button><button class="key">0</button><button class="key" aria-label="delete">⌫</button><button class="key op" aria-label="plus">+</button>
+      </div>
+      <div class="homebar"><i></i></div>
+    </div></div>
+  </figure>
+
+</main>
+</body>
+</html>

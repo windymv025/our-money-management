@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit card detail (mobile)</title>
+<style>
+/* ==========================================================================
+   KEY SCREEN: S27 Credit card detail "VIB Card" (variant of S26), compact 390.
+   Reached from S24 Money accounts (tap VIB Card). Viewer: Minh (Owner). Theme A light.
+   Data as of Nov 25, 2026.
+
+   Governing spine sections
+   - EXPERIENCE.md
+     * Surface catalogue S27 (Outstanding, Payable, Running installments, Pay button),
+       S26 (variant parent), S11 (Pay opens S11 Internal transfer tab).
+     * Placement decision M (edit / stop an installment from the credit card detail
+       AND the original Expense detail; same action).
+     * HV-1 Installments: "Sau khi luu" (S27 "Running installments" list),
+       "Gan Tra gop cho khoan Chi da co" (S27 > "Attach installment"),
+       "Sua / dung" (edit n or "Pay off early").
+     * Key Flow UJ-3 steps 6-7 (open card, compare Payable incl. refrigerator 3/6,
+       "Pay" -> S11 Internal transfer, Source = Payment account, amount = Payable, editable).
+     * Component Patterns: button-primary ("Pay 2,500,000" style label, one per screen),
+       transaction-row (Expense + Internal transfer variants), summary-card frame.
+     * Voice and Tone: vocabulary, amount/date format, say what a figure includes.
+     * Accessibility Floor > spoken amounts: "VIB card balance owed ...",
+       "Payable ..., due Dec 15"; transaction-row read as one sentence.
+   - PRD FR-9 (Outstanding / Payable formulas, Pay = Internal transfer from the
+     Payment account), FR-53 (full amount is one Expense on purchase day; each part =
+     total / n; x/n counted from closed statement cycles), UJ-3.
+   - DESIGN.md components: top-app-bar, bottom-nav, fab-record, summary-card,
+     button-primary, button-text, transaction-row, transfer-tag, focus-ring (not shown).
+
+   Arithmetic (statement day 20, payment day 15):
+     Refrigerator 12,000,000 bought Sep 2, 2026, 6 parts x 2,000,000.
+     Closed cycles: Aug 21-Sep 20 (1), Sep 21-Oct 20 (2), Oct 21-Nov 20 (3) -> paid 3/6,
+     remaining 12,000,000 - 3 x 2,000,000 = 6,000,000.
+     Payable, statement Oct 21 - Nov 20 = 500,000 (Expenses without installments, Nov 8)
+       + 2,000,000 (part 3) - 0 paid = 2,500,000, due Dec 15, 2026.
+     Current cycle Nov 21 - Dec 20 so far: 420,000 + 150,000 = 570,000.
+     Outstanding = 2,500,000 + 570,000 + 6,000,000 (parts not yet due) = 9,070,000
+       = VIB Card balance -9,070,000 on S24 (sign flipped, FR-9).
+     Nov 14 transfer 2,650,000 = payment of the Sep 21 - Oct 20 statement.
+   ========================================================================== */
+:root{
+  --primary:#0F766E; --on-primary:#FFFFFF; --primary-fixed:#9CF2E8; --on-primary-fixed-variant:#00504A;
+  --income:#10B981; --expense:#F43F5E; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --surface:#FAF8FF; --surface-container-lowest:#FFFFFF; --surface-container-low:#F2F3FF;
+  --surface-container:#EAEDFF; --surface-container-high:#E2E7FF; --surface-container-highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  --level-1:0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05);
+  --level-1-row:0 1px 2px rgba(0,0,0,0.05);
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom:0 -4px 20px rgba(15,118,110,0.06);
+  --r-sm:4px; --r:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-full:9999px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E7E9EF;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--on-surface);padding:24px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.caption{font-size:13px;line-height:18px;color:#3E4947;max-width:390px;text-align:center}
+.num{font-variant-numeric:tabular-nums}
+
+.phone{width:390px;background:var(--surface);border-radius:44px;box-shadow:0 0 0 10px #1B1F27,0 24px 60px rgba(0,0,0,.25);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.statusbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:13px;font-weight:600;background:var(--surface)}
+.statusbar .dots{display:flex;gap:6px;align-items:center}
+
+.appbar{min-height:64px;display:flex;align-items:center;gap:4px;padding:0 4px;background:rgba(250,248,255,.85);box-shadow:var(--bar-top)}
+.iconbtn{width:48px;height:48px;border:0;background:transparent;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center;color:var(--on-surface);cursor:pointer}
+.appbar h1{flex:1;font-size:20px;line-height:28px;font-weight:600}
+
+main{padding:16px 16px 24px;display:flex;flex-direction:column;gap:24px}
+h2.section{font-size:18px;line-height:24px;font-weight:600}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* summary-card frame: Outstanding + Payable + Pay */
+.summary{background:var(--surface-container-lowest);border-radius:var(--r-md);padding:16px;box-shadow:var(--level-1);display:flex;flex-direction:column;gap:16px}
+.fig-block{display:flex;flex-direction:column;gap:4px}
+.eyebrow{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.figure{font-size:32px;line-height:42px;font-weight:700;letter-spacing:-.02em;color:var(--on-surface)}
+.fig-caption{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.divider{height:1px;background:var(--outline-variant)}
+.btn-primary{min-height:48px;width:100%;border:0;border-radius:var(--r-lg);background:var(--primary);color:var(--on-primary);font:600 14px/20px "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.01em;box-shadow:var(--level-2);display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;cursor:pointer}
+.btn-note{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.btn-text{min-height:48px;border:0;background:transparent;color:var(--primary);font:600 14px/20px "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.01em;padding:0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+
+/* Card settings (read-only facts from FR-9) */
+.facts{background:var(--surface-container-lowest);border-radius:var(--r-md);box-shadow:var(--level-1);list-style:none;padding:4px 16px}
+.facts li{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;line-height:20px}
+.facts li + li{border-top:1px solid var(--outline-variant)}
+.facts .k{color:var(--on-surface-variant)}
+.facts .v{font-weight:600;text-align:right}
+
+/* Running installments */
+.inst{background:var(--surface-container-lowest);border-radius:var(--r-md);box-shadow:var(--level-1);padding:16px 16px 4px;display:flex;flex-direction:column;gap:4px}
+.inst-top{display:flex;gap:12px;align-items:flex-start}
+.cat-icon{width:40px;height:40px;border-radius:var(--r-full);background:var(--surface-container-high);color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.inst-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.inst-title{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.meta{font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.inst-status{font-size:14px;line-height:20px;color:var(--on-surface);margin-top:6px}
+.inst-status strong{font-weight:700}
+.inst-actions{display:flex;gap:4px;margin-left:40px}
+
+/* transaction-row */
+.rows{display:flex;flex-direction:column;gap:8px}
+.tx{background:var(--surface-container-lowest);border-radius:var(--r-md);padding:16px;box-shadow:var(--level-1-row);min-height:64px;display:flex;gap:8px;align-items:flex-start;text-decoration:none;color:inherit}
+.tx .cat-icon{margin-right:4px}
+.tx .cat-icon.transfer{background:var(--surface-container-highest);color:var(--transfer)}
+.tx-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tx-title{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tx-note{font-size:14px;line-height:20px;color:var(--on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-amt{font-size:18px;line-height:24px;font-weight:700;white-space:nowrap;text-align:right;flex-shrink:0}
+.tx-amt.exp{color:var(--expense-text)}
+.tx-amt.trf{color:var(--transfer)}
+.tag{display:inline-flex;align-items:center;background:var(--surface-container-high);color:var(--on-surface-variant);font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;border-radius:var(--r-full);padding:2px 8px}
+
+.bottom-nav{min-height:64px;background:rgba(250,248,255,.9);box-shadow:var(--bar-bottom);display:flex;align-items:flex-end;justify-content:space-around;padding:6px 4px 10px}
+.nav-item{min-width:64px;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;text-decoration:none}
+.nav-ind{width:64px;height:32px;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center}
+.nav-item.active{color:var(--on-surface);font-weight:700}
+.nav-item.active .nav-ind{background:var(--primary);color:var(--on-primary)}
+.fab{width:56px;height:56px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;box-shadow:var(--level-2);transform:translateY(-20px);text-decoration:none}
+.homebar{height:20px;display:flex;align-items:center;justify-content:center;background:rgba(250,248,255,.9)}
+.homebar span{width:120px;height:4px;border-radius:2px;background:#131B2E;opacity:.8}
+</style>
+</head>
+<body>
+
+<p class="caption">S27 Credit card detail “VIB Card” · viewer Minh (Owner) · Nov 25, 2026 · light theme A</p>
+
+<div class="phone">
+  <div class="statusbar"><span class="num">14:33</span><span class="dots" aria-hidden="true">
+    <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3H9zM13 11h2V0h-2z" fill="#131B2E"/></svg>
+    <svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="19" height="11" rx="3" fill="none" stroke="#131B2E"/><rect x="2" y="2" width="13" height="8" rx="1.5" fill="#131B2E"/><rect x="20.5" y="4" width="1.5" height="4" rx=".75" fill="#131B2E"/></svg>
+  </span></div>
+
+  <!-- top-app-bar, level-3 screen: back + title only -->
+  <header class="appbar">
+    <button class="iconbtn" aria-label="Back to Money accounts">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>VIB Card</h1>
+  </header>
+
+  <main>
+    <!-- Outstanding vs Payable (FR-9) in the summary-card frame + the one button-primary "Pay" (FR-9, UJ-3 step 7) -->
+    <section class="summary" aria-label="Credit card balance">
+      <div class="fig-block">
+        <span class="eyebrow">Outstanding</span>
+        <span class="figure num" aria-label="VIB card balance owed 9,070,000 dong">₫9,070,000</span>
+        <span class="fig-caption">All unpaid card Expenses, including <span class="num">₫6,000,000</span> of installments not yet due.</span>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="fig-block">
+        <span class="eyebrow">Payable · statement closed Nov 20, 2026</span>
+        <span class="figure num" aria-label="Payable 2,500,000 dong, due December 15, 2026">₫2,500,000</span>
+        <span class="fig-caption">Statement Oct 21 – Nov 20, 2026: <span class="num">₫500,000</span> Expenses + <span class="num">₫2,000,000</span> installment due (Refrigerator 3/6). Due Dec 15, 2026.</span>
+      </div>
+      <button class="btn-primary" aria-label="Pay 2,500,000 dong from Techcombank">Pay <span class="num">₫2,500,000</span> from Techcombank</button>
+      <p class="btn-note">Opens an Internal transfer Techcombank → VIB Card. You can change the amount before saving.</p>
+    </section>
+
+    <!-- Card facts from FR-9 / S25 (Payment account, statement day, payment day). Read-only here. -->
+    <section aria-labelledby="h-card">
+      <h2 class="section" id="h-card" style="margin-bottom:8px">Card</h2>
+      <ul class="facts">
+        <li><span class="k">Payment account</span><span class="v">Techcombank</span></li>
+        <li><span class="k">Statement day</span><span class="v">20th of each month</span></li>
+        <li><span class="k">Payment day</span><span class="v">15th of each month</span></li>
+      </ul>
+    </section>
+
+    <!-- Running installments (HV-1; decision M: edit / stop from here, same action as on the original Expense) -->
+    <section aria-labelledby="h-inst" style="display:flex;flex-direction:column;gap:8px">
+      <div class="section-head">
+        <h2 class="section" id="h-inst">Running installments</h2>
+        <button class="btn-text" style="margin-right:-12px">Attach installment</button>
+      </div>
+      <article class="inst" aria-label="Refrigerator installment: paid 3 of 6, remaining 6,000,000 dong of 12,000,000 dong">
+        <div class="inst-top">
+          <span class="cat-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/></svg></span>
+          <div class="inst-main">
+            <span class="inst-title">Refrigerator</span>
+            <span class="meta">Home › Appliances · bought Sep 2, 2026 · 6 parts of <span class="num">₫2,000,000</span></span>
+            <span class="inst-status num"><strong>3/6</strong> paid · Remaining <strong>₫6,000,000</strong> of ₫12,000,000</span>
+          </div>
+        </div>
+        <div class="inst-actions">
+          <button class="btn-text">Edit</button>
+          <button class="btn-text">Pay off early</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Recent card transactions: transaction-row (Expense, Internal transfer variants). Meta = Money account • Creator • time. -->
+    <section aria-labelledby="h-tx" style="display:flex;flex-direction:column;gap:8px">
+      <h2 class="section" id="h-tx">Recent transactions</h2>
+      <div class="rows">
+        <a class="tx" href="#" aria-label="Expense 420,000 dong, Food › Eating out, VIB Card, Minh, Nov 24, 2026">
+          <span class="cat-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 6s1 3.5 2.5 3.5V21"/></svg></span>
+          <span class="tx-main">
+            <span class="tx-title">Food › Eating out</span>
+            <span class="tx-note">Dinner with grandparents</span>
+            <span class="meta">VIB Card • Minh • Nov 24, 2026, 19:40</span>
+          </span>
+          <span class="tx-amt exp num">−₫420,000</span>
+        </a>
+        <a class="tx" href="#" aria-label="Expense 150,000 dong, Transport › Fuel, VIB Card, Lan, Nov 22, 2026">
+          <span class="cat-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg></span>
+          <span class="tx-main">
+            <span class="tx-title">Transport › Fuel</span>
+            <span class="meta">VIB Card • Lan • Nov 22, 2026, 08:15</span>
+          </span>
+          <span class="tx-amt exp num">−₫150,000</span>
+        </a>
+        <!-- Internal transfer: no Category, no Fund, neutral amount without sign, "Transfer" tag -->
+        <a class="tx" href="#" aria-label="Transfer 2,650,000 dong, Techcombank to VIB Card, Minh, Nov 14, 2026">
+          <span class="cat-icon transfer" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></span>
+          <span class="tx-main">
+            <span class="tx-title">Techcombank → VIB Card <span class="tag">Transfer</span></span>
+            <span class="tx-note">Card payment, statement Oct 20</span>
+            <span class="meta">Minh • Nov 14, 2026, 09:02</span>
+          </span>
+          <span class="tx-amt trf num">₫2,650,000</span>
+        </a>
+        <a class="tx" href="#" aria-label="Expense 500,000 dong, Food › Eating out, VIB Card, Minh, Nov 8, 2026">
+          <span class="cat-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 6s1 3.5 2.5 3.5V21"/></svg></span>
+          <span class="tx-main">
+            <span class="tx-title">Food › Eating out</span>
+            <span class="tx-note">Bin's birthday dinner</span>
+            <span class="meta">VIB Card • Minh • Nov 8, 2026, 20:10</span>
+          </span>
+          <span class="tx-amt exp num">−₫500,000</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main">
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></span>Home</a>
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12"/></svg></span>Book</a>
+    <a class="fab" href="#" aria-label="Record a Transaction"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a class="nav-item" href="#"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></span>Reports</a>
+    <a class="nav-item active" href="#" aria-current="page"><span class="nav-ind"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zM16 20c0-2.2-.7-4-2-5.3.9-.4 2-.6 3-.6 2.9 0 5.5 1.5 5.5 4.6V20z"/></svg></span>Household</a>
+  </nav>
+  <div class="homebar" aria-hidden="true"><span></span></div>
+</div>
+
+</body>
+</html>

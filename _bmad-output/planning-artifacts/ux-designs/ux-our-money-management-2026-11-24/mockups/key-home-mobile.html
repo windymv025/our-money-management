@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OurMoney Home (mobile)</title>
+<style>
+/* ==========================================================================
+   key-home-mobile — OurMoney Home, mobile (compact), viewer = Lan (Recorder)
+   on her phone, Nov 24, 2026 10:16, offline right after UJ-2 (grocery saved
+   on this device, not yet synced). Left: theme A light (canonical).
+   Right: the same screen in theme A dark ('-dark' token twins).
+
+   Governing spine sections (spine wins over this mock):
+   EXPERIENCE.md
+   - Information Architecture › Khung điều hướng (compact: top-app-bar,
+     bottom-nav Home · Book · [+] · Reports · Household) and the decided
+     **Home** content line + Home section headings.
+   - Danh mục bề mặt: S10 Home (FR-7, FR-13, FR-16, FR-20, FR-23, FR-25; UJ-2).
+   - Component Patterns rows: top-app-bar, bottom-nav, fab-record,
+     household-switcher, role-chip, offline-banner, summary-card (Period card),
+     quick-record-button, template-chip (Templates row), account-group-header
+     + account-card, transaction-row, pending-pill, private-fund-badge.
+   - State Patterns rows: "Offline, đang xem", "Chờ đồng bộ", "Người ghi"
+     (no manage actions), "Người xem" (not shown: hides quick record,
+     Templates and [+]).
+   - Quyền riêng tư Quỹ riêng › table rows "Home › Số dư" and "Period card"
+     (viewer owns the Private fund, so it is listed by name; the card still
+     always says "Excludes others' Private funds").
+   - HV-5 refund display; HV-9 carry-over NOT on the Home Period card (UX-Q18);
+     HV-15 groups / Include in totals.
+   - Voice and Tone: vocabulary table + amount/date formats (English mock copy).
+   - Accessibility Floor › Đọc số tiền (aria-labels built from values),
+     headings "This Period / Quick record / Templates / Balances /
+     Recent transactions", Không chỉ dùng màu.
+   - Key Flows › UJ-2 steps 2, 3 and 6.
+   DESIGN.md
+   - Colors (theme A light + '-dark'), elevation (no resting shadows in dark),
+     Typography (currency-display / currency-body, label roles, tabular nums),
+     rounded, spacing.
+   - Components: top-app-bar, household-switcher, role-chip, offline-banner,
+     pending-pill, summary-card, quick-record-button, template-chip,
+     account-group-header, account-card, private-fund-badge, transaction-row
+     (+ transfer/fee and refund variants), row-tag / transfer-tag, button-text,
+     bottom-nav, fab-record.
+   Layout reference: .working/mock-01-home-mobile.html (Stitch, superseded).
+   Full scroll length is shown; on a device the app bar and bottom nav stay
+   fixed while the content scrolls.
+   ========================================================================== */
+
+/* ---------- tokens: theme A light ---------- */
+.theme-light {
+  --primary: #0F766E; --on-primary: #FFFFFF;
+  --primary-fixed: #9CF2E8; --on-primary-fixed-variant: #00504A;
+  --income: #10B981; --expense: #F43F5E; --transfer: #131B2E;
+  --income-text: #047857; --expense-text: #BE123C;
+  --pending: #D97706; --pending-container: #FEF3C7; --on-pending-container: #92400E;
+  --surface: #FAF8FF; --sc-lowest: #FFFFFF; --sc-low: #F2F3FF; --sc: #EAEDFF;
+  --sc-high: #E2E7FF; --sc-highest: #DAE2FD;
+  --on-surface: #131B2E; --on-surface-variant: #3E4947;
+  --outline: #6E7977; --outline-variant: #BDC9C6;
+  --level-1: 0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05);
+  --level-1-row: 0 1px 2px rgba(0,0,0,0.05);
+  --level-2: 0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --bar-top: 0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom: 0 -4px 20px rgba(15,118,110,0.06);
+}
+/* ---------- tokens: theme A dark ('-dark' twins) ---------- */
+.theme-dark {
+  --primary: #4FD1C0; --on-primary: #00302B;
+  --primary-fixed: #9CF2E8; --on-primary-fixed-variant: #00504A;
+  --income: #34D399; --expense: #FB7185; --transfer: #E2F2EF;
+  --income-text: #6EE7B7; --expense-text: #FDA4AF;
+  --pending: #F59E0B; --pending-container: #3B2A07; --on-pending-container: #FCD34D;
+  --surface: #061E1C; --sc-lowest: #0C2A27; --sc-low: #0F2522; --sc: #173835;
+  --sc-high: #1E423F; --sc-highest: #264C49;
+  --on-surface: #E2F2EF; --on-surface-variant: #A9C2BD;
+  --outline: #7F9894; --outline-variant: #3F5A56;
+  --level-1: none; --level-1-row: none;
+  --level-2: 0 8px 24px rgba(0,0,0,0.48);
+  --bar-top: none; --bar-bottom: none;
+}
+
+/* ---------- page (presentation only, not part of the app) ---------- */
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 24px 48px;
+  background: #E4E6EB; color: #1F2937;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.page-title { font-size: 20px; line-height: 28px; font-weight: 700; margin: 0 0 4px; text-align: center; }
+.page-sub { font-size: 13px; line-height: 20px; margin: 0 0 24px; text-align: center; color: #4B5563; }
+.columns { display: flex; gap: 48px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+.col-caption { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; margin: 0 0 12px; text-align: center; color: #374151; }
+
+/* ---------- device frame ---------- */
+.phone {
+  width: 410px; /* 390 screen + 2 × 10 bezel */
+  border: 10px solid #111418; border-radius: 48px; overflow: hidden;
+  background: var(--surface); color: var(--on-surface);
+  box-shadow: 0 30px 60px rgba(17,20,24,0.25);
+  display: flex; flex-direction: column;
+}
+.statusbar {
+  height: 40px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 14px; font-weight: 600; color: var(--on-surface); background: var(--surface);
+}
+.sb-icons { display: inline-flex; gap: 6px; align-items: center; }
+.home-ind { height: 24px; display: flex; align-items: center; justify-content: center; background: var(--surface); }
+.home-ind span { width: 120px; height: 4px; border-radius: 9999px; background: var(--on-surface); opacity: 0.6; }
+
+/* ---------- icons ---------- */
+svg { flex: none; }
+.ic12 { width: 12px; height: 12px; } .ic16 { width: 16px; height: 16px; }
+.ic18 { width: 18px; height: 18px; } .ic20 { width: 20px; height: 20px; }
+.ic24 { width: 24px; height: 24px; } .ic28 { width: 28px; height: 28px; }
+.c-primary { color: var(--primary); } .c-var { color: var(--on-surface-variant); }
+.c-income { color: var(--income); } .c-expense { color: var(--expense); }
+.c-transfer { color: var(--transfer); } .c-pending { color: var(--pending); }
+.c-income-text { color: var(--income-text); } .c-expense-text { color: var(--expense-text); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+button, a { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+a { text-decoration: none; }
+
+/* ---------- top-app-bar ---------- */
+.appbar {
+  min-height: 64px; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  background: var(--surface); box-shadow: var(--bar-top); position: relative; z-index: 1;
+}
+.switcher {
+  min-height: 48px; padding: 0 12px 0 14px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 6px;
+  background: var(--sc-low); color: var(--on-surface);
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em;
+}
+.role-chip {
+  padding: 2px 8px; border-radius: 9999px; background: var(--sc-high); color: var(--on-surface-variant);
+  font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em;
+}
+
+/* ---------- offline-banner ---------- */
+.offline-banner {
+  min-height: 40px; padding: 8px 16px; display: flex; align-items: center; gap: 8px;
+  background: var(--sc-highest); color: var(--on-surface);
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em;
+}
+
+/* ---------- content ---------- */
+.content { padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 24px; }
+.sec-h { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--on-surface); }
+section > .sec-h { margin-bottom: 8px; }
+.sec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; min-height: 48px; }
+.btn-text {
+  min-height: 48px; padding: 0 12px; margin-right: -12px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 4px;
+  color: var(--primary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em;
+}
+
+/* pending-pill (row + Home count line) */
+.pending-line { display: flex; margin-bottom: -12px; }
+.pending-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px;
+  background: var(--pending-container); color: var(--on-pending-container);
+  font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap;
+}
+
+/* summary-card (Period card) */
+.summary-card { background: var(--sc-lowest); border-radius: 12px; padding: 16px; box-shadow: var(--level-1); }
+.sc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.sc-range { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; }
+.day-chip {
+  padding: 2px 8px; border-radius: 9999px; background: var(--sc); color: var(--on-surface-variant);
+  font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
+}
+.eyebrow { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; color: var(--on-surface-variant); }
+.figure { font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -0.02em; color: var(--primary); }
+.scope { margin: 0; font-size: 12px; line-height: 18px; color: var(--on-surface-variant); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.tile { background: var(--sc-low); border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tile-ic { width: 32px; height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tint-income { background: color-mix(in srgb, var(--income) 16%, transparent); }
+.tint-expense { background: color-mix(in srgb, var(--expense) 16%, transparent); }
+.tile-txt { display: flex; flex-direction: column; min-width: 0; }
+.tile-label { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; color: var(--on-surface-variant); }
+.tile-fig { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; }
+
+/* quick-record-button */
+.qr-panel {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 12px;
+  background: linear-gradient(to right, var(--sc-low), var(--sc-high));
+}
+.qr-btn {
+  min-height: 48px; padding: 6px 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--sc-lowest); color: var(--on-surface); box-shadow: var(--level-1-row);
+  font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.02em; text-align: center;
+}
+
+/* template-chip row (horizontal scroll; third chip runs off the edge) */
+.tpl-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+.tpl-chip {
+  flex: none; min-height: 56px; padding: 8px 16px 8px 8px; border-radius: 12px; display: flex; align-items: center; gap: 10px;
+  background: var(--sc-lowest); box-shadow: var(--level-1);
+}
+.tpl-ic { width: 40px; height: 40px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-fixed); color: var(--on-primary-fixed-variant); }
+.tpl-txt { display: flex; flex-direction: column; }
+.tpl-title { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; color: var(--on-surface); white-space: nowrap; }
+.tpl-sub { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; color: var(--on-surface-variant); white-space: nowrap; }
+
+/* Balances: account-group-header + account-card */
+.bal-total { display: inline-flex; align-items: baseline; gap: 6px; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--on-surface); }
+.bal-total-label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-surface-variant); }
+.grp-h {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 2px;
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em;
+}
+.grp-name { flex: 1; color: var(--on-surface-variant); }
+.grp-sum { color: var(--on-surface); font-variant-numeric: tabular-nums; }
+.chev-open { transform: rotate(180deg); }
+.acc-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.acc-card {
+  min-height: 64px; padding: 12px 16px; border-radius: 12px; display: flex; align-items: center; gap: 12px;
+  background: var(--sc-lowest); box-shadow: var(--level-1);
+}
+.acc-ic { width: 40px; height: 40px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--sc); color: var(--on-surface-variant); flex: none; }
+.acc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.acc-name { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; color: var(--on-surface); }
+.acc-type { font-size: 12px; line-height: 18px; color: var(--on-surface-variant); }
+.acc-bal { font-size: 16px; line-height: 22px; font-weight: 600; color: var(--on-surface); }
+.pf-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px;
+  background: var(--sc-high); color: var(--on-surface-variant);
+  font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.03em;
+}
+
+/* transaction-row */
+.tx-list { display: flex; flex-direction: column; gap: 8px; }
+.tx {
+  min-height: 64px; padding: 16px; border-radius: 12px; display: flex; align-items: center; gap: 8px;
+  background: var(--sc-lowest); box-shadow: var(--level-1-row);
+}
+.tx-ic { width: 40px; height: 40px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--sc-high); color: var(--on-surface-variant); flex: none; margin-right: 4px; }
+.tx-ic-transfer { background: var(--sc-highest); }
+.tx-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tx-l1 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.tx-title { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; color: var(--on-surface); }
+.tx-note { font-size: 14px; line-height: 20px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta { font-size: 12px; line-height: 18px; color: var(--on-surface-variant); }
+.tx-amt { font-size: 18px; line-height: 24px; font-weight: 700; text-align: right; }
+.tx-amt-col { display: flex; flex-direction: column; align-items: flex-end; }
+.tx-fee { font-size: 12px; line-height: 18px; color: var(--expense-text); }
+.row-tag {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px;
+  background: var(--sc-high); color: var(--on-surface-variant);
+  font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap;
+}
+
+/* bottom-nav + fab-record */
+.bnav {
+  min-height: 72px; padding: 6px 8px 4px; display: flex; align-items: flex-start; justify-content: space-around;
+  background: var(--surface); box-shadow: var(--bar-bottom); position: relative;
+}
+.bn-item { min-width: 64px; min-height: 56px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--on-surface-variant); }
+.bn-ind { width: 64px; height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; }
+.bn-label { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; }
+.bn-item.active .bn-ind { background: var(--primary); color: var(--on-primary); }
+.bn-item.active .bn-label { color: var(--on-surface); font-weight: 700; }
+.fab {
+  width: 56px; height: 56px; margin-top: -20px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--primary); color: var(--on-primary); box-shadow: var(--level-2); flex: none;
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V20h-5.5v-6h-6v6H3.5z"/></symbol>
+    <symbol id="i-home-fill" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.3 12 3l9 7.3V21h-6.5v-6.5h-5V21H3z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pie" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5v10z"/><path d="M14 2.8a8.5 8.5 0 0 1 7.2 7.2H14z"/></symbol>
+    <symbol id="i-groups" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.8 6-5.8s6 2.5 6 5.8"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.3c2.7.3 4.5 2.6 4.5 5.7"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-minus-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-plus-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15M6 13.5l6 6 6-6"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5v-15M6 10.5l6-6 6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h2.3l2.5 11h10.4L20 7.5H6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="16.5" cy="19.5" r="1.4"/></symbol>
+    <symbol id="i-coffee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12.5v4.5a5 5 0 0 1-5 5h-2.5a5 5 0 0 1-5-5zM16.5 10h1.5a2.5 2.5 0 0 1 0 5h-1.8M8 3.5v2.5M12 3.5v2.5"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5 12 4.5l10 5-10 5zM6 11.5v5c0 1.4 2.7 3 6 3s6-1.6 6-3v-5M22 9.5v5"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5zM5.5 10v7.5M10 10v7.5M14 10v7.5M18.5 10v7.5M3 20.5h18"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6.5V4.5H5.5a2 2 0 0 0 0 4"/><rect x="3.5" y="6.5" width="17" height="13" rx="2"/><path d="M16 13.2h1.5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+    <symbol id="i-fund" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5h9M8.5 3.5v2.3A5.2 5.2 0 0 0 5 10.6V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8.4a5.2 5.2 0 0 0-3.5-4.8V3.5M9 14h6"/></symbol>
+    <symbol id="i-work" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 5v2M3 12.5h18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10.5A7.7 7.7 0 0 0 5.6 7.5M4.5 4v4h4M4.5 13.5a7.7 7.7 0 0 0 13.9 3M19.5 20v-4h-4"/></symbol>
+    <symbol id="i-cloud-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M9 5.8A6 6 0 0 1 17.6 10h.4a4 4 0 0 1 2.6 7M16.5 19H7a4.8 4.8 0 0 1-1.5-9.4"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M14 10.4A10 10 0 0 1 19 13M2 9.5a15 15 0 0 1 4.5-2.8M11 5.6a15 15 0 0 1 11 3.9"/><circle cx="12" cy="20" r="0.6"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="18" height="10" rx="2.5"/><rect x="4" y="9" width="11" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M22 10.5v3" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<h1 class="page-title">OurMoney · Home (mobile)</h1>
+<p class="page-sub">Viewer: Lan (Recorder) on her phone · Nov 24, 2026, 10:16 · offline after recording the grocery (UJ-2 step 6) · Period Nov 5 – Dec 4, 2026, day 20 of 30</p>
+
+<div class="columns">
+  <div class="col">
+    <p class="col-caption">Light · theme A (canonical)</p>
+    <div class="theme-light">
+      <div class="phone">
+        <div class="statusbar" aria-hidden="true">
+          <span>10:16</span>
+          <span class="sb-icons"><svg class="ic16"><use href="#i-wifi-off"/></svg><svg class="ic16"><use href="#i-battery"/></svg></span>
+        </div>
+
+        <!-- top-app-bar: household-switcher + role-chip (no bell, no avatar) -->
+        <header class="appbar">
+          <button class="switcher" type="button" aria-label="Household: Minh's home. Switch Household">
+            <svg class="ic18 c-primary" aria-hidden="true"><use href="#i-house"/></svg>
+            <span>Minh's home</span>
+            <svg class="ic18 c-var" aria-hidden="true"><use href="#i-chev-down"/></svg>
+          </button>
+          <span class="role-chip" aria-label="Your role: Recorder">Recorder</span>
+        </header>
+
+        <!-- offline-banner (UJ-2 step 2): neutral, not amber -->
+        <div class="offline-banner" role="status">
+          <svg class="ic18" aria-hidden="true"><use href="#i-cloud-off"/></svg>
+          <span>Offline · will sync when online</span>
+        </div>
+
+        <main class="content">
+          <!-- "N transactions pending sync" line: pending-pill style, Recorder's own device only, hidden when N = 0 -->
+          <div class="pending-line" role="status">
+            <span class="pending-pill"><svg class="ic12 c-pending" aria-hidden="true"><use href="#i-sync"/></svg>1 transaction pending sync</span>
+          </div>
+
+          <!-- Period card = summary-card (Home). Remaining = Income − Expense; no carry-over (HV-9 / UX-Q18) -->
+          <section aria-labelledby="h-period-l">
+            <h2 class="sec-h" id="h-period-l">This Period</h2>
+            <div class="summary-card">
+              <div class="sc-top">
+                <span class="sc-range"><svg class="ic18 c-primary" aria-hidden="true"><use href="#i-calendar"/></svg>Nov 5 – Dec 4, 2026</span>
+                <span class="day-chip">Day 20 of 30</span>
+              </div>
+              <div class="eyebrow">Remaining this Period</div>
+              <div class="figure num" aria-label="Remaining 12,760,000 dong">₫12,760,000</div>
+              <p class="scope">Excludes internal transfers, except transfers counted as expense</p>
+              <p class="scope">Excludes others' Private funds</p>
+              <div class="tiles">
+                <div class="tile">
+                  <span class="tile-ic tint-income"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-arrow-down"/></svg></span>
+                  <span class="tile-txt"><span class="tile-label">Income</span><span class="tile-fig num c-income-text" aria-label="Income this period 32,500,000 dong">+₫32,500,000</span></span>
+                </div>
+                <div class="tile">
+                  <span class="tile-ic tint-expense"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-arrow-up"/></svg></span>
+                  <span class="tile-txt"><span class="tile-label">Expense</span><span class="tile-fig num c-expense-text" aria-label="Expense this period 19,740,000 dong">−₫19,740,000</span></span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- quick-record-button ×3 in gradient panel; hidden for Viewer -->
+          <section aria-labelledby="h-quick-l">
+            <h2 class="sec-h" id="h-quick-l">Quick record</h2>
+            <div class="qr-panel">
+              <button class="qr-btn" type="button"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-minus-circle"/></svg>Expense</button>
+              <button class="qr-btn" type="button"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-plus-circle"/></svg>Income</button>
+              <button class="qr-btn" type="button"><svg class="ic18 c-transfer" aria-hidden="true"><use href="#i-swap"/></svg>Internal transfer</button>
+            </div>
+          </section>
+
+          <!-- template-chip row: horizontal scroll, Edit → S31; hidden for Viewer -->
+          <section aria-labelledby="h-tpl-l">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-tpl-l">Templates</h2>
+              <button class="btn-text" type="button">Edit</button>
+            </div>
+            <div class="tpl-row">
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Groceries</span><span class="tpl-sub">Household spending fund</span></span>
+              </button>
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-coffee"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Breakfast &amp; coffee</span><span class="tpl-sub num">₫45,000 · Cash</span></span>
+              </button>
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-school"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Bin's school fees</span><span class="tpl-sub num">₫3,200,000 · Techcombank</span></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Balances: account-group-header + account-card; Recorder sees no manage action; own Private fund by name -->
+          <section aria-labelledby="h-bal-l">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-bal-l">Balances</h2>
+              <span class="bal-total"><span class="bal-total-label">Total</span> <span class="num" aria-label="Total balance 23,068,000 dong">₫23,068,000</span></span>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Cash</span><span class="grp-sum num">₫1,250,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cash"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Cash</span><span class="acc-type">Cash</span></span>
+                <span class="acc-bal num" aria-label="Cash balance 1,250,000 dong">₫1,250,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Accounts</span><span class="grp-sum num">₫20,710,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-bank"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Techcombank</span><span class="acc-type">Bank account</span></span>
+                <span class="acc-bal num" aria-label="Techcombank balance 18,400,000 dong">₫18,400,000</span>
+              </div>
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">MoMo</span><span class="acc-type">E-wallet</span></span>
+                <span class="acc-bal num" aria-label="MoMo balance 2,310,000 dong">₫2,310,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Card</span><span class="grp-sum num">−₫4,500,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-card"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">VIB Card</span><span class="acc-type">Credit card</span></span>
+                <span class="acc-bal num c-expense-text" aria-label="VIB Card balance owed 4,500,000 dong">−₫4,500,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Funds</span><span class="grp-sum num">₫5,608,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-fund"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Household spending fund</span><span class="acc-type">Shared fund</span></span>
+                <span class="acc-bal num" aria-label="Household spending fund balance 3,608,000 dong">₫3,608,000</span>
+              </div>
+              <div class="acc-card" aria-label="Personal savings, Private fund, only you can see it, balance 2,000,000 dong">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-fund"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Personal savings</span><span class="pf-badge"><svg class="ic12" aria-hidden="true"><use href="#i-lock"/></svg>Private fund</span></span>
+                <span class="acc-bal num">₫2,000,000</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- transaction-row ×5 (newest first); See all in Book -->
+          <section aria-labelledby="h-recent-l">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-recent-l">Recent transactions</h2>
+              <a class="btn-text" href="#">See all in Book<svg class="ic16" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+            </div>
+            <div class="tx-list">
+              <!-- 1 · Lan's own offline grocery (UJ-2 step 6): Pending sync on her device only -->
+              <article class="tx" aria-label="Expense 392,000 dong, Food › Groceries, Household spending fund, Lan, today 10:15, pending sync">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Groceries</span><span class="pending-pill"><svg class="ic12 c-pending" aria-hidden="true"><use href="#i-sync"/></svg>Pending sync</span></span>
+                  <span class="tx-meta">Household spending fund • Lan • Today, 10:15</span>
+                </span>
+                <span class="tx-amt num c-expense-text">−₫392,000</span>
+              </article>
+              <!-- 2 · Minh's breakfast, synced -->
+              <article class="tx" aria-label="Expense 45,000 dong, Food › Breakfast, Cash, Minh, today 07:30">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-coffee"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Breakfast</span></span>
+                  <span class="tx-meta">Cash • Minh • Today, 07:30</span>
+                </span>
+                <span class="tx-amt num c-expense-text">−₫45,000</span>
+              </article>
+              <!-- 3 · Internal transfer: no Category, no Fund, neutral unsigned amount, optional fee (fee counts as Expense of the source) -->
+              <article class="tx" aria-label="Transfer 1,000,000 dong, Techcombank to MoMo, fee 3,300 dong, Lan, Nov 23, 2026">
+                <span class="tx-ic tx-ic-transfer"><svg class="ic20" aria-hidden="true"><use href="#i-swap"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Techcombank → MoMo</span><span class="row-tag">Internal transfer</span></span>
+                  <span class="tx-meta">Lan • Nov 23, 2026</span>
+                </span>
+                <span class="tx-amt-col"><span class="tx-amt num c-transfer">₫1,000,000</span><span class="tx-fee num">Fee −₫3,300</span></span>
+              </article>
+              <!-- 4 · Refund = negative Expense: "+₫25,000" income-text + Refund tag, still under its Expense Category -->
+              <article class="tx" aria-label="Refund, Food › Groceries, 25,000 dong, MoMo, Lan, Nov 22, 2026">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Groceries</span><span class="row-tag">Refund</span></span>
+                  <span class="tx-note">Spoiled milk returned</span>
+                  <span class="tx-meta">MoMo • Lan • Nov 22, 2026</span>
+                </span>
+                <span class="tx-amt num c-income-text">+₫25,000</span>
+              </article>
+              <!-- 5 · Income -->
+              <article class="tx" aria-label="Income 18,000,000 dong, Salary, Techcombank, Minh, Nov 20, 2026">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-work"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Salary</span></span>
+                  <span class="tx-meta">Techcombank • Minh • Nov 20, 2026</span>
+                </span>
+                <span class="tx-amt num c-income-text">+₫18,000,000</span>
+              </article>
+            </div>
+          </section>
+        </main>
+
+        <!-- bottom-nav: Home · Book · [+] · Reports · Household; active = pill indicator + filled icon + bold label -->
+        <nav class="bnav" aria-label="Main">
+          <a class="bn-item active" href="#" aria-current="page"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-home-fill"/></svg></span><span class="bn-label">Home</span></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-book"/></svg></span><span class="bn-label">Book</span></a>
+          <a class="fab" href="#" aria-label="Record a Transaction"><svg class="ic28" aria-hidden="true"><use href="#i-plus"/></svg></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-pie"/></svg></span><span class="bn-label">Reports</span></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-groups"/></svg></span><span class="bn-label">Household</span></a>
+        </nav>
+        <div class="home-ind" aria-hidden="true"><span></span></div>
+      </div>
+
+    </div>
+  </div>
+  <div class="col">
+    <p class="col-caption">Dark · theme A ('-dark' tokens)</p>
+    <div class="theme-dark">
+      <div class="phone">
+        <div class="statusbar" aria-hidden="true">
+          <span>10:16</span>
+          <span class="sb-icons"><svg class="ic16"><use href="#i-wifi-off"/></svg><svg class="ic16"><use href="#i-battery"/></svg></span>
+        </div>
+
+        <!-- top-app-bar: household-switcher + role-chip (no bell, no avatar) -->
+        <header class="appbar">
+          <button class="switcher" type="button" aria-label="Household: Minh's home. Switch Household">
+            <svg class="ic18 c-primary" aria-hidden="true"><use href="#i-house"/></svg>
+            <span>Minh's home</span>
+            <svg class="ic18 c-var" aria-hidden="true"><use href="#i-chev-down"/></svg>
+          </button>
+          <span class="role-chip" aria-label="Your role: Recorder">Recorder</span>
+        </header>
+
+        <!-- offline-banner (UJ-2 step 2): neutral, not amber -->
+        <div class="offline-banner" role="status">
+          <svg class="ic18" aria-hidden="true"><use href="#i-cloud-off"/></svg>
+          <span>Offline · will sync when online</span>
+        </div>
+
+        <main class="content">
+          <!-- "N transactions pending sync" line: pending-pill style, Recorder's own device only, hidden when N = 0 -->
+          <div class="pending-line" role="status">
+            <span class="pending-pill"><svg class="ic12 c-pending" aria-hidden="true"><use href="#i-sync"/></svg>1 transaction pending sync</span>
+          </div>
+
+          <!-- Period card = summary-card (Home). Remaining = Income − Expense; no carry-over (HV-9 / UX-Q18) -->
+          <section aria-labelledby="h-period-d">
+            <h2 class="sec-h" id="h-period-d">This Period</h2>
+            <div class="summary-card">
+              <div class="sc-top">
+                <span class="sc-range"><svg class="ic18 c-primary" aria-hidden="true"><use href="#i-calendar"/></svg>Nov 5 – Dec 4, 2026</span>
+                <span class="day-chip">Day 20 of 30</span>
+              </div>
+              <div class="eyebrow">Remaining this Period</div>
+              <div class="figure num" aria-label="Remaining 12,760,000 dong">₫12,760,000</div>
+              <p class="scope">Excludes internal transfers, except transfers counted as expense</p>
+              <p class="scope">Excludes others' Private funds</p>
+              <div class="tiles">
+                <div class="tile">
+                  <span class="tile-ic tint-income"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-arrow-down"/></svg></span>
+                  <span class="tile-txt"><span class="tile-label">Income</span><span class="tile-fig num c-income-text" aria-label="Income this period 32,500,000 dong">+₫32,500,000</span></span>
+                </div>
+                <div class="tile">
+                  <span class="tile-ic tint-expense"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-arrow-up"/></svg></span>
+                  <span class="tile-txt"><span class="tile-label">Expense</span><span class="tile-fig num c-expense-text" aria-label="Expense this period 19,740,000 dong">−₫19,740,000</span></span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- quick-record-button ×3 in gradient panel; hidden for Viewer -->
+          <section aria-labelledby="h-quick-d">
+            <h2 class="sec-h" id="h-quick-d">Quick record</h2>
+            <div class="qr-panel">
+              <button class="qr-btn" type="button"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-minus-circle"/></svg>Expense</button>
+              <button class="qr-btn" type="button"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-plus-circle"/></svg>Income</button>
+              <button class="qr-btn" type="button"><svg class="ic18 c-transfer" aria-hidden="true"><use href="#i-swap"/></svg>Internal transfer</button>
+            </div>
+          </section>
+
+          <!-- template-chip row: horizontal scroll, Edit → S31; hidden for Viewer -->
+          <section aria-labelledby="h-tpl-d">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-tpl-d">Templates</h2>
+              <button class="btn-text" type="button">Edit</button>
+            </div>
+            <div class="tpl-row">
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Groceries</span><span class="tpl-sub">Household spending fund</span></span>
+              </button>
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-coffee"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Breakfast &amp; coffee</span><span class="tpl-sub num">₫45,000 · Cash</span></span>
+              </button>
+              <button class="tpl-chip" type="button">
+                <span class="tpl-ic"><svg class="ic20" aria-hidden="true"><use href="#i-school"/></svg></span>
+                <span class="tpl-txt"><span class="tpl-title">Bin's school fees</span><span class="tpl-sub num">₫3,200,000 · Techcombank</span></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Balances: account-group-header + account-card; Recorder sees no manage action; own Private fund by name -->
+          <section aria-labelledby="h-bal-d">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-bal-d">Balances</h2>
+              <span class="bal-total"><span class="bal-total-label">Total</span> <span class="num" aria-label="Total balance 23,068,000 dong">₫23,068,000</span></span>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Cash</span><span class="grp-sum num">₫1,250,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cash"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Cash</span><span class="acc-type">Cash</span></span>
+                <span class="acc-bal num" aria-label="Cash balance 1,250,000 dong">₫1,250,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Accounts</span><span class="grp-sum num">₫20,710,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-bank"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Techcombank</span><span class="acc-type">Bank account</span></span>
+                <span class="acc-bal num" aria-label="Techcombank balance 18,400,000 dong">₫18,400,000</span>
+              </div>
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">MoMo</span><span class="acc-type">E-wallet</span></span>
+                <span class="acc-bal num" aria-label="MoMo balance 2,310,000 dong">₫2,310,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Card</span><span class="grp-sum num">−₫4,500,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-card"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">VIB Card</span><span class="acc-type">Credit card</span></span>
+                <span class="acc-bal num c-expense-text" aria-label="VIB Card balance owed 4,500,000 dong">−₫4,500,000</span>
+              </div>
+            </div>
+
+            <button class="grp-h" type="button" aria-expanded="true"><span class="grp-name">Funds</span><span class="grp-sum num">₫5,608,000</span><svg class="ic20 c-var chev-open" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+            <div class="acc-list">
+              <div class="acc-card">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-fund"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Household spending fund</span><span class="acc-type">Shared fund</span></span>
+                <span class="acc-bal num" aria-label="Household spending fund balance 3,608,000 dong">₫3,608,000</span>
+              </div>
+              <div class="acc-card" aria-label="Personal savings, Private fund, only you can see it, balance 2,000,000 dong">
+                <span class="acc-ic"><svg class="ic20" aria-hidden="true"><use href="#i-fund"/></svg></span>
+                <span class="acc-txt"><span class="acc-name">Personal savings</span><span class="pf-badge"><svg class="ic12" aria-hidden="true"><use href="#i-lock"/></svg>Private fund</span></span>
+                <span class="acc-bal num">₫2,000,000</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- transaction-row ×5 (newest first); See all in Book -->
+          <section aria-labelledby="h-recent-d">
+            <div class="sec-row">
+              <h2 class="sec-h" id="h-recent-d">Recent transactions</h2>
+              <a class="btn-text" href="#">See all in Book<svg class="ic16" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+            </div>
+            <div class="tx-list">
+              <!-- 1 · Lan's own offline grocery (UJ-2 step 6): Pending sync on her device only -->
+              <article class="tx" aria-label="Expense 392,000 dong, Food › Groceries, Household spending fund, Lan, today 10:15, pending sync">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Groceries</span><span class="pending-pill"><svg class="ic12 c-pending" aria-hidden="true"><use href="#i-sync"/></svg>Pending sync</span></span>
+                  <span class="tx-meta">Household spending fund • Lan • Today, 10:15</span>
+                </span>
+                <span class="tx-amt num c-expense-text">−₫392,000</span>
+              </article>
+              <!-- 2 · Minh's breakfast, synced -->
+              <article class="tx" aria-label="Expense 45,000 dong, Food › Breakfast, Cash, Minh, today 07:30">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-coffee"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Breakfast</span></span>
+                  <span class="tx-meta">Cash • Minh • Today, 07:30</span>
+                </span>
+                <span class="tx-amt num c-expense-text">−₫45,000</span>
+              </article>
+              <!-- 3 · Internal transfer: no Category, no Fund, neutral unsigned amount, optional fee (fee counts as Expense of the source) -->
+              <article class="tx" aria-label="Transfer 1,000,000 dong, Techcombank to MoMo, fee 3,300 dong, Lan, Nov 23, 2026">
+                <span class="tx-ic tx-ic-transfer"><svg class="ic20" aria-hidden="true"><use href="#i-swap"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Techcombank → MoMo</span><span class="row-tag">Internal transfer</span></span>
+                  <span class="tx-meta">Lan • Nov 23, 2026</span>
+                </span>
+                <span class="tx-amt-col"><span class="tx-amt num c-transfer">₫1,000,000</span><span class="tx-fee num">Fee −₫3,300</span></span>
+              </article>
+              <!-- 4 · Refund = negative Expense: "+₫25,000" income-text + Refund tag, still under its Expense Category -->
+              <article class="tx" aria-label="Refund, Food › Groceries, 25,000 dong, MoMo, Lan, Nov 22, 2026">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-cart"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Food › Groceries</span><span class="row-tag">Refund</span></span>
+                  <span class="tx-note">Spoiled milk returned</span>
+                  <span class="tx-meta">MoMo • Lan • Nov 22, 2026</span>
+                </span>
+                <span class="tx-amt num c-income-text">+₫25,000</span>
+              </article>
+              <!-- 5 · Income -->
+              <article class="tx" aria-label="Income 18,000,000 dong, Salary, Techcombank, Minh, Nov 20, 2026">
+                <span class="tx-ic"><svg class="ic20" aria-hidden="true"><use href="#i-work"/></svg></span>
+                <span class="tx-mid">
+                  <span class="tx-l1"><span class="tx-title">Salary</span></span>
+                  <span class="tx-meta">Techcombank • Minh • Nov 20, 2026</span>
+                </span>
+                <span class="tx-amt num c-income-text">+₫18,000,000</span>
+              </article>
+            </div>
+          </section>
+        </main>
+
+        <!-- bottom-nav: Home · Book · [+] · Reports · Household; active = pill indicator + filled icon + bold label -->
+        <nav class="bnav" aria-label="Main">
+          <a class="bn-item active" href="#" aria-current="page"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-home-fill"/></svg></span><span class="bn-label">Home</span></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-book"/></svg></span><span class="bn-label">Book</span></a>
+          <a class="fab" href="#" aria-label="Record a Transaction"><svg class="ic28" aria-hidden="true"><use href="#i-plus"/></svg></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-pie"/></svg></span><span class="bn-label">Reports</span></a>
+          <a class="bn-item" href="#"><span class="bn-ind"><svg class="ic24" aria-hidden="true"><use href="#i-groups"/></svg></span><span class="bn-label">Household</span></a>
+        </nav>
+        <div class="home-ind" aria-hidden="true"><span></span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>

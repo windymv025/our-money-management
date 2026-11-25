@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key screen: Record form, Internal transfer and Expense (mobile)</title>
+<style>
+/*
+  KEY SCREEN — record-form-transfer-mobile (S11 Form Giao dịch, full form; compact 390 px, theme A light)
+  Spines win over this mock. Governing sections:
+  EXPERIENCE.md
+    - Danh mục bề mặt: S11 (FR-11, FR-14, FR-16, FR-19, FR-45, FR-53)
+    - §S11 Form Giao dịch: Loại (type change keeps amount/date/note), Thứ tự trường (Transfer: amount → From → ⇄ → To
+      → date-time → Note → Fee; Expense: amount → Category → Money account → date-time → Note (+ Tag, Photo)
+      → conditional fields), Danh mục, Tài khoản tiền (Funds inside their group, no Fund field; destination-only group
+      "Other members' private funds"), Ngày giờ, Ghi chú, Tag/Ảnh, Trường điều kiện (Installment only for credit cards,
+      Exchange rate only for secondary-currency accounts, Fee + fee Category "Fee"), ⇄, Lưu
+    - Interaction Primitives › Đổi chiều Chuyển khoản (swap-button; fee follows the new From)
+    - Component Patterns rows: bottom-sheet / picker-sheet (close by "Close" button, scrim, Back), button-primary
+    - Quyền riêng tư Quỹ riêng: label "Lan's private fund", only in the To picker of an Internal transfer (HV-17)
+    - HV-1 Trả góp (field only when the Money account is a credit card); HV-4 (rate field — not rendered, see report);
+      HV-12 (Photo chip); HV-16 (Note); Key Flow UJ-3 step 4 (₫2,000,000 Techcombank → MoMo, Fee ₫3,300)
+    - Accessibility Floor › Đọc số tiền; Quỹ riêng screen-reader label
+  DESIGN.md
+    - Components › Form ghi (S11): type-selector, amount-input (resultTransfer / resultExpense), picker-sheet
+      (Category tile grid 4 columns, Money account grouped rows with balance, private destination row with lock),
+      date-time-field, text-field, input-chip, collapsible-field, swap-button, button-primary (Save variant)
+    - Components › bottom-sheet (handle 32×4, scrim 32%), button-text
+    - Colors theme A: Internal transfer amount neutral (transfer), no sign; Expense result expense-text; negative
+      balance with "−" in expense-text; Shapes; Elevation level-2
+  Frames: 390 px wide. Columns 1–2 are full-height captures (on 390 × 844 the area above the Save bar scrolls);
+  columns 3–4 are exact 390 × 844 viewports with a picker sheet open.
+*/
+:root{
+  --primary:#0F766E; --on-primary:#FFFFFF;
+  --surface:#FAF8FF; --lowest:#FFFFFF; --low:#F2F3FF; --container:#EAEDFF; --high:#E2E7FF; --highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  --error:#BA1A1A; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom:0 -4px 20px rgba(15,118,110,0.06);
+  --font:"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);background:#E6E8EE;color:var(--on-surface);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:default}
+.tab{font-variant-numeric:tabular-nums}
+.t-display-m{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-0.015em}
+.t-head-lg{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em}
+.t-head-md{font-size:20px;line-height:28px;font-weight:600}
+.t-head-sm{font-size:18px;line-height:24px;font-weight:600}
+.t-body-lg{font-size:16px;line-height:24px;font-weight:400}
+.t-body-md{font-size:14px;line-height:20px;font-weight:400}
+.t-body-sm{font-size:12px;line-height:18px;font-weight:400}
+.t-label-lg{font-size:14px;line-height:20px;font-weight:600;letter-spacing:0.01em}
+.t-label-md{font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.02em}
+.ic{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic-20{width:20px;height:20px}.ic-18{width:18px;height:18px}.ic-16{width:16px;height:16px}.ic-12{width:12px;height:12px}
+
+/* board (presentation chrome, not product UI) */
+.page-head{max-width:1000px;margin:0 auto;padding:32px 32px 0}
+.page-head h1{margin:0 0 4px;font-size:22px;line-height:30px}
+.page-head p{margin:0;font-size:14px;line-height:20px;color:#3E4947}
+.board{display:flex;flex-wrap:wrap;gap:48px;justify-content:center;align-items:flex-start;padding:28px 32px 48px}
+figure{margin:0;width:410px}
+figcaption{margin:0 0 14px;font-size:13px;line-height:19px;color:#3E4947;min-height:118px}
+figcaption strong{display:block;font-size:15px;line-height:22px;color:#131B2E}
+
+/* device */
+.phone{width:390px;padding:10px;background:#1B1F27;border-radius:54px;box-shadow:0 24px 60px rgba(15,23,42,.28)}
+.screen{width:390px;background:var(--surface);border-radius:44px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.screen.vp{height:844px}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;font:600 15px/1 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--on-surface)}
+.status .sb{display:flex;align-items:center;gap:6px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:12px}
+.bars i{width:3px;background:var(--on-surface);border-radius:1px}
+.batt{width:25px;height:12px;border:1.5px solid var(--on-surface);border-radius:4px;position:relative;padding:1.5px}
+.batt i{display:block;width:80%;height:100%;background:var(--on-surface);border-radius:1.5px}
+.homebar{height:34px;flex:none;display:grid;place-items:center;background:var(--surface)}
+.homebar i{width:134px;height:5px;border-radius:3px;background:var(--on-surface)}
+
+/* top-app-bar, level-2 screen */
+.appbar{min-height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--surface);box-shadow:var(--bar-top);position:relative;z-index:1}
+.appbar h1{margin:0;flex:1}
+.icon-btn{width:48px;height:48px;border:0;background:transparent;border-radius:9999px;display:grid;place-items:center;color:var(--on-surface)}
+
+/* form */
+.form{padding:16px;display:flex;flex-direction:column;gap:12px}
+.seg{display:flex;gap:4px;padding:4px;background:var(--container);border-radius:9999px}
+.seg button{flex:1 1 auto;white-space:nowrap;min-height:40px;border:0;border-radius:9999px;background:transparent;color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.seg button.on{background:var(--primary);color:var(--on-primary);font-weight:700}
+.amount{background:var(--low);border:1px solid var(--outline);border-radius:16px;padding:16px}
+.amount .lbl{color:var(--on-surface-variant)}
+.expr{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:2px;min-height:36px}
+.expr .cur{color:var(--on-surface-variant)}
+.expr .val{color:var(--on-surface);word-break:break-all}
+.result{text-align:center;margin-top:2px}
+.result.exp{color:var(--expense-text)}
+.result.tr{color:var(--transfer)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.tf{background:var(--lowest);border:1px solid var(--outline);border-radius:8px;min-height:56px;padding:12px 16px;display:flex;align-items:center;gap:8px}
+.tf .body{flex:1;min-width:0}
+.tf .lbl{display:block;color:var(--on-surface-variant)}
+.tf .v{display:block;color:var(--on-surface);overflow-wrap:break-word}
+.tf .trail{color:var(--on-surface-variant)}
+.dt{padding:4px 4px 4px 16px;gap:12px}
+.dt .lead{color:var(--primary)}
+.dt .steps{display:flex}
+.step{width:48px;height:48px;border:0;background:transparent;display:grid;place-items:center;color:var(--on-surface-variant);padding:0}
+.step span{width:40px;height:40px;border-radius:8px;display:grid;place-items:center}
+.chips{display:flex;gap:8px;margin-top:-4px}
+.chip-hit{min-height:48px;display:flex;align-items:center;border:0;background:transparent;padding:0}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--outline);border-radius:9999px;background:var(--low);color:var(--on-surface)}
+.chip .ic{color:var(--primary)}
+/* swap-button between From and To */
+.swaprow{display:flex;justify-content:center;margin:-8px 0}
+.swap{width:48px;height:48px;border:0;background:transparent;display:grid;place-items:center;padding:0}
+.swap span{width:40px;height:40px;border-radius:9999px;background:var(--high);color:var(--primary);display:grid;place-items:center}
+/* collapsible-field */
+.coll{border-top:1px solid var(--outline-variant)}
+.coll-head{min-height:48px;display:flex;align-items:center;gap:12px;padding:4px 0;width:100%;border:0;background:transparent;text-align:left;color:var(--on-surface)}
+.coll-head .txt{flex:1;display:flex;flex-direction:column}
+.coll-head .sum{color:var(--on-surface-variant)}
+.coll-head .ic{color:var(--on-surface-variant)}
+.coll-body{padding:8px 0 16px;display:flex;flex-direction:column;gap:4px}
+.helper{color:var(--on-surface-variant);padding:0 16px;margin:0}
+/* Save bar */
+.savebar{padding:8px 16px;background:var(--surface);box-shadow:var(--bar-bottom);position:relative;flex:none}
+.btn-primary{width:100%;min-height:52px;border:0;border-radius:16px;background:var(--primary);color:var(--on-primary);box-shadow:var(--level-2);font-size:18px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+/* bottom-sheet / picker-sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32);z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--lowest);border-radius:24px 24px 0 0;box-shadow:var(--level-2);padding:8px 16px 0;display:flex;flex-direction:column}
+.handle{width:32px;height:4px;border-radius:2px;background:var(--outline);margin:4px auto 4px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.sheet-head h2{margin:0}
+.btn-text{min-height:48px;padding:0 12px;border:0;background:transparent;color:var(--primary);border-radius:9999px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.ghead{color:var(--on-surface-variant);margin:10px 0 2px}
+.prow{min-height:56px;display:flex;align-items:center;gap:12px;padding:4px 0}
+.picon{width:40px;height:40px;flex:none;border-radius:9999px;background:var(--container);display:grid;place-items:center;color:var(--on-surface-variant)}
+.prow .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.prow .name{color:var(--on-surface)}
+.prow .sec{color:var(--on-surface-variant)}
+.prow .neg{color:var(--expense-text)}
+.prow.sel .name{font-weight:600}
+.prow .chk{color:var(--primary)}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.ctile{min-height:72px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 2px;border:0;background:transparent;border-radius:12px;color:var(--on-surface);text-align:center}
+.cicon{width:40px;height:40px;border-radius:9999px;background:var(--high);display:grid;place-items:center;color:var(--on-surface-variant);position:relative}
+.ctile .nm{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;max-width:100%}
+.ctile.sel .nm{font-weight:700}
+.badge{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:9999px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;border:2px solid var(--lowest)}
+.lockrow .picon{background:var(--high)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-expand-more" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-expand-less" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12.6V4a1 1 0 0 1 1-1h8.6a1 1 0 0 1 .7.3l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-7.6 7.6a1.5 1.5 0 0 1-2.1 0L3.3 13.3a1 1 0 0 1-.3-.7z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7.5h3L9 5h6l2 2.5h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+    <symbol id="i-swap-vert" viewBox="0 0 24 24"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v.01M18 14.5v.01"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5H3z"/><path d="M5.5 10v7.5M10 10v7.5M14 10v7.5M18.5 10v7.5M3 20h18"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5.5a1 1 0 0 0-1-1H5.5a2 2 0 0 0 0 4H20a1 1 0 0 1 1 1V13h-3.5a2 2 0 0 0 0 4H21v2a1 1 0 0 1-1 1H5.5a2 2 0 0 1-2-2V6.5"/></symbol>
+    <symbol id="c-food" viewBox="0 0 24 24"><path d="M7 3v18M5 3v5a2 2 0 0 0 4 0V3M17 21V3c-2 0-3.5 2.5-3.5 6s1.5 4 3.5 4"/></symbol>
+    <symbol id="c-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5"/></symbol>
+    <symbol id="c-edu" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></symbol>
+    <symbol id="c-bus" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="14" rx="2"/><path d="M4 11h16M7.5 17v3M16.5 17v3"/></symbol>
+    <symbol id="c-care" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+    <symbol id="c-health" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></symbol>
+    <symbol id="c-fun" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+    <symbol id="c-other" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+    <symbol id="c-fee" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+  </defs>
+</svg>
+
+<header class="page-head">
+  <h1>Record form — Internal transfer and Expense (S11, mobile)</h1>
+  <p>Minh (Owner), Minh's home. One form, three types: Internal transfer has no Category and no Fund field and carries an optional Fee recorded as an Expense of the From account (FR-14); Expense shows Category and Money account pickers and the conditional fields its Money account needs. Theme A light, 390 px phone.</p>
+</header>
+
+<main class="board">
+
+  <!-- ============ 1 · INTERNAL TRANSFER (canonical) ============ -->
+  <figure>
+    <figcaption><strong>1 · Internal transfer with fee</strong>₫2,000,000 Techcombank ⇄ MoMo, dated Nov 27 (UJ-3 step 4). Amount neutral, no sign. Fee opened: ₫3,300 in fee Category "Fee", recorded as an Expense of the From account. Numeric keypad hidden. Full-height capture.</figcaption>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>20:05</span><span class="sb"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="batt"><i></i></span></span></div>
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">New transaction</h1>
+      </header>
+
+      <div class="form">
+        <div class="seg" role="tablist" aria-label="Transaction type">
+          <button role="tab" aria-selected="false">Expense</button>
+          <button role="tab" aria-selected="false">Income</button>
+          <button class="on" role="tab" aria-selected="true"><svg class="ic ic-16"><use href="#i-check"/></svg>Internal transfer</button>
+        </div>
+
+        <div class="amount" role="group" aria-label="Amount, transfer, equals 2,000,000 dong">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">2000000</span></div>
+          <div class="result tr t-head-md tab">= ₫2,000,000</div>
+        </div>
+
+        <div class="tf" role="button" aria-label="From, Techcombank">
+          <div class="body"><span class="lbl t-label-md">From</span><span class="v t-body-lg">Techcombank</span></div>
+          <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+        </div>
+        <div class="swaprow">
+          <button class="swap" aria-label="Swap From and To"><span><svg class="ic"><use href="#i-swap-vert"/></svg></span></button>
+        </div>
+        <div class="tf" role="button" aria-label="To, MoMo">
+          <div class="body"><span class="lbl t-label-md">To</span><span class="v t-body-lg">MoMo</span></div>
+          <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+        </div>
+
+        <div class="tf dt">
+          <svg class="ic lead"><use href="#i-calendar"/></svg>
+          <div class="body"><span class="lbl t-label-md">Date &amp; time</span><span class="v t-body-lg">Nov 27, 2026, 20:05</span></div>
+          <div class="steps">
+            <button class="step" aria-label="Previous day"><span><svg class="ic ic-20"><use href="#i-chev-left"/></svg></span></button>
+            <button class="step" aria-label="Next day"><span><svg class="ic ic-20"><use href="#i-chev-right"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="tf">
+          <div class="body"><span class="lbl t-label-md">Note</span><span class="v t-body-lg">Nạp ví MoMo</span></div>
+        </div>
+        <div class="chips">
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-tag"/></svg>Tag</span></button>
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-photo"/></svg>Photo</span></button>
+        </div>
+
+        <div class="coll">
+          <button class="coll-head" aria-expanded="true">
+            <span class="txt"><span class="t-label-lg">Fee</span><span class="sum t-body-sm tab">Fee ₫3,300 · Fee</span></span>
+            <svg class="ic"><use href="#i-expand-less"/></svg>
+          </button>
+          <div class="coll-body">
+            <div class="row2">
+              <div class="tf">
+                <div class="body"><span class="lbl t-label-md">Fee amount</span><span class="v t-body-lg tab">₫3,300</span></div>
+              </div>
+              <div class="tf" role="button" aria-label="Fee category, Fee">
+                <div class="body"><span class="lbl t-label-md">Fee category</span><span class="v t-body-lg">Fee</span></div>
+                <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+              </div>
+            </div>
+            <p class="helper t-body-sm">Recorded as an Expense of Techcombank</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="savebar">
+        <button class="btn-primary" aria-label="Save transfer 2,000,000 dong, Techcombank to MoMo, fee 3,300 dong">Save · ₫2,000,000</button>
+      </div>
+      <div class="homebar"><i></i></div>
+    </div></div>
+  </figure>
+
+  <!-- ============ 2 · EXPENSE MODE ============ -->
+  <figure>
+    <figcaption><strong>2 · Same form, Expense mode</strong>Category and Money account pickers replace From / To. Money account is the credit card "VIB Card", so the collapsed Installment field appears ("No installment"). No Exchange rate field: no Money account in another currency exists in the data. Full-height capture.</figcaption>
+    <div class="phone"><div class="screen">
+      <div class="status"><span>20:05</span><span class="sb"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="batt"><i></i></span></span></div>
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">New transaction</h1>
+      </header>
+
+      <div class="form">
+        <div class="seg" role="tablist" aria-label="Transaction type">
+          <button class="on" role="tab" aria-selected="true"><svg class="ic ic-16"><use href="#i-check"/></svg>Expense</button>
+          <button role="tab" aria-selected="false">Income</button>
+          <button role="tab" aria-selected="false">Internal transfer</button>
+        </div>
+
+        <div class="amount" role="group" aria-label="Amount, expense, equals 1,250,000 dong">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">1250000</span></div>
+          <div class="result exp t-head-md tab">= ₫1,250,000</div>
+        </div>
+
+        <div class="stack">
+          <div class="tf" role="button" aria-label="Category, Food › Groceries">
+            <div class="body"><span class="lbl t-label-md">Category</span><span class="v t-body-lg">Food › Groceries</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+          <div class="tf" role="button" aria-label="Money account, VIB Card">
+            <div class="body"><span class="lbl t-label-md">Money account</span><span class="v t-body-lg">VIB Card</span></div>
+            <svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg>
+          </div>
+        </div>
+
+        <div class="tf dt">
+          <svg class="ic lead"><use href="#i-calendar"/></svg>
+          <div class="body"><span class="lbl t-label-md">Date &amp; time</span><span class="v t-body-lg">Today, 20:05</span></div>
+          <div class="steps">
+            <button class="step" aria-label="Previous day"><span><svg class="ic ic-20"><use href="#i-chev-left"/></svg></span></button>
+            <button class="step" aria-label="Next day"><span><svg class="ic ic-20"><use href="#i-chev-right"/></svg></span></button>
+          </div>
+        </div>
+
+        <div class="tf">
+          <div class="body"><span class="lbl t-label-md">Note</span><span class="v t-body-lg">Big C Thăng Long</span></div>
+        </div>
+        <div class="chips">
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-tag"/></svg>Tag</span></button>
+          <button class="chip-hit" aria-expanded="false"><span class="chip t-label-md"><svg class="ic ic-18"><use href="#i-photo"/></svg>Photo</span></button>
+        </div>
+
+        <div class="coll">
+          <button class="coll-head" aria-expanded="false">
+            <span class="txt"><span class="t-label-lg">Installment</span><span class="sum t-body-sm">No installment</span></span>
+            <svg class="ic"><use href="#i-expand-more"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="savebar">
+        <button class="btn-primary" aria-label="Save expense 1,250,000 dong">Save · ₫1,250,000</button>
+      </div>
+      <div class="homebar"><i></i></div>
+    </div></div>
+  </figure>
+
+  <!-- ============ 3 · CATEGORY PICKER (Expense) ============ -->
+  <figure>
+    <figcaption><strong>3 · Expense › Category picker</strong>picker-sheet, Category variant: 4-column grid of parent Categories (icon 40 + name), current parent marked with a check badge and bold name. Tapping a parent that has sub-Categories opens its list with an "Only Food" row. 390 × 844 viewport.</figcaption>
+    <div class="phone"><div class="screen vp">
+      <div class="status"><span>20:05</span><span class="sb"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="batt"><i></i></span></span></div>
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close" tabindex="-1"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">New transaction</h1>
+      </header>
+      <div class="form" aria-hidden="true">
+        <div class="seg">
+          <button class="on"><svg class="ic ic-16"><use href="#i-check"/></svg>Expense</button>
+          <button>Income</button>
+          <button>Internal transfer</button>
+        </div>
+        <div class="amount">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">1250000</span></div>
+          <div class="result exp t-head-md tab">= ₫1,250,000</div>
+        </div>
+        <div class="stack">
+          <div class="tf"><div class="body"><span class="lbl t-label-md">Category</span><span class="v t-body-lg">Food › Groceries</span></div><svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg></div>
+          <div class="tf"><div class="body"><span class="lbl t-label-md">Money account</span><span class="v t-body-lg">VIB Card</span></div><svg class="ic ic-20 trail"><use href="#i-expand-more"/></svg></div>
+        </div>
+      </div>
+
+      <div class="scrim"></div>
+      <section class="sheet" role="dialog" aria-modal="true" aria-label="Category">
+        <div class="handle"></div>
+        <div class="sheet-head"><h2 class="t-head-sm">Category</h2><button class="btn-text">Close</button></div>
+        <div class="cgrid">
+          <button class="ctile sel" aria-pressed="true" aria-label="Food, selected"><span class="cicon"><svg class="ic"><use href="#c-food"/></svg><span class="badge"><svg class="ic ic-12" style="stroke-width:3"><use href="#i-check"/></svg></span></span><span class="nm t-label-md">Food</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-home"/></svg></span><span class="nm t-label-md">Housing</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-edu"/></svg></span><span class="nm t-label-md">Education</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-bus"/></svg></span><span class="nm t-label-md">Transport</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-care"/></svg></span><span class="nm t-label-md">Personal care</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-health"/></svg></span><span class="nm t-label-md">Health</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-fun"/></svg></span><span class="nm t-label-md">Entertain&shy;ment</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-other"/></svg></span><span class="nm t-label-md">Other</span></button>
+          <button class="ctile"><span class="cicon"><svg class="ic"><use href="#c-fee"/></svg></span><span class="nm t-label-md">Fee</span></button>
+        </div>
+        <div class="homebar" style="margin:8px -16px 0;background:var(--lowest)"><i></i></div>
+      </section>
+    </div></div>
+  </figure>
+
+  <!-- ============ 4 · TO PICKER (Internal transfer) ============ -->
+  <figure>
+    <figcaption><strong>4 · Internal transfer › To picker</strong>Money accounts grouped, name + Balance, Funds inside their group, current choice with a check. Only here, the last group "Other members' private funds" lists one row per Member: lock + "Lan's private fund", no Balance. The Expense / Income Money account picker and the From picker show the same list without that group. 390 × 844 viewport.</figcaption>
+    <div class="phone"><div class="screen vp">
+      <div class="status"><span>20:05</span><span class="sb"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="batt"><i></i></span></span></div>
+      <header class="appbar">
+        <button class="icon-btn" aria-label="Close" tabindex="-1"><svg class="ic"><use href="#i-close"/></svg></button>
+        <h1 class="t-head-sm">New transaction</h1>
+      </header>
+      <div class="form" aria-hidden="true">
+        <div class="seg">
+          <button>Expense</button>
+          <button>Income</button>
+          <button class="on"><svg class="ic ic-16"><use href="#i-check"/></svg>Internal transfer</button>
+        </div>
+        <div class="amount">
+          <span class="lbl t-label-md">Amount</span>
+          <div class="expr"><span class="cur t-head-lg">₫</span><span class="val t-display-m tab">2000000</span></div>
+          <div class="result tr t-head-md tab">= ₫2,000,000</div>
+        </div>
+      </div>
+
+      <div class="scrim"></div>
+      <section class="sheet" role="dialog" aria-modal="true" aria-label="To">
+        <div class="handle"></div>
+        <div class="sheet-head"><h2 class="t-head-sm">To</h2><button class="btn-text">Close</button></div>
+
+        <div class="ghead t-label-md">Cash</div>
+        <div class="prow" role="option"><span class="picon"><svg class="ic ic-20"><use href="#i-cash"/></svg></span><span class="txt"><span class="name t-body-lg">Cash</span><span class="sec t-body-sm tab">₫2,350,000</span></span></div>
+
+        <div class="ghead t-label-md">Bank</div>
+        <div class="prow" role="option"><span class="picon"><svg class="ic ic-20"><use href="#i-bank"/></svg></span><span class="txt"><span class="name t-body-lg">Techcombank</span><span class="sec t-body-sm tab">₫15,000,000</span></span></div>
+
+        <div class="ghead t-label-md">E-wallets</div>
+        <div class="prow sel" role="option" aria-selected="true"><span class="picon"><svg class="ic ic-20"><use href="#i-phone"/></svg></span><span class="txt"><span class="name t-body-lg">MoMo</span><span class="sec t-body-sm tab">₫850,000</span></span><svg class="ic chk"><use href="#i-check"/></svg></div>
+
+        <div class="ghead t-label-md">Cards</div>
+        <div class="prow" role="option"><span class="picon"><svg class="ic ic-20"><use href="#i-card"/></svg></span><span class="txt"><span class="name t-body-lg">VIB Card</span><span class="sec neg t-body-sm tab">−₫4,500,000</span></span></div>
+
+        <div class="ghead t-label-md">Funds</div>
+        <div class="prow" role="option"><span class="picon"><svg class="ic ic-20"><use href="#i-wallet"/></svg></span><span class="txt"><span class="name t-body-lg">Household spending fund</span><span class="sec t-body-sm tab">₫3,608,000</span></span></div>
+
+        <div class="ghead t-label-md">Other members' private funds</div>
+        <div class="prow lockrow" role="option" aria-label="Lan's private fund, fund name and balance hidden, money goes to Lan's default receiving fund"><span class="picon"><svg class="ic ic-20"><use href="#i-lock"/></svg></span><span class="txt"><span class="name t-body-lg">Lan's private fund</span><span class="sec t-body-sm">Fund name and balance hidden</span></span></div>
+
+        <div class="homebar" style="margin:4px -16px 0;background:var(--lowest)"><i></i></div>
+      </section>
+    </div></div>
+  </figure>
+
+</main>
+</body>
+</html>

@@ -1,9 +1,1189 @@
 ---
 title: OurMoney — DESIGN
-status: draft
+status: final
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-25
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
+name: OurMoney
+description: Sổ thu chi chung của một Hộ gia đình Việt Nam. Ghi nhẹ như nhắn tin, số tiền rõ ràng, riêng tư được tôn trọng. Hệ thiết kế lấy từ Stitch ("OurMoney Vietnam Design System", roundness 8) đã được chấp nhận, theo chủ đề màu A.
+colors:
+  # Colour theme A (accepted 2026-11-25, mockups/color-themes.html variation A).
+  # Light mode = keys without suffix. Dark mode = the same key + '-dark' (spec: separate kebab-case tokens).
+  # Components reference the base key only; in dark mode a reference to colors.X resolves to colors.X-dark.
+  # Every light key has a '-dark' twin. Do not derive dark values in code.
+  primary: '#0F766E'
+  on-primary: '#FFFFFF'
+  primary-container: '#0F766E'    # = primary (Stitch seed); open: O-4
+  on-primary-container: '#A3FAEF'
+  primary-fixed: '#9CF2E8'
+  on-primary-fixed-variant: '#00504A'
+  secondary: '#D97706'
+  income: '#10B981'
+  expense: '#F43F5E'
+  transfer: '#131B2E'            # neutral; same value as on-surface
+  pending: '#D97706'             # same hue as secondary; Pending sync / attention ONLY
+  pending-container: '#FEF3C7'
+  on-pending-container: '#92400E'
+  surface: '#FAF8FF'
+  surface-container-lowest: '#FFFFFF'
+  surface-container-low: '#F2F3FF'
+  surface-container: '#EAEDFF'
+  surface-container-high: '#E2E7FF'
+  surface-container-highest: '#DAE2FD'
+  on-surface: '#131B2E'
+  on-surface-variant: '#3E4947'
+  outline: '#6E7977'
+  outline-variant: '#BDC9C6'      # decorative hairline only; never a state or boundary cue
+  error: '#BA1A1A'
+  on-error: '#FFFFFF'
+  error-container: '#FFDAD6'
+  on-error-container: '#93000A'
+  income-text: '#047857'          # amount TEXT for Income; {colors.income} stays for icons/fills
+  expense-text: '#BE123C'         # amount TEXT for Expense; {colors.expense} stays for icons/fills
+  inverse-surface: '#283044'      # [ASSUMPTION] snackbar; M3 inverse role
+  inverse-on-surface: '#EEF0FF'   # [ASSUMPTION] 11.62:1 on inverse-surface
+  scrim: '#000000'                # dialogs and sheets, used at 32% opacity
+  # Chart palette V1 'Rực rỡ, không cam' (accepted 2026-11-25, mockups/chart-palettes.html option V1).
+  # chart-1..8 follow the fixed Category order; never amber. Ratios vs card (surface-container-lowest).
+  chart-1: '#6D28D9'              # Ăn uống           7.10:1
+  chart-2: '#38BDF8'              # Nhà cửa           2.14:1 (below 3:1, accepted limit)
+  chart-3: '#2563EB'              # Giáo dục          5.17:1
+  chart-4: '#84CC16'              # Đi lại            1.98:1 (below 3:1, accepted limit)
+  chart-5: '#0891B2'              # Chăm sóc cá nhân  3.68:1
+  chart-6: '#312E81'              # Sức khoẻ          11.42:1
+  chart-7: '#C026D3'              # Giải trí          4.71:1
+  chart-8: '#DB2777'              # Khác (always)     4.60:1
+  chart-line: '#1E1B4B'           # line / trend / reference lines  15.99:1
+  # Dark mode (theme A, "deep mossy slate"). Values from variation A unless tagged [ASSUMPTION].
+  primary-dark: '#4FD1C0'
+  on-primary-dark: '#00302B'
+  primary-container-dark: '#00504A'           # [ASSUMPTION] M3 dark convention
+  on-primary-container-dark: '#A3FAEF'        # [ASSUMPTION]
+  primary-fixed-dark: '#9CF2E8'               # [ASSUMPTION] M3 'fixed' roles are identical in both modes; looks bright on surface-dark (template-chip icon in mockups/key-home-mobile.html) - verify on the first dark build
+  on-primary-fixed-variant-dark: '#00504A'    # [ASSUMPTION]
+  secondary-dark: '#F59E0B'                   # = pending-dark
+  income-dark: '#34D399'
+  expense-dark: '#FB7185'
+  transfer-dark: '#E2F2EF'                    # neutral; same value as on-surface-dark
+  pending-dark: '#F59E0B'
+  pending-container-dark: '#3B2A07'
+  on-pending-container-dark: '#FCD34D'
+  surface-dark: '#061E1C'
+  surface-container-lowest-dark: '#0C2A27'    # card surface in dark mode
+  surface-container-low-dark: '#0F2522'
+  surface-container-dark: '#173835'
+  surface-container-high-dark: '#1E423F'      # [ASSUMPTION] continues the container ladder
+  surface-container-highest-dark: '#264C49'   # [ASSUMPTION] continues the container ladder
+  on-surface-dark: '#E2F2EF'
+  on-surface-variant-dark: '#A9C2BD'
+  outline-dark: '#7F9894'
+  outline-variant-dark: '#3F5A56'             # [ASSUMPTION] decorative hairline only
+  error-dark: '#FFB4AB'                       # [ASSUMPTION] M3 baseline dark
+  on-error-dark: '#690005'                    # [ASSUMPTION] M3 baseline dark
+  error-container-dark: '#93000A'             # [ASSUMPTION] M3 baseline dark
+  on-error-container-dark: '#FFDAD6'          # [ASSUMPTION] M3 baseline dark
+  income-text-dark: '#6EE7B7'
+  expense-text-dark: '#FDA4AF'
+  inverse-surface-dark: '#D2E7E3'             # [ASSUMPTION]
+  inverse-on-surface-dark: '#0C2A27'          # [ASSUMPTION] 11.83:1 on inverse-surface-dark
+  scrim-dark: '#000000'
+  chart-1-dark: '#8B5CF6'         # 3.60:1 on surface-container-lowest-dark
+  chart-2-dark: '#BAE6FD'         # 11.50:1
+  chart-3-dark: '#3B82F6'         # 4.15:1
+  chart-4-dark: '#BEF264'         # 11.68:1
+  chart-5-dark: '#22D3EE'         # 8.44:1
+  chart-6-dark: '#6366F1'         # 3.42:1
+  chart-7-dark: '#F0ABFC'         # 8.67:1
+  chart-8-dark: '#EC4899'         # 4.33:1
+  chart-line-dark: '#F5F3FF'      # 13.91:1
+typography:
+  display-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 34px
+    fontWeight: '700'
+    lineHeight: 42px
+    letterSpacing: -0.02em
+  display-lg-mobile:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 28px
+    fontWeight: '700'
+    lineHeight: 36px
+    letterSpacing: -0.015em
+  headline-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 24px
+    fontWeight: '600'
+    lineHeight: 32px
+    letterSpacing: -0.01em
+  headline-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 20px
+    fontWeight: '600'
+    lineHeight: 28px
+  headline-sm:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 18px
+    fontWeight: '600'
+    lineHeight: 24px
+  body-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 16px
+    fontWeight: '400'
+    lineHeight: 24px
+  body-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 14px
+    fontWeight: '400'
+    lineHeight: 20px
+  body-sm:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 12px
+    fontWeight: '400'
+    lineHeight: 18px
+  label-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 14px
+    fontWeight: '600'
+    lineHeight: 20px
+    letterSpacing: 0.01em
+  label-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 12px
+    fontWeight: '600'
+    lineHeight: 18px            # raised from 16px for stacked Vietnamese diacritics
+    letterSpacing: 0.02em
+  label-sm:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 11px
+    fontWeight: '600'
+    lineHeight: 16px            # raised from 14px for stacked Vietnamese diacritics; pills only
+    letterSpacing: 0.03em
+  currency-display:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 32px
+    fontWeight: '700'
+    lineHeight: 42px            # raised from 38px for stacked Vietnamese diacritics
+    letterSpacing: -0.02em
+  currency-body:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 16px
+    fontWeight: '600'
+    lineHeight: 22px
+rounded:
+  sm: 4px
+  DEFAULT: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+  full: 9999px
+spacing:
+  space-2xs: 2px
+  space-xs: 4px
+  space-sm: 8px
+  space-sm-md: 12px
+  space-md: 16px
+  space-lg: 24px
+  space-xl: 32px
+  margin: 16px
+  margin-tablet: 24px
+  margin-desktop: 32px
+  gutter: 16px
+  gutter-sm: 12px
+  min-touch-target: 48px        # Android / Material; desktop pointer minimum 24px (WCAG 2.5.8)
+elevation:
+  # Extension group (not in the base spec). Same twin rule as colors: '-dark' is the dark-mode value.
+  # Dark mode separates layers by surface tone, so resting levels have no shadow there.
+  level-0: none
+  level-1: '0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05)'
+  level-1-row: '0 1px 2px rgba(0,0,0,0.05)'
+  bar-top: '0 1px 8px rgba(0,0,0,0.04)'
+  bar-bottom: '0 -4px 20px rgba(15,118,110,0.06)'
+  level-2: '0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06)'
+  level-3: '0 12px 32px rgba(15,23,42,0.18)'
+  level-0-dark: none
+  level-1-dark: none
+  level-1-row-dark: none
+  bar-top-dark: none
+  bar-bottom-dark: none
+  level-2-dark: '0 8px 24px rgba(0,0,0,0.48)'
+  level-3-dark: '0 12px 32px rgba(0,0,0,0.56)'
+components:
+  focus-ring:
+    innerColor: '{colors.surface}'
+    innerWidth: 2px
+    outerColor: '{colors.on-surface}'
+    outerWidth: 2px
+    radius: component radius + 4px
+  button-primary:
+    background: '{colors.primary}'
+    foreground: '{colors.on-primary}'
+    typography: '{typography.label-lg}'
+    radius: '{rounded.lg}'
+    minHeight: 48px
+    shadow: '{elevation.level-2}'
+    disabledBackground: '{colors.surface-container-high}'
+    disabledForeground: '{colors.on-surface-variant}'
+    disabledShadow: '{elevation.level-0}'
+  button-text:
+    foreground: '{colors.primary}'
+    destructiveForeground: '{colors.error}'
+    typography: '{typography.label-lg}'
+    radius: '{rounded.full}'
+    minHeight: 48px
+    padding: '0 {spacing.space-sm-md}'
+  fab-record:
+    background: '{colors.primary}'
+    foreground: '{colors.on-primary}'
+    size: 56px
+    iconSize: 28px
+    radius: '{rounded.full}'
+    offsetY: -20px
+    shadow: '{elevation.level-2}'
+  transaction-row:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-md}'
+    gap: '{spacing.space-sm}'
+    shadow: '{elevation.level-1-row}'
+    minHeight: 64px
+    leadingIconSize: 40px
+    leadingIconBackground: '{colors.surface-container-high}'
+    leadingIconColor: '{colors.on-surface-variant}'
+    titleTypography: '{typography.label-lg}'
+    titleColor: '{colors.on-surface}'
+    noteTypography: '{typography.body-md}'
+    noteColor: '{colors.on-surface-variant}'
+    metaTypography: '{typography.body-sm}'
+    metaColor: '{colors.on-surface-variant}'
+    amountTypography: '{typography.headline-sm}'
+    amountWeight: '700'
+    amountIncome: '{colors.income-text}'
+    amountExpense: '{colors.expense-text}'
+    amountTransfer: '{colors.transfer}'
+    amountRefund: '{colors.income-text}'
+    feeTypography: '{typography.body-sm}'
+    feeColor: '{colors.expense-text}'
+    photoIndicatorIcon: photo
+    photoIndicatorColor: '{colors.on-surface-variant}'
+    errorAccent: '{colors.error}'
+    errorAccentWidth: 4px
+    selectedBackground: '{colors.surface-container}'
+    numerals: tabular-nums
+  day-group-header:
+    typography: '{typography.label-lg}'
+    color: '{colors.on-surface}'
+    markerColor: '{colors.primary}'
+    subtotalTypography: '{typography.label-md}'
+    subtotalIncome: '{colors.income-text}'
+    subtotalExpense: '{colors.expense-text}'
+    numerals: tabular-nums
+  pending-pill:
+    background: '{colors.pending-container}'
+    foreground: '{colors.on-pending-container}'
+    iconColor: '{colors.pending}'
+    iconSize: 12px
+    typography: '{typography.label-sm}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-2xs} {spacing.space-sm}'
+  private-fund-badge:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.on-surface-variant}'
+    icon: lock
+    iconSize: 12px
+    typography: '{typography.label-sm}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-2xs} {spacing.space-sm}'
+    othersLabel: 'Quỹ riêng của <tên Thành viên>'   # never the Fund name
+    ownerLabel: 'Quỹ riêng'                         # owner variant: Fund name stays on the name line
+  row-tag:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-sm}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-2xs} {spacing.space-sm}'
+  transfer-tag:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-sm}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-2xs} {spacing.space-sm}'
+  amount-input:
+    background: '{colors.surface-container-low}'
+    border: '{colors.outline}'
+    borderWidth: 1px
+    focusedBorder: '{colors.primary}'
+    focusedBorderWidth: 2px
+    errorBorder: '{colors.error}'
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    currencySymbolTypography: '{typography.headline-lg}'
+    currencySymbolColor: '{colors.on-surface-variant}'
+    expressionTypography: '{typography.display-lg-mobile}'
+    expressionColor: '{colors.on-surface}'
+    caretColor: '{colors.primary}'
+    resultTypography: '{typography.headline-md}'
+    resultIncome: '{colors.income-text}'
+    resultExpense: '{colors.expense-text}'
+    resultTransfer: '{colors.transfer}'
+    resultNeutral: '{colors.on-surface}'        # amounts that are not Income/Expense (Budget limit, actual balance)
+    numerals: tabular-nums
+  keypad-key:
+    background: '{colors.surface-container}'
+    backgroundPressed: '{colors.surface-container-high}'
+    foreground: '{colors.on-surface}'
+    typography: '{typography.headline-sm}'
+    radius: '{rounded.md}'
+    minHeight: 48px
+    glyphMaxScale: 1.5
+    columns: 4
+    gap: '{spacing.space-sm}'
+  keypad-key-operator:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.primary}'
+    typography: '{typography.headline-md}'
+    radius: '{rounded.md}'
+    minHeight: 48px
+  type-selector:
+    background: '{colors.surface-container}'
+    selectedBackground: '{colors.primary}'
+    selectedForeground: '{colors.on-primary}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.full}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  text-field:
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline}'
+    borderWidth: 1px
+    focusedBorder: '{colors.primary}'
+    focusedBorderWidth: 2px
+    errorBorder: '{colors.error}'
+    radius: '{rounded.DEFAULT}'
+    minHeight: 56px
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    labelTypography: '{typography.label-md}'
+    labelColor: '{colors.on-surface-variant}'
+    inputTypography: '{typography.body-lg}'
+    inputColor: '{colors.on-surface}'
+    helperTypography: '{typography.body-sm}'
+    helperColor: '{colors.on-surface-variant}'
+  field-error:
+    icon: error
+    iconSize: 16px
+    iconColor: '{colors.error}'
+    textColor: '{colors.error}'
+    typography: '{typography.body-sm}'
+  date-time-field:
+    background: '{colors.surface-container-lowest}'
+    border: '{colors.outline}'
+    radius: '{rounded.DEFAULT}'
+    minHeight: 56px
+    leadingIcon: calendar_today
+    iconColor: '{colors.primary}'
+    valueTypography: '{typography.body-lg}'
+    stepButtonSize: 40px
+    stepButtonColor: '{colors.on-surface-variant}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  note-suggestion:
+    background: '{colors.surface-container-lowest}'
+    shadow: '{elevation.level-2}'
+    radius: '{rounded.DEFAULT}'
+    rowMinHeight: 48px
+    rowTypography: '{typography.body-md}'
+    rowColor: '{colors.on-surface}'
+    matchWeight: '700'
+    maxRows: 5
+  picker-sheet:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.xl}'
+    handleColor: '{colors.outline}'
+    titleTypography: '{typography.headline-sm}'
+    groupHeaderTypography: '{typography.label-md}'
+    groupHeaderColor: '{colors.on-surface-variant}'
+    rowMinHeight: 56px
+    rowTypography: '{typography.body-lg}'
+    rowSecondaryTypography: '{typography.body-sm}'
+    rowSecondaryColor: '{colors.on-surface-variant}'
+    selectedIcon: check
+    selectedColor: '{colors.primary}'
+    categoryTileColumns: 4
+    categoryTileMinHeight: 72px
+    categoryIconSize: 40px
+    categoryIconBackground: '{colors.surface-container-high}'
+    privateDestinationIcon: lock
+  collapsible-field:
+    headerMinHeight: 48px
+    labelTypography: '{typography.label-lg}'
+    labelColor: '{colors.on-surface}'
+    summaryTypography: '{typography.body-sm}'
+    summaryColor: '{colors.on-surface-variant}'
+    chevronIcon: expand_more
+    contentPadding: '{spacing.space-sm} 0 {spacing.space-md}'
+  input-chip:
+    background: '{colors.surface-container-low}'
+    border: '{colors.outline}'
+    borderWidth: 1px
+    foreground: '{colors.on-surface}'
+    iconSize: 18px
+    iconColor: '{colors.primary}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.full}'
+    minHeight: 32px
+    minTouchTarget: '{spacing.min-touch-target}'
+    padding: '{spacing.space-xs} {spacing.space-sm-md}'
+  photo-thumb:
+    size: 64px
+    radius: '{rounded.DEFAULT}'
+    removeIcon: close
+    removeBackground: '{colors.inverse-surface}'
+    removeForeground: '{colors.inverse-on-surface}'
+    removeVisualSize: 24px
+    minTouchTarget: '{spacing.min-touch-target}'
+    pendingBackground: '{colors.pending-container}'
+    pendingForeground: '{colors.on-pending-container}'
+  swap-button:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.primary}'
+    disabledForeground: '{colors.outline}'
+    icon: swap_vert
+    visualSize: 40px
+    minTouchTarget: '{spacing.min-touch-target}'
+    radius: '{rounded.full}'
+  period-selector:
+    background: '{colors.surface-container-low}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-xs}'
+    labelTypography: '{typography.label-lg}'
+    labelColor: '{colors.on-surface}'
+    iconColor: '{colors.primary}'
+    stepButtonSize: 40px
+    stepButtonRadius: '{rounded.DEFAULT}'
+    stepButtonColor: '{colors.on-surface-variant}'
+    captionTypography: '{typography.label-md}'
+    captionColor: '{colors.on-surface-variant}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  view-switcher:
+    background: '{colors.surface-container}'
+    selectedBackground: '{colors.primary}'
+    selectedForeground: '{colors.on-primary}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.DEFAULT}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  filter-chip:
+    background: '{colors.surface-container-low}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-xs} {spacing.space-sm-md}'
+    minHeight: 32px
+    minTouchTarget: '{spacing.min-touch-target}'
+  filter-chip-active:
+    background: '{colors.primary-container}'
+    foreground: '{colors.on-primary-container}'
+    leadingIcon: check
+    clearIcon: close
+    typography: '{typography.label-md}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-xs} {spacing.space-sm-md}'
+    minHeight: 32px
+    minTouchTarget: '{spacing.min-touch-target}'
+  summary-card:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'
+    eyebrowTypography: '{typography.label-md}'
+    eyebrowColor: '{colors.on-surface-variant}'
+    figureTypography: '{typography.currency-display}'
+    figureColor: '{colors.primary}'
+    figureNegativeColor: '{colors.expense-text}'
+    figureNeutralColor: '{colors.on-surface}'   # amounts owed on S27 (Dư nợ, Số phải trả): unsigned, not a balance
+    captionTypography: '{typography.body-sm}'
+    captionColor: '{colors.on-surface-variant}'
+    tileBackground: '{colors.surface-container-low}'
+    tileRadius: '{rounded.DEFAULT}'
+    tileFigureTypography: '{typography.label-lg}'
+    tileCaptionTypography: '{typography.body-sm}'
+    tileCaptionColor: '{colors.on-surface-variant}'
+    closingDivider: '{colors.outline-variant}'  # hairline before the large Số dư cuối on S14 (decorative)
+  quick-record-button:
+    background: '{colors.surface-container-lowest}'
+    foreground: '{colors.on-surface}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.DEFAULT}'
+    minHeight: 48px
+    iconSize: 18px
+    panelBackground: 'linear-gradient(to right, {colors.surface-container-low}, {colors.surface-container-high})'
+    panelRadius: '{rounded.md}'
+  template-chip:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-sm} {spacing.space-md}'
+    minHeight: 56px
+    iconSize: 40px
+    iconBackground: '{colors.primary-fixed}'
+    iconColor: '{colors.on-primary-fixed-variant}'
+    titleTypography: '{typography.label-lg}'
+    subtitleTypography: '{typography.label-md}'
+    subtitleColor: '{colors.on-surface-variant}'
+    subtitleContent: amount (if the Template has one) · Money account
+    shadow: '{elevation.level-1}'
+  account-card:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-md}'
+    minHeight: 64px
+    iconSize: 40px
+    iconBackground: '{colors.surface-container}'
+    nameTypography: '{typography.label-lg}'
+    typeTypography: '{typography.body-sm}'      # subtitle line: account type (Bank account, E-wallet, Credit card, Shared fund…)
+    typeColor: '{colors.on-surface-variant}'
+    balanceTypography: '{typography.currency-body}'
+    balanceColor: '{colors.on-surface}'
+    balanceNegativeColor: '{colors.expense-text}'
+    tags: '{components.row-tag}'                # 'Không tính vào tổng', 'Tính như Chi'
+    shadow: '{elevation.level-1}'
+  account-group-header:
+    typography: '{typography.label-lg}'
+    color: '{colors.on-surface-variant}'
+    totalTypography: '{typography.label-lg}'
+    totalColor: '{colors.on-surface}'
+    totalNegativeColor: '{colors.expense-text}' # every negative total carries '−' (user decision 2026-11-25)
+    chevronIcon: expand_more
+    minHeight: 48px
+    numerals: tabular-nums
+  segmented-tabs:
+    background: '{colors.surface-container}'
+    radius: '{rounded.md}'
+    selectedBackground: '{colors.primary}'
+    selectedForeground: '{colors.on-primary}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-md}'
+    itemRadius: '{rounded.DEFAULT}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  primary-tabs:
+    # Reports top tabs Báo cáo · Xu hướng · Ngân sách (UX-Q4). Not drawn in a mock yet: [ASSUMPTION] visual values.
+    background: '{colors.surface}'
+    foreground: '{colors.on-surface-variant}'
+    activeForeground: '{colors.on-surface}'
+    activeWeight: '700'
+    indicator: '{colors.primary}'
+    indicatorHeight: 3px
+    indicatorRadius: '{rounded.full}'
+    divider: '{colors.outline-variant}'
+    typography: '{typography.label-lg}'
+    minHeight: 48px
+    minTouchTarget: '{spacing.min-touch-target}'
+  toggle-switch:
+    trackOn: '{colors.primary}'
+    thumbOn: '{colors.on-primary}'
+    thumbOnIcon: check
+    thumbOnIconColor: '{colors.primary}'
+    trackOff: '{colors.surface-container-highest}'
+    trackOffBorder: '{colors.outline}'
+    trackOffBorderWidth: 2px
+    thumbOff: '{colors.outline}'
+    disabledOpacity: 0.38
+    width: 52px
+    height: 32px
+    radius: '{rounded.full}'
+    minTouchTarget: '{spacing.min-touch-target}'
+  checkbox:
+    size: 18px
+    border: '{colors.on-surface-variant}'
+    borderWidth: 2px
+    checkedBackground: '{colors.primary}'
+    checkedForeground: '{colors.on-primary}'
+    radius: '{rounded.sm}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    minTouchTargetDesktop: 24px
+  household-switcher:
+    background: '{colors.surface-container-low}'
+    foreground: '{colors.on-surface}'
+    iconColor: '{colors.primary}'
+    typography: '{typography.label-lg}'
+    radius: '{rounded.full}'
+    minHeight: 48px
+  role-chip:
+    background: '{colors.surface-container-high}'
+    foreground: '{colors.on-surface-variant}'
+    typography: '{typography.label-md}'
+    radius: '{rounded.full}'
+    padding: '{spacing.space-2xs} {spacing.space-sm}'
+  top-app-bar:
+    background: '{colors.surface}'
+    backgroundOpacity: 0.85
+    backdropBlur: 24px
+    minHeight: 64px
+    shadow: '{elevation.bar-top}'
+  bottom-nav:
+    background: '{colors.surface}'
+    backgroundOpacity: 0.9
+    backdropBlur: 24px
+    minHeight: 64px
+    itemMinWidth: 64px
+    iconSize: 24px
+    labelTypography: '{typography.label-md}'
+    labelMaxScale: 1.3
+    activeIndicator: '{colors.primary}'
+    activeIndicatorSize: 64px x 32px
+    activeIndicatorRadius: '{rounded.full}'
+    activeIconColor: '{colors.on-primary}'
+    activeIconStyle: filled
+    activeLabelColor: '{colors.on-surface}'
+    activeLabelWeight: '700'
+    inactiveColor: '{colors.on-surface-variant}'
+    shadow: '{elevation.bar-bottom}'
+  sidebar-nav:
+    width: 288px
+    background: '{colors.surface-container-lowest}'
+    shadow: '{elevation.bar-top}'
+    itemTypography: '{typography.label-lg}'
+    itemColor: '{colors.on-surface-variant}'
+    itemMinHeight: 48px
+    itemPadding: '{spacing.space-sm} {spacing.space-md}'
+    itemRadius: '{rounded.md}'
+    itemHoverBackground: '{colors.surface-container-low}'
+    activeBackground: '{colors.primary-container}'
+    activeForeground: '{colors.on-primary-container}'
+    activeIconStyle: filled
+  book-table:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    shadow: '{elevation.level-1}'
+    headerBackground: '{colors.surface-container-low}'
+    headerTypography: '{typography.label-md}'
+    headerColor: '{colors.on-surface-variant}'
+    cellTypography: '{typography.body-md}'
+    cellPadding: '{spacing.space-sm-md}'
+    rowMinHeight: 48px
+    rowDivider: '{colors.outline-variant}'      # 1px decorative hairline between rows
+    rowSelectedBackground: '{colors.surface-container}'
+    rowFocus: '{components.focus-ring}'
+    selectionColumnWidth: 48px
+    amountAlign: right
+    amountSticky: right
+    feeTypography: '{typography.body-sm}'
+    feeColor: '{colors.expense-text}'
+    justAddedTypography: '{typography.label-md}'
+    justAddedColor: '{colors.primary}'          # 'Vừa thêm' under the date; no row tint
+    resultsStripBackground: '{colors.surface-container-low}'
+    resultsStripTypography: '{typography.label-lg}'
+    resultsStripDivider: '{colors.outline-variant}'
+    numerals: tabular-nums
+  record-form-panel:
+    background: '{colors.surface-container-lowest}'
+    width: 440px
+    dialogMaxWidth: 560px
+    radius: '{rounded.xl}'
+    padding: '{spacing.space-lg}'
+    shadow: '{elevation.level-3}'
+    titleTypography: '{typography.headline-sm}'
+  confirm-dialog:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.xl}'
+    padding: '{spacing.space-lg}'
+    maxWidth: 560px
+    shadow: '{elevation.level-3}'
+    scrim: '{colors.scrim}'
+    scrimOpacity: 0.32
+    titleTypography: '{typography.headline-sm}'
+    titleColor: '{colors.on-surface}'
+    bodyTypography: '{typography.body-md}'
+    bodyColor: '{colors.on-surface-variant}'
+  bottom-sheet:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.xl}'
+    handleColor: '{colors.outline}'
+    handleSize: 32px x 4px
+    shadow: '{elevation.level-2}'
+    scrim: '{colors.scrim}'
+    scrimOpacity: 0.32
+  snackbar:
+    background: '{colors.inverse-surface}'
+    foreground: '{colors.inverse-on-surface}'
+    typography: '{typography.body-md}'
+    radius: '{rounded.DEFAULT}'
+    minHeight: 48px
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    shadow: '{elevation.level-2}'
+  offline-banner:
+    background: '{colors.surface-container-highest}'
+    foreground: '{colors.on-surface}'
+    icon: cloud_off
+    typography: '{typography.label-lg}'
+    minHeight: 40px
+    padding: '{spacing.space-sm} {spacing.space-md}'
+    warningBackground: '{colors.error-container}'
+    warningForeground: '{colors.on-error-container}'
+    warningIcon: warning
+  batch-action-bar:
+    background: '{colors.surface-container-highest}'
+    foreground: '{colors.on-surface}'
+    countTypography: '{typography.label-lg}'
+    actionIconSize: 24px
+    actionLabelTypography: '{typography.label-md}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    minHeight: 64px
+    compactRows: 2                              # compact: row 1 ✕ + 'Đã chọn N', row 2 the six actions; expanded: one row
+    shadow: '{elevation.level-2}'
+  carry-over-row:
+    background: '{colors.surface-container-low}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    icon: east
+    labelTypography: '{typography.label-lg}'
+    labelColor: '{colors.on-surface-variant}'
+    amountTypography: '{typography.headline-sm}'
+    amountPositive: '{colors.income-text}'
+    amountNegative: '{colors.expense-text}'
+    numerals: tabular-nums
+  calendar-cell:
+    minHeight: 56px
+    dayTypography: '{typography.label-md}'
+    dayColor: '{colors.on-surface}'
+    figureTypography: '{typography.label-md}'
+    figureIncome: '{colors.income-text}'
+    figureExpense: '{colors.expense-text}'
+    todayRing: '{colors.primary}'
+    todayRingWidth: 2px
+    outsidePeriodColor: '{colors.on-surface-variant}'
+    noteMarker: sticky_note_2
+    noteMarkerSize: 12px
+    noteMarkerColor: '{colors.on-surface-variant}'
+    numerals: tabular-nums
+  period-row:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    minHeight: 56px
+    labelTypography: '{typography.label-lg}'
+    columnLabelTypography: '{typography.label-md}'
+    columnLabelColor: '{colors.on-surface-variant}'
+    figureTypography: '{typography.label-lg}'
+    numerals: tabular-nums
+  day-note-card:
+    background: '{colors.surface-container-low}'
+    radius: '{rounded.md}'
+    minHeight: 48px
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    icon: sticky_note_2
+    iconColor: '{colors.on-surface-variant}'
+    accentWidth: 4px
+    accentDefault: '{colors.outline}'           # no colour chosen
+    accentPalette: ['{colors.chart-1}', '{colors.chart-3}', '{colors.chart-5}', '{colors.chart-6}', '{colors.chart-7}', '{colors.chart-8}']   # [ASSUMPTION] interim; never amber
+    typography: '{typography.body-md}'
+    color: '{colors.on-surface}'
+  chart-frame:
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.lg}'
+    padding: '{spacing.space-md}'
+    shadow: '{elevation.level-1}'
+    titleTypography: '{typography.label-lg}'
+    summaryTypography: '{typography.body-md}'
+    summaryColor: '{colors.on-surface}'
+    track: '{colors.surface-container}'
+    segmentGap: 2px
+    segmentGapColor: '{colors.surface-container-lowest}'
+    gridColor: '{colors.outline-variant}'
+    axisLabelTypography: '{typography.label-md}'
+    axisLabelColor: '{colors.on-surface-variant}'
+    legendTypography: '{typography.body-sm}'
+    legendMarkerSize: 12px
+    categoryPalette: ['{colors.chart-1}', '{colors.chart-2}', '{colors.chart-3}', '{colors.chart-4}', '{colors.chart-5}', '{colors.chart-6}', '{colors.chart-7}', '{colors.chart-8}']
+    otherCategoryColor: '{colors.chart-8}'      # "Khác" always
+    repeatPattern: '45deg hatch, 2px stripes of {colors.surface-container-lowest} every 6px'   # [ASSUMPTION] slices from the 9th Category on (incl. 'Phí', FR-50 lines)
+    lineColor: '{colors.chart-line}'
+    incomeSeries: '{colors.income}'             # Thu/Chi bars keep the semantic tokens
+    expenseSeries: '{colors.expense}'
+    categoryShape: one 100% horizontal stacked bar + legend list (no pie / donut)
+    axisLabels: full amounts, never abbreviated
+    legend: marker + Category name + amount (+ %); never colour alone
+  net-worth-chart:
+    frame: '{components.chart-frame}'
+    height: 160px
+    netWorthLine: '{colors.primary}'
+    netWorthLineWidth: 2px
+    totalAssetsLine: '{colors.chart-line}'      # solid
+    totalDebtLine: '{colors.chart-line}'        # dashed; stroke style, not colour, tells them apart
+    pointSize: 6px
+    pointsPer: Period
+    yAxisLabels: none                           # values live in the legend and 'Xem dạng bảng'
+  budget-bar:
+    track: '{colors.surface-container}'
+    fill: '{colors.primary}'
+    overFill: '{colors.expense}'                # over budget = expense colour + 'Vượt <số tiền>' text
+    overGap: 2px                                # between the in-budget and the over part
+    overGapColor: '{colors.surface-container-lowest}'
+    scale: max(spent, budget) = full width
+    height: 12px
+    radius: '{rounded.full}'
+    labelTypography: '{typography.label-md}'
+    overLabelColor: '{colors.expense-text}'
+  empty-state:
+    iconSize: 48px
+    iconColor: '{colors.on-surface-variant}'
+    titleTypography: '{typography.headline-sm}'
+    titleColor: '{colors.on-surface}'
+    bodyTypography: '{typography.body-md}'
+    bodyColor: '{colors.on-surface-variant}'
+    padding: '{spacing.space-xl} {spacing.space-md}'
+  skeleton:
+    color: '{colors.surface-container}'
+    radius: '{rounded.DEFAULT}'
+    animation: pulse, stops after 5s; static under reduced motion
+  pin-pad:
+    keySize: 64px
+    keyBackground: '{colors.surface-container}'
+    keyForeground: '{colors.on-surface}'
+    keyTypography: '{typography.headline-md}'
+    keyRadius: '{rounded.full}'
+    dotSize: 12px
+    dotFilled: '{colors.on-surface}'
+    dotEmptyBorder: '{colors.outline}'
+    titleTypography: '{typography.headline-sm}'
+  widget:
+    background: '{colors.surface-container-lowest}'
+    backgroundOpacity: user setting 0–100%
+    radius: system widget radius
+    titleTypography: '{typography.label-md}'
+    figureTypography: '{typography.label-lg}'
+    buttonStyle: '{components.quick-record-button}'
 ---
+
+> Tài liệu này ghi quyết định thị giác; hành vi nằm ở EXPERIENCE.md, nội dung sản phẩm ở PRD trong `sources`. Tham chiếu thị giác đã duyệt nằm ở `mockups/` (9 màn chính, bảng chủ đề màu, bảng màu biểu đồ) và được link tại đúng mục bên dưới. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng không bao giờ được dịch (FR-44). Điều giữ và điều từ chối nằm ở EXPERIENCE.md › Inspiration & Anti-patterns.
+>
+> Lịch sử: bản nháp Stitch, mock cũ 01–05 và file nhập vẫn giữ ở `.working/`, `stitch/`, `imports/`; không dùng làm tham chiếu.
+
+## Brand & Style
+
+OurMoney là một cuốn sổ chung của cả nhà, không phải một ứng dụng ngân hàng. Ghi một khoản chợ hay ly cà phê sáng phải nhẹ như gửi một tin nhắn; xem lại cuối Kỳ phải yên tâm như nhìn vào một tờ sao kê gọn gàng. Phong cách: **Modern Tactile Minimalism** kết hợp **Warm Domestic Utility** — nhiều khoảng thở, góc bo mềm, bề mặt sáng, một màu thương hiệu duy nhất (ngọc bích `{colors.primary}`), và số tiền luôn là thứ rõ nhất trên màn hình.
+
+Ba tư thế thị giác:
+
+- **Rõ, nhẹ, liếc là thấy.** Một cột, ít trang trí, khối thẻ thoáng; người dùng đang đứng ở chợ hay ngồi sau xe máy vẫn đọc được số dư và khoản vừa ghi.
+- **Tin cậy mà không lạnh.** Góc bo tròn, bóng đổ khuếch tán pha sắc ngọc bích ở chế độ sáng, con số và căn lề chính xác tuyệt đối (chữ số bằng chiều rộng).
+- **Trung thực về trạng thái.** Màn hình không bao giờ tuyên bố điều nó không biết: không "đã đồng bộ hết", không "đã xác minh", không "đã mã hoá". Chỉ có dấu Pending sync trên từng Giao dịch chưa lên máy chủ.
+
+OurMoney không có khái niệm chia tiền hay công nợ giữa Thành viên; không có avatar Thành viên chồng nhau, thanh tỉ lệ chia hay "ai nợ ai".
+
+## Colors
+
+Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền, theo **chủ đề màu A** (so sánh bốn phương án ở [mockups/color-themes.html](mockups/color-themes.html), dùng phương án A). Mọi màu là **mặc định của thiết kế**. PRD cho mỗi Người dùng đổi màu hiển thị Thu và Chi (FR-25, §4.7), nên `{colors.income}` / `{colors.income-text}` và `{colors.expense}` / `{colors.expense-text}` là giá trị mặc định, không phải hằng số; màu Người dùng chọn phải qua cùng kiểm tra tương phản (quy tắc ở Quy tắc màu bên dưới, hành vi bộ chọn ở EXPERIENCE.md › Accessibility Floor).
+
+**Sáng và tối.** Mỗi màu có hai token: tên gốc cho chế độ sáng và tên gốc + `-dark` cho chế độ tối. Thành phần và EXPERIENCE.md chỉ tham chiếu tên gốc; khi Người dùng chọn chế độ tối (FR-25), mọi tham chiếu `colors.X` lấy giá trị `colors.X-dark`. Cùng quy tắc cho nhóm `elevation`. Các vai trò không có trong phương án A mang `[ASSUMPTION]` trong frontmatter (xem bảng giả định cuối EXPERIENCE.md).
+
+- **Jade (`{colors.primary}` `#0F766E` · tối `#4FD1C0`)** — màu thương hiệu duy nhất. Nút chính, nút ghi [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại (dương) trên Period card. Không dùng để tô số tiền Thu.
+- **Amber (`{colors.secondary}` = `{colors.pending}` `#D97706` · tối `#F59E0B`)** — **chỉ** cho Pending sync và chỗ cần chú ý. Không dùng cho Chi, không dùng trong biểu đồ (bảng màu biểu đồ V1 không có cam), không dùng trang trí, không dùng cho thông báo.
+- **Income — hai token.** `{colors.income}` (`#10B981` · tối `#34D399`) cho biểu tượng, chấm, nền tint. `{colors.income-text}` (`#047857` · tối `#6EE7B7`) cho mọi số tiền Thu dạng chữ, có dấu `+`; cũng là màu của khoản hoàn tiền (Chi âm) — luôn kèm tag "Hoàn".
+- **Expense — hai token.** `{colors.expense}` (`#F43F5E` · tối `#FB7185`) cho biểu tượng, chấm, nền tint. `{colors.expense-text}` (`#BE123C` · tối `#FDA4AF`) cho mọi số tiền Chi dạng chữ, có dấu `−` (U+2212), và cho **mọi số âm**: Còn lại âm, Số dư âm, tổng nhóm âm, tổng âm (quyết định 25/11/2026). Không dùng `{colors.error}` cho Chi.
+- **Transfer (`{colors.transfer}`, trung tính = `{colors.on-surface}`)** — Chuyển khoản nội bộ: không màu Thu/Chi, không dấu, ghi "Techcombank → MoMo". Không vào tổng Thu/Chi, **trừ Chuyển khoản tính như Chi** (FR-50): dòng vẫn trung tính, thêm `{components.row-tag}` "Tính như Chi", số tiền được tính vào tổng Chi. Phí chuyển khoản là Chi (FR-14), hiện bằng `{colors.expense-text}` trên dòng phụ.
+- **Pending container (`{colors.pending-container}` / `{colors.on-pending-container}`)** — nền và chữ của pill Pending sync; chấm/biểu tượng trong pill dùng `{colors.pending}`.
+- **Bề mặt.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `{colors.surface-container-low}` → `{colors.surface-container-highest}` cho ô nhập, phím số, chip, vùng nhóm. Tối: "deep mossy slate" — nền `#061E1C`, thẻ `#0C2A27`, các bậc container nối tiếp; cùng vai trò như sáng.
+- **Chữ.** `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ **và dòng meta** (Tài khoản tiền • Người tạo • giờ). `{colors.outline}` chỉ cho chi tiết phi chữ: viền ô nhập, rãnh và núm toggle tắt, viền chip nhập, tay kéo sheet, nút ⇄ bị tắt, chấm PIN trống, gờ mặc định của Ghi chú theo ngày — không dùng cho chữ.
+- **Error (`{colors.error}`)** — lỗi nhập, lỗi thao tác, dòng bị máy chủ từ chối. Luôn kèm biểu tượng `error` và chữ.
+- **Inverse (`{colors.inverse-surface}` / `{colors.inverse-on-surface}`)** — snackbar và nút xoá trên ảnh thu nhỏ.
+- **Scrim (`{colors.scrim}` 32%)** — sau hộp thoại và bottom sheet.
+
+**Quy tắc màu** (số liệu ở bảng tương phản bên dưới):
+- Số tiền dạng chữ **luôn** dùng `{colors.income-text}` / `{colors.expense-text}`; `{colors.income}` / `{colors.expense}` chỉ cho biểu tượng, chấm, nền tint.
+- **Giới hạn đã chấp nhận:** ở chế độ sáng, biểu tượng Thu dưới 3:1 (2.54 / 2.07) và biểu tượng Chi trên vòng tròn trung tính 2.99. Vì thế **màu không bao giờ là tín hiệu duy nhất**: mọi số tiền và mọi tổng có dấu `+` / `−` hoặc nhãn, biểu tượng có hình riêng, Chuyển khoản có "→" và tag, hoàn tiền có tag "Hoàn", Pending sync có chữ, trạng thái chọn có chỉ báo hình dạng.
+- `{colors.income-text}` và `{colors.expense-text}` có độ chói gần bằng nhau (1.15:1); với người mù màu đỏ–lục, dấu và nhãn là tín hiệu chính.
+- **Màu Thu/Chi do Người dùng chọn (FR-25):** chỉ chọn từ bộ cặp màu định sẵn; mỗi cặp có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `{colors.surface-container-lowest}` và `{colors.surface}` ở **cả hai chế độ** (như cặp `income-text` / `income`). Không cho chọn cùng một màu cho Thu và Chi. Bộ cặp màu cụ thể: `[ASSUMPTION]` dựng khi làm màn S34. Hành vi ở EXPERIENCE.md.
+- **Trạng thái chọn** (view-switcher, segmented-tabs, type-selector, bottom-nav) dùng nền `{colors.primary}` đạt ≥ 3:1 so với rãnh/nền **và** chữ đậm hoặc biểu tượng tô đặc — không chỉ đổi màu chữ.
+
+### Độ tương phản (WCAG 2.x)
+
+Ngưỡng: chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px đậm) và thành phần không phải chữ 3:1. Số tiền trong hàng Giao dịch là `{typography.headline-sm}` 18px đậm — **dưới** ngưỡng chữ lớn, nên áp 4.5:1. Tỷ lệ tính theo công thức độ chói tương đối WCAG 2.x, làm tròn 2 chữ số.
+
+**Chế độ sáng**
+
+| Trước / nền | Dùng cho | Tỷ lệ | Ngưỡng | Kết quả |
+|---|---|---|---|---|
+| income-text `#047857` / trắng | số tiền Thu, hoàn tiền trên thẻ, hàng | 5.48 | 4.5 | pass |
+| income-text / surface `#FAF8FF` | số tiền Thu trên nền màn | 5.21 | 4.5 | pass |
+| income-text / surface-container-low `#F2F3FF` | ô Thu trên thẻ tóm tắt, ô số tiền | 4.97 | 4.5 | pass |
+| income-text / surface-container `#EAEDFF` | hàng đang chọn (chọn nhiều) | 4.72 | 4.5 | pass |
+| expense-text `#BE123C` / trắng | số tiền Chi, phí, số âm | 6.29 | 4.5 | pass |
+| expense-text / surface | số tiền Chi trên nền màn | 5.97 | 4.5 | pass |
+| expense-text / surface-container-low | ô Chi trên thẻ tóm tắt, ô số tiền | 5.70 | 4.5 | pass |
+| income `#10B981` / trắng | biểu tượng Thu | 2.54 | 3.0 | **FAIL — giới hạn đã chấp nhận** |
+| income / surface-container-high `#E2E7FF` | biểu tượng Thu trong vòng tròn trung tính | 2.07 | 3.0 | **FAIL — giới hạn đã chấp nhận** |
+| expense `#F43F5E` / trắng | biểu tượng Chi | 3.67 | 3.0 | pass |
+| expense / surface-container-high | biểu tượng Chi trong vòng tròn trung tính | 2.99 | 3.0 | **FAIL (sát ngưỡng) — giới hạn đã chấp nhận** |
+| pending `#D97706` / trắng | biểu tượng đồng bộ | 3.19 | 3.0 | pass |
+| pending / pending-container `#FEF3C7` | biểu tượng trong pill | 2.86 | 3.0 | **FAIL** — luôn kèm chữ "Pending sync" |
+| on-pending-container `#92400E` / pending-container | chữ pill Pending sync | 6.37 | 4.5 | pass |
+| on-surface-variant `#3E4947` / surface | chữ phụ, meta trên nền màn | 8.86 | 4.5 | pass |
+| on-surface-variant / trắng | meta trên thẻ, hàng | 9.34 | 4.5 | pass |
+| outline `#6E7977` / trắng | viền ô nhập, viền rãnh toggle tắt | 4.50 | 3.0 | pass |
+| outline / surface | viền ô nhập trên nền màn | 4.27 | 3.0 | pass |
+| primary `#0F766E` / surface-container `#EAEDFF` | đoạn chọn của view-switcher, segmented-tabs so với rãnh | 4.71 | 3.0 | pass |
+| primary / surface | chỉ báo đang chọn của bottom-nav, rãnh toggle bật | 5.20 | 3.0 | pass |
+| on-primary `#FFFFFF` / primary | chữ nút chính, chữ đoạn đang chọn | 5.47 | 4.5 | pass |
+| primary / trắng | Còn lại trên Period card | 5.47 | 4.5 | pass |
+| on-primary-container `#A3FAEF` / primary-container `#0F766E` | chip lọc / mục sidebar đang chọn | 4.56 | 4.5 | pass (sát ngưỡng) |
+| on-surface `#131B2E` / surface | vòng ngoài của focus-ring; tiêu đề; số tiền Chuyển khoản | 16.29 | 3.0 / 4.5 | pass |
+| surface / primary | vòng trong của focus-ring trên phần tử nền jade | 5.20 | 3.0 | pass |
+| error `#BA1A1A` / trắng | chữ lỗi, viền ô lỗi | 6.46 | 4.5 | pass |
+| on-error-container `#93000A` / error-container `#FFDAD6` | dải cảnh báo chưa đồng bộ lâu | 7.24 | 4.5 | pass |
+| inverse-on-surface `#EEF0FF` / inverse-surface `#283044` `[ASSUMPTION]` | snackbar | 11.62 | 4.5 | pass |
+| on-surface / surface-container-highest `#DAE2FD` | dải offline, thanh chọn nhiều | 13.30 | 4.5 | pass |
+| on-surface-variant / surface-container-high | badge, tag, chip Vai trò | 7.61 | 4.5 | pass |
+
+**Chế độ tối**
+
+| Trước / nền | Dùng cho | Tỷ lệ | Ngưỡng | Kết quả |
+|---|---|---|---|---|
+| income-text-dark `#6EE7B7` / surface-dark `#061E1C` | số tiền Thu trên nền màn | 11.38 | 4.5 | pass |
+| income-text-dark / surface-container-lowest-dark `#0C2A27` | số tiền Thu, hoàn tiền trên thẻ, hàng | 10.01 | 4.5 | pass |
+| income-text-dark / surface-container-low-dark `#0F2522` | ô Thu trên thẻ tóm tắt, ô số tiền | 10.53 | 4.5 | pass |
+| income-text-dark / surface-container-dark `#173835` | hàng đang chọn | 8.33 | 4.5 | pass |
+| expense-text-dark `#FDA4AF` / surface-dark | số tiền Chi trên nền màn | 9.18 | 4.5 | pass |
+| expense-text-dark / surface-container-lowest-dark | số tiền Chi, phí, số âm | 8.07 | 4.5 | pass |
+| expense-text-dark / surface-container-low-dark | ô Chi trên thẻ tóm tắt, ô số tiền | 8.49 | 4.5 | pass |
+| income-dark `#34D399` / surface-container-lowest-dark | biểu tượng Thu | 7.94 | 3.0 | pass |
+| income-dark / surface-container-high-dark `#1E423F` `[ASSUMPTION]` | biểu tượng Thu trong vòng tròn trung tính | 5.73 | 3.0 | pass |
+| expense-dark `#FB7185` / surface-container-lowest-dark | biểu tượng Chi | 5.67 | 3.0 | pass |
+| expense-dark / surface-container-high-dark `[ASSUMPTION]` | biểu tượng Chi trong vòng tròn trung tính | 4.09 | 3.0 | pass |
+| pending-dark `#F59E0B` / surface-container-lowest-dark | biểu tượng đồng bộ | 7.11 | 3.0 | pass |
+| pending-dark / pending-container-dark `#3B2A07` | biểu tượng trong pill | 6.43 | 3.0 | pass |
+| on-pending-container-dark `#FCD34D` / pending-container-dark | chữ pill Pending sync | 9.58 | 4.5 | pass |
+| on-surface-variant-dark `#A9C2BD` / surface-dark | chữ phụ, meta trên nền màn | 9.20 | 4.5 | pass |
+| on-surface-variant-dark / surface-container-lowest-dark | meta trên thẻ, hàng | 8.09 | 4.5 | pass |
+| outline-dark `#7F9894` / surface-container-lowest-dark | viền ô nhập, viền rãnh toggle tắt | 4.96 | 3.0 | pass |
+| primary-dark `#4FD1C0` / surface-container-dark | đoạn chọn so với rãnh | 6.78 | 3.0 | pass |
+| primary-dark / surface-dark | chỉ báo đang chọn của bottom-nav, rãnh toggle bật | 9.27 | 3.0 | pass |
+| on-primary-dark `#00302B` / primary-dark | chữ nút chính, chữ đoạn đang chọn | 7.69 | 4.5 | pass |
+| primary-dark / surface-container-lowest-dark | Còn lại trên Period card | 8.15 | 4.5 | pass |
+| on-primary-container-dark `#A3FAEF` / primary-container-dark `#00504A` `[ASSUMPTION]` | chip lọc / mục sidebar đang chọn | 7.78 | 4.5 | pass |
+| on-surface-dark `#E2F2EF` / surface-dark | vòng ngoài focus-ring; tiêu đề; Chuyển khoản | 15.02 | 3.0 / 4.5 | pass |
+| surface-dark / primary-dark | vòng trong focus-ring trên phần tử nền jade | 9.27 | 3.0 | pass |
+| error-dark `#FFB4AB` `[ASSUMPTION]` / surface-container-lowest-dark | chữ lỗi, viền ô lỗi | 8.99 | 4.5 | pass |
+| on-error-container-dark `#FFDAD6` / error-container-dark `#93000A` `[ASSUMPTION]` | dải cảnh báo, khối lỗi | 7.24 | 4.5 | pass |
+| inverse-on-surface-dark `#0C2A27` / inverse-surface-dark `#D2E7E3` `[ASSUMPTION]` | snackbar | 11.83 | 4.5 | pass |
+| on-surface-dark / surface-container-highest-dark `#264C49` `[ASSUMPTION]` | dải offline, thanh chọn nhiều | 8.22 | 4.5 | pass |
+| on-surface-variant-dark / surface-container-high-dark | badge, tag, chip Vai trò | 5.84 | 4.5 | pass |
+
+### Bảng màu biểu đồ (V1 "Rực rỡ, không cam")
+
+Người dùng chọn ngày 25/11/2026 trong [mockups/chart-palettes.html](mockups/chart-palettes.html) (phương án V1): màu tươi, bão hoà để biểu đồ bắt mắt; **không có cam/amber** (amber chỉ cho Pending sync). Tỷ lệ tính trên nền thẻ biểu đồ `{colors.surface-container-lowest}` (sáng `#FFFFFF` · tối `#0C2A27`).
+
+| Thứ tự | Danh mục | Token | Sáng | Tỷ lệ | Tối | Tỷ lệ |
+|---|---|---|---|---|---|---|
+| 1 | Ăn uống | `{colors.chart-1}` | `#6D28D9` | 7.10 | `#8B5CF6` | 3.60 |
+| 2 | Nhà cửa | `{colors.chart-2}` | `#38BDF8` | **2.14** | `#BAE6FD` | 11.50 |
+| 3 | Giáo dục | `{colors.chart-3}` | `#2563EB` | 5.17 | `#3B82F6` | 4.15 |
+| 4 | Đi lại | `{colors.chart-4}` | `#84CC16` | **1.98** | `#BEF264` | 11.68 |
+| 5 | Chăm sóc cá nhân | `{colors.chart-5}` | `#0891B2` | 3.68 | `#22D3EE` | 8.44 |
+| 6 | Sức khoẻ | `{colors.chart-6}` | `#312E81` | 11.42 | `#6366F1` | 3.42 |
+| 7 | Giải trí | `{colors.chart-7}` | `#C026D3` | 4.71 | `#F0ABFC` | 8.67 |
+| 8 | Khác | `{colors.chart-8}` | `#DB2777` | 4.60 | `#EC4899` | 4.33 |
+| — | Đường (xu hướng, tham chiếu, tổng tài sản / tổng nợ) | `{colors.chart-line}` | `#1E1B4B` | 15.99 | `#F5F3FF` | 13.91 |
+
+- **Gán màu cho Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `{colors.chart-1}` … `{colors.chart-8}` theo thứ tự trên. Danh mục thứ chín trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng theo thứ tự bảng màu (`chart-1`, `chart-2`, …, bỏ qua `chart-8`) **và** phủ vân chéo `repeatPattern` của `{components.chart-frame}` (cả trên lát lẫn dấu chú giải), để màu lặp không bao giờ là khác biệt duy nhất; **"Khác" luôn là `{colors.chart-8}`**. Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích, như EXPERIENCE.md HV-3) theo cùng quy tắc thứ chín trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để cùng Danh mục giữ cùng màu giữa các Kỳ.
+- **Thu / Chi** trong biểu đồ cột giữ `{colors.income}` / `{colors.expense}`; **vượt Ngân sách** = `{colors.expense}` kèm chữ "Vượt <số tiền>" bằng `{colors.expense-text}` (`{components.budget-bar}`).
+- **Giới hạn đã chấp nhận (sáng):** `{colors.chart-2}` sky `#38BDF8` 2.14:1 và `{colors.chart-4}` lime `#84CC16` 1.98:1 dưới 3:1 trên nền thẻ. Bù lại: phân đoạn kề nhau cách khe 2px màu nền thẻ (`segmentGapColor` của `{components.chart-frame}`), và chú giải **luôn** có dấu + tên Danh mục + số tiền (+ %), cộng dòng tóm tắt bằng chữ và "Xem dạng bảng". Chế độ tối: mọi màu ≥ 3:1 trên nền thẻ.
+
+## Typography
+
+Một họ chữ cho mọi vai trò: **Plus Jakarta Sans** (400/600/700) — hình học thân thiện, x-height cao, đủ dấu tiếng Việt.
+
+| Vai trò | Token | Dùng ở |
+|---|---|---|
+| Display | `{typography.display-lg}`, `display-lg-mobile` | Biểu thức trong ô số tiền (mobile); số lớn trên desktop |
+| Headline | `{typography.headline-lg}` / `headline-md` / `headline-sm` | Tiêu đề màn hình / kết quả ô số tiền, phím phép tính / số tiền trong hàng Giao dịch, nhãn nút Lưu, tiêu đề hộp thoại |
+| Body | `{typography.body-lg}` / `body-md` / `body-sm` | Giá trị ô nhập / ghi chú Giao dịch, nội dung hộp thoại / meta, chú thích phạm vi trên thẻ tóm tắt |
+| Label | `{typography.label-lg}` / `label-md` / `label-sm` | Tiêu đề hàng, mục nav desktop, nút / nhãn bottom-nav, chip, tiêu đề cột bảng, tổng ngày, eyebrow / **chỉ** pill và tag trên hàng |
+| Currency | `{typography.currency-display}` / `currency-body` | Còn lại của Kỳ trên Home / Số dư Tài khoản tiền |
+
+**Số tiền.**
+- Mọi số tiền dùng chữ số bằng chiều rộng (`FontFeature.tabularFigures()`), để cột số trong sổ, bảng desktop và báo cáo thẳng hàng.
+- Định dạng theo **Ngôn ngữ giao diện**, không theo Tiền chính (FR-45): tiếng Việt `20.000 ₫` (khoảng trắng không ngắt trước `₫`), tiếng Anh `₫20,000`. Tiền tệ có phần lẻ hiện đủ số chữ số của tiền tệ đó (`1.500,50 US$`).
+- Dấu: Thu `+`, Chi `−` (U+2212, không dùng gạch nối), Chuyển khoản không dấu, hoàn tiền `+` kèm tag "Hoàn". Dấu là hình hiển thị; cách đọc cho trình đọc màn hình nằm ở EXPERIENCE.md › Accessibility Floor › Đọc số tiền.
+- Không nhãn nào được viết cứng theo một ngôn ngữ trong thiết kế.
+
+**Dấu tiếng Việt.** `lineHeight` của `{typography.label-sm}` (16px), `{typography.label-md}` (18px) và `{typography.currency-display}` (42px) đã nâng để dấu chồng trên chữ hoa ("Ở", "Ễ", "Ậ") không bị cắt. Quy tắc:
+- Không có khung chữ nào cắt theo chiều dọc: chiều cao tự giãn theo nội dung; không `overflow: hidden` / `ClipRRect` sát chữ.
+- Eyebrow không viết hoa toàn bộ ở tiếng Việt (viết hoa đầu câu); tiếng Anh cũng theo kiểu câu cho thống nhất.
+- Chuỗi kiểm tra bắt buộc ở 100% và 200%: "Ở Ễ Ậ Ỗ Ữ Ỷ", "CHUYỂN KHOẢN NỘI BỘ", "Điều chỉnh số dư", "Quỹ riêng của Lan".
+
+**Co giãn chữ.** Bố cục chịu được cỡ chữ hệ thống tới 200% ở luồng ghi Giao dịch và báo cáo (NFR-11) và chữ dài hơn bản tiếng Việt ~40%: thanh và hàng dùng `minHeight`, không `height`; cho phép xuống dòng; không cắt số tiền. Ngoại lệ có chủ đích: nhãn `{components.bottom-nav}` co tối đa 1.3× và chữ trên `{components.keypad-key}` co tối đa 1.5× — nhãn đầy đủ luôn có trong semantics. `{typography.label-sm}` 11px chỉ dùng cho pill và tag trên hàng; nhãn bottom-nav, chip, tiêu đề cột bảng dùng `{typography.label-md}` 12px.
+
+## Layout & Spacing
+
+Thang 4px: `{spacing.space-2xs}` 2 · `{spacing.space-xs}` 4 · `{spacing.space-sm}` 8 · `{spacing.space-sm-md}` 12 · `{spacing.space-md}` 16 · `{spacing.space-lg}` 24 · `{spacing.space-xl}` 32. `{spacing.space-2xs}` chỉ cho đệm dọc của pill/tag. Mọi phần tử tương tác có vùng chạm tối thiểu `{spacing.min-touch-target}` (48dp) trên điện thoại; hình hiển thị có thể nhỏ hơn, vùng chạm giãn ra. Desktop với con trỏ: tối thiểu 24×24 px.
+
+Mốc theo **lớp kích thước cửa sổ của Material 3** (đơn vị dp / CSS px), dùng chung cho app Android và bản web:
+
+| Lớp | Bề rộng cửa sổ | Khung | Lề | Ghi chú |
+|---|---|---|---|---|
+| Compact | < 600 | `{components.top-app-bar}` + `{components.bottom-nav}`, một cột | `{spacing.margin}` 16 | Mock dựng ở 390. Hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn để dùng một tay. `{components.account-card}` một cột. |
+| Medium | 600–839 | Khung mobile; nội dung giới hạn 680 ở giữa | `{spacing.margin-tablet}` 24 | Máy gập, máy tính bảng nhỏ, cửa sổ trình duyệt hẹp. `{components.account-card}` hai cột. |
+| Expanded | ≥ 840 | `{components.sidebar-nav}` 288 cố định bên trái | `{spacing.margin-desktop}` 32 | Book là `{components.book-table}` hết chiều rộng còn lại, cột số tiền dính phải khi cuộn ngang; thẻ tóm tắt theo Tài khoản tiền xếp hàng ngang trên bảng; `{components.account-card}` ba cột; form ghi là `{components.record-form-panel}`. |
+
+Cả dọc và ngang đều được hỗ trợ; lớp tính theo bề rộng hiện tại.
+
+## Elevation & Depth
+
+Phân tầng bằng tông bề mặt trước, bóng đổ sau. Ở chế độ sáng, bóng khuếch tán, pha sắc ngọc bích, độ mờ thấp. Ở chế độ tối, tầng nghỉ **không có bóng** (chỉ khác tông bề mặt); tầng nổi dùng bóng đen đậm hơn. Mọi bóng là token trong nhóm `elevation` có cặp `-dark`.
+
+| Tầng | Dùng cho | Token |
+|---|---|---|
+| 0 — Nền | `{colors.surface}` | `{elevation.level-0}` |
+| 1 — Thẻ nghỉ | `summary-card`, `account-card`, `template-chip`, `chart-frame`, `book-table` | `{elevation.level-1}` |
+| 1 — Hàng | `transaction-row` | `{elevation.level-1-row}` |
+| Thanh | `top-app-bar`, `sidebar-nav` / `bottom-nav` | `{elevation.bar-top}` (hai thanh đầu) / `{elevation.bar-bottom}` |
+| 2 — Nổi | `fab-record`, nút Lưu, `bottom-sheet`, `snackbar`, `note-suggestion`, `batch-action-bar` | `{elevation.level-2}` |
+| 3 — Hộp thoại | `confirm-dialog`, `record-form-panel` | `{elevation.level-3}` |
+
+Thanh trên và thanh dưới trong mờ (85% / 90% + blur). Khi hệ điều hành bật "Giảm độ trong suốt" hoặc tương phản cao, cả hai thành nền `{colors.surface}` đặc. Trạng thái nhấn: thu nhỏ nhẹ (0.95–0.98) và giảm bóng; tắt thu nhỏ khi bật giảm chuyển động.
+
+## Shapes
+
+Thang bo góc "roundness 8": `{rounded.sm}` 4 · `{rounded.DEFAULT}` 8 · `{rounded.md}` 12 · `{rounded.lg}` 16 · `{rounded.xl}` 24 · `{rounded.full}`. Không có góc vuông.
+
+- `{rounded.sm}` — khung checkbox.
+- `{rounded.DEFAULT}` — ô con trong thẻ, nút ‹ ›, view-switcher, ô nhập (`text-field`, `date-time-field`), snackbar, ảnh thu nhỏ.
+- `{rounded.md}` — thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, dòng Carry-over, thẻ Ghi chú theo ngày, khung bảng Book.
+- `{rounded.lg}` — ô số tiền, nút chính, khung biểu đồ.
+- `{rounded.xl}` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop.
+- `{rounded.full}` — chip, pill, badge, tag, nút [+], bộ chọn Hộ, chip Vai trò, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục.
+
+## Components
+
+Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến thể và điều cấm. Mỗi nhóm có link tới mockup minh hoạ nó (chủ đề A, chế độ sáng; [key-home-mobile](mockups/key-home-mobile.html) có thêm bản tối).
+
+**Nền chung**
+- **focus-ring** — mọi phần tử tương tác (hàng, hàng bảng, chip, phím số, đoạn chọn, mục nav, nút ‹ ›, ô chọn, ô nhập) hiện vòng này khi nhận tiêu điểm bàn phím: vòng trong 2px `{colors.surface}` + vòng ngoài 2px `{colors.on-surface}`, bo theo thành phần + 4px. Hai tông nên đọc được cả trên nền sáng lẫn trên phần tử nền jade (`filter-chip-active`, mục sidebar đang chọn, nút chính). Không thay vòng này bằng đổi màu nền.
+- **Icon** — Material Symbols Outlined; biểu tượng tô đặc chỉ cho trạng thái đang chọn.
+- **button-primary** — tối đa một nút chính mỗi màn. Biến thể nút Lưu: rộng hết, nhãn `{typography.headline-sm}` kèm số tiền đã hiểu, neo trong thanh dính đáy. Tắt: nền `disabledBackground`, chữ `disabledForeground`, không bóng; vẫn nhận tiêu điểm để đọc được lý do.
+- **button-text** — hành động phụ và nút trong hộp thoại. Hành động phá huỷ (Xoá) dùng `destructiveForeground` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu.
+- **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm). Nhãn luôn hiện phía trên giá trị, không dùng placeholder thay nhãn. Có viền `{colors.outline}`; tiêu điểm: viền 2px `{colors.primary}`; lỗi: viền `{colors.error}` + `field-error` bên dưới.
+- **field-error** — biểu tượng `error` + chữ lỗi `{colors.error}`; không bao giờ chỉ đổi màu viền.
+- **toggle-switch** — tắt: rãnh `{colors.surface-container-highest}` viền 2px `{colors.outline}`, núm `{colors.outline}`; bật: rãnh `{colors.primary}`, núm `{colors.on-primary}` có dấu `check`. Vị trí núm + dấu check là tín hiệu không phụ thuộc màu. Tắt (disabled): độ mờ 0.38 cả rãnh lẫn núm.
+- **checkbox** — ô chọn ở chế độ chọn nhiều và cột chọn của bảng; đã chọn: nền `{colors.primary}` + dấu check.
+- **confirm-dialog** — tiêu đề nói việc, thân nói số lượng + hậu quả + khôi phục được không, hai nút `button-text` căn phải (Huỷ trước, hành động sau). Trên điện thoại rộng tối đa bề rộng màn − 2 × `{spacing.margin}`.
+- **bottom-sheet** — khung chung cho picker, menu hành động, Export, bộ chọn khoảng; tay nắm 32×4, góc trên `{rounded.xl}`, tiêu đề + nút "Đóng" `button-text` trên cùng; mục đang chọn có dấu `check` (không chỉ màu). Ví dụ: bộ chọn khoảng và sheet Xuất trong [key-period-report-mobile](mockups/key-period-report-mobile.html).
+- **snackbar** — một dòng trạng thái sau thao tác ("Đã lưu trên máy này · sẽ đồng bộ khi có mạng"); nằm trên bottom-nav / thanh Lưu; không chặn thao tác; không bao giờ là xác nhận duy nhất.
+- **empty-state** — biểu tượng 48 + một câu tiêu đề + một câu giải thích + tối đa một hành động. Không minh hoạ trang trí.
+- **skeleton** — khối `{colors.surface-container}` theo đúng bố cục thật; nhịp mờ dừng sau 5 giây; tĩnh khi giảm chuyển động.
+
+**Khung điều hướng** — [key-home-mobile](mockups/key-home-mobile.html) (compact), [key-book-desktop](mockups/key-book-desktop.html) (expanded)
+- **top-app-bar** — màn cấp 1: `{components.household-switcher}` + `{components.role-chip}`. Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (hoặc ✕ ở S11) + tiêu đề `{typography.headline-sm}`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, chip Vai trò xuống dòng dưới switcher thay vì bị cắt.
+- **household-switcher** — capsule một cái duy nhất mỗi màn; tên Hộ là dữ liệu người dùng.
+- **role-chip** — chỉ đọc, không tương tác: "Chủ hộ" / "Người ghi" / "Người xem".
+- **bottom-nav** — 5 khe Home · Book · [+] · Reports · Household (nhãn tiếng Anh như trong mock; nhãn tiếng Việt Trang chủ · Sổ · [+] · Báo cáo · Hộ theo EXPERIENCE `[ASSUMPTION — UX-Q5]`); với Người xem 4 khe (không có [+]), các khe giãn đều. Mục đang chọn: chỉ báo hình viên thuốc `{colors.primary}` phía sau biểu tượng tô đặc `{colors.on-primary}` + nhãn đậm — không chỉ đổi màu.
+- **fab-record** — nút [+] tròn ở **giữa** bottom-nav, nhô lên 20px. Không đặt góc phải dưới.
+- **sidebar-nav** (expanded) — tên app, household-switcher + chip Vai trò ở đầu; mục đang chọn nền `{colors.primary-container}` + biểu tượng tô đặc; chân sidebar: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `{colors.surface-container-high}` + tên + Vai trò).
+- **offline-banner** — dải đầu nội dung, dưới top-app-bar: `cloud_off` + "Offline · sẽ đồng bộ khi có mạng", nền trung tính (không amber). Biến thể `warning` (nền `{colors.error-container}`) chỉ cho cảnh báo Giao dịch chưa đồng bộ lâu trên Safari iPhone.
+
+**Sổ và hàng** — [key-book-mobile](mockups/key-book-mobile.html), [key-book-desktop](mockups/key-book-desktop.html)
+- **transaction-row** — trái: icon Danh mục trong vòng tròn 40px. Giữa: dòng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") hoặc với Chuyển khoản "Techcombank → MoMo", kèm tag/pill; dòng 2 ghi chú (cắt một dòng ở 100%, xuống dòng ở cỡ chữ lớn); dòng 3 meta "Tài khoản tiền • Người tạo • giờ" `{colors.on-surface-variant}` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền, không bao giờ bị cắt. Biến thể:
+  - *Chuyển khoản* — icon `swap_horiz` trên `{colors.surface-container-highest}`, `{components.transfer-tag}` "Chuyển khoản nội bộ", số tiền trung tính không dấu; meta bỏ Tài khoản tiền (đã có ở dòng 1): "Người tạo • giờ". Có phí thì thêm dòng phụ "Phí −3.300 ₫" `feeTypography` / `feeColor` ngay dưới số tiền; không có dòng Chi "Phí" riêng (đóng UX-Q25).
+  - *Tính như Chi* — như Chuyển khoản + `{components.row-tag}` "Tính như Chi".
+  - *Hoàn tiền (Chi âm)* — số tiền "+25.000 ₫" `amountRefund` + `{components.row-tag}` "Hoàn"; Danh mục vẫn là Danh mục Chi gốc.
+  - *Thu âm* — số tiền "−X ₫" `{colors.expense-text}` + row-tag "Giảm thu" `[ASSUMPTION]`.
+  - *Điều chỉnh* — row-tag "Điều chỉnh"; màu số tiền theo hướng chênh lệch.
+  - *Sắp tới* (Giao dịch định kỳ có ngày tương lai) — row-tag "Sắp tới"; giữ màu số tiền.
+  - *Có ảnh* — biểu tượng `photo` 16px cạnh meta.
+  - *Quỹ riêng* — với người khác, phía Quỹ riêng ghi "Quỹ riêng của Lan" (`othersLabel`, không bao giờ tên Quỹ), ví dụ "Techcombank → Quỹ riêng của Lan".
+  - *Bị máy chủ từ chối* — gờ trái 4px `{colors.error}` + `{components.field-error}` dưới meta nêu lý do.
+  - *Bản sửa không được giữ* — dòng thông báo `body-sm` dưới meta, biểu tượng `history`, chữ `{colors.on-surface-variant}`.
+  - *Đang chọn* — `selectedBackground` + `{components.checkbox}` đã tích ở đầu hàng. Hàng không chọn được (Chuyển khoản có Quỹ riêng của người khác) giữ ô chọn tắt (độ mờ 0.38) + dòng lý do `body-sm` dưới meta.
+- **day-group-header** — chấm `{colors.primary}` + ngày ("Thứ Tư, 25/11/2026 · Hôm nay"); tổng ngày bên phải theo thứ tự cố định Thu rồi Chi, mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi. Là tiêu đề (heading).
+- **carry-over-row** — dòng đầu Kỳ "Chuyển từ Kỳ trước", nền `{colors.surface-container-low}` (khác thẻ trắng của Giao dịch), biểu tượng `east`, số có dấu theo chiều. Không có bóng, không chạm được.
+- **day-note-card** — Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: biểu tượng ghi chú + nội dung; màu Người dùng chọn chỉ là gờ trái 4px trang trí, không mang nghĩa. `[ASSUMPTION]` tạm thời: chọn từ sáu màu `accentPalette` (đạt ≥ 3:1 trên nền thẻ `{colors.surface-container-low}`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault`.
+- **pending-pill** — "Pending sync" / "Chờ đồng bộ" + biểu tượng `sync` (tĩnh, không quay). Cùng kiểu cho dòng đếm "N Giao dịch chờ đồng bộ" trên Home (dòng đầu nội dung, ngay dưới `offline-banner`, không tương tác) và chân sidebar.
+- **private-fund-badge** — pill trung tính có khoá, không amber, không màu thương hiệu (riêng tư không phải cảnh báo). Người khác thấy: "Quỹ riêng của Lan" / *Lan's private fund* (`othersLabel`) — tên Thành viên chủ Quỹ, **không bao giờ** tên Quỹ hay Số dư. Biến thể chủ Quỹ: tên Quỹ ở dòng tên của thẻ/hàng + badge khoá "Quỹ riêng" / *Private fund* (`ownerLabel`) thay dòng loại, nghĩa "chỉ bạn thấy" ([key-home-mobile](mockups/key-home-mobile.html), khối Số dư).
+- **row-tag** — pill trung tính không icon cho nhãn phụ của hàng và của thẻ Tài khoản tiền: "Hoàn", "Điều chỉnh", "Tính như Chi", "Sắp tới", "Không tính vào tổng". **transfer-tag** là row-tag với chữ "Chuyển khoản nội bộ" / *Internal transfer* (đúng từ vựng; không viết tắt "Chuyển khoản" / "Transfer").
+- **calendar-cell** — ô ngày của cách xem Lịch: số ngày ở trên; Thu ở dòng 1, Chi ở dòng 2 (vị trí cố định, có dấu); hôm nay có vòng 2px `{colors.primary}`; ngày có Ghi chú theo ngày có biểu tượng ghi chú 12px. Ở cỡ chữ > 130%, ô chỉ hiện Chi (có dấu) + biểu tượng ghi chú; từ 175% chuyển sang danh sách tuần (EXPERIENCE.md).
+- **period-row** — một dòng của cách xem Tuần / Tháng: nhãn khoảng + ba cột Thu / Chi / Còn lại có nhãn cột; ở cỡ chữ lớn ba cột xếp dọc.
+- **book-table** (expanded) — thẻ trắng `{rounded.md}`:
+  - *Bố cục* — chú thích bảng ("Giao dịch · Tài khoản tiền: Techcombank · 05/11 – 04/12/2026 · mới nhất trước"); hàng tiêu đề nền `headerBackground`, tiêu đề cột là tiêu đề bảng thật; cột chọn (`{components.checkbox}`) · Ngày · Loại · Danh mục · Tài khoản tiền · Ghi chú · Người tạo · Số tiền; hàng cách nhau bằng đường mảnh `rowDivider`.
+  - *Chuyển khoản* — Loại "Chuyển khoản nội bộ", Danh mục "—", cột Tài khoản tiền ghi "Techcombank → MoMo"; phí là dòng phụ `feeTypography` / `feeColor` trong ô Số tiền.
+  - *Trạng thái* — `{components.pending-pill}` nằm dưới chữ Loại. Hàng vừa lưu có nhãn "Vừa thêm" (`justAddedTypography` / `justAddedColor`) dưới ngày và giữ `rowFocus`, không tô nền. Tiêu điểm theo **cả hàng** (`rowFocus`), không theo ô. Hàng đang chọn: `rowSelectedBackground` + ô đã tích.
+  - *Chân bảng* — dải "Tổng của kết quả" (`resultsStripBackground`, đường mảnh phía trên): "N Giao dịch khớp" + Thu · Chi · Còn lại + "Chọn tất cả kết quả" + chú thích phạm vi.
+  - Không có ô "khớp", nút "Mark all matched" hay nhãn "matches statement".
+- **batch-action-bar** — điện thoại: thay chỗ bottom-nav (không có [+] khi đang chọn), **hai hàng** (`compactRows`): hàng 1 ✕ + "Đã chọn N", hàng 2 Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá chia đều, mỗi hành động biểu tượng + nhãn. Expanded: một hàng, dính trên đầu bảng.
+
+**Form ghi (S11)** — [key-quick-add-mobile](mockups/key-quick-add-mobile.html) (từ Mẫu, có trạng thái lỗi), [key-record-form-transfer-mobile](mockups/key-record-form-transfer-mobile.html) (Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích)
+- Bố cục compact: thanh trên cấp 2 (✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>"), `offline-banner` khi mất mạng (trung tính, không bao giờ là pill amber), rồi các trường **xếp dọc, mỗi trường rộng hết** (Danh mục và Tài khoản tiền không nằm cạnh nhau), thanh Lưu dính đáy ngay trên bàn phím số khi bàn phím mở.
+- **type-selector** — Chi / Thu / Chuyển khoản nội bộ; đoạn chọn nền `{colors.primary}` chữ `{colors.on-primary}`.
+- **amount-input** — khối có viền: ký hiệu tiền, biểu thức đang gõ (`350000+42000`) `{typography.display-lg-mobile}`, dòng kết quả "= 392.000 ₫" theo màu loại Giao dịch (Chi `resultExpense`, Thu `resultIncome`, Chuyển khoản `resultTransfer`); số không phải Thu/Chi (hạn mức Ngân sách, số dư thực tế khi Điều chỉnh) dùng `resultNeutral`. Đơn vị là đồng. Biểu thức dài xuống dòng; dòng kết quả không bao giờ bị cắt. Lỗi: viền `{colors.error}` + `field-error` thay dòng kết quả.
+- **keypad-key** / **keypad-key-operator** — lưới 4 cột `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / 000 0 ⌫ +`; phím cao tối thiểu 48px, giãn theo chữ; cột phép tính chữ `{colors.primary}`. Không có chip +10k/+50k.
+- **picker-sheet** — bottom sheet (compact, medium) hoặc menu thả (expanded) cho Danh mục và Tài khoản tiền:
+  - *Danh mục* — lưới 4 cột ô cha (icon 40 + tên); ô đang chọn có huy hiệu `check` + tên đậm; chạm cha có con → danh sách con kèm hàng "Chỉ <cha>"; khi Danh mục con tắt chỉ có cấp cha. Ở cỡ chữ lớn, lưới thành danh sách.
+  - *Tài khoản tiền* — danh sách theo nhóm (`groupHeaderTypography`), mỗi hàng tên + Số dư (`rowSecondary`; Số dư âm có `−` và `{colors.expense-text}`), mục đang chọn có `check`. Quỹ nằm cùng danh sách trong nhóm của nó. Ở Đích, Tài khoản tiền đang là Nguồn vẫn hiện nhưng tắt.
+  - *Đích Quỹ riêng của người khác* (chỉ ở Đích của Chuyển khoản) — nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng: khoá + "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư". Không có Số dư.
+  - Có ô tìm (`text-field`) khi danh sách dài hơn một màn `[ASSUMPTION]`.
+- **date-time-field** — "Hôm nay, 14:32"; nút ‹ › lùi/tiến một ngày; chạm giá trị mở bộ chọn ngày/giờ của hệ thống.
+- **text-field** cho Ghi chú, nhiều dòng (tối đa 3 dòng hiện), kèm **note-suggestion**: danh sách gợi ý nổi ngay dưới ô, tối đa 5 hàng, phần khớp in đậm.
+- **input-chip** — chip "Tag" và "Ảnh" thu gọn cạnh nhau dưới Ghi chú; có viền `{colors.outline}`; khi có giá trị: "Tag · 2", "Ảnh · 3".
+- **photo-thumb** — hàng ảnh 64px dưới chip Ảnh; nút xoá tròn trên góc (vùng chạm 48); ảnh chờ tải lên có nhãn "Chờ tải" trên nền `pendingBackground`.
+- **collapsible-field** — trường điều kiện thu gọn: Trả góp, Tỷ giá, Phí (kèm Danh mục phí), Số tiền đích. Tiêu đề hàng + dòng tóm tắt giá trị hiện tại ("Không trả góp", "Phí 3.300 ₫ · Phí") + `expand_more`. Phí mở ra: ô "Số tiền phí" là `text-field` số tiền thường (không có bàn phím số riêng hay dòng kết quả), ô "Danh mục phí" (mặc định "Phí"), dòng chú thích `body-sm` "Ghi là khoản Chi của <Nguồn>".
+- **swap-button** — nút ⇄ tròn giữa Nguồn và Đích; tắt (khi Đích là Quỹ riêng của người khác) dùng `disabledForeground` và có dòng lý do ngay dưới.
+- **record-form-panel** (expanded) — form ghi mở thành ngăn phải rộng 440 trên bảng Book, hoặc hộp thoại 560 khi mở từ Home; bố cục trường giống điện thoại, không có lưới phím số.
+
+**Home, tài khoản, báo cáo** — [key-home-mobile](mockups/key-home-mobile.html), [key-money-accounts-mobile](mockups/key-money-accounts-mobile.html), [key-credit-card-mobile](mockups/key-credit-card-mobile.html), [key-period-report-mobile](mockups/key-period-report-mobile.html), [key-budget-mobile](mockups/key-budget-mobile.html)
+- **summary-card** — Home: eyebrow "Kỳ này" + khoảng Kỳ + "Ngày N/M"; nhãn "Còn lại kỳ này", con số `{typography.currency-display}` `{colors.primary}` (âm: `figureNegativeColor` + `−`), chú thích phạm vi `{typography.body-sm}` ("Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi" và "Không gồm Quỹ riêng của người khác"); hai ô Thu/Chi có icon tròn tint và số có dấu. Cùng khung cho "Tổng của kết quả" ở Sổ mobile, tóm tắt ở Báo cáo, và các biến thể:
+  - *Thẻ theo Tài khoản tiền (S14)* — eyebrow "<Tài khoản tiền> · Kỳ này" + dòng công thức `captionTypography` ("Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính là Chi."); **năm ô** `tileBackground` Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra, mỗi ô có dòng phụ `tileCaptionTypography` (ngày, hoặc số Giao dịch: "11 Giao dịch + 1 phí chuyển khoản"); bên phải, sau đường mảnh `closingDivider`, **Số dư cuối** lớn `figureTypography` (`figureColor`; âm `figureNegativeColor`). Thu/Chi có dấu và màu Thu/Chi; Chuyển khoản vào/ra trung tính không dấu.
+  - *Chi tiết thẻ tín dụng (S27)* — Dư nợ và Số phải trả là số tiền nợ, không phải Số dư: không dấu, `figureNeutralColor`; mỗi số có một dòng giải thích `captionTypography` (Số phải trả: Chu kỳ sao kê đã chốt + hạn trả). Ngay dưới là `button-primary` rộng hết "Trả 2.500.000 ₫ từ Techcombank" + dòng phụ "Mở Chuyển khoản Techcombank → VIB Card. Sửa được số tiền trước khi lưu."
+  - Không có thanh tỉ lệ chia, "ai nợ ai", thanh % Ngân sách trên Home, hay badge "sức khoẻ tài chính".
+- **quick-record-button** — ba nút Chi / Thu / Chuyển khoản nội bộ trong khung gradient nhẹ giữa hai bậc bề mặt (tự đổi theo chế độ tối); icon theo màu loại, Chuyển khoản trung tính.
+- **template-chip** — hàng Mẫu cuộn ngang; icon tròn `{colors.primary-fixed}`; tiêu đề = tên Mẫu; dòng phụ `subtitleTypography` = "số tiền · Tài khoản tiền" khi Mẫu có số tiền, chỉ "Tài khoản tiền" khi không ("Đi chợ / Quỹ chi tiêu nhà", "Ăn sáng & cà phê / 45.000 ₫ · Tiền mặt").
+- **account-card** — dòng tên `nameTypography` + dòng loại `typeTypography` (Tài khoản ngân hàng, Ví điện tử, Thẻ tín dụng, Thẻ ghi nợ, Tiết kiệm, Bảo hiểm, Quỹ chung…); Số dư căn phải. Số dư âm (thẻ tín dụng, khoản vay) có `−` và `balanceNegativeColor`. Tag (`{components.row-tag}`) cạnh dòng loại: "Không tính vào tổng" khi tắt Tính vào tổng; "Tính như Chi" khi bật Chuyển khoản tính như Chi (FR-50). Quỹ riêng của chính mình: tên Quỹ + badge "Quỹ riêng" thay dòng loại (`{components.private-fund-badge}` biến thể chủ Quỹ). Thẻ ghi nợ không có Số dư riêng: dòng loại "Thẻ ghi nợ · Trừ vào <tài khoản liên kết>", không có số `[ASSUMPTION]`.
+- **account-group-header** — tên nhóm + tổng nhóm + chevron; tổng âm có `−` và `totalNegativeColor` (mọi tổng âm, như Số dư âm); cả hàng là nút thu gọn/mở, cao tối thiểu 48. Nhóm "Đã ẩn (N)" dùng cùng thành phần, mặc định thu gọn, nằm cuối danh sách, trên lối vào "Tài khoản tiền đã xoá".
+- **primary-tabs** — ba tab trên cùng của Báo cáo: **Báo cáo · Xu hướng · Ngân sách** (UX-Q4), ngay dưới thanh trên. Tab đang chọn: vạch chỉ báo `indicator` 3px dưới nhãn + chữ đậm `activeForeground` (hình dạng + độ đậm, không chỉ màu); đường mảnh `divider` dưới cả hàng. Không có mock riêng; giá trị thị giác là `[ASSUMPTION]`.
+- **segmented-tabs** — tab breakdown trong tab Báo cáo (Danh mục · Tài khoản tiền · Quỹ · Người tạo, đúng thứ tự này); đoạn chọn nền `{colors.primary}` + chữ đậm. Tab Danh mục có thêm bộ chuyển hai đoạn **Chi · Thu** (kiểu `view-switcher`, mặc định Chi) trên biểu đồ.
+- **view-switcher** — bộ chuyển cách xem Book (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes); đoạn chọn nền `{colors.primary}` + chữ đậm, đoạn không chọn không nền, chữ thường; cuộn ngang trên compact.
+- **period-selector** — `‹ khoảng ›` với nút 40 (vùng chạm 48), icon lịch, chú thích "Kỳ bắt đầu ngày 5". Chạm nhãn mở `bottom-sheet` "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại. Home không có thành phần này, chỉ có nhãn Kỳ tĩnh trong Period card.
+- **filter-chip** / **filter-chip-active** — chưa chọn: "Danh mục: Tất cả" + `expand_more`. Đang lọc: nền `{colors.primary-container}` + dấu `check` đầu chip + nút ✕ riêng ở cuối (vùng chạm 48 riêng, không chồng vùng chạm của chip). Hàng chip của Sổ: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian ("Khoảng thời gian: Cả Kỳ"); cuộn ngang trên compact.
+- **chart-frame** — khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): tiêu đề, **một dòng tóm tắt bằng chữ** ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"), biểu đồ, chú giải (dấu hình + tên + giá trị + %), nút "Xem dạng bảng". Phân bổ Danh mục là **một thanh xếp chồng ngang 100%** + danh sách chú giải (`categoryShape`), không dùng biểu đồ tròn. Xu hướng: mỗi Kỳ một nhóm cột Thu (`incomeSeries`) / Chi (`expenseSeries`) + đường Còn lại có điểm (`lineColor`); nhãn trục ghi đủ số tiền, không viết tắt "10M". Màu Danh mục (`{colors.chart-1}` … `{colors.chart-8}`, `repeatPattern` từ Danh mục thứ 9), màu đường `{colors.chart-line}` và khe 2px giữa phân đoạn: xem Colors › Bảng màu biểu đồ. Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập.
+- **net-worth-chart** — đầu màn Tài khoản tiền (S24) trong `chart-frame`: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ 05/10 – 04/11/2026"); đường tài sản ròng `{colors.primary}` 2px, một điểm mỗi Kỳ; đường tổng tài sản / tổng nợ dùng `{colors.chart-line}`, phân biệt bằng kiểu nét (liền / gạch) chứ không bằng màu; **không có nhãn trục tung** — giá trị nằm ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác."
+- **budget-bar** — thanh Ngân sách so với thực chi: chiều dài đầy = `max(đã chi, hạn mức)` (`scale`); phần trong hạn mức `{colors.primary}`, phần vượt `{colors.expense}` cách phần trong hạn mức khe 2px (`overGap`) kèm chữ "Vượt 600.000 ₫" `overLabelColor` có biểu tượng; chưa vượt: chữ "Còn 200.000 ₫". Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. Hàng tổng Ngân sách ở đầu danh sách; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh.
+- **widget** (Android) — nền `{colors.surface-container-lowest}` với độ trong suốt Người dùng chọn; nút theo kiểu quick-record-button; khi khoá app bật, vùng số hiện "Mở khoá để xem".
+
+**Khoá app (S6)**
+- **pin-pad** — tiêu đề, hàng chấm số đã nhập (chấm đặc / chấm viền, không hiện chữ số), lưới phím tròn 64, nút sinh trắc khi có, "Quên PIN?" dạng `button-text`.
+
+## Do's and Don'ts
+
+| Do | Don't |
+|---|---|
+| Một màu thương hiệu `{colors.primary}` cho hành động và chỉ báo đang chọn | Dùng jade để tô số tiền Thu |
+| Amber chỉ cho Pending sync / cần chú ý | Amber cho Chi, trong biểu đồ, cho thông báo, cho "quyết toán chia tiền" |
+| Số tiền Thu `{colors.income-text}` `+`, Chi `{colors.expense-text}` `−`, Chuyển khoản trung tính không dấu; hoàn tiền `+` kèm tag "Hoàn" | Đỏ lỗi `{colors.error}` cho Chi; tô chữ số tiền bằng `{colors.income}` / `{colors.expense}`; tô màu Thu/Chi cho Chuyển khoản |
+| Tổng Thu/Chi không gồm Chuyển khoản, **trừ** Chuyển khoản tính như Chi (FR-50); phí chuyển khoản là Chi | Cộng Chuyển khoản thường vào tổng; bỏ Chuyển khoản tính như Chi hay phí ra khỏi tổng Chi |
+| Mọi tổng, Số dư âm, Còn lại âm có dấu hoặc nhãn | Hai số cùng cỡ chỉ khác màu (kiểu ô lịch không nhãn) |
+| Trạng thái chọn = chỉ báo hình dạng ≥ 3:1 + chữ đậm / biểu tượng tô đặc | Chỉ đổi màu chữ hay nền nhạt để báo mục đang chọn |
+| `{components.focus-ring}` hai tông trên mọi phần tử tương tác | Bỏ vòng tiêu điểm, hay vòng một màu trùng nền jade |
+| Chữ số bằng chiều rộng; định dạng theo Ngôn ngữ giao diện (FR-45) | Chữ số tỉ lệ; viết cứng `20.000 ₫` hay `₫20,000` vào thiết kế |
+| Pill "Pending sync" trên từng Giao dịch chưa đồng bộ | Tuyên bố toàn cục "đã đồng bộ hết", "đã xác minh", "đã mã hoá" |
+| Badge "Quỹ riêng của <Thành viên>" trung tính có khoá | Hiện tên Quỹ / Số dư Quỹ riêng của người khác; dùng màu cảnh báo cho riêng tư |
+| Ô số tiền theo đồng, có phím `000` | Hiểu số theo nghìn; chip +10k / +50k |
+| Một household-switcher trên top-app-bar; nút [+] giữa bottom-nav | Chuông thông báo trên header; switcher lặp; FAB góc phải |
+| Thẻ và hàng `{rounded.md}`, chip/pill `{rounded.full}` | Góc vuông; bo thẻ 20–24px |
+| `minHeight` và chữ xuống dòng ở cỡ chữ 200%, vùng chạm 48dp | `height` cố định cắt số tiền, nhãn hay dấu tiếng Việt; vùng chạm dưới 48dp trên điện thoại (dưới 24px trên desktop) |
+| Bóng là token `elevation` có cặp `-dark` | Giá trị `rgba` / hex viết thẳng trong thành phần; bóng sáng giữ nguyên ở chế độ tối |
+
+## Open items
+
+Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả định cuối EXPERIENCE.md.
+
+**Còn mở**
+
+- **O-4 `primary-container` trùng `primary`** — chip lọc đang chọn và mục sidebar đang chọn trông như nút chính. Giữ, hay dùng `{colors.primary-fixed}` / `{colors.on-primary-fixed-variant}` (7.25:1)? Focus ring hai tông đã xử lý vấn đề tiêu điểm; còn lại là thẩm mỹ.
+- **O-8 Nền icon Danh mục** — trung tính `{colors.surface-container-high}` `[ASSUMPTION]`.
+- **O-10 Màu gờ Ghi chú theo ngày** — `[ASSUMPTION]` tạm: sáu màu `accentPalette` của `{components.day-note-card}`. Xem lại khi làm S15.
+
+**Đã đóng**
+
+- ~~**O-1 Dark mode**~~ — đóng 25/11/2026 (chủ đề A). Các vai trò `[ASSUMPTION]` trong frontmatter xác nhận khi render màn tối đầu tiên.
+- ~~**O-2 Tương phản còn lại**~~ — đóng 25/11/2026: meta dùng `{colors.on-surface-variant}` (8.86 / 9.34:1); rãnh toggle tắt có viền 2px `{colors.outline}` (4.50:1 sáng / 4.96:1 tối) + núm `{colors.outline}`; bật có dấu check. Giới hạn đã chấp nhận của biểu tượng Thu/Chi sáng giữ nguyên.
+- ~~**O-3 Bảng màu biểu đồ**~~ — đóng 25/11/2026: V1 "Rực rỡ, không cam" (`{colors.chart-1}` … `{colors.chart-8}`, `{colors.chart-line}`, mỗi màu có cặp `-dark`), xem Colors › Bảng màu biểu đồ. Không có amber; giới hạn sáng của sky / lime bù bằng khe 2px + chú giải có tên và số tiền. Quy tắc gán màu cho Danh mục thứ 9+ / do Người dùng tạo là `[ASSUMPTION]`. Đóng cùng UX-Q26.
+- ~~**O-5 Breakpoint**~~ — đóng: lớp kích thước cửa sổ Material 3 (Layout & Spacing), cùng số với EXPERIENCE.md.
+- ~~**O-6 Chữ 11px**~~ — đóng: 11px chỉ cho pill và tag; nhãn bottom-nav, chip, tiêu đề cột 12px.
+- ~~**O-7 Kiểu hiển thị chưa có**~~ — đóng phần lớn: Điều chỉnh, hoàn tiền, Tính như Chi, phí, ảnh, Sắp tới, lỗi máy chủ (transaction-row); Ghi chú theo ngày (day-note-card); bottom sheet; widget; chú thích Quỹ riêng (summary-card); tổng âm (account-group-header, quyết định 25/11/2026). Còn `[ASSUMPTION]`: hiển thị Thu âm, thẻ ghi nợ trong danh sách, màu Danh mục thứ 9+ (vân chéo).
+- ~~**O-9 Mock lỗi thời**~~ — đóng 25/11/2026: 9 màn chính vẽ lại theo mô hình Quỹ mới, chủ đề A và bảng màu V1, được duyệt và chuyển sang `mockups/`; link tại từng nhóm thành phần. Đóng cùng UX-Q2.

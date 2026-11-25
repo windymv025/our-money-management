@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book mobile key screen</title>
+<style>
+/*
+  KEY SCREEN: Book (mobile, compact), slug book-mobile. Viewer: Minh (Owner). Theme A, light only.
+  Column A = Day view at rest with an active Money account filter. Column B = batch-select state.
+
+  Governing spine sections (spines win over this mock):
+  EXPERIENCE.md
+    - IA › Danh mục bề mặt: S13 Sổ (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều)
+    - IA › Khung điều hướng (compact): top-app-bar, bottom-nav Home · Book · [+] · Reports · Household
+    - Component Patterns rows: top-app-bar, household-switcher, role-chip, bottom-nav, fab-record,
+      period-selector, view-switcher, filter-chip / filter-chip-active, "Tổng của kết quả" (summary-card),
+      transaction-row, pending-pill, private-fund-badge, day-group-header, day-note-card (via day-group-header),
+      carry-over-row (NOT rendered: filter active, see report), batch-action-bar, checkbox
+    - State Patterns: "Chờ đồng bộ" (pill only on the recorder's own device; totals include pending [ASSUMPTION UX-Q13])
+    - Interaction Primitives: Chọn nhiều / sửa hàng loạt (FR-52); Lọc và tìm (FR-25); Điều hướng thời gian
+    - HV-7 Sửa hàng loạt; HV-8 row "Ngày"; HV-9 Carry-over (not in filtered totals); HV-10 Ghi chú theo ngày
+    - Quyền riêng tư Quỹ riêng: row "Sổ (mọi cách xem)" + "Sao chép, sửa hàng loạt" (checkbox disabled)
+    - Voice and Tone: vocabulary table + amount/date format table (refund "+₫25,000" + Refund tag; transfer unsigned; Fee)
+    - Accessibility Floor: Không chỉ dùng màu; Vùng chạm 48dp; disabled controls keep focus + reason
+  DESIGN.md
+    - Colors (theme A light): income-text / expense-text for amount text, transfer neutral, pending amber only on the pill
+    - Components: top-app-bar, household-switcher, role-chip, bottom-nav, fab-record, view-switcher, period-selector,
+      text-field (search), filter-chip, filter-chip-active, summary-card, day-group-header, day-note-card,
+      transaction-row (+ variants Chuyển khoản/phí, Hoàn tiền, Quỹ riêng, Đang chọn), pending-pill,
+      private-fund-badge, row-tag, transfer-tag, checkbox, batch-action-bar, button-text
+    - Selected state = filled shape + bold (not colour only); elevation level-1 / level-1-row / level-2 / bar shadows
+
+  Data (Money account filter = Techcombank, Period Nov 5 - Dec 4, 2026, today Wed Nov 25, 2026):
+    Income   +25,000,000 (Salary, Nov 10)
+    Expense  850,000 + 3,300 (fee) + 392,000 + 420,000 - 25,000 (refund) + 3,000,000 = 4,640,300
+    Remaining 25,000,000 - 4,640,300 = 20,359,700
+    8 transactions match (2 internal transfers are matched but not counted in Income/Expense; no FR-50 account involved)
+    Day subtotals: Nov 25 -850,000 | Nov 24 -395,300 | Nov 20 -395,000 | Nov 10 +25,000,000 / -3,000,000
+*/
+:root{
+  --primary:#0F766E; --on-primary:#FFFFFF; --primary-container:#0F766E; --on-primary-container:#A3FAEF;
+  --income:#10B981; --expense:#F43F5E; --income-text:#047857; --expense-text:#BE123C; --transfer:#131B2E;
+  --pending:#D97706; --pending-container:#FEF3C7; --on-pending-container:#92400E;
+  --surface:#FAF8FF; --sc-lowest:#FFFFFF; --sc-low:#F2F3FF; --sc:#EAEDFF; --sc-high:#E2E7FF; --sc-highest:#DAE2FD;
+  --on-surface:#131B2E; --on-surface-variant:#3E4947; --outline:#6E7977; --outline-variant:#BDC9C6;
+  --error:#BA1A1A;
+  --level-1:0 1px 3px rgba(15,23,42,0.04), 0 6px 16px rgba(15,118,110,0.05);
+  --level-1-row:0 1px 2px rgba(0,0,0,0.05);
+  --bar-top:0 1px 8px rgba(0,0,0,0.04);
+  --bar-bottom:0 -4px 20px rgba(15,118,110,0.06);
+  --level-2:0 8px 24px rgba(15,118,110,0.24), 0 2px 6px rgba(15,23,42,0.06);
+  --font:"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#DCE0E8;font-family:var(--font);color:var(--on-surface);-webkit-font-smoothing:antialiased}
+.page{max-width:960px;margin:0 auto;padding:32px 16px 48px}
+.page h1{font-size:20px;line-height:28px;font-weight:600;margin:0 0 4px}
+.page .sub{font-size:14px;line-height:20px;color:var(--on-surface-variant);margin:0 0 24px}
+.cols{display:flex;flex-wrap:wrap;gap:40px;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cap{width:414px;max-width:100%;font-size:13px;line-height:19px;color:var(--on-surface-variant)}
+.cap b{color:var(--on-surface)}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- device frame ---------- */
+/* Full-length scroll capture: 390px wide phone, height grows with content so every row is visible.
+   On a real 844px-tall phone the list scrolls under a fixed top-app-bar and bottom bar. */
+.phone{width:414px;min-height:868px;border-radius:52px;background:#101418;padding:12px;box-shadow:0 30px 60px rgba(15,23,42,.25)}
+.screen{position:relative;width:390px;min-height:844px;border-radius:40px;overflow:hidden;background:var(--surface)}
+.statusbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;color:var(--on-surface)}
+.statusbar .cam{width:12px;height:12px;border-radius:50%;background:#101418;position:absolute;left:50%;top:12px;transform:translateX(-50%)}
+.statusbar .sys{display:flex;gap:6px;align-items:center}
+.statusbar .sys svg{width:16px;height:16px;fill:var(--on-surface)}
+
+/* top-app-bar */
+.appbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:rgba(250,248,255,.85);box-shadow:var(--bar-top);position:relative;z-index:2}
+.switcher{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 14px 0 12px;border-radius:9999px;background:var(--sc-low);font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.switcher .i{width:20px;height:20px;color:var(--primary)}
+.switcher .chev{width:18px;height:18px;color:var(--on-surface-variant)}
+.role-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;background:var(--sc-high);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+
+/* scroll area */
+.content{padding:8px 16px 104px}
+.content.batch{padding-bottom:156px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* view-switcher */
+.views{display:flex;gap:4px;padding:4px;background:var(--sc);border-radius:8px;overflow-x:auto;scrollbar-width:none}
+.views::-webkit-scrollbar{display:none}
+.view{flex:none;min-height:40px;min-width:48px;padding:0 12px;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:18px;font-weight:500;letter-spacing:.02em;color:var(--on-surface-variant)}
+.view[aria-selected="true"]{background:var(--primary);color:var(--on-primary);font-weight:800}
+.view[aria-selected="true"] svg{width:16px;height:16px}
+
+/* period-selector */
+.period{display:flex;align-items:center;justify-content:space-between;background:var(--sc-low);border-radius:12px;padding:4px}
+.step{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant)}
+.step span{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.period .lbl{display:flex;flex-direction:column;align-items:center;min-height:48px;justify-content:center}
+.period .lbl .row1{display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.period .lbl .row1 svg{width:18px;height:18px;color:var(--primary)}
+.period .lbl .capt{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+
+/* search text-field */
+.search{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;background:var(--sc-lowest);border:1px solid var(--outline);border-radius:8px;color:var(--on-surface-variant);font-size:16px;line-height:24px}
+.search svg{width:20px;height:20px}
+
+/* filter chips: visual pill 32px inside a 48px hit area */
+.chips{display:flex;gap:4px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.hit{flex:none;min-height:48px;display:flex;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 12px;border-radius:9999px;background:var(--sc-low);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;white-space:nowrap;border:1px solid var(--outline-variant)}
+.chip svg{width:16px;height:16px}
+.chip-active{display:inline-flex;align-items:center;border-radius:9999px;background:var(--primary-container);color:var(--on-primary-container);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.chip-active .body{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 4px 4px 10px}
+.chip-active .body svg{width:16px;height:16px}
+.chip-active .x{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(163,250,239,.35);position:relative}
+.chip-active .x::after{content:"";position:absolute;inset:-8px -6px -8px 0} /* own 48px hit area */
+.chip-active .x svg{width:16px;height:16px}
+
+/* summary-card ("Tổng của kết quả") */
+.card{background:var(--sc-lowest);border-radius:12px;padding:16px;box-shadow:var(--level-1)}
+.sum-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sum-head .n{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.btn-text{display:inline-flex;align-items:center;min-height:48px;padding:0 12px;margin:-8px -12px -8px 0;border-radius:9999px;color:var(--primary);font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.eyebrow{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant);margin-top:4px}
+.figure{font-size:32px;line-height:42px;font-weight:700;letter-spacing:-.02em;color:var(--primary)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tile{background:var(--sc-low);border-radius:8px;padding:10px;display:flex;align-items:center;gap:10px;min-width:0}
+.tile .dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.tile .dot svg{width:18px;height:18px}
+.tile .dot.inc{background:rgba(16,185,129,.14);color:var(--income)}
+.tile .dot.exp{background:rgba(244,63,94,.12);color:var(--expense)}
+.tile .k{font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;color:var(--on-surface-variant)}
+.tile .v{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.scope{margin:10px 0 0;padding:0;list-style:none;font-size:12px;line-height:18px;color:var(--on-surface-variant)}
+.scope li{display:flex;gap:6px}
+.scope li::before{content:"·";font-weight:700}
+
+/* day groups */
+.day{display:flex;flex-direction:column;gap:8px}
+.dayhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 0;min-height:32px}
+.dayhead h2{margin:0;display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.dayhead h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--primary);flex:none}
+.dayhead .today{font-weight:700;color:var(--primary)}
+.subtot{display:flex;gap:10px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.inc-t{color:var(--income-text)} .exp-t{color:var(--expense-text)} .trf-t{color:var(--transfer)}
+
+/* day-note-card */
+.daynote{display:flex;align-items:center;gap:10px;min-height:48px;padding:12px 16px;background:var(--sc-low);border-radius:12px;border-left:4px solid var(--primary);font-size:14px;line-height:20px;color:var(--on-surface)}
+.daynote svg{width:20px;height:20px;color:var(--on-surface-variant)}
+
+/* transaction-row */
+.row{background:var(--sc-lowest);border-radius:12px;padding:16px;box-shadow:var(--level-1-row);display:flex;flex-direction:column;gap:6px;min-height:64px}
+.row .top{display:flex;align-items:flex-start;gap:8px}
+.row .ic{width:40px;height:40px;border-radius:50%;background:var(--sc-high);color:var(--on-surface-variant);display:flex;align-items:center;justify-content:center;flex:none}
+.row .ic svg{width:20px;height:20px}
+.row .ic.trf{background:var(--sc-highest)}
+.row .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.row .title{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.row .note{margin:0;font-size:14px;line-height:20px;color:var(--on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .amt{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.row .amt .a{font-size:18px;line-height:24px;font-weight:700}
+.row .amt .fee{font-size:12px;line-height:18px;color:var(--expense-text)}
+.row .meta{font-size:12px;line-height:18px;color:var(--on-surface-variant);padding-left:48px}
+.row.sel{background:var(--sc)}
+.row .why{font-size:12px;line-height:18px;color:var(--on-surface-variant);padding-left:48px;display:flex;gap:4px;align-items:flex-start}
+.row .why svg{width:14px;height:14px;margin-top:2px}
+.batchrow .meta,.batchrow .why{padding-left:96px}
+
+/* pills / tags */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;white-space:nowrap}
+.pill svg{width:12px;height:12px}
+.pill.pending{background:var(--pending-container);color:var(--on-pending-container)}
+.pill.pending svg{color:var(--pending)}
+.pill.tag{background:var(--sc-high);color:var(--on-surface-variant)}
+.pill.pf{background:var(--sc-high);color:var(--on-surface-variant)}
+.arrow{color:var(--on-surface-variant);font-weight:600}
+
+/* checkbox: 18px visual, 48px target */
+.cb{width:48px;height:48px;margin:-4px 0 -4px -8px;display:flex;align-items:center;justify-content:center;flex:none}
+.cb span{width:18px;height:18px;border-radius:4px;border:2px solid var(--on-surface-variant);display:flex;align-items:center;justify-content:center}
+.cb.on span{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.cb.on svg{width:16px;height:16px}
+.cb.off span{opacity:.38}
+
+/* bottom-nav + fab-record */
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;padding-bottom:16px;background:rgba(250,248,255,.9);box-shadow:var(--bar-bottom);display:flex;align-items:flex-start;justify-content:space-around;z-index:3}
+.nav a{width:72px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--on-surface-variant);text-decoration:none;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.nav a .ind{width:64px;height:32px;border-radius:9999px;display:flex;align-items:center;justify-content:center}
+.nav a[aria-current="page"]{color:var(--on-surface);font-weight:700}
+.nav a[aria-current="page"] .ind{background:var(--primary);color:var(--on-primary)}
+.nav .fab{width:56px;height:56px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;box-shadow:var(--level-2);margin-top:-20px}
+.nav .fab svg{width:28px;height:28px}
+.nav .fabslot{width:72px;display:flex;justify-content:center}
+.gesture{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:120px;height:4px;border-radius:2px;background:var(--on-surface);opacity:.35;z-index:4}
+
+/* batch-action-bar (replaces bottom-nav on phone) */
+.bab{position:absolute;left:0;right:0;bottom:0;height:132px;padding:4px 8px 16px;background:var(--sc-highest);color:var(--on-surface);box-shadow:var(--level-2);border-radius:16px 16px 0 0;z-index:3;display:flex;flex-direction:column}
+.bab .head{display:flex;align-items:center;gap:4px;min-height:48px}
+.bab .close{width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+.bab .count{font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
+.bab .acts{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.bab .act{min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:4px;text-align:center;font-size:12px;line-height:15px;font-weight:600;letter-spacing:.01em;color:var(--on-surface)}
+.bab .act.del{color:var(--error)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-home-o" viewBox="0 0 24 24"><path d="M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
+  <symbol id="i-group" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66L13 3h1l-1 7h3.5c.49 0 .56.33.47.51L11 21z"/></symbol>
+  <symbol id="i-basket" viewBox="0 0 24 24"><path d="M17.21 9l-4.38-6.56a1 1 0 0 0-1.66 0L6.79 9H2c-.55 0-1 .45-1 1 0 .09.01.18.04.27l2.54 9.27c.23.84 1 1.46 1.92 1.46h13c.92 0 1.69-.62 1.93-1.46l2.54-9.27L23 10c0-.55-.45-1-1-1h-4.79zM9 9l3-4.4L15 9H9z"/></symbol>
+  <symbol id="i-school" viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></symbol>
+  <symbol id="i-pay" viewBox="0 0 24 24"><path d="M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-9-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zM7 8h10v2H7V8zm5 6H7v-2h5v2zm2 5.5V14h5.5L14 19.5z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M15 19v-2H8.41L20 5.41 18.59 4 7 15.59V9H5v10h10z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5H9z"/></symbol>
+  <symbol id="i-lines" viewBox="0 0 24 24"><path d="M3 18h12v-2H3v2zM3 6v2h18V6H3zm0 7h18v-2H3v2z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></symbol>
+  <symbol id="i-cat" viewBox="0 0 24 24"><path d="M12 2l-5.5 9h11L12 2zm5.5 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM3 21.5h8v-8H3v8z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58s1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></symbol>
+  <symbol id="i-del" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+  <symbol id="i-sig" viewBox="0 0 24 24"><path d="M2 22h20V2z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 21l11.5-14.3C23.05 6.35 18.56 2.5 12 2.5S.95 6.35.5 6.7L12 21z"/></symbol>
+  <symbol id="i-bat" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></symbol>
+</svg>
+
+<div class="page">
+  <h1>Book (mobile) · key screen</h1>
+  <p class="sub">S13 Book, compact. Viewer Minh (Owner) on his own Android phone. Theme A light. Period Nov 5 – Dec 4, 2026; today is Wed, Nov 25, 2026. Filter: Money account = Techcombank.</p>
+
+  <div class="cols">
+  <!-- ================= COLUMN A: Day view at rest ================= -->
+  <div class="col">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span class="num">08:20</span><span class="cam"></span><span class="sys"><svg><use href="#i-sig"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-bat"/></svg></span></div>
+
+      <header class="appbar">
+        <span class="switcher" role="button" aria-haspopup="listbox"><svg class="i"><use href="#i-home"/></svg>Minh's home<svg class="i chev"><use href="#i-expand"/></svg></span>
+        <span class="role-chip">Owner</span>
+      </header>
+
+      <main class="content"><div class="stack">
+
+        <!-- view-switcher: Day selected (filled primary segment shape + extra-bold label; unselected = no fill, regular weight) -->
+        <div class="views" role="tablist" aria-label="Book view">
+          <span class="view" role="tab" aria-selected="true">Day</span>
+          <span class="view" role="tab" aria-selected="false">Calendar</span>
+          <span class="view" role="tab" aria-selected="false">Week</span>
+          <span class="view" role="tab" aria-selected="false">Month</span>
+          <span class="view" role="tab" aria-selected="false">Summary</span>
+          <span class="view" role="tab" aria-selected="false">Notes</span>
+        </div>
+
+        <!-- period-selector -->
+        <div class="period">
+          <span class="step" role="button" aria-label="Previous Period"><span><svg class="i"><use href="#i-left"/></svg></span></span>
+          <span class="lbl" role="button">
+            <span class="row1"><svg class="i"><use href="#i-cal"/></svg><span class="num">Nov 5 – Dec 4, 2026</span></span>
+            <span class="capt">Period starts on the 5th</span>
+          </span>
+          <span class="step" role="button" aria-label="Next Period"><span><svg class="i"><use href="#i-right"/></svg></span></span>
+        </div>
+
+        <!-- search -->
+        <div class="search" role="search"><svg class="i"><use href="#i-search"/></svg><span>Search notes and tags</span></div>
+
+        <!-- filter chips (AND); NO Fund chip: Funds are Money accounts -->
+        <div class="chips">
+          <span class="hit"><span class="chip-active"><span class="body" role="button"><svg class="i"><use href="#i-check"/></svg>Money account: Techcombank</span><span class="x" role="button" aria-label="Clear Money account filter"><svg class="i"><use href="#i-close"/></svg></span></span></span>
+          <span class="hit"><span class="chip" role="button">Category: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Created by: Everyone<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Tag: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Type: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Date range: Whole Period<svg class="i"><use href="#i-expand"/></svg></span></span>
+        </div>
+
+        <!-- "Totals for the results" (summary-card frame). No carry-over in filtered totals (HV-9). -->
+        <section class="card" aria-label="Totals for the results">
+          <div class="sum-head"><span class="n">8 transactions match</span><span class="btn-text" role="button">Select all results</span></div>
+          <div class="eyebrow">Remaining</div>
+          <div class="figure num">₫20,359,700</div>
+          <div class="tiles">
+            <div class="tile"><span class="dot inc"><svg class="i"><use href="#i-in"/></svg></span><span><span class="k">Income</span><br><span class="v inc-t num">+₫25,000,000</span></span></div>
+            <div class="tile"><span class="dot exp"><svg class="i"><use href="#i-out"/></svg></span><span><span class="k">Expense</span><br><span class="v exp-t num">−₫4,640,300</span></span></div>
+          </div>
+          <ul class="scope">
+            <li>Excludes internal transfers, except transfers counted as expense</li>
+            <li>Excludes other members' Private funds</li>
+          </ul>
+        </section>
+
+        <!-- Day: Nov 25 (today) -->
+        <section class="day">
+          <div class="dayhead"><h2>Wed, Nov 25, 2026 <span class="today">· Today</span></h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫850,000</span></span></div>
+          <div class="daynote"><svg class="i"><use href="#i-note"/></svg>Pay Bin's school trip money by Friday</div>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-bolt"/></svg></span>
+              <div class="txt">
+                <div class="title">Home › Electricity <span class="pill pending"><svg class="i"><use href="#i-sync"/></svg>Pending sync</span></div>
+                <p class="note">EVN bill, November</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫850,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Minh • 08:12</div>
+          </article>
+        </section>
+
+        <!-- Day: Nov 24 -->
+        <section class="day">
+          <div class="dayhead"><h2>Tue, Nov 24, 2026</h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫395,300</span></span></div>
+          <article class="row">
+            <div class="top">
+              <span class="ic trf"><svg class="i"><use href="#i-swap"/></svg></span>
+              <div class="txt">
+                <div class="title">Techcombank <span class="arrow">→</span> MoMo <span class="pill tag">Internal transfer</span></div>
+                <p class="note">Top up MoMo</p>
+              </div>
+              <div class="amt"><span class="a trf-t num">₫2,000,000</span><span class="fee num">Fee −₫3,300</span></div>
+            </div>
+            <div class="meta num">Created by Minh • 20:05</div>
+          </article>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries</div>
+                <p class="note">Co.opmart, weekly shop</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫392,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 18:30</div>
+          </article>
+        </section>
+
+        <!-- Day: Nov 20 -->
+        <section class="day">
+          <div class="dayhead"><h2>Fri, Nov 20, 2026</h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫395,000</span></span></div>
+          <article class="row">
+            <div class="top">
+              <span class="ic trf"><svg class="i"><use href="#i-swap"/></svg></span>
+              <div class="txt">
+                <div class="title">Techcombank <span class="arrow">→</span> <span class="pill pf"><svg class="i"><use href="#i-lock"/></svg>Lan's private fund</span> <span class="pill tag">Internal transfer</span></div>
+                <p class="note">Monthly allowance</p>
+              </div>
+              <div class="amt"><span class="a trf-t num">₫1,000,000</span></div>
+            </div>
+            <div class="meta num">Created by Minh • 21:00</div>
+          </article>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries <span class="pill tag">Refund</span></div>
+                <p class="note">Spoiled milk returned</p>
+              </div>
+              <div class="amt"><span class="a inc-t num">+₫25,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 10:15</div>
+          </article>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries</div>
+                <p class="note">Big C, weekly shop</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫420,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 09:40</div>
+          </article>
+        </section>
+
+        <!-- Day: Nov 10 -->
+        <section class="day">
+          <div class="dayhead"><h2>Tue, Nov 10, 2026</h2><span class="subtot num"><span class="inc-t">+₫25,000,000</span><span class="exp-t">−₫3,000,000</span></span></div>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-school"/></svg></span>
+              <div class="txt">
+                <div class="title">Education › Tuition</div>
+                <p class="note">Bin's tuition, November</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫3,000,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 09:05</div>
+          </article>
+          <article class="row">
+            <div class="top">
+              <span class="ic"><svg class="i"><use href="#i-pay"/></svg></span>
+              <div class="txt">
+                <div class="title">Salary</div>
+                <p class="note">Minh's salary, November</p>
+              </div>
+              <div class="amt"><span class="a inc-t num">+₫25,000,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Minh • 09:00</div>
+          </article>
+        </section>
+
+      </div></main>
+
+      <!-- bottom-nav: Book selected = filled pill + filled icon + bold label -->
+      <nav class="nav" aria-label="Main">
+        <a href="#"><span class="ind"><svg class="i"><use href="#i-home-o"/></svg></span>Home</a>
+        <a href="#" aria-current="page"><span class="ind"><svg class="i"><use href="#i-book"/></svg></span>Book</a>
+        <span class="fabslot"><span class="fab" role="button" aria-label="Record a transaction"><svg class="i"><use href="#i-add"/></svg></span></span>
+        <a href="#"><span class="ind"><svg class="i"><use href="#i-chart"/></svg></span>Reports</a>
+        <a href="#"><span class="ind"><svg class="i"><use href="#i-group"/></svg></span>Household</a>
+      </nav>
+      <span class="gesture"></span>
+    </div></div>
+    <p class="cap"><b>A · Day view at rest.</b> Day selected; Money account filter active; totals for the results (Income / Expense / Remaining, internal transfers not counted); day groups with Income then Expense subtotals; day note under the Nov 25 header; Minh's own row shows Pending sync. Full-length scroll capture (no carry-over row: a filter is active).</p>
+  </div>
+
+  <!-- ================= COLUMN B: batch-select state ================= -->
+  <div class="col">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span class="num">08:21</span><span class="cam"></span><span class="sys"><svg><use href="#i-sig"/></svg><svg><use href="#i-wifi"/></svg><svg><use href="#i-bat"/></svg></span></div>
+
+      <header class="appbar">
+        <span class="switcher" role="button" aria-haspopup="listbox"><svg class="i"><use href="#i-home"/></svg>Minh's home<svg class="i chev"><use href="#i-expand"/></svg></span>
+        <span class="role-chip">Owner</span>
+      </header>
+
+      <!-- Same screen and data as column A. Long-press on a row entered selection mode. -->
+      <main class="content batch"><div class="stack">
+
+        <div class="views" role="tablist" aria-label="Book view">
+          <span class="view" role="tab" aria-selected="true">Day</span>
+          <span class="view" role="tab" aria-selected="false">Calendar</span>
+          <span class="view" role="tab" aria-selected="false">Week</span>
+          <span class="view" role="tab" aria-selected="false">Month</span>
+          <span class="view" role="tab" aria-selected="false">Summary</span>
+          <span class="view" role="tab" aria-selected="false">Notes</span>
+        </div>
+        <div class="period">
+          <span class="step" role="button" aria-label="Previous Period"><span><svg class="i"><use href="#i-left"/></svg></span></span>
+          <span class="lbl" role="button">
+            <span class="row1"><svg class="i"><use href="#i-cal"/></svg><span class="num">Nov 5 – Dec 4, 2026</span></span>
+            <span class="capt">Period starts on the 5th</span>
+          </span>
+          <span class="step" role="button" aria-label="Next Period"><span><svg class="i"><use href="#i-right"/></svg></span></span>
+        </div>
+        <div class="search" role="search"><svg class="i"><use href="#i-search"/></svg><span>Search notes and tags</span></div>
+        <div class="chips">
+          <span class="hit"><span class="chip-active"><span class="body" role="button"><svg class="i"><use href="#i-check"/></svg>Money account: Techcombank</span><span class="x" role="button" aria-label="Clear Money account filter"><svg class="i"><use href="#i-close"/></svg></span></span></span>
+          <span class="hit"><span class="chip" role="button">Category: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Created by: Everyone<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Tag: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Type: All<svg class="i"><use href="#i-expand"/></svg></span></span>
+          <span class="hit"><span class="chip" role="button">Date range: Whole Period<svg class="i"><use href="#i-expand"/></svg></span></span>
+        </div>
+        <section class="card" aria-label="Totals for the results">
+          <div class="sum-head"><span class="n">8 transactions match</span><span class="btn-text" role="button">Select all results</span></div>
+          <div class="eyebrow">Remaining</div>
+          <div class="figure num">₫20,359,700</div>
+          <div class="tiles">
+            <div class="tile"><span class="dot inc"><svg class="i"><use href="#i-in"/></svg></span><span><span class="k">Income</span><br><span class="v inc-t num">+₫25,000,000</span></span></div>
+            <div class="tile"><span class="dot exp"><svg class="i"><use href="#i-out"/></svg></span><span><span class="k">Expense</span><br><span class="v exp-t num">−₫4,640,300</span></span></div>
+          </div>
+          <ul class="scope">
+            <li>Excludes internal transfers, except transfers counted as expense</li>
+            <li>Excludes other members' Private funds</li>
+          </ul>
+        </section>
+
+        <section class="day">
+          <div class="dayhead"><h2>Wed, Nov 25, 2026 <span class="today">· Today</span></h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫850,000</span></span></div>
+          <div class="daynote"><svg class="i"><use href="#i-note"/></svg>Pay Bin's school trip money by Friday</div>
+          <article class="row batchrow">
+            <div class="top">
+              <span class="cb" role="checkbox" aria-checked="false" aria-label="Select"><span></span></span>
+              <span class="ic"><svg class="i"><use href="#i-bolt"/></svg></span>
+              <div class="txt">
+                <div class="title">Home › Electricity <span class="pill pending"><svg class="i"><use href="#i-sync"/></svg>Pending sync</span></div>
+                <p class="note">EVN bill, November</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫850,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Minh • 08:12</div>
+          </article>
+        </section>
+
+        <section class="day">
+          <div class="dayhead"><h2>Tue, Nov 24, 2026</h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫395,300</span></span></div>
+          <article class="row batchrow">
+            <div class="top">
+              <span class="cb" role="checkbox" aria-checked="false" aria-label="Select"><span></span></span>
+              <span class="ic trf"><svg class="i"><use href="#i-swap"/></svg></span>
+              <div class="txt">
+                <div class="title">Techcombank <span class="arrow">→</span> MoMo <span class="pill tag">Internal transfer</span></div>
+                <p class="note">Top up MoMo</p>
+              </div>
+              <div class="amt"><span class="a trf-t num">₫2,000,000</span><span class="fee num">Fee −₫3,300</span></div>
+            </div>
+            <div class="meta num">Created by Minh • 20:05</div>
+          </article>
+          <article class="row batchrow sel" aria-selected="true">
+            <div class="top">
+              <span class="cb on" role="checkbox" aria-checked="true" aria-label="Select"><span><svg class="i"><use href="#i-check"/></svg></span></span>
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries</div>
+                <p class="note">Co.opmart, weekly shop</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫392,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 18:30</div>
+          </article>
+        </section>
+
+        <section class="day">
+          <div class="dayhead"><h2>Fri, Nov 20, 2026</h2><span class="subtot num"><span class="inc-t">+₫0</span><span class="exp-t">−₫395,000</span></span></div>
+          <article class="row batchrow">
+            <div class="top">
+              <span class="cb off" role="checkbox" aria-checked="false" aria-disabled="true" aria-label="Select, unavailable"><span></span></span>
+              <span class="ic trf"><svg class="i"><use href="#i-swap"/></svg></span>
+              <div class="txt">
+                <div class="title">Techcombank <span class="arrow">→</span> <span class="pill pf"><svg class="i"><use href="#i-lock"/></svg>Lan's private fund</span> <span class="pill tag">Internal transfer</span></div>
+                <p class="note">Monthly allowance</p>
+              </div>
+              <div class="amt"><span class="a trf-t num">₫1,000,000</span></div>
+            </div>
+            <div class="meta num">Created by Minh • 21:00</div>
+            <div class="why"><svg class="i"><use href="#i-lock"/></svg>Can't batch edit a transfer with Lan's private fund</div>
+          </article>
+          <article class="row batchrow sel" aria-selected="true">
+            <div class="top">
+              <span class="cb on" role="checkbox" aria-checked="true" aria-label="Select"><span><svg class="i"><use href="#i-check"/></svg></span></span>
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries <span class="pill tag">Refund</span></div>
+                <p class="note">Spoiled milk returned</p>
+              </div>
+              <div class="amt"><span class="a inc-t num">+₫25,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 10:15</div>
+          </article>
+          <article class="row batchrow sel" aria-selected="true">
+            <div class="top">
+              <span class="cb on" role="checkbox" aria-checked="true" aria-label="Select"><span><svg class="i"><use href="#i-check"/></svg></span></span>
+              <span class="ic"><svg class="i"><use href="#i-basket"/></svg></span>
+              <div class="txt">
+                <div class="title">Food › Groceries</div>
+                <p class="note">Big C, weekly shop</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫420,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 09:40</div>
+          </article>
+        </section>
+
+        <section class="day">
+          <div class="dayhead"><h2>Tue, Nov 10, 2026</h2><span class="subtot num"><span class="inc-t">+₫25,000,000</span><span class="exp-t">−₫3,000,000</span></span></div>
+          <article class="row batchrow">
+            <div class="top">
+              <span class="cb" role="checkbox" aria-checked="false" aria-label="Select"><span></span></span>
+              <span class="ic"><svg class="i"><use href="#i-school"/></svg></span>
+              <div class="txt">
+                <div class="title">Education › Tuition</div>
+                <p class="note">Bin's tuition, November</p>
+              </div>
+              <div class="amt"><span class="a exp-t num">−₫3,000,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Lan • 09:05</div>
+          </article>
+          <article class="row batchrow">
+            <div class="top">
+              <span class="cb" role="checkbox" aria-checked="false" aria-label="Select"><span></span></span>
+              <span class="ic"><svg class="i"><use href="#i-pay"/></svg></span>
+              <div class="txt">
+                <div class="title">Salary</div>
+                <p class="note">Minh's salary, November</p>
+              </div>
+              <div class="amt"><span class="a inc-t num">+₫25,000,000</span></div>
+            </div>
+            <div class="meta num">Techcombank • Created by Minh • 09:00</div>
+          </article>
+        </section>
+
+      </div></main>
+
+      <!-- batch-action-bar replaces bottom-nav (no [+] while selecting) -->
+      <div class="bab" role="toolbar" aria-label="Batch actions">
+        <div class="head">
+          <span class="close" role="button" aria-label="Exit selection"><svg class="i"><use href="#i-close"/></svg></span>
+          <span class="count" role="status">3 selected</span>
+        </div>
+        <div class="acts">
+          <span class="act" role="button"><svg class="i"><use href="#i-cal"/></svg>Change date</span>
+          <span class="act" role="button"><svg class="i"><use href="#i-lines"/></svg>Note</span>
+          <span class="act" role="button"><svg class="i"><use href="#i-wallet"/></svg>Money account</span>
+          <span class="act" role="button"><svg class="i"><use href="#i-cat"/></svg>Category</span>
+          <span class="act" role="button"><svg class="i"><use href="#i-tag"/></svg>Tag</span>
+          <span class="act del" role="button"><svg class="i"><use href="#i-del"/></svg>Delete</span>
+        </div>
+      </div>
+      <span class="gesture"></span>
+    </div></div>
+    <p class="cap"><b>B · Batch select.</b> Entered by long-press (or “Select”). Selected rows: tinted background + ticked checkbox. The transfer to Lan's private fund keeps a disabled checkbox with a reason (FR-52). The batch-action-bar takes the bottom-nav's place: ✕ + “3 selected”, then Change date · Note · Money account · Category · Tag · Delete.</p>
+  </div>
+  </div>
+</div>
+</body>
+</html>

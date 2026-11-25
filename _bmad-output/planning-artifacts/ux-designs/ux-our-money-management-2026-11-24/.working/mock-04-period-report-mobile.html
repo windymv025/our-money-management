@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "secondary-fixed-dim": "#ffb77d", "on-background": "#131b2e", "surface-container-high": "#e2e7ff", "on-primary-fixed": "#00201d", "surface-container-low": "#f2f3ff", "surface-container-highest": "#dae2fd", "tertiary-fixed-dim": "#4edea3", "inverse-on-surface": "#eef0ff", "on-surface-variant": "#3e4947", "surface-dim": "#d2d9f4", "tertiary-fixed": "#6ffbbe", "on-surface": "#131b2e", "primary-fixed": "#9cf2e8", "on-primary-fixed-variant": "#00504a", "secondary-container": "#fe932c", "on-tertiary": "#ffffff", "on-tertiary-fixed-variant": "#005236", "error": "#ba1a1a", "surface-container-lowest": "#ffffff", "on-primary": "#ffffff", "on-secondary-container": "#663500", "on-tertiary-fixed": "#002113", "primary-container": "#0f766e", "surface": "#faf8ff", "surface-variant": "#dae2fd", "tertiary-container": "#007952", "on-secondary-fixed": "#2f1500", "surface-container": "#eaedff", "primary-fixed-dim": "#80d5cb", "on-secondary": "#ffffff", "on-primary-container": "#a3faef", "outline-variant": "#bdc9c6", "inverse-surface": "#283044", "secondary": "#904d00", "on-secondary-fixed-variant": "#6e3900", "background": "#faf8ff", "outline": "#6e7977", "on-tertiary-container": "#99ffcd", "error-container": "#ffdad6", "primary": "#005c55", "surface-bright": "#faf8ff", "secondary-fixed": "#ffdcc3", "on-error": "#ffffff", "inverse-primary": "#80d5cb", "surface-tint": "#006a63", "tertiary": "#005e3f", "on-error-container": "#93000a", "income": "#10B981", "expense": "#F43F5E" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-sm": "0.5rem", "space-xs": "0.25rem", "gutter-sm": "0.75rem", "margin-tablet": "1.5rem", "space-md": "1rem", "space-xl": "2rem", "gutter": "1rem", "space-lg": "1.5rem", "margin": "1rem" }, fontFamily: { "headline-sm": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "display-lg-mobile": ["Plus Jakarta Sans"], "currency-display": ["Plus Jakarta Sans"], "label-lg": ["Plus Jakarta Sans"], "body-sm": ["Plus Jakarta Sans"], "display-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "headline-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "currency-body": ["Plus Jakarta Sans"] }, fontSize: { "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }], "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "currency-body": ["16px", { "lineHeight": "22px", "fontWeight": "600" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "currency-display": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "display-lg": ["34px", { "lineHeight": "42px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }], "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }] } } } }</script><style>body { min-height: max(884px, 100dvh); }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface flex flex-col min-h-screen selection:bg-primary-fixed"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><img alt="OurMoney Logo" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrCeC-4jw9FrlCqTdLxgE8R5k-P6Sv2tQyS5x_OeQFqqDRLm-tYkOOZxs6jh5QcRgwVLw6AOvBY06gqGRTqyuIeJecxd_pDJ_TQhQN1wmfgrQlMWpn8A0iB6LlwwHHi_hcSBF_LyYlqF8bZHdHM6YzlRrwqhe6wQLjPwCeNAibldd3J7Zjbw6OLzK7fa1x6-6-cCqc-6XrgU9IH095yVGVO3FwrJxsJXUFTlR66hVcdn2g"/><div class="flex items-center gap-space-xs"><button aria-label="Switch household" class="flex items-center gap-1 h-9 px-space-sm rounded-full bg-surface-container hover:bg-surface-container-high transition-colors text-left shrink-0" type="button"><span class="material-symbols-outlined text-primary text-[18px]">roofing</span><span class="font-label-md text-label-md text-on-surface font-semibold max-w-[110px] truncate">Minh's home</span><span class="material-symbols-outlined text-on-surface-variant text-[16px]">keyboard_arrow_down</span></button><span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed/60 text-on-primary-fixed-variant font-label-sm text-label-sm font-semibold shrink-0">Owner</span></div></div><div class="flex items-center gap-space-xs shrink-0"><div class="relative flex items-center shrink-0"><img alt="Minh's Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-surface-container-lowest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC8JWMGxxMh5aqhtVGm5eY77w4iA8kSMbtDpQAFcpxUO8p7jLIKOcIayJwDT_BcOzWcFUI66Y9zo9kiH_SKb7Z-mcl-pJVsSJ4vbHwZjMhPfTSeiBB6Iu1X7N8I9ykBsm2YwyiXpQU46FCnqyvH4-KFrZ9xU7m_tPokFJ7lFm8tjXIODbVF4sw4O9fIpAy1gP0dgC-JHTKzJB3wSOSjLt7Y-ROwTIszktBlqHFdPCkTrVRGzTjzeluOYb0_uMfPqEk"/></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-28 bg-surface px-margin"><div class="flex flex-col w-full pb-8 space-y-space-md">
+<!-- Screen Header & Actions -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex flex-col min-w-0">
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Period Report</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Minh's home</span>
+</div>
+<button class="inline-flex items-center gap-1.5 px-space-sm py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md active:scale-95 transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>Export CSV</span>
+</button>
+</div>
+<!-- Period Navigation Bar -->
+<div class="flex flex-col gap-1.5 p-space-sm bg-surface-container-low rounded-xl">
+<div class="flex items-center justify-between">
+<button aria-label="Previous period" class="w-9 h-9 flex items-center justify-center rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface shadow-sm active:scale-90 transition-transform" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+</button>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">calendar_today</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Nov 5 – Dec 4, 2026</span>
+</div>
+<button aria-label="Next period" class="w-9 h-9 flex items-center justify-center rounded-full bg-surface-container-lowest text-on-surface-variant hover:text-on-surface shadow-sm active:scale-90 transition-transform" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</button>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant text-center">Period starts on the 5th</p>
+</div>
+<!-- Period Summary Headline Card -->
+<div class="flex flex-col p-space-lg bg-surface-container-lowest rounded-2xl shadow-[0_4px_20px_rgba(15,118,110,0.06)] space-y-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">This Period</span>
+</div>
+<!-- Income & Expense Split -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col">
+<div class="flex items-center gap-1.5 text-income">
+<span class="material-symbols-outlined text-[16px]">arrow_downward_alt</span>
+<span class="font-label-sm text-label-sm font-semibold">Income</span>
+</div>
+<span class="mt-1 font-currency-body text-currency-body text-income tracking-tight">+₫32,500,000</span>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex flex-col">
+<div class="flex items-center gap-1.5 text-expense">
+<span class="material-symbols-outlined text-[16px]">arrow_upward_alt</span>
+<span class="font-label-sm text-label-sm font-semibold">Expense</span>
+</div>
+<span class="mt-1 font-currency-body text-currency-body text-expense tracking-tight">−₫19,740,000</span>
+</div>
+</div>
+<!-- Net Result -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Net (Income − Expense)</span>
+<span class="font-currency-display text-currency-display text-primary tracking-tight">+₫12,760,000</span>
+</div>
+<div class="w-12 h-12 rounded-full bg-primary-fixed/40 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[26px]">savings</span>
+</div>
+</div>
+<!-- Exclusion Caption Badge -->
+<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-primary shrink-0">info</span>
+<span class="font-body-sm text-body-sm">Internal transfers are not counted in Income or Expense</span>
+</div>
+</div>
+<!-- FR-8: Adjustment transactions toggle. Default OFF = adjustments are counted in Income/Expense. -->
+<div class="flex items-center justify-between p-space-md bg-surface-container-lowest rounded-xl shadow-sm">
+<div class="flex items-center gap-3 min-w-0 pr-2">
+<div class="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant shrink-0">
+<span class="material-symbols-outlined text-[20px]">tune</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-lg text-label-lg text-on-surface">Exclude adjustment transactions</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Balance corrections stay out of Income and Expense</span>
+</div>
+</div>
+<button aria-checked="false" aria-label="Exclude adjustment transactions" class="w-12 h-7 rounded-full bg-outline-variant relative p-0.5 transition-colors shrink-0" onclick="const on=this.getAttribute('aria-checked')==='true';this.setAttribute('aria-checked',String(!on));this.classList.toggle('bg-primary');this.classList.toggle('bg-outline-variant');this.firstElementChild.classList.toggle('translate-x-5');" role="switch" type="button">
+<span class="block w-6 h-6 rounded-full bg-white shadow-sm transform transition-transform"></span>
+</button>
+</div>
+<!-- Breakdown Dimension Tabs -->
+<div class="flex items-center gap-1.5 p-1 bg-surface-container rounded-xl overflow-x-auto">
+<button class="flex-1 min-w-[80px] py-2 px-3 rounded-lg bg-surface-container-lowest text-primary font-label-md text-label-md text-center shadow-sm" type="button">Category</button>
+<button class="flex-1 min-w-[70px] py-2 px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md text-center transition-colors" type="button">Fund</button>
+<button class="flex-1 min-w-[110px] py-2 px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md text-center transition-colors" type="button">Money account</button>
+<button class="flex-1 min-w-[85px] py-2 px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md text-center transition-colors" type="button">Created by</button>
+</div>
+<!-- Visual Expense Breakdown (Stacked bar + Legend) -->
+<div class="flex flex-col p-space-lg bg-surface-container-lowest rounded-2xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface">Expense by Category</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Share of this Period's Expense</span>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant block">Expense</span>
+<span class="font-headline-sm text-headline-sm text-expense font-bold">−₫19,740,000</span>
+</div>
+</div>
+<!-- Modern Stacked Visual Bar -->
+<div class="w-full flex flex-col space-y-2 pt-1">
+<div class="w-full h-4 rounded-full bg-surface-container flex overflow-hidden p-0.5 gap-0.5">
+<div class="h-full rounded-full bg-primary" style="width: 39.8%" title="Food (39.8%)"></div>
+<div class="h-full rounded-full bg-secondary-container" style="width: 24.8%" title="Home (24.8%)"></div>
+<div class="h-full rounded-full bg-tertiary-container" style="width: 16.2%" title="Education (16.2%)"></div>
+<div class="h-full rounded-full bg-outline" style="width: 7.5%" title="Personal care (7.5%)"></div>
+<div class="h-full rounded-full bg-primary-fixed-dim" style="width: 7.3%" title="Transport (7.3%)"></div>
+<div class="h-full rounded-full bg-surface-container-highest" style="width: 4.3%" title="Other (4.3%)"></div>
+</div>
+<!-- Quick Inline Visual Chips -->
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-1">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary"></span> Food 39.8%</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary-container"></span> Home 24.8%</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-tertiary-container"></span> Edu 16.2%</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-outline"></span> Rest 19.2%</span>
+</div>
+</div>
+<!-- Category Visual Snapshot Cards -->
+<div class="grid grid-cols-2 gap-space-sm pt-1">
+<div class="p-space-sm rounded-xl bg-surface-container-low flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[18px]">restaurant</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Top Category</span>
+<span class="font-label-lg text-label-lg text-on-surface font-semibold truncate">Food</span>
+</div>
+</div>
+<div class="p-space-sm rounded-xl bg-surface-container-low flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-tertiary/10 flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[18px]">receipt_long</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Expense Transactions</span>
+<span class="font-label-lg text-label-lg text-on-surface font-semibold truncate">48</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Detailed Category Breakdown List (Expandable Rows) -->
+<div class="flex flex-col space-y-2">
+<div class="flex items-center justify-between px-1">
+<span class="font-headline-sm text-headline-sm text-on-surface">Categories</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Tap a Category to expand</span>
+</div>
+<!-- 1. FOOD (Default Expanded) -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden transition-all">
+<button aria-expanded="true" class="w-full p-space-md flex items-center justify-between text-left hover:bg-surface-container-low/50 transition-colors" onclick="const panel = document.getElementById('food-subcategories'); const arrow = this.querySelector('.arrow-icon'); panel.classList.toggle('hidden'); arrow.classList.toggle('rotate-180');" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-primary-fixed/50 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">restaurant</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Food</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3 items</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Groceries, eating out, breakfast</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-currency-body text-currency-body text-on-surface">₫7,850,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">39.8%</span>
+</div>
+<span class="material-symbols-outlined arrow-icon text-on-surface-variant text-[20px] transition-transform rotate-180">expand_more</span>
+</div>
+</button>
+<!-- Subcategories Detail Pane -->
+<div class="px-space-md pb-space-md pt-1 space-y-2" id="food-subcategories">
+<div class="p-space-sm rounded-xl bg-surface-container-low space-y-2">
+<!-- Groceries -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+<span class="font-body-md text-body-md text-on-surface truncate">Groceries</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface">₫4,950,000</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 63%"></div>
+</div>
+<!-- Eating out -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-2 h-2 rounded-full bg-primary/70 shrink-0"></span>
+<span class="font-body-md text-body-md text-on-surface truncate">Eating out</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface">₫2,100,000</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary/70 h-full rounded-full" style="width: 27%"></div>
+</div>
+<!-- Breakfast -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-2 h-2 rounded-full bg-primary/50 shrink-0"></span>
+<span class="font-body-md text-body-md text-on-surface truncate">Breakfast</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface">₫800,000</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary/50 h-full rounded-full" style="width: 10%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. HOME -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+<button class="w-full p-space-md flex items-center justify-between text-left hover:bg-surface-container-low/50 transition-colors" onclick="const panel = document.getElementById('home-subcategories'); const arrow = this.querySelector('.arrow-icon'); panel.classList.toggle('hidden'); arrow.classList.toggle('rotate-180');" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-secondary-fixed/50 flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[22px]">roofing</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Home</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3 items</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Rent, utilities, home care</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-currency-body text-currency-body text-on-surface">₫4,900,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">24.8%</span>
+</div>
+<span class="material-symbols-outlined arrow-icon text-on-surface-variant text-[20px] transition-transform">expand_more</span>
+</div>
+</button>
+<div class="hidden px-space-md pb-space-md pt-1" id="home-subcategories">
+<div class="p-space-sm rounded-xl bg-surface-container-low space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Rent &amp; building fee</span>
+<span class="font-label-md text-label-md text-on-surface">₫3,500,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Electricity &amp; water</span>
+<span class="font-label-md text-label-md text-on-surface">₫980,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Internet</span>
+<span class="font-label-md text-label-md text-on-surface">₫420,000</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. EDUCATION -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+<button class="w-full p-space-md flex items-center justify-between text-left hover:bg-surface-container-low/50 transition-colors" onclick="const panel = document.getElementById('edu-subcategories'); const arrow = this.querySelector('.arrow-icon'); panel.classList.toggle('hidden'); arrow.classList.toggle('rotate-180');" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-tertiary-fixed/50 flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[22px]">school</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Education</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">2 items</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">School fees, books</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-currency-body text-currency-body text-on-surface">₫3,200,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">16.2%</span>
+</div>
+<span class="material-symbols-outlined arrow-icon text-on-surface-variant text-[20px] transition-transform">expand_more</span>
+</div>
+</button>
+<div class="hidden px-space-md pb-space-md pt-1" id="edu-subcategories">
+<div class="p-space-sm rounded-xl bg-surface-container-low space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">English course</span>
+<span class="font-label-md text-label-md text-on-surface">₫2,600,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Books</span>
+<span class="font-label-md text-label-md text-on-surface">₫600,000</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 4. PERSONAL CARE -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+<button class="w-full p-space-md flex items-center justify-between text-left hover:bg-surface-container-low/50 transition-colors" onclick="const panel = document.getElementById('personal-subcategories'); const arrow = this.querySelector('.arrow-icon'); panel.classList.toggle('hidden'); arrow.classList.toggle('rotate-180');" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-surface-container-high flex items-center justify-center text-on-surface-variant shrink-0">
+<span class="material-symbols-outlined text-[22px]">spa</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Personal care</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3 items</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Haircuts, cosmetics, toiletries</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-currency-body text-currency-body text-on-surface">₫1,490,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">7.5%</span>
+</div>
+<span class="material-symbols-outlined arrow-icon text-on-surface-variant text-[20px] transition-transform">expand_more</span>
+</div>
+</button>
+<div class="hidden px-space-md pb-space-md pt-1" id="personal-subcategories">
+<div class="p-space-sm rounded-xl bg-surface-container-low space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Haircuts</span>
+<span class="font-label-md text-label-md text-on-surface">₫350,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Cosmetics</span>
+<span class="font-label-md text-label-md text-on-surface">₫840,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Toiletries</span>
+<span class="font-label-md text-label-md text-on-surface">₫300,000</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 5. TRANSPORT -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+<button class="w-full p-space-md flex items-center justify-between text-left hover:bg-surface-container-low/50 transition-colors" onclick="const panel = document.getElementById('transport-subcategories'); const arrow = this.querySelector('.arrow-icon'); panel.classList.toggle('hidden'); arrow.classList.toggle('rotate-180');" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary-container shrink-0">
+<span class="material-symbols-outlined text-[22px]">two_wheeler</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Transport</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3 items</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Petrol, ride-hailing, parking</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-currency-body text-currency-body text-on-surface">₫1,450,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">7.3%</span>
+</div>
+<span class="material-symbols-outlined arrow-icon text-on-surface-variant text-[20px] transition-transform">expand_more</span>
+</div>
+</button>
+<div class="hidden px-space-md pb-space-md pt-1" id="transport-subcategories">
+<div class="p-space-sm rounded-xl bg-surface-container-low space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Petrol</span>
+<span class="font-label-md text-label-md text-on-surface">₫750,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Ride-hailing</span>
+<span class="font-label-md text-label-md text-on-surface">₫450,000</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface">Parking</span>
+<span class="font-label-md text-label-md text-on-surface">₫250,000</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 6. OTHER -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+<div class="p-space-md flex items-center justify-between">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-surface-container-high flex items-center justify-center text-on-surface-variant shrink-0">
+<span class="material-symbols-outlined text-[22px]">category</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">Other</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Miscellaneous household items</span>
+</div>
+</div>
+<div class="flex flex-col items-end shrink-0">
+<span class="font-currency-body text-currency-body text-on-surface">₫850,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">4.3%</span>
+</div>
+</div>
+</div>
+</div>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-4px_20px_rgba(15,118,110,0.06)]" data-active-classes="text-primary font-semibold"><div class="relative flex items-center justify-between h-16 px-space-xs max-w-lg mx-auto"><div class="flex items-center justify-around flex-1"><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant transition-colors" data-path="home" href="#"><span class="material-symbols-outlined text-[24px]">home</span><span class="font-label-sm text-label-sm mt-0.5">Home</span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant transition-colors" data-path="book" href="#"><span class="material-symbols-outlined text-[24px]">menu_book</span><span class="font-label-sm text-label-sm mt-0.5">Book</span></a></div><div class="relative -top-5 flex justify-center px-space-xs shrink-0"><a aria-label="Record new transaction" class="w-14 h-14 rounded-full bg-primary-container text-on-primary shadow-[0_8px_24px_rgba(15,118,110,0.32)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform" data-path="record" href="#"><span class="material-symbols-outlined text-[28px]">add</span></a></div><div class="flex items-center justify-around flex-1"><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] h-14 transition-colors text-primary font-semibold" data-path="reports" href="#"><span class="material-symbols-outlined text-[24px]">pie_chart</span><span class="font-label-sm text-label-sm mt-0.5">Reports</span></a><a class="flex flex-col items-center justify-center min-w-[56px] h-14 text-on-surface-variant transition-colors" data-path="household" href="#"><span class="material-symbols-outlined text-[24px]">groups</span><span class="font-label-sm text-label-sm mt-0.5">Household</span></a></div></div></nav></body></html>
