@@ -1,4 +1,7 @@
 {
+  "env": {
+    "MCP_TOOL_TIMEOUT": "600000"
+  },
   "enabledPlugins": {
     "hallmark@hallmark": true,
     "dart-flutter@dart-flutter": true,

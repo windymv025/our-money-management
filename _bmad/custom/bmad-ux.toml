@@ -1,0 +1,16 @@
+# Team override for bmad-ux (committed).
+# Drive Google Stitch through the Stitch MCP with a timeout-safe protocol.
+
+[workflow]
+
+persistent_facts = [
+  "file:{project-root}/_bmad/custom/stitch-mcp-protocol.md",
+]
+
+design_handoffs = [
+  "tool:stitch: When the Stitch MCP (mcp__stitch__*) is connected, prefer driving Google Stitch directly instead of asking the user to paste a prompt. Follow the Stitch MCP protocol in persistent facts (design system from DESIGN.md first, one screen per call, never retry on timeout — poll list_screens/get_screen every ~30s up to 10 times). Save accepted screens to {doc_workspace}/mockups/.",
+]
+
+creative_tools = [
+  "tool:stitch: For key-screen mockups the user wants rendered by Google Stitch rather than hand-written HTML, generate them via the Stitch MCP following the Stitch MCP protocol in persistent facts. Drafts use GEMINI_3_5_FLASH_LITE; approved finals use GEMINI_3_8_FLASH.",
+]
