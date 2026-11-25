@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -125,7 +125,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Số dư** — số dư ban đầu cộng mọi Giao dịch liên quan; luôn được tính, không nhập tay.
 - **Quỹ** — nhãn phân bổ tiền theo mục đích, độc lập với Tài khoản tiền (ví dụ "Chi tiêu nhà", "Du lịch"). Có hai loại:
   - **Quỹ chung** — của cả Hộ; Chủ hộ quản lý.
-  - **Quỹ riêng** — của một Thành viên (chủ Quỹ). Thành viên khác chỉ thấy là "Quỹ riêng", không có tên (FR-13).
+  - **Quỹ riêng** — của một Thành viên (chủ Quỹ). Thành viên khác, kể cả Chủ hộ, chỉ thấy là "Quỹ riêng", không có tên (FR-13).
   `[ASSUMPTION: Quỹ là phân bổ ảo, không gắn với Tài khoản tiền]`
 - **Danh mục** — phân loại Thu hoặc Chi, có thể có danh mục con.
 - **Giao dịch** — một bản ghi tiền vào/ra, gồm ba loại:
@@ -206,7 +206,10 @@ Chủ hộ có thể đổi Vai trò, xoá Thành viên, và chuyển quyền Ch
 - Chủ hộ phải chuyển quyền trước khi rời Hộ; nếu Hộ chỉ còn 1 người, rời Hộ đồng nghĩa với xoá Hộ (FR-31).
 - Người mua Gói trả phí đang áp cho Hộ rời Hộ hoặc bị xoá khỏi Hộ → Hộ mất Gói ngay (FR-33, FR-34). App báo trước điều này cho người mua khi họ rời Hộ, và cho Chủ hộ khi xoá Thành viên là người mua Gói.
 - Giao dịch do Thành viên đã rời/bị xoá tạo vẫn giữ nguyên và vẫn hiện tên Người tạo. `[ASSUMPTION]`
-- Quỹ riêng của Thành viên rời Hộ chuyển cho Chủ hộ quản lý. `[ASSUMPTION]`
+- Quỹ riêng của Thành viên rời Hộ được lưu trữ ẩn danh, không chuyển cho ai:
+  - Không ai, kể cả Chủ hộ, xem được tên, Số dư hay danh sách Giao dịch của Quỹ đó.
+  - Không gắn được Giao dịch mới vào Quỹ đó, và không ai bỏ lưu trữ được.
+  - Giao dịch đã gắn vẫn ở lại sổ và vẫn tính vào Số dư Tài khoản tiền; trường Quỹ hiện "Quỹ riêng" như mọi Quỹ riêng người xem không được xem chi tiết (FR-13).
 
 #### FR-47: Thành viên trẻ em — P2
 Chủ hộ có thể đánh dấu một Thành viên (khi tạo Lời mời, hoặc sau đó trong cài đặt Hộ) là Thành viên trẻ em. Chỉ Chủ hộ sửa được dấu này. `[ASSUMPTION: cách đánh dấu; ngưỡng dưới 16 tuổi — Q12]` Realizes UJ-4.
@@ -253,11 +256,11 @@ Chủ hộ có thể tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Ngư�
 - (Áp dụng từ P3) Ở Gói Miễn phí, tạo Quỹ chung vượt giới hạn bị chặn và app giới thiệu Gói trả phí. Con số giới hạn chỉnh từ xa được, không cần phát hành app (FR-36, Q3). Quỹ chung đã lưu trữ không tính vào giới hạn. `[ASSUMPTION]`
 - Lưu trữ Quỹ không xoá Giao dịch của Quỹ và báo cáo lịch sử vẫn đúng; Quỹ đã lưu trữ không gắn được Giao dịch mới cho tới khi Chủ hộ bỏ lưu trữ. `[ASSUMPTION]`
 - **Riêng tư của Quỹ riêng** — thực thi ở máy chủ, không chỉ ẩn trên giao diện.
-  - Tên, Số dư và danh sách Giao dịch của một Quỹ riêng chỉ chủ Quỹ và Chủ hộ xem được.
-  - Với Thành viên khác, Giao dịch gắn Quỹ riêng đó vẫn hiện trong sổ và vẫn tính vào Số dư Tài khoản tiền, nhưng trường Quỹ chỉ hiện "Quỹ riêng", không có tên.
+  - Tên, Số dư và danh sách Giao dịch của một Quỹ riêng chỉ chủ Quỹ xem được. Chủ hộ không có ngoại lệ: Chủ hộ chịu trách nhiệm cả sổ nhưng không đọc được Quỹ riêng của người khác, kể cả của vợ/chồng.
+  - Với Thành viên khác, kể cả Chủ hộ, Giao dịch gắn Quỹ riêng đó vẫn hiện trong sổ và vẫn tính vào Số dư Tài khoản tiền, nhưng trường Quỹ chỉ hiện "Quỹ riêng", không có tên.
   - Trong báo cáo, các Quỹ riêng này gộp thành một dòng "Quỹ riêng".
   - Quy tắc áp cho mọi nơi dữ liệu đi ra: Lịch sử sửa (FR-15), báo cáo (FR-24, FR-27), tìm kiếm và lọc (FR-25), file xuất (FR-31), dữ liệu gửi Trợ lý AI (FR-41, CR-9), thông báo đẩy. `[ASSUMPTION]`
-- `[NOTE FOR PM]` Chủ hộ xem được chi tiết Quỹ riêng của mọi Thành viên, kể cả của vợ/chồng. Đây là đánh đổi có chủ đích (Chủ hộ chịu trách nhiệm cả sổ); cần chủ sản phẩm xác nhận trước khi sang UX.
+- Quỹ riêng của Thành viên rời Hộ hoặc xoá tài khoản được lưu trữ ẩn danh (FR-6, FR-31).
 - Khi Hộ về Gói Miễn phí (FR-34) và số Quỹ chung vượt giới hạn: không Quỹ nào bị xoá; các Quỹ chung vượt giới hạn (tạo sau cùng) chuyển sang chỉ đọc — không gắn thêm Giao dịch mới, còn Giao dịch đã gắn vẫn sửa được các trường khác — cho đến khi Hộ có Gói trả phí trở lại hoặc Chủ hộ lưu trữ bớt Quỹ chung. `[ASSUMPTION]`
 
 ### 4.5 Giao dịch
@@ -727,7 +730,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-3 — Chuyển qua lại giữa các Hộ, mỗi lúc chỉ xem một Hộ.
 - FR-4 — Lời mời hết hạn sau 7 ngày.
 - FR-5 — Người ghi không được quản lý Danh mục; Người ghi tạm khoá vẫn mua được Gói trả phí.
-- FR-6 — Giao dịch của Thành viên đã rời được giữ; Quỹ riêng của họ chuyển cho Chủ hộ.
+- FR-6 — Giao dịch của Thành viên đã rời được giữ.
 - FR-47 — Chủ hộ đánh dấu Thành viên trẻ em khi mời hoặc trong cài đặt; Thành viên trẻ em không thấy quảng cáo, không dùng Trợ lý AI, không làm Chủ hộ.
 - FR-12 — Danh mục đã ẩn vẫn hiện ở Giao dịch cũ và trong báo cáo.
 - FR-13 — Lưu trữ Quỹ chung, Quỹ đã lưu trữ không tính vào giới hạn; riêng tư Quỹ riêng thực thi ở máy chủ trên mọi bề mặt; Quỹ chung vượt giới hạn chuyển chỉ đọc khi Hộ về Gói Miễn phí.

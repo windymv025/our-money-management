@@ -66,7 +66,7 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
     - file xuất;
     - dữ liệu gửi Trợ lý AI;
     - thông báo đẩy.
-  - Hướng gợi ý: tách tên và số dư Quỹ riêng ra document/collection chỉ chủ Quỹ và Chủ hộ đọc được; Giao dịch chỉ mang ID mờ; bảng tổng hợp cho người khác chỉ có dòng gộp "Quỹ riêng". Cần chốt ở bước kiến trúc.
+  - Hướng gợi ý: tách tên và số dư Quỹ riêng ra document/collection chỉ chủ Quỹ đọc được (Chủ hộ cũng không đọc được); Quỹ riêng lưu trữ ẩn danh khi chủ Quỹ rời Hộ thì không còn ai đọc được (FR-6); Giao dịch chỉ mang ID mờ; bảng tổng hợp cho người khác chỉ có dòng gộp "Quỹ riêng". Cần chốt ở bước kiến trúc.
 - **Sao lưu (NFR-9):** Sao lưu Firestore định kỳ, hoặc đẩy sang BigQuery (cũng là đường làm báo cáo nặng, §5). Thời gian giữ bản sao lưu phải khớp thời hạn xoá (PRD Q7).
 - **Quy trình đổi backend 6 bước:**
   1. Dựng backend mới, viết adapter và contract test.
