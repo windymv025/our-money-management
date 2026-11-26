@@ -1,0 +1,4028 @@
+---
+status: final
+stepsCompleted: [1, 2, 3, 4]
+scope: 'P1 chi tiết (story đầy đủ AC); FR P2/P3 chỉ liệt kê trong inventory, chưa chia story'
+inputDocuments:
+  - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/prd.md
+  - _bmad-output/planning-artifacts/prds/prd-our-money-management-2026-11-24/addendum.md
+  - _bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md
+  - _bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/DESIGN.md
+  - _bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md
+  - _bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md
+  - docs/tong-quan-ky-thuat.md
+---
+
+# OurMoney - Epic Breakdown
+
+## Overview
+
+Tài liệu này chia OurMoney thành epic và story, lấy yêu cầu từ PRD, cặp spine UX (DESIGN.md + EXPERIENCE.md) và spine kiến trúc, để Developer agent làm được ngay.
+
+**Phạm vi lần này:** chỉ P1, chia story chi tiết theo thứ tự build năm tầng đã chốt (PRD Q14). FR P2/P3 vẫn liệt kê trong inventory để giữ đường đi, nhưng chưa có story.
+
+**Thứ tự ưu tiên khi các nguồn lệch nhau:** PRD (sản phẩm làm gì) → ARCHITECTURE-SPINE (thắng addendum và tong-quan-ky-thuat về kỹ thuật) → EXPERIENCE/DESIGN (thắng mockup). Với tính năng chung với Money Manager, chi tiết PRD chưa viết thì theo Money Manager.
+
+## Requirements Inventory
+
+### Functional Requirements
+
+Quy ước chung của PRD (áp cho mọi FR dưới đây):
+- FR không ghi giai đoạn = P1; `— P2`/`— P3` ở tiêu đề FR hoặc tiêu đề §4.x áp cho FR đó; "(từ P2)", "(từ P3)" = phần chỉ áp từ giai đoạn đó. `— Miễn phí` là nhãn giá (có ở mọi Gói), không phải giai đoạn.
+- **Quy tắc Money Manager** (§0, chủ sản phẩm 25/11/2026): với tính năng chung, khi logic OurMoney khác Money Manager thì theo Money Manager. Thứ tự ưu tiên: (1) điều PRD ghi rõ thắng, kể cả "khác Money Manager có chủ đích" và danh sách "Không chép" ở addendum §11; (2) chi tiết PRD chưa viết của tính năng chung → theo Money Manager Android 4.13.3; (3) không áp cho phần riêng của OurMoney (Hộ, Vai trò, Quỹ riêng, Gói, Trợ lý AI) — nghi ngờ thì hỏi chủ sản phẩm. Chỗ áp ghi "(theo Money Manager)"; "MM" = Money Manager.
+- Mọi khác biệt Gói (giới hạn, quảng cáo, Lượt AI) chỉ áp từ P3 (§5). P1–P2 không áp giới hạn Gói, không quảng cáo, chưa bán Gói.
+- Thuật ngữ §3 dùng nguyên văn. Một số định nghĩa mang quy tắc (dev cần): Số dư luôn tính, không nhập tay; Người ghi tạm khoá không chiếm chỗ Người xem; Thành viên được ghi = Chủ hộ + Người ghi đang có quyền ghi; Người tạo ≠ Vai trò Người ghi; Lời mời có hạn dùng; Tài khoản tiền có tiền tệ, số dư ban đầu, thuộc một nhóm, có thể loại khỏi tổng; Chu kỳ sao kê ≠ Kỳ của Hộ; Giao dịch không có trường Quỹ (Quỹ = Tài khoản tiền của nó); Giao dịch đề xuất chưa nằm trong sổ tới khi xác nhận; Ngôn ngữ giao diện thuộc Người dùng, không thuộc Hộ; Người dùng có thể thuộc nhiều Hộ [ASSUMPTION].
+
+FR-1 [P1] (F01) Đăng nhập: Người dùng đăng nhập được bằng Google hoặc email/mật khẩu; app iOS thêm Sign in with Apple (từ P3).
+  - Một Người dùng đăng nhập nhiều thiết bị cùng lúc thấy cùng dữ liệu.
+  - Đăng xuất xoá dữ liệu Hộ đã lưu trên thiết bị đó.
+  - Nếu còn Giao dịch chưa đồng bộ: cảnh báo, nói rõ số Giao dịch chưa đồng bộ, cho chọn "đồng bộ xong rồi đăng xuất" hoặc "huỷ đăng xuất". Không bao giờ âm thầm xoá thay đổi chưa đồng bộ.
+  - Lần đầu đăng nhập phải đồng ý xử lý dữ liệu (§7, CR-1).
+  - Sign in with Apple chỉ có trên app iOS (NFR-3). Rủi ro: đọc chính sách store trước khi làm FR-1 (iOS).
+
+FR-2 [P1] (F18) Khoá app: Người dùng bật được khoá app bằng PIN hoặc vân tay/Face ID và chọn sau bao lâu không dùng thì app hỏi lại.
+  - Khi khoá bật, nội dung tài chính không hiện ở màn hình đa nhiệm của hệ điều hành.
+  - Quên PIN → đăng nhập lại để đặt PIN mới; dữ liệu trên máy, kể cả Giao dịch chưa đồng bộ, giữ nguyên.
+  - Trên bản web dùng PIN; sinh trắc học chỉ khi trình duyệt hỗ trợ (FR-21).
+  - Liên quan: widget không hiện số tiền khi khoá bật (FR-22); thông báo Ngân sách không hiện số tiền trên màn khoá (FR-29).
+
+FR-3 [P1] (F02) Tạo Hộ: Người dùng tạo được Hộ, trở thành Chủ hộ, chọn ngày bắt đầu Kỳ và Tiền chính của Hộ (mặc định VND, FR-11).
+  - Hộ mới có sẵn bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ (FR-12, FR-44).
+  - Người dùng thuộc nhiều Hộ chuyển qua lại được; mỗi lúc chỉ xem một Hộ. [ASSUMPTION]
+  - Mọi dữ liệu tài chính thuộc đúng một Hộ; Hộ có 1 Chủ hộ và tại mỗi thời điểm ở một Gói (§3).
+
+FR-4 [P1] (F02) Mời Thành viên: Chủ hộ tạo được Lời mời (link hoặc mã) với Vai trò định sẵn và gửi qua bất kỳ kênh nào.
+  - Lời mời hết hạn sau 7 ngày hoặc khi đã dùng; Chủ hộ thu hồi được Lời mời chưa dùng. [ASSUMPTION]
+  - (từ P3) Gói Miễn phí: tối đa 1 Người ghi đang có quyền ghi (ngoài Chủ hộ) và tối đa 1 Người xem — tổng 3 chỗ; không có Thành viên thứ 4. Lời mời đang chờ chiếm chỗ của Vai trò đó tới khi hết hạn hoặc bị thu hồi. Tạo Lời mời cho Vai trò đã đủ chỗ bị chặn và app giới thiệu Gói trả phí (FR-33).
+  - (từ P3) Hộ đang có Người ghi tạm khoá hoặc đang vượt giới hạn Gói Miễn phí không tạo được Lời mời mới (FR-34).
+  - Gói trả phí: số Thành viên và Vai trò không giới hạn.
+  - (từ P2) Khi tạo Lời mời, Chủ hộ đánh dấu được người được mời là Thành viên trẻ em (FR-47).
+  - UJ-1: Lời mời gửi qua Zalo, người nhận mở link trên iPhone → bản web mở ra, đăng nhập và thấy ngay dữ liệu Hộ.
+
+FR-5 [P1] (F02) Phân quyền theo Vai trò: Hệ thống áp quyền theo bảng dưới, ở cả giao diện lẫn phía máy chủ.
+  - Bảng quyền (Đọc sổ / Ghi Giao dịch / Quản lý Tài khoản tiền kể cả Quỹ chung, Danh mục / Tạo, sửa Quỹ riêng của mình / Mời, xoá Thành viên / Mua Gói trả phí):
+    - Chủ hộ: Có / Có / Có / Có / Có / Có
+    - Người ghi: Có / Có / Không / Có / Không / Có
+    - Người ghi tạm khoá: Có / Không / Không / Không / Không / Có
+    - Người xem: Có / Không / Không / Không / Không / Không
+  - Thao tác vượt quyền bị từ chối ở máy chủ kể cả khi giao diện bị can thiệp.
+  - Người ngoài Hộ không đọc được bất kỳ dữ liệu nào của Hộ.
+  - "Đọc sổ" tuân theo quy tắc riêng tư Quỹ riêng (FR-13), cũng thực thi ở máy chủ.
+  - [ASSUMPTION: Người ghi được tạo/sửa Danh mục? — mặc định Không, theo bảng]
+  - [ASSUMPTION: Người ghi tạm khoá vẫn mua được Gói trả phí; mua xong thì Hộ có Gói và người đó có lại quyền ghi]
+  - Q14: làm sớm (tầng 1) để Security Rules theo Vai trò đúng từ đầu.
+
+FR-6 [P1] Quản lý vòng đời Thành viên: Chủ hộ đổi Vai trò, xoá Thành viên, chuyển quyền Chủ hộ cho Thành viên khác; Thành viên tự rời Hộ được.
+  - (từ P3) Đổi Người xem thành Người ghi tuân theo cùng giới hạn Gói như FR-4.
+  - Chủ hộ phải chuyển quyền trước khi rời Hộ; Hộ chỉ còn 1 người thì rời Hộ = xoá Hộ (FR-31).
+  - Người mua Gói trả phí đang áp cho Hộ rời Hộ hoặc bị xoá → Hộ mất Gói ngay (FR-33, FR-34). App báo trước cho người mua khi rời Hộ, và cho Chủ hộ khi xoá Thành viên là người mua Gói.
+  - Giao dịch do Thành viên đã rời/bị xoá tạo vẫn giữ nguyên và vẫn hiện tên Người tạo. [ASSUMPTION]
+  - Quỹ riêng của Thành viên rời Hộ hoặc bị xoá khỏi Hộ bị **xoá hẳn**, không chuyển cho ai (AD-3, 26/11/2026):
+    - Tên, Số dư, mọi Thu/Chi trong Quỹ đó bị xoá khỏi máy chủ; không ai (kể cả Chủ hộ, kể cả chính người đã rời) xem hay khôi phục được. Người rời muốn giữ thì xuất file trước (FR-31); màn xác nhận rời Hộ nhắc điều này.
+    - Không ghi được Giao dịch mới vào/ra Quỹ đó.
+    - Chuyển khoản nội bộ vào/ra Quỹ đó vẫn ở lại sổ, vẫn tính vào Số dư Tài khoản tiền phía bên kia; phía Quỹ hiện "Quỹ riêng" như mọi Quỹ riêng của người khác (FR-13).
+    - Vào lại Hộ là một lần vào mới: Quỹ riêng cũ không quay lại.
+
+FR-7 [P1] (F03) Quản lý Tài khoản tiền: Chủ hộ tạo, sửa, ẩn, xoá Tài khoản tiền loại tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử, Quỹ (FR-13), thẻ tín dụng (FR-9) và các loại ở FR-10, với tiền tệ (FR-11) và số dư ban đầu. Quỹ riêng do chủ Quỹ tạo và quản lý (FR-5, FR-13). Cách tổ chức và xem Tài khoản tiền theo Money Manager.
+  - Số dư = số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (phí chuyển khoản là một khoản Chi, FR-14), theo tiền tệ của Tài khoản tiền đó.
+  - **Thẻ ghi nợ:** gắn với một Tài khoản tiền ngân hàng (tài khoản liên kết), trừ tiền như tài khoản liên kết: Chi bằng thẻ ghi nợ làm giảm Số dư tài khoản liên kết; Giao dịch vẫn mang tên thẻ để lọc và xem. (Theo Money Manager.) [ASSUMPTION: cách thẻ ghi nợ trừ vào tài khoản liên kết — kiểm tra trên máy đang dùng MM]
+  - **Nhóm:** mỗi Tài khoản tiền thuộc một nhóm (mặc định theo loại: Tiền mặt, Ngân hàng, Thẻ, Tiết kiệm…); Chủ hộ tạo, đổi tên nhóm, chuyển Tài khoản tiền giữa nhóm. Mỗi Người dùng thu gọn/mở rộng từng nhóm trên màn của mình. (Theo Money Manager.)
+  - **Thứ tự:** Chủ hộ sắp xếp thứ tự Tài khoản tiền trong nhóm và thứ tự nhóm; mọi Thành viên thấy cùng thứ tự.
+  - **Tính vào tổng:** tuỳ chọn mỗi Tài khoản tiền, mặc định bật. Tắt (ví dụ tiền gửi kỳ hạn) → Số dư không cộng vào tổng tài sản, tổng nợ, tài sản ròng (FR-10), nhưng Giao dịch vẫn hiện trong sổ và vẫn tính trong báo cáo Thu/Chi (FR-24, FR-25). (Theo Money Manager.)
+  - **Ẩn:** không hiện khi ghi Giao dịch mới; Giao dịch cũ ở lại, báo cáo lịch sử vẫn đúng.
+  - **Xoá và khôi phục:** Chủ hộ xoá được và khôi phục từ danh sách "Tài khoản tiền đã xoá". Xoá cần xác nhận, nói rõ số Giao dịch bị ảnh hưởng. [ASSUMPTION: như Money Manager, Thu/Chi của Tài khoản tiền đã xoá không hiện trong sổ và báo cáo cho tới khi khôi phục; khôi phục không giới hạn thời gian — kiểm tra trên máy đang dùng MM]
+    - Chuyển khoản nội bộ giữa Tài khoản tiền bị xoá và Tài khoản tiền còn dùng (kể cả lần Trả thẻ tín dụng, FR-9) vẫn hiện ở phía còn dùng và vẫn tính vào Số dư của nó (Số dư các tài khoản khác không đổi khi xoá). Màn xác nhận xoá liệt kê các Tài khoản tiền khác có Chuyển khoản với tài khoản bị xoá. [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+  - **Chi tiết Tài khoản tiền:** mọi Thành viên xem một Tài khoản tiền theo ngày, tháng hoặc năm: Giao dịch, tổng tiền vào, tổng tiền ra, Số dư cuối mỗi khoảng — trừ Quỹ riêng của người khác (FR-13).
+
+FR-8 [P1] Điều chỉnh số dư: Chủ hộ nhập số dư thực tế của một Tài khoản tiền; hệ thống tạo một Giao dịch điều chỉnh bằng chênh lệch. [ASSUMPTION: cần cho đối chiếu UJ-3; tương đương tính năng của Money Manager]
+  - Giao dịch điều chỉnh được đánh dấu riêng và có thể loại khỏi báo cáo Thu/Chi.
+  - Dùng để cập nhật giá trị bất động sản và tài khoản đầu tư (FR-10).
+
+FR-9 [P1] (F22) Thẻ tín dụng: Chủ hộ khai báo cho thẻ tín dụng: Tài khoản tiền thanh toán, ngày chốt sao kê, ngày thanh toán. (Theo Money Manager.)
+  - Thẻ hiện hai con số:
+    - **Dư nợ** = tổng Chi trên thẻ chưa trả, gồm **đủ số tiền** các khoản Trả góp (FR-53) ngay từ ngày mua (= Số dư thẻ đổi dấu).
+    - **Số phải trả** của chu kỳ sao kê đã chốt gần nhất = Chi trong chu kỳ đó **không tính khoản có Trả góp** + phần Trả góp đến hạn trong chu kỳ − phần đã trả. Mỗi khoản Chi chỉ vào số phải trả một lần (cả khoản hoặc từng phần Trả góp, không bao giờ cả hai). [ASSUMPTION: cách tính số phải trả khi có Trả góp — kiểm tra trên máy đang dùng MM]
+    - Ví dụ chuẩn (dùng làm test): chốt ngày 20; 15/3 mua tủ lạnh 12.000.000đ trả góp 6 tháng + ăn tối 500.000đ cùng bằng thẻ → báo cáo Chi tháng 3 = 12.500.000đ; dư nợ 12.500.000đ; số phải trả chu kỳ chốt 20/3 = 500.000 + 2.000.000 = 2.500.000đ; Trả góp hiện đã trả 1/6, còn lại 10.000.000đ. Trả 2.500.000đ từ Tài khoản tiền thanh toán → dư nợ còn 10.000.000đ.
+  - Khoản chi bằng thẻ là Chi tại thời điểm chi (báo cáo theo ngày chi), không phải lúc trả thẻ — kể cả Trả góp (ghi đủ số tiền vào ngày mua, FR-53).
+  - Nút **Trả** tạo một Chuyển khoản nội bộ từ Tài khoản tiền thanh toán sang thẻ, số tiền điền sẵn = số phải trả, sửa được. Trả sớm trước ngày thanh toán, trả một phần, trả nhiều lần đều được; mỗi lần trả giảm dư nợ và số phải trả.
+  - Ngày chốt/ngày thanh toán 29–31 mà tháng không có ngày đó → dùng ngày cuối tháng (cùng quy tắc FR-17).
+  - Rủi ro §11: kiểm tra trên máy MM **trước bước kiến trúc** vì quyết định cách tính báo cáo.
+
+FR-10 [P1] (F23) Vay nợ và tài sản: Chủ hộ tạo được Tài khoản tiền loại khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản, cho mượn/đi mượn; mọi Thành viên xem biểu đồ xu hướng tài sản ròng theo thời gian. (Theo Money Manager.)
+  - **Thấu chi:** tài khoản ngân hàng được phép âm; Số dư âm là nợ. **Bất động sản:** tài sản như nhà, đất, xe; giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh (FR-8). [ASSUMPTION: hai loại này hành xử như nhóm Overdrafts và tài sản khác của Money Manager — kiểm tra trên máy đang dùng MM]
+  - Tài sản ròng = tổng Số dư mọi Tài khoản tiền đang "Tính vào tổng" (FR-7); khoản vay, khoản đi mượn, thấu chi đang âm và dư nợ thẻ tín dụng tính là số âm. Biểu đồ có một điểm mỗi Kỳ, cùng đường tổng tài sản và tổng nợ. [ASSUMPTION]
+  - Số dư bằng Tiền tệ phụ quy đổi về Tiền chính theo FR-11 (tỷ giá đã lưu của từng Giao dịch).
+  - Tài sản ròng mỗi Thành viên thấy chỉ gồm Quỹ riêng của chính họ (FR-13) → có thể khác nhau giữa các Thành viên.
+  - Tài khoản đầu tư chỉ ghi tiền bỏ vào, rút ra và giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh; không theo dõi giá thị trường hay danh mục đầu tư (§8).
+  - Loại tiết kiệm, đầu tư, bảo hiểm, khoản vay có tuỳ chọn Chuyển khoản tính như Chi (FR-50).
+
+FR-11 [P1] (F27, Miễn phí) Đa tiền tệ: Chủ hộ thêm Tiền tệ phụ và tạo Tài khoản tiền bằng Tiền tệ phụ; báo cáo quy đổi về Tiền chính. Có ở mọi Gói, từ P1 như Money Manager (đổi so với tài liệu kỹ thuật vốn xếp vào Premium).
+  - Mọi số tiền lưu kèm mã tiền tệ. [ASSUMPTION: giải quyết mâu thuẫn "amount số nguyên VND" trong tài liệu kỹ thuật]
+  - Tiền chính chọn lúc tạo Hộ (FR-3). [ASSUMPTION: không đổi được Tiền chính khi Hộ đã có Giao dịch]
+  - Mỗi Tiền tệ phụ có một tỷ giá hiện hành trong cài đặt Hộ. Ghi Giao dịch bằng Tiền tệ phụ: điền sẵn tỷ giá hiện hành, người ghi sửa được cho riêng Giao dịch đó; Giao dịch giữ tỷ giá đã lưu, báo cáo quy đổi theo tỷ giá này. (Theo Money Manager — thay quy tắc cũ "tỷ giá của ngày Giao dịch".)
+  - Chủ hộ cập nhật tất cả tỷ giá hiện hành cùng lúc, lấy tự động từ nguồn công khai hoặc nhập tay; áp cho Giao dịch mới, không đổi Giao dịch cũ. [ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]
+  - Thu, Chi ghi bằng tiền tệ của Tài khoản tiền của nó. [ASSUMPTION: không ghi Thu/Chi bằng tiền tệ khác tiền tệ của Tài khoản tiền — kiểm tra trên máy đang dùng MM]
+  - **Chuyển khoản nội bộ khác tiền tệ** (theo Money Manager): lưu số tiền nguồn (tiền tệ nguồn), tỷ giá, số tiền đích (tiền tệ đích). Tỷ giá điền sẵn từ tỷ giá hiện hành; sửa tỷ giá hoặc số tiền đích thì cái còn lại tự tính lại. Số dư mỗi bên đổi theo tiền tệ của nó. Phí (FR-14) tính theo tiền tệ nguồn.
+  - **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản, tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính nó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. [ASSUMPTION: tỷ giá cho số dư ban đầu]
+  - **Chữ số thập phân:** theo chuẩn của tiền tệ (VND: 0; USD, EUR: 2). Ô nhập, máy tính trong ô số tiền (FR-16), mọi chỗ hiển thị dùng đúng số chữ số này; cách gõ dấu thập phân ở FR-45. [ASSUMPTION: theo chuẩn tiền tệ, Người dùng không tự chọn số chữ số như ở Money Manager]
+
+FR-12 [P1] Danh mục: Chủ hộ tạo, sửa, ẩn, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ người tạo Hộ (FR-44).
+  - Danh mục đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch cũ vẫn giữ, vẫn hiện tên, vẫn tính trong báo cáo. [ASSUMPTION]
+  - Chủ hộ bật/tắt Danh mục con (mặc định bật). Tắt → khi ghi chỉ chọn Danh mục cấp cha; Giao dịch cũ gắn Danh mục con giữ nguyên, báo cáo vẫn đúng. (Theo Money Manager.)
+  - **Khác Money Manager có chủ đích:** bật/tắt Danh mục con là cài đặt của Hộ (MM: cài đặt của app trên từng máy), vì nhiều người cùng ghi một sổ.
+  - Bộ mặc định có Danh mục Chi "Phí" dùng cho phí chuyển khoản (FR-14) [ASSUMPTION].
+
+FR-13 [P1] (F04) Quỹ chung và Quỹ riêng: Quỹ là Tài khoản tiền loại Quỹ. Chủ hộ tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Người ghi tạo, sửa, lưu trữ Quỹ riêng của mình (FR-5). Thay mô hình "Quỹ là nhãn phân bổ gắn trên Giao dịch" (chủ sản phẩm 25/11/2026). Q14: Quỹ chung ở tầng 2, Quỹ riêng ở tầng 3.
+  - **Tiền vào, ra Quỹ:** nạp = Chuyển khoản nội bộ từ Tài khoản tiền khác vào Quỹ; chi từ Quỹ = Chi có Tài khoản tiền là Quỹ; rút ra hay chuyển sang Quỹ khác = Chuyển khoản nội bộ ra khỏi Quỹ. Thu ghi thẳng vào Quỹ cũng được (ví dụ tiền mừng).
+  - **Số dư Quỹ** tính như mọi Tài khoản tiền (FR-7). Quỹ có mọi tính năng Tài khoản tiền: tiền tệ, nhóm, thứ tự, Tính vào tổng, ẩn, xoá và khôi phục, chi tiết theo ngày/tháng/năm. [ASSUMPTION: Quỹ mới mặc định thuộc nhóm "Quỹ"]
+  - Giao dịch **không có trường Quỹ**; báo cáo theo Quỹ = báo cáo theo Tài khoản tiền loại Quỹ (FR-24); lọc theo Quỹ = lọc theo Tài khoản tiền (FR-25).
+  - **Lưu trữ Quỹ** = ẩn Tài khoản tiền (FR-7): không ghi được Giao dịch mới vào, ra hay trong Quỹ; Giao dịch cũ và báo cáo lịch sử giữ nguyên; Chủ hộ (Quỹ chung) hoặc chủ Quỹ (Quỹ riêng) bỏ lưu trữ được. [ASSUMPTION]
+  - (từ P3) Gói Miễn phí: tạo Quỹ chung vượt giới hạn bị chặn, app giới thiệu Gói trả phí. Chỉ đếm Quỹ chung (Tài khoản tiền khác và Quỹ riêng không giới hạn); con số chỉnh từ xa (FR-36, Q3); Quỹ chung đã lưu trữ không tính. [ASSUMPTION]
+  - (từ P3) Hộ về Gói Miễn phí (FR-34) mà vượt giới hạn Quỹ chung: không xoá Quỹ nào; các Quỹ chung vượt (tạo sau cùng) thành chỉ đọc tới khi có Gói trả phí lại hoặc Chủ hộ lưu trữ bớt. Quỹ chỉ đọc vẫn hiện Số dư, vẫn tính vào tổng; không ghi Thu, Chi hay Chuyển khoản vào, nhưng vẫn rút ra (Chuyển khoản ra) được; Giao dịch cũ vẫn sửa được. [ASSUMPTION]
+  - **Riêng tư của Quỹ riêng — thực thi ở máy chủ, không chỉ ẩn giao diện:**
+    - Chỉ chủ Quỹ thấy tên, Số dư, mọi Thu/Chi trong Quỹ riêng. Chủ hộ không có ngoại lệ (kể cả Quỹ riêng của vợ/chồng).
+    - Người khác (kể cả Chủ hộ) chỉ thấy Chuyển khoản nội bộ vào/ra Quỹ riêng; phía Quỹ hiện "Quỹ riêng", không tên. Các Chuyển khoản này vẫn tính vào Số dư Tài khoản tiền phía bên kia.
+    - Thu/Chi trong Quỹ riêng **ẩn hoàn toàn** với người khác: không có trong sổ, báo cáo, Ngân sách, tìm kiếm và lọc, file xuất, Lịch sử sửa, widget, nhắc và thông báo, dữ liệu gửi Trợ lý AI của họ. Số dư Quỹ riêng của người khác không cộng vào tổng tài sản, tài sản ròng họ xem (FR-10). [ASSUMPTION: Số dư Quỹ riêng không vào tổng của người khác]
+    - **Báo cáo khác nhau theo người xem:** tổng Thu, Chi, Còn lại, thực chi so Ngân sách, tài sản ròng có thể khác giữa chủ Quỹ riêng và người khác; app ghi rõ trên báo cáo rằng con số không gồm Quỹ riêng của người khác. [ASSUMPTION: cách ghi chú trên báo cáo do UX chốt]
+    - Chủ Quỹ ghi, sửa, xoá mọi Giao dịch có Quỹ riêng của mình. Thành viên được ghi khác ghi được Chuyển khoản **vào** Quỹ riêng của người khác (đích hiện "Quỹ riêng" của người đó, không thấy tên và Số dư), sửa/xoá Chuyển khoản do chính mình tạo; không ghi được Chuyển khoản ra hay Thu/Chi bên trong Quỹ riêng của người khác. (Chủ sản phẩm 25/11/2026; giải Q15.)
+    - Mỗi Thành viên có Quỹ riêng chọn một **Quỹ nhận mặc định**. Người khác chỉ thấy một đích "Quỹ riêng của <tên>"; tiền chuyển vào đó vào Quỹ nhận mặc định; chủ Quỹ tự chuyển tiếp giữa các Quỹ riêng của mình.
+    - Giao dịch định kỳ (FR-17) có Quỹ riêng chỉ do thiết bị chủ Quỹ sinh; Mẫu giao dịch (FR-16) dùng Quỹ riêng chỉ chủ Quỹ thấy. [ASSUMPTION]
+    - Áp cho mọi nơi dữ liệu đi ra: sổ và mọi cách xem (FR-25), chi tiết Tài khoản tiền (FR-7), tài sản ròng (FR-10), danh sách lần lặp sắp tới (FR-17), Lịch sử sửa (FR-15), Mẫu và gợi ý ghi chú (FR-16), báo cáo kể cả xu hướng (FR-24, FR-27), Ngân sách (FR-26), Carry-over (FR-54), tìm kiếm và lọc (FR-25), sao chép và sửa hàng loạt (FR-51, FR-52), widget (FR-22), file xuất Excel/CSV/JSON/PDF (FR-27, FR-31), nhập Excel (FR-57), dữ liệu gửi Trợ lý AI (FR-41, CR-9), thông báo đẩy và nhắc (FR-28, FR-29, FR-56).
+  - Quỹ riêng của Thành viên rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản bị xoá hẳn (FR-6, FR-31).
+
+FR-14 [P1] (F05) Ghi Giao dịch: Chủ hộ và Người ghi tạo, sửa, xoá Giao dịch Thu, Chi, Chuyển khoản nội bộ.
+  - **Thu, Chi:** số tiền, ngày giờ, Tài khoản tiền (có thể là Quỹ), Danh mục, ghi chú, Tag, ảnh (FR-19).
+  - **Số tiền âm:** Thu hoặc Chi được phép âm (hoàn tiền, cashback, người khác trả lại phần của họ), vào cùng Danh mục với khoản gốc. Báo cáo, Ngân sách, mọi tổng trừ thẳng (Chi −25.000đ giảm tổng Chi của Danh mục đó). (Theo Money Manager.)
+  - **Chuyển khoản nội bộ** là **một** bản ghi: Tài khoản tiền nguồn, đích, số tiền, phí (tuỳ chọn), ghi chú, Tag, ngày giờ; **không có Danh mục**. Nạp/rút Quỹ và chuyển giữa các Quỹ đều là Chuyển khoản. Đổi chiều nguồn ⇄ đích bằng một chạm. (Theo Money Manager.)
+  - Chuyển khoản khác tiền tệ: thêm tỷ giá và số tiền đích (FR-11).
+  - "Chuyển khoản không có Danh mục" áp mọi nơi: Mẫu Chuyển khoản (FR-16); Chuyển khoản không tách được (FR-18); Giao dịch đề xuất Chuyển khoản (FR-37, FR-41); dòng Chuyển khoản trong file nhập bỏ qua cột Danh mục (FR-30, FR-57).
+  - Chuyển khoản không vào tổng Thu hay Chi, trừ ngoại lệ FR-50.
+  - **Phí chuyển khoản:** một khoản Chi từ Tài khoản tiền nguồn, bằng tiền tệ nguồn, gắn với Chuyển khoản: nguồn giảm số tiền + phí, đích tăng đúng số tiền. Phí là Chi của nguồn, kể cả khi nguồn là Quỹ. Sửa/xoá Chuyển khoản thì phí đi theo. (Theo Money Manager.) [ASSUMPTION: khoản phí vào Danh mục Chi "Phí" có sẵn trong bộ mặc định, đổi được]
+  - Mỗi Giao dịch lưu Người tạo và người sửa cuối.
+  - Xoá Giao dịch là xoá mềm, khôi phục được trong 30 ngày. [ASSUMPTION: thời hạn]
+
+FR-15 [P1] Lịch sử sửa: Mọi Thành viên xem được Lịch sử sửa của Giao dịch mình được xem: ai sửa, lúc nào, giá trị trước và sau. Người khác không thấy Lịch sử sửa của Thu/Chi trong Quỹ riêng; phía Quỹ riêng của Chuyển khoản hiện "Quỹ riêng" ở mọi phiên bản (FR-13). [ASSUMPTION: Lịch sử sửa là tính năng mới, tài liệu kỹ thuật chưa có]
+  - Hai Thành viên sửa cùng Giao dịch lúc mất mạng: bản có thời điểm sửa trên thiết bị muộn hơn được giữ, bản kia nằm trong Lịch sử sửa; không bản sửa nào mất hẳn (UJ-2).
+  - Xung đột giải quyết theo cả Giao dịch, không ghép từng trường.
+  - Xoá thắng sửa, bất kể thời điểm sửa; Giao dịch bị xoá vẫn khôi phục được (FR-14).
+  - Thiết bị có đồng hồ nhanh hơn giờ máy chủ quá 5 phút: không lưu được bản sửa lên máy chủ, báo "Kiểm tra giờ trên máy"; bản sửa vẫn nằm trên máy tới khi chỉnh giờ. (AD-12, 26/11/2026.) [ASSUMPTION: ngưỡng 5 phút]
+
+FR-16 [P1] (F17) Nhập nhanh: Chủ hộ và Người ghi tạo Mẫu giao dịch và ghi từ Mẫu bằng một chạm; ô số tiền tự tính phép tính (`+ − × ÷`), giữ phần thập phân theo tiền tệ của Tài khoản tiền (FR-11).
+  - Mẫu Thu, Chi điền sẵn Danh mục, Tài khoản tiền (kể cả Quỹ), tuỳ chọn số tiền, ghi chú, Tag; không có trường Quỹ. Mẫu Chuyển khoản điền nguồn và đích, không Danh mục. [ASSUMPTION: các trường của Mẫu]
+  - Từ lúc mở app (đã mở khoá) tới lúc lưu Giao dịch từ Mẫu ≤ 3 thao tác. [ASSUMPTION: mục tiêu UX] Áp cho cả app Android lẫn bản web trên trình duyệt điện thoại (FR-21), từ P1.
+  - **Tự hoàn thành ghi chú:** gõ ghi chú → gợi ý ghi chú đã dùng; chọn thì điền. Người dùng xoá (đặt lại) lịch sử gợi ý trong cài đặt. (Theo Money Manager.) [ASSUMPTION: gợi ý lấy từ ghi chú của các Giao dịch người dùng được xem trong Hộ; đặt lại chỉ áp cho người đó]
+  - UJ-2: phím `000` giúp gõ nhanh; ô hiểu theo đồng; `350000+42000` tự cộng hiện 392.000 ₫.
+  - Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy (FR-13).
+
+FR-17 [P1] (F16) Giao dịch định kỳ: Chủ hộ và Người ghi tạo Giao dịch định kỳ Thu, Chi, Chuyển khoản nội bộ lặp **mỗi N ngày, tuần, tháng hoặc năm** (ví dụ mỗi 2 tuần, mỗi 3 tháng); sửa hoặc bỏ qua một lần mà không đổi cả chuỗi. (Theo Money Manager.)
+  - Mỗi Giao dịch định kỳ chọn cách lần lặp kế tiếp hiện trong sổ: **vào đúng ngày**, hoặc **từ ngày đầu Kỳ** chứa ngày đó (FR-23; hiện trước như Giao dịch có ngày tương lai). [ASSUMPTION: "đầu tháng" của Money Manager là đầu Kỳ của Hộ; lần lặp hiện trước tính vào Số dư và báo cáo theo ngày của nó — kiểm tra trên máy đang dùng MM]
+  - Lần lặp hằng tháng/hằng năm vào ngày 29–31 mà tháng không có → ngày cuối tháng; áp cả cho ngày chốt/ngày thanh toán thẻ (FR-9). [ASSUMPTION]
+  - Thành viên xem danh sách lần lặp sắp tới của mọi Giao dịch định kỳ mình được xem, sắp theo ngày; Quỹ riêng của người khác theo FR-13.
+  - Một lần lặp chỉ sinh đúng một Giao dịch dù nhiều thiết bị cùng mở app.
+  - Lần lặp đến hạn khi mọi thiết bị mất mạng: sinh khi thiết bị đầu tiên có mạng lại, với ngày giờ đúng của lần lặp.
+  - Chỉ thiết bị của Thành viên được ghi sinh lần lặp, khi app được mở lúc có mạng; thiết bị Người xem không sinh. [ASSUMPTION] Định kỳ có Quỹ riêng chỉ thiết bị chủ Quỹ sinh (FR-13).
+  - UJ-5: bỏ qua riêng lần tháng 6 → báo cáo tháng 6 không có khoản đó, tháng 7 tự xuất hiện lại.
+
+FR-18 [P2] (F21) Tách Giao dịch: Chủ hộ và Người ghi tách một Giao dịch Thu hoặc Chi thành nhiều Dòng tách, mỗi dòng một Danh mục; mọi Dòng tách dùng chung Tài khoản tiền (kể cả Quỹ); Chuyển khoản không tách được (FR-14).
+  - Tổng Dòng tách phải bằng số tiền Giao dịch; lệch thì không cho lưu.
+  - Báo cáo theo Danh mục và Ngân sách tính theo từng Dòng tách.
+
+FR-19 [P1] (F25) Ảnh hoá đơn: Chủ hộ và Người ghi đính kèm **nhiều ảnh** vào một Giao dịch (chụp mới hoặc chọn từ máy); mọi Thành viên xem và lưu ảnh về máy. (Theo Money Manager.)
+  - Ảnh được nén trước khi tải lên.
+  - Ảnh đính kèm lúc mất mạng được tải lên khi có mạng lại (FR-20). [ASSUMPTION]
+  - (từ P3) Gói Miễn phí có giới hạn dung lượng ảnh mỗi Hộ (Q3). [ASSUMPTION: giới hạn dung lượng ảnh vẫn thuộc khác biệt Gói như tài liệu gốc]
+  - Bản sao Giao dịch không chép ảnh (FR-51).
+
+FR-20 [P1] (F06) Ghi offline và đồng bộ: Mọi Thành viên xem sổ khi mất mạng; Thành viên được ghi tạo, sửa Giao dịch khi mất mạng; thay đổi tự đồng bộ khi có mạng lại.
+  - Mỗi Giao dịch chưa đồng bộ có dấu hiệu nhìn thấy; dấu biến mất khi đã đồng bộ.
+  - Khi các thiết bị đều có mạng, thay đổi hiện trên máy kia trong thời gian NFR-2 (≤ 5 giây ở 95%).
+  - Liên quan NFR-1 (không mất dữ liệu khi app bị tắt trước lúc đồng bộ), FR-15 (xung đột), FR-1 (đăng xuất khi chưa đồng bộ).
+
+FR-21 [P1] (F09) Bản web: Thành viên dùng toàn bộ tính năng của sổ trên trình duyệt (máy tính và điện thoại) và cài được như PWA.
+  - Chạy độc lập: không cần điện thoại mở app hay cùng Wi-Fi, không khoá app mobile khi dùng (khác PC Manager của Money Manager).
+  - Trên máy tính: bố cục tận dụng màn rộng cho đối chiếu: danh sách Giao dịch dạng bảng, lọc nhiều điều kiện cùng lúc (FR-25). (UJ-3)
+  - **Từ P1**, trên trình duyệt điện thoại (kể cả Safari iPhone): bố cục một cột vừa màn hình; ghi nhanh từ Mẫu đạt cùng mục tiêu số thao tác như app Android (FR-16). Đây là cách người dùng iPhone ghi sổ ở P1–P2, với mọi tính năng ngang bằng Money Manager của §9.1 trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-56).
+  - Bản web ghi được khi mất mạng (FR-20) sau khi đã mở ít nhất một lần lúc có mạng. [ASSUMPTION]
+  - Khoá app (FR-2) dùng PIN; sinh trắc học chỉ khi trình duyệt hỗ trợ. Tới khi có app iOS: không có widget (FR-22); thông báo đẩy và nhắc ghi sổ (FR-56) chỉ mức cố gắng; giới hạn cụ thể ở addendum §10. [ASSUMPTION]
+  - Bản web không có quảng cáo (FR-35).
+  - Dùng chung Ngôn ngữ giao diện với app (FR-43). Là đường vào xoá tài khoản qua link công khai (FR-31).
+
+FR-22 [P1 Android; P3 iOS] (F26) Widget: Người dùng đặt widget trên màn hình chính Android để ghi nhanh và xem tổng thu chi Kỳ hiện tại. (Theo Money Manager.)
+  - **Widget ghi nhanh:** nút Thu, Chi, Chuyển khoản nội bộ mở thẳng form ghi; tuỳ chọn hiện các Mẫu giao dịch (FR-16) để ghi một chạm. [ASSUMPTION: các kiểu widget cụ thể do UX chốt theo 3 kiểu widget của Money Manager]
+  - **Widget tổng:** Thu, Chi, Còn lại của Kỳ hiện tại, cùng quy tắc tổng FR-25 (gồm ngoại lệ FR-50) và theo quyền xem (FR-13).
+  - Chỉnh được độ trong suốt widget (Q14 tầng 5).
+  - Theo quyền Vai trò: Người xem và Người ghi tạm khoá không thấy nút ghi. [ASSUMPTION]
+  - Khoá app (FR-2) bật → widget không hiện số tiền; nút ghi mở form chỉ sau khi mở khoá. [ASSUMPTION]
+  - Theo riêng tư Quỹ riêng (FR-13): không hiện Quỹ riêng hay Thu/Chi trong Quỹ riêng của người khác.
+  - Không có widget trên bản web (addendum §10). Widget iOS từ P3.
+
+FR-23 [P1] (F20) Kỳ tuỳ chỉnh: Chủ hộ chọn ngày bắt đầu Kỳ (1–28) và ngày đầu tuần; mọi báo cáo và Ngân sách tính theo Kỳ; mọi báo cáo và cách xem theo tuần (FR-24, FR-25) tính theo ngày đầu tuần này.
+  - Ngày đầu tuần là cài đặt như Money Manager (thay quy tắc cũ "theo Ngôn ngữ giao diện" ở FR-45). [ASSUMPTION: mặc định Thứ Hai] Mặc định ngày bắt đầu Kỳ: ngày 1 (§3).
+  - **Khác Money Manager có chủ đích:** ngày đầu tuần (và ngày bắt đầu Kỳ) là cài đặt của Hộ, không theo từng máy, để tổng theo tuần giống nhau giữa vợ và chồng.
+  - Đổi ngày bắt đầu Kỳ có hiệu lực ngay cho báo cáo và Ngân sách: mọi Kỳ (kể cả Kỳ hiện tại) tính lại theo ranh giới mới; Ngân sách theo Danh mục giữ hạn mức đã đặt mỗi Kỳ, chỉ đổi ranh giới. [ASSUMPTION: như Money Manager, nơi ngày bắt đầu tháng là cài đặt hiển thị — kiểm tra trên máy đang dùng MM]
+
+FR-24 [P1] (F07) Báo cáo cơ bản: Thành viên xem Thu, Chi, chênh lệch theo Kỳ, theo Danh mục, theo Tài khoản tiền, theo Quỹ (Tài khoản tiền loại Quỹ), theo Người tạo.
+  - **Loại khoảng thời gian:** tuần (theo ngày đầu tuần, FR-23), tháng (theo Kỳ), năm, hoặc khoảng tuỳ chọn. (Theo Money Manager.)
+  - **Xu hướng nhiều khoảng** (Miễn phí, theo Money Manager; chuyển từ FR-27; Q14 tầng 4): biểu đồ Thu, Chi qua nhiều khoảng liên tiếp; chạm một Danh mục để xem xu hướng riêng Danh mục đó. Bảng so sánh mọi Danh mục qua nhiều Kỳ cạnh nhau thuộc FR-27 (P3).
+  - Chuyển khoản không vào tổng Thu/Chi, trừ FR-50. Phí chuyển khoản tính là Chi (FR-14). Số tiền âm trừ thẳng vào Danh mục của nó.
+  - Giao dịch của Tài khoản tiền đã tắt "Tính vào tổng" vẫn được tính (FR-7).
+  - Mọi tổng bằng Tiền chính, quy đổi theo tỷ giá đã lưu từng Giao dịch (FR-11).
+  - **Theo Tài khoản tiền và theo Quỹ:** mỗi khoản Chi thuộc đúng một Tài khoản tiền, kể cả phí chuyển khoản và Chuyển khoản tính như Chi (thuộc nguồn) → tổng các dòng = tổng Chi của báo cáo. Báo cáo theo Quỹ chỉ gồm Tài khoản tiền loại Quỹ: Thu, Chi từng Quỹ, và tiền nạp vào, rút ra (Chuyển khoản, không tính Thu/Chi). [ASSUMPTION: báo cáo theo Quỹ hiện cả tiền nạp, rút]
+  - Mỗi người xem chỉ thấy Quỹ riêng của chính mình → báo cáo khác nhau theo người xem (FR-13).
+  - Giao dịch điều chỉnh có thể loại khỏi báo cáo Thu/Chi (FR-8). Dòng Carry-over không tính vào báo cáo (FR-54).
+
+FR-25 [P1] (F19) Xem sổ, tìm kiếm và hiển thị: Thành viên xem sổ theo nhiều cách, tìm theo ghi chú, lọc theo Tài khoản tiền (một/nhiều, hoặc theo loại — ví dụ mọi Quỹ), Danh mục, Người tạo, Tag, khoảng thời gian; chọn giao diện sáng/tối. (Cách xem sổ theo Money Manager.)
+  - Các cách xem:
+    - **Ngày** — Giao dịch nhóm theo ngày, Thu, Chi mỗi ngày.
+    - **Lịch** — lịch tháng có Thu, Chi, Còn lại từng ngày.
+    - **Tuần** — tổng Thu, Chi, Còn lại từng tuần trong Kỳ (tuần theo FR-23); tuần đầu/cuối Kỳ có thể < 7 ngày vì cắt ở ranh giới Kỳ. [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+    - **Tháng** — tổng Thu, Chi, Còn lại từng Kỳ trong năm (mỗi "tháng" là một Kỳ), để so các tháng (Miễn phí).
+    - **Tổng kết** — Thu, Chi, Còn lại của Kỳ, chi theo Tài khoản tiền, tình hình Ngân sách (FR-26).
+  - Mỗi cách xem hiện tổng Thu, Chi, Còn lại của khoảng đang xem; Chuyển khoản không tính, trừ FR-50; bằng Tiền chính (FR-11), theo quyền xem (FR-13).
+  - Ghi chú theo ngày (FR-55) hiện ở Ngày và Lịch; dòng Carry-over (FR-54) hiện khi Hộ bật.
+  - Mỗi Người dùng chọn màn mở đầu: Ngày hoặc Lịch. [ASSUMPTION: theo từng Người dùng] (Q14 tầng 5)
+  - Mỗi Người dùng đổi màu hiển thị Thu và Chi (mặc định theo thiết kế). (Theo Money Manager.) [ASSUMPTION: theo từng Người dùng] (Q14 tầng 5)
+  - Tìm theo ghi chú cũng tìm trong Ghi chú theo ngày.
+  - Lọc nhiều điều kiện lấy Giao dịch thoả tất cả (giao); danh sách kết quả hiện tổng Thu và tổng Chi (cùng quy tắc Chuyển khoản), và chọn được tất cả kết quả để sửa hàng loạt (FR-52). [ASSUMPTION]
+  - Tìm kiếm/lọc không trả về Thu/Chi trong Quỹ riêng của người khác, không lọc được theo Quỹ riêng của người khác.
+
+FR-26 [P1] (F24, Miễn phí) Ngân sách cơ bản: Chủ hộ đặt Ngân sách theo Danh mục cho mỗi Kỳ; mọi Thành viên xem biểu đồ Ngân sách so với thực chi. Có từ P1, như Money Manager.
+  - Thực chi theo quy tắc báo cáo FR-24: số tiền âm trừ thẳng; quy đổi Tiền chính theo tỷ giá đã lưu (FR-11); theo quyền xem → không gồm Chi trong Quỹ riêng của người khác (FR-13).
+  - Ngân sách Kỳ trước được sao làm mặc định cho Kỳ mới; phần dư/vượt không chuyển sang Kỳ sau (Chuyển Ngân sách dư/vượt thuộc FR-27; khác Carry-over FR-54). [ASSUMPTION]
+  - Chuyển khoản tính như Chi không vào Ngân sách theo Danh mục (FR-50) [ASSUMPTION]. Dòng tách tính theo từng dòng (FR-18, P2).
+
+FR-27 [P3] (F14) Báo cáo nâng cao: Thành viên so sánh chi tiết các Kỳ theo từng Danh mục và xuất báo cáo PDF; Chủ hộ dùng Ngân sách nâng cao (Chuyển Ngân sách dư/vượt, Ngân sách theo Quỹ, so sánh Ngân sách nhiều Kỳ — §3, [ASSUMPTION: nội dung — Q4]).
+  - So sánh chi tiết: một bảng đặt mọi Danh mục qua N Kỳ cạnh nhau, có chênh lệch số tiền và phần trăm. Khác xu hướng một Danh mục ở FR-24. [ASSUMPTION: nội dung so sánh — Q4]
+  - Xu hướng nhiều khoảng (FR-24), cách xem Tháng (FR-25), xuất Excel (FR-31) là Miễn phí, đã chuyển khỏi FR-27.
+  - File PDF chỉ chứa dữ liệu người xuất được xem (FR-13).
+  - [ASSUMPTION: thuộc Gói trả phí như tài liệu gốc — chờ xác nhận, Q4]
+
+FR-28 [P2] Nhắc Giao dịch định kỳ: Thành viên nhận thông báo đẩy trước ngày đến hạn của Giao dịch định kỳ (mặc định trước 1 ngày, tắt được).
+  - [ASSUMPTION: tính năng mới, tài liệu kỹ thuật chưa định nghĩa thông báo]. Theo Ngôn ngữ giao diện (FR-43); theo riêng tư FR-13.
+
+FR-29 [P2] Cảnh báo Ngân sách: Chủ hộ và Người ghi nhận thông báo khi số đã chi của một Danh mục đạt 80% và 100% Ngân sách (tắt được). Số đã chi theo quyền xem của người nhận (FR-13, FR-26).
+  - Không hiện số tiền trên màn hình khoá nếu khoá app (FR-2) bật.
+
+FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập file xuất Excel/CSV của Money Manager (Realbyte): Tài khoản tiền, Danh mục, Giao dịch.
+  - Trước khi ghi: bản xem trước, số dòng hợp lệ, từng dòng lỗi kèm lý do.
+  - Danh mục/Tài khoản tiền chưa có → đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản MM ánh xạ được thành Quỹ chung. [ASSUMPTION]
+  - Nhập lại cùng file không tạo Giao dịch trùng. [ASSUMPTION]
+  - **Được nhập:** Tài khoản tiền (tên, nhóm, tiền tệ, số dư ban đầu), Danh mục và Danh mục con, Thu và Chi (kể cả số tiền âm), Chuyển khoản, ghi chú, ngày giờ, tiền tệ. Hai dòng chuyển đi/chuyển đến của cùng Chuyển khoản ghép thành **một** Chuyển khoản nội bộ; phí thành khoản Chi gắn kèm (FR-14); Chuyển khoản khác tiền tệ giữ số tiền hai phía (FR-11); khoản Chi trả góp vào sổ với đủ số tiền ở ngày mua (FR-53). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14). [ASSUMPTION: theo nội dung file xuất của Money Manager — cần file mẫu thật, §11]
+  - **Không nhập được, khai lại bằng tay:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại. [ASSUMPTION: file xuất của Money Manager không chứa các phần này]
+  - UJ-1: ngoại lệ Danh mục không khớp → đề xuất tạo mới hoặc gộp vào Danh mục có sẵn trước khi ghi.
+  - Q14: làm ở tầng 3, sau khi đã có mọi loại Tài khoản tiền; lấy file xuất mẫu thật trước khi bắt đầu tầng.
+
+FR-31 [P1] (F08 + pháp lý + Google Play) Xuất dữ liệu và xoá tài khoản: Mọi Thành viên xuất được dữ liệu Hộ mình được xem (FR-13), toàn bộ hoặc một khoảng thời gian, ra Excel, CSV hoặc JSON (Excel Miễn phí, chuyển từ FR-27). Người dùng tự xoá được tài khoản và dữ liệu đi kèm; Chủ hộ xoá được cả Hộ. Xoá tài khoản là điều kiện bắt buộc lên Google Play (CR-10), có từ bản đầu tiên qua Google Play. [ASSUMPTION: chọn khoảng thời gian khi xuất; mọi Thành viên, kể cả Người xem, đều xuất được như ở Money Manager]
+  - **Xuất:**
+    - Mọi định dạng theo riêng tư Quỹ riêng: chỉ chứa Quỹ riêng của chính người xuất; Chuyển khoản vào/ra Quỹ riêng của người khác ghi "Quỹ riêng". Không ai, kể cả Chủ hộ, xuất được Quỹ riêng của người khác.
+    - Excel, CSV dùng tên cột theo Ngôn ngữ giao diện (FR-43); Excel dùng cùng bộ cột với file mẫu nhập (FR-57).
+    - JSON dùng tên trường kỹ thuật cố định, không theo ngôn ngữ, kèm phiên bản định dạng, để khôi phục được (FR-49) dù khác ngôn ngữ.
+    - File xuất gồm cả Ghi chú theo ngày (FR-55), Trả góp (FR-53), cài đặt Tài khoản tiền (loại kể cả Quỹ; nhóm; Tính vào tổng; Chuyển khoản tính như Chi; cài đặt thẻ). [ASSUMPTION]
+  - **Xoá tài khoản:**
+    - Hai đường vào: (1) trong app, Cài đặt → Tài khoản, ≤ 3 lần chạm từ màn hình chính; (2) trên bản web qua link công khai không cần cài app (người đã gỡ app vẫn đăng nhập và xoá được). Link khai báo trong mục An toàn dữ liệu (Data safety) Google Play.
+    - Người dùng tự hoàn tất, không phải gửi email/liên hệ hỗ trợ. Xác nhận hai bước.
+    - Xoá thật tài khoản đăng nhập và dữ liệu cá nhân, không chỉ vô hiệu hoá/tạm khoá. Dữ liệu đang dùng bị xoá ngay khi hoàn tất; bản sao lưu máy chủ giữ dữ liệu đã xoá tối đa 14 ngày (AD-16, giải Q7). Chính sách bảo mật công bố đúng thời hạn này.
+    - Dữ liệu giữ lại sau khi xoá (nghĩa vụ pháp lý hoặc thuộc Hộ còn Thành viên khác) và thời hạn giữ nêu rõ trên màn xác nhận và trong chính sách bảo mật.
+    - Người bị xoá không còn trong Hộ nào; Giao dịch họ tạo trong Hộ còn Thành viên khác ở lại nhưng tên Người tạo đổi thành "Thành viên cũ". Quỹ riêng xử lý như khi rời Hộ (FR-6). [ASSUMPTION]
+    - Hộ mà người xoá là Thành viên duy nhất bị xoá cùng tài khoản.
+    - Chủ hộ của Hộ còn Thành viên khác **không bị chặn xoá**: trong luồng xoá, app yêu cầu chọn Chủ hộ mới; bỏ qua → quyền Chủ hộ chuyển cho Người ghi vào Hộ sớm nhất, không có Người ghi thì cho Thành viên vào Hộ sớm nhất; Thành viên trẻ em không bao giờ được chọn (FR-47). [ASSUMPTION]
+    - Người đang là người mua Gói trả phí: trước khi xoá, nhắc phải tự huỷ gói trên Google Play/App Store (app không huỷ thay) và mở trang quản lý gói của cửa hàng. Khi tài khoản bị xoá, Hộ được áp Gói đó về Gói Miễn phí theo FR-34. (Gói bán từ P3.)
+    - Rút lại đồng ý xử lý dữ liệu (CR-1) xử lý như yêu cầu xoá tài khoản, qua cùng màn xác nhận hai bước. [ASSUMPTION]
+    - (từ P3) App iOS có cùng luồng xoá trong app theo yêu cầu App Store.
+  - Q14: thuộc "Cổng phát hành" của P1.
+
+FR-32 [P2] Luồng làm quen (§4.10 — P2): Người dùng mới được dẫn qua: tạo Hộ hoặc nhập Lời mời → (tuỳ chọn) nhập từ Money Manager → tạo Tài khoản tiền đầu tiên → ghi Giao dịch đầu tiên → mời Thành viên. [ASSUMPTION: cả tính năng — tài liệu gốc chưa có]
+  - Mỗi bước bỏ qua được và làm lại được sau trong cài đặt.
+  - Người được mời vào Hộ có sẵn dữ liệu bỏ qua bước tạo Hộ và Tài khoản tiền.
+  - Theo Ngôn ngữ giao diện (FR-43).
+
+FR-33 [P3] (F12) Mua Gói trả phí: Chủ hộ và Người ghi (kể cả Người ghi tạm khoá) mua Premium hoặc AI Ultra Plus qua Google Play hoặc App Store, theo tháng hoặc năm, áp cho một Hộ mình chọn, và nâng/hạ giữa hai Gói.
+  - Lúc mua chọn một Hộ mình là Chủ hộ hoặc Người ghi; mỗi Gói trả phí áp cho đúng một Hộ tại một thời điểm.
+  - Người mua chuyển Gói sang Hộ khác của mình bất cứ lúc nào; Hộ mới có Gói ngay, Hộ cũ về Gói Miễn phí ngay (FR-34).
+  - Gói đi theo người mua: người mua rời/bị xoá khỏi Hộ (FR-6) hay xoá tài khoản (FR-31) → Hộ mất Gói ngay, về Gói Miễn phí (FR-34). Người mua chọn Hộ khác để áp; lúc chưa chọn, Gói ở trạng thái chưa áp. [ASSUMPTION: trạng thái chưa áp]
+  - Hộ đã có Gói đang áp → cảnh báo Thành viên khác trước khi thanh toán (Gói nào, ai mua, ngày hết hạn). Hộ được áp hai Gói hưởng Gói cao hơn; một Gói rời/hết hạn thì giữ Gói còn lại. [ASSUMPTION]
+  - Nâng Premium → AI Ultra Plus hiệu lực ngay; hạ từ chu kỳ thanh toán sau, theo quy tắc cửa hàng. [ASSUMPTION]
+  - Áp cho mọi Thành viên trên mọi thiết bị, kể cả bản web, trong ≤ 1 phút sau thanh toán thành công hoặc sau khi chuyển Gói.
+  - Quyền lợi do máy chủ quyết định sau khi xác minh với cửa hàng; app không tự mở Gói.
+  - Chỉ người mua huỷ/gia hạn được, qua cửa hàng; khôi phục giao dịch mua trên thiết bị mới được.
+  - Mọi Thành viên thấy Gói đang áp, người mua, ngày hết hạn trong cài đặt Hộ.
+  - Người mua bị đổi thành Người xem vẫn giữ Gói đang áp cho Hộ đó. [ASSUMPTION]
+  - Bán theo tháng/năm, không bán trọn đời; giá chưa chốt (Q2), tham chiếu 39–59 nghìn/tháng, 149–449 nghìn/năm (§5).
+
+FR-34 [P3] Hộ mất Gói trả phí: Gói đang áp hết hạn mà không gia hạn, hoặc rời Hộ cùng người mua → Hộ về Gói Miễn phí, không mất dữ liệu — trừ khi còn Gói trả phí khác đang áp. Hết hạn hiệu lực khi hết chu kỳ thanh toán; rời Hộ, chuyển Gói, xoá tài khoản hiệu lực ngay.
+  - Không Thành viên nào bị xoá khỏi Hộ.
+  - Hộ có > 1 Người ghi: Chủ hộ chọn một Người ghi giữ quyền ghi; còn lại thành Người ghi tạm khoá tới khi có Gói trả phí lại.
+  - Chủ hộ chọn được từ khi app báo Gói sắp hết hạn (7 ngày trước), hoặc ngay khi mất Gói vì lý do khác; đổi lựa chọn được bất cứ lúc nào. Chưa chọn → Người ghi vào Hộ sớm nhất giữ quyền ghi. Người ghi đang giữ quyền ghi rời Hộ → Người ghi tạm khoá vào Hộ sớm nhất có lại quyền ghi. [ASSUMPTION]
+  - Người ghi tạm khoá không chiếm chỗ Người xem; Chủ hộ đổi được Người ghi tạm khoá thành Người xem nếu còn chỗ (FR-6).
+  - Hộ có Người ghi tạm khoá hoặc vượt giới hạn Gói Miễn phí vẫn giữ mọi Thành viên nhưng không mời thêm được tới khi có Gói trả phí lại hoặc tự giảm về giới hạn.
+  - Quỹ chung vượt giới hạn theo FR-13. Ảnh đã tải vẫn giữ; ảnh mới bị chặn khi vượt dung lượng ảnh Gói Miễn phí (FR-19). [ASSUMPTION]
+  - Hạn mức Lượt AI về mức Miễn phí từ lần đặt lại kế tiếp (00:00 giờ Việt Nam, FR-40). [ASSUMPTION]
+  - Quảng cáo xuất hiện lại (FR-35).
+
+FR-35 [P3] (F11) Quảng cáo: Gói Miễn phí trên app mobile hiển thị quảng cáo không cá nhân hoá (thời điểm §9.3).
+  - Không quảng cáo nào chắn luồng ghi Giao dịch (từ lúc mở form tới lúc lưu xong).
+  - Định dạng: banner; toàn màn hình chỉ ở điểm chuyển màn hình ngoài luồng ghi. [ASSUMPTION]
+  - Vị trí và tần suất chỉnh từ xa, không cần phát hành app (FR-36).
+  - Không quảng cáo trên bản web [ASSUMPTION: tài liệu kỹ thuật chỉ nói bản web giai đoạn đầu]; không quảng cáo khi Hộ có Gói trả phí; Thành viên trẻ em không bao giờ thấy quảng cáo.
+  - Không chia sẻ dữ liệu chi tiêu với mạng quảng cáo (§7, CR-4).
+  - Điều kiện trước khi bật: `app-ads.txt` trên website (FR-48).
+
+FR-36 [P1] Cấu hình từ xa: Chủ sản phẩm bật/tắt tính năng, chỉnh giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI mỗi ngày), tần suất quảng cáo, và đặt phiên bản app tối thiểu.
+  - App dưới phiên bản tối thiểu hiện màn hình bắt buộc cập nhật, không cho ghi tiếp.
+  - Dùng thêm cho: tạm tắt Trợ lý AI khi vượt chi phí (NFR-4); mẫu nhận diện thông báo ngân hàng (backlog §9.4).
+
+FR-37 [P3] Ghi bằng tin nhắn (§4.13 — P3): Chủ hộ và Người ghi nhắn cho Trợ lý AI một câu mô tả khoản thu/chi/chuyển và nhận lại Giao dịch đề xuất.
+  - Ví dụ: "vừa mua đồ ăn sáng hết 20k" → Chi, 20.000đ, Danh mục ăn sáng (hoặc gần nhất trong Danh mục của Hộ), thời điểm hiện tại.
+  - Hiểu số tiền đời thường: `20k`, `20 nghìn`, `1tr2`, `1,2 triệu`, `500 cành`. [ASSUMPTION: bộ cách viết cụ thể do UX/thử nghiệm chốt]
+  - Hiểu thời gian tương đối: "hôm qua", "sáng nay", "thứ 7 tuần trước".
+  - Một tin nhắn nhiều khoản ("cà phê 30k, gửi xe 5k") → nhiều Giao dịch đề xuất, xác nhận từng cái hoặc tất cả.
+  - Thiếu số tiền → hỏi lại thay vì đoán; câu trả lời cho câu hỏi lại không tính thêm Lượt AI. [ASSUMPTION]
+  - Trường tự suy ra (không có trong câu) được đánh dấu để Người dùng kiểm tra.
+  - Tin không phải khoản thu/chi → trả lời chỉ hỗ trợ ghi Giao dịch, không tạo đề xuất; vẫn tính 1 Lượt AI.
+  - Chung §4.13: cần mạng (mất mạng → báo cần mạng và mở form ghi tay); Người xem và Người ghi tạm khoá không dùng; không có gì vào sổ khi chưa xác nhận.
+
+FR-38 [P3] Ghi bằng ảnh hoá đơn: Chủ hộ và Người ghi chụp/chọn ảnh hoá đơn gửi Trợ lý AI và nhận Giao dịch đề xuất.
+  - Trích tổng tiền, ngày giờ, tên cửa hàng; hoá đơn nhiều món thuộc nhiều Danh mục → đề xuất Dòng tách (FR-18).
+  - Ảnh được đính kèm vào Giao dịch khi xác nhận (FR-19) và tính vào dung lượng ảnh của Hộ.
+  - Ảnh mờ, không phải hoá đơn, không đọc được tổng tiền → nói rõ lý do, mời chụp lại hoặc ghi tay; vẫn tính 1 Lượt AI.
+
+FR-39 [P3] Xác nhận trước khi lưu: Mọi Giao dịch đề xuất hiện dạng thẻ đủ trường, sửa được trên thẻ, hai lựa chọn Xác nhận hoặc Bỏ.
+  - Chỉ khi Xác nhận mới vào sổ và đồng bộ tới Thành viên khác.
+  - Giao dịch vào sổ qua Trợ lý AI đánh dấu nguồn "Trợ lý AI" và lưu ai xác nhận.
+  - Giao dịch đề xuất chưa xử lý giữ trong khung trò chuyện tới 00:00 giờ Việt Nam rồi tự huỷ. [ASSUMPTION]
+
+FR-40 [P3] Hạn mức Lượt AI theo Gói: Mỗi Hộ mỗi ngày: **Miễn phí 5**, **Premium 50**, **AI Ultra Plus không giới hạn**.
+  - Tính chung cả Hộ, không theo Thành viên; đặt lại 00:00 giờ Việt Nam. [ASSUMPTION: mốc đặt lại]
+  - Tính 1 Lượt: mỗi tin nhắn hoặc ảnh gửi đi, kể cả tin ngoài chủ đề và ảnh không đọc được. [ASSUMPTION]
+  - Không tính: sửa thẻ, xác nhận, bỏ; câu trả lời cho câu hỏi lại; lần gửi lỗi do hệ thống.
+  - Số lượt còn lại luôn hiện trong khung trò chuyện (UJ-6: "Hộ còn 47/50 lượt hôm nay").
+  - Hết lượt: báo hết, mở form ghi tay với nguyên văn câu vừa nhắn (nếu có) trong ô ghi chú, giới thiệu Gói cao hơn.
+  - AI Ultra Plus có ngưỡng sử dụng hợp lý (Q10); vượt thì tạm chậm lại chứ không chặn hẳn; hành vi cụ thể chốt cùng Q10. [ASSUMPTION]
+  - Hạn mức chỉnh từ xa (FR-36); con số tạm thời tới khi có ước tính chi phí mỗi Lượt AI (§5).
+
+FR-41 [P3] Đề xuất theo thói quen của Hộ: Trợ lý AI dùng Danh mục, Tài khoản tiền, Mẫu giao dịch của chính Hộ, không tự tạo Danh mục mới. Tài khoản tiền chỉ gồm cái người nhắn được xem (Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác). Đề xuất Chuyển khoản không có Danh mục.
+  - Thành viên sửa Danh mục trên thẻ → lần sau câu tương tự trong Hộ ưu tiên Danh mục đã sửa. [ASSUMPTION]
+  - Tài khoản tiền mặc định khi câu không nói rõ: tài khoản Thành viên đó dùng gần nhất. [ASSUMPTION]
+
+FR-42 [P3] Đồng ý và bật/tắt Trợ lý AI: Lần đầu dùng, Người dùng được giải thích dữ liệu nào gửi tới nhà cung cấp AI và phải đồng ý riêng (CR-9). [ASSUMPTION: đồng ý riêng, tách khỏi đồng ý ở CR-1] Người dùng tắt được cho mình; Chủ hộ tắt được cho cả Hộ.
+  - Tắt không ảnh hưởng Giao dịch đã ghi.
+  - Thành viên trẻ em không dùng Trợ lý AI (FR-47).
+
+FR-43 [P1] Chọn ngôn ngữ giao diện: Người dùng chọn tiếng Việt hoặc tiếng Anh trong cài đặt; lần đầu mở app mặc định theo ngôn ngữ thiết bị.
+  - P1: khung đa ngôn ngữ đủ, tiếng Việt hoàn chỉnh; tiếng Anh có thể chưa đủ (chỗ chưa dịch hiện tiếng Việt); ngôn ngữ thiết bị chưa hỗ trợ → mặc định tiếng Việt. (từ P2) tiếng Anh hoàn chỉnh mọi màn hình; ngôn ngữ chưa hỗ trợ → mặc định tiếng Anh. [ASSUMPTION]
+  - Đổi ngôn ngữ hiệu lực ngay, không cần đăng nhập lại, đồng bộ theo Người dùng trên mọi thiết bị.
+  - Mọi chữ do app tạo theo ngôn ngữ đã chọn: màn hình, thông báo lỗi, thông báo đẩy và nhắc (FR-28, FR-29, FR-56), email, luồng làm quen (FR-32), màn đồng ý và chính sách bảo mật (CR-1, CR-2), file xuất (tên cột FR-31), file Excel mẫu (FR-57).
+  - Bản web dùng cùng lựa chọn ngôn ngữ với app.
+  - (từ P2) Trang giới thiệu trên Google Play/App Store có cả hai ngôn ngữ.
+  - Ngôn ngữ thuộc Người dùng, không thuộc Hộ; cùng Hộ có thể người tiếng Việt, người tiếng Anh.
+
+FR-44 [P1] Dữ liệu người dùng không bị dịch: Tên Danh mục, Tài khoản tiền, Quỹ, Mẫu giao dịch, ghi chú là dữ liệu của Hộ, hiện đúng như người tạo nhập, không tự dịch khi đổi ngôn ngữ.
+  - Bộ Danh mục mặc định của Hộ mới tạo theo ngôn ngữ người tạo Hộ; sau đó là dữ liệu Hộ như mọi Danh mục. [ASSUMPTION]
+
+FR-45 [P1] Định dạng theo ngôn ngữ: Số tiền và ngày giờ hiển thị theo quy ước ngôn ngữ đã chọn (`20.000 ₫`, `24/11/2026` tiếng Việt; `₫20,000`, `Nov 24, 2026` tiếng Anh), độc lập với Tiền chính. Ngày đầu tuần theo cài đặt Hộ (FR-23), không theo ngôn ngữ.
+  - Ô nhập hiểu dấu phân cách theo Ngôn ngữ giao diện. Tiền tệ không có phần thập phân (VND): cả `.` và `,` là phân cách hàng nghìn. Ô nhập luôn hiện số tiền đã hiểu trước khi lưu. [ASSUMPTION]
+  - Tiền tệ có phần thập phân (USD, EUR): dấu thập phân theo ngôn ngữ (Việt `,`, Anh `.`), dấu còn lại là phân cách hàng nghìn; số chữ số thập phân không vượt chuẩn tiền tệ. Ví dụ tiếng Việt `1.500,5` USD = 1.500,5 đô; tiếng Anh `1,500.5`. Hiển thị luôn đủ số chữ số (`1.500,50 US$`). [ASSUMPTION]
+
+FR-46 [P3] Trợ lý AI song ngữ: Trợ lý AI hiểu tin nhắn tiếng Việt, tiếng Anh (kể cả trộn trong một câu) và trả lời theo Ngôn ngữ giao diện của Người dùng. [ASSUMPTION: Trợ lý AI song ngữ ngay khi ra mắt]
+  - "just bought breakfast 20k" cho kết quả tương đương "vừa mua đồ ăn sáng hết 20k".
+  - Đọc được hoá đơn in tiếng Việt hoặc tiếng Anh.
+
+FR-47 [P2] Thành viên trẻ em: Chủ hộ đánh dấu một Thành viên (khi tạo Lời mời hoặc sau đó trong cài đặt Hộ) là Thành viên trẻ em; chỉ Chủ hộ sửa được dấu này. [ASSUMPTION: cách đánh dấu; ngưỡng dưới 16 tuổi — Q12]
+  - Lời mời cho Thành viên trẻ em chỉ dùng được sau khi Chủ hộ xác nhận một trong hai: mình là cha mẹ/người giám hộ, hoặc đã có đồng ý của cha mẹ/người giám hộ. Lưu bằng chứng (ai, lúc nào, phiên bản điều khoản) (CR-8).
+  - Khi lên P2, Chủ hộ của Hộ tạo ở P1 được nhắc rà soát và đánh dấu Thành viên trẻ em đã có trong Hộ.
+  - Thành viên trẻ em không bao giờ thấy quảng cáo (FR-35, từ P3), không dùng Trợ lý AI, không nhận quyền Chủ hộ (kể cả khi Chủ hộ xoá tài khoản, FR-31). [ASSUMPTION]
+
+FR-48 [P2] Website công khai (§4.15 — P2): Chủ sản phẩm đăng website công khai gồm trang giới thiệu, chính sách bảo mật, điều khoản, link tới bản web (FR-21), bằng tiếng Việt và tiếng Anh. [ASSUMPTION: tài liệu kỹ thuật có trang giới thiệu và app-ads.txt nhưng chưa thành yêu cầu]
+  - Tên miền trùng địa chỉ developer website khai báo trên Google Play/App Store.
+  - (từ P3) Trước khi bật quảng cáo (FR-35), website có `app-ads.txt` hợp lệ theo mạng quảng cáo (addendum §1).
+  - Lưu ý: chính sách bảo mật **tối thiểu** tiếng Việt phải có từ P1 (CR-2, §9.1) dù FR-48 là P2.
+
+FR-49 [P2] Khôi phục từ file xuất của OurMoney: Chủ hộ tạo Hộ mới từ file JSON do OurMoney xuất (FR-31), để khôi phục hoặc chuyển dữ liệu. [ASSUMPTION: tính năng mới]
+  - Luôn vào Hộ mới, không trộn vào Hộ đang có (tránh trùng). [ASSUMPTION]
+  - Xem trước như FR-30; file hỏng hoặc khác phiên bản định dạng báo lỗi rõ.
+  - Thành viên không khôi phục theo; Giao dịch giữ tên Người tạo dạng chữ; Chủ hộ mời lại qua Lời mời (FR-4). [ASSUMPTION]
+  - File chỉ có những gì người xuất được xem: Quỹ riêng của người xuất thành Quỹ riêng của người khôi phục; Quỹ riêng của người khác không có → Hộ mới chỉ thấy Chuyển khoản vào/ra, phía Quỹ ghi "Quỹ riêng", không mở được (như Quỹ riêng của Thành viên đã rời, FR-6). [ASSUMPTION]
+  - Người dùng không cần tự giữ file để an toàn: đã sao lưu ở máy chủ (NFR-9).
+
+FR-50 [P1] Chuyển khoản tính như Chi: Với từng Tài khoản tiền loại tiết kiệm, bảo hiểm, đầu tư hoặc khoản vay, Chủ hộ bật được "Chuyển khoản tính như Chi" (mặc định tắt). Bật → mọi Chuyển khoản nội bộ **vào** tài khoản đó tính là Chi trong báo cáo (FR-24) và tổng Thu/Chi của sổ (FR-25). Ngoại lệ có chủ đích với quy tắc §3, theo Money Manager.
+  - Vẫn là Chuyển khoản nội bộ: không Danh mục; Số dư hai bên tính như mọi Chuyển khoản.
+  - Trong báo cáo theo Tài khoản tiền và theo Quỹ, khoản Chi này thuộc Tài khoản tiền nguồn (ví dụ đóng bảo hiểm từ "Quỹ chi tiêu nhà" là Chi của Quỹ đó) → tổng các dòng = tổng Chi của sổ. [ASSUMPTION]
+  - Bật/tắt áp cho cả Chuyển khoản cũ lẫn mới; báo cáo tính lại. [ASSUMPTION]
+  - Chuyển khoản **ra** (rút tiết kiệm, nhận tiền bảo hiểm) vẫn là Chuyển khoản, không tính là Thu. [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+  - Trong báo cáo theo Danh mục: một dòng riêng mang tên Tài khoản tiền đích. [ASSUMPTION: kiểm tra trên máy đang dùng MM] Không vào Ngân sách theo Danh mục (FR-26) vì không có Danh mục. [ASSUMPTION]
+  - Áp cả cho widget tổng (FR-22) và Carry-over (FR-54).
+  - Rủi ro §11: kiểm tra trên máy MM **trước bước kiến trúc**.
+
+FR-51 [P1] Sao chép Giao dịch: Chủ hộ và Người ghi sao chép một Giao dịch thành Giao dịch mới, chọn **giữ ngày gốc** hoặc **lấy ngày hôm nay**. (Theo Money Manager.)
+  - Bản sao mở ở form ghi để sửa trước khi lưu, rồi là Giao dịch độc lập với Người tạo là người sao chép. [ASSUMPTION]
+  - Không chép ảnh (FR-19), Lịch sử sửa, liên kết Giao dịch định kỳ và Trả góp. [ASSUMPTION]
+  - Gốc là Chuyển khoản vào/ra Quỹ riêng của người khác → bản sao để trống phía Quỹ riêng đó để người sao chép chọn lại Tài khoản tiền (FR-13). [ASSUMPTION]
+
+FR-52 [P1] Sửa hàng loạt: Chủ hộ và Người ghi chọn nhiều Giao dịch, hoặc chọn tất cả kết quả tìm kiếm/lọc (FR-25), rồi cùng lúc đổi ngày, ghi chú và trường khác, hoặc xoá. (Theo Money Manager.)
+  - Trường đổi cùng lúc: ngày, ghi chú, Tài khoản tiền, Danh mục, Tag. [ASSUMPTION: danh sách trường ngoài ngày và ghi chú]
+    - Danh mục chỉ áp cho Giao dịch cùng loại (Danh mục Chi cho Chi, Thu cho Thu).
+    - Tài khoản tiền chỉ áp cho Thu, Chi; Chuyển khoản trong lựa chọn bị bỏ qua với trường này.
+    - Số Giao dịch bị bỏ qua nêu rõ trên màn xác nhận. [ASSUMPTION]
+  - Trước khi áp, hiện số Giao dịch sẽ đổi và xin xác nhận. Mỗi Giao dịch bị đổi có một mục Lịch sử sửa (FR-15); xoá hàng loạt là xoá mềm (FR-14).
+  - Tài khoản tiền mới chỉ chọn trong những cái người sửa được xem (kể cả Quỹ riêng của chính họ). Chuyển khoản vào/ra Quỹ riêng của người khác không chọn được để sửa hàng loạt (FR-13).
+
+FR-53 [P1] Trả góp: Khi ghi khoản Chi trên thẻ tín dụng (FR-9), Chủ hộ và Người ghi chọn được trả góp n tháng. (Theo Money Manager.) Mua trả góp ngoài thẻ (công ty tài chính) ghi bằng Tài khoản tiền loại khoản vay (FR-10).
+  - **Cả số tiền là một khoản Chi vào ngày mua** (chủ sản phẩm 25/11/2026): báo cáo, Ngân sách, dư nợ thẻ tính đủ từ ngày mua. Không ghi thêm Giao dịch cho từng phần → không Chi bị đếm hai lần.
+  - Theo dõi Trả góp chỉ hiện: đã trả x/n, số tiền còn lại, tổng số tiền. Mỗi phần = tổng / n; phần lẻ do chia không hết dồn vào phần đầu. Một phần tính là đã trả khi nó đến hạn trong một chu kỳ sao kê đã chốt. [ASSUMPTION: x/n tính theo chu kỳ sao kê đã chốt]
+  - Phần đến hạn mỗi chu kỳ chỉ dùng tính số phải trả của thẻ (FR-9), thay cho cả khoản.
+  - Sửa hoặc dừng Trả góp (tất toán sớm): khoản Chi gốc giữ nguyên; các phần chưa đến hạn tính lại hoặc dồn hết vào chu kỳ sao kê kế tiếp. [ASSUMPTION]
+  - Chỉ thẻ tín dụng có Trả góp (chủ sản phẩm xác nhận 25/11/2026).
+
+FR-54 [P1] Chuyển số dư sang Kỳ sau (Carry-over): Chủ hộ bật được cài đặt Hộ "Chuyển số dư sang Kỳ sau" (mặc định tắt). Bật → số Còn lại (Thu − Chi) cuối mỗi Kỳ chuyển sang đầu Kỳ kế tiếp trên các cách xem sổ (FR-25); Còn lại Kỳ mới tính cả phần chuyển sang. (Theo Money Manager.) Miễn phí.
+  - Phần chuyển sang là một dòng riêng đầu Kỳ, không phải Giao dịch, đã gồm phần chuyển từ các Kỳ trước nữa. Chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch trong Hộ, kể cả dữ liệu nhập từ Money Manager (FR-30), dù cài đặt bật sau. [ASSUMPTION: điểm bắt đầu — kiểm tra trên máy đang dùng MM]
+  - Dòng chuyển sang hiện ở Ngày, Lịch, Tổng kết; Tuần và Tháng không có. [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+  - Còn lại tính theo quy tắc tổng FR-25 (gồm ngoại lệ FR-50) và theo quyền xem (FR-13).
+  - Màn Tài khoản tiền luôn hiện Số dư luỹ kế, dù bật hay tắt.
+  - Dòng chuyển sang không tính vào báo cáo Thu/Chi (FR-24) hay Ngân sách (FR-26). [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+FR-55 [P1] Ghi chú theo ngày: Chủ hộ và Người ghi tạo, sửa, xoá Ghi chú theo ngày: nội dung chữ gắn với một ngày, không phải Giao dịch, không có số tiền, tuỳ chọn một màu. (Theo Money Manager — tab Note.)
+  - Một ngày có thể có nhiều Ghi chú. Hiện ở cách xem Ngày và Lịch (FR-25), có danh sách riêng, tìm được.
+  - Mọi Thành viên của Hộ thấy mọi Ghi chú theo ngày. [ASSUMPTION: cả Hộ thấy]
+  - Ghi, sửa được khi mất mạng, đồng bộ như Giao dịch (FR-20); có trong file xuất (FR-31). [ASSUMPTION]
+
+FR-56 [P1] Nhắc ghi sổ hằng ngày: Chủ hộ và Người ghi bật được nhắc ghi sổ hằng ngày vào giờ tự chọn; mặc định tắt. (Theo Money Manager.)
+  - Cài đặt theo từng Người dùng và từng thiết bị. [ASSUMPTION: theo thiết bị]
+  - **App Android:** thông báo cục bộ hẹn giờ trên thiết bị, chạy cả khi mất mạng.
+  - **Bản web (kể cả iPhone), P1 mức cố gắng:** thông báo đẩy từ máy chủ; chỉ tới khi thiết bị có mạng lúc đến giờ và Người dùng đã cho phép thông báo; trên iPhone chỉ khi bản web đã thêm vào màn hình chính (iOS 16.4+). Trình duyệt có thể trễ hoặc không hiện; app không hứa nhắc luôn tới. (addendum §10) [ASSUMPTION: có nhắc trên bản web ở P1]
+  - Nội dung không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
+
+FR-57 [P1] Nhập hàng loạt từ file Excel theo mẫu: Chủ hộ tải file Excel mẫu trong app, điền Giao dịch (từ bất kỳ nguồn nào) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
+  - Cột mẫu: ngày giờ, loại (Thu, Chi, Chuyển khoản nội bộ), số tiền, tiền tệ, Tài khoản tiền, Tài khoản tiền đích, tỷ giá và số tiền đích (Chuyển khoản khác tiền tệ), phí, Danh mục, Danh mục con, ghi chú, Tag. Không có cột Quỹ. Tên cột theo Ngôn ngữ giao diện (FR-43). [ASSUMPTION: bộ cột của mẫu]
+  - Xem trước, báo dòng hợp lệ và từng dòng lỗi kèm lý do, ánh xạ Danh mục/Tài khoản tiền, chống nhập trùng như FR-30.
+  - Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14).
+  - File Excel xuất từ OurMoney (FR-31) dùng cùng bộ cột nên nhập lại được qua FR-57. [ASSUMPTION]
+
+### NonFunctional Requirements
+
+Xuyên suốt (§6) — áp từ P1 trừ khi ghi khác:
+- NFR-1 Offline: mọi thao tác xem, tạo, sửa Giao dịch dùng được khi mất mạng; không mất dữ liệu đã ghi khi app bị tắt trước lúc đồng bộ.
+- NFR-2 Đồng bộ: khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Dữ liệu đặt ở `asia-southeast1` (Q13, đã giải). [ASSUMPTION: tài liệu gốc ghi "vài giây"]
+- NFR-3 Nền tảng: Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget (chỉ app mobile), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và giới hạn bản web ở FR-21 (kể cả nhắc ghi sổ mức cố gắng, FR-56).
+- NFR-4 Chi phí: hạ tầng 0 USD ở giai đoạn gia đình; gần 0 USD tới ~1.000 người dùng hoạt động/ngày; cảnh báo khi vượt ngân sách đặt trước. Chi phí AI đo riêng theo Hộ và theo Gói; có cảnh báo và tạm tắt Trợ lý AI từ xa khi vượt ngân sách (phần AI từ P3).
+- NFR-5 Mở rộng: tới 10.000 Hộ hoạt động, mỗi Hộ tới 10 Thành viên và 5.000 Giao dịch/năm, không phải thay kiến trúc. [ASSUMPTION: con số]
+- NFR-6 Bảo mật: mã hoá khi truyền và khi lưu; mỗi Hộ chỉ đọc được dữ liệu của mình (FR-5); không bao giờ lưu mật khẩu ngân hàng.
+- NFR-7 Đổi được backend: chuyển hạ tầng máy chủ mà Người dùng không phải đăng nhập lại, không mất dữ liệu, quay về hạ tầng cũ ngay khi lỗi (cách làm ở addendum).
+- NFR-8 Quan sát: ghi crash, số liệu sử dụng ẩn danh, cảnh báo chi phí. Số liệu sử dụng không chứa số tiền, ghi chú, tên Tài khoản tiền hay Danh mục.
+- NFR-9 Sao lưu: sao lưu định kỳ ở máy chủ, Người dùng không tự sao lưu; mất dữ liệu tối đa 24 giờ khi khôi phục từ sao lưu. [ASSUMPTION: RPO] (AD-16: sao lưu hằng ngày giữ 14 ngày, PITR 7 ngày — §12 Q7.)
+- NFR-10 Độ ổn định: tỷ lệ phiên không crash ≥ 99,5%. [ASSUMPTION]
+- NFR-11 Khả năng tiếp cận: hỗ trợ cỡ chữ hệ thống và trình đọc màn hình ở luồng ghi Giao dịch và xem báo cáo; cỡ chữ hệ thống tới 200% không vỡ luồng ghi. [ASSUMPTION] App có cài đặt "Cỡ chữ" riêng (100–200%, mặc định theo hệ thống trên app native) vì Safari iPhone không truyền cỡ chữ hệ thống cho bản web (chủ sản phẩm 25/11/2026).
+- NFR-12 Thời gian: ngày giờ lưu theo UTC, hiển thị theo múi giờ thiết bị. Mốc theo ngày của hệ thống (đặt lại Lượt AI FR-40, huỷ Giao dịch đề xuất FR-39) dùng giờ Việt Nam.
+
+Riêng Trợ lý AI (§4.13) — P3:
+- NFR-AI-1 [P3]: thời gian từ gửi tới nhận Giao dịch đề xuất ≤ 5 giây với tin nhắn, ≤ 10 giây với ảnh, ở 90% trường hợp. [ASSUMPTION]
+- NFR-AI-2 [P3]: đo và cảnh báo chi phí AI theo NFR-4 (đo theo Hộ và Gói, tạm tắt từ xa).
+- Ngoài phạm vi bản đầu: hỏi đáp chi tiêu, tư vấn tài chính [ASSUMPTION — Q9]; nhắn giọng nói; Trợ lý AI tự ghi không cần xác nhận.
+
+Riêng ngôn ngữ và định dạng (§4.14):
+- NFR-L10N-1 [P1]: thêm ngôn ngữ mới chỉ cần thêm bản dịch, không sửa/phát hành lại logic tính năng; không chữ hiển thị nào viết cứng trong mã.
+- NFR-L10N-2 [P1]: giao diện chịu được chữ dài hơn tiếng Việt ~40% mà không vỡ bố cục. [ASSUMPTION]
+- NFR-L10N-3 [P2 trở đi; P1 chỉ yêu cầu tiếng Việt]: từ P2 mọi tính năng ra mắt phải đủ hai ngôn ngữ, không phát hành màn hình chỉ một ngôn ngữ; ở P1 chỉ bắt buộc tiếng Việt hoàn chỉnh (FR-43). [ASSUMPTION]
+- Ngoài phạm vi bản đầu: ngôn ngữ phải sang trái; ngôn ngữ thứ ba (Q11).
+
+#### Compliance Requirements (CR)
+
+Căn cứ: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 (hiệu lực 01/01/2026), Nghị định 356/2025/NĐ-CP (thay NĐ 13/2023): thông tin tài khoản ngân hàng và lịch sử giao dịch là dữ liệu cá nhân nhạy cảm; lưu đám mây ngoài VN = chuyển dữ liệu ra nước ngoài. Mức phạt tới 5% doanh thu. [NOTE FOR PM] cần chuyên gia pháp lý xác nhận CR-6…CR-9 trước beta công khai.
+
+| Mã | Yêu cầu | Hạn |
+| --- | --- | --- |
+| CR-1 | Màn hình đồng ý xử lý dữ liệu khi đăng ký, nêu rõ dữ liệu nhạy cảm và mục đích; rút lại được (xử lý như yêu cầu xoá tài khoản, FR-31); lưu bằng chứng đồng ý (ai, lúc nào, phiên bản điều khoản). | P1 |
+| CR-2 | Chính sách bảo mật công khai trên website (FR-48; bắt buộc với Google Play, App Store, AdMob). Màn đồng ý và chính sách có bản tiếng Việt và tiếng Anh; khác nhau thì bản tiếng Việt có giá trị. [ASSUMPTION] | Bản tối thiểu tiếng Việt: P1, trước lần đầu lên Google Play. Bản đầy đủ song ngữ trên website: P2 |
+| CR-3 | Xuất dữ liệu Người dùng được xem, gồm toàn bộ dữ liệu của chính họ kể cả Quỹ riêng (FR-31); xoá toàn bộ dữ liệu của Người dùng hoặc cả Hộ (FR-31). | P1 |
+| CR-4 | Quảng cáo không cá nhân hoá; không chia sẻ dữ liệu chi tiêu cho mạng quảng cáo (FR-35). | P3 |
+| CR-5 | Nhật ký thao tác quản trị (thao tác của Chủ sản phẩm và đội vận hành trên dữ liệu người dùng) [ASSUMPTION: phạm vi]; quy trình xử lý và thông báo khi lộ lọt dữ liệu. | P2 |
+| CR-6 | Hồ sơ DPIA và hồ sơ đánh giá chuyển dữ liệu ra nước ngoài, gửi cơ quan có thẩm quyền; nêu vùng đặt dữ liệu (Q13: asia-southeast1). | Trước beta công khai (P2) [ASSUMPTION] |
+| CR-7 | Chỉ định người phụ trách bảo vệ dữ liệu cá nhân. | Trước beta công khai (P2) [ASSUMPTION] |
+| CR-8 | Dữ liệu Thành viên trẻ em (FR-47): Lời mời cần đồng ý của cha mẹ/người giám hộ theo luật, lưu bằng chứng; khi có quảng cáo, Thành viên trẻ em không thấy quảng cáo. [ASSUMPTION: ngưỡng tuổi — Q12] | Đồng ý: trước beta công khai (P2). Quảng cáo: P3, cùng FR-35 |
+| CR-9 | Trợ lý AI: (1) đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42); (2) chỉ gửi tối thiểu: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính họ), Mẫu giao dịch họ được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại — không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên; (3) hợp đồng cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý; (4) nhà cung cấp AI vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6); (5) lịch sử trò chuyện tự xoá sau 30 ngày [ASSUMPTION: thời hạn 30 ngày]. | P3 |
+| CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
+
+#### User Journeys
+
+- UJ-1 [P1] Minh chuyển cả nhà từ Money Manager sang trong một buổi tối: đăng nhập Google → đồng ý dữ liệu → tạo Hộ, Kỳ bắt đầu ngày 5 → nhập file MM, xem trước 3 dòng lỗi, sửa ánh xạ → mời Lan (Người ghi) qua Zalo → Lan mở bản web trên iPhone thấy đúng Số dư, ghim lên màn hình chính (FR-1, FR-3, FR-4, FR-21, FR-23, FR-30, CR-1).
+- UJ-2 [P1] Lan ghi tiền đi chợ dưới hầm không sóng: bản web, PIN, Mẫu "Đi chợ" từ Quỹ chung "Quỹ chi tiêu nhà", gõ `350000+42000` → 392.000 ₫, dấu "chờ đồng bộ"; xung đột sửa offline theo FR-15 (FR-2, FR-13, FR-15, FR-16, FR-20, FR-21).
+- UJ-3 [P1] Minh đối chiếu cuối Kỳ trên laptop: lọc theo Techcombank, ghi Chuyển khoản có phí 3.300đ, Trả thẻ (Trả góp tủ lạnh 3/6), nạp Quỹ, báo cáo theo Danh mục/Quỹ, bảo hiểm tính là Chi, so Ngân sách, xuất CSV (FR-9, FR-13, FR-14, FR-24, FR-25, FR-26, FR-31, FR-50, FR-53).
+- UJ-4 [P3] Bin vào xem miễn phí (Người xem, Thành viên trẻ em, đồng ý cha mẹ — FR-47 từ P2), bà ngoại cần ghi thì nhà mua Premium; ngoại lệ hết hạn → FR-34 (FR-4, FR-33, FR-34, FR-35, FR-47).
+- UJ-5 [P1; nhắc ngày 9 từ P2] Lan không quên học phí Bin: Giao dịch định kỳ ngày 10 hằng tháng, bỏ qua riêng tháng 6, tháng 7 tự xuất hiện lại (FR-17; FR-28 từ P2).
+- UJ-6 [P3] Lan ghi bằng một câu nhắn và một ảnh: "vừa mua đồ ăn sáng hết 20k" → xác nhận; hoá đơn 12 món → 1.284.000đ tách 3 Dòng tách; "Hộ còn 47/50 lượt hôm nay"; hết lượt/mất mạng → form ghi tay (FR-37…FR-41, FR-18, FR-19).
+
+### Additional Requirements
+
+#### Starter template / khởi tạo dự án
+
+> ⚠️ **Ảnh hưởng Epic 1 Story 1:** spine không chỉ định starter template bên thứ ba; Story 1.1 dựng khung bằng tay theo seed dưới đây.
+
+**Spine KHÔNG chỉ định starter template hay scaffold có sẵn** (không có template bên thứ ba, không ghi cờ `flutter create`, không ghi lệnh `firebase init`, không ghi project ID cụ thể). Spine cung cấp một **seed cụ thể** để dựng khung bằng tay — đây là đầu vào cho Epic 1 Story 1:
+
+**Nền tảng & phạm vi (frontmatter spine):** App Flutter **Android + web ở P1**, iOS ở P3; backend Firebase; hosting Cloudflare. Mô hình: Ports & Adapters (hexagonal), offline-first trên cache Firestore, một cổng ghi duy nhất (`LedgerWriter`), thao tác vượt ranh giới tin cậy qua Command phía máy chủ.
+
+**Cây mã nguồn khởi đầu (Seed, nguyên văn):**
+
+```text
+lib/
+  app/            bootstrap (Firebase, ErrorReporter, đồng ý, semantics web), DI, router, flavor
+  presentation/   <feature>/ màn hình, widget, provider
+  domain/         <feature>/ entities, usecases, ports
+                  money/ (AD-10), period/ (AD-9), reports/ (hàm thuần AD-2, AD-11), ledger/ (port LedgerWriter, LedgerStore)
+  data/
+    firestore/    ledger_writer/ + outbox/ (AD-20), sync/ (AD-21), <feature>/ DTO, mapper, repository
+    memory/       adapter cho test
+  services/       interface: auth, error_reporter, analytics, feature_flags, notifications, widget, push
+    impl/         Firebase, Crashlytics + interop web, local notifications, home_widget
+  l10n/           app_vi.arb, app_en.arb
+web/              service worker (vỏ app + Web Push)
+functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
+                  leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders)
+firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
+```
+
+**Bộ tên tính năng dùng chung trong mọi lớp (Conv):** `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `sync`, `consent`.
+
+**Stack và phiên bản (Stack, kiểm tra 26/11/2026):**
+
+| Thành phần | Phiên bản |
+| --- | --- |
+| Flutter (stable) / Dart | 3.50.1 / 3.14.0 |
+| flutter_riverpod / riverpod_annotation / riverpod_generator | 3.5.0 / 4.0.8 / 4.0.10 |
+| go_router | 18.1.4 |
+| freezed / json_serializable | 4.0.3 / 6.15.2 |
+| firebase_core / cloud_firestore / firebase_auth | 5.2.0 / 7.2.0 / 7.1.0 |
+| cloud_functions / firebase_storage / firebase_remote_config | 7.1.0 / 14.1.0 / 7.1.0 |
+| firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
+| flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
+| uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
+| Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
+| firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
+| firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
+
+Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `vi` + `en` (Conv, Addendum §9).
+
+**Môi trường, vùng, project (AD-16, Seed):**
+- Hai project Firebase: **`dev`** và **`prod`** (spine chỉ đặt tên vai trò, không ghi project ID thật), cả hai ở **`asia-southeast1`**, gói **Blaze**, đặt **cảnh báo ngân sách ngay khi tạo project**.
+- Firestore database **`(default)`** (Storage Rules chỉ đọc được `(default)`); Functions và Storage **cùng vùng** `asia-southeast1`.
+- Flavor Flutter **`dev`** và **`prod`**; bản web preview theo nhánh trỏ vào `dev`.
+- Test tự động chạy trên **Firebase Emulator Suite** (Firestore, Functions, Storage, Auth theo nhu cầu); `dev` có cùng cấu trúc với prod.
+- Prod: sao lưu Firestore hằng ngày giữ 14 ngày + PITR 7 ngày.
+- CI: **GitHub Actions** → build web deploy lên Cloudflare Workers Static Assets; build **AAB** đẩy lên Google Play track thử nghiệm; deploy rules, functions lên Firebase (Seed – sơ đồ triển khai).
+- Cloudflare: Workers Static Assets (bản web PWA, website công khai, `app-ads.txt`, trang xoá tài khoản) + Registrar + DNS + Email Routing (Seed, AD-18).
+- Dịch vụ Firebase cần bật ở P1: Auth, Firestore, Cloud Functions (TS), Cloud Storage (ảnh), Remote Config, Crashlytics, Analytics, FCM (Web Push), App Check, Cloud Monitoring (Seed, AD-6, AD-17).
+
+**Việc dựng khung mà spine yêu cầu kiểm tra ngay:** Crashlytics web SDK (đang preview) qua adapter interop **phải được kiểm tra khi dựng khung**; không dùng được thì thay bằng Sentry (AD-17).
+
+**Quy tắc ghi đè cho khung:** không ChangeNotifier MVVM, không thư mục `ui/` (ghi đè skill `flutter-apply-architecture-best-practices`) (AD-1); provider viết bằng `@riverpod` codegen (Conv); entity bằng `freezed` (Conv); lint `very_good_analysis` (Conv).
+
+---
+
+#### Yêu cầu kỹ thuật từ kiến trúc
+
+##### Kiến trúc & phân lớp
+
+- Mã Flutter chia cấp trên theo lớp `presentation/ domain/ data/ services/ app/`; trong mỗi lớp dùng cùng bộ tên tính năng (danh sách ở trên). (Conv, AD-1)
+- Hướng phụ thuộc chỉ theo sơ đồ: `presentation → domain`; `app → presentation, data, services/impl`; `data/firestore`, `data/memory → domain`; `services/impl → services (interface) → domain`. (AD-1)
+- `domain/` là Dart thuần: không import Flutter, Firebase, hay biết đường dẫn dữ liệu; mọi I/O qua port do `domain/` khai báo. (Design Paradigm, AD-1)
+- **Chỉ `data/` và `services/impl/` được import SDK Firebase, AdMob, RevenueCat.** Không gọi Firebase SDK trong widget. (AD-1, TQKT §7)
+- `presentation/` chỉ gọi use case qua provider Riverpod; không chứa nghiệp vụ. (AD-1)
+- **Chỉ use case được ghi**; mọi lần ghi dữ liệu sổ đi qua `LedgerWriter` (AD-20). (AD-1)
+- Use case trả `Result<T, Failure>` (sealed); **không exception nào vượt ra khỏi `domain/`**. (AD-1, Conv)
+- Mã native (widget Android, Kotlin) **không bao giờ ghi dữ liệu**; widget chỉ đọc và mở form. (AD-1, Capability Map FR-22)
+- `app/` lo bootstrap (Firebase, `ErrorReporter`, đồng ý, semantics web), DI (chọn adapter), router (`go_router`), flavor. (Seed, Stack, Addendum §2)
+- Mỗi Hộ đang mở có đúng một `LedgerStore` trong bộ nhớ; mọi màn hình và báo cáo đọc từ store này, **không tính năng nào tự query Firestore**. (AD-2)
+- Số dư, tổng, báo cáo, Ngân sách, Carry-over, tài sản ròng, tìm kiếm, lần lặp sắp tới là **hàm thuần trong `domain/`** nhận danh sách entity, không biết nguồn dữ liệu (đặt ở `domain/reports/`). (AD-2, Seed)
+- Không lưu bảng tổng hợp nào ở P1 (bỏ `monthly_summaries`); không tổng hợp phía máy chủ bằng trigger. (AD-2)
+- Interface services P1: `auth`, `error_reporter`, `analytics`, `feature_flags`, `notifications`, `widget`, `push`; impl: Firebase, Crashlytics + interop web, local notifications, home_widget. `AdsService`, `BillingService` là adapter P3. (Seed, Deferred, TQKT §7)
+- Có adapter `data/memory/` cho test, song song với `data/firestore/`. (AD-14, Seed)
+
+##### Mô hình dữ liệu & đường dẫn Firestore
+
+- Cây đường dẫn Firestore chính thức (Seed):
+  - `config/app` — `min_write_schema` (chỉ máy chủ ghi)
+  - `consents/{id}` — bằng chứng đồng ý (chỉ máy chủ ghi)
+  - `audit_log/{id}` — nhật ký Command (chỉ máy chủ ghi)
+  - `users/{uid}` — hồ sơ, ngôn ngữ, cỡ chữ, màn mở đầu, màu Thu/Chi
+  - `users/{uid}/devices/{deviceId}` — token Web Push, cài đặt nhắc theo thiết bị
+  - `users/{uid}/note_suggestions/{id}`
+  - `households/{hid}` — tên, `owner_uid` (bản sao do Command ghi), `deleted_at`
+  - `households/{hid}/server/plan` — Gói (chỉ máy chủ ghi)
+  - `households/{hid}/settings/{period|display|currency}` — Chủ hộ ghi
+  - `households/{hid}/members/{uid}` (AD-23); `households/{hid}/memberships/{membership_id}` — `uid`, `status` (chỉ Command ghi; Rules tra `pf:{m}`)
+  - `households/{hid}/invites/{id}`
+  - `households/{hid}/accounts/{id}` — Tài khoản tiền chung, kể cả Quỹ chung; `account_groups/{id}`; `categories/{id}`; `currencies/{code}` — Tiền tệ phụ + tỷ giá hiện hành
+  - `households/{hid}/transactions/{id}` — Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (`pf:{membership_id}`)
+  - `households/{hid}/attachments/{id}`, `history/{id}`, `recurring_rules/{id}`, `installment_plans/{id}`, `templates/{id}`, `budgets/{id}` (ID = UUID v5 `(category_id, nhãn Kỳ)`), `day_notes/{id}`
+  - `households/{hid}/private/{membership_id}` — `default_receiving_fund_id`
+  - `households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}`
+- Thực thể chính (ERD): USER, HOUSEHOLD, MEMBER, INVITE, ACCOUNT, ACCOUNT_GROUP, CATEGORY (cha–con), TRANSACTION (`account_id` / `to_account_id`, `fee_of` tự tham chiếu), ATTACHMENT, HISTORY, INSTALLMENT_PLAN, RECURRING_RULE, PRIVATE_FUND (theo `membership_id`), TRANSFER_SIDE, BUDGET, DAY_NOTE, CONSENT. (Seed)
+- Mặc định ID là **UUID v7 do app sinh**; không dùng ID tự sinh của Firestore làm khoá. (AD-7, TQKT §8)
+- Liên kết bằng **ID dạng chuỗi**, không dùng document reference. (AD-7)
+- **UUID v5 xác định** chỉ dùng ở: lần lặp định kỳ `(rule_id, ngày lặp)`; dòng nhập file `(hid, nguồn, dấu vân tay dòng)`; Ngân sách `(category_id, nhãn Kỳ)`; bản ghi đi kèm `(primary_id, vai_trò)`. (AD-7)
+- `kind` của Giao dịch chỉ có `income | expense | transfer` (sealed); không tính năng nào thêm "loại" Giao dịch mới. (AD-8)
+- Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, **không phải `kind`**. (AD-8)
+- Chuyển khoản **không có `category_id`**. **Không Giao dịch nào có trường Quỹ** (không `fund_id`; Quỹ là Tài khoản tiền). (AD-8, Addendum §3)
+- Tag là mảng chuỗi trên Giao dịch; danh sách Tag là phép suy ra (không lưu riêng). (AD-8)
+- Bản ghi đi kèm mang ID bản ghi chính: khoản Chi phí (`fee_of`), ảnh (`attachments`), Lịch sử sửa, kế hoạch Trả góp, `transfer_side`. (AD-8)
+- Bản ghi đi kèm được ghi, sửa, xoá **cùng batch** với bản ghi chính; ngoại lệ: (a) `transfer_side` của Chuyển khoản người khác tạo — máy chủ Quỹ ghim và dọn sau; (b) kế hoạch Trả góp sửa riêng được, Lịch sử sửa của nó gắn vào `transaction_id` bản ghi chính. (AD-8)
+- Tạo mới **không** sinh mục Lịch sử sửa. (AD-8)
+- Tài khoản tiền là entity có `visibility: shared | private(membershipId)`; hai phía Tài khoản tiền trên Giao dịch có kiểu sealed `AccountRef = Owned(accountId) | PrivateFundOf(membershipId)`. (AD-4)
+- Trả góp: **không sinh Giao dịch cho từng phần**; khoản Chi gốc ghi đủ số tiền vào ngày mua; `installment_plans` (`transaction_id`, `card_account_id`, `n`, `start_cycle`, số tiền mỗi phần, trạng thái tất toán sớm) để tính số phải trả mỗi chu kỳ sao kê và hiện x/n. (Addendum §11; spine không mâu thuẫn — ERD có INSTALLMENT_PLAN, AD-8)
+- Gợi ý trường `accounts` từ addendum (spine không liệt kê, không mâu thuẫn): `type` (`cash`, `bank`, `debit_card` + `linked_account_id`, `ewallet`, `fund`, `credit_card` + `billing_account_id`/`statement_day`/`payment_day`, `overdraft`, `loan`, `savings`, `investment`, `insurance`, `real_estate`, `receivable`, `payable`), `currency`, `group_id`, `sort_order`, `include_in_totals`, `transfer_as_expense`, `deleted_at`, `archived`. **Không dùng** `fund_scope`/`owner_uid` của addendum cho Quỹ riêng — spine thay bằng `visibility` + vùng `private/{membership_id}`. (Addendum §5, §11; AD-3, AD-4)
+- Quy tắc định kỳ gợi ý: `interval_unit`, `interval_n`, `display_mode` (`on_date` | `from_period_start`) + `effective_from`, `version` của spine. (Addendum §11, AD-13)
+- `day_notes`: ngày, nội dung, màu, Người tạo; đồng bộ offline như Giao dịch. (Addendum §11)
+- Dữ liệu chỉ của một người dùng (gợi ý ghi chú, cài đặt nhắc, thiết bị và token push, màn mở đầu, màu Thu/Chi, ngôn ngữ, cỡ chữ) nằm ở `users/{uid}/…`. (AD-3)
+- Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency}`, do Chủ hộ ghi (Kỳ, ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ là cài đặt Hộ). (AD-6, Addendum §11)
+- Mọi document sổ có `created_at`, `edited_at`, `deleted_at`, `server_updated_at` (và `schema_version`, `updated_by`, `write_op` theo AD-12). **Không dùng `updated_at`** (tên cũ của addendum/TQKT). (Conv, AD-12, AD-21)
+- Thành viên: `members/{uid}` có `status: active | left | removed`, `membership_id`, `role`, `write_locked`, `is_child` (chỉ Command ghi); `display_name`, `accepts_private_transfers`, `private_receiving_currency` (chính Thành viên tự ghi, Rules giới hạn theo từng trường). (AD-23)
+- `display_name` giữ lại sau khi rời; xoá tài khoản thì Command đổi thành "Thành viên cũ". (AD-23)
+- **Vào lại Hộ luôn tạo `membership_id` mới.** (AD-23, AD-3)
+- Vai trò chỉ đọc từ `members/{uid}.role`; `owner_uid` trên Hộ chỉ là bản sao do Command ghi. (AD-6)
+
+##### Giao thức ghi/đồng bộ/offline (LedgerWriter, outbox, AD-12/20/21/22)
+
+**LedgerWriter & outbox (AD-20)**
+- Port `LedgerWriter` nằm trong `domain/ledger/`; adapter ở `data/firestore/ledger_writer/` là **nơi duy nhất** dựng DTO để ghi các collection sổ. (AD-20, Seed)
+- Mỗi collection có **đúng một DTO**; DTO **giữ lại các trường nó không biết** để ghi trả nguyên vẹn (chống bản app cũ xoá trường mới). (AD-20, Conv)
+- `LedgerWriter` lo: chọn vùng và đặt lại bí danh (AD-4); bản ghi đi kèm và Lịch sử sửa (AD-8); các trường của AD-12; chia batch theo giới hạn tra cứu của Rules mà **không tách bản ghi chính khỏi bản ghi đi kèm**. (AD-20)
+- Mọi tính năng ghi sổ (form, sao chép, sửa hàng loạt, nhập, định kỳ, ghim, ảnh, widget) đi qua `LedgerWriter`; không mapper riêng của tính năng. (AD-20)
+- Mỗi batch được ghi vào **outbox trên máy (theo Hộ)**, ngoài cache Firestore, cho tới khi máy chủ xác nhận. (AD-20)
+- Batch bị từ chối được phân loại theo lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ) rồi chuyển sang danh sách **"Không đồng bộ được"** để người dùng xem lại, sao chép hoặc xuất. (AD-20)
+- Khi rời Hộ, outbox của Hộ đó được đưa cho người dùng **xuất hoặc bỏ, không âm thầm xoá**. (AD-20, AD-15)
+- Bản sửa thua hoặc bị từ chối được ghi vào Lịch sử sửa thành `rejected_version`. (AD-20)
+- Outbox cung cấp số thay đổi chờ đồng bộ và tuổi của thay đổi cũ nhất cho giao diện (dùng cho cảnh báo 24 giờ trên Safari iPhone, AD-18). (AD-20, AD-18)
+
+**Giao thức ghi (AD-12)**
+- Mọi lần ghi mang: `write_op ∈ {create, update, delete, restore, repin, move_out, move_in}`; `edited_at` (giờ máy); `updated_by`; `schema_version`; `server_updated_at = serverTimestamp()` (đặt cả trong Command). (AD-12)
+- Rules bắt `server_updated_at == request.time`. (AD-12)
+- `create` chỉ khi document chưa có; mọi thao tác khác chỉ khi đã có. Tạo trùng một ID xác định (AD-7) bị Rules từ chối và `LedgerWriter` **coi đó là thành công**. (AD-12)
+- `id`, `created_by`, `created_at`, `kind` **bất biến**, kể cả trên xác ghi. (AD-12)
+- `schema_version` không lùi và không dưới `config/app.min_write_schema`. (AD-12)
+- **Bản sửa có `edited_at` muộn hơn thắng** — chỉ áp cho `update`: Rules nhận `update` khi `edited_at` mới hơn bản đang lưu và không vượt `request.time` + 5 phút; máy lệch giờ > 5 phút nhận lỗi "Kiểm tra giờ trên máy". (AD-12)
+- App **chỉ xoá mềm** (`deleted_at`). **Xoá thắng sửa, bất kể `edited_at`**: `delete` luôn được nhận trên document còn sống; document đã xoá chỉ nhận `restore`, trong vòng **30 ngày**, do người có quyền sửa nó. **Xoá cứng chỉ trong Command.** (AD-12)
+- Mỗi batch nằm trong giới hạn tra cứu của Rules (**tối đa 20 lần `get`/`exists`**); `LedgerWriter` chia batch theo số tra cứu, không theo mức 500 thao tác. (AD-12)
+- Thay đổi schema **chỉ được thêm trường**; thay đổi phá vỡ phải nâng `min_write_schema` và `min_app_version` trước khi phát hành. (AD-12)
+
+**Đồng bộ (AD-21)**
+- Listener delta lọc theo `server_updated_at ≥ mốc` (**không bao giờ dùng `updated_at` hay `edited_at`**), rồi khử trùng theo `(id, server_updated_at)`. (AD-21)
+- Chỉ đẩy mốc từ snapshot có `!isFromCache && !hasPendingWrites`. (AD-21)
+- Mốc lưu cùng chỗ với cache và **đặt lại về 0 mỗi khi cache bị dọn** (AD-15). (AD-21)
+- Có đối soát định kỳ theo collection (đếm hoặc băm), tự kéo lại khi lệch. (AD-21)
+- `LedgerStore` nhận cả bản lạc quan từ `LedgerWriter`. Contract test bắt buộc: **"ghi offline → hiện ngay ở Sổ"**. (AD-21)
+- Tác vụ nền (sinh định kỳ, ghim `pf:`, tải ảnh, dọn) chỉ chạy **sau khi listener liên quan có snapshot từ máy chủ**, dưới **một khoá cho mỗi máy** (Web Locks trên web). (AD-21)
+
+**Cache (AD-2, AD-15)**
+- Cache Firestore bật persistent và **không giới hạn kích thước trên mọi nền tảng**; ngoại lệ duy nhất: chế độ "Máy dùng chung" trên web dùng cache bộ nhớ, không ghi offline. (AD-2, AD-15)
+
+**Đổi vùng của một Giao dịch (AD-22)**
+- Sửa làm Giao dịch đổi vùng (chung ⇄ riêng): `LedgerWriter` ghi bản ở vùng đích **giữ nguyên ID** (`create` nếu chưa có, hoặc `move_in` đè lên xác ghi `moved` của chính ID đó). (AD-22)
+- Bản cũ thành xác ghi **đã xoá sạch** (`write_op = move_out`; chỉ còn `id`, `moved: true`, `deleted_at`, các trường bất biến và trường AD-12); xác ghi loại này **không `restore` được**. (AD-22)
+- Bản ghi đi kèm (phí, document ảnh) chuyển theo vùng đích; tệp ảnh Storage được service tải ảnh chép sang đường dẫn vùng đích rồi xoá bản cũ; trong lúc đó document ảnh ở trạng thái `pending_move`. (AD-22)
+- Lịch sử sửa cũ ở lại vùng cũ; lịch sử từ lúc đổi vùng nằm ở vùng mới. (AD-22)
+- Adapter khử trùng theo ID và **ưu tiên bản còn sống**. (AD-22)
+
+##### Command phía máy chủ
+
+- Command là callable hoặc scheduled Cloud Function viết bằng **TypeScript** (Node.js 24), tên **động từ camelCase**, đặt ở `functions/src/commands/`. (AD-5, Stack, Seed)
+- Mọi Command **cần mạng**; giao diện báo "Cần mạng" (`Failure` loại cần mạng). (AD-5, Conv)
+- Danh sách Command P1 và việc của từng Command (AD-5, Seed, kèm AD-3/AD-23/AD-24/AD-18):
+  - `createHousehold` — tạo Hộ (Chủ hộ không tự phong qua app; `owner_uid`, `members`, `memberships` do Command ghi).
+  - `redeemInvite` — dùng Lời mời để vào Hộ; mã mời ngẫu nhiên ≥ 128 bit, có hạn, giới hạn số lần thử; mỗi lần vào tạo `membership_id` mới.
+  - `changeRole` — đổi Vai trò Thành viên (`members/{uid}.role`).
+  - `removeMember` — xoá Thành viên khỏi Hộ; **xoá hẳn** vùng riêng của membership đó.
+  - `leaveHousehold` — rời Hộ; xoá hẳn vùng riêng của membership đó.
+  - `transferOwnership` — chuyển quyền Chủ hộ (chống hai Chủ hộ khi hai máy offline cùng chuyển).
+  - `deleteHousehold` — xoá Hộ; đòi đăng nhập lại (`auth_time` ≤ 5 phút); chạy như job tiếp tục được.
+  - `deleteAccount` — xoá tài khoản, dùng cả trong app lẫn **trang web công khai**; đòi đăng nhập lại (`auth_time` ≤ 5 phút); job tiếp tục được; thu hồi refresh token; đặt xác ghi `users/{uid}.deleted_at` (Rules từ chối mọi lần ghi của `uid` có xác ghi này); đổi `display_name` thành "Thành viên cũ"; xoá hẳn vùng riêng.
+  - `recordConsent` — ghi bằng chứng đồng ý vào `consents/{id}` (AD-24).
+  - `sendDueReminders` — Command chạy **theo lịch**, đọc cài đặt nhắc ở `users/{uid}/devices` và gửi **Web Push** nhắc ghi sổ cho bản web (FR-56); tần suất chốt ở story FR-56.
+- Từ P2–P3 thêm Command: đồng ý của cha mẹ (CR-8, P2), Gói, thao tác bị giới hạn bởi Gói, proxy Trợ lý AI, webhook RevenueCat (P3). (AD-5, Deferred)
+- **Mọi thay đổi Thành viên đi qua Command.** (AD-5)
+- Command xoá: trước hết ghi xác ghi (`deleted_at` + `server_updated_at`) để máy khác thấy, **rồi mới xoá cứng**. (AD-5)
+- Document job của `deleteAccount`/`deleteHousehold` chỉ máy chủ ghi. (AD-5, AD-6)
+- Khi membership kết thúc (rời Hộ, bị xoá, xoá tài khoản), Command xoá hẳn vùng riêng; Chuyển khoản cũ vẫn hiện "Quỹ riêng" với người khác. (AD-3)
+- Mọi Command ghi một dòng vào `audit_log` (chỉ máy chủ ghi); dòng này **không chứa số tiền hay ghi chú**. (AD-5, AD-15)
+- Command đặt `server_updated_at = serverTimestamp()` như client. (AD-12)
+- Command ghi log có cấu trúc; có cảnh báo Cloud Monitoring khi Command lỗi. (AD-17)
+- Secret của Functions nằm trong **Secret Manager**; mỗi Function một **service account quyền tối thiểu**. (Conv)
+- **Không trigger Firestore nào chứa nghiệp vụ.** (AD-5)
+
+##### Security Rules & bảo mật
+
+- Rules **chỉ kiểm tra vai trò, sở hữu và toàn vẹn**; không chứa nghiệp vụ. (AD-6, TQKT §9)
+- "Là Thành viên" = `members/{auth.uid}` tồn tại, `status == active`, và Hộ chưa bị xoá (`households/{hid}.deleted_at` chưa đặt). (AD-6)
+- Vai trò chỉ đọc từ `members/{uid}.role`; không đọc từ `owner_uid`. (AD-6)
+- Document **chỉ máy chủ ghi**: `members` (trừ các trường tự ghi ở AD-23), `memberships`, `households/{hid}/server/plan` và mọi trường Gói, entitlement, `audit_log`, `consents`, `config/app`, document job. (AD-6)
+- `settings/{period|display|currency}` chỉ Chủ hộ ghi. (AD-6)
+- Trường tự ghi của Thành viên (`display_name`, `accepts_private_transfers`, `private_receiving_currency`) giới hạn theo từng trường. (AD-23)
+- Rules kiểm chủ sở hữu: vùng riêng (`private/{membership_id}` chỉ người giữ membership đó, khi `active`), `pf:`, `users/{uid}`. (AD-6, AD-3)
+- Rules kiểm các bất biến của AD-4 (tham chiếu Tài khoản tiền), AD-12 (giao thức ghi), AD-13 (lần lặp định kỳ), AD-25 (dòng nhập chỉ-cho-tạo). (AD-6)
+- Rules từ chối mọi lần ghi của `uid` đã có `users/{uid}.deleted_at`. (AD-5)
+- Mỗi batch ≤ 20 lần `get`/`exists` trong Rules. (AD-12)
+- Storage Rules kiểm tra thành viên qua Firestore, **tối đa 2 lần đọc document mỗi rule**. (AD-19)
+- Bật **App Check cho Firestore, Functions, Storage**. (AD-6)
+- **Mỗi rule có test trên Emulator, chạy trong CI** (`test/rules/`, `@firebase/rules-unit-testing` 6.0.0). (AD-6, Seed, Stack)
+- Không secret trong app; secret Functions trong Secret Manager. (Conv)
+- Android build `--obfuscate --split-debug-info`; web build minify, giữ source map riêng (không publish). (Conv)
+- Quét phụ thuộc trong CI. (Conv)
+- Không lưu mật khẩu ngân hàng. (TQKT §9)
+
+##### Quyền riêng tư Quỹ riêng (AD-3/AD-4)
+
+- Mỗi lần vào Hộ có `membership_id` mới, lưu ở `members/{uid}` và `memberships/{membership_id}` (`uid`, `status`; chỉ Command ghi) để Rules tra `pf:{m}` ra người. (AD-3)
+- Vùng riêng `households/{hid}/private/{membership_id}/…` chỉ người giữ membership đó đọc, ghi, và chỉ khi membership `active`. **Chủ hộ không có ngoại lệ.** (AD-3)
+- Vùng riêng chứa: Quỹ riêng (`accounts`); Thu/Chi trong Quỹ riêng (kể cả khoản Chi phí khi nguồn là Quỹ riêng); Chuyển khoản giữa hai Quỹ riêng của **cùng** một người; `transfer_sides/{txId}`; Lịch sử sửa, Mẫu, quy tắc định kỳ, ảnh có dính Quỹ riêng; `default_receiving_fund_id`. (AD-3)
+- Chuyển khoản giữa sổ chung và một Quỹ riêng, hoặc giữa Quỹ riêng của hai người khác nhau, nằm ở **sổ chung**; phía Quỹ riêng **luôn** là bí danh `pf:{membership_id}`. (AD-3)
+- Thu/Chi ở sổ chung **không bao giờ mang `pf:`**. (AD-3)
+- `transfer_side = {side: source|dest, fund_id, to_amount?, to_fx_to_main?}`; chỉ-cho-tạo; đổi Quỹ chỉ bằng `repin` của chủ Quỹ; khôi phục Chuyển khoản đã xoá thì `repin` lại nếu Quỹ cũ không còn. (AD-3)
+- Chuyển khoản do chính chủ Quỹ tạo (ra/vào Quỹ riêng của mình) ghi `transfer_side` **cùng batch** lúc tạo. (AD-3)
+- Chuyển khoản người khác tạo vào `pf:{m}` được ghim bởi **đúng một use case `PinIncomingPrivateTransfers`**, chạy sau khi cả listener sổ chung và listener vùng riêng đã có snapshot từ máy chủ; nếu tiền tệ Chuyển khoản khác tiền tệ Quỹ thì ghi `to_amount` và `to_fx_to_main`. (AD-3, AD-21)
+- Quyền trên Chuyển khoản có `pf:`: chỉ người tạo sửa, xoá, khôi phục; chuyển **ra** khỏi `pf:{m}` chỉ do người giữ `m` tạo; chuyển **vào** `pf:{m}` do mọi Thành viên được ghi tạo, khi `m` đang `active` và `accepts_private_transfers = true` (Q15). (AD-3)
+- Quỹ đang là Quỹ nhận mặc định **không lưu trữ được**. (AD-3)
+- Khi đọc, **chỉ adapter `data/firestore/`** gộp sổ chung với vùng riêng của người đang đăng nhập và đổi `PrivateFundOf(của mình)` thành `Owned(fundId)` qua `transfer_sides`. (AD-4)
+- Khi ghi, **chỉ `LedgerWriter`** chọn vùng và đặt lại bí danh cho **mọi** collection, kể cả `before/after` của Lịch sử sửa, Mẫu, định kỳ, nhập file. Màn hình không tự ghép đường dẫn. (AD-4)
+- Rules từ chối mọi tham chiếu Tài khoản tiền ở sổ chung không phải ID trong `households/{hid}/accounts` hoặc `pf:{…}`. (AD-4)
+- Membership kết thúc → Command xoá hẳn vùng riêng; Quỹ cũ không sống lại khi người cũ vào lại (membership mới). (AD-3, AD-23)
+- Bề mặt phải kín với người khác (kiểm khi viết story): tên/số dư Quỹ riêng, Thu/Chi trong Quỹ riêng, Lịch sử sửa, chi tiết Tài khoản tiền theo ngày/tháng/năm, lần lặp sắp tới, Mẫu, gợi ý ghi chú, widget, sao chép/sửa hàng loạt, file xuất/nhập, dữ liệu gửi AI, nhắc/thông báo đẩy. (Addendum §4; spine giải bằng AD-2, AD-3, AD-4, AD-15)
+
+##### Tiền, tỷ giá, ngày (AD-9/10/11)
+
+- `occurred_on` (`YYYY-MM-DD`) là **nguồn sự thật** của ngày lịch, do người chọn ngày đặt. (AD-9)
+- `occurred_at` (UTC) chỉ để sắp xếp, **không bao giờ dùng để suy lại `occurred_on`**; ngoại lệ duy nhất là lúc tạo bằng "bây giờ". (AD-9)
+- Mọi cách gom theo ngày, tuần, Kỳ, tháng, năm, báo cáo, Ngân sách, Carry-over **chỉ dùng `occurred_on`**. Logic Kỳ đặt ở `domain/period/`. (AD-9, Seed)
+- Mốc ngày hệ thống (Lượt AI, hạn huỷ đề xuất) dùng **giờ Việt Nam**. (AD-9)
+- Số tiền là **số nguyên có dấu theo đơn vị nhỏ nhất** kèm mã **ISO 4217**; số chữ số thập phân là thuộc tính của tiền tệ (không phải cài đặt người dùng). **Cấm `double`.** (AD-10, Addendum §11)
+- Tỷ giá là **chuỗi thập phân**, không bao giờ là `double`, chỉ có hai trường tên cố định: `fx_to_main` (số đơn vị lớn Tiền chính cho 1 đơn vị lớn tiền tệ Giao dịch) và `to_fx_to_main` (phía đích Chuyển khoản khác tiền tệ, kèm `to_amount`). Không dùng tên `exchange_rate` của addendum. (AD-10)
+- Tỷ giá nguồn→đích **chỉ suy ra để hiển thị**, không lưu. (AD-10)
+- Quy đổi **chỉ qua một hàm trong `domain/money/`**: chỉnh số mũ theo số chữ số thập phân và làm tròn **half-even** (tự viết, vì `Decimal.round` làm tròn nửa lên). (AD-10)
+- Tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác chủ động của Chủ hộ; tỷ giá lấy tự động (nếu có) chỉ là gợi ý. (AD-10)
+- **Giá trị suy ra không bao giờ được lưu**: số dư, tổng, dư nợ, số phải trả, tài sản ròng, "chép Ngân sách Kỳ trước" luôn được tính. (AD-11)
+- Cài đặt lúc tính báo cáo (FR-50 Chuyển khoản tính như Chi, FR-54 Carry-over, Kỳ, ngày đầu tuần, Danh mục con, loại trừ Điều chỉnh) và việc xoá Tài khoản tiền **không bao giờ ghi vào Giao dịch**. (AD-11)
+- Việc Giao dịch hiện hay không và góp gì vào số dư do **một cặp hàm domain** `ledgerVisibility`, `balanceContribution` quyết định; mọi tính năng dùng cặp hàm này. (AD-11)
+- Xoá Tài khoản tiền: Chuyển khoản có một phía là Tài khoản tiền đã xoá vẫn tính vào số dư phía còn dùng; Thu/Chi của Tài khoản tiền đã xoá bị loại khỏi sổ và báo cáo (phải nằm trong `ledgerVisibility`/`balanceContribution`). (Addendum §11, AD-11)
+- Số và ngày định dạng qua `intl` theo ngôn ngữ giao diện, tách khỏi `currency`. (Conv)
+
+##### Định kỳ (AD-13)
+
+- Quy tắc có `effective_from` và `version`; sửa lịch chỉ áp từ `effective_from`, lần lặp đã sinh trước đó giữ nguyên. (AD-13)
+- Lần lặp sinh **trên máy** với ID UUID v5 `(rule_id, ngày lặp)`, **mỗi lần lặp một batch**, chỉ sau snapshot từ máy chủ của Quy tắc và sổ; không dùng Cloud Function. (AD-13, AD-7, AD-21)
+- Chỉ máy có quyền tạo đúng Giao dịch đó mới sinh (vd nguồn `pf:{m}` thì chỉ người giữ `m`). (AD-13)
+- `created_by = rule.created_by`, kèm `generated_by` là người dùng trên máy đã sinh. (AD-13)
+- Sinh tới hôm nay (mặc định); Quy tắc ở chế độ "hiện từ đầu Kỳ" thì sinh tới cuối Kỳ hiện tại. (AD-13)
+- "Bỏ qua một lần" = tạo trước **xác ghi** của lần lặp đó, cùng ID, có `deleted_at`. (AD-13)
+- Rules chỉ cho **tạo** lần lặp khi Quy tắc còn sống, `occurred_on ≥ effective_from`, và `rule_version` khớp. (AD-13)
+- Danh sách lần lặp sắp tới là **phép suy ra** (hàm thuần), không lưu. (AD-13, AD-2)
+- Tác vụ sinh chạy dưới khoá một-máy (Web Locks trên web). (AD-21)
+- Quy tắc định kỳ dính Quỹ riêng nằm ở vùng riêng; chỉ thiết bị chủ Quỹ đọc và sinh. (AD-3, AD-13)
+
+##### Ảnh (AD-19)
+
+- Mỗi ảnh là một document đi kèm `attachments/{id}` (`transaction_id`, `status: pending_upload | uploaded`, đường dẫn), **cùng vùng với Giao dịch**; nhiều ảnh mỗi Giao dịch. (AD-19, Addendum §11)
+- Lưu offline không bị chặn vì ảnh (document `pending_upload` ghi trước, tải sau). (AD-19)
+- Service tải lên **chỉ ghi document `attachments`, không bao giờ ghi document Giao dịch**. (AD-19)
+- Đường dẫn Storage theo vùng: `households/{hid}/attachments/…` hoặc `households/{hid}/private/{membership_id}/attachments/…`. (AD-19)
+- Storage Rules kiểm thành viên qua Firestore, tối đa 2 lần đọc document mỗi rule; Storage dùng database `(default)`, cùng vùng `asia-southeast1`. (AD-19, AD-16)
+- Đổi vùng: trạng thái `pending_move`, chép tệp sang vùng đích rồi xoá bản cũ (AD-22). Tải ảnh là tác vụ nền theo AD-21.
+- Giới hạn dung lượng ảnh bản miễn phí: câu hỏi mở PRD Q3 (spine không chốt). (TQKT §14)
+
+##### Nhập file & hàng loạt (AD-25)
+
+- Nhập file và sửa hàng loạt **trên 100 Giao dịch** đều **cần mạng**. (AD-25)
+- Dòng nhập có ID UUID v5 `(hid, nguồn, dấu vân tay dòng)` và **chỉ-cho-tạo**, nên nhập lại hoặc chạy tiếp sau khi dừng giữa chừng không tạo trùng. (AD-25, AD-7)
+- Mọi bản ghi của một lần nhập mang `import_batch_id` để **hoàn tác**. (AD-25)
+- Chia batch theo `LedgerWriter` (AD-20), giới hạn tra cứu Rules (AD-12). (AD-25)
+- File xuất/nhập (Excel, CSV, JSON, PDF) tạo và đọc **trên máy**, chỉ từ dữ liệu người đó đọc được; không qua máy chủ. (AD-15)
+- JSON dùng **tên trường kỹ thuật cố định** kèm `schema_version`; Excel/CSV dùng tên cột theo ngôn ngữ giao diện, file xuất và file mẫu cùng bộ cột để nhập lại được, có nhận diện phiên bản mẫu. (AD-15, Addendum §5, §11)
+- Nhập từ Money Manager: ghép hai dòng chuyển đi/chuyển đến thành một Chuyển khoản; phí thành khoản Chi gắn kèm (`fee_of`); cần file mẫu thật để xác nhận. (Addendum §11)
+- Thư viện Excel chọn trong story FR-30/FR-31/FR-57 (package `excel` không cập nhật từ 8/2024). (Deferred)
+
+##### Đồng ý & nhật ký (AD-24)
+
+- Đồng ý ghi **qua Command `recordConsent`** vào `consents/{id}` (collection gốc, chỉ máy chủ ghi); nội dung: `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng, phiên bản app. (AD-24)
+- **Mỗi mục đích một bản ghi**: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2). (AD-24)
+- Rút lại đồng ý là **một bản ghi mới** (không sửa bản cũ). (AD-24)
+- Phiên bản điều khoản tăng → use case **chặn ghi** cho tới khi người dùng đồng ý lại (`Failure` "cần đồng ý lại"). (AD-24, Conv)
+- Analytics và báo lỗi chỉ bật sau khi có bản ghi đồng ý của mục đích tương ứng. (AD-17, AD-24)
+- AdMob (P3) chỉ bật sau đồng ý. (Deferred, AD-24)
+- `audit_log` theo AD-5: mỗi Command một dòng, không số tiền/ghi chú. (AD-24, AD-5)
+- Bootstrap app gồm bước đồng ý. (Seed)
+- Thời hạn giữ bằng chứng đồng ý sau khi xoá tài khoản và quy trình báo lộ lọt theo NĐ 356: câu hỏi mở pháp lý, **chốt trước phát hành P1**. (Deferred)
+
+##### Môi trường, triển khai, sao lưu, hosting (AD-16, Cloudflare)
+
+- Hai project Firebase `dev` và `prod`, đều `asia-southeast1`, Blaze, cảnh báo ngân sách ngay khi tạo project. (AD-16)
+- Database `(default)`; Functions và Storage cùng vùng. (AD-16)
+- Test tự động chạy trên Emulator Suite; không thử nghiệm trên dữ liệu thật. (AD-16)
+- Flavor `dev` và `prod`; web preview theo nhánh trỏ vào `dev`. (AD-16)
+- Prod: sao lưu Firestore hằng ngày giữ **14 ngày** + PITR **7 ngày** (có tính phí). (AD-16)
+- Xoá tài khoản xoá dữ liệu sống ngay; dữ liệu đã xoá rời khỏi bản sao lưu trong **≤ 14 ngày**. (AD-16)
+- Có quy trình khôi phục (restore sang database mới rồi đối soát) **được tập dượt trên `dev` trước khi phát hành P1**. (AD-16)
+- Host web trên **Cloudflare Workers Static Assets** (không dùng Cloudflare Pages): bản web PWA, website công khai (FR-48), `app-ads.txt` (P3, ở gốc tên miền), trang xoá tài khoản công khai (gọi `deleteAccount`). (AD-18, Seed, Addendum §1)
+- Cloudflare Registrar + DNS + Email Routing (chuyển email tên miền về Gmail). Tên miền phải trùng developer website khai báo trên Google Play. (Seed, Addendum §1)
+- CI GitHub Actions: build web → Workers Static Assets; AAB → Google Play track thử nghiệm; deploy rules, functions → Firebase. (Seed)
+- Cảnh báo Cloud Monitoring khi chi phí vượt ngân sách. (AD-17)
+
+##### Quan sát & báo lỗi (AD-17)
+
+- Mọi lỗi đi qua interface `ErrorReporter` (đã lọc theo AD-15), gắn **một lần ở gốc app** cho cả lỗi Flutter (`FlutterError.onError`/`PlatformDispatcher.onError`) và lỗi zone. (AD-17)
+- Android: Crashlytics. Web: Crashlytics web SDK (preview) qua adapter interop — kiểm tra khi dựng khung; không dùng được thì Sentry. (AD-17)
+- Analytics và báo lỗi **tắt khi khởi động** (thu thập mặc định tắt), **không thu Advertising ID**; chỉ bật sau bản ghi đồng ý tương ứng. (AD-17, AD-24)
+- Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` **không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ**. (AD-15)
+- Command ghi log có cấu trúc; cảnh báo Cloud Monitoring khi Command lỗi hoặc chi phí vượt ngân sách. (AD-17)
+
+##### Runtime web/PWA (AD-18)
+
+- Host trên Cloudflare Workers Static Assets. (AD-18)
+- **Một service worker tự viết** (`web/`) lo cả cache vỏ app lẫn Web Push (gộp phần FCM), gắn phiên bản theo build; bản mới có hiệu lực ở lần mở sau; `min_app_version` buộc tải lại. (AD-18, Seed)
+- Đăng nhập Google trên web bằng **popup** (không redirect). (AD-18)
+- **Bật semantics ngay khi khởi động** (trình đọc màn hình không phải tự bật). (AD-18)
+- Cỡ chữ trong app (100–200%) áp **một lần ở gốc app** qua `textScaler`. (AD-18)
+- Tuổi của thay đổi chờ cũ nhất (đọc từ outbox) dùng cho **cảnh báo 24 giờ trên Safari iPhone**. (AD-18, AD-20)
+- Lựa chọn "Máy dùng chung" khi đăng nhập web: cache bộ nhớ, không ghi offline. (AD-15)
+- Tác vụ nền trên web dùng Web Locks làm khoá một-máy. (AD-21)
+- Khoá app trên web: PIN mọi trình duyệt; sinh trắc học qua WebAuthn chỉ khi trình duyệt hỗ trợ. (Addendum §10; spine không mâu thuẫn)
+- Web Push trên iPhone chỉ nhận khi web app đã thêm vào màn hình chính (iOS 16.4+); luồng làm quen trên iPhone nên hướng dẫn "Thêm vào màn hình chính". (Addendum §10)
+- Bản web không có widget, không có quảng cáo ở P1. (Addendum §10, TQKT §10)
+
+##### Dữ liệu trên máy & đi ra khỏi máy (AD-15) — bổ sung
+
+- Widget, nhắc cục bộ tạo trên máy chỉ từ dữ liệu người đó đọc được. (AD-15)
+- Android: `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app; `FLAG_SECURE` khi bật khoá app. (AD-15)
+- Khoá app là **màn che, không phải mã hoá**. (AD-15)
+- Khi đăng xuất, bị xoá khỏi Hộ, Hộ bị xoá hoặc xoá tài khoản: dọn cache bằng `terminate` + `clearPersistence` **sau khi outbox của các Hộ khác đã trống**; dọn kho widget, huỷ nhắc cục bộ, xoá token push của thiết bị; **không bao giờ âm thầm bỏ thay đổi chưa đồng bộ**. (AD-15)
+- Nhắc ghi sổ Android là thông báo cục bộ (`flutter_local_notifications`), không cần máy chủ; web qua `sendDueReminders`. (Capability Map, Addendum §11)
+
+##### Đổi backend (AD-14)
+
+- Firebase Auth là nguồn danh tính lâu dài (không buộc đăng nhập lại khi đổi backend). (AD-14)
+- Remote Config có `backend_provider` **theo Hộ** và `min_app_version`, đọc qua `FeatureFlags`. (AD-14, Conv)
+- Mọi adapter repository và `LedgerWriter` qua **cùng bộ contract test**, chạy trên `memory/` và Firestore Emulator. (AD-14)
+- Đổi backend theo quy trình 6 bước (Addendum §4): dựng backend + adapter + contract test → phát hành app có cả hai adapter, nâng `min_app_version` → nạp dữ liệu giữ UUID → ghi song song, đọc Firestore, đối soát → chuyển đọc theo nhóm Hộ 5% → 50% → 100% qua cờ `backend_provider`, lỗi thì về `firestore` → tắt ghi Firestore, giữ sao lưu. (AD-14, Addendum §4)
+- Không được: logic nghiệp vụ trong Rules hoặc trigger; document reference làm khoá; gọi Firestore SDK trong widget. (TQKT §11, AD-1, AD-5, AD-7)
+
+##### Quy ước nhất quán
+
+- File Dart `snake_case.dart`. (Conv)
+- Use case là danh từ hoá động từ (`AddTransaction`), **một public `call`**. (Conv)
+- Port tên `XxxRepository`; adapter `FirestoreXxxRepository` / `MemoryXxxRepository`. (Conv)
+- Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case`. (Conv)
+- Entity **bất biến (freezed)**; **sealed** cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. (Conv)
+- DTO và mapper **chỉ trong `data/firestore/`**, mỗi collection đúng một DTO, giữ trường lạ. (Conv, AD-20)
+- Provider viết bằng `@riverpod` (codegen); mỗi Hộ một `LedgerStore`; widget đọc bằng `select` khi chỉ cần một phần. (Conv)
+- `Result<T, Failure>`; `Failure` gồm: cần mạng, không đủ quyền, không tìm thấy, xung đột, bị từ chối khi đồng bộ, dữ liệu không hợp lệ, cần đồng ý lại; thông điệp lấy từ ARB theo loại. (Conv)
+- ARB/gen-l10n `vi` + `en` (`lib/l10n/app_vi.arb`, `app_en.arb`); **không viết cứng chuỗi hiển thị**. (Conv, Seed)
+- Số và ngày qua `intl` theo ngôn ngữ giao diện, tách khỏi `currency`. (Conv)
+- Thời gian: `occurred_on` + `occurred_at` (AD-9); `created_at`, `edited_at`, `deleted_at`, `server_updated_at` trên mọi document sổ. (Conv)
+- Cấu hình: tính năng, hạn mức, `backend_provider`, `min_app_version` qua `FeatureFlags` (Remote Config); `min_write_schema` ở `config/app` (Firestore, để Rules đọc được). (Conv)
+- Ngôn ngữ giao diện lưu ở `users/{uid}` để đồng bộ giữa thiết bị và để máy chủ gửi push đúng ngôn ngữ. (Addendum §9, AD-3)
+- Bộ Danh mục mặc định có bản theo từng ngôn ngữ; chọn theo ngôn ngữ người tạo Hộ lúc tạo, sau đó lưu như dữ liệu thường. (Addendum §9)
+
+##### Chất lượng & CI (owner rules)
+
+- **Lint nghiêm:** `very_good_analysis` 11.0.0 (Owner; spine đã chốt ở Conv/Stack — phương án `strict-casts/strict-inference/strict-raw-types` không cần thêm vì very_good_analysis đã bật). (Owner, Conv)
+- **Bắt lỗi toàn cục về Crashlytics:** `FlutterError.onError` + `PlatformDispatcher.onError` + zone, gắn một lần ở gốc app qua `ErrorReporter`. (Owner, AD-17) — *Đối chiếu:* spine đòi thu thập **tắt khi khởi động** và chỉ gửi sau đồng ý báo lỗi; web có thể là Sentry nếu Crashlytics web không dùng được. Bắt lỗi luôn bật, gửi đi theo đồng ý.
+- **Sealed Result types:** `Result<T, Failure>` sealed, không exception ra khỏi `domain/`. (Owner, AD-1, Conv — spine đã có)
+- **Hiệu năng:** dùng `const` constructor; danh sách dài dùng builder (`ListView.builder`/`SliverList`); Riverpod `select` (spine đã có ở Conv); Firestore query có `limit` (Owner) — *Đối chiếu:* spine không có query theo tính năng (mọi màn đọc `LedgerStore`, AD-2; listener delta toàn collection, AD-21), nên `limit` chỉ áp cho truy vấn ngoài sổ (vd `note_suggestions`, `invites`, lịch sử); không được dùng `limit` cắt dữ liệu sổ đưa vào `LedgerStore`.
+- **Responsive Material 3:** breakpoint **600 / 840 dp**; dưới 600 dùng `NavigationBar`, từ 600 dùng `NavigationRail`. (Owner — spine không nói; không mâu thuẫn)
+- **Khả năng truy cập:** kiểm ở **cỡ chữ 200%** và **chiều rộng 360 px**. (Owner, Conv — spine đã có; cỡ chữ áp qua `textScaler` ở gốc, AD-18)
+- **Golden test** cho component chính. (Owner, Conv — spine đã có)
+- Test domain trên `memory/`; contract test chung cho adapter và `LedgerWriter` (gồm "ghi offline → hiện ngay ở Sổ"). (Conv, AD-14, AD-21)
+- **Security Rules unit test trên Emulator** (`@firebase/rules-unit-testing`), mỗi rule có test, chạy trong CI; thêm rà soát bằng skill **`firebase-security-rules-auditor`**. (Owner, AD-6 — spine có test; auditor là bổ sung của owner)
+- **App Check** cho Firestore, Functions, Storage. (Owner, AD-6)
+- Build Android `--obfuscate --split-debug-info`; web minify, source map giữ riêng. (Owner, Conv)
+- **Không secret trong app**; secret Functions ở Secret Manager. (Owner, Conv)
+- **Quét phụ thuộc bằng `osv-scanner`** trong CI. (Owner; spine chỉ ghi "quét phụ thuộc trong CI" — osv-scanner là công cụ cụ thể)
+- Chạy **`/security-review` trước mỗi PR**. (Owner — spine không nói)
+- **CI** (GitHub Actions) chạy: `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test` (gồm golden), test Rules trên Emulator; thêm lint/test cho `functions/` (TypeScript). (Owner, AD-6, Seed)
+
+---
+
+#### Capability → Architecture Map
+
+| Capability / Area | Nằm ở | Chi phối bởi |
+| --- | --- | --- |
+| Đăng nhập, khoá app (FR-1, FR-2) | `auth`, `settings`; Firebase Auth (popup trên web); `local_auth`/PIN | AD-15, AD-18 |
+| Hộ, Lời mời, Vai trò, vòng đời, trẻ em (FR-3..FR-6, FR-47) | `household`; các Command Thành viên (`createHousehold`, `redeemInvite`, `changeRole`, `removeMember`, `leaveHousehold`, `transferOwnership`, `deleteHousehold`) | AD-5, AD-6, AD-23 |
+| Tài khoản tiền, thẻ, vay, tài sản, Chuyển khoản tính như Chi, tiền tệ (FR-7..FR-11, FR-50) | `accounts`; `domain/money`, `domain/reports` | AD-2, AD-10, AD-11 |
+| Danh mục, Quỹ chung, Quỹ riêng (FR-12, FR-13) | `categories`, `accounts`; vùng riêng | AD-3, AD-4, AD-22 |
+| Ghi, sao chép, sửa hàng loạt, Lịch sử sửa, Mẫu, gợi ý ghi chú (FR-14..FR-16, FR-51, FR-52) | `transactions`, `templates`; `LedgerWriter` | AD-8, AD-12, AD-20, AD-25 |
+| Định kỳ, Trả góp (FR-17, FR-53) | `recurring`, `installments` | AD-7, AD-13, AD-8 |
+| Ảnh hoá đơn (FR-19) | `transactions` + service tải ảnh; Storage | AD-19 |
+| Offline, đồng bộ, web (FR-20, FR-21) | `sync`; `web/` service worker | AD-2, AD-20, AD-21, AD-18 |
+| Widget Android (FR-22) | `widget`; `home_widget` (chỉ đọc, mở form) | AD-1, AD-15 |
+| Kỳ, báo cáo, xu hướng, Sổ, Carry-over, ghi chú ngày, Ngân sách (FR-23..FR-26, FR-54, FR-55) | `reports`, `book`, `budgets`, `day_notes` | AD-2, AD-9, AD-10, AD-11 |
+| Nhắc ghi sổ (FR-56); nhắc định kỳ, cảnh báo Ngân sách (FR-28, FR-29, P2) | `reminders`; Android cục bộ, web `sendDueReminders` | AD-5, AD-15 |
+| Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold` | AD-15, AD-25, AD-5, AD-16 |
+| Đồng ý, chính sách, quyền dữ liệu (CR-1..CR-10) | `consent`; `recordConsent`; website công khai (FR-48) | AD-24, AD-17, AD-16 |
+| Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
+| Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
+| Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
+| Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
+| Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
+
+Spine `binds: [FR-1..FR-57, NFR-1..NFR-12, CR-1..CR-10]`.
+
+---
+
+#### Deferred (không làm ở P1)
+
+| Hạng mục | Khi nào / lý do |
+| --- | --- |
+| Mô hình entitlement (Gói đi theo người mua), webhook RevenueCat, Command bị giới hạn bởi Gói | **P3**; khuôn đã chốt ở AD-5, AD-6. Quyết trước epic P3 |
+| Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | **P3**; đi qua Command proxy (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
+| Quảng cáo AdMob | **P3**; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
+| Thư viện Excel (`.xlsx` trên máy) | Chọn **trong story FR-30/FR-31/FR-57** (P1, quyết lúc làm story); package `excel` không cập nhật từ 8/2024; AD-15, AD-25 không đổi |
+| Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động) | Quyết **trong story FR-11**; AD-10 đã chốt: tỷ giá tự động chỉ là gợi ý |
+| Lưu Dòng tách (FR-18) | **P2**; giữ AD-8 (không thêm `kind`) |
+| App iOS, Sign in with Apple, widget iOS | **P3** |
+| Đọc thông báo ngân hàng, Casso/SePay | **Backlog**; Giao dịch tự động vào hàng chờ, đi qua Command |
+| Adapter SQLite/Drift hoặc BigQuery cho báo cáo | Chỉ khi báo cáo trên bộ nhớ không đủ (vượt NFR-5); AD-2 đã giữ đường |
+| Tần suất `sendDueReminders` | Quyết **trong story FR-56**; không ảnh hưởng hợp đồng dữ liệu |
+| Thời hạn giữ bằng chứng đồng ý tối thiểu sau xoá tài khoản; quy trình báo lộ lọt theo NĐ 356 | Câu hỏi mở pháp lý cho chủ sản phẩm; **chốt trước phát hành P1**; nơi lưu đã chốt ở AD-24 |
+| Command đồng ý của cha mẹ (CR-8); luồng làm quen (FR-32); nhắc định kỳ, cảnh báo Ngân sách (FR-28, FR-29) | **P2** (AD-5, Capability Map) |
+
+Ngoài ra (không phải Deferred của spine nhưng cần trước khi build): Addendum yêu cầu chủ sản phẩm kiểm tra trên Money Manager cách tính số phải trả của thẻ khi có Trả góp (FR-9) và cách hiện Chuyển khoản tính như Chi (FR-50) **trước khi build FR-9 và FR-50**; cần file mẫu xuất thật của Money Manager cho FR-30.
+
+---
+
+#### Ghi chú cho chia story
+
+**Công việc xuyên suốt phải có trước story tính năng (gợi ý Epic 1 / nền tảng):**
+1. Dựng khung Flutter theo cây mã nguồn khởi đầu, Stack đã ghim, flavor `dev`/`prod`, `very_good_analysis`, l10n ARB `vi`/`en`, router `go_router`, Riverpod codegen, freezed. (Seed, Conv)
+2. Tạo hai project Firebase `dev`/`prod` ở `asia-southeast1`, Blaze + cảnh báo ngân sách, database `(default)`, bật App Check; cấu hình Emulator Suite. (AD-16, AD-6) — **vùng không đổi được sau khi tạo.**
+3. CI GitHub Actions: format/analyze/test/golden, test Rules trên Emulator, osv-scanner, deploy web lên Cloudflare Workers Static Assets, AAB lên Play track thử nghiệm, deploy rules/functions. (Seed, Owner)
+4. Bootstrap ở `app/`: `ErrorReporter` gắn ở gốc (Flutter + zone), thu thập tắt mặc định; kiểm tra Crashlytics web interop (hoặc Sentry); semantics web bật sớm; `textScaler` ở gốc. (AD-17, AD-18)
+5. Khung `functions/` TypeScript (Node 24) với mẫu Command chung: auth check, `server_updated_at`, ghi `audit_log`, log có cấu trúc, service account tối thiểu, Secret Manager. (AD-5, AD-17, Conv)
+6. **Harness test Security Rules** trên Emulator (`test/rules/`), chạy trong CI; mỗi rule mới phải kèm test. (AD-6)
+7. Lõi domain dùng chung: `Result`/`Failure` sealed, `domain/money/` (minor units, ISO 4217, hàm quy đổi half-even), `domain/period/` (`occurred_on`, Kỳ, ngày đầu tuần), UUID v7/v5 helper, entity sealed (`kind`, `AccountRef`), cặp hàm `ledgerVisibility`/`balanceContribution`. (AD-1, AD-7, AD-8, AD-9, AD-10, AD-11)
+8. `LedgerWriter` + outbox + DTO giữ trường lạ + chia batch theo ≤ 20 tra cứu + giao thức AD-12 (cả phía Rules) + danh sách "Không đồng bộ được". (AD-20, AD-12)
+9. Sync: listener delta theo `server_updated_at`, mốc, đối soát, `LedgerStore` theo Hộ với bản lạc quan, khoá một-máy cho tác vụ nền; contract test "ghi offline → hiện ngay ở Sổ". (AD-21, AD-2)
+10. Bộ contract test chung chạy trên `memory/` và Firestore Emulator. (AD-14)
+11. Remote Config `FeatureFlags` (`backend_provider`, `min_app_version`) + `config/app.min_write_schema`. (AD-14, AD-12, Conv)
+12. Đồng ý: `recordConsent` + `consents/{id}` + chặn ghi khi phiên bản điều khoản tăng — cần trước khi bật Analytics/báo lỗi và trước mọi ghi sổ (đồng ý xử lý cốt lõi là bắt buộc). (AD-24, AD-17)
+13. Service worker web tự viết (cache vỏ app + Web Push, gắn phiên bản build). (AD-18)
+
+**Thứ tự phụ thuộc giữa các AD:**
+- AD-16 (project, vùng) → mọi thứ còn lại; AD-1 + Conv (khung, lớp) → mọi story mã.
+- AD-6 (Rules + harness) song hành với từng collection; AD-12 (bất biến ghi) phải có trong Rules trước khi `LedgerWriter` ghi thật.
+- AD-7, AD-9, AD-10, AD-11 (domain thuần) → AD-8 (hình dạng Giao dịch) → AD-20 (`LedgerWriter`) → AD-21 (sync, `LedgerStore`) → AD-2 (báo cáo thuần đọc từ store).
+- AD-5 + AD-23 (Command Thành viên, `members`/`memberships`) → AD-3/AD-4 (vùng riêng, `pf:`) vì Rules cần `memberships` để tra `pf:{m}`; `createHousehold` phải có trước mọi story ghi sổ.
+- AD-3/AD-4 → AD-22 (đổi vùng) và `PinIncomingPrivateTransfers`.
+- AD-21 (snapshot máy chủ + khoá một-máy) → AD-13 (sinh định kỳ), ghim `pf:`, AD-19 (tải ảnh), dọn.
+- AD-20 → AD-25 (nhập file, sửa hàng loạt) và AD-19 (document ảnh).
+- AD-24 (`recordConsent`) → AD-17 (bật Analytics/báo lỗi) và P3 AdMob/AI.
+- AD-15 (dọn cache khi đăng xuất/rời Hộ) phụ thuộc outbox (AD-20) và mốc sync (AD-21 đặt lại về 0).
+- AD-16 quy trình khôi phục phải được tập dượt trên `dev` trước phát hành P1; câu hỏi pháp lý (Deferred) chốt trước phát hành P1.
+
+### UX Design Requirements
+
+UX-DR1…UX-DR103 lấy từ DESIGN.md (hình thức, token, component); UX-DR104…UX-DR406 lấy từ EXPERIENCE.md (hành vi, bề mặt S1–S40, trạng thái, luồng).
+
+#### Từ DESIGN.md
+
+Nguồn: `_bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/DESIGN.md` (status: final, updated 2026-11-25). Giá trị token nằm trong YAML frontmatter (dòng 1–853); phần thân chỉ ghi ý đồ, biến thể và điều cấm. Quy tắc chung: **spine (DESIGN.md) thắng mockup khi có mâu thuẫn**; mockup tham chiếu nằm ở `mockups/` (dòng ~855).
+
+##### A. Design tokens
+
+UX-DR1: **Color scheme sáng/tối (nhóm `colors`).** Triển khai 41 token màu chế độ sáng (key không hậu tố) và đúng 41 token `-dark` tương ứng. Quy tắc bắt buộc: *mọi key sáng có một cặp `-dark`; không suy ra giá trị tối bằng code* (không darken/invert/tính toán). Thành phần chỉ tham chiếu key gốc; khi Người dùng chọn chế độ tối (FR-25), mọi tham chiếu `colors.X` phải resolve sang `colors.X-dark`. Key sáng: `primary`, `on-primary`, `primary-container`, `on-primary-container`, `primary-fixed`, `on-primary-fixed-variant`, `secondary`, `income`, `expense`, `transfer`, `pending`, `pending-container`, `on-pending-container`, `surface`, `surface-container-lowest`, `surface-container-low`, `surface-container`, `surface-container-high`, `surface-container-highest`, `on-surface`, `on-surface-variant`, `outline`, `outline-variant`, `error`, `on-error`, `error-container`, `on-error-container`, `income-text`, `expense-text`, `inverse-surface`, `inverse-on-surface`, `scrim`, `chart-1`…`chart-8`, `chart-line`. Giá trị lấy nguyên từ frontmatter (ví dụ `primary` `#0F766E` / `primary-dark` `#4FD1C0`; `surface` `#FAF8FF` / `surface-dark` `#061E1C`; `surface-container-lowest-dark` `#0C2A27` là nền thẻ tối). AC kiểm được: test so sánh tập key sáng và tập key `-dark` bằng nhau; không có hex nào ngoài file token. (DESIGN frontmatter `colors`, line 11–100; §Colors "Sáng và tối", line ~875)
+
+UX-DR2: **Vai trò ngữ nghĩa của màu thương hiệu, amber, error, inverse, scrim.** `{colors.primary}` (Jade) là màu thương hiệu duy nhất: nút chính, nút [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại dương trên Period card; không dùng tô số tiền Thu. `{colors.secondary}` = `{colors.pending}` (`#D97706` / tối `#F59E0B`) **chỉ** cho Pending sync và chỗ cần chú ý; không cho Chi, biểu đồ, trang trí, thông báo. `{colors.error}` cho lỗi nhập, lỗi thao tác, dòng bị máy chủ từ chối, luôn kèm biểu tượng `error` và chữ. `{colors.inverse-surface}` / `{colors.inverse-on-surface}` cho snackbar và nút xoá trên ảnh thu nhỏ. `{colors.scrim}` ở độ mờ 32% sau hộp thoại và bottom sheet. (DESIGN §Colors, line ~877–887)
+
+UX-DR3: **Vai trò bề mặt và chữ.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `surface-container-low` → `surface-container-highest` cho ô nhập, phím số, chip, vùng nhóm. Tối ("deep mossy slate"): cùng vai trò. Chữ: `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ và dòng meta. `{colors.outline}` **chỉ** cho chi tiết phi chữ (viền ô nhập, rãnh/núm toggle tắt, viền input-chip, tay kéo sheet, nút ⇄ tắt, chấm PIN trống, gờ mặc định Ghi chú theo ngày) — không dùng cho chữ. `{colors.outline-variant}` chỉ là hairline trang trí, không bao giờ là tín hiệu trạng thái hay ranh giới. (DESIGN frontmatter line 37–38; §Colors line ~883–884)
+
+UX-DR4: **Màu Thu/Chi do Người dùng chọn (FR-25).** `income`/`income-text`/`expense`/`expense-text` là mặc định, không phải hằng số. Chỉ cho chọn từ bộ cặp màu định sẵn; mỗi cặp phải có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `{colors.surface-container-lowest}` và `{colors.surface}` ở **cả hai chế độ**; không cho chọn cùng một màu cho Thu và Chi. Bộ cặp cụ thể là `[ASSUMPTION]`, dựng khi làm màn S34. (DESIGN §Colors line ~873, ~893)
+
+UX-DR5: **Typography scale (nhóm `typography`).** Một họ chữ duy nhất **Plus Jakarta Sans** (400/600/700), 13 token: `display-lg` 34/42 700 −0.02em; `display-lg-mobile` 28/36 700 −0.015em; `headline-lg` 24/32 600 −0.01em; `headline-md` 20/28 600; `headline-sm` 18/24 600; `body-lg` 16/24 400; `body-md` 14/20 400; `body-sm` 12/18 400; `label-lg` 14/20 600 0.01em; `label-md` 12/18 600 0.02em; `label-sm` 11/16 600 0.03em; `currency-display` 32/42 700 −0.02em; `currency-body` 16/22 600. Vai trò theo bảng: Display = biểu thức ô số tiền (mobile)/số lớn desktop; Headline = tiêu đề màn/kết quả ô số tiền, phím phép tính/số tiền hàng Giao dịch, nhãn nút Lưu, tiêu đề hộp thoại; Body = giá trị ô nhập/ghi chú, nội dung hộp thoại/meta, chú thích phạm vi; Label = tiêu đề hàng, nav desktop, nút/nhãn bottom-nav, chip, tiêu đề cột, tổng ngày, eyebrow, pill/tag; Currency = Còn lại của Kỳ trên Home / Số dư Tài khoản tiền. (DESIGN frontmatter line 101–173; §Typography line ~989–999)
+
+UX-DR6: **Dấu tiếng Việt trong chữ.** `lineHeight` của `label-sm` (16px), `label-md` (18px), `currency-display` (42px) đã nâng để dấu chồng không bị cắt. Quy tắc: không khung chữ nào cắt theo chiều dọc (chiều cao tự giãn; không `overflow: hidden` / `ClipRRect` sát chữ); eyebrow viết hoa đầu câu (không ALL CAPS) ở cả tiếng Việt và tiếng Anh. AC: chuỗi kiểm tra bắt buộc ở 100% và 200% — "Ở Ễ Ậ Ỗ Ữ Ỷ", "CHUYỂN KHOẢN NỘI BỘ", "Điều chỉnh số dư", "Quỹ riêng của Lan" — không bị cắt. (DESIGN §Typography "Dấu tiếng Việt", line ~1007–1010)
+
+UX-DR7: **Co giãn chữ tới 200% (NFR-11).** Luồng ghi Giao dịch và báo cáo chịu được cỡ chữ hệ thống 200% và chữ dài hơn bản tiếng Việt ~40%: thanh và hàng dùng `minHeight` (không `height`), cho phép xuống dòng, không cắt số tiền. Ngoại lệ có chủ đích: nhãn `bottom-nav` co tối đa 1.3×, chữ `keypad-key` co tối đa 1.5× — nhãn đầy đủ luôn có trong semantics. `label-sm` 11px **chỉ** cho pill và tag trên hàng; nhãn bottom-nav, chip, tiêu đề cột bảng dùng `label-md` 12px. (DESIGN §Typography "Co giãn chữ", line ~1012)
+
+UX-DR8: **Spacing scale (nhóm `spacing`).** 13 token, thang 4px: `space-2xs` 2, `space-xs` 4, `space-sm` 8, `space-sm-md` 12, `space-md` 16, `space-lg` 24, `space-xl` 32, `margin` 16, `margin-tablet` 24, `margin-desktop` 32, `gutter` 16, `gutter-sm` 12, `min-touch-target` 48. `space-2xs` chỉ dùng cho đệm dọc của pill/tag. (DESIGN frontmatter line 181–194; §Layout & Spacing line ~1016)
+
+UX-DR9: **Vùng chạm tối thiểu.** Mọi phần tử tương tác có vùng chạm ≥ `{spacing.min-touch-target}` 48dp trên điện thoại (hình hiển thị có thể nhỏ hơn, vùng chạm giãn ra); desktop với con trỏ ≥ 24×24 px (WCAG 2.5.8). (DESIGN frontmatter line 194; §Layout & Spacing line ~1016)
+
+UX-DR10: **Bố cục responsive theo lớp kích thước cửa sổ Material 3** (dp/CSS px, dùng chung Android và web; hỗ trợ cả dọc và ngang, lớp tính theo bề rộng hiện tại): Compact < 600 — `top-app-bar` + `bottom-nav`, một cột, lề `margin` 16, hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn, `account-card` một cột (mock dựng ở 390). Medium 600–839 — khung mobile, nội dung giới hạn 680 ở giữa, lề `margin-tablet` 24, `account-card` hai cột. Expanded ≥ 840 — `sidebar-nav` 288 cố định trái, lề `margin-desktop` 32, Book là `book-table` hết chiều rộng còn lại (cột số tiền dính phải khi cuộn ngang), thẻ tóm tắt theo Tài khoản tiền xếp ngang trên bảng, `account-card` ba cột, form ghi là `record-form-panel`. (DESIGN §Layout & Spacing, line ~1018–1026)
+
+UX-DR11: **Radius/shape (nhóm `rounded`, "roundness 8").** 6 token: `sm` 4, `DEFAULT` 8, `md` 12, `lg` 16, `xl` 24, `full` 9999. Không có góc vuông. Ánh xạ: `sm` — khung checkbox; `DEFAULT` — ô con trong thẻ, nút ‹ ›, view-switcher, text-field, date-time-field, snackbar, ảnh thu nhỏ; `md` — thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, carry-over-row, day-note-card, khung book-table; `lg` — ô số tiền, nút chính, khung biểu đồ; `xl` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop; `full` — chip, pill, badge, tag, nút [+], household-switcher, role-chip, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục. (DESIGN frontmatter line 174–180; §Shapes line ~1043–1052)
+
+UX-DR12: **Elevation (nhóm `elevation`, nhóm mở rộng ngoài spec gốc).** 7 token sáng + 7 cặp `-dark` (cùng quy tắc twin như colors): `level-0` none; `level-1`; `level-1-row`; `bar-top`; `bar-bottom`; `level-2`; `level-3` (giá trị box-shadow nguyên văn trong frontmatter, sáng pha sắc ngọc bích). Tối: `level-0/1/1-row/bar-top/bar-bottom-dark` = none (phân tầng bằng tông bề mặt), `level-2-dark` `0 8px 24px rgba(0,0,0,0.48)`, `level-3-dark` `0 12px 32px rgba(0,0,0,0.56)`. Ánh xạ: level-1 — summary-card, account-card, template-chip, chart-frame, book-table; level-1-row — transaction-row; bar-top — top-app-bar, sidebar-nav; bar-bottom — bottom-nav; level-2 — fab-record, nút Lưu, bottom-sheet, snackbar, note-suggestion, batch-action-bar; level-3 — confirm-dialog, record-form-panel. (DESIGN frontmatter line 195–211; §Elevation & Depth line ~1028–1039)
+
+UX-DR13: **Thanh trong mờ, trạng thái nhấn và chuyển động giảm.** Thanh trên 85% / thanh dưới 90% độ mờ + blur 24px; khi hệ điều hành bật "Giảm độ trong suốt" hoặc tương phản cao, cả hai thành nền `{colors.surface}` đặc. Trạng thái nhấn: thu nhỏ nhẹ 0.95–0.98 và giảm bóng; tắt thu nhỏ khi bật giảm chuyển động. (DESIGN §Elevation & Depth, line ~1041)
+
+##### B. Độ tương phản
+
+UX-DR14: **Ngưỡng tương phản WCAG 2.x.** Chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px đậm) và thành phần không phải chữ 3:1. Số tiền trong hàng Giao dịch (`headline-sm` 18px đậm) **dưới** ngưỡng chữ lớn → áp 4.5:1. Tỷ lệ tính theo công thức độ chói tương đối WCAG 2.x, làm tròn 2 chữ số. (DESIGN §Độ tương phản, line ~896–898)
+
+UX-DR15: **Các cặp tương phản bắt buộc pass — chế độ sáng** (test tự động được): income-text/trắng 5.48, /surface 5.21, /surface-container-low 4.97, /surface-container 4.72 (≥4.5); expense-text/trắng 6.29, /surface 5.97, /surface-container-low 5.70 (≥4.5); expense/trắng 3.67 (≥3); pending/trắng 3.19 (≥3); on-pending-container/pending-container 6.37; on-surface-variant/surface 8.86, /trắng 9.34; outline/trắng 4.50, /surface 4.27 (≥3); primary/surface-container 4.71, primary/surface 5.20 (≥3); on-primary/primary 5.47; primary/trắng 5.47 (Còn lại trên Period card); on-primary-container/primary-container 4.56 (pass sát ngưỡng, xem O-4); on-surface/surface 16.29; surface/primary 5.20 (vòng trong focus-ring); error/trắng 6.46; on-error-container/error-container 7.24; inverse-on-surface/inverse-surface 11.62 `[ASSUMPTION]`; on-surface/surface-container-highest 13.30; on-surface-variant/surface-container-high 7.61. (DESIGN §Độ tương phản bảng sáng, line ~900–933)
+
+UX-DR16: **Các cặp tương phản bắt buộc pass — chế độ tối:** income-text-dark trên surface-dark 11.38, lowest-dark 10.01, low-dark 10.53, container-dark 8.33; expense-text-dark trên surface-dark 9.18, lowest-dark 8.07, low-dark 8.49; income-dark/lowest-dark 7.94, /high-dark 5.73; expense-dark/lowest-dark 5.67, /high-dark 4.09; pending-dark/lowest-dark 7.11, /pending-container-dark 6.43; on-pending-container-dark/pending-container-dark 9.58; on-surface-variant-dark/surface-dark 9.20, /lowest-dark 8.09; outline-dark/lowest-dark 4.96; primary-dark/container-dark 6.78, /surface-dark 9.27; on-primary-dark/primary-dark 7.69; primary-dark/lowest-dark 8.15; on-primary-container-dark/primary-container-dark 7.78; on-surface-dark/surface-dark 15.02; surface-dark/primary-dark 9.27; error-dark/lowest-dark 8.99; on-error-container-dark/error-container-dark 7.24; inverse-on-surface-dark/inverse-surface-dark 11.83; on-surface-dark/highest-dark 8.22; on-surface-variant-dark/high-dark 5.84. Các cặp có token `[ASSUMPTION]` phải được đo lại trên bản dựng tối đầu tiên. (DESIGN §Độ tương phản bảng tối, line ~935–967)
+
+UX-DR17: **Giới hạn tương phản đã chấp nhận và biện pháp bù — màu không bao giờ là tín hiệu duy nhất.** Sáng: biểu tượng Thu `income`/trắng 2.54 và /surface-container-high 2.07, biểu tượng Chi trên vòng tròn trung tính 2.99, biểu tượng `pending` trong pill 2.86 — đều FAIL có chủ đích. Bắt buộc bù: mọi số tiền và mọi tổng có dấu `+`/`−` hoặc nhãn; biểu tượng có hình riêng; Chuyển khoản có "→" và tag; hoàn tiền có tag "Hoàn"; Pending sync luôn có chữ; trạng thái chọn có chỉ báo hình dạng. `income-text` và `expense-text` có độ chói gần bằng nhau (1.15:1) → với người mù màu đỏ–lục, dấu và nhãn là tín hiệu chính. (DESIGN §Colors "Quy tắc màu", line ~891–892; bảng sáng line ~911–916)
+
+UX-DR18: **Trạng thái chọn không chỉ bằng màu.** view-switcher, segmented-tabs, type-selector, bottom-nav dùng nền `{colors.primary}` đạt ≥ 3:1 so với rãnh/nền **và** chữ đậm hoặc biểu tượng tô đặc; cấm chỉ đổi màu chữ hay nền nhạt. (DESIGN §Colors line ~894; §Do's and Don'ts line ~1160)
+
+##### C. Bảng màu biểu đồ (V1 "Rực rỡ, không cam")
+
+UX-DR19: **Token bảng màu biểu đồ V1 theo thứ tự Danh mục cố định**, mỗi màu có cặp `-dark`, không có cam/amber; tỷ lệ đo trên nền thẻ `surface-container-lowest` (sáng `#FFFFFF`, tối `#0C2A27`): 1 Ăn uống `chart-1` `#6D28D9` / `#8B5CF6`; 2 Nhà cửa `chart-2` `#38BDF8` / `#BAE6FD`; 3 Giáo dục `chart-3` `#2563EB` / `#3B82F6`; 4 Đi lại `chart-4` `#84CC16` / `#BEF264`; 5 Chăm sóc cá nhân `chart-5` `#0891B2` / `#22D3EE`; 6 Sức khoẻ `chart-6` `#312E81` / `#6366F1`; 7 Giải trí `chart-7` `#C026D3` / `#F0ABFC`; 8 Khác `chart-8` `#DB2777` / `#EC4899`; đường xu hướng/tham chiếu/tổng tài sản/tổng nợ `chart-line` `#1E1B4B` / `#F5F3FF`. (DESIGN frontmatter line 48–58, 92–100; §Bảng màu biểu đồ line ~969–983)
+
+UX-DR20: **Quy tắc gán màu Danh mục** `[ASSUMPTION]`: tám Danh mục mặc định nhận `chart-1`…`chart-8` theo thứ tự trên; Danh mục thứ 9 trở đi và Danh mục do Người dùng tạo lấy màu xoay vòng `chart-1`, `chart-2`, … **bỏ qua `chart-8`**, đồng thời phủ vân chéo `repeatPattern` (45deg, sọc 2px màu `surface-container-lowest` mỗi 6px) trên cả lát lẫn dấu chú giải; **"Khác" luôn `chart-8`**; Danh mục "Phí" (FR-14) và mỗi dòng Chuyển khoản tính như Chi (FR-50, một dòng riêng mang tên Tài khoản tiền đích) theo quy tắc thứ 9 trở đi. Màu theo Danh mục, không theo thứ hạng số tiền, để giữ màu ổn định giữa các Kỳ. (DESIGN §Bảng màu biểu đồ line ~985; frontmatter `chart-frame.repeatPattern` line 796)
+
+UX-DR21: **Màu chuỗi Thu/Chi và vượt Ngân sách trong biểu đồ.** Cột Thu/Chi giữ `{colors.income}` / `{colors.expense}` (không dùng màu chart-n); vượt Ngân sách = `{colors.expense}` kèm chữ "Vượt <số tiền>" bằng `{colors.expense-text}`. (DESIGN §Bảng màu biểu đồ line ~986)
+
+UX-DR22: **Bù giới hạn tương phản sáng của `chart-2` (2.14:1) và `chart-4` (1.98:1).** Phân đoạn kề nhau cách khe 2px màu nền thẻ (`segmentGapColor`); chú giải **luôn** có dấu + tên Danh mục + số tiền (+ %); có dòng tóm tắt bằng chữ và nút "Xem dạng bảng". Chế độ tối: mọi màu ≥ 3:1 trên nền thẻ. (DESIGN §Bảng màu biểu đồ line ~987)
+
+##### D. Hiển thị số tiền
+
+UX-DR23: **Màu số tiền dạng chữ.** Mọi số tiền Thu dạng chữ dùng `{colors.income-text}` (`#047857` / tối `#6EE7B7`) có dấu `+`, kể cả hoàn tiền (Chi âm, luôn kèm tag "Hoàn"). Mọi số tiền Chi dạng chữ dùng `{colors.expense-text}` (`#BE123C` / tối `#FDA4AF`) có dấu `−`, và `expense-text` cũng dùng cho **mọi số âm** (Còn lại âm, Số dư âm, tổng nhóm âm, tổng âm — quyết định 25/11/2026). `{colors.income}` / `{colors.expense}` chỉ cho biểu tượng, chấm, nền tint. Cấm `{colors.error}` cho Chi; cấm jade cho số tiền Thu. (DESIGN §Colors line ~877–880, ~890)
+
+UX-DR24: **Hiển thị Chuyển khoản nội bộ.** `{colors.transfer}` trung tính (= `on-surface`), không màu Thu/Chi, không dấu, ghi dạng "Techcombank → MoMo". Không vào tổng Thu/Chi, **trừ** Chuyển khoản tính như Chi (FR-50): dòng vẫn trung tính, thêm `row-tag` "Tính như Chi", số tiền được tính vào tổng Chi. Phí chuyển khoản là Chi (FR-14), hiện bằng `{colors.expense-text}` trên dòng phụ. (DESIGN §Colors line ~881; §Do's and Don'ts line ~1158)
+
+UX-DR25: **Chữ số bằng chiều rộng.** Mọi số tiền dùng tabular figures (`FontFeature.tabularFigures()`); các thành phần có số đều khai báo `numerals: tabular-nums` (transaction-row, day-group-header, amount-input, account-group-header, book-table, carry-over-row, calendar-cell, period-row). (DESIGN §Typography "Số tiền" line ~1002; frontmatter các component)
+
+UX-DR26: **Định dạng tiền theo Ngôn ngữ giao diện (FR-45), không theo Tiền chính.** Tiếng Việt `20.000 ₫` (khoảng trắng không ngắt trước `₫`); tiếng Anh `₫20,000`; tiền tệ có phần lẻ hiện đủ số chữ số của tiền tệ đó (`1.500,50 US$`). Không viết cứng định dạng hay nhãn theo một ngôn ngữ trong thiết kế. (DESIGN §Typography "Số tiền" line ~1003, ~1005)
+
+UX-DR27: **Quy tắc dấu số tiền.** Thu `+`; Chi `−` (U+2212, không dùng gạch nối `-`); Chuyển khoản không dấu; hoàn tiền `+` kèm tag "Hoàn". Dấu là hình hiển thị; cách đọc cho trình đọc màn hình theo EXPERIENCE.md › Accessibility Floor › Đọc số tiền. (DESIGN §Typography "Số tiền" line ~1004)
+
+##### E. Components
+
+UX-DR28: **Icon set.** Material Symbols Outlined; biểu tượng tô đặc (filled) chỉ dùng cho trạng thái đang chọn. (DESIGN §Components "Nền chung", line ~1060)
+
+UX-DR29: **focus-ring.** Mọi phần tử tương tác (hàng, hàng bảng, chip, phím số, đoạn chọn, mục nav, nút ‹ ›, ô chọn, ô nhập) hiện khi nhận tiêu điểm bàn phím: vòng trong 2px `{colors.surface}` + vòng ngoài 2px `{colors.on-surface}`, radius = radius thành phần + 4px. Phải đọc được trên nền sáng và trên phần tử nền jade (filter-chip-active, mục sidebar đang chọn, nút chính). Không thay bằng đổi màu nền. (DESIGN frontmatter line 213–218; §Components line ~1059)
+
+UX-DR30: **button-primary.** Nền `primary`, chữ `on-primary`, `label-lg`, radius `lg`, minHeight 48, bóng `level-2`. Tối đa một nút chính mỗi màn. Biến thể nút Lưu: rộng hết, nhãn `headline-sm` kèm số tiền đã hiểu, neo trong thanh dính đáy. Disabled: nền `surface-container-high`, chữ `on-surface-variant`, bóng `level-0`; vẫn nhận tiêu điểm để đọc được lý do. (DESIGN frontmatter line 219–228; §Components line ~1061)
+
+UX-DR31: **button-text.** Chữ `primary`, `label-lg`, radius `full`, minHeight 48, padding ngang `space-sm-md`. Dùng cho hành động phụ và nút trong hộp thoại. Biến thể phá huỷ (Xoá): `destructiveForeground` `error` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu. (DESIGN frontmatter line 229–235; §Components line ~1062)
+
+UX-DR32: **text-field.** Nền `surface-container-lowest`, viền 1px `outline`; tiêu điểm viền 2px `primary`; lỗi viền `error` + `field-error` bên dưới. Radius `DEFAULT`, minHeight 56, padding `space-sm-md space-md`; nhãn `label-md` `on-surface-variant` luôn hiện phía trên giá trị (không dùng placeholder thay nhãn); giá trị `body-lg` `on-surface`; helper `body-sm` `on-surface-variant`. Dùng cho mọi ô chữ (ghi chú, tên, tìm kiếm). Biến thể Ghi chú ở S11: nhiều dòng, tối đa 3 dòng hiện. (DESIGN frontmatter line 355–370; §Components line ~1063, ~1122)
+
+UX-DR33: **field-error.** Biểu tượng `error` 16px màu `error` + chữ lỗi `error` `body-sm`; không bao giờ chỉ đổi màu viền. (DESIGN frontmatter line 371–376; §Components line ~1064)
+
+UX-DR34: **toggle-switch.** 52×32, radius `full`, vùng chạm 48. Tắt: rãnh `surface-container-highest` viền 2px `outline`, núm `outline`. Bật: rãnh `primary`, núm `on-primary` có dấu `check` màu `primary`. Vị trí núm + dấu check là tín hiệu không phụ thuộc màu. Disabled: độ mờ 0.38 cả rãnh lẫn núm. (DESIGN frontmatter line 579–592; §Components line ~1065)
+
+UX-DR35: **checkbox.** 18px, viền 2px `on-surface-variant`, radius `sm`; đã chọn: nền `primary` + dấu check `on-primary`; vùng chạm 48 (desktop 24). Dùng cho chế độ chọn nhiều và cột chọn của bảng. (DESIGN frontmatter line 593–601; §Components line ~1066)
+
+UX-DR36: **confirm-dialog.** Nền `surface-container-lowest`, radius `xl`, padding `space-lg`, maxWidth 560, bóng `level-3`, scrim `scrim` 32%; tiêu đề `headline-sm` `on-surface`, thân `body-md` `on-surface-variant`. Nội dung: tiêu đề nói việc; thân nói số lượng + hậu quả + khôi phục được không; hai `button-text` căn phải (Huỷ trước, hành động sau). Trên điện thoại rộng tối đa bề rộng màn − 2 × `margin`. (DESIGN frontmatter line 684–695; §Components line ~1067)
+
+UX-DR37: **bottom-sheet.** Nền `surface-container-lowest`, radius `xl` (góc trên), tay nắm 32×4 `outline`, bóng `level-2`, scrim 32%. Khung chung cho picker, menu hành động, Export, bộ chọn khoảng; tiêu đề + nút "Đóng" (`button-text`) trên cùng; mục đang chọn có dấu `check` (không chỉ màu). (DESIGN frontmatter line 696–703; §Components line ~1068)
+
+UX-DR38: **snackbar.** Nền `inverse-surface`, chữ `inverse-on-surface`, `body-md`, radius `DEFAULT`, minHeight 48, padding `space-sm-md space-md`, bóng `level-2`. Một dòng trạng thái sau thao tác (ví dụ "Đã lưu trên máy này · sẽ đồng bộ khi có mạng"); nằm trên bottom-nav / thanh Lưu; không chặn thao tác; không bao giờ là xác nhận duy nhất. (DESIGN frontmatter line 704–711; §Components line ~1069)
+
+UX-DR39: **empty-state.** Biểu tượng 48px `on-surface-variant` + một câu tiêu đề `headline-sm` `on-surface` + một câu giải thích `body-md` `on-surface-variant` + tối đa một hành động; padding `space-xl space-md`. Không minh hoạ trang trí. (DESIGN frontmatter line 824–831; §Components line ~1070)
+
+UX-DR40: **skeleton.** Khối `surface-container`, radius `DEFAULT`, theo đúng bố cục thật; animation pulse dừng sau 5 giây; tĩnh khi bật giảm chuyển động. (DESIGN frontmatter line 832–835; §Components line ~1071)
+
+UX-DR41: **top-app-bar.** Nền `surface` độ mờ 0.85 + backdrop blur 24px, minHeight 64, bóng `bar-top`. Màn cấp 1: `household-switcher` + `role-chip`. Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (✕ ở S11) + tiêu đề `headline-sm`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, role-chip xuống dòng dưới switcher thay vì bị cắt. (DESIGN frontmatter line 615–620; §Components line ~1074)
+
+UX-DR42: **household-switcher.** Capsule nền `surface-container-low`, chữ `on-surface` `label-lg`, icon `primary`, radius `full`, minHeight 48. Chỉ một cái mỗi màn; tên Hộ là dữ liệu người dùng (không dịch). (DESIGN frontmatter line 602–608; §Components line ~1075)
+
+UX-DR43: **role-chip.** Nền `surface-container-high`, chữ `on-surface-variant` `label-md`, radius `full`, padding `space-2xs space-sm`. Chỉ đọc, không tương tác: "Chủ hộ" / "Người ghi" / "Người xem". (DESIGN frontmatter line 609–614; §Components line ~1076)
+
+UX-DR44: **bottom-nav.** Nền `surface` độ mờ 0.9 + blur 24px, minHeight 64, item minWidth 64, icon 24, nhãn `label-md` (co tối đa 1.3×), bóng `bar-bottom`. 5 khe Home · Book · [+] · Reports · Household (nhãn tiếng Việt Trang chủ · Sổ · [+] · Báo cáo · Hộ `[ASSUMPTION — UX-Q5]`); với Người xem 4 khe (không có [+]), giãn đều. Mục đang chọn: chỉ báo viên thuốc 64×32 `primary` radius `full` phía sau icon tô đặc `on-primary` + nhãn đậm 700 `on-surface`; mục không chọn `on-surface-variant`. (DESIGN frontmatter line 621–638; §Components line ~1077)
+
+UX-DR45: **fab-record.** Nút [+] tròn 56px, icon 28, nền `primary`, chữ `on-primary`, radius `full`, bóng `level-2`, offsetY −20px — đặt ở **giữa** bottom-nav, nhô lên 20px; không đặt góc phải dưới. (DESIGN frontmatter line 236–243; §Components line ~1078)
+
+UX-DR46: **sidebar-nav** (expanded). Rộng 288, nền `surface-container-lowest`, bóng `bar-top`; mục `label-lg` `on-surface-variant`, minHeight 48, padding `space-sm space-md`, radius `md`, hover `surface-container-low`; mục đang chọn nền `primary-container` + chữ `on-primary-container` + icon tô đặc. Đầu: tên app, household-switcher + role-chip. Chân: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `surface-container-high` + tên + Vai trò). (DESIGN frontmatter line 639–651; §Components line ~1079)
+
+UX-DR47: **offline-banner.** Dải đầu nội dung, dưới top-app-bar: icon `cloud_off` + "Offline · sẽ đồng bộ khi có mạng"; nền trung tính `surface-container-highest`, chữ `on-surface` `label-lg`, minHeight 40, padding `space-sm space-md` (không amber, không bao giờ là pill amber). Biến thể `warning` (nền `error-container`, chữ `on-error-container`, icon `warning`) chỉ cho cảnh báo Giao dịch chưa đồng bộ lâu trên Safari iPhone. (DESIGN frontmatter line 712–721; §Components line ~1080, ~1112)
+
+UX-DR48: **transaction-row.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, gap `space-sm`, bóng `level-1-row`, minHeight 64. Trái: icon Danh mục 40px trong vòng tròn `surface-container-high`, màu `on-surface-variant`. Giữa: dòng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") `label-lg` `on-surface` + tag/pill; dòng 2 ghi chú `body-md` `on-surface-variant` (cắt một dòng ở 100%, xuống dòng ở cỡ chữ lớn); dòng 3 meta "Tài khoản tiền • Người tạo • giờ" `body-sm` `on-surface-variant` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền `headline-sm` 700, tabular-nums, không bao giờ bị cắt (Thu `income-text`, Chi `expense-text`, Chuyển khoản `transfer`, hoàn tiền `income-text`). Biến thể (mỗi biến thể là một AC):
+  - *Chuyển khoản* — icon `swap_horiz` trên `surface-container-highest`, `transfer-tag` "Chuyển khoản nội bộ", dòng 1 "Techcombank → MoMo", số tiền trung tính không dấu, meta "Người tạo • giờ"; có phí → dòng phụ "Phí −3.300 ₫" `body-sm` `expense-text` dưới số tiền; không có dòng Chi "Phí" riêng.
+  - *Tính như Chi* — như Chuyển khoản + `row-tag` "Tính như Chi".
+  - *Hoàn tiền (Chi âm)* — "+25.000 ₫" `income-text` + `row-tag` "Hoàn"; Danh mục vẫn là Danh mục Chi gốc.
+  - *Thu âm* — "−X ₫" `expense-text` + row-tag "Giảm thu" `[ASSUMPTION]`.
+  - *Điều chỉnh* — row-tag "Điều chỉnh"; màu số tiền theo hướng chênh lệch.
+  - *Sắp tới* (định kỳ, ngày tương lai) — row-tag "Sắp tới"; giữ màu số tiền.
+  - *Có ảnh* — biểu tượng `photo` 16px `on-surface-variant` cạnh meta.
+  - *Quỹ riêng* — với người khác ghi "Quỹ riêng của Lan" (`othersLabel`, không bao giờ tên Quỹ), ví dụ "Techcombank → Quỹ riêng của Lan".
+  - *Bị máy chủ từ chối* — gờ trái 4px `error` + `field-error` dưới meta nêu lý do.
+  - *Bản sửa không được giữ* — dòng thông báo `body-sm` dưới meta, icon `history`, chữ `on-surface-variant`.
+  - *Đang chọn* — nền `surface-container` + `checkbox` đã tích ở đầu hàng; hàng không chọn được (Chuyển khoản có Quỹ riêng của người khác) giữ ô chọn tắt (độ mờ 0.38) + dòng lý do `body-sm` dưới meta.
+  (DESIGN frontmatter line 244–273; §Components "Sổ và hàng" line ~1083–1094)
+
+UX-DR49: **day-group-header.** Là heading: chấm `primary` + ngày ("Thứ Tư, 25/11/2026 · Hôm nay") `label-lg` `on-surface`; tổng ngày bên phải `label-md` tabular-nums theo thứ tự cố định Thu (`income-text`) rồi Chi (`expense-text`), mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi. (DESIGN frontmatter line 274–281; §Components line ~1095)
+
+UX-DR50: **carry-over-row.** Dòng đầu Kỳ "Chuyển từ Kỳ trước": nền `surface-container-low` (khác thẻ trắng của Giao dịch), radius `md`, padding `space-sm-md space-md`, icon `east`, nhãn `label-lg` `on-surface-variant`, số `headline-sm` tabular-nums có dấu theo chiều (dương `income-text`, âm `expense-text`). Không có bóng, không chạm được. (DESIGN frontmatter line 732–742; §Components line ~1096)
+
+UX-DR51: **day-note-card.** Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: nền `surface-container-low`, radius `md`, minHeight 48, padding `space-sm-md space-md`, icon `sticky_note_2` `on-surface-variant`, nội dung `body-md` `on-surface`. Gờ trái 4px là màu Người dùng chọn, chỉ trang trí, không mang nghĩa: chọn từ `accentPalette` [`chart-1`, `chart-3`, `chart-5`, `chart-6`, `chart-7`, `chart-8`] `[ASSUMPTION]` (≥ 3:1 trên `surface-container-low`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault` `outline`. (DESIGN frontmatter line 766–777; §Components line ~1097)
+
+UX-DR52: **pending-pill.** Nền `pending-container`, chữ `on-pending-container` `label-sm`, icon `sync` 12px `pending` (tĩnh, không quay), radius `full`, padding `space-2xs space-sm`; chữ "Pending sync" / "Chờ đồng bộ". Cùng kiểu cho dòng đếm "N Giao dịch chờ đồng bộ" trên Home (dòng đầu nội dung, ngay dưới `offline-banner`, không tương tác) và chân sidebar. (DESIGN frontmatter line 282–289; §Components line ~1098)
+
+UX-DR53: **private-fund-badge.** Pill trung tính có khoá: nền `surface-container-high`, chữ `on-surface-variant` `label-sm`, icon `lock` 12px, radius `full`, padding `space-2xs space-sm`; không amber, không màu thương hiệu. Biến thể người khác (`othersLabel`): "Quỹ riêng của <tên Thành viên>" / *Lan's private fund* — **không bao giờ** tên Quỹ hay Số dư. Biến thể chủ Quỹ (`ownerLabel`): tên Quỹ ở dòng tên của thẻ/hàng + badge "Quỹ riêng" / *Private fund* thay dòng loại. (DESIGN frontmatter line 290–299; §Components line ~1099)
+
+UX-DR54: **row-tag.** Pill trung tính không icon: nền `surface-container-high`, chữ `on-surface-variant` `label-sm`, radius `full`, padding `space-2xs space-sm`. Nhãn phụ của hàng và thẻ Tài khoản tiền: "Hoàn", "Điều chỉnh", "Tính như Chi", "Sắp tới", "Không tính vào tổng". (DESIGN frontmatter line 300–305; §Components line ~1100)
+
+UX-DR55: **transfer-tag.** Là row-tag (cùng token) với chữ "Chuyển khoản nội bộ" / *Internal transfer* — đúng từ vựng, không viết tắt "Chuyển khoản" / "Transfer". (DESIGN frontmatter line 306–311; §Components line ~1100)
+
+UX-DR56: **calendar-cell.** Ô ngày của cách xem Lịch: minHeight 56; số ngày ở trên `label-md` `on-surface`; Thu dòng 1 (`income-text`), Chi dòng 2 (`expense-text`), `label-md` tabular-nums, vị trí cố định, có dấu; hôm nay vòng 2px `primary`; ngày ngoài Kỳ `on-surface-variant`; ngày có Ghi chú theo ngày có icon `sticky_note_2` 12px `on-surface-variant`. Cỡ chữ > 130%: chỉ hiện Chi (có dấu) + icon ghi chú; từ 175% chuyển sang danh sách tuần (EXPERIENCE.md). (DESIGN frontmatter line 743–756; §Components line ~1101)
+
+UX-DR57: **period-row.** Một dòng của cách xem Tuần/Tháng: nền `surface-container-lowest`, radius `md`, minHeight 56; nhãn khoảng `label-lg`; ba cột Thu / Chi / Còn lại có nhãn cột (`label-md` `on-surface-variant`), số `label-lg` tabular-nums; ở cỡ chữ lớn ba cột xếp dọc. (DESIGN frontmatter line 757–765; §Components line ~1102)
+
+UX-DR58: **book-table** (expanded). Thẻ nền `surface-container-lowest`, radius `md`, bóng `level-1`. Bố cục: chú thích bảng ("Giao dịch · Tài khoản tiền: Techcombank · 05/11 – 04/12/2026 · mới nhất trước"); hàng tiêu đề nền `surface-container-low`, tiêu đề cột `label-md` `on-surface-variant` là tiêu đề bảng thật; cột: chọn (checkbox, rộng 48) · Ngày · Loại · Danh mục · Tài khoản tiền · Ghi chú · Người tạo · Số tiền; ô `body-md`, padding `space-sm-md`, hàng minHeight 48, đường mảnh `outline-variant` 1px giữa hàng; số tiền căn phải và dính phải khi cuộn ngang, tabular-nums. Chuyển khoản: Loại "Chuyển khoản nội bộ", Danh mục "—", cột Tài khoản tiền "Techcombank → MoMo", phí là dòng phụ `body-sm` `expense-text` trong ô Số tiền. Trạng thái: `pending-pill` dưới chữ Loại; hàng vừa lưu có nhãn "Vừa thêm" (`label-md` `primary`) dưới ngày và giữ `rowFocus`, không tô nền; tiêu điểm theo **cả hàng** (focus-ring), không theo ô; hàng đang chọn nền `surface-container` + ô đã tích. Chân bảng: dải "Tổng của kết quả" (nền `surface-container-low`, `label-lg`, đường mảnh phía trên): "N Giao dịch khớp" + Thu · Chi · Còn lại + "Chọn tất cả kết quả" + chú thích phạm vi. Cấm: ô "khớp", nút "Mark all matched", nhãn "matches statement". (DESIGN frontmatter line 652–675; §Components line ~1103–1108)
+
+UX-DR59: **batch-action-bar.** Nền `surface-container-highest`, chữ `on-surface`, số đếm `label-lg`, icon hành động 24, nhãn `label-md`, vùng chạm 48, minHeight 64, bóng `level-2`. Điện thoại: thay chỗ bottom-nav (không có [+] khi đang chọn), hai hàng — hàng 1 ✕ + "Đã chọn N", hàng 2 sáu hành động chia đều Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá, mỗi hành động icon + nhãn. Expanded: một hàng, dính trên đầu bảng. (DESIGN frontmatter line 722–731; §Components line ~1109)
+
+UX-DR60: **Bố cục Form ghi S11 (compact).** Thanh trên cấp 2 (✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>"); `offline-banner` khi mất mạng (trung tính); các trường **xếp dọc, mỗi trường rộng hết** (Danh mục và Tài khoản tiền không nằm cạnh nhau); thanh Lưu dính đáy ngay trên bàn phím số khi bàn phím mở. (DESIGN §Components "Form ghi (S11)", line ~1112)
+
+UX-DR61: **type-selector.** Ba đoạn Chi / Thu / Chuyển khoản nội bộ: nền `surface-container`, đoạn chọn nền `primary` chữ `on-primary`, `label-md`, radius `full`, vùng chạm 48. (DESIGN frontmatter line 348–354; §Components line ~1113)
+
+UX-DR62: **amount-input.** Khối có viền: nền `surface-container-low`, viền 1px `outline`, tiêu điểm viền 2px `primary`, lỗi viền `error`; radius `lg`, padding `space-md`. Ký hiệu tiền `headline-lg` `on-surface-variant`; biểu thức đang gõ (`350000+42000`) `display-lg-mobile` `on-surface`, con trỏ `primary`; dòng kết quả "= 392.000 ₫" `headline-md` tabular-nums theo màu loại (Chi `expense-text`, Thu `income-text`, Chuyển khoản `transfer`); số không phải Thu/Chi (hạn mức Ngân sách, số dư thực tế khi Điều chỉnh) dùng `on-surface` (`resultNeutral`). Đơn vị là đồng. Biểu thức dài xuống dòng; dòng kết quả không bao giờ bị cắt. Lỗi: viền `error` + `field-error` thay dòng kết quả. (DESIGN frontmatter line 312–331; §Components line ~1114)
+
+UX-DR63: **keypad-key.** Lưới 4 cột, gap `space-sm`, bố cục `7 8 9 ÷ / 4 5 6 × / 1 2 3 − / 000 0 ⌫ +`; phím số nền `surface-container`, nhấn `surface-container-high`, chữ `on-surface` `headline-sm`, radius `md`, minHeight 48 (giãn theo chữ), glyph co tối đa 1.5×. Không có chip +10k/+50k. (DESIGN frontmatter line 332–341; §Components line ~1115)
+
+UX-DR64: **keypad-key-operator.** Phím phép tính (÷ × − +): nền `surface-container-high`, chữ `primary` `headline-md`, radius `md`, minHeight 48. (DESIGN frontmatter line 342–347; §Components line ~1115)
+
+UX-DR65: **picker-sheet.** Bottom sheet (compact, medium) hoặc menu thả (expanded) cho Danh mục và Tài khoản tiền: nền `surface-container-lowest`, radius `xl`, tay nắm `outline`, tiêu đề `headline-sm`, nhóm `label-md` `on-surface-variant`, hàng minHeight 56 `body-lg`, dòng phụ `body-sm` `on-surface-variant`, mục chọn icon `check` `primary`. Biến thể:
+  - *Danh mục* — lưới 4 cột ô cha (minHeight 72, icon 40 trên nền `surface-container-high` + tên); ô đang chọn có huy hiệu `check` + tên đậm; chạm cha có con → danh sách con kèm hàng "Chỉ <cha>"; khi Danh mục con tắt chỉ có cấp cha; ở cỡ chữ lớn lưới thành danh sách.
+  - *Tài khoản tiền* — danh sách theo nhóm, mỗi hàng tên + Số dư (Số dư âm có `−` và `expense-text`), mục đang chọn có `check`; Quỹ nằm cùng danh sách trong nhóm của nó; ở Đích, Tài khoản tiền đang là Nguồn vẫn hiện nhưng tắt.
+  - *Đích Quỹ riêng của người khác* (chỉ Đích của Chuyển khoản) — nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng: `lock` + "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư"; không có Số dư.
+  - Ô tìm (`text-field`) khi danh sách dài hơn một màn `[ASSUMPTION]`.
+  (DESIGN frontmatter line 397–414; §Components line ~1116–1120)
+
+UX-DR66: **date-time-field.** Nền `surface-container-lowest`, viền `outline`, radius `DEFAULT`, minHeight 56, icon đầu `calendar_today` `primary`, giá trị `body-lg` ("Hôm nay, 14:32"); nút ‹ › 40px `on-surface-variant` (vùng chạm 48) lùi/tiến một ngày; chạm giá trị mở bộ chọn ngày/giờ của hệ thống. (DESIGN frontmatter line 377–387; §Components line ~1121)
+
+UX-DR67: **note-suggestion.** Danh sách gợi ý nổi ngay dưới ô Ghi chú: nền `surface-container-lowest`, bóng `level-2`, radius `DEFAULT`, hàng minHeight 48 `body-md` `on-surface`, phần khớp in đậm 700, tối đa 5 hàng. (DESIGN frontmatter line 388–396; §Components line ~1122)
+
+UX-DR68: **input-chip.** Chip "Tag" và "Ảnh" thu gọn cạnh nhau dưới Ghi chú: nền `surface-container-low`, viền 1px `outline`, chữ `on-surface` `label-md`, icon 18 `primary`, radius `full`, minHeight 32 (vùng chạm 48), padding `space-xs space-sm-md`. Khi có giá trị: "Tag · 2", "Ảnh · 3". (DESIGN frontmatter line 423–434; §Components line ~1123)
+
+UX-DR69: **photo-thumb.** Hàng ảnh 64px dưới chip Ảnh, radius `DEFAULT`; nút xoá tròn icon `close` trên góc (hình 24px, nền `inverse-surface`, chữ `inverse-on-surface`, vùng chạm 48); ảnh chờ tải lên có nhãn "Chờ tải" trên nền `pending-container` chữ `on-pending-container`. (DESIGN frontmatter line 435–444; §Components line ~1124)
+
+UX-DR70: **collapsible-field.** Trường điều kiện thu gọn: Trả góp, Tỷ giá, Phí (kèm Danh mục phí), Số tiền đích. Header minHeight 48: nhãn `label-lg` `on-surface` + dòng tóm tắt giá trị hiện tại `body-sm` `on-surface-variant` ("Không trả góp", "Phí 3.300 ₫ · Phí") + `expand_more`; content padding `space-sm 0 space-md`. Phí mở ra: ô "Số tiền phí" là `text-field` số tiền thường (không bàn phím số riêng, không dòng kết quả), ô "Danh mục phí" (mặc định "Phí"), chú thích `body-sm` "Ghi là khoản Chi của <Nguồn>". (DESIGN frontmatter line 415–422; §Components line ~1125)
+
+UX-DR71: **swap-button.** Nút ⇄ tròn (icon `swap_vert`, hình 40px, vùng chạm 48, radius `full`) giữa Nguồn và Đích: nền `surface-container-high`, icon `primary`. Disabled (khi Đích là Quỹ riêng của người khác): icon `outline` và có dòng lý do ngay dưới. (DESIGN frontmatter line 445–452; §Components line ~1126)
+
+UX-DR72: **record-form-panel** (expanded). Form ghi mở thành ngăn phải rộng 440 trên bảng Book, hoặc hộp thoại maxWidth 560 khi mở từ Home; nền `surface-container-lowest`, radius `xl`, padding `space-lg`, bóng `level-3`, tiêu đề `headline-sm`; bố cục trường giống điện thoại, không có lưới phím số. (DESIGN frontmatter line 676–683; §Components line ~1127)
+
+UX-DR73: **summary-card.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, bóng `level-1`; eyebrow `label-md` `on-surface-variant`; con số `currency-display` `primary` (âm: `expense-text` + `−`; trung tính: `on-surface`); chú thích `body-sm` `on-surface-variant`; ô con nền `surface-container-low` radius `DEFAULT`, số ô `label-lg`, chú thích ô `body-sm`. Biến thể:
+  - *Home* — eyebrow "Kỳ này" + khoảng Kỳ + "Ngày N/M"; nhãn "Còn lại kỳ này"; chú thích phạm vi ("Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi" và "Không gồm Quỹ riêng của người khác"); hai ô Thu/Chi có icon tròn tint và số có dấu. Cùng khung cho "Tổng của kết quả" ở Sổ mobile và tóm tắt ở Báo cáo.
+  - *Thẻ theo Tài khoản tiền (S14)* — eyebrow "<Tài khoản tiền> · Kỳ này" + dòng công thức ("Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính là Chi."); năm ô Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra, mỗi ô có dòng phụ (ngày hoặc số Giao dịch); bên phải, sau đường mảnh `outline-variant`, Số dư cuối lớn (`primary`; âm `expense-text`). Thu/Chi có dấu và màu Thu/Chi; Chuyển khoản vào/ra trung tính không dấu.
+  - *Chi tiết thẻ tín dụng (S27)* — Dư nợ và Số phải trả không dấu, `on-surface` (`figureNeutralColor`), mỗi số có dòng giải thích; ngay dưới `button-primary` rộng hết "Trả 2.500.000 ₫ từ Techcombank" + dòng phụ "Mở Chuyển khoản Techcombank → VIB Card. Sửa được số tiền trước khi lưu."
+  - Cấm: thanh tỉ lệ chia, "ai nợ ai", thanh % Ngân sách trên Home, badge "sức khoẻ tài chính".
+  (DESIGN frontmatter line 492–510; §Components line ~1130–1133)
+
+UX-DR74: **quick-record-button.** Ba nút Chi / Thu / Chuyển khoản nội bộ: nền `surface-container-lowest`, chữ `on-surface` `label-md`, radius `DEFAULT`, minHeight 48, icon 18 theo màu loại (Chuyển khoản trung tính); trong panel gradient `linear-gradient(to right, surface-container-low, surface-container-high)` radius `md` (tự đổi theo chế độ tối). (DESIGN frontmatter line 511–519; §Components line ~1134)
+
+UX-DR75: **template-chip.** Hàng Mẫu cuộn ngang: nền `surface-container-lowest`, radius `md`, padding `space-sm space-md`, minHeight 56, bóng `level-1`; icon tròn 40 nền `primary-fixed` màu `on-primary-fixed-variant`; tiêu đề = tên Mẫu `label-lg`; dòng phụ `label-md` `on-surface-variant` = "số tiền · Tài khoản tiền" khi Mẫu có số tiền, chỉ "Tài khoản tiền" khi không. (DESIGN frontmatter line 520–532; §Components line ~1135)
+
+UX-DR76: **account-card.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, minHeight 64, icon 40 nền `surface-container`, bóng `level-1`; dòng tên `label-lg`; dòng loại `body-sm` `on-surface-variant` (Tài khoản ngân hàng, Ví điện tử, Thẻ tín dụng, Thẻ ghi nợ, Tiết kiệm, Bảo hiểm, Quỹ chung…); Số dư căn phải `currency-body` `on-surface`, âm có `−` và `expense-text`. Tag (`row-tag`) cạnh dòng loại: "Không tính vào tổng" khi tắt Tính vào tổng; "Tính như Chi" khi bật FR-50. Quỹ riêng của chính mình: tên Quỹ + badge "Quỹ riêng" thay dòng loại. Thẻ ghi nợ: dòng loại "Thẻ ghi nợ · Trừ vào <tài khoản liên kết>", không có số `[ASSUMPTION]`. Lưới 1/2/3 cột theo compact/medium/expanded. (DESIGN frontmatter line 533–547; §Components line ~1136; §Layout line ~1022–1024)
+
+UX-DR77: **account-group-header.** Tên nhóm `label-lg` `on-surface-variant` + tổng nhóm `label-lg` `on-surface` tabular-nums + chevron `expand_more`; tổng âm có `−` và `expense-text`; cả hàng là nút thu gọn/mở, minHeight 48. Nhóm "Đã ẩn (N)" dùng cùng thành phần, mặc định thu gọn, nằm cuối danh sách, trên lối vào "Tài khoản tiền đã xoá". (DESIGN frontmatter line 548–556; §Components line ~1137)
+
+UX-DR78: **primary-tabs.** Ba tab trên cùng của Báo cáo: Báo cáo · Xu hướng · Ngân sách (UX-Q4), ngay dưới thanh trên. Nền `surface`, chữ `on-surface-variant` `label-lg`; tab đang chọn: chữ `on-surface` đậm 700 + vạch chỉ báo `primary` cao 3px radius `full` dưới nhãn; đường mảnh `outline-variant` dưới cả hàng; minHeight 48, vùng chạm 48. Giá trị thị giác `[ASSUMPTION]` (chưa có mock). (DESIGN frontmatter line 566–578; §Components line ~1138)
+
+UX-DR79: **segmented-tabs.** Tab breakdown trong tab Báo cáo, đúng thứ tự Danh mục · Tài khoản tiền · Quỹ · Người tạo: nền `surface-container`, radius `md`, đoạn chọn nền `primary` + chữ `on-primary` đậm, đoạn không chọn `on-surface-variant`, `label-md`, item radius `DEFAULT`, vùng chạm 48. Tab Danh mục có thêm bộ chuyển hai đoạn Chi · Thu (kiểu view-switcher, mặc định Chi) trên biểu đồ. (DESIGN frontmatter line 557–565; §Components line ~1139)
+
+UX-DR80: **view-switcher.** Bộ chuyển cách xem Book (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes): nền `surface-container`, đoạn chọn nền `primary` + chữ `on-primary` đậm, đoạn không chọn không nền chữ thường `on-surface-variant`, `label-md`, radius `DEFAULT`, vùng chạm 48; cuộn ngang trên compact. (DESIGN frontmatter line 466–473; §Components line ~1140)
+
+UX-DR81: **period-selector.** `‹ khoảng ›`: nền `surface-container-low`, radius `md`, padding `space-xs`; nhãn `label-lg` `on-surface`; icon lịch `primary`; nút ‹ › 40 radius `DEFAULT` `on-surface-variant` (vùng chạm 48); chú thích `label-md` `on-surface-variant` ("Kỳ bắt đầu ngày 5"). Chạm nhãn mở bottom-sheet "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại. Home không có thành phần này (chỉ nhãn Kỳ tĩnh trong Period card). (DESIGN frontmatter line 453–465; §Components line ~1141)
+
+UX-DR82: **filter-chip** (chưa chọn). Nền `surface-container-low`, chữ `on-surface-variant` `label-md`, radius `full`, padding `space-xs space-sm-md`, minHeight 32 (vùng chạm 48); nội dung "Danh mục: Tất cả" + `expand_more`. Hàng chip của Sổ: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian ("Khoảng thời gian: Cả Kỳ"); cuộn ngang trên compact. (DESIGN frontmatter line 474–481; §Components line ~1142)
+
+UX-DR83: **filter-chip-active** (đang lọc). Nền `primary-container`, chữ `on-primary-container` `label-md`, icon đầu `check`, nút ✕ (`close`) riêng ở cuối có vùng chạm 48 riêng, không chồng vùng chạm của chip; radius `full`, padding `space-xs space-sm-md`, minHeight 32. (DESIGN frontmatter line 482–491; §Components line ~1142)
+
+UX-DR84: **chart-frame.** Khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): nền `surface-container-lowest`, radius `lg`, padding `space-md`, bóng `level-1`; tiêu đề `label-lg`; **một dòng tóm tắt bằng chữ** `body-md` `on-surface` ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"); biểu đồ; chú giải `body-sm` (dấu 12px + tên + giá trị + %, không bao giờ chỉ màu); nút "Xem dạng bảng". Track `surface-container`, khe phân đoạn 2px màu `surface-container-lowest`, lưới `outline-variant`, nhãn trục `label-md` `on-surface-variant` ghi đủ số tiền, không viết tắt "10M". Phân bổ Danh mục = **một thanh xếp chồng ngang 100%** + danh sách chú giải, không biểu đồ tròn/donut; palette `chart-1`…`chart-8`, "Khác" = `chart-8`, `repeatPattern` từ Danh mục thứ 9. Xu hướng: mỗi Kỳ một nhóm cột Thu (`income`) / Chi (`expense`) + đường Còn lại có điểm (`chart-line`). Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập. (DESIGN frontmatter line 778–802; §Components line ~1143)
+
+UX-DR85: **net-worth-chart.** Đầu màn Tài khoản tiền (S24) trong chart-frame, cao 160: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ …"); đường tài sản ròng `primary` 2px, một điểm 6px mỗi Kỳ; đường tổng tài sản (liền) và tổng nợ (gạch) cùng `chart-line`, phân biệt bằng kiểu nét không bằng màu; **không có nhãn trục tung** — giá trị ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác." (DESIGN frontmatter line 803–812; §Components line ~1144)
+
+UX-DR86: **budget-bar.** Track `surface-container`, cao 12, radius `full`; chiều dài đầy = `max(đã chi, hạn mức)`; phần trong hạn mức `primary`; phần vượt `expense` cách khe 2px màu `surface-container-lowest`, kèm chữ "Vượt 600.000 ₫" `expense-text` có biểu tượng; chưa vượt: "Còn 200.000 ₫"; nhãn `label-md`. Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Hàng tổng Ngân sách ở đầu; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh. Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. (DESIGN frontmatter line 813–823; §Components line ~1145)
+
+UX-DR87: **widget** (Android). Nền `surface-container-lowest` với độ trong suốt Người dùng chọn 0–100%, radius theo widget hệ thống, tiêu đề `label-md`, số `label-lg`, nút theo kiểu quick-record-button; khi khoá app bật, vùng số hiện "Mở khoá để xem". (DESIGN frontmatter line 846–852; §Components line ~1146)
+
+UX-DR88: **pin-pad** (Khoá app S6). Tiêu đề `headline-sm`; hàng chấm 12px (đã nhập: chấm đặc `on-surface`; trống: chấm viền `outline`; không hiện chữ số); lưới phím tròn 64 (nền `surface-container`, chữ `on-surface` `headline-md`, radius `full`); nút sinh trắc khi có; "Quên PIN?" dạng `button-text`. (DESIGN frontmatter line 836–845; §Components line ~1149)
+
+##### F. Do's and Don'ts (quy tắc kiểm được)
+
+UX-DR89: **Spine thắng mockup; dữ liệu người dùng không dịch.** Khi mockup mâu thuẫn DESIGN.md, theo DESIGN.md; mockup dùng dữ liệu mẫu tiếng Anh nhưng dữ liệu người dùng không bao giờ được dịch (FR-44); không nhãn nào được viết cứng theo một ngôn ngữ trong thiết kế. (DESIGN line ~855, ~1005)
+
+UX-DR90: **Một màu thương hiệu.** `{colors.primary}` chỉ cho hành động và chỉ báo đang chọn; cấm dùng jade tô số tiền Thu. (DESIGN §Do's and Don'ts line ~1155)
+
+UX-DR91: **Giới hạn amber.** Amber chỉ cho Pending sync / cần chú ý; cấm cho Chi, trong biểu đồ, cho thông báo, cho "quyết toán chia tiền". (DESIGN §Do's and Don'ts line ~1156)
+
+UX-DR92: **Màu và dấu số tiền (kiểm tra cấm).** Cấm `{colors.error}` cho Chi; cấm tô chữ số tiền bằng `{colors.income}` / `{colors.expense}`; cấm tô màu Thu/Chi cho Chuyển khoản. (DESIGN §Do's and Don'ts line ~1157)
+
+UX-DR93: **Quy tắc tổng Thu/Chi.** Tổng không gồm Chuyển khoản, **trừ** Chuyển khoản tính như Chi (FR-50); phí chuyển khoản là Chi. Cấm cộng Chuyển khoản thường vào tổng; cấm bỏ Chuyển khoản tính như Chi hay phí ra khỏi tổng Chi. (DESIGN §Do's and Don'ts line ~1158)
+
+UX-DR94: **Mọi tổng, Số dư âm, Còn lại âm có dấu hoặc nhãn.** Cấm hai số cùng cỡ chỉ khác màu (kiểu ô lịch không nhãn). (DESIGN §Do's and Don'ts line ~1159)
+
+UX-DR95: **Focus ring hai tông bắt buộc.** `focus-ring` trên mọi phần tử tương tác; cấm bỏ vòng tiêu điểm hay dùng vòng một màu trùng nền jade. (DESIGN §Do's and Don'ts line ~1161)
+
+UX-DR96: **Trung thực về trạng thái.** Chỉ có pill "Pending sync" trên từng Giao dịch chưa đồng bộ; cấm tuyên bố toàn cục "đã đồng bộ hết", "đã xác minh", "đã mã hoá". (DESIGN §Brand & Style line ~867; §Do's and Don'ts line ~1163)
+
+UX-DR97: **Riêng tư Quỹ riêng.** Badge "Quỹ riêng của <Thành viên>" trung tính có khoá; cấm hiện tên Quỹ / Số dư Quỹ riêng của người khác; cấm dùng màu cảnh báo cho riêng tư. (DESIGN §Do's and Don'ts line ~1164)
+
+UX-DR98: **Ô số tiền theo đồng.** Có phím `000`; cấm hiểu số theo nghìn; cấm chip +10k / +50k. (DESIGN §Do's and Don'ts line ~1165)
+
+UX-DR99: **Khung điều hướng.** Một household-switcher trên top-app-bar; nút [+] giữa bottom-nav. Cấm chuông thông báo trên header, switcher lặp, FAB góc phải. (DESIGN §Do's and Don'ts line ~1166)
+
+UX-DR100: **Bo góc.** Thẻ và hàng `{rounded.md}`, chip/pill `{rounded.full}`; cấm góc vuông và bo thẻ 20–24px. (DESIGN §Do's and Don'ts line ~1167)
+
+UX-DR101: **Không cắt nội dung, vùng chạm đủ.** `minHeight` và chữ xuống dòng ở cỡ chữ 200%, vùng chạm 48dp; cấm `height` cố định cắt số tiền, nhãn hay dấu tiếng Việt; cấm vùng chạm dưới 48dp trên điện thoại (dưới 24px trên desktop). (DESIGN §Do's and Don'ts line ~1168)
+
+UX-DR102: **Bóng chỉ qua token.** Bóng là token `elevation` có cặp `-dark`; cấm giá trị `rgba` / hex viết thẳng trong thành phần; cấm giữ bóng sáng ở chế độ tối. (DESIGN §Do's and Don'ts line ~1169)
+
+UX-DR103: **Không có khái niệm chia tiền/công nợ giữa Thành viên.** Cấm avatar Thành viên chồng nhau, thanh tỉ lệ chia, "ai nợ ai"; cấm thanh % Ngân sách trên Home và badge "sức khoẻ tài chính". (DESIGN §Brand & Style line ~869; §Components summary-card line ~1133)
+
+##### Open items ảnh hưởng triển khai
+
+- **O-4 `primary-container` trùng `primary`** (`#0F766E`) — filter-chip-active và mục sidebar-nav đang chọn trông như nút chính. Chưa quyết: giữ, hay đổi sang `primary-fixed` / `on-primary-fixed-variant` (7.25:1). Ảnh hưởng UX-DR46, UX-DR83; cặp on-primary-container/primary-container chỉ 4.56:1 (sát ngưỡng). Focus ring đã xử lý vấn đề tiêu điểm; phần còn lại là thẩm mỹ. (DESIGN §Open items line ~1177; frontmatter line 18)
+- **O-8 Nền icon Danh mục** — trung tính `surface-container-high` là `[ASSUMPTION]`; ảnh hưởng transaction-row, picker-sheet. (line ~1178)
+- **O-10 Màu gờ Ghi chú theo ngày** — sáu màu `accentPalette` của day-note-card là `[ASSUMPTION]` tạm; xem lại khi làm S15. (line ~1179)
+- **Vai trò màu tối `[ASSUMPTION]` (còn lại từ O-1 đã đóng)** — `primary-container-dark`, `on-primary-container-dark`, `primary-fixed-dark` (có thể quá sáng trên surface-dark ở template-chip), `on-primary-fixed-variant-dark`, `surface-container-high-dark`, `surface-container-highest-dark`, `outline-variant-dark`, `error*-dark`, `inverse-*-dark` (và `inverse-surface` / `inverse-on-surface` sáng) phải xác nhận khi render màn tối đầu tiên; các cặp tương phản liên quan cần đo lại. (line 45–46, 62–90; ~1183)
+- **Quy tắc màu Danh mục thứ 9+ / do Người dùng tạo** (xoay vòng bỏ `chart-8` + vân chéo) là `[ASSUMPTION]` (O-3 đã đóng nhưng quy tắc này còn giả định). (line ~985, ~1185, ~1188)
+- **Kiểu hiển thị còn `[ASSUMPTION]` từ O-7**: Thu âm (row-tag "Giảm thu"), thẻ ghi nợ trong danh sách Tài khoản tiền (không có số). (line ~1087, ~1136, ~1188)
+- **Bộ cặp màu Thu/Chi định sẵn (FR-25)** — `[ASSUMPTION]`, dựng khi làm màn S34. (line ~893)
+- **primary-tabs** — chưa có mock; giá trị thị giác là `[ASSUMPTION]`. (line 567, ~1138)
+- **Nhãn tiếng Việt bottom-nav** (Trang chủ · Sổ · [+] · Báo cáo · Hộ) — `[ASSUMPTION — UX-Q5]`. (line ~1077)
+- **Ô tìm trong picker-sheet** khi danh sách dài hơn một màn — `[ASSUMPTION]`. (line ~1120)
+- Bảng giả định đầy đủ (owner, điều kiện xem lại) nằm cuối EXPERIENCE.md. (line ~1173)
+
+#### Từ EXPERIENCE.md
+
+Nguồn: `ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md` (status: final, cập nhật 2026-11-25). Spine thắng mockup khi mâu thuẫn. Token hình thức (`{colors.*}`, `{components.*}`) thuộc DESIGN.md; ở đây chỉ ghi hành vi. Mọi bề mặt S1–S40 thuộc P1 (spine là spine P1); các phần P2/P3 được đánh dấu tại chỗ.
+
+##### 1. Nền tảng và nguyên tắc chung
+
+UX-DR104: Một bộ mã Flutter cho **app Android** và **bản web PWA** (điện thoại một cột + máy tính có sidebar). Người dùng iPhone ở P1–P2 dùng bản web trên Safari; app iOS từ P3 (ngoài spine). (EXPERIENCE §Foundation; addendum §1, PRD §9.1, FR-21, NFR-3)
+UX-DR105: Hệ UI là Material 3 qua thư viện `material` của Flutter, theme theo token DESIGN.md; chỉ tuỳ biến những hành vi spine ghi khác mặc định Material (UX-Q15 đã đóng). (EXPERIENCE §Foundation)
+UX-DR106: Ngôn ngữ giao diện: tiếng Việt hoàn chỉnh ở P1; tiếng Anh được phép thiếu màn, chỗ thiếu hiện tiếng Việt. Mỗi Người dùng chọn riêng, đồng bộ theo Người dùng. Lần đầu mở app: theo ngôn ngữ thiết bị nếu là vi hoặc en; ngôn ngữ khác → tiếng Việt. Nhãn tiếng Việt trong spine là bản P1 chính thức. (EXPERIENCE §Foundation; FR-43, FR-44, FR-45)
+UX-DR107: Mô hình Quỹ trong UI: Quỹ là **Tài khoản tiền loại Quỹ**; Giao dịch **không có trường Quỹ**; Thu/Chi trong Quỹ riêng của người khác bị ẩn hoàn toàn; chỉ Chuyển khoản vào/ra hiện, phía Quỹ ghi "Quỹ riêng của <tên Thành viên>". (EXPERIENCE §Foundation; FR-13, addendum §3)
+UX-DR108: Áp quy tắc ưu tiên Money Manager đúng thứ tự: (1) điều PRD đã ghi thắng (kể cả "khác MM có chủ đích" và danh sách "Không chép" addendum §11); (2) chi tiết PRD chưa viết của tính năng chung theo MM **Android 4.13.3**; (3) không áp cho phần riêng OurMoney (Hộ, Vai trò, Quỹ riêng, Gói, Trợ lý AI) — nghi ngờ thì hỏi chủ sản phẩm. Không chép giao diện MM; hình thức theo DESIGN.md. (EXPERIENCE §Foundation, §Inspiration & Anti-patterns; PRD §0)
+UX-DR109: Dữ liệu người dùng (tên Quỹ, Danh mục, Tài khoản tiền, Mẫu, ghi chú) không bao giờ được dịch, kể cả khi mockup dùng dữ liệu mẫu tiếng Anh. (EXPERIENCE §Mockup intro, §Voice and Tone; FR-44)
+UX-DR110: Cấm các mẫu tài chính chia tiền: không tỉ lệ chia (50/50, 60/40), không "ai nợ ai", không quyết toán; không avatar Thành viên chồng nhau. (EXPERIENCE §Inspiration & Anti-patterns)
+UX-DR111: Cấm khẳng định không đúng sự thật: không có câu/nhãn "đã mã hoá", "đã xác minh", "đã đồng bộ hết", "khớp sao kê", không cột/nhãn "Đã đồng bộ" (đồng bộ xong là không có dấu gì). (EXPERIENCE §Inspiration & Anti-patterns; PRD §8, FR-20)
+UX-DR112: Cấm trò chơi hoá và thông báo trong app: không badge "sức khoẻ tài chính", không chuỗi ngày ghi, không emoji khen thưởng, không chuông/hộp thư thông báo trong app ở P1, không hoạt ảnh chúc mừng. (EXPERIENCE §Inspiration & Anti-patterns, §Interaction Primitives › Không dùng)
+UX-DR113: Cấm "Chế độ đối chiếu", ô đánh dấu khớp, "Mark all matched" — đối chiếu là so bằng mắt (UJ-3). (EXPERIENCE §Inspiration & Anti-patterns)
+UX-DR114: Cấm trường/chip/cột "Quỹ" trên Giao dịch và dòng gộp "Quỹ riêng" trong breakdown. (EXPERIENCE §Inspiration & Anti-patterns; FR-13)
+UX-DR115: Cấm thanh % Ngân sách trên Home (Ngân sách chỉ ở Báo cáo và Sổ › Tổng kết); cấm bàn phím hiểu số theo nghìn và chip +10k/+50k/+100k. (EXPERIENCE §Inspiration & Anti-patterns)
+UX-DR116: Màu amber chỉ dùng cho dấu chờ đồng bộ; không dùng indigo cho đồng bộ. (EXPERIENCE §Inspiration & Anti-patterns)
+UX-DR117: Không dùng từ tự chế (*Ledger Fund, Household Fund, Source, Timestamp, Family Owner, Cloud Vault, Records, Deposits, Reallocated*); chỉ dùng thuật ngữ PRD §3. (EXPERIENCE §Inspiration & Anti-patterns)
+
+##### 2. Khung điều hướng
+
+UX-DR118: Mốc cửa sổ theo lớp kích thước Material 3, cùng số với DESIGN.md: **compact** < 600dp, **medium** 600–839dp, **expanded** ≥ 840dp. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR119: Compact/medium: `{components.top-app-bar}` có household-switcher (*Nhà Minh ▾*) + role-chip; chỉ **một** switcher trong app. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR120: Compact/medium: `{components.bottom-nav}` 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Hộ** (*Home · Book · [+] · Reports · Household*), ô giữa là `{components.fab-record}`; Người xem có 4 ô, không có [+]. Nhãn là `[ASSUMPTION — UX-Q5]`. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR122: Modal chồng tối đa một lớp `[ASSUMPTION]`. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh Chi / Thu / Chuyển khoản nội bộ → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home)
+UX-DR125: Báo cáo có ba tab trên cùng `{components.primary-tabs}` **Báo cáo · Xu hướng · Ngân sách** (S16 · S17 · S18); nút Xuất trên thanh trên; tab mở lần đầu là Báo cáo; giữ tab đang xem khi rời và quay lại trong phiên `[ASSUMPTION]` (UX-Q4 đã đóng). (EXPERIENCE §IA › Báo cáo)
+UX-DR126: Màn con mở từ một tab (Tài khoản tiền, chi tiết Tài khoản tiền, chi tiết thẻ, Quỹ, Danh mục…) giữ bottom-nav với tab cha đang chọn; bottom-nav **ẩn** ở S11 và màn sửa toàn phần (sửa Ngân sách, S25, S15, các form khác), nơi thanh trên có ✕ hoặc quay lại + tiêu đề. (EXPERIENCE §IA › Màn con và bottom-nav)
+
+##### 3. Quyết định vị trí A–M
+
+UX-DR127: **A** — Cài đặt của Hộ (ngày bắt đầu Kỳ + ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ + tỷ giá) nằm ở mục **Cài đặt Hộ** trong hub Hộ (mobile) / **Household & members** (desktop). (EXPERIENCE §IA › Quyết định vị trí A–M)
+UX-DR128: **B** — Quỹ là mục **Quỹ** riêng (hub + sidebar), là cách xem lọc các Tài khoản tiền loại Quỹ. (EXPERIENCE §IA › A–M)
+UX-DR129: **C** — Biểu đồ tài sản ròng ở đầu màn **Tài khoản tiền** (S24). (EXPERIENCE §IA › A–M)
+UX-DR130: **D** — Ngân sách (đặt và xem) ở tab **Ngân sách** trong **Báo cáo**; sửa hạn mức là màn con toàn phần. (EXPERIENCE §IA › A–M)
+UX-DR131: **E** — Danh sách Ghi chú theo ngày là cách xem **Notes** trong bộ chuyển cách xem của Sổ. (EXPERIENCE §IA › A–M)
+UX-DR132: **F** — Xuất Excel có ở cả hai chỗ: nút Xuất ở Báo cáo/Sổ (chọn định dạng + khoảng) **và** Cài đặt cạnh JSON. (EXPERIENCE §IA › A–M)
+UX-DR133: **G** — Lối vào Tài khoản tiền đã xoá ở cuối màn **Tài khoản tiền**. (EXPERIENCE §IA › A–M)
+UX-DR134: **H** — Chuyển quyền Chủ hộ trên **chi tiết Thành viên** (S22); Rời Hộ và Xoá Hộ ở cuối **Thành viên & Lời mời** (S21). (EXPERIENCE §IA › A–M)
+UX-DR135: **I** — Màn mở đầu của Sổ và độ trong suốt widget ở **Cài đặt › Hiển thị**, cạnh sáng/tối. (EXPERIENCE §IA › A–M)
+UX-DR136: **J** — Chính sách bảo mật và rút lại đồng ý ở **Cài đặt › Giới thiệu & pháp lý**. (EXPERIENCE §IA › A–M)
+UX-DR137: **K** — Gợi ý "Thêm vào màn hình chính" hiện **một lần** ngay sau khi nhận Lời mời / đăng nhập trên Safari iPhone; cảnh báo dữ liệu chưa đồng bộ lặp theo quy tắc §Đồng bộ. (EXPERIENCE §IA › A–M)
+UX-DR138: **L** — Desktop: Templates, Recurring, Trash nằm **dưới Settings**. (EXPERIENCE §IA › A–M, §IA › Khung điều hướng)
+UX-DR139: **M** — Sửa / dừng Trả góp có ở cả **chi tiết thẻ tín dụng** (S27) lẫn **chi tiết Giao dịch Chi gốc** (S12), là cùng một hành động. (EXPERIENCE §IA › A–M)
+
+##### 4. Danh mục bề mặt S1–S40
+
+Tất cả là P1. Không có bề mặt nào chỉ thuộc P2/P3. Ghi chú nền tảng: S5 chỉ Safari iPhone; S38, S39 chỉ app Android (widget iOS là P3).
+
+UX-DR140: **S1 Đăng nhập** — Mục đích: đăng nhập bằng Google, email/mật khẩu, tạo tài khoản email, quên mật khẩu. Điểm vào: lối vào app (mobile, desktop). Nội dung/hành động: "Tiếp tục với Google" · "Đăng nhập bằng email" · "Tạo tài khoản bằng email" (chi tiết §Đăng nhập). Offline: "Cần mạng để đăng nhập" + "Thử lại". FR-1. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Đăng nhập và tài khoản, UJ-1)
+UX-DR141: **S2 Đồng ý xử lý dữ liệu** — Màn đồng ý (dữ liệu nhạy cảm, link chính sách) sau đăng nhập lần đầu, cùng hành vi trên mobile/desktop; người dùng xác nhận để tiếp tục. CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, UJ-1 bước 2)
+UX-DR142: **S3 Tạo Hộ / "Tôi có mã mời"** — Nhập tên Hộ, ngày bắt đầu Kỳ, Tiền chính; hoặc "Tôi có mã mời"/"Tham gia bằng mã". Điểm vào: lối vào lần đầu (khi chưa có Hộ); Hộ thứ hai từ switcher (S9). Sau tạo: Home Hộ mới có Danh mục mặc định, chưa có Tài khoản tiền. Offline: "Cần mạng để tạo Hộ" + "Thử lại". FR-3, FR-4, FR-11, FR-23, FR-44. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns, UJ-1 bước 3)
+UX-DR143: **S4 Nhận Lời mời** — Vào Hộ qua deep link hoặc mã; điểm vào: link mời, "Tham gia bằng mã" ở S3 và S9. Trạng thái: hết hạn / đã dùng / bị thu hồi → nêu lý do + "Hỏi Chủ hộ gửi Lời mời mới"; mã sai → "Mã không đúng hoặc đã hết hạn" + nhập lại; offline → "Cần mạng để nhận Lời mời" + "Thử lại", link mời được giữ để mở lại sau. FR-4, FR-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns, UJ-1 bước 8)
+UX-DR144: **S5 Gợi ý "Thêm vào màn hình chính"** — Chỉ Safari iPhone (bản web), hiện một lần sau S4/S1; không có trên desktop. Nội dung: hướng dẫn thêm và vì sao (dữ liệu chưa đồng bộ có thể mất nếu không mở web 7 ngày; nhắc ghi sổ chỉ chạy khi đã thêm). FR-56, addendum §10; quyết định K. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, UJ-1 bước 10, §Đồng bộ & offline)
+UX-DR145: **S6 Màn khoá (PIN / sinh trắc) + cài PIN** — Phủ mọi màn khi khoá; cài ở S34 › Bảo mật. Màn đa nhiệm không hiện số tiền; form đang mở giữ nguyên dưới màn khoá; "Quên PIN?" → đăng nhập lại, giữ dữ liệu chưa đồng bộ. FR-2, FR-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns › App bị khoá, §Đăng nhập, UJ-2 bước 1)
+UX-DR146: **S7 Màn bắt buộc cập nhật** — Màn hệ thống chặn, có nút cập nhật; không ghi được; `[ASSUMPTION]` chặn toàn bộ kể cả xem. FR-36. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns)
+UX-DR147: **S8 Trang xoá tài khoản công khai** — URL web ngoài app, một trang, không dùng khung điều hướng của app; đăng nhập (Google/email) → luồng hai bước như S37; trạng thái lỗi (xem §Đăng nhập). Offline: "Cần mạng" + Thử lại. FR-31, CR-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Đăng nhập và tài khoản, HV-21)
+UX-DR148: **S9 Household switcher** — Ở thanh trên (mobile) / đầu sidebar (desktop). Danh sách Hộ kèm Vai trò; chọn → toàn app đổi Hộ; cuối danh sách "Tạo Hộ mới" (→ S3) · "Tham gia bằng mã" (→ nhập mã → S4). Chỉ một Hộ hiện tại. FR-3, FR-4. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Component Patterns)
+UX-DR149: **S10 Home** — Tab Trang chủ / Home. Ghi nhanh + liếc số dư: dòng chờ đồng bộ, Period card, nút ghi nhanh, hàng Mẫu, Số dư theo nhóm, 5 Giao dịch gần đây (bố cục ở §2). Biến thể Vai trò: Người xem không có nút ghi nhanh, hàng Mẫu, [+]. Quyền riêng tư: Quỹ riêng của mình hiện trong Số dư với private-fund-badge; Quỹ riêng của người khác không có dòng, không vào tổng; Period card luôn ghi "Không gồm Quỹ riêng của người khác". Hộ mới: khối Số dư là empty-state. FR-7, FR-13, FR-16, FR-20, FR-23, FR-25. Phase P1. Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §Danh mục bề mặt, §IA › Home, UJ-2)
+UX-DR150: **S11 Form Giao dịch** — Ghi Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu. Điểm vào mobile: [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép (S12), nút "Trả" ở S27; desktop: `{components.record-form-panel}` từ "Giao dịch mới" / "Chuyển khoản". Không có với Người xem. Chi tiết trường và hành vi ở §6. FR-11, FR-14, FR-16, FR-19, FR-45, FR-53; HV-1…5, 12, 16, 17. Phase P1. Mockup: `mockups/key-quick-add-mobile.html` (từ Mẫu, offline, trạng thái lỗi), `mockups/key-record-form-transfer-mobile.html` (đủ trường, Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích). (EXPERIENCE §Danh mục bề mặt, §S11 Form Giao dịch, UJ-2, UJ-3)
+UX-DR151: **S12 Chi tiết Giao dịch** — Lịch sử sửa, ảnh, Sao chép, Xoá, khối Trả góp. Điểm vào: chạm dòng (mobile); Enter / chạm dòng bảng → ngăn bên (desktop). Biến thể Vai trò/riêng tư: Người xem không có Sửa/Xoá/Sao chép; Chuyển khoản chạm Quỹ riêng của người khác theo bảng quyền §Quyền riêng tư › S12 hành động. Xoá → S12 đóng, tiêu điểm tới hàng kế tiếp + snackbar. FR-14, FR-15, FR-19, FR-51, FR-53. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-1, HV-6, §Quyền riêng tư)
+UX-DR152: **S13 Sổ (mobile)** — Tab Sổ; cách xem Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều, Xuất (menu ⋮ chứa "Chọn" và "Xuất"). Không có trên desktop (thay bằng S14). Người xem: xem, tìm, lọc, xuất; không chọn nhiều/sửa. Tổng luôn ghi chú phạm vi Quỹ riêng. FR-25, FR-31, FR-52, FR-54, FR-55; HV-7…10. Phase P1. Mockup: `mockups/key-book-mobile.html`. (EXPERIENCE §Danh mục bề mặt, UJ-2)
+UX-DR153: **S14 Sổ dạng bảng (desktop)** — Book trên expanded: `{components.book-table}`, lọc nhiều điều kiện, thẻ tóm tắt theo Tài khoản tiền, thanh chọn nhiều, dải "Tổng của kết quả" ở chân bảng; không có bộ chuyển cách xem; điều hướng bàn phím đầy đủ (§7). Không có trên mobile. FR-7, FR-21, FR-25, FR-52. Phase P1. Mockup: `mockups/key-book-desktop.html`. (EXPERIENCE §Danh mục bề mặt, UJ-3, §Bàn phím trên desktop)
+UX-DR154: **S15 Form Ghi chú theo ngày** — Mở từ Sổ (Ngày, Lịch, Notes); cùng hành vi mobile/desktop; màn sửa toàn phần (không bottom-nav). Chủ hộ, Người ghi. FR-55; HV-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-10)
+UX-DR155: **S16 Báo cáo theo khoảng** — Báo cáo › tab Báo cáo (Reports › Báo cáo trên desktop). Breakdown theo Danh mục, Tài khoản tiền, Quỹ, Người tạo; công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi"; Xuất. Mọi Vai trò xem theo quyền xem; con số không gồm Quỹ riêng của người khác, có chú thích. FR-8, FR-13, FR-24, FR-31, FR-50; HV-3, HV-18. Phase P1. Mockup: `mockups/key-period-report-mobile.html` cột 1. (EXPERIENCE §Danh mục bề mặt, UJ-3, UJ-5)
+UX-DR156: **S17 Xu hướng** — Báo cáo › tab Xu hướng: xu hướng nhiều khoảng; xu hướng của một Danh mục. FR-24; HV-8. Phase P1. Mockup: `mockups/key-period-report-mobile.html` cột 2. (EXPERIENCE §Danh mục bề mặt, HV-8)
+UX-DR157: **S18 Ngân sách** — Báo cáo › tab Ngân sách (D): đặt và so với thực chi. Chủ hộ đặt/sửa; mọi Thành viên xem theo quyền xem. FR-26; HV-11. Phase P1. Mockup: `mockups/key-budget-mobile.html`. (EXPERIENCE §Danh mục bề mặt, UJ-3, HV-11)
+UX-DR158: **S19 Sheet Xuất** — Bottom-sheet chọn định dạng và khoảng; điểm vào: Báo cáo, Sổ (menu ⋮), Cài đặt. Mọi Vai trò, theo quyền xem. FR-31, FR-57; HV-2. Phase P1. Mockup: `mockups/key-period-report-mobile.html` cột 4. (EXPERIENCE §Danh mục bề mặt, HV-2)
+UX-DR159: **S20 Hub Hộ** — Tab Hộ (mobile) liệt kê 9 mục theo thứ tự ở §2; desktop không có (thay bằng sidebar). Không FR riêng. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §IA)
+UX-DR160: **S21 Thành viên & Lời mời** — Hộ › Thành viên & Lời mời / Household & members. Tạo Lời mời ("Tạo Lời mời" → chọn Vai trò → link + mã → bảng chia sẻ), danh sách Lời mời đang chờ kèm hạn và "Thu hồi"; cuối màn: Rời Hộ, Xoá Hộ (Chủ hộ). Người ghi không có nút quản lý Thành viên. FR-4, FR-6, FR-31; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, UJ-1 bước 7)
+UX-DR161: **S22 Chi tiết Thành viên** — Từ S21: đổi Vai trò, xoá Thành viên, "Chuyển quyền Chủ hộ" (Chủ hộ). FR-6; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21)
+UX-DR162: **S23 Cài đặt Hộ** — Hộ › Cài đặt Hộ / Household & members: ngày bắt đầu Kỳ + ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ + tỷ giá. Chủ hộ sửa; Người ghi xem chỉ đọc `[ASSUMPTION]`. FR-11, FR-12, FR-23, FR-54; HV-4, HV-9. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns › Người ghi)
+UX-DR163: **S24 Tài khoản tiền** — Hộ › Tài khoản tiền / Money accounts (màn con của tab Hộ). Biểu đồ tài sản ròng ở đầu, nhóm, tổng, sắp xếp, nhóm "Đã ẩn (N)", lối vào Tài khoản tiền đã xoá ở cuối. Chủ hộ: sắp xếp, tạo/đổi tên nhóm, tạo/sửa; Người ghi/Người xem chỉ xem (trừ Quỹ riêng của mình). Quỹ riêng của người khác không có dòng, không vào tổng. Medium: hai cột. FR-7, FR-10, FR-13; HV-15. Phase P1. Mockup: `mockups/key-money-accounts-mobile.html`. (EXPERIENCE §Danh mục bề mặt, HV-15)
+UX-DR164: **S25 Form Tài khoản tiền** — Mọi loại, kể cả Quỹ và thẻ; chọn loại trước, form đổi theo loại; công tắc "Quỹ nhận mặc định" cho Quỹ riêng. Điểm vào: S24, S29. Màn sửa toàn phần (không bottom-nav). Chủ hộ với mọi loại; Người ghi chỉ Quỹ riêng của mình. FR-7, FR-9, FR-10, FR-11, FR-13, FR-50; HV-3, HV-15, HV-19. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-15, HV-19)
+UX-DR165: **S26 Chi tiết Tài khoản tiền** — Chạm dòng ở S24 hoặc Số dư trên Home. Bộ chuyển Ngày / Tháng / Năm; "Điều chỉnh số dư" (chỉ Chủ hộ). Chuyển khoản vào/ra Quỹ riêng của người khác vẫn tính vào Số dư phía này. FR-7, FR-8; HV-18. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-15, HV-18, UJ-3)
+UX-DR166: **S27 Chi tiết thẻ tín dụng** — Biến thể của S26 cho thẻ: Dư nợ, Số phải trả, nút "Trả", khối Thẻ chỉ đọc, Trả góp đang chạy (Gắn / Sửa / Tất toán sớm), Giao dịch gần đây. FR-9, FR-53; HV-1, HV-15 › S27. Phase P1. Mockup: `mockups/key-credit-card-mobile.html`. (EXPERIENCE §Danh mục bề mặt, HV-15, UJ-3 bước 6–7)
+UX-DR167: **S28 Tài khoản tiền đã xoá** — Lối vào cuối S24 (mobile/desktop); khôi phục được; Chuyển khoản với phía còn dùng vẫn hiện. FR-7; HV-15. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns)
+UX-DR168: **S29 Quỹ** — Hộ › Quỹ / Funds: Quỹ chung + Quỹ riêng của chính mình (không bao giờ Quỹ riêng của người khác); nhóm "Đã lưu trữ (N)"; "Tạo Quỹ" (Chủ hộ: Chung/Riêng; Người ghi: Riêng). Trống: "Chưa có Quỹ" + "Tạo Quỹ". FR-13; HV-19. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-19, §State Patterns)
+UX-DR169: **S30 Danh mục** — Hộ › Danh mục / Categories: hai cấp; tạo, sửa, ẩn, sắp xếp (chế độ Sắp xếp). Chủ hộ quản lý; Người ghi không có nút quản lý. Danh mục con tắt (S23) thì bộ chọn chỉ có cấp cha. FR-12. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt)
+UX-DR170: **S31 Mẫu giao dịch + form Mẫu** — Hộ › Mẫu; *Sửa* trên hàng Mẫu ở Home; desktop Settings › Templates. Form như S11 nhưng số tiền tuỳ chọn; tab Chuyển khoản không có Danh mục. Chủ hộ, Người ghi tạo được. Người khác không chọn được "Quỹ riêng của <tên>" làm Đích `[ASSUMPTION — UX-Q21]`; Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy. FR-16; HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §Quyền riêng tư)
+UX-DR171: **S32 Giao dịch định kỳ** — Hộ › Giao dịch định kỳ / Settings › Recurring: danh sách, form, Lần lặp sắp tới, "Sửa lần này" / "Bỏ qua lần này". Chủ hộ, Người ghi tạo được. Người khác không chọn Quỹ riêng của người khác làm Đích `[ASSUMPTION — UX-Q21]`. FR-17; UJ-5. Phase P1 (nhắc trước ngày là FR-28, P2). Mockup: không. (EXPERIENCE §Danh mục bề mặt, UJ-5)
+UX-DR172: **S33 Thùng rác** — Hộ › Thùng rác / Settings › Trash: Giao dịch đã xoá giữ 30 ngày, mỗi dòng "Còn N ngày để khôi phục"; khôi phục từng dòng hoặc chọn nhiều `[ASSUMPTION]`. FR-14. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §State Patterns)
+UX-DR173: **S34 Cài đặt (theo Người dùng)** — Hộ › Cài đặt / Settings; một danh sách nhóm theo thứ tự: Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại) · Ngôn ngữ · Hiển thị (sáng/tối, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget — chỉ Android, ẩn trên web; "Cỡ chữ" 100–200%) · Nhắc ghi sổ · Xoá gợi ý ghi chú · Dữ liệu (Nhập, Xuất Excel, Xuất JSON) · Giới thiệu & pháp lý (chính sách bảo mật, rút lại đồng ý) · Tài khoản (email đăng nhập, Đăng xuất, Xoá tài khoản). Desktop thêm Templates, Recurring, Trash. Ngôn ngữ, sáng/tối, màu Thu/Chi áp ngay, không tải lại. FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt › Nội dung S34, §Bề mặt kiểu cài đặt, §Responsive & Platform)
+UX-DR174: **S35 Trình nhập** — Cài đặt › Nhập / Settings › Import; nguồn Money Manager hoặc Excel theo mẫu: xem trước, ánh xạ, dòng lỗi, tiến độ, danh sách việc khai lại. Chỉ Chủ hộ thấy mục Nhập `[ASSUMPTION]`. Cần mạng (nút tắt kèm lý do khi offline). FR-30, FR-57; UJ-1, HV-2, HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-2, §State Patterns › Nhập file)
+UX-DR175: **S36 Hộp thoại đăng xuất** — Cài đặt › Tài khoản › Đăng xuất (mobile); Settings / menu người dùng cuối sidebar (desktop). Nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ"; không bao giờ âm thầm xoá thay đổi chưa đồng bộ. FR-1. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns, §Đồng bộ & offline)
+UX-DR176: **S37 Luồng xoá tài khoản (hai bước)** — Cài đặt › Tài khoản › Xoá tài khoản, tối đa 3 chạm từ Home (Hộ › Cài đặt › Xoá tài khoản); desktop ở Settings. FR-31, CR-1, CR-10; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21)
+UX-DR177: **S38 Widget Android: ghi nhanh** — Màn hình chính Android; không có trên web/desktop. Nút Chi, Thu, Chuyển khoản nội bộ + hàng Mẫu tuỳ chọn. Người xem / Người ghi tạm khoá: không có nút ghi. FR-22; HV-14. Phase P1 (Android; widget iOS P3). Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-14)
+UX-DR178: **S39 Widget Android: tổng** — Màn hình chính Android: Thu, Chi, Còn lại của Kỳ hiện tại theo quyền xem; không hiện Quỹ riêng của người khác; khoá app bật → không hiện số. FR-22; HV-14. Phase P1 (Android). Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-14)
+UX-DR179: **S40 Thông báo nhắc ghi sổ** — Thông báo hệ thống (Android) / thông báo trình duyệt (web); chạm → S11 (qua S6 nếu khoá bật); không chứa số tiền, tên Tài khoản tiền/Quỹ. Chủ hộ, Người ghi. FR-56; HV-13. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-13)
+
+##### 5. Component Patterns (hành vi)
+
+UX-DR180: Mọi thành phần tương tác có vùng chạm ≥ 48dp và hiện `{components.focus-ring}` khi nhận tiêu điểm bàn phím. (EXPERIENCE §Component Patterns)
+UX-DR181: `top-app-bar` (mobile): màn cấp 1 có household-switcher + chip Vai trò (chip xuống dòng ở cỡ chữ lớn); màn con có nút quay lại + tiêu đề, không có switcher; S11 có ✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>" khi mở từ Mẫu. (EXPERIENCE §Component Patterns)
+UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns)
+UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns)
+UX-DR184: `fab-record`: mở S11 tab Chi, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất `[ASSUMPTION]`; không hiện với Người xem. (EXPERIENCE §Component Patterns)
+UX-DR185: `role-chip`: chỉ đọc; nói vì sao một nút không có (FR-5); đổi ngay khi Vai trò đổi. (EXPERIENCE §Component Patterns)
+UX-DR186: `offline-banner`: "Offline · sẽ đồng bộ khi có mạng" ở đầu nội dung mọi màn; không chặn thao tác; thông báo một lần khi mất mạng và khi có mạng lại ("Đã có mạng"); có biến thể cảnh báo cho Safari iPhone. (EXPERIENCE §Component Patterns)
+UX-DR187: `period-selector` (Sổ, Báo cáo tab Báo cáo/Ngân sách, S14): `‹ khoảng ›` lùi/tiến; chạm nhãn mở bottom-sheet "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn (FR-24), hàng đang chọn có dấu check; ở Sổ theo cách xem; không vuốt ngang để đổi Kỳ; Home không có bộ chọn này. (EXPERIENCE §Component Patterns)
+UX-DR188: `view-switcher` (Sổ): Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; mở lần đầu ở màn mở đầu Người dùng chọn (I); cuộn ngang trên compact. (EXPERIENCE §Component Patterns)
+UX-DR189: `summary-card` (Period card, Tổng kết, "Tổng của kết quả", Báo cáo, thẻ theo Tài khoản tiền): luôn ghi phạm vi "Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi"; trên mọi thẻ FR-13 nêu (tổng Sổ, Period card, Báo cáo, Ngân sách, widget tổng) luôn ghi "Không gồm Quỹ riêng của người khác" kể cả khi Hộ không có Quỹ riêng; Carry-over không thuộc thành phần này (chỉ Sổ › Ngày, Lịch, Tổng kết). (EXPERIENCE §Component Patterns; FR-24, FR-50, FR-13)
+UX-DR190: Thẻ theo Tài khoản tiền (S14): **một** thẻ năm ô Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra (mỗi ô kèm ngày hoặc số Giao dịch) + Số dư cuối lớn + dòng công thức FR-7; phí nằm trong Chi ("11 Giao dịch + 1 phí chuyển khoản"); Chuyển khoản tính như Chi đếm ở Chi `[ASSUMPTION — UX-Q14]`. (EXPERIENCE §Component Patterns)
+UX-DR191: `transaction-row`: dòng 1 Danh mục (hoặc "Nguồn → Đích") + tag/pill + số tiền có dấu; dòng 2 ghi chú; dòng 3 Tài khoản tiền · Người tạo · giờ (Chuyển khoản bỏ Tài khoản tiền). Người tạo đã xoá tài khoản → "Thành viên cũ"; người đã rời Hộ giữ tên. Phí là dòng phụ "Phí −3.300 ₫" dưới số tiền của chính dòng Chuyển khoản, không có dòng Chi "Phí" riêng (UX-Q25 đã đóng). Không có Danh mục/Quỹ trên dòng Chuyển khoản. Chạm → S12; nhấn giữ hoặc "Chọn" → chọn nhiều. Biến thể: Chuyển khoản + phí, Tính như Chi, Hoàn, Thu âm, Điều chỉnh, Sắp tới, ảnh, Quỹ riêng, bị từ chối, bản sửa không được giữ. (EXPERIENCE §Component Patterns)
+UX-DR192: `pending-pill`: chỉ trên **máy của người ghi**; chữ + biểu tượng tĩnh; biến mất khi đồng bộ xong, không có hoạt ảnh "đã xong". (EXPERIENCE §Component Patterns)
+UX-DR193: `private-fund-badge`: người khác thấy "Quỹ riêng của Lan" (khoá), không chạm được; chủ Quỹ thấy tên Quỹ ở dòng tên + badge khoá "Quỹ riêng" thay dòng loại (Home › Số dư, S24, S29). (EXPERIENCE §Component Patterns)
+UX-DR194: `quick-record-button` (Home, Chi/Thu/Chuyển khoản): mở S11 đúng tab; ẩn với Người xem. (EXPERIENCE §Component Patterns)
+UX-DR195: Hàng Mẫu (`template-chip`, Home): cuộn ngang (có nút ‹ › trên expanded); chip = tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền nếu Mẫu không có); chạm → S11 điền sẵn, tiêu điểm ở ô số tiền; Mẫu có số tiền → Lưu bật ngay; *Sửa* → S31; ẩn với Người xem; Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ. (EXPERIENCE §Component Patterns)
+UX-DR196: `filter-chip` (Sổ, S14): đúng thứ tự Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ") · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian (mặc định "Cả Kỳ"); không có chip Quỹ; chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng; AND giữa các chip. (EXPERIENCE §Component Patterns; FR-25)
+UX-DR197: "Tổng của kết quả" (Sổ: summary-card trên nhóm ngày; S14: dải chân bảng): khi có tìm/lọc hiện "N Giao dịch khớp" + Thu, Chi, Còn lại của kết quả (không gồm Carry-over) + "Chọn tất cả kết quả" + chú thích phạm vi; thông báo "N Giao dịch khớp" sau khi bộ lọc ổn định. (EXPERIENCE §Component Patterns; FR-52)
+UX-DR198: `batch-action-bar`: hiện khi ≥ 1 dòng được chọn: "Đã chọn N" + Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá; compact thay chỗ bottom-nav, hai hàng (✕ + "Đã chọn N" / sáu hành động); thông báo "Đã chọn N" khi số đổi. (EXPERIENCE §Component Patterns; HV-7)
+UX-DR199: `checkbox` bị tắt (Chuyển khoản vào/ra Quỹ riêng của người khác) vẫn nhận tiêu điểm và đọc lý do; lý do cũng hiện dưới meta của dòng: "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Lan". (EXPERIENCE §Component Patterns; FR-52)
+UX-DR200: `button-primary`: tối đa một nút chính mỗi màn; nhãn ghi rõ việc ("Lưu · 392.000 ₫", "Trả 2.500.000 ₫", "Nhập 1.204 dòng"); chưa hợp lệ → tắt, dòng lý do ngay dưới, lý do là gợi ý đọc, nút vẫn nhận tiêu điểm. (EXPERIENCE §Component Patterns)
+UX-DR201: `confirm-dialog` (xoá, sửa hàng loạt, đổi cài đặt tính lại báo cáo, xoá tài khoản, bỏ form chưa lưu): nêu số lượng + hậu quả + khôi phục được không; luôn có Huỷ; tiêu điểm đầu ở Huỷ với hành động phá huỷ `[ASSUMPTION]`; giữ tiêu điểm trong hộp thoại; đóng → tiêu điểm về nút mở; xoá tài khoản/Hộ hai bước. (EXPERIENCE §Component Patterns; FR-31)
+UX-DR202: `bottom-sheet` / `picker-sheet`: đóng bằng vuốt xuống, chạm scrim, Back hoặc nút "Đóng" chạm được; giữ tiêu điểm bên trong khi mở. (EXPERIENCE §Component Patterns)
+UX-DR203: `snackbar` (sau Lưu, Xoá, sửa hàng loạt): một câu trạng thái, thông báo lịch sự cho trình đọc màn hình, tự ẩn sau 4 giây `[ASSUMPTION]`, không chứa hành động bắt buộc. (EXPERIENCE §Component Patterns)
+UX-DR204: `toggle-switch`: đổi ngay; công tắc làm tính lại báo cáo (Carry-over, Chuyển khoản tính như Chi) → confirm-dialog trước; công tắc loại Giao dịch điều chỉnh trong Báo cáo giữ theo phiên xem `[ASSUMPTION]`; đọc "bật"/"tắt". (EXPERIENCE §Component Patterns)
+UX-DR205: `day-group-header` (Sổ › Ngày): heading ngày + Thu/Chi của ngày có dấu; Ghi chú theo ngày (`day-note-card`) ngay dưới. (EXPERIENCE §Component Patterns; FR-55)
+UX-DR206: `carry-over-row` (Sổ › Ngày, Lịch, Tổng kết): "Chuyển từ Kỳ trước"; không phải Giao dịch, không chạm được, không có trong Báo cáo/Ngân sách/Tuần/Tháng. (EXPERIENCE §Component Patterns; FR-54)
+UX-DR207: `calendar-cell` (Sổ › Lịch): chạm ô → cách xem Ngày ở ngày đó `[ASSUMPTION, theo MM]`; hành vi đọc ở §Accessibility. `period-row` (Sổ › Tuần, Tháng): chạm dòng → cách xem Ngày lọc theo khoảng đó `[ASSUMPTION]`. (EXPERIENCE §Component Patterns)
+UX-DR208: `account-group-header` + `account-card` (S24, Home): tiêu đề nhóm + tổng nhóm (âm: `−`, chữ Chi); thu gọn/mở theo từng Người dùng, đọc "đã mở"/"đã thu gọn"; thẻ: tên + dòng loại + Số dư, tag "Không tính vào tổng", "Tính như Chi"; chạm → S26 (thẻ tín dụng → S27). (EXPERIENCE §Component Patterns; FR-7, FR-50)
+UX-DR209: `net-worth-chart` (đầu S24): một điểm mỗi Kỳ; tài sản ròng, tổng tài sản, tổng nợ; dòng tóm tắt bằng chữ (giá trị hôm nay + chênh lệch so với Kỳ trước); không nhãn trục tung — giá trị ở chú giải và "Xem dạng bảng"; chú thích "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác." (EXPERIENCE §Component Patterns; FR-10)
+UX-DR210: `chart-frame` / `budget-bar` (S16, S17, S18, Tổng kết): một dòng tóm tắt bằng chữ + nút "Xem dạng bảng"; chạm phân đoạn hay chú giải mở cùng nội dung; vượt Ngân sách hiện bằng màu Chi **và** chữ. (EXPERIENCE §Component Patterns)
+UX-DR211: `primary-tabs` (Báo cáo): Báo cáo · Xu hướng · Ngân sách; đổi tab không đổi khoảng đang xem `[ASSUMPTION]`; mỗi tab là vùng nội dung có tiêu đề; đọc "tab, 1 trên 3, đã chọn". (EXPERIENCE §Component Patterns)
+UX-DR212: `segmented-tabs` (S16): Danh mục · Tài khoản tiền · Quỹ · Người tạo đúng thứ tự; tab Danh mục có bộ chuyển **Chi · Thu** (mặc định Chi); chạm hàng Danh mục → mở/gập Danh mục con (đọc "đã mở"/"đã gập"); "Xem xu hướng" trong hàng đã mở → tab Xu hướng lọc theo Danh mục đó; tab Quỹ bốn cột Thu · Chi · Nạp vào · Rút ra. (EXPERIENCE §Component Patterns; FR-24)
+UX-DR213: `empty-state`: một câu nói danh sách là gì + tối đa một hành động theo Vai trò. `skeleton`: theo bố cục thật, không spinner toàn màn. (EXPERIENCE §Component Patterns)
+
+##### 6. S11 Form Giao dịch
+
+UX-DR214: Bố cục S11: compact/medium là màn toàn phần có thanh Lưu dính đáy, không bottom-nav; expanded là `{components.record-form-panel}` (ngăn bên, mở từ bảng thì không rời bảng). Ở ngang (compact cao thấp): bàn phím số bên phải, các trường bên trái. (EXPERIENCE §S11 Form Giao dịch, §Accessibility Floor › Vùng chạm)
+UX-DR215: Loại: `type-selector` Chi / Thu / Chuyển khoản; đổi loại giữ số tiền, ngày, ghi chú; xoá Danh mục khi không hợp loại. (EXPERIENCE §S11)
+UX-DR216: Thứ tự trường Thu/Chi: số tiền → Danh mục → Tài khoản tiền → Ngày giờ → Ghi chú (+ chip Tag, Ảnh) → trường điều kiện thu gọn. Tab Chuyển khoản: số tiền → Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → Phí → (Tỷ giá, Số tiền đích khi khác tiền tệ). Mỗi trường một hàng rộng hết (Danh mục và Tài khoản tiền xếp dọc); mọi trường có nhãn hiện cố định. (EXPERIENCE §S11)
+UX-DR217: Picker Danh mục: `picker-sheet` lưới cha → danh sách con, có hàng "Chỉ <cha>"; Danh mục con tắt (S23) → chỉ cấp cha; Danh mục đã ẩn không có. (EXPERIENCE §S11; FR-12)
+UX-DR218: Picker Tài khoản tiền: theo nhóm, mỗi hàng tên + Số dư; Quỹ nằm trong nhóm của nó; đã ẩn / đã lưu trữ / đã xoá không có. Chỉ ở **Đích** Chuyển khoản: nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư". Ở Đích, Tài khoản tiền đang là Nguồn hiện nhưng tắt, đọc lý do "Đang là Nguồn" `[ASSUMPTION câu chữ]`. Đóng bằng "Đóng", scrim hoặc Back. (EXPERIENCE §S11; FR-7, FR-13, HV-17)
+UX-DR219: Ngày giờ: `date-time-field` mặc định bây giờ; ‹ › lùi/tiến một ngày; chạm giá trị mở bộ chọn của hệ thống. (EXPERIENCE §S11)
+UX-DR220: Ghi chú: text-field nhiều dòng + `note-suggestion` (HV-16); ↑/↓ chọn gợi ý, Enter điền, Esc đóng danh sách. (EXPERIENCE §S11)
+UX-DR221: Tag, Ảnh: `input-chip` thu gọn cạnh nhau, một chạm để mở, không tính vào 3 thao tác; Ảnh dùng `photo-thumb` (HV-12). (EXPERIENCE §S11)
+UX-DR222: Trường điều kiện (`collapsible-field`, mặc định thu gọn, có dòng tóm tắt; mở không lấy tiêu điểm khỏi trường đang gõ): **Trả góp** khi Tài khoản tiền là thẻ tín dụng (HV-1); **Tỷ giá** khi Tài khoản tiền dùng Tiền tệ phụ (HV-4); **Số tiền đích** khi Chuyển khoản khác tiền tệ (HV-4). (EXPERIENCE §S11)
+UX-DR223: Phí (tab Chuyển khoản): ô "Số tiền phí" là ô số tiền thường (không mở bàn phím số riêng của form); ô "Danh mục phí" mặc định "Phí" (FR-14), đổi được; chú thích "Ghi là khoản Chi của <Nguồn>"; tóm tắt khi thu gọn "Phí 3.300 ₫ · Phí". (EXPERIENCE §S11; FR-14)
+UX-DR224: Nút Lưu: nhãn ghi số tiền đã hiểu "Lưu · 392.000 ₫"; thanh Lưu dính đáy trong tầm ngón cái, nằm ngay trên bàn phím số khi bàn phím mở; sau Lưu: form đóng, snackbar + thông báo trạng thái, tiêu điểm về nút đã mở form, dòng mới có pill nếu offline. (EXPERIENCE §S11, §Accessibility Floor › Tiêu điểm)
+UX-DR225: Bỏ giữa chừng: Back / Esc / ✕ khi đã nhập gì đó → confirm-dialog "Bỏ Giao dịch này?" (Bỏ / Tiếp tục sửa); Esc đóng lớp trong cùng trước (danh sách gợi ý, picker) rồi mới tới form. (EXPERIENCE §S11)
+UX-DR226: Bản nháp: form đang mở được giữ trên máy khi app khoá, chuyển app, web tải lại hay Android dừng app; mở lại → khôi phục đúng trường với dòng "Đã khôi phục bản nháp chưa lưu" `[ASSUMPTION]`; xoá bản nháp khi Lưu, Bỏ hoặc Đăng xuất. (EXPERIENCE §S11 › Bản nháp)
+UX-DR227: Offline trên S11: chỉ có offline-banner trung tính dưới thanh trên, không bao giờ là pill amber trên form; Lưu vẫn bật. (EXPERIENCE §S11)
+UX-DR228: S11 khi Hộ chưa có Tài khoản tiền / Danh mục và khi Người ghi bị hạ Vai trò lúc form đang mở: theo §8 State (Trống: Hộ mới; Vai trò đổi khi đang mở). (EXPERIENCE §S11)
+
+##### 7. Interaction Primitives
+
+UX-DR229: Ô số tiền — đơn vị là **đồng**: gõ `350000` = 350.000 ₫; có phím `000` để gõ nhanh. (EXPERIENCE §Interaction Primitives › Ô số tiền; FR-16, FR-45, FR-11)
+UX-DR230: Ô số tiền tự tính `+ − × ÷`, nhân chia trước, cộng trừ sau; dòng kết quả "= 392.000 ₫" (`350000+42000`). (EXPERIENCE §Interaction Primitives › Ô số tiền)
+UX-DR231: Ô số tiền nhận dấu **− ở đầu** để ghi số âm (hoàn tiền): "= −25.000 ₫". (EXPERIENCE §Interaction Primitives › Ô số tiền; FR-14)
+UX-DR232: VND: cả `.` và `,` là phân cách hàng nghìn; tiền tệ có thập phân theo FR-45, thêm phím dấu thập phân theo Ngôn ngữ giao diện. (EXPERIENCE §Interaction Primitives › Ô số tiền)
+UX-DR233: Gõ phép tính ngay sau một phép tính → thay phép tính trước `[ASSUMPTION, theo MM]`; nhấn giữ ⌫ xoá hết `[ASSUMPTION]` và có nút "Xoá hết" trong menu ô (không phụ thuộc nhấn giữ); lưu số đã hiểu, không lưu biểu thức `[ASSUMPTION]`. (EXPERIENCE §Interaction Primitives › Ô số tiền)
+UX-DR234: Bàn phím vật lý (mọi nền tảng): chữ số, `+ − * / x`, `,` `.`, Backspace gõ thẳng vào ô; trên màn cảm ứng không mở bàn phím hệ thống; ô vẫn là ô nhập sửa được với công nghệ hỗ trợ. (EXPERIENCE §Interaction Primitives › Ô số tiền)
+UX-DR235: Lỗi biểu thức: `field-error` thay dòng kết quả, Lưu tắt với cùng lý do, thông báo lịch sự sau khi ngừng gõ ~1 giây (không đọc từng phím). Các trường hợp: Trống (không báo lỗi, Lưu tắt "Nhập số tiền"); kết thúc bằng phép tính ("Chưa xong — bỏ dấu + ở cuối hoặc gõ tiếp"); bắt đầu bằng `+ × ÷` ("Không thể bắt đầu bằng ×"); chia cho 0 ("Không chia được cho 0"); kết quả 0 ("Số tiền phải khác 0" `[ASSUMPTION]`); vượt giới hạn ("Số tiền quá lớn" `[ASSUMPTION giới hạn]`); quá số chữ số thập phân ("US$ chỉ có 2 chữ số sau dấu phẩy"); kết quả lẻ ở VND ("= 33.333 ₫ (đã làm tròn)", cảnh báo không chặn `[ASSUMPTION — UX-Q12]`). Mỗi câu có bản tiếng Anh tương ứng. (EXPERIENCE §Interaction Primitives › trạng thái lỗi)
+UX-DR236: Đổi chiều Chuyển khoản: `swap-button` giữa Nguồn và Đích, một chạm, đọc "Đổi chiều Nguồn và Đích"; khác tiền tệ: đổi cả hai số tiền và đảo tỷ giá `[ASSUMPTION]`; phí đi theo Nguồn mới; Đích là Quỹ riêng của người khác → nút tắt, vẫn nhận tiêu điểm, lý do "Không chuyển ra từ Quỹ riêng của người khác". (EXPERIENCE §Interaction Primitives › Đổi chiều; FR-14, FR-13)
+UX-DR237: Vào chế độ chọn nhiều bằng: nhấn giữ một dòng, **hoặc** "Chọn" trong menu ⋮ của Sổ, **hoặc** hành động tuỳ chỉnh "Chọn nhiều" trên mỗi dòng cho trình đọc màn hình; expanded: cột ô chọn luôn hiện. Menu ⋮ của Sổ (compact) chỉ chứa "Chọn" và "Xuất"; Notes chỉ mở qua cách xem `[ASSUMPTION]`. (EXPERIENCE §Interaction Primitives › Chọn nhiều; FR-52)
+UX-DR238: Khi có tìm/lọc, "Chọn tất cả kết quả" chọn cả dòng chưa cuộn tới; Chuyển khoản vào/ra Quỹ riêng của người khác có ô chọn tắt kèm lý do; thoát chế độ chọn bằng ✕ trên batch-action-bar, Back hoặc Esc. (EXPERIENCE §Interaction Primitives › Chọn nhiều; FR-52)
+UX-DR239: Nhấn giữ trên dòng Giao dịch = chọn nhiều; Sao chép nằm ở menu S12; không có hành động nào **chỉ** làm được bằng nhấn giữ, kéo hay vuốt. (EXPERIENCE §Interaction Primitives › Nhấn giữ; FR-51)
+UX-DR240: Sắp xếp (Tài khoản tiền, nhóm, Danh mục): chế độ "Sắp xếp" có tay kéo **và** nút "Lên" / "Xuống" (hoặc menu "Di chuyển tới…") trên mỗi hàng. (EXPERIENCE §Interaction Primitives › Sắp xếp)
+UX-DR241: Lọc và tìm: ô tìm theo ghi chú (cả Ghi chú theo ngày); chip theo AND; tổng của kết quả cập nhật ngay; bộ lọc giữ khi chuyển cách xem trong Sổ, không giữ khi rời Sổ `[ASSUMPTION]`. (EXPERIENCE §Interaction Primitives › Lọc và tìm; FR-25)
+UX-DR242: Điều hướng thời gian: period-selector lùi/tiến, không vuốt ngang đổi Kỳ; Lịch: chạm ngày → Ngày ở ngày đó; Tuần/Tháng: chạm dòng → Ngày lọc theo khoảng đó. (EXPERIENCE §Interaction Primitives › Điều hướng thời gian)
+UX-DR243: Không dùng: kéo để làm mới (dữ liệu tự cập nhật, NFR-2); vuốt dòng để xoá `[ASSUMPTION]`; chuông thông báo trong app (nhắc định kỳ và cảnh báo Ngân sách là P2, FR-28, FR-29); hoạt ảnh chúc mừng. (EXPERIENCE §Interaction Primitives › Không dùng)
+UX-DR244: Desktop — bố cục bàn phím: landmark điều hướng (sidebar), nội dung chính, vùng phụ là ngăn form; Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả"; thứ tự đọc trùng thứ tự hiển thị. (EXPERIENCE §Interaction Primitives › Bàn phím trên desktop)
+UX-DR245: Desktop — `book-table`: bảng dữ liệu thật có tiêu đề cột; **một** điểm Tab vào bảng; ↑/↓ giữa hàng; Home/End hàng đầu/cuối; PageUp/PageDown; tiêu điểm theo cả hàng, hàng đọc thành một câu, ô đọc kèm tiêu đề cột khi duyệt theo ô; Space bật/tắt ô chọn; Enter mở S12 trong ngăn bên; Esc bỏ chọn tất cả; ô chọn ở tiêu đề chọn các hàng đã tải và đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
+UX-DR246: Desktop — batch-action-bar xuất hiện ngay trên bảng khi ≥ 1 hàng được chọn; Shift+Tab từ bảng tới nó; đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
+UX-DR247: Desktop — chip lọc: Enter/Space mở menu, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip; ✕ là nút riêng "Xoá bộ lọc <trường>". (EXPERIENCE §Bàn phím trên desktop)
+UX-DR248: Desktop — form ghi (record-form-panel): gõ thẳng vào ô số tiền kể cả phép tính; Enter = Lưu khi tiêu điểm không ở ô ghi chú nhiều dòng; Ctrl/Cmd+Enter = Lưu ở mọi trường; Esc đóng lớp trong cùng trước, form có dữ liệu → "Bỏ Giao dịch này?"; sau Lưu hàng mới nằm đúng thứ tự ngày, nhận tiêu điểm, có nhãn "Vừa thêm" dưới ngày (không tô nền), nhãn mất khi rời Book hoặc tải lại `[ASSUMPTION]`. (EXPERIENCE §Bàn phím trên desktop)
+UX-DR249: Desktop — phím tắt `N` = Giao dịch mới, `/` = tìm, chỉ khi tiêu điểm không ở ô nhập; liệt kê ở menu người dùng › Phím tắt `[ASSUMPTION]`. Khi tiêu điểm đổi, phần tử được cuộn hoàn toàn ra khỏi vùng dính (cột số tiền dính, thanh trên, thanh Lưu). (EXPERIENCE §Bàn phím trên desktop)
+
+##### 8. State Patterns
+
+UX-DR250: **Offline, đang ghi** (S11): lưu ngay trên máy; form đóng; snackbar "Đã lưu trên máy này. Sẽ đồng bộ khi có mạng."; dòng mới có pending-pill. (EXPERIENCE §State Patterns)
+UX-DR251: **Offline, đang xem** (mọi màn): offline-banner; số liệu từ bộ nhớ máy; mọi cách xem, lọc, báo cáo vẫn chạy. (EXPERIENCE §State Patterns; NFR-1)
+UX-DR252: **Offline, cần mạng** (S1, S3, S4, S35, S8): "Cần mạng để đăng nhập / tạo Hộ / nhận Lời mời / nhập file" + "Thử lại"; link mời được giữ để mở lại sau; nút Nhập tắt kèm lý do. (EXPERIENCE §State Patterns)
+UX-DR253: **Chờ đồng bộ** (Home, Sổ, S14, sidebar): pill trên từng dòng chỉ ở máy người ghi (ở S14 dưới chữ Loại); Home "N Giao dịch chờ đồng bộ" đầu nội dung, kiểu pending-pill, không chạm được; sidebar "N thay đổi chờ đồng bộ"; Số dư và tổng đã gồm thay đổi chờ đồng bộ `[ASSUMPTION]` (UX-Q13). (EXPERIENCE §State Patterns)
+UX-DR254: **Ảnh chờ tải / tải lỗi** (S11, S12): thu nhỏ có nhãn "Chờ tải", tự tải khi có mạng; lỗi: nhãn "Chưa tải được" + "Thử lại" trên ảnh đó, Giao dịch vẫn lưu; vượt giới hạn số ảnh / dung lượng: chặn trước khi thêm và nói giới hạn `[ASSUMPTION số]`. (EXPERIENCE §State Patterns; FR-19)
+UX-DR255: **Xung đột sửa offline** (S12, dòng, Home): bản sửa muộn hơn được giữ, không hộp thoại chặn; người có bản sửa không được giữ thấy trên dòng "Bản sửa của bạn không được giữ — xem Lịch sử sửa" (tới khi mở S12) và trên Home "N thay đổi cần xem lại" → danh sách lọc các dòng đó; thông báo một lần. Xoá thắng sửa: "Giao dịch này đã bị xoá trên máy khác" + link Thùng rác. (EXPERIENCE §State Patterns; FR-15)
+UX-DR256: **Lần đầu tải (có mạng)** (Home, Sổ, Báo cáo): skeleton theo bố cục thật; không spinner toàn màn. (EXPERIENCE §State Patterns)
+UX-DR257: **Web chưa từng mở lúc có mạng**: không ghi offline được; "Cần mạng cho lần mở đầu tiên". (EXPERIENCE §State Patterns; FR-21)
+UX-DR258: **Trống: Hộ mới** (Home, Sổ, S11): có Danh mục mặc định nhưng chưa có Tài khoản tiền. Home: Period card số 0; khối Số dư là empty-state "Chưa có Tài khoản tiền" + "Tạo Tài khoản tiền" (Chủ hộ) / "Chủ hộ chưa tạo Tài khoản tiền" (người khác). S11: picker trống có "Tạo Tài khoản tiền" (Chủ hộ: mở S25 rồi quay lại với tài khoản vừa tạo đã chọn; Người ghi: "Tạo Quỹ riêng" hoặc nhờ Chủ hộ); Lưu tắt "Chọn Tài khoản tiền". Sổ: một câu + nút ghi (không có với Người xem). Không có luồng làm quen (FR-32 là P2). (EXPERIENCE §State Patterns)
+UX-DR259: **Trống: mọi Danh mục của một loại đã ẩn** (S11): picker "Không có Danh mục Chi đang dùng" + link S30 (Chủ hộ) / "Nhờ Chủ hộ bật lại Danh mục"; Lưu tắt với lý do. (EXPERIENCE §State Patterns)
+UX-DR260: **Trống: kết quả lọc** (Sổ, S14): "Không có Giao dịch khớp." + "Xoá bộ lọc". (EXPERIENCE §State Patterns)
+UX-DR261: **Trống: Báo cáo không có dữ liệu** (S16, S17): thẻ tóm tắt số 0 + empty-state "Không có Giao dịch trong khoảng này"; ẩn biểu đồ; period-selector vẫn dùng được. (EXPERIENCE §State Patterns)
+UX-DR262: **Trống: Ngân sách chưa đặt** (S18, Tổng kết): Chủ hộ "Chưa đặt Ngân sách cho Kỳ này" + "Đặt Ngân sách"; người khác "Chủ hộ chưa đặt Ngân sách". (EXPERIENCE §State Patterns)
+UX-DR263: **Trống: Quỹ** (S29): "Chưa có Quỹ" + "Tạo Quỹ" (Chủ hộ: Chung/Riêng; Người ghi: Riêng). (EXPERIENCE §State Patterns)
+UX-DR264: **Trống: tài sản ròng < 2 Kỳ** (S24): một điểm + giá trị hiện tại + "Cần ít nhất 2 Kỳ để thấy xu hướng". (EXPERIENCE §State Patterns)
+UX-DR265: **Trống: Mẫu / Định kỳ / Thùng rác / Notes** (S31, S32, S33, Notes): một câu nói danh sách là gì + nút tạo nếu Vai trò cho phép. (EXPERIENCE §State Patterns)
+UX-DR266: **Lỗi lưu / máy chủ từ chối** (S11, S12, dòng): trên dòng đó gờ lỗi + field-error nêu lý do và cách xử lý; không âm thầm xoá; thông báo một lần "1 thay đổi bị từ chối: <lý do>"; Home gộp vào "N thay đổi cần xem lại". (EXPERIENCE §State Patterns; FR-1)
+UX-DR267: **Nhập file** (S35): xem trước từng dòng lỗi kèm lý do, số dòng hợp lệ, không ghi gì tới khi xác nhận; đang nhập: thanh tiến độ xác định "Đang nhập 1.204 / 3.500 dòng", thông báo theo mốc 25%; mất mạng giữa chừng: "Mất mạng khi đang nhập. Chưa có dòng nào được ghi." + "Thử lại" `[ASSUMPTION: nhập là một lần ghi trọn vẹn]`; file sai định dạng: "File không đúng định dạng <nguồn>" + link tải file mẫu. (EXPERIENCE §State Patterns; FR-30, FR-57)
+UX-DR268: **Xuất file** (S19): "Đang tạo file…" (tiến độ không xác định); lỗi "Không tạo được file" + "Thử lại"; xuất từ dữ liệu trên máy, chạy cả offline `[ASSUMPTION]`. (EXPERIENCE §State Patterns)
+UX-DR269: **Lời mời hết hạn / đã dùng / bị thu hồi / mã sai** (S4): nói rõ lý do + "Hỏi Chủ hộ gửi Lời mời mới"; mã sai: "Mã không đúng hoặc đã hết hạn" + nhập lại. (EXPERIENCE §State Patterns)
+UX-DR270: **Bị xoá khỏi Hộ / Hộ bị xoá khi đang mở** (mọi màn): ở lần đồng bộ kế tiếp hiện màn "Bạn không còn trong Hộ <tên>" / "Hộ <tên> đã bị xoá"; còn thay đổi chưa đồng bộ của Hộ đó → nêu số, cho "Xuất ra file" hoặc "Bỏ" `[ASSUMPTION]`, không âm thầm xoá; sau xác nhận xoá dữ liệu Hộ đó khỏi máy, chuyển sang Hộ khác hoặc S3. (EXPERIENCE §State Patterns; FR-1)
+UX-DR271: **Vai trò đổi khi đang mở** (mọi màn): giao diện đổi ngay (nút xuất hiện/biến mất, chip đổi), snackbar "Vai trò của bạn giờ là <Vai trò>"; form đang mở (S11, S15, sửa hàng loạt) ở lại với dải "Bạn không còn quyền ghi — không lưu được", Lưu tắt, nội dung giữ tới khi người dùng đóng; thay đổi chưa đồng bộ bị từ chối → "Lỗi lưu"; chuyển quyền Chủ hộ: chip đổi, không gián đoạn. (EXPERIENCE §State Patterns)
+UX-DR272: **App bị khoá** (S6): phủ mọi màn; màn đa nhiệm không hiện số tiền; form đang mở giữ nguyên và hiện lại sau mở khoá; widget không hiện số, nút ghi mở form sau khi mở khoá; Quên PIN → đăng nhập lại, giữ dữ liệu chưa đồng bộ. (EXPERIENCE §State Patterns; FR-2, FR-22)
+UX-DR273: **Bắt buộc cập nhật** (S7): màn chặn với nút cập nhật; không ghi được; `[ASSUMPTION]` chặn toàn bộ kể cả xem. (EXPERIENCE §State Patterns; FR-36)
+UX-DR274: **Người xem (chỉ đọc)** (mọi màn): không có [+], nút ghi nhanh, hàng Mẫu, sửa/xoá/sao chép/chọn nhiều; vẫn xem, tìm, lọc, xuất; nút bị **ẩn**, không hiện mờ `[ASSUMPTION]`. (EXPERIENCE §State Patterns; FR-5, FR-31)
+UX-DR275: **Người ghi** (S24, S29, S30, S21, S23): không có nút quản lý Tài khoản tiền, Quỹ chung, Danh mục, Thành viên, cài đặt Hộ; vẫn tạo Quỹ riêng của mình, Mẫu, Giao dịch định kỳ, Ghi chú theo ngày; Cài đặt Hộ hiện chỉ đọc `[ASSUMPTION]`. (EXPERIENCE §State Patterns; FR-5)
+UX-DR276: **Quỹ chung chỉ đọc vì vượt giới hạn Gói** (S29, S11): **chỉ từ P3**, không xảy ra ở P1 — không làm trong P1. (EXPERIENCE §State Patterns; PRD §9.1)
+UX-DR277: **Đã ẩn / đã lưu trữ** (S24, S29, S11): không có trong bộ chọn khi ghi; Giao dịch cũ giữ nguyên; cuối S24/S29 có nhóm thu gọn "Đã ẩn (N)" / "Đã lưu trữ (N)" để bỏ ẩn / bỏ lưu trữ (Chủ hộ với Tài khoản tiền và Quỹ chung; chủ Quỹ với Quỹ riêng); Quỹ riêng lưu trữ ẩn danh (người đã rời Hộ) không ai bỏ lưu trữ được. (EXPERIENCE §State Patterns; FR-7, FR-13, FR-6)
+UX-DR278: **Tài khoản tiền đã xoá** (S28): khôi phục được; Chuyển khoản với phía còn dùng vẫn hiện. (EXPERIENCE §State Patterns; FR-7)
+UX-DR279: **Quyền thông báo bị từ chối** (S34 › Nhắc ghi sổ): công tắc không bật được + dòng giải thích cách cho phép trong hệ thống/trình duyệt; iPhone chưa thêm vào màn hình chính: giải thích phải thêm trước. (EXPERIENCE §State Patterns; FR-56)
+UX-DR280: **Đăng xuất khi còn thay đổi chưa đồng bộ** (S36): hộp thoại nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ"; offline: lựa chọn đầu chờ tới khi có mạng `[ASSUMPTION]`. (EXPERIENCE §State Patterns; FR-1)
+UX-DR281: **Giao dịch trong Thùng rác** (S33): "Còn N ngày để khôi phục". (EXPERIENCE §State Patterns; FR-14)
+
+##### 9. Voice & Tone (quy tắc chuỗi có thể kiểm)
+
+UX-DR282: Câu ngắn nói việc đã xảy ra và hậu quả ("Đã lưu trên máy này. Sẽ đồng bộ khi có mạng."); cấm "Lỗi mạng", "Thao tác thất bại" không nói hậu quả. (EXPERIENCE §Voice and Tone)
+UX-DR283: Con số nói gồm và không gồm gì ("Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi"; "Không gồm Quỹ riêng của người khác"); cấm khẳng định chung chung ("Mọi giao dịch đã cập nhật", "Sổ đã xác minh", "Đã mã hoá"). (EXPERIENCE §Voice and Tone)
+UX-DR284: Hộp thoại xác nhận nêu **số lượng** và **hậu quả** ("Đổi 12 Giao dịch, bỏ qua 2 Chuyển khoản."; "Xoá Techcombank: 148 Giao dịch bị ảnh hưởng."); cấm "Bạn có chắc không?" trống rỗng. (EXPERIENCE §Voice and Tone; FR-52, FR-7)
+UX-DR285: Câu lỗi nói cách sửa ("Chưa xong — bỏ dấu + ở cuối hoặc gõ tiếp"); cấm "Biểu thức không hợp lệ". Giọng trung tính, không cảm thán, không khen thưởng. (EXPERIENCE §Voice and Tone)
+UX-DR286: Nhắc ghi sổ không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; không lộ số tiền trên màn hình khoá. (EXPERIENCE §Voice and Tone; FR-56)
+UX-DR287: Từ vựng: nhãn tiếng Việt = thuật ngữ PRD §3, viết hoa như PRD, kèm bản tiếng Anh: Hộ/Household; Chủ hộ·Người ghi·Người xem / Owner·Recorder·Viewer ("Recorder" chỉ là nhãn hiển thị, mã vai trò trong code/API là `editor`, không đặt tên thứ ba); Thành viên/Member, Lời mời/Invite; Tài khoản tiền/Money account; Quỹ, Quỹ chung, Quỹ riêng, "Quỹ riêng của Lan", Quỹ nhận mặc định / Fund, Shared fund, Private fund, Lan's private fund, Default receiving fund; Tài khoản thanh toán/Payment account; Danh mục hai cấp "Ăn uống › Đi chợ"; Giao dịch, Thu, Chi, Hoàn / Transaction, Income, Expense, Refund; Chuyển khoản nội bộ, Phí / Internal transfer, Fee; Mẫu giao dịch/Template; Kỳ/Period; chờ đồng bộ/Pending sync. (EXPERIENCE §Voice and Tone › Từ vựng)
+UX-DR288: Nhãn tiếng Anh còn tạm `[ASSUMPTION]`: Report · Trend · Budget (tab Báo cáo), Remaining (Còn lại), Adjustment (Giao dịch điều chỉnh); các thuật ngữ khác (Số dư, Dư nợ, Số phải trả, Trả góp, Ghi chú theo ngày, Ngân sách, Lịch sử sửa, Tiền chính, Tiền tệ phụ, Tính vào tổng, Chuyển khoản tính như Chi) dịch sát nghĩa khi làm bản tiếng Anh. (EXPERIENCE §Voice and Tone › Từ vựng; UX-Q5)
+UX-DR289: Định dạng VND: vi `392.000 ₫`, en `₫392,000`; Chi `−392.000 ₫` chữ màu Chi; Thu `+5.000.000 ₫` chữ màu Thu (en `−₫392,000`, `+₫5,000,000`). (EXPERIENCE §Voice and Tone › Định dạng số tiền và ngày; FR-45, FR-11)
+UX-DR290: Hoàn tiền (Chi âm) hiển thị `+25.000 ₫` màu Thu + tag "Hoàn" (en "Refund"), nằm dưới Danh mục Chi gốc; Thu âm `−X ₫` màu Chi + tag "Giảm thu" (en "Income reversal") `[ASSUMPTION]`. (EXPERIENCE §Voice and Tone › Định dạng)
+UX-DR291: Chuyển khoản nội bộ: không dấu, màu transfer, "Techcombank → MoMo"; phí "Phí −3.300 ₫". (EXPERIENCE §Voice and Tone › Định dạng)
+UX-DR292: Mọi tổng, Còn lại và Số dư âm (tài khoản, tổng nhóm, mọi tổng) luôn có dấu `−` và chữ màu Chi: `−1.200.000 ₫` (Vương chốt 25/11/2026); tổng Thu có `+`, tổng Chi có `−`. (EXPERIENCE §Voice and Tone › Định dạng)
+UX-DR293: Tiền tệ có thập phân: vi `1.500,50 US$`, en `US$1,500.50`. Ngày: vi `24/11/2026`, en `Nov 24, 2026`. Kỳ: vi `05/11 – 04/12/2026` `[ASSUMPTION]`, en `Nov 5 – Dec 4, 2026`. (EXPERIENCE §Voice and Tone › Định dạng)
+UX-DR294: Dấu trừ là U+2212 (`−`); số tiền lớn **không** viết tắt (`20k`, `1,2tr`) ở bất kỳ màn nào `[ASSUMPTION]`. (EXPERIENCE §Voice and Tone › Định dạng)
+
+##### 10. Accessibility Floor
+
+UX-DR295: Mục tiêu WCAG 2.2 AA và chuẩn Android / Material; NFR-11 bắt buộc cho luồng ghi (S11) và báo cáo (S16–S18). (EXPERIENCE §Accessibility Floor)
+UX-DR296: Cỡ chữ hệ thống tới **200%**: thanh và hàng giãn theo chữ (`minHeight`), nhãn xuống dòng, số tiền không bị cắt hay thu nhỏ khó đọc. (EXPERIENCE §Accessibility Floor › Cỡ chữ và bố cục)
+UX-DR297: S11 ở 200%: toàn bộ vùng trên thanh Lưu cuộn được (gồm bàn phím số); phím số giãn chiều cao, chữ trên phím co tối đa 1.5× nhưng nhãn đọc giữ nguyên, không chữ số nào bị cắt; nút "Ẩn bàn phím số" để lộ các trường; thanh Lưu luôn trong màn — từ 175% nhãn bỏ số tiền ("Lưu") nhưng semantics vẫn đọc số tiền; biểu thức dài xuống dòng, dòng kết quả không bao giờ bị cắt. Cần một mock S11 ở 200% trước khi làm. (EXPERIENCE §Accessibility Floor › S11 ở 200%)
+UX-DR298: Lịch ở cỡ chữ lớn: > 130% mỗi ô chỉ hiện Chi (có dấu) + biểu tượng ghi chú; ≥ 175% cách xem Lịch hiện thành danh sách ngày theo tuần (mỗi ngày một hàng Thu / Chi / Còn lại) `[ASSUMPTION ngưỡng]`; Tuần / Tháng: ba cột xếp dọc. (EXPERIENCE §Accessibility Floor › Lịch ở cỡ chữ lớn)
+UX-DR299: Bottom-nav: nhãn co tối đa 1.3×, không thay bằng chỉ biểu tượng; chip Vai trò xuống dòng; pill xuống dòng riêng dưới tiêu đề hàng; chữ dài hơn ~40% (en/vi) không vỡ bố cục (xuống dòng hoặc cuộn, không cắt). (EXPERIENCE §Accessibility Floor › Cỡ chữ và bố cục)
+UX-DR300: Bản web reflow tới 320 CSS px không cuộn ngang (trừ bảng S14: có cuộn ngang và cột số tiền dính). (EXPERIENCE §Accessibility Floor › Cỡ chữ và bố cục)
+UX-DR301: Cài đặt "Cỡ chữ" trong app (Cài đặt › Hiển thị, 100–200%, mọi nền tảng; app native mặc định theo cỡ chữ hệ thống) để đạt NFR-11 trên iPhone web (Vương chốt 25/11/2026, đã vào PRD NFR-11). Trên web, phóng to dựa vào zoom trình duyệt tới 200% vì Safari không truyền Dynamic Type. (EXPERIENCE §Responsive & Platform › Khả năng tiếp cận trên bản web)
+UX-DR302: Cây semantics của Flutter web **bật ngay khi khởi động**, không cần người dùng trình đọc màn hình tìm nút "Enable accessibility" `[ASSUMPTION — UX-Q19(a), chặn kiến trúc]`. Giới hạn đã biết: chế độ màu cưỡng bức / tương phản cao của OS trên desktop không áp được cho nội dung canvas. (EXPERIENCE §Responsive & Platform)
+UX-DR303: Mọi số tiền có nhãn đọc dựng **từ giá trị**, không từ ký tự hiển thị; nhãn đọc theo Ngôn ngữ giao diện và gắn mã ngôn ngữ đó. (EXPERIENCE §Accessibility Floor › Đọc số tiền)
+UX-DR304: Bảng nhãn đọc số tiền (vi/en) phải được triển khai đúng: Chi "Chi 392.000 đồng"; Thu "Thu 5.000.000 đồng"; Hoàn "Hoàn tiền, <Danh mục>, 25.000 đồng" (không bao giờ "Thu"); Thu âm "Giảm thu, <Danh mục>, X đồng" `[ASSUMPTION]`; Chuyển khoản "Chuyển khoản 2.000.000 đồng, Techcombank sang MoMo, phí 3.300 đồng"; Tính như Chi "… tính như Chi"; ngoại tệ "Chi 50 đô la Mỹ, khoảng 1.270.000 đồng"; tổng "Thu kỳ này …"/"Chi kỳ này …"; Còn lại "Còn lại …"/"Còn lại âm …" + chú thích phạm vi; Số dư "Số dư <TK> …"/"… âm …"; Dư nợ, Số phải trả kèm hạn; Ngân sách "<DM>: đã chi X trên Y đồng, còn Z"/"… vượt Z đồng"; ô bảng S14 "Số tiền, Chi 392.000 đồng"; dòng kết quả "bằng 392.000 đồng"; ô số tiền "Số tiền, Chi, 350000 cộng 42000, bằng 392.000 đồng"; nút Lưu "Lưu Chi 392.000 đồng". (EXPERIENCE §Accessibility Floor › Đọc số tiền)
+UX-DR305: Mỗi phím `keypad-key` có nhãn đọc ("cộng", "trừ", "nhân", "chia", "ba số không", "xoá"). (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR306: `transaction-row` đọc thành một câu: loại và số tiền, Danh mục hoặc "Techcombank sang MoMo", Tài khoản tiền, Người tạo, ngày, rồi nhãn phụ ("hoàn tiền", "điều chỉnh", "sắp tới", "có 2 ảnh", "chờ đồng bộ", lý do bị từ chối). (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR307: Lịch: mỗi ô ngày là một mục ("Thứ Ba, 24 tháng 11: Thu 5.000.000 đồng, Chi 392.000 đồng, có 1 ghi chú"); ngày trống vẫn nhận tiêu điểm ("… không có Giao dịch"); hôm nay thêm "hôm nay"; di chuyển trái → phải, trên → dưới; chạm đúp → "Mở ngày …". Tuần / Tháng: "Tuần 16 đến 22 tháng 11: Thu …, Chi …, Còn lại …". (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR308: Quỹ riêng đọc: người khác "Quỹ riêng của Lan, ẩn tên Quỹ và số dư"; bộ chọn Đích "… tiền vào Quỹ nhận mặc định của Lan"; chủ Quỹ "<tên Quỹ>, Quỹ riêng, chỉ bạn thấy"; biểu tượng khoá là trang trí. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR309: Biểu đồ: đọc dòng tóm tắt; "Xem dạng bảng" mở bảng đọc được; breakdown hai cấp báo "đã mở"/"đã gập". (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR310: Thông báo trạng thái lịch sự, không cướp tiêu điểm: sau Lưu ("Đã lưu Chi 392.000 đồng trên máy này, chờ đồng bộ" / online "Đã lưu Chi 392.000 đồng"); mất/có mạng (một lần); "N Giao dịch khớp" sau khi lọc ổn định; "Đã chọn N"; tiến độ nhập theo mốc; lỗi biểu thức sau khi ngừng gõ; thay đổi bị từ chối / không được giữ (một lần); "N Giao dịch chờ đồng bộ" chỉ đọc khi N đổi sau một lần lưu hoặc về 0. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR311: Heading và landmark: Home "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây"; Báo cáo › tab Báo cáo "Tóm tắt", "Biểu đồ", "Chi tiết theo <tab>"; tab Xu hướng: tiêu đề biểu đồ; tab Ngân sách "Ngân sách so với thực chi"; Sổ: mỗi tiêu đề nhóm ngày; S24: mỗi tiêu đề nhóm; desktop landmark điều hướng / nội dung / ngăn bên. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR312: Ở bản tiếng Anh, chuỗi tiếng Việt hiện thay chỗ chưa dịch mang mã `vi` trong semantics; dữ liệu người dùng đọc bằng giọng của Ngôn ngữ giao diện (giới hạn chấp nhận). (EXPERIENCE §Accessibility Floor › Ngôn ngữ của từng phần)
+UX-DR313: Điều khiển bị tắt (Lưu, ⇄, ô chọn, Nhập offline, công tắc nhắc trên iPhone web) vẫn nhận tiêu điểm và đọc lý do làm gợi ý; mọi trường có nhãn hiện cố định, nhãn đọc trùng chữ hiện. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR314: Thứ tự tiêu điểm theo thứ tự đọc; S11: loại → số tiền → Danh mục → Tài khoản tiền → ngày → ghi chú → Tag/Ảnh → trường điều kiện → Lưu. Focus-ring hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
+UX-DR315: Sau Lưu S11: form đóng, tiêu điểm về đúng nút đã mở ([+], nút ghi nhanh, chip Mẫu, "Giao dịch mới"); desktop: tiêu điểm vào hàng vừa thêm; kèm thông báo trạng thái. (EXPERIENCE §Accessibility Floor › Tiêu điểm)
+UX-DR316: Hộp thoại, sheet, ngăn bên giữ tiêu điểm bên trong khi mở; đóng → trả về phần tử đã mở. Xoá từ S12: S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối) + snackbar. Không phần tử nhận tiêu điểm nào bị thanh dính che (cuộn đệm bằng chiều cao vùng dính). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
+UX-DR317: Vùng chạm ≥ 48dp trên Android và web điện thoại cho mọi phần tử tương tác (phím số, chip, nút ✕ của chip có vùng riêng, nút ‹ ›, ô chọn); desktop với con trỏ ≥ 24×24 px. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
+UX-DR318: Mọi cử chỉ có cách khác một chạm: nhấn giữ (Chọn nhiều), kéo sắp xếp (Lên/Xuống), vuốt ảnh (Trước/Sau + "Ảnh 2 trên 5"), vuốt đóng sheet (nút Đóng). Hỗ trợ cả dọc và ngang. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
+UX-DR319: Không chỉ dùng màu: mọi số tiền và mọi tổng có dấu `+`/`−` hoặc nhãn (hàng, tổng ngày, ô lịch — Thu dòng trên, Chi dòng dưới, đều có dấu; Tuần/Tháng có nhãn cột; Còn lại âm, Số dư âm); Chuyển khoản có "→" và tag; hoàn tiền có tag "Hoàn"; chờ đồng bộ có chữ; Quỹ riêng có khoá + chữ; trạng thái chọn có chỉ báo hình dạng; công tắc có vị trí núm + dấu check. (EXPERIENCE §Accessibility Floor › Không chỉ dùng màu)
+UX-DR320: Màu Thu/Chi tự chọn (S34): chọn từ bộ cặp màu định sẵn, mỗi cặp đạt 4.5:1 (chữ) và 3:1 (biểu tượng) ở cả sáng lẫn tối; không cho Thu và Chi trùng cặp; xem trước với `+5.000.000 ₫` / `−392.000 ₫` ở cả hai chế độ; có "Khôi phục mặc định"; không có bộ chọn màu tự do `[ASSUMPTION]`. (EXPERIENCE §Accessibility Floor; FR-25)
+UX-DR321: Khoá app: thời gian hỏi lại có lựa chọn dài và "Chỉ khi rời app" `[ASSUMPTION danh sách]`; khoá không làm mất việc đang nhập. `pin-pad`: phím có nhãn chữ số; đã nhập đọc "đã nhập 3 trên 6" (không đọc chữ số); sai PIN: "PIN không đúng" + thông báo; "Quên PIN?" → đăng nhập lại (WCAG 3.3.8); trên web ô PIN nhận dán và trình quản lý mật khẩu `[ASSUMPTION]`. (EXPERIENCE §Accessibility Floor › Khoá app và PIN; FR-2)
+UX-DR322: Tôn trọng giảm chuyển động: biểu tượng đồng bộ không quay (luôn tĩnh); skeleton tĩnh (bình thường dừng sau 5 giây); sheet, ngăn bên, chuyển màn dùng mờ dần thay trượt; tắt hiệu ứng thu nhỏ khi nhấn. Không có hoạt ảnh bắt buộc để hiểu trạng thái. (EXPERIENCE §Accessibility Floor › Chuyển động và rung)
+UX-DR323: Rung (phím số, Lưu) chỉ bổ sung, theo cài đặt phản hồi chạm của hệ thống, không bao giờ là xác nhận duy nhất. Khi hệ thống bật giảm độ trong suốt / tương phản cao: thanh trên và thanh dưới thành nền đặc. (EXPERIENCE §Accessibility Floor › Chuyển động và rung)
+
+##### 11. Quyền riêng tư Quỹ riêng trên mọi bề mặt
+
+UX-DR324: Mô hình hiện hành (FR-13) thay mọi quyết định cũ về che tên Quỹ trên dòng Thu/Chi: chủ Quỹ thấy Quỹ riêng như mọi Tài khoản tiền (Số dư vào tổng nhóm, tổng Số dư, tài sản ròng của chính người đó; Thu/Chi bên trong vào Period card, tổng Sổ, Báo cáo, Ngân sách của chính người đó); chỉ Quỹ riêng của **người khác** bị loại, "người khác" gồm **cả Chủ hộ**; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện. (EXPERIENCE §Quyền riêng tư Quỹ riêng)
+UX-DR325: Nhãn: ở mọi chỗ người khác thấy (bộ chọn Đích, dòng Sổ, S12, bảng S14, file xuất) phía Quỹ riêng ghi **"Quỹ riêng của <tên Thành viên chủ Quỹ>"** kèm khoá — không bao giờ có tên Quỹ; mọi Quỹ riêng của cùng một người hiện cùng một nhãn (không lộ số lượng); Thành viên đã xoá tài khoản → "Quỹ riêng của Thành viên cũ". (EXPERIENCE §Quyền riêng tư › Nhãn)
+UX-DR326: Quỹ nhận mặc định: mỗi Thành viên có Quỹ riêng chọn một Quỹ làm mặc định bằng công tắc ở S25 (bật ở Quỹ này tắt ở Quỹ kia); Quỹ riêng đầu tiên tự là mặc định. (EXPERIENCE §Quyền riêng tư › Quỹ nhận mặc định; FR-13)
+UX-DR327: Người khác thấy **một** đích mỗi Thành viên; tiền chuyển tới vào Quỹ nhận mặc định **tại lúc lưu**; đổi mặc định sau đó không chuyển khoản cũ; chủ Quỹ thấy khoản nhận với tên Quỹ thật của mình. (EXPERIENCE §Quyền riêng tư › Quỹ nhận mặc định)
+UX-DR328: Lưu trữ hoặc xoá Quỹ đang là mặc định: còn Quỹ riêng khác → buộc chủ Quỹ chọn mặc định mới trước khi xác nhận; không còn → Thành viên đó biến khỏi bộ chọn Đích của người khác `[ASSUMPTION — UX-Q23]`. (EXPERIENCE §Quyền riêng tư › Quỹ nhận mặc định)
+UX-DR329: Sổ (mọi cách xem), S14, Home › Giao dịch gần đây: người khác chỉ thấy Chuyển khoản vào/ra ("Techcombank → Quỹ riêng của Lan" + private-fund-badge); không bao giờ thấy Thu/Chi trong Quỹ riêng (không có dòng, không có nhãn che). (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR330: Tổng Sổ, Period card, Báo cáo, Ngân sách, Carry-over, widget tổng: không gồm Thu/Chi trong Quỹ riêng của người khác; chú thích luôn hiện; không có dòng gộp "Quỹ riêng" trong breakdown Danh mục hay Quỹ. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR331: Tài khoản tiền, Quỹ, Home › Số dư, tài sản ròng: không có dòng Quỹ riêng của người khác; tổng không gồm Số dư của nó; không lộ tên Quỹ, Số dư, số lượng Quỹ. Chi tiết Tài khoản tiền phía bên kia: Chuyển khoản vào/ra Quỹ riêng vẫn tính vào Số dư phía này. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR332: Bộ chọn Tài khoản tiền (S11): "Quỹ riêng của Lan" (khoá, dòng phụ "Ẩn tên Quỹ và Số dư") chỉ có ở **Đích** của Chuyển khoản; không có ở Nguồn hay ở Thu/Chi. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR333: Tìm kiếm, lọc: không lọc được theo Quỹ riêng của người khác; kết quả không gồm Thu/Chi bên trong. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR334: S12 chi tiết và Lịch sử sửa: phía Quỹ là "Quỹ riêng của Lan" ở mọi phiên bản; người khác không thấy Lịch sử sửa của Thu/Chi bên trong. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR335: S12 hành động trên Chuyển khoản chạm Quỹ riêng của người khác: **Người tạo** của Chuyển khoản **vào** có Sửa và Xoá (Đích khoá ở "Quỹ riêng của Lan", ⇄ tắt); **mọi người khác kể cả Chủ hộ** (vào hay ra) chỉ xem — không Sửa / Xoá / Sao chép / chọn nhiều, có dòng lý do "Giao dịch có Quỹ riêng của Lan — chỉ Lan hoặc người tạo sửa được"; **chủ Quỹ** đủ hành động trên mọi Giao dịch của Quỹ, kể cả khoản người khác chuyển vào. (EXPERIENCE §Quyền riêng tư › S12 hành động)
+UX-DR336: Sao chép: bản sao để trống phía Quỹ riêng (FR-51); sửa hàng loạt: ô chọn tắt với Chuyển khoản đó (FR-52). (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR337: Mẫu (S31), Giao dịch định kỳ (S32), gợi ý ghi chú: người khác không chọn được "Quỹ riêng của <tên>" làm Đích `[ASSUMPTION — UX-Q21]`; không thấy Mẫu / Giao dịch định kỳ của chủ Quỹ dùng Quỹ riêng, gợi ý ghi chú không lấy từ đó. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR338: Xuất (Excel/CSV/JSON): Chuyển khoản ghi "Quỹ riêng của Lan"; không xuất gì khác của Quỹ riêng người khác. Nhập Excel: cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem. (EXPERIENCE §Quyền riêng tư › bảng; FR-57)
+UX-DR339: Nhắc, thông báo, widget không bao giờ hiện tên Quỹ hay số tiền. (EXPERIENCE §Quyền riêng tư › bảng)
+UX-DR340: Quỹ riêng lưu trữ ẩn danh (chủ đã rời Hộ / xoá tài khoản): xử lý như mọi Quỹ riêng của người khác, không còn trong bộ chọn Đích; không ai (kể cả Chủ hộ) xem được. (EXPERIENCE §Quyền riêng tư › bảng; FR-6)
+
+##### 12. Đăng nhập và tài khoản
+
+UX-DR341: S1 có ba lựa chọn: "Tiếp tục với Google" · "Đăng nhập bằng email" · "Tạo tài khoản bằng email". Phần riêng OurMoney, không theo MM. (EXPERIENCE §Đăng nhập và tài khoản; FR-1)
+UX-DR342: Đăng nhập email: email + mật khẩu (nút hiện/ẩn) + "Quên mật khẩu?"; cho phép tự điền và dán; sai → "Email hoặc mật khẩu không đúng" (không nói phần nào sai); thử quá nhiều lần → "Thử lại sau ít phút" `[ASSUMPTION]`. (EXPERIENCE §Đăng nhập và tài khoản)
+UX-DR343: Tạo tài khoản email: yêu cầu mật khẩu hiện trước khi gõ `[ASSUMPTION: tối thiểu 8 ký tự]`; email đã có → "Email này đã có tài khoản" + "Đăng nhập" / "Quên mật khẩu"; xác minh email: gửi nhưng không chặn dùng app `[ASSUMPTION — UX-Q22]`. (EXPERIENCE §Đăng nhập và tài khoản)
+UX-DR344: Quên mật khẩu: nhập email → "Nếu email này có tài khoản, chúng tôi đã gửi link đặt lại" (không lộ email tồn tại) → link mở trang đặt lại → quay về S1. (EXPERIENCE §Đăng nhập và tài khoản)
+UX-DR345: Định tuyến sau đăng nhập: lần đầu → S2; đến từ link mời → tiếp S4; đến từ S8 → luồng xoá tài khoản; đã có Hộ → Home của Hộ gần nhất; chưa có Hộ → S3 (kèm "Tôi có mã mời"). (EXPERIENCE §Đăng nhập và tài khoản)
+UX-DR346: Cài PIN (S34 › Bảo mật): bật khoá → nhập PIN → nhập lại → chọn thời gian hỏi lại → bật sinh trắc nếu thiết bị có (Android: vân tay; web: WebAuthn khi trình duyệt hỗ trợ); độ dài PIN `[ASSUMPTION: 4–6 chữ số]`. S6 mở khoá: pin-pad; sinh trắc tự hỏi khi bật; "Quên PIN?" → đăng nhập lại. (EXPERIENCE §Đăng nhập và tài khoản; FR-2)
+UX-DR347: S8 trang xoá công khai: đăng nhập (Google/email) → luồng hai bước như S37; lỗi: sai đăng nhập, mất mạng ("Cần mạng" + Thử lại), tài khoản đã xoá ("Tài khoản này đã được xoá"), đang chờ xoá ("Yêu cầu xoá đã ghi nhận ngày …, hoàn tất trong thời hạn ở chính sách bảo mật"); một trang, không dùng khung điều hướng app. (EXPERIENCE §Đăng nhập và tài khoản; FR-31, CR-10)
+
+##### 13. Hành vi theo Money Manager (HV-1…HV-21)
+
+UX-DR348: **HV-1 Trả góp — ghi và sau khi lưu** (FR-53, FR-9): S11 tab Chi với Tài khoản tiền là thẻ tín dụng → trường thu gọn "Trả góp", nhập n tháng, hiện trước số tiền mỗi phần; tài khoản khác thẻ không có trường. Sau lưu: một Giao dịch Chi đủ số tiền vào ngày mua; S12 có khối Trả góp (đã trả x/n, còn lại, tổng); S27 có "Trả góp đang chạy". (EXPERIENCE HV-1)
+UX-DR349: **HV-1 Gắn Trả góp cho khoản Chi đã có** (FR-53, FR-30): điểm vào S12 của khoản Chi trên thẻ → "Trả góp" (Chủ hộ, Người ghi), hoặc từ danh sách khai lại (HV-20) → S27 › "Gắn Trả góp" → chọn khoản Chi của thẻ; nhập n; app tính sẵn "đã trả x/n" từ ngày mua và các Chu kỳ sao kê đã chốt kèm giải thích; không cho sửa x bằng tay `[ASSUMPTION — UX-Q20]`. (EXPERIENCE HV-1)
+UX-DR350: **HV-1 Sửa / dừng / sao chép Trả góp** (FR-53, FR-51; vị trí M): cùng một hành động ở S27 và S12: sửa n hoặc "Tất toán sớm", hộp thoại nói phần chưa đến hạn xử lý thế nào; Sao chép không chép liên kết Trả góp; đổi Tài khoản tiền khỏi thẻ: chưa quyết (UX-Q9). (EXPERIENCE HV-1)
+UX-DR351: **HV-2 Nhập Excel** (FR-57, FR-30; vị trí F): Cài đặt › Nhập (Chủ hộ; người khác không thấy mục `[ASSUMPTION]`) → nguồn "Money Manager" hoặc "Excel theo mẫu"; "Tải file mẫu" → `.xlsx` tên cột theo Ngôn ngữ giao diện; xem trước/nhập như UJ-1 bước 5–6, báo dòng trùng sẽ bỏ qua; cần mạng (offline: nút tắt kèm lý do). (EXPERIENCE HV-2)
+UX-DR352: **HV-2 Xuất** (FR-31, CR-3): S19 bottom-sheet "Xuất": Định dạng Excel (.xlsx) / CSV (JSON chỉ ở Cài đặt); Khoảng: Kỳ đang xem (mặc định, ghi khoảng) / Toàn bộ dữ liệu / Tuỳ chọn; một nút chính nói việc "Xuất CSV · 05/11 – 04/12/2026" → lưu về máy / bảng chia sẻ; mọi Vai trò, theo quyền xem (FR-13); xuất từ Sổ đang lọc: UX-Q8. (EXPERIENCE HV-2)
+UX-DR353: **HV-3 Chuyển khoản tính như Chi** (FR-50, FR-10): S25 của tài khoản tiết kiệm, bảo hiểm, đầu tư, khoản vay có công tắc (mặc định tắt; Chủ hộ); bật/tắt → hộp thoại "áp cho cả Chuyển khoản cũ, báo cáo sẽ tính lại"; trong sổ vẫn là dòng Chuyển khoản (không Danh mục, trung tính) + tag "Tính như Chi", tính vào tổng Chi; Báo cáo tab Danh mục có dòng riêng mang tên Tài khoản tiền đích, tab Tài khoản tiền/Quỹ thuộc tài khoản nguồn; Ngân sách theo FR-26. (EXPERIENCE HV-3)
+UX-DR354: **HV-4 Đa tiền tệ** (FR-11; vị trí A): S23 › Tiền tệ phụ (Chủ hộ): thêm tiền tệ, tỷ giá hiện hành, "Cập nhật mọi tỷ giá"; Tiền chính chỉ đọc khi Hộ đã có Giao dịch. Thu/Chi: số tiền theo tiền tệ của Tài khoản tiền, trường "Tỷ giá" thu gọn điền sẵn, sửa được, dòng phụ "≈ X ₫" `[ASSUMPTION]`. Chuyển khoản khác tiền tệ: ba ô (nguồn, tỷ giá, đích), ô vừa tính lại nháy nhãn "đã tính lại" (không chỉ màu); phí theo tiền tệ nguồn. Dòng hiện tiền tệ gốc; mọi tổng bằng Tiền chính. (EXPERIENCE HV-4)
+UX-DR355: **HV-5 Số tiền âm / hoàn tiền** (FR-14): gõ `−` ở đầu ô số tiền tab Chi/Thu, chọn cùng Danh mục với khoản gốc, dòng kết quả "= −25.000 ₫"; Chi âm hiển thị `+25.000 ₫` màu Thu + tag "Hoàn", nằm dưới Danh mục Chi, trừ thẳng vào tổng Chi, báo cáo, Ngân sách; đọc "Hoàn tiền, <Danh mục>, 25.000 đồng"; Thu âm `−X ₫` màu Chi + "Giảm thu" `[ASSUMPTION — UX-Q24]`. (EXPERIENCE HV-5)
+UX-DR356: **HV-6 Sao chép** (FR-51): S12 › menu › "Sao chép" → "Giữ ngày gốc" / "Lấy hôm nay" → S11 mở với mọi trường đã chép (trừ những gì FR-51 loại), chưa lưu tới khi bấm Lưu; Người xem không có. (EXPERIENCE HV-6)
+UX-DR357: **HV-7 Sửa hàng loạt** (FR-52): chọn theo §Chọn nhiều; một trường mỗi lần (ngày, ghi chú, Tài khoản tiền, Danh mục, Tag) hoặc Xoá; bộ chọn chỉ có giá trị hợp lệ (Danh mục theo loại; Tài khoản tiền người sửa được xem); xác nhận "Đổi N Giao dịch, bỏ qua M (lý do)", Xoá "Chuyển N Giao dịch vào Thùng rác (khôi phục trong 30 ngày)"; sau: mỗi Giao dịch một mục Lịch sử sửa, thoát chế độ chọn, snackbar + thông báo "Đã đổi N Giao dịch", offline có pill. (EXPERIENCE HV-7)
+UX-DR358: **HV-8 Cách xem Ngày / Lịch** (FR-25, FR-55): Ngày — nhóm theo ngày, Thu/Chi mỗi ngày, Ghi chú theo ngày đầu nhóm, dòng Carry-over đầu Kỳ khi bật. Lịch — lịch tháng của Kỳ: Thu, Chi từng ngày (Còn lại của ngày ở cách xem Ngày và trong nhãn đọc), biểu tượng ghi chú; Còn lại của Kỳ (gồm Carry-over khi bật) ở thẻ tổng trên lịch; chạm ngày → Ngày. (EXPERIENCE HV-8)
+UX-DR359: **HV-8 Cách xem Tuần / Tháng / Tổng kết / Notes / màn mở đầu** (FR-25, FR-55; vị trí E, I): Tuần — mỗi tuần trong Kỳ một period-row Thu/Chi/Còn lại, tuần đầu/cuối có thể ngắn hơn, không Carry-over. Tháng — mỗi Kỳ trong năm một dòng, bộ chọn khoảng đổi theo năm `[ASSUMPTION]`, không Carry-over. Tổng kết — Thu, Chi, Còn lại của Kỳ (gồm Carry-over khi bật), chi theo Tài khoản tiền, Ngân sách rút gọn (budget-bar). Notes — mọi Ghi chú theo ngày, mới nhất trước `[ASSUMPTION]`, chạm → S15. Màn mở đầu của Sổ: Cài đặt › Hiển thị, Ngày hoặc Lịch, theo Người dùng. (EXPERIENCE HV-8)
+UX-DR360: **HV-8 Xu hướng** (FR-24): tab Xu hướng — mỗi Kỳ một nhóm cột Thu/Chi + đường Còn lại; dòng tóm tắt ("Chi cao nhất: 05/08 – 04/09, 27.900.000 ₫") + "Xem dạng bảng"; cửa sổ 6 Kỳ kết thúc ở Kỳ đang chọn, period-selector lùi/tiến một Kỳ `[ASSUMPTION]`; xu hướng một Danh mục từ "Xem xu hướng" trong hàng Danh mục đã mở ở tab Báo cáo → tab Xu hướng lọc theo Danh mục đó, có chip ✕ bỏ lọc. (EXPERIENCE HV-8)
+UX-DR361: **HV-9 Carry-over** (FR-54; vị trí A): S23 công tắc "Chuyển số dư sang Kỳ sau" (Chủ hộ, mặc định tắt); bật/tắt → hộp thoại nói các cách xem sổ sẽ tính lại; khi bật **chỉ** vào Sổ › Ngày (carry-over-row đầu Kỳ), Lịch, Tổng kết; **không** vào Báo cáo, Ngân sách, Sổ › Tuần/Tháng, "Tổng của kết quả", thẻ theo Tài khoản tiền S14, màn Tài khoản tiền (luôn Số dư luỹ kế); Period card Home và widget tổng không gồm `[ASSUMPTION — UX-Q18]`. (EXPERIENCE HV-9)
+UX-DR362: **HV-10 Ghi chú theo ngày** (FR-55): Chủ hộ, Người ghi; tạo từ tiêu đề nhóm ngày (Ngày), ô ngày (Lịch, qua menu của ô) hoặc nút "Tạo" ở Notes `[ASSUMPTION điểm vào]`; S15: ngày, nội dung, màu tuỳ chọn (sáu màu `accentPalette` thành hàng ô tròn, mỗi ô có nhãn đọc tên màu, kèm "Không màu" `[ASSUMPTION]`); một ngày nhiều ghi chú; ghi offline được, có pill `[ASSUMPTION pill]`; cả Hộ thấy; tìm kiếm Sổ tìm cả ghi chú này. (EXPERIENCE HV-10)
+UX-DR363: **HV-11 Ngân sách — xem** (FR-26; vị trí D): tab Ngân sách theo period-selector; thứ tự: dòng tóm tắt bằng chữ ("1 Danh mục vượt Ngân sách: Ăn uống, vượt 600.000 ₫") → hàng tổng Ngân sách (tổng đã chi / tổng hạn mức) → mỗi Danh mục có Ngân sách một budget-bar ("đã chi / hạn mức" + "Còn X"/"Vượt X") → Danh mục chưa có Ngân sách ghi "Chưa đặt", không thanh → chú thích "Không gồm Quỹ riêng của người khác" → "Xem dạng bảng"; mọi Thành viên xem theo quyền xem. Mockup `mockups/key-budget-mobile.html`. (EXPERIENCE HV-11)
+UX-DR364: **HV-11 Ngân sách — thực chi, đặt/sửa, Kỳ mới** (FR-26): thực chi = tổng Chi của Danh mục ở tab Báo cáo cùng khoảng; công tắc "Loại Giao dịch điều chỉnh" ở tab Báo cáo cũng áp cho tab Ngân sách, khi bật ghi "Đã loại Giao dịch điều chỉnh". Chủ hộ: "Sửa Ngân sách" (ẩn với người khác) → chọn Danh mục (danh sách, chạm một hàng `[ASSUMPTION]`) → màn con toàn phần (quay lại + "Ngân sách <Danh mục>", không bottom-nav): Danh mục, Kỳ, amount-input + bàn phím số (dòng kết quả trung tính), dòng "Sao từ Kỳ trước: X", nút "Lưu · X". Kỳ mới tự sao từ Kỳ trước, hiện "Sao từ Kỳ trước", sửa được. Sổ › Tổng kết hiện bản rút gọn; không có cảnh báo vượt (FR-29 là P2). (EXPERIENCE HV-11)
+UX-DR365: **HV-12 Ảnh** (FR-19): S11 chip "Ảnh" → chụp hoặc chọn nhiều; hàng photo-thumb, xoá từng ảnh trước khi lưu; S12: chạm ảnh → xem toàn màn có nút Trước / Sau, nhãn "Ảnh 2 trên 5" (vuốt cũng được), "Lưu về máy", "Đóng"; mọi Thành viên xem được. (EXPERIENCE HV-12)
+UX-DR366: **HV-13 Nhắc ghi sổ hằng ngày** (FR-56): Cài đặt › Nhắc ghi sổ: công tắc (mặc định tắt) + giờ, theo Người dùng và thiết bị, chỉ Chủ hộ, Người ghi; chạm thông báo → S11 (qua S6 nếu khoá bật); nội dung không có số tiền, tên Tài khoản tiền/Quỹ. Android: thông báo cục bộ, chạy cả khi mất mạng, xin quyền khi bật. Web: xin quyền trình duyệt, chú thích "Có thể trễ hoặc không tới; cần mạng lúc đến giờ"; iPhone chưa thêm vào màn hình chính: công tắc tắt, lý do đọc được (iOS 16.4+). (EXPERIENCE HV-13)
+UX-DR367: **HV-14 Widget ghi nhanh (S38)** (FR-22): nút Chi, Thu, Chuyển khoản nội bộ; tuỳ chọn hàng Mẫu (tối đa 4 `[ASSUMPTION]`); kích thước 4×1 (chỉ nút), 4×2 (có Mẫu) `[ASSUMPTION]`; nút → S11 đúng tab; Mẫu → S11 điền sẵn, Lưu bật nếu Mẫu có số tiền, không lưu thẳng từ widget `[ASSUMPTION — UX-Q10]`; khoá app bật → nút ghi mở form sau khi mở khoá; Người xem, Người ghi tạm khoá: không có nút ghi (chỉ tên app + "Chỉ xem"). (EXPERIENCE HV-14)
+UX-DR368: **HV-14 Widget tổng (S39)** (FR-22): Thu, Chi, Còn lại của Kỳ hiện tại theo quy tắc tổng FR-25 (gồm ngoại lệ FR-50) và quyền xem FR-13, dòng Kỳ, không gồm Carry-over `[ASSUMPTION — UX-Q18]`; kích thước 2×1, 4×1 `[ASSUMPTION]`; chạm → Home; khoá app bật → không hiện số, "Mở khoá để xem". Chung hai widget: độ trong suốt ở Cài đặt › Hiển thị; nhãn đọc từng nút ("Ghi Chi"); không hiện Quỹ riêng của người khác; không có trên web (mục độ trong suốt ẩn trên web). Kiểu widget thứ ba của MM: UX-Q10. (EXPERIENCE HV-14)
+UX-DR369: **HV-15 S24 Tài khoản tiền** (FR-7, FR-10; vị trí C, G): màn con của tab Hộ; net-worth-chart ở đầu; nhóm thu gọn/mở theo Người dùng; mỗi tài khoản tên, dòng loại, Số dư (âm có `−` + màu Chi, kể cả tổng nhóm); tắt "Tính vào tổng" → tag "Không tính vào tổng", không cộng vào tổng; bật Chuyển khoản tính như Chi → tag "Tính như Chi"; thẻ ghi nợ không có Số dư riêng, dòng phụ "Trừ vào <tài khoản liên kết>" `[ASSUMPTION]`; Chủ hộ: "Sắp xếp", tạo/đổi tên nhóm; cuối màn: nhóm "Đã ẩn (N)" (mặc định thu gọn) rồi lối vào S28. (EXPERIENCE HV-15)
+UX-DR370: **HV-15 S25 form Tài khoản tiền và xoá** (FR-7, FR-9, FR-10, FR-50): chọn loại trước, form đổi theo loại: thẻ tín dụng (Tài khoản thanh toán, ngày chốt sao kê, ngày thanh toán); thẻ ghi nợ (tài khoản liên kết); tiết kiệm/bảo hiểm/đầu tư/khoản vay (Chuyển khoản tính như Chi); Quỹ (Chung/Riêng). Trường chung: tên, tiền tệ, số dư ban đầu, nhóm, Tính vào tổng, Ẩn. Xoá: hộp thoại nêu số Giao dịch bị ảnh hưởng + danh sách Tài khoản tiền có Chuyển khoản với nó; sau xoá khôi phục được ở S28. (EXPERIENCE HV-15)
+UX-DR371: **HV-15 S26 chi tiết và quyền** (FR-7): bộ chuyển Ngày / Tháng / Năm: Giao dịch, tổng vào, tổng ra, Số dư cuối mỗi khoảng; thẻ tín dụng → S27. Người ghi, Người xem: xem S24/S26, không có nút tạo/sửa (trừ Quỹ riêng của mình). (EXPERIENCE HV-15)
+UX-DR372: **HV-15 S27 chi tiết thẻ tín dụng** (FR-9, FR-53): màn con (quay lại + tên thẻ; bottom-nav giữ tab cha); thứ tự: **Dư nợ** (mọi Chi chưa trả gồm phần Trả góp chưa đến hạn, có dòng giải thích) → **Số phải trả** của Chu kỳ sao kê đã chốt (giải thích: chu kỳ, phần Chi + phần Trả góp đến hạn, hạn trả) → nút chính "Trả <Số phải trả> từ <Tài khoản thanh toán>" + dòng "Mở Chuyển khoản … Sửa được số tiền trước khi lưu." → khối **Thẻ** chỉ đọc (sửa ở S25) → **Trả góp đang chạy** (nút "Gắn Trả góp"; mỗi khoản: tên, Danh mục · ngày mua · n phần × số tiền, "đã trả x/n · Còn lại X trên Y", "Sửa", "Tất toán sớm") → **Giao dịch gần đây** của thẻ. Dư nợ và Số phải trả không dấu, chữ trung tính; Số dư thẻ ở S24 vẫn là số âm. Mockup `mockups/key-credit-card-mobile.html`. (EXPERIENCE HV-15)
+UX-DR373: **HV-16 Tự hoàn thành ghi chú** (FR-16): gõ ≥ 1 ký tự `[ASSUMPTION]` → tối đa 5 gợi ý từ ghi chú đã dùng (không gồm Quỹ riêng của người khác); chạm hoặc Enter → điền; số gợi ý được đọc ("3 gợi ý"); Cài đặt › "Xoá gợi ý ghi chú" → hộp thoại → chỉ áp cho người đó. (EXPERIENCE HV-16)
+UX-DR374: **HV-17 Chuyển khoản vào Quỹ riêng của người khác** (FR-13): S11 tab Chuyển khoản, bộ chọn Đích có nhóm "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng; không có ở Nguồn; tiền vào Quỹ nhận mặc định; sau lưu dòng "Techcombank → Quỹ riêng của Lan"; ⇄ tắt; chủ Quỹ thấy tên Quỹ thật; quyền sửa/xoá theo §11. (EXPERIENCE HV-17)
+UX-DR375: **HV-18 Điều chỉnh số dư** (FR-8, FR-10): S26 › "Điều chỉnh số dư" (chỉ Chủ hộ; cũng dùng cập nhật giá trị bất động sản, đầu tư); amount-input nhập số dư thực tế, hiện trước "Chênh lệch: +/− X" và Số dư mới; xác nhận tạo một Giao dịch điều chỉnh ngày hôm nay `[ASSUMPTION ngày]`, dòng có tag "Điều chỉnh". (EXPERIENCE HV-18)
+UX-DR376: **HV-18 Công tắc loại Giao dịch điều chỉnh** (FR-8): tab Báo cáo có công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi" ngay dưới thẻ tóm tắt, mặc định tắt; phạm vi `[ASSUMPTION]`: tóm tắt, breakdown, tab Xu hướng và thực chi tab Ngân sách; không đổi Sổ, Home, widget; khi bật chú thích thêm "Đã loại Giao dịch điều chỉnh"; theo phiên xem `[ASSUMPTION]`. (EXPERIENCE HV-18)
+UX-DR377: **HV-19 Tạo Quỹ riêng** (FR-13, FR-5): S29 › "Tạo Quỹ" → S25 loại = Quỹ; Chủ hộ chọn Chung hoặc Riêng, Người ghi chỉ Riêng; form: tên, tiền tệ, số dư ban đầu, nhóm (mặc định "Quỹ"), công tắc "Quỹ nhận mặc định" (bật sẵn nếu là Quỹ riêng đầu tiên), dòng giải thích quyền riêng tư `[ASSUMPTION câu chữ]`; sau tạo hiện ở S29, S24, bộ chọn S11 chỉ của chủ Quỹ, với private-fund-badge biến thể chủ Quỹ; nạp tiền = Chuyển khoản vào Quỹ; lưu trữ từ S25, bỏ lưu trữ ở nhóm "Đã lưu trữ" của S29. (EXPERIENCE HV-19)
+UX-DR378: **HV-20 Khai lại sau khi nhập** (FR-30, FR-7, FR-9, FR-13, FR-16): màn kết thúc S35 liệt kê việc cần khai lại, mỗi mục liên kết tới đúng màn: cài đặt thẻ (S25), Tính vào tổng (S25), Chuyển khoản tính như Chi (S25), Trả góp đang chạy (HV-1 › Gắn), Giao dịch định kỳ (S32), Ngân sách (S18), Ghi chú theo ngày (Sổ), ảnh, Mẫu (S31); tự đánh dấu mục đã làm khi màn đích được lưu `[ASSUMPTION]`; xem lại sau này: UX-Q7. (EXPERIENCE HV-20)
+UX-DR379: **HV-21 Đổi Vai trò, xoá Thành viên, chuyển quyền Chủ hộ** (FR-6): S22 (Chủ hộ): hộp thoại nêu hậu quả; Giao dịch của người bị xoá giữ tên Người tạo; "Chuyển quyền Chủ hộ" → xác nhận; Vai trò mới của Chủ hộ cũ là Người ghi `[ASSUMPTION]`. (EXPERIENCE HV-21)
+UX-DR380: **HV-21 Rời Hộ, xoá Hộ** (FR-6, FR-31; vị trí H): cuối S21; Chủ hộ rời → phải chọn Chủ hộ mới trước; mọi người: cảnh báo Quỹ riêng của mình sẽ bị lưu trữ ẩn danh, không ai đọc được kể cả chính mình `[ASSUMPTION câu chữ]`; người cuối cùng rời = xoá Hộ, hai bước. Xoá Hộ (Chủ hộ): hai bước, nêu số Thành viên và dữ liệu bị xoá. (EXPERIENCE HV-21)
+UX-DR381: **HV-21 Xoá tài khoản và rút lại đồng ý** (FR-31, CR-1, CR-10; vị trí J): Cài đặt › Tài khoản › Xoá tài khoản (3 chạm từ Home). Bước 1: dữ liệu bị xoá, dữ liệu giữ lại và thời hạn, Hộ nào sẽ bị xoá; với mỗi Hộ mình là Chủ hộ và còn người khác: chọn Chủ hộ mới (bỏ qua → quy tắc FR-31). Bước 2: xác nhận lần cuối. Còn thay đổi chưa đồng bộ: cảnh báo như S36. Sau xoá tên trên Giao dịch cũ thành "Thành viên cũ". Rút lại đồng ý (Cài đặt › Giới thiệu & pháp lý) dẫn vào cùng luồng. S8 dùng cùng luồng. (EXPERIENCE HV-21)
+
+##### 14. Đồng bộ và offline
+
+UX-DR382: Đọc/ghi qua bộ nhớ máy trước; tự đồng bộ khi có mạng; không có nút "Đồng bộ ngay" `[ASSUMPTION]`. (EXPERIENCE §Đồng bộ & offline; FR-20, NFR-1)
+UX-DR383: Thay đổi của người khác hiện trong ≤ 5 giây khi cả hai có mạng, không cần kéo làm mới, không có thông báo trong app. (EXPERIENCE §Đồng bộ & offline; NFR-2)
+UX-DR384: Dấu chờ: pending-pill chỉ trên máy người ghi; Home "N Giao dịch chờ đồng bộ"; sidebar "N thay đổi chờ đồng bộ"; ẩn khi N = 0; không bao giờ hiện câu "đã cập nhật tất cả". (EXPERIENCE §Đồng bộ & offline)
+UX-DR385: Dải offline hiện khi mất mạng ở mọi màn, tự ẩn khi có mạng lại, thông báo một lần mỗi lần đổi. Ghi chú theo ngày và ảnh đồng bộ như Giao dịch. (EXPERIENCE §Đồng bộ & offline; FR-55, FR-19)
+UX-DR386: Giao dịch định kỳ: lần lặp sinh trên máy của Thành viên được ghi khi mở app lúc có mạng; đến hạn lúc mọi máy offline thì sinh khi máy đầu tiên có mạng, đúng ngày giờ; người dùng không thấy bước sinh. (EXPERIENCE §Đồng bộ & offline; FR-17)
+UX-DR387: Chuyển khoản vào Quỹ riêng của người khác lúc offline: lưu với đích "Quỹ riêng của Lan"; Quỹ thật xác định khi đồng bộ (Quỹ nhận mặc định lúc đó) `[ASSUMPTION — ghi chú kiến trúc]`. (EXPERIENCE §Đồng bộ & offline, §Sổ giả định)
+UX-DR388: Xung đột và từ chối theo §8; Home gộp thành "N thay đổi cần xem lại". Đăng xuất (S36) không bao giờ âm thầm xoá thay đổi chưa đồng bộ. Quên PIN → đăng nhập lại, dữ liệu chưa đồng bộ được giữ. (EXPERIENCE §Đồng bộ & offline; FR-1, FR-2, FR-15)
+UX-DR389: Bản web phải được mở một lần lúc có mạng mới ghi offline được. (EXPERIENCE §Đồng bộ & offline; FR-21)
+UX-DR390: Safari iPhone — cảnh báo chưa đồng bộ lâu: khi Giao dịch chờ đồng bộ cũ nhất ≥ 24 giờ `[ASSUMPTION: N = 24 giờ]`, dòng chờ đồng bộ Home thành offline-banner biến thể cảnh báo, hiện ở mọi màn tới khi đồng bộ: "N Giao dịch chưa đồng bộ hơn 1 ngày. Mở OurMoney khi có mạng để đồng bộ."; chưa thêm vào màn hình chính: thêm câu "Safari có thể xoá dữ liệu nếu 7 ngày không mở" + nút "Thêm vào màn hình chính". S5 hiện một lần (K). (EXPERIENCE §Đồng bộ & offline; addendum §10)
+
+##### 15. Responsive và nền tảng
+
+UX-DR391: Compact (< 600dp): khung mobile một cột; S11 toàn màn có bàn phím số. (EXPERIENCE §Responsive & Platform)
+UX-DR392: Medium (600–839dp): khung mobile (bottom-nav), nội dung giới hạn 680 ở giữa; Tài khoản tiền hai cột; máy tính bảng không phải mục tiêu P1. (EXPERIENCE §Responsive & Platform)
+UX-DR393: Expanded (≥ 840dp): khung desktop với sidebar-nav; Sổ thành bảng (S14) với lọc nhiều điều kiện; form ghi là record-form-panel; hỗ trợ bàn phím vật lý. (EXPERIENCE §Responsive & Platform)
+UX-DR394: Hỗ trợ dọc và ngang; lớp đổi theo bề rộng hiện tại; trạng thái (form đang nhập, bộ lọc) được giữ khi xoay hay đổi cỡ cửa sổ. (EXPERIENCE §Responsive & Platform)
+UX-DR395: App Android: widget (HV-14); nhắc cục bộ chạy offline (HV-13); khoá PIN hoặc vân tay; ẩn nội dung ở màn đa nhiệm khi khoá bật; bảng chia sẻ hệ thống cho Lời mời và file xuất; cỡ chữ theo hệ thống. (EXPERIENCE §Responsive & Platform; FR-2)
+UX-DR396: Web điện thoại (Android Chrome, Safari iPhone): ngang bằng §9.1 trừ widget; ghi từ Mẫu ≤ 3 thao tác; cài PWA; khoá PIN, sinh trắc qua WebAuthn khi có; nhắc ở mức cố gắng. (EXPERIENCE §Responsive & Platform; FR-16, FR-21)
+UX-DR397: Giới hạn Safari iPhone được bù bằng UX: dữ liệu có thể bị xoá sau 7 ngày không mở nếu chưa thêm vào màn hình chính; thông báo/nhắc chỉ khi đã thêm và iOS ≥ 16.4; không có widget → bù bằng S5, cảnh báo chưa đồng bộ lâu và HV-13. (EXPERIENCE §Responsive & Platform; addendum §10)
+UX-DR398: Web máy tính phục vụ đối chiếu (UJ-3): bảng, nhiều bộ lọc, thẻ tóm tắt theo Tài khoản tiền; chạy độc lập, không cần điện thoại. App iOS là P3, ngoài spine. (EXPERIENCE §Responsive & Platform; FR-21)
+
+##### 16. Key Flows (end-to-end)
+
+UX-DR399: **UJ-1 Minh chuyển cả nhà từ Money Manager sang trong một buổi tối** (Minh Chủ hộ, Android; Lan Người ghi, iPhone web) — chuỗi phải chạy được: (1) S1 "Tiếp tục với Google" → (2) S2 đồng ý → (3) S3 tên "Nhà Minh", ngày bắt đầu Kỳ = 5, VND → Home Hộ mới (Danh mục mặc định, chưa có Tài khoản tiền) → (4) Hộ › Cài đặt › Nhập (S35) → nguồn Money Manager → chọn file → (5) xem trước: số dòng hợp lệ, dòng lỗi kèm lý do; ánh xạ Danh mục và Tài khoản tiền (một tài khoản MM → Quỹ chung "Quỹ chi tiêu nhà") → (6) sửa ánh xạ, "Nhập N dòng" → thanh tiến độ → màn kết thúc có danh sách việc khai lại (HV-20) → (7) S21 "Tạo Lời mời" → Người ghi → bảng chia sẻ → Zalo → (8) Lan chạm link trên iPhone → bản web S4 → đăng nhập → đồng ý → vào Hộ → (9) Home của Lan hiện ngay đúng Số dư vừa nhập, chip "Người ghi" → (10) S5 hiện một lần, Lan ghim bản web. (EXPERIENCE §Key Flows › UJ-1)
+UX-DR400: **UJ-1 ngoại lệ**: Danh mục lạ trong file → ở bước xem trước mỗi Danh mục lạ có hai lựa chọn tạo mới / gộp vào Danh mục có sẵn, không ghi gì trước khi xác nhận; file sai định dạng hoặc mất mạng khi nhập → §8 Nhập file (nút Nhập tắt khi offline); Lời mời hết hạn → S4 báo lý do. (EXPERIENCE §Key Flows › UJ-1)
+UX-DR401: **UJ-2 Lan ghi tiền đi chợ dưới hầm không có sóng** (web đã ghim, offline) — chuỗi: (1) mở từ màn hình chính → S6 nhập PIN → (2) Home từ bộ nhớ máy + dải "Offline · sẽ đồng bộ khi có mạng" → (3) chạm Mẫu "Đi chợ" → S11 điền sẵn "Ăn uống › Đi chợ" + "Quỹ chi tiêu nhà", tiêu điểm ở ô số tiền, bàn phím số mở → (4) gõ `350` `000` `+` `42` `000` → "= 392.000 ₫" → (5) "Lưu · 392.000 ₫" → form đóng, snackbar "Đã lưu trên máy này. Sẽ đồng bộ khi có mạng.", tiêu điểm về chip Mẫu; tổng 3 thao tác từ lúc mở khoá (gõ số = một thao tác `[ASSUMPTION]`) → (6) dòng mới đầu Giao dịch gần đây có pending-pill, Home "1 Giao dịch chờ đồng bộ" → (7) có mạng → pill biến mất, máy Minh thấy Giao dịch trong vài giây không cần làm mới → (8) Số dư "Quỹ chi tiêu nhà" cập nhật mọi thiết bị. Mockup: `key-quick-add-mobile.html` (bước 3–5), `key-home-mobile.html` (bước 2, 6). (EXPERIENCE §Key Flows › UJ-2)
+UX-DR402: **UJ-2 ngoại lệ**: Minh và Lan cùng sửa khi cả hai offline → bản sửa muộn hơn được giữ; người kia thấy "Bản sửa của bạn không được giữ", S12 › Lịch sử sửa có cả hai phiên bản; app tự khoá khi đang gõ → mở khoá xong form còn nguyên. (EXPERIENCE §Key Flows › UJ-2)
+UX-DR403: **UJ-3 Minh đối chiếu cuối kỳ trên laptop** — chuỗi: (1) Book (S14), chip Tài khoản tiền = Techcombank, Kỳ 05/11 – 04/12 → (2) thẻ tóm tắt Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra · Số dư cuối + bảng theo ngày → (3) so từng dòng với sao kê bằng ↑/↓, thấy thiếu khoản 2 triệu sang MoMo ngày 27/11 → (4) "Chuyển khoản" → ngăn form: Nguồn Techcombank, Đích MoMo, 2.000.000 ₫, mở Phí 3.300 ₫ (Danh mục "Phí"), đặt ngày 27/11 → Lưu → (5) hàng mới đúng thứ tự ngày, nhận tiêu điểm, có pill tới khi đồng bộ, hiện "Phí −3.300 ₫", thẻ tóm tắt tính lại (phí vào Chi Techcombank) → (6) Money accounts → S27: Dư nợ, Số phải trả của chu kỳ đã chốt gồm phần Trả góp "đã trả 3/6" → (7) "Trả 2.500.000 ₫ từ Techcombank" → S11 tab Chuyển khoản, Nguồn = Tài khoản thanh toán, Đích = thẻ, số tiền = Số phải trả, sửa được → Lưu → (8) Chuyển khoản 5.000.000 ₫ Techcombank → "Quỹ chi tiêu nhà" → (9) S16: breakdown Danh mục có dòng mang tên tài khoản bảo hiểm (Tính như Chi) và dòng "Phí", breakdown Quỹ (Thu · Chi · Nạp vào · Rút ra), rồi S18 → (10) Số dư khớp ngân hàng, ví, sao kê thẻ; tổng Chi không đếm trùng → (11) S19 → CSV, Kỳ này → lưu file; ngày 5 Kỳ mới tự bắt đầu. Mockup: `key-book-desktop.html`, `key-record-form-transfer-mobile.html`, `key-credit-card-mobile.html`, `key-period-report-mobile.html`, `key-budget-mobile.html`. (EXPERIENCE §Key Flows › UJ-3)
+UX-DR404: **UJ-3 ngoại lệ**: Số dư vẫn lệch mà không tìm ra dòng thiếu → Chủ hộ dùng Điều chỉnh số dư (HV-18); đang offline → vẫn ghi được, dòng mới có pill. (EXPERIENCE §Key Flows › UJ-3)
+UX-DR405: **UJ-5 Lan không quên tiền học của Bin** (Người ghi, điện thoại) — chuỗi: (1) Hộ › Giao dịch định kỳ (S32) → "Tạo" → tab Chi 3.000.000 ₫, "Giáo dục › Học phí", Techcombank, ghi chú "Học phí Bin", lặp mỗi 1 tháng vào ngày 10, cách hiện "vào đúng ngày" → Lưu → (2) không có nhắc ngày 9 ở P1 (FR-28 là P2) → (3) tháng 5 mở S32 › Lần lặp sắp tới → dòng tháng 6 → (4) chạm → "Bỏ qua lần này" → hộp thoại "Chỉ bỏ lần 10/06; chuỗi giữ nguyên" → xác nhận → (5) báo cáo tháng 6 không có học phí; lần tháng 7 vẫn trong danh sách sắp tới và tự xuất hiện trong sổ. (EXPERIENCE §Key Flows › UJ-5)
+UX-DR406: **UJ-5 ngoại lệ**: đổi số tiền chỉ một lần → "Sửa lần này", chuỗi không đổi; bỏ qua cũng làm được từ dòng "Sắp tới" trong Sổ khi cách hiện là "từ đầu Kỳ" `[ASSUMPTION]`. UJ-4 và UJ-6 là P3, không thuộc spine. (EXPERIENCE §Key Flows › UJ-5)
+
+##### Câu hỏi mở / giả định ảnh hưởng P1
+
+Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không có dòng riêng → owner **Vương**, xem lại "khi làm màn đó", không chặn kiến trúc hay epics. Dưới đây là các mục developer P1 sẽ gặp.
+
+**Chặn kiến trúc**
+- **UX-Q19(a)** — Bật cây semantics Flutter web ngay khi khởi động (ảnh hưởng renderer / hiệu năng). Owner: Vương / kiến trúc. Xem lại: trước kiến trúc. **Chặn KT: Có.** (Phần "Cỡ chữ trong app" đã chốt.)
+
+**Ghi chú cho kiến trúc (xem lại trước kiến trúc, không chặn)**
+- Bản nháp S11 giữ qua khoá app / tải lại web / Android dừng app (kho nháp cục bộ). Owner: Vương.
+- Báo "bản sửa của bạn không được giữ" — máy phải biết bản sửa của mình bị thay. Owner: Vương.
+- Chuyển khoản offline vào "Quỹ riêng của <tên>": máy chủ xác định Quỹ nhận mặc định khi đồng bộ; người khác chỉ biết định danh mức Thành viên. Owner: Vương (quyết định đã có, kiến trúc thực hiện).
+- Bị xoá khỏi Hộ: xuất thay đổi chưa đồng bộ ra file hoặc Bỏ. Owner: Vương.
+- Nhập file là một lần ghi trọn vẹn; xuất file từ dữ liệu trên máy (chạy offline). Owner: Vương.
+- Giới hạn số tiền tối đa; số ảnh / dung lượng ảnh. Owner: Vương.
+- **UX-Q22** — Xác minh email: bắt buộc hay gửi nhưng không chặn (tạm). Owner: Vương (PM).
+
+**Xem lại trước epics (không chặn)**
+- **UX-Q9** — Trả góp khi đổi Tài khoản tiền của khoản Chi gốc khỏi thẻ (sửa đơn / hàng loạt): chặn, hay huỷ kế hoạch kèm cảnh báo. Owner: Vương (PM).
+- **UX-Q10** — Widget: kiểu thứ ba của MM 4.13.3 có vào P1 không; chạm Mẫu trên widget có lưu thẳng không ("ghi bằng một chạm" FR-22); kích thước. Kiểm tra trên máy đang dùng MM. Owner: Vương.
+- **UX-Q12** — Làm tròn phép chia ra số lẻ ở VND (tạm: làm tròn + cảnh báo "đã làm tròn"). Owner: Vương.
+- **UX-Q14** — Chuyển khoản tính như Chi trên thẻ theo Tài khoản tiền S14 (tạm đếm ở Chi). Owner: Vương.
+- **UX-Q18** — Carry-over trên Period card Home và widget tổng (tạm không gồm). Owner: Vương (PM).
+- **UX-Q20** — "Số phần đã trả" khi gắn Trả góp: FR-30 nói nhập tay, FR-53 nói tính từ chu kỳ đã chốt (tạm tính sẵn, không sửa tay); nhãn "đã trả x/n" so với "đã đến hạn x/n". Owner: Vương (PM).
+- **UX-Q21** — Mẫu / Giao dịch định kỳ có Đích là Quỹ riêng của người khác (tạm chặn). Owner: Vương (PM).
+- **UX-Q23** — Quỹ nhận mặc định bị lưu trữ / xoá (tạm buộc chọn mới; hết Quỹ riêng → biến khỏi bộ chọn). Owner: Vương.
+- Số dư và tổng gồm thay đổi chờ đồng bộ. Owner: Vương.
+- Nút ẩn (không mờ) với Người xem; Người ghi xem Cài đặt Hộ chỉ đọc. Owner: Vương.
+- Phạm vi công tắc loại Giao dịch điều chỉnh (tóm tắt, breakdown, Xu hướng, thực chi Ngân sách; theo phiên). Owner: Vương.
+- Danh sách thời gian hỏi lại khoá app; độ dài PIN 4–6. Owner: Vương.
+- N = 24 giờ cho cảnh báo chưa đồng bộ lâu trên Safari iPhone. Owner: Vương.
+
+**Xem lại khi làm màn đó (không chặn)**
+- Mock S11 ở 200% chữ chưa vẽ — phải có trước story S11. Owner: Vương.
+- Gán màu biểu đồ cho Danh mục thứ 9+ / do Người dùng tạo, gồm "Phí" và dòng Tính như Chi (story Báo cáo). Owner: Vương.
+- Màu gờ Ghi chú theo ngày (sáu màu `accentPalette`, mặc định `outline`) — S15. Owner: Vương.
+- Tab Xu hướng cửa sổ 6 Kỳ; tab Báo cáo nhớ trong phiên; đổi tab giữ khoảng — story Báo cáo. Owner: Vương.
+- Menu ⋮ Sổ mobile chỉ "Chọn" và "Xuất" — story Sổ. Owner: Vương.
+- Nhãn "Vừa thêm" trên S14 mất khi rời Book hoặc tải lại — story S14. Owner: Vương.
+- Hình thị giác `primary-tabs` chưa có mock — story Báo cáo. Owner: Vương.
+- **UX-Q5** (nhãn bottom-nav tiếng Việt; nhãn tiếng Anh "Remaining", "Adjustment"), **UX-Q7** (xem lại danh sách khai lại sau khi rời màn kết thúc S35), **UX-Q8** (xuất từ Sổ đang lọc: theo bộ lọc hay chỉ khoảng), **UX-Q13** (Số dư cuối thẻ S14 có ghi chú gồm thay đổi chờ đồng bộ không), **UX-Q24** (hiển thị Thu âm, kiểm tra MM), **UX-Q27** (`primary-container` trùng `primary`). Owner: Vương.
+- Chế độ tối / màu inverse; `primary-fixed-dark` chói trên nền tối — màn tối đầu tiên. Owner: Vương.
+- Bộ cặp màu Thu/Chi tự chọn — S34. Owner: Vương.
+- Ngưỡng cỡ chữ 130% / 175% cho Lịch và nhãn Lưu. Owner: Vương.
+- Các `[ASSUMPTION]` hành vi nhỏ khác áp quy tắc mặc định (ví dụ: fab-record chọn Tài khoản tiền dùng gần nhất; snackbar 4 giây; tiêu điểm đầu ở Huỷ; tối thiểu 8 ký tự mật khẩu; S7 chặn cả xem; Nhập chỉ Chủ hộ thấy; tối đa 4 Mẫu trên widget; Chủ hộ cũ thành Người ghi sau chuyển quyền). Owner: Vương, khi làm màn đó.
+
+### P1 Scope và thứ tự build
+
+**§9.1 P1 — Bản cho gia đình (nguyên văn nội dung):**
+- Nền tảng: Android + web (PWA). Người lớn dùng iPhone ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, mọi tính năng ngang bằng trừ widget; nhắc ghi sổ chỉ mức cố gắng (FR-21, FR-56). App iOS từ P3 (hoãn phí Apple 99 USD/năm).
+- Tính năng: FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) [ASSUMPTION: khung đa ngôn ngữ từ P1], FR-50…FR-57; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. [ASSUMPTION: không áp giới hạn Gói ở P1]
+- Ngang bằng Money Manager: thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android. Thêm các tính năng nhỏ: màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú. Danh sách này là danh sách kiểm tra trước phát hành (§11).
+- Phát hành một lần khi đủ phạm vi (ngoại lệ có chủ đích với nguyên tắc 1, §1.1; rủi ro ra chậm đã chấp nhận).
+- Quỹ là Tài khoản tiền loại Quỹ ngay từ P1; mô hình Quỹ cũ (nhãn trên Giao dịch) không dùng.
+- Điều kiện lên Google Play: xoá tài khoản trong app và qua link web (FR-31, CR-10) chạy được trước lần phát hành đầu qua Google Play, kể cả kênh thử nghiệm. P1 phát hành qua kênh thử nghiệm Google Play → chính sách bảo mật tối thiểu (CR-2) phải có từ P1.
+- Cổng sang P2: SM-1 đạt (cả hai người lớn chỉ ghi OurMoney 4 tuần liên tục, không mở MM; Số dư và dư nợ thẻ khớp ngân hàng cuối Kỳ).
+
+**FR theo giai đoạn:**
+- P1 (39): FR-1…FR-17, FR-19…FR-26, FR-30, FR-31, FR-36, FR-43, FR-44, FR-45, FR-50…FR-57 (FR-22 chỉ Android).
+- P2 (7): FR-18, FR-28, FR-29, FR-32, FR-47, FR-48, FR-49.
+- P3 (11): FR-27, FR-33, FR-34, FR-35, FR-37, FR-38, FR-39, FR-40, FR-41, FR-42, FR-46.
+- Phần muộn hơn bên trong FR P1: iOS của FR-1/FR-22/FR-31 (P3); "(từ P2)" ở FR-4 (đánh dấu trẻ em), FR-43 (tiếng Anh đủ); "(từ P3)" ở FR-4, FR-6, FR-13, FR-19 (giới hạn Gói). FR-48 (P2) có phần `app-ads.txt` từ P3.
+
+**Q14 — năm tầng (đã giải 26/11/2026; epic và story theo đúng thứ tự này, tầng sau dựa tầng trước):**
+1. **Nền móng:** khung app và đa ngôn ngữ (FR-43…FR-45), đăng nhập (FR-1), tạo Hộ (FR-3), mời, phân quyền và vòng đời Thành viên (FR-4…FR-6, làm sớm để Security Rules theo Vai trò đúng từ đầu), ghi offline và đồng bộ (FR-20), bản web (FR-21), cấu hình từ xa (FR-36).
+2. **Sổ dùng được** (mốc chủ sản phẩm tự dùng song song với Money Manager): Tài khoản tiền và điều chỉnh số dư (FR-7, FR-8), Danh mục (FR-12), Quỹ chung (FR-13), ghi Giao dịch và lịch sử sửa (FR-14, FR-15), Nhập nhanh (FR-16), xem sổ (FR-25), Kỳ tuỳ chỉnh và báo cáo cơ bản (FR-23, FR-24).
+3. **Chặn SM-1:** Quỹ riêng (FR-13), thẻ tín dụng (FR-9), Trả góp (FR-53), Chuyển khoản tính như Chi (FR-50), vay nợ và tài sản (FR-10), đa tiền tệ (FR-11), Giao dịch định kỳ (FR-17), Carry-over (FR-54), nhập từ Money Manager và từ Excel (FR-30, FR-57). Nhập từ MM làm sau khi đã có mọi loại Tài khoản tiền để nhập một lần là đủ; lấy file xuất mẫu từ máy đang dùng MM trước khi bắt đầu tầng này (§11).
+4. **Ngang bằng Money Manager:** Ngân sách (FR-26), sao chép và sửa hàng loạt (FR-51, FR-52), Ghi chú theo ngày (FR-55), nhắc ghi sổ (FR-56), ảnh hoá đơn (FR-19), widget Android (FR-22), khoá app (FR-2), xu hướng nhiều khoảng (FR-24).
+5. **Tinh chỉnh:** màu Thu/Chi, màn mở đầu Ngày/Lịch (cả hai thuộc FR-25), độ trong suốt widget (FR-22), đặt lại gợi ý ghi chú (FR-16).
+
+**Cổng phát hành** (trước lần đầu lên kênh thử nghiệm Google Play): xuất dữ liệu và xoá tài khoản (FR-31, CR-10), chính sách bảo mật tối thiểu (CR-2), CR-1, CR-3.
+
+**Không cắt phạm vi:** P1 chỉ phát hành khi đủ cả năm tầng, kể cả tầng 5. Thứ tự chỉ để sắp việc, không phải công cụ cắt phạm vi; P1 kéo dài thì chấp nhận ra chậm (§1.1, §11).
+
+Ghi chú tách FR qua tầng: FR-13 (Quỹ chung tầng 2 / Quỹ riêng tầng 3); FR-24 (báo cáo cơ bản tầng 2 / xu hướng nhiều khoảng tầng 4); FR-25 (xem sổ tầng 2 / màu Thu/Chi, màn mở đầu tầng 5); FR-22 (widget tầng 4 / độ trong suốt tầng 5); FR-16 (Nhập nhanh tầng 2 / đặt lại gợi ý ghi chú tầng 5). FR-31 và CR-1/2/3/10 nằm ở Cổng phát hành, không gán tầng.
+
+### Đối chiếu ngang bằng Money Manager
+
+Nguồn: gap-money-manager.md (25/11/2026, đối chiếu MM Android 4.13.3 với PRD lúc còn FR-1…FR-49). Cột "Trạng thái gap" là nhãn cũ trong file gap; cột FR/phase là theo PRD final hiện tại.
+
+| Tính năng Money Manager | Trạng thái trong gap (cũ) | FR trong PRD final | Phase hiện tại |
+|---|---|---|---|
+| Tạo/sửa/ẩn/xoá tài khoản, số dư ban đầu; khôi phục tài khoản đã xoá | ✅ (thiếu xoá/khôi phục) | FR-7 | P1 |
+| Nhóm tài khoản, thu gọn/mở rộng nhóm | ❌ | FR-7 (Nhóm) | P1 |
+| Sắp xếp thứ tự tài khoản | ❌ | FR-7 (Thứ tự) | P1 |
+| Không tính số dư vào tổng (Include in totals) | ❌ | FR-7 (Tính vào tổng), FR-10 | P1 |
+| Thẻ tín dụng: ngày chốt, ngày thanh toán, tài khoản trả, nút Pay, dư nợ/số phải trả | 🕒 P2 | FR-9 | P1 |
+| Thẻ ghi nợ gắn tài khoản ngân hàng | ❌ | FR-7 (Thẻ ghi nợ) | P1 |
+| Tiết kiệm, đầu tư, bảo hiểm, khoản vay, thấu chi, bất động sản | 🕒 P2 | FR-10 | P1 |
+| Transfer-as-expense | ❌ | FR-50 | P1 |
+| Xem chi tiết tài khoản theo Ngày/Tháng/Năm | ❌ | FR-7 (Chi tiết Tài khoản tiền) | P1 |
+| Biểu đồ xu hướng tài sản | 🕒 P2 | FR-10 | P1 |
+| Thu/Chi/Chuyển khoản, ghi chú, ngày giờ | ✅ | FR-14 | P1 |
+| Phí chuyển khoản | ❌ | FR-14 | P1 |
+| Số tiền âm trong khoản chi | ❌ | FR-14 | P1 |
+| Đổi chiều From ⇄ To | ❌ | FR-14 | P1 |
+| Máy tính trong ô số tiền | ✅ | FR-16 | P1 |
+| Bookmark | ✅ | FR-16 (Mẫu giao dịch) | P1 |
+| Sao chép giao dịch (ngày gốc/hôm nay) | ❌ | FR-51 | P1 |
+| Autocomplete ghi chú, xoá lịch sử | ❌ | FR-16 (Tự hoàn thành ghi chú) | P1 (đặt lại gợi ý: tầng 5) |
+| Sửa hàng loạt, chọn tất cả kết quả tìm kiếm | ❌ | FR-52, FR-25 | P1 |
+| Lặp định kỳ (mỗi N) | ✅ | FR-17 | P1 |
+| Lặp: hiện đúng ngày hay đầu tháng; xem trước lần lặp sắp tới | ❌ | FR-17 | P1 |
+| Trả góp (n tháng, x/n, còn lại) | 🕒 P2 | FR-53 | P1 (chỉ thẻ tín dụng; ngoài thẻ dùng khoản vay FR-10) |
+| Ảnh hoá đơn, nhiều ảnh, lưu ảnh | 🕒 P2 | FR-19 | P1 |
+| Tag, tìm theo Tag | ✅ | FR-14, FR-25 | P1 |
+| Tiền tệ phụ, tỷ giá từng giao dịch | 🕒 P3 | FR-11 | P1 |
+| Bàn phím ngoài, màn ngang tablet | ➖ | (thay bằng FR-21 bản web) | — cố ý không làm |
+| Lịch tháng Thu/Chi/Còn lại | ✅ | FR-25 (Lịch) | P1 |
+| Xem theo Ngày/Tuần/Tháng/Tổng kết; so sánh các tháng | ❌ | FR-25 | P1 |
+| Ghi chú theo ngày (Memo/Note), tìm được, gán màu | ❌ | FR-55, FR-25 | P1 |
+| Chọn màn mở đầu (Ngày/Lịch) | ❌ | FR-25 | P1 (tầng 5) |
+| Carry-over | ❌ | FR-54 | P1 |
+| Thống kê theo Danh mục (biểu đồ tròn) | ✅ | FR-24 | P1 |
+| Thống kê xu hướng nhiều tháng, đổi loại khoảng | 🕒 P3 | FR-24 (Xu hướng nhiều khoảng, Loại khoảng thời gian) | P1 (tầng 4); bảng so sánh mọi Danh mục qua N Kỳ = FR-27 P3 (không có trong MM theo gap) |
+| Kỳ tuỳ chỉnh: ngày bắt đầu tháng | ✅ | FR-23 | P1 |
+| Kỳ tuỳ chỉnh: ngày bắt đầu tuần | ❌ | FR-23 (cài đặt Hộ — khác MM có chủ đích) | P1 |
+| Bộ lọc nhiều điều kiện, tìm kiếm | ✅ | FR-25 | P1 |
+| Ngân sách theo Danh mục, biểu đồ so thực chi | 🕒 P2 | FR-26 | P1 |
+| Mật mã (Passcode) | ✅ | FR-2 | P1 (tầng 4) |
+| Nhắc ghi sổ hằng ngày (Alarm) | ❌ | FR-56 | P1 (web: mức cố gắng) |
+| Đổi màu Thu/Chi | ❌ | FR-25 | P1 (tầng 5) |
+| Giao diện sáng/tối | ✅ | FR-25 | P1 |
+| Ngôn ngữ | ✅ | FR-43 | P1 |
+| Bật/tắt Danh mục con | ❌ | FR-12 (cài đặt Hộ — khác MM có chủ đích) | P1 |
+| Chữ số thập phân cho tiền tệ | ➖ | FR-11 (theo chuẩn tiền tệ, Người dùng không tự chọn — khác MM) | P1 |
+| Sao lưu Google Drive/trên máy/email, khôi phục | ➖/🕒 | NFR-9 (sao lưu máy chủ), FR-31 (xuất JSON), FR-49 (khôi phục) | NFR-9, FR-31: P1; FR-49: **P2** |
+| Xuất/xem file Excel | 🕒 | FR-31 | P1 |
+| Nhập hàng loạt từ Excel theo mẫu | ❌ | FR-57 | P1 |
+| Chuyển dữ liệu sang máy mới | ➖ | (đăng nhập là có dữ liệu, FR-1/FR-20) | — |
+| PC Manager qua Wi-Fi | ➖ | FR-21 | P1 |
+| Widget ghi nhanh (3 kiểu), độ trong suốt | 🕒 P2 | FR-22 | P1 Android (độ trong suốt tầng 5); iOS P3 |
+| Đồng bộ nhiều thiết bị | ➖ (MM không có) | FR-20 | P1 |
+
+Cờ cần lưu ý:
+- Không còn tính năng MM nào trong file gap mà PRD final thiếu FR. Mọi mục ❌/🕒 trong gap đã được đưa vào FR P1 (file gap đã cũ, nhãn ❌/🕒 không còn đúng).
+- Không phải P1: chỉ **khôi phục từ file sao lưu** (MM có restore; OurMoney FR-49 là P2) — được bù bằng sao lưu máy chủ NFR-9 (P1). Và widget iOS (P3; iPhone ở P1 dùng bản web, không widget).
+- Khác MM có chủ đích (dev không được "sửa" theo MM): bật/tắt Danh mục con và ngày đầu tuần/ngày bắt đầu Kỳ là cài đặt Hộ; số chữ số thập phân theo chuẩn tiền tệ; bản web không khoá app mobile.
+- Các tính năng MM khác mà gia đình đang dùng nhưng không có trong file gap thì theo quy tắc Money Manager §0 (chi tiết chưa viết → theo MM 4.13.3).
+
+### Câu hỏi mở và giả định ảnh hưởng P1
+
+Chỉ những điểm còn mở mà dev gặp khi làm P1.
+
+A. Kiểm tra trên máy đang dùng Money Manager (§11 — chủ sản phẩm kiểm tra; FR-9 và FR-50 **trước bước kiến trúc**, còn lại trước khi làm FR đó):
+| # | Điểm cần kiểm tra | Chặn FR | Tầng |
+|---|---|---|---|
+| 1 | Số phải trả của thẻ khi có Trả góp (chỉ cộng phần đến hạn, không cả khoản) | FR-9, FR-53 | 3 (nhưng chặn kiến trúc) |
+| 2 | Chuyển khoản ra khỏi tài khoản Transfer-as-expense không tính Thu; khoản này hiện thành dòng riêng tên Tài khoản tiền đích trong báo cáo theo Danh mục | FR-50, FR-24 | 3 (chặn kiến trúc) |
+| 3 | Thẻ ghi nợ trừ vào tài khoản liên kết thế nào | FR-7 | 2 |
+| 4 | Thu/Chi của Tài khoản tiền đã xoá ẩn khỏi sổ/báo cáo tới khi khôi phục; khôi phục không giới hạn thời gian; Chuyển khoản với tài khoản còn dùng vẫn hiện | FR-7 | 2 |
+| 5 | Thấu chi và bất động sản hành xử như nhóm Overdrafts / tài sản khác của MM | FR-10 | 3 |
+| 6 | Không ghi Thu/Chi bằng tiền tệ khác tiền tệ Tài khoản tiền | FR-11 | 3 |
+| 7 | "Đầu tháng" của lặp = đầu Kỳ Hộ; lần lặp hiện trước tính vào Số dư/báo cáo theo ngày của nó | FR-17 | 3 |
+| 8 | Đổi ngày bắt đầu Kỳ áp ngay, tính lại mọi Kỳ cả báo cáo lẫn Ngân sách | FR-23, FR-26 | 2 |
+| 9 | Cách xem Tuần: tuần đầu/cuối Kỳ bị cắt ở ranh giới Kỳ | FR-25 | 2 |
+| 10 | Carry-over: chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch; chỉ hiện ở Ngày/Lịch/Tổng kết; không vào báo cáo/Ngân sách | FR-54 | 3 |
+
+B. Cần đầu vào thật trước khi làm:
+- File xuất Excel/CSV mẫu thật từ máy đang dùng Money Manager (nội dung "được nhập"/"không nhập được" đều là giả định) → chặn FR-30 (và bộ cột liên quan FR-57); phải có trước khi bắt đầu tầng 3 (§11, Q14).
+
+C. Giả định P1 khác cần chốt (không có câu hỏi Q riêng, nhưng dev sẽ gặp khi viết AC):
+- Thời hạn Lời mời 7 ngày, thu hồi được → FR-4.
+- Người ghi có được tạo/sửa Danh mục không (mặc định Không) → FR-5, FR-12.
+- Xoá mềm 30 ngày → FR-14, FR-52.
+- Ngưỡng đồng hồ lệch 5 phút cho xung đột sửa → FR-15 (AD-12).
+- Nguồn tỷ giá tự động "do kiến trúc chọn"; không đổi Tiền chính khi đã có Giao dịch; tỷ giá cho số dư ban đầu → FR-11.
+- Ngày đầu tuần mặc định Thứ Hai → FR-23.
+- Bộ cột file Excel mẫu → FR-57, FR-31.
+- Danh mục "Phí" trong bộ mặc định → FR-14, FR-12.
+- Cách ghi chú "không gồm Quỹ riêng của người khác" trên báo cáo do UX chốt → FR-13, FR-24.
+- Kiểu widget cụ thể (3 kiểu như MM) do UX chốt → FR-22.
+- Bộ Danh mục mặc định (nội dung) theo ngôn ngữ người tạo Hộ — PRD không liệt kê → FR-3, FR-12, FR-44.
+- Ai điều chỉnh số dư (FR-8) của Quỹ riêng: FR-8 chỉ ghi "Chủ hộ" nhưng Chủ hộ không xem được Quỹ riêng của người khác (FR-13) — PRD không nói chủ Quỹ có được điều chỉnh không → FR-8, FR-13. (Khoảng trống, không phải câu hỏi đã ghi trong PRD.)
+
+D. Câu hỏi mở §12 có ảnh hưởng P1:
+- Q1 (tên app, tên miền) — ảnh hưởng link xoá tài khoản công khai (FR-31/CR-10), chính sách bảo mật tối thiểu (CR-2) và tên gói trên Google Play ở P1.
+- Q7 phần còn mở: giữ bằng chứng đồng ý (CR-1) bao lâu sau khi xoá tài khoản → FR-31, CR-1.
+- Q8 (câu hỏi mô hình dữ liệu trước kiến trúc, addendum §5) — PRD còn trỏ tới; kiến trúc đã có (AD-x) nên có thể đã giải phần lớn, cần kiểm lại với architecture spine.
+- Q3, Q5, Q12 không chặn P1 (giới hạn Gói từ P3; Thành viên trẻ em từ P2), nhưng FR-36 (P1) phải có chỗ cấu hình các giới hạn này.
+
+---
+Số lượng: FR = 57 (P1: 39, P2: 7, P3: 11 — FR-22 đếm ở P1). NFR = 12 xuyên suốt + 2 AI + 3 L10N = 17. CR = 10. UJ = 6.
+
+### Quyết định của chủ sản phẩm khi chốt yêu cầu (26/11/2026)
+
+Bảy chỗ lệch giữa các nguồn, chủ sản phẩm chốt theo đề xuất. Story viết AC theo các quyết định này; khi khác với dòng tương ứng ở trên, theo bảng này.
+
+| # | Chỗ lệch | Quyết định |
+|---|---|---|
+| D-1 | FR-8 chỉ cho Chủ hộ điều chỉnh số dư, nhưng Chủ hộ không thấy Quỹ riêng của người khác (FR-13) | Chủ Quỹ riêng tự điều chỉnh số dư Quỹ riêng của mình; Chủ hộ điều chỉnh các Tài khoản tiền còn lại. |
+| D-2 | CR-2 cần chính sách bảo mật từ P1, nhưng website (FR-48) là P2 | Trang chính sách bảo mật tối thiểu tiếng Việt đặt trên Cloudflare Workers Static Assets, cạnh trang xoá tài khoản; thuộc story Cổng phát hành. |
+| D-3 | File xuất: FR-31 ghi "Quỹ riêng", EXPERIENCE (HV-2) ghi "Quỹ riêng của Lan" | Theo PRD: Chuyển khoản vào/ra Quỹ riêng của người khác ghi là "Quỹ riêng", không kèm tên. |
+| D-4 | S8 có trạng thái "đang chờ xoá… hoàn tất trong thời hạn", trái FR-31/AD-16 | Theo PRD: dữ liệu đang dùng xoá ngay; chỉ bản sao lưu giữ tối đa 14 ngày. Sửa câu chữ S8 cho khớp. |
+| D-5 | FR-30 nhập tay "số phần đã trả" của Trả góp, FR-53 tính từ chu kỳ sao kê | Theo FR-53 và UX-Q20: tính sẵn từ chu kỳ sao kê đã chốt, không cho sửa tay. |
+| D-6 | FR-22 nói chạm Mẫu trên widget là ghi một chạm, HV-14 mở S11 điền sẵn (UX-Q10) | Chủ sản phẩm kiểm tra hành vi Money Manager; trong lúc chờ, AC viết theo HV-14 (mở S11 điền sẵn), đổi sau nếu MM lưu thẳng. |
+| D-7 | Bộ Danh mục mặc định chưa được định nghĩa | Dùng bộ Danh mục mặc định của Money Manager bản tiếng Việt, thêm Danh mục "Phí" (FR-14). |
+
+### FR Coverage Map
+
+Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NFR và UX-DR không map theo epic mà được gắn vào AC của từng story (bước 3).
+
+| FR | Epic | Nội dung |
+|---|---|---|
+| FR-1 | Epic 1 | Đăng nhập Google/email, đăng xuất an toàn khi còn Giao dịch chưa đồng bộ |
+| FR-2 | Epic 12 | Khoá app bằng PIN/vân tay (kể cả PIN trên web) |
+| FR-3 | Epic 2 | Tạo Hộ, Kỳ, Tiền chính, Danh mục mặc định (D-7) |
+| FR-4 | Epic 2 | Mời Thành viên bằng link/mã |
+| FR-5 | Epic 2 | Phân quyền theo Vai trò ở giao diện và máy chủ |
+| FR-6 | Epic 2 | Vòng đời Thành viên |
+| FR-7 | Epic 3 | Tài khoản tiền, nhóm, Tính vào tổng |
+| FR-8 | Epic 3 | Điều chỉnh số dư (D-1 áp ở Epic 6 cho Quỹ riêng) |
+| FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
+| FR-10 | Epic 7 | Vay nợ và tài sản |
+| FR-11 | Epic 7 | Đa tiền tệ |
+| FR-12 | Epic 3 | Danh mục |
+| FR-13 | Epic 3 (1/2), Epic 6 (2/2) | Quỹ chung + lớp dữ liệu sẵn cho Quỹ riêng (tầng 2) / Quỹ riêng (tầng 3) |
+| FR-14 | Epic 3 | Ghi Giao dịch, phí, số âm, xoá mềm |
+| FR-15 | Epic 3 | Lịch sử sửa |
+| FR-16 | Epic 3 (1/2), Epic 13 (2/2) | Nhập nhanh, Mẫu / đặt lại gợi ý ghi chú |
+| FR-17 | Epic 8 | Giao dịch định kỳ |
+| FR-18 | — | P2, ngoài phạm vi lần này |
+| FR-19 | Epic 11 | Ảnh hoá đơn |
+| FR-20 | Epic 2 (1/2), Epic 3 (2/2) | Đọc dữ liệu Hộ offline, trạng thái đồng bộ / `LedgerWriter`, outbox, đồng bộ sổ, ghi Giao dịch offline |
+| FR-21 | Epic 1 | Bản web PWA, ghi nhanh trên trình duyệt điện thoại |
+| FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6) / độ trong suốt widget |
+| FR-23 | Epic 4 | Kỳ tuỳ chỉnh |
+| FR-24 | Epic 4 (1/2), Epic 10 (2/2) | Báo cáo cơ bản / xu hướng nhiều khoảng |
+| FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc / màu Thu/Chi, màn mở đầu |
+| FR-26 | Epic 10 | Ngân sách cơ bản |
+| FR-27 | — | P3, ngoài phạm vi lần này |
+| FR-28 | — | P2, ngoài phạm vi lần này |
+| FR-29 | — | P2, ngoài phạm vi lần này |
+| FR-30 | Epic 9 | Nhập từ Money Manager (D-5) |
+| FR-31 | Epic 5 (1/2), Epic 6 (2/2) | Xuất dữ liệu, xoá tài khoản/Hộ (D-3, D-4) / mở rộng xuất, xoá cho vùng riêng |
+| FR-32 | — | P2, ngoài phạm vi lần này |
+| FR-33 | — | P3, ngoài phạm vi lần này |
+| FR-34 | — | P3, ngoài phạm vi lần này |
+| FR-35 | — | P3, ngoài phạm vi lần này |
+| FR-36 | Epic 1 | Cấu hình từ xa |
+| FR-37 | — | P3, ngoài phạm vi lần này |
+| FR-38 | — | P3, ngoài phạm vi lần này |
+| FR-39 | — | P3, ngoài phạm vi lần này |
+| FR-40 | — | P3, ngoài phạm vi lần này |
+| FR-41 | — | P3, ngoài phạm vi lần này |
+| FR-42 | — | P3, ngoài phạm vi lần này |
+| FR-43 | Epic 1 | Chọn ngôn ngữ giao diện |
+| FR-44 | Epic 1 | Dữ liệu người dùng không bị dịch |
+| FR-45 | Epic 1 | Định dạng theo ngôn ngữ |
+| FR-46 | — | P3, ngoài phạm vi lần này |
+| FR-47 | — | P2, ngoài phạm vi lần này |
+| FR-48 | — | P2 (trang chính sách tối thiểu P1 thuộc Epic 5, D-2) |
+| FR-49 | — | P2, ngoài phạm vi lần này |
+| FR-50 | Epic 7 | Chuyển khoản tính như Chi |
+| FR-51 | Epic 11 | Sao chép Giao dịch |
+| FR-52 | Epic 11 | Sửa hàng loạt |
+| FR-53 | Epic 7 | Trả góp (D-5) |
+| FR-54 | Epic 8 | Carry-over |
+| FR-55 | Epic 11 | Ghi chú theo ngày |
+| FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày |
+| FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
+
+**CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6; CR-10 → Epic 5.
+
+**UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8.
+
+Kiểm tra: 39 FR P1 đều có epic; 18 FR P2/P3 ghi rõ ngoài phạm vi.
+
+## Epic List
+
+Phạm vi: P1, theo năm tầng Q14; mỗi epic chỉ dựa vào các epic trước nó. Cấu trúc đã qua Advanced Elicitation (War Room + Focus Group, 26/11/2026), áp 7 điều chỉnh P1–P7.
+
+**Quy ước chung cho mọi story (P4):** mỗi story có màn hình làm luôn bố cục compact và expanded (điện thoại một cột, máy tính có sidebar, `book-table`, `record-form-panel`) theo EXPERIENCE §Responsive; không dồn responsive về cuối.
+
+**Lệch có chủ đích so với Q14 (P2):** phần ghi của FR-20 (`LedgerWriter`, outbox, đồng bộ sổ) chuyển từ tầng 1 sang đầu tầng 2 (Epic 3), vì AD-20 cần hình dạng Giao dịch (AD-8) có trước. Vẫn làm trước mọi màn ghi sổ. Tầng 1 giữ phần đọc dữ liệu Hộ khi offline và chỉ báo trạng thái đồng bộ.
+
+**Cổng phát hành kéo lên sau tầng 2 (P5):** Epic 5 làm ngay sau Epic 4. Job đẩy AAB lên Google Play trong CI tắt cho tới khi Epic 5 xong.
+
+**Quy tắc chung áp cho mọi story (rà độ phủ UX-DR):** mọi story có giao diện tuân theo, và code review kiểm theo: Do's and Don'ts của DESIGN (UX-DR89–UX-DR103); nền tảng và anti-pattern của EXPERIENCE (UX-DR104–UX-DR117); giọng văn, từ vựng và định dạng số tiền/ngày (UX-DR282–UX-DR294); không kéo để làm mới, không vuốt dòng để xoá, không chuông thông báo trong app (UX-DR243); rung chỉ bổ sung, tôn trọng giảm độ trong suốt/tương phản cao (UX-DR323); bộ biểu tượng Material Symbols Outlined (UX-DR28); `button-primary`, `button-text`, `skeleton` theo token (UX-DR30, UX-DR31, UX-DR40). UX-DR276 (Quỹ chung chỉ đọc vì vượt giới hạn Gói) chỉ có từ P3, không làm trong P1.
+
+**Tầng 1 — Nền móng**
+
+### Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
+Người trong nhà cài app Android hoặc mở bản web trên iPhone, đăng nhập bằng Google/email, đồng ý xử lý dữ liệu, và thấy app tiếng Việt với khung điều hướng đúng thiết kế. Story 1.1 dựng khung theo seed của spine (dev/prod, flavor, CI với job Google Play tắt, lint, Crashlytics theo đồng ý, App Check, token/theme DESIGN).
+**FRs covered:** FR-1, FR-21, FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng)
+
+### Epic 2: Một Hộ chung, đúng người đúng quyền
+Minh tạo Hộ, mời Lan qua Zalo, Lan vào bằng iPhone; Vai trò được áp ở máy chủ; thay đổi của Hộ hiện trên máy kia trong vài giây và xem được khi mất mạng. Gồm Security Rules + test Emulator, 6 Command Hộ/Thành viên, `memberships` (nền cho Quỹ riêng).
+**FRs covered:** FR-3, FR-4, FR-5, FR-6, FR-20 (đọc dữ liệu Hộ offline, chỉ báo trạng thái đồng bộ)
+
+**Tầng 2 — Sổ dùng được**
+
+### Epic 3: Ghi sổ hằng ngày, kể cả khi mất mạng
+Mở đầu bằng lõi ghi: domain tiền/Kỳ, hình dạng Giao dịch, `LedgerWriter` + outbox + đồng bộ sổ; `AccountRef` đủ các loại kể cả `PrivateFundOf`, `LedgerWriter` biết chọn vùng và khung Rules vùng riêng sẵn sàng (P1). Rồi tạo Tài khoản tiền (nhóm, Tính vào tổng), Danh mục, Quỹ chung; ghi Thu/Chi/Chuyển khoản (phí, số âm) kể cả dưới hầm không sóng; ghi nhanh bằng Mẫu; Lịch sử sửa; Sổ theo Ngày cơ bản có dấu chờ đồng bộ (P3).
+**FRs covered:** FR-7, FR-8, FR-12, FR-13 (Quỹ chung + lớp dữ liệu Quỹ riêng), FR-14, FR-15, FR-16, FR-20 (ghi), FR-25 (Sổ Ngày cơ bản) · **UJ:** UJ-2 — đủ bước PIN trên web khi xong Epic 12 (P7)
+
+### Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
+Sổ theo Tuần/Tháng/Lịch/Tổng kết, tìm kiếm và lọc, Kỳ tuỳ chỉnh, báo cáo theo Danh mục và Quỹ. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager — trên một **Hộ thử** (P6).
+**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc)
+
+**Cổng phát hành**
+
+### Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
+Xuất dữ liệu; xoá tài khoản/cả Hộ trong app và qua link web; rút lại đồng ý; trang chính sách bảo mật tối thiểu trên Cloudflare. Sau epic này mới bật job đẩy lên kênh thử nghiệm Google Play.
+**FRs covered:** FR-31 (sổ chung) · **CR:** CR-1 (rút lại), CR-2, CR-3, CR-10 · **Quyết định:** D-2, D-4
+
+**Tầng 3 — Chặn SM-1**
+
+### Epic 6: Quỹ riêng
+Mỗi Thành viên có Quỹ riêng người khác (kể cả Chủ hộ) không thấy; người khác chỉ chuyển vào được. Làm giao diện, `PinIncomingPrivateTransfers`, `repin`, đổi vùng (AD-22), rà kín mọi bề mặt; mở rộng xuất và xoá (Epic 5) cho vùng riêng.
+**FRs covered:** FR-13 (Quỹ riêng), FR-31 (vùng riêng) · **CR:** CR-3 (phần Quỹ riêng) · **Quyết định:** D-1, D-3
+
+### Epic 7: Mọi loại Tài khoản tiền như Money Manager
+Thẻ tín dụng có sao kê và Trả góp; tiết kiệm, bảo hiểm, đầu tư, khoản vay, thấu chi, bất động sản; Chuyển khoản tính như Chi; đa tiền tệ kể cả Chuyển khoản khác tiền tệ.
+**FRs covered:** FR-9, FR-10, FR-11, FR-50, FR-53 · **Quyết định:** D-5 · **UJ:** UJ-3
+
+### Epic 8: Sổ tự chạy — Giao dịch định kỳ và Carry-over
+Tiền học của Bin tự hiện mỗi Kỳ; số dư chuyển sang Kỳ sau đúng như Money Manager.
+**FRs covered:** FR-17, FR-54 · **UJ:** UJ-5 (phần P1)
+
+### Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
+Nhập file Money Manager (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). Cần file xuất mẫu thật trước khi bắt đầu.
+**FRs covered:** FR-30, FR-57 · **UJ:** UJ-1
+
+**Tầng 4 — Ngang bằng Money Manager**
+
+### Epic 10: Ngân sách và xu hướng
+Đặt Ngân sách theo Danh mục, sao từ Kỳ trước; xem xu hướng nhiều khoảng.
+**FRs covered:** FR-26, FR-24 (xu hướng)
+
+### Epic 11: Thao tác sổ nâng cao
+Sao chép Giao dịch, sửa hàng loạt, Ghi chú theo ngày, ảnh hoá đơn (đính kèm offline, tải lên sau).
+**FRs covered:** FR-19, FR-51, FR-52, FR-55
+
+### Epic 12: Nhắc ghi sổ, widget và khoá app
+Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, khoá PIN/vân tay (PIN trên web).
+**FRs covered:** FR-2, FR-22, FR-56 · **Quyết định:** D-6
+
+**Tầng 5 — Tinh chỉnh**
+
+### Epic 13: Tinh chỉnh theo thói quen
+Màu Thu/Chi, màn mở đầu Ngày/Lịch, độ trong suốt widget, đặt lại gợi ý ghi chú.
+**FRs covered:** FR-16, FR-22, FR-25 (phần tinh chỉnh)
+
+## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
+
+Người trong nhà cài app Android hoặc mở bản web trên iPhone, đăng nhập bằng Google/email, đồng ý xử lý dữ liệu, chọn ngôn ngữ và cỡ chữ, và thấy app tiếng Việt với khung điều hướng đúng thiết kế. Epic này dựng khung dự án theo seed của spine; chưa có Hộ (Epic 2) và chưa có sổ (Epic 3).
+
+**FRs:** FR-1, FR-21, FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng) · **NFR:** NFR-3, NFR-6, NFR-8, NFR-10, NFR-11, NFR-L10N-1, NFR-L10N-2 · **Kiến trúc:** Seed, Stack, Conv, AD-1, AD-14, AD-15, AD-16, AD-17, AD-18, AD-24, chất lượng & CI · **UX-DR:** UX-DR1–UX-DR13, UX-DR29, UX-DR118–UX-DR123, UX-DR126, UX-DR140, UX-DR141, UX-DR144, UX-DR146, UX-DR173 (Ngôn ngữ, Hiển thị), UX-DR175, UX-DR295–UX-DR302, UX-DR312–UX-DR314, UX-DR317, UX-DR322, UX-DR341–UX-DR345, UX-DR391–UX-DR398
+**UX-DR bổ sung (rà độ phủ):** UX-DR137 (K), UX-DR257, UX-DR273
+
+### Story 1.1: Khung app Flutter chạy được trên Android và web
+
+As a nhà phát triển OurMoney,
+I want một khung app Flutter dựng đúng cây mã, Stack và quy tắc chất lượng của spine,
+So that mọi story sau viết mã vào đúng chỗ và CI chặn lỗi ngay từ đầu.
+
+**Acceptance Criteria:**
+
+**Given** repo chưa có mã Flutter
+**When** dựng khung
+**Then** có app Flutter cho Android và web với cây `lib/app`, `lib/presentation`, `lib/domain` (gồm `money/`, `period/`, `reports/`, `ledger/`), `lib/data/firestore`, `lib/data/memory`, `lib/services` + `lib/services/impl`, `lib/l10n`, và thư mục `web/` đúng Structural Seed
+**And** phiên bản Flutter/Dart và các package ghim đúng bảng Stack (Riverpod + codegen, go_router, freezed, json_serializable, intl, decimal, uuid, very_good_analysis…); không dùng ChangeNotifier MVVM, không có thư mục `ui/` (AD-1)
+
+**Given** khung đã dựng
+**When** chạy `flutter run --flavor dev` và `--flavor prod` trên Android, và build web cho từng flavor
+**Then** app mở một màn chờ có chữ lấy từ `app_vi.arb`, không có chuỗi viết cứng (Conv, NFR-L10N-1)
+
+**Given** mã trong `presentation/` hoặc `domain/`
+**When** chạy `flutter analyze` với `very_good_analysis`
+**Then** không còn cảnh báo, và một kiểm tra import trong CI báo lỗi nếu file ngoài `data/` hoặc `services/impl/` import SDK Firebase (AD-1)
+
+**Given** app khởi động
+**When** có lỗi Flutter, lỗi `PlatformDispatcher` hoặc lỗi zone
+**Then** lỗi đi qua một `ErrorReporter` duy nhất gắn ở gốc `app/`; việc gửi lỗi ra ngoài **tắt** mặc định cho tới khi có đồng ý báo lỗi (Story 1.6) (AD-17)
+**And** đã kiểm tra Crashlytics web SDK qua adapter interop; nếu không dùng được thì ghi quyết định dùng Sentry cho web vào tài liệu dự án (AD-17)
+
+**Given** một pull request
+**When** GitHub Actions chạy
+**Then** CI chạy `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test` (kể cả golden), `osv-scanner`; build AAB `--obfuscate --split-debug-info` và build web minify (source map giữ riêng) thành artifact
+**And** job đẩy AAB lên Google Play có sẵn nhưng **tắt** cho tới khi Epic 5 xong; job deploy web lên Cloudflare Workers Static Assets chạy được với preview theo nhánh trỏ vào `dev` (AD-16, AD-18)
+
+### Story 1.2: Môi trường Firebase, khung Command và test Security Rules
+
+As a nhà phát triển OurMoney,
+I want hai môi trường Firebase, Emulator Suite, khung Cloud Functions và bộ test Security Rules chạy trong CI,
+So that mọi collection và Command sau này có chỗ đặt, có test, và không thử trên dữ liệu thật.
+
+**Acceptance Criteria:**
+
+**Given** chưa có project Firebase
+**When** tạo môi trường
+**Then** có hai project `dev` và `prod` ở `asia-southeast1`, gói Blaze, cảnh báo ngân sách đặt ngay lúc tạo; Firestore database `(default)`; Functions và Storage cùng vùng (AD-16)
+**And** App Check bật cho Firestore, Functions, Storage; app Android và web của từng flavor nối đúng project của nó (AD-6)
+
+**Given** máy dev hoặc CI
+**When** chạy Firebase Emulator Suite (Auth, Firestore, Functions, Storage)
+**Then** app flavor `dev` trỏ được vào Emulator bằng một cờ cấu hình, và mọi test tự động chạy trên Emulator (AD-16)
+
+**Given** `firestore.rules` và `storage.rules` ban đầu
+**When** chạy bộ test `test/rules/` bằng `@firebase/rules-unit-testing`
+**Then** mặc định từ chối mọi đọc/ghi chưa có rule cho phép, có test chứng minh điều đó, và bộ test chạy trong CI (AD-6)
+
+**Given** thư mục `functions/` (TypeScript, Node 24)
+**When** viết một Command mẫu theo khuôn chung
+**Then** khuôn kiểm tra đăng nhập, ghi `server_updated_at`, ghi một dòng `audit_log` không chứa số tiền/ghi chú/tên Tài khoản tiền/Danh mục, log có cấu trúc, dùng service account tối thiểu và Secret Manager, không có secret trong mã app (AD-5, AD-15, AD-17)
+**And** CI chạy lint và test cho `functions/`, và có job deploy rules + functions theo môi trường
+
+**Given** Remote Config và Cloud Monitoring của `prod`
+**When** Command lỗi hoặc chi phí vượt ngân sách
+**Then** có cảnh báo gửi tới chủ sản phẩm (AD-17, NFR-4)
+
+### Story 1.3: Hệ thiết kế OurMoney trong app (token sáng/tối)
+
+As a Người dùng,
+I want app dùng đúng màu, chữ, khoảng cách và hình dạng đã duyệt, ở cả chế độ sáng lẫn tối,
+So that app dễ đọc, nhất quán và đúng tinh thần OurMoney.
+
+**Acceptance Criteria:**
+
+**Given** token trong frontmatter DESIGN.md
+**When** dựng theme Material 3
+**Then** có đủ 41 token màu sáng và 41 token `-dark`, 13 token typography, 13 token spacing, 6 token radius, 7 token elevation (kèm `-dark`); thành phần chỉ tham chiếu key gốc, chế độ tối tự resolve sang `-dark`; không suy ra màu tối bằng code (UX-DR1, UX-DR5, UX-DR8, UX-DR11, UX-DR12)
+**And** một test so sánh tập key sáng và tập key `-dark` bằng nhau, và không có mã hex nào nằm ngoài file token
+
+**Given** chữ tiếng Việt có dấu chồng
+**When** hiển thị ở mọi cỡ chữ
+**Then** dấu không bị cắt, chiều cao dòng theo token typography (UX-DR6)
+
+**Given** Người dùng chưa chọn giao diện
+**When** mở app
+**Then** app theo chế độ sáng/tối của hệ thống; độ tương phản các cặp màu bắt buộc đạt ngưỡng ở DESIGN §Độ tương phản ở cả hai chế độ (UX-DR14–UX-DR18)
+
+**Given** bất kỳ phần tử tương tác nào
+**When** nhận tiêu điểm bàn phím
+**Then** hiện `focus-ring` 2px trong + 2px ngoài theo token, đọc được cả trên nền jade (UX-DR29)
+**And** vùng chạm ≥ 48dp trên Android/web điện thoại, ≥ 24×24 px với con trỏ trên desktop (UX-DR9, UX-DR317)
+
+**Given** hệ thống bật giảm chuyển động
+**When** chuyển màn, mở sheet hoặc nhấn
+**Then** dùng mờ dần thay trượt, tắt hiệu ứng thu nhỏ khi nhấn (UX-DR13, UX-DR322)
+**And** có golden test cho theme ở sáng, tối, cỡ chữ 100% và 200%
+
+### Story 1.4: Khung điều hướng thích ứng theo kích thước màn hình
+
+As a Người dùng,
+I want thanh điều hướng dưới trên điện thoại và thanh bên trên máy tính,
+So that tôi đi tới Trang chủ, Sổ, Báo cáo, Hộ dù đang dùng thiết bị nào.
+
+**Acceptance Criteria:**
+
+**Given** cửa sổ rộng < 840dp (compact < 600, medium 600–839)
+**When** đã đăng nhập
+**Then** có `top-app-bar` và `bottom-nav` 5 ô Trang chủ · Sổ · [+] · Báo cáo · Hộ theo token; ô [+] là `fab-record` (chưa mở form nào ở epic này); medium giới hạn nội dung 680 ở giữa (UX-DR119, UX-DR120, UX-DR391, UX-DR392)
+
+**Given** cửa sổ rộng ≥ 840dp
+**When** đã đăng nhập
+**Then** có `sidebar-nav` theo thứ tự Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings, cuối thanh là chỗ trạng thái đồng bộ và người dùng (UX-DR123, UX-DR393)
+
+**Given** mỗi đích điều hướng
+**When** chưa có dữ liệu (chưa có Hộ, chưa có sổ)
+**Then** hiện trạng thái trống bằng `empty-state` với chữ từ ARB, không lỗi
+
+**Given** đang ở một màn
+**When** xoay máy hoặc đổi cỡ cửa sổ qua mốc 600/840
+**Then** khung đổi theo lớp mới và giữ nguyên vị trí điều hướng và trạng thái màn (UX-DR394)
+**And** màn con giữ bottom-nav với tab cha đang chọn; màn sửa toàn phần ẩn bottom-nav và có ✕ hoặc quay lại (UX-DR126)
+
+**Given** bottom-nav ở cỡ chữ 200% và rộng 360px
+**When** hiển thị
+**Then** nhãn co tối đa 1.3×, không thay bằng chỉ biểu tượng, không tràn (UX-DR299)
+
+### Story 1.5: Đăng nhập bằng Google hoặc email
+
+As a người trong nhà,
+I want đăng nhập bằng Google hoặc tạo tài khoản email,
+So that tôi vào OurMoney trên bất kỳ thiết bị nào và thấy cùng dữ liệu.
+
+**Acceptance Criteria:**
+
+**Given** chưa đăng nhập
+**When** mở app
+**Then** thấy S1 với "Tiếp tục với Google" · "Đăng nhập bằng email" · "Tạo tài khoản bằng email" (FR-1, UX-DR140, UX-DR341)
+**And** trên web, đăng nhập Google dùng popup, không redirect (AD-18)
+
+**Given** đăng nhập email
+**When** nhập sai email hoặc mật khẩu
+**Then** báo "Email hoặc mật khẩu không đúng" (không nói phần nào sai); thử quá nhiều lần báo "Thử lại sau ít phút"; ô mật khẩu có nút hiện/ẩn, cho tự điền và dán (UX-DR342)
+
+**Given** tạo tài khoản email
+**When** nhập mật khẩu
+**Then** yêu cầu mật khẩu hiện trước khi gõ (tối thiểu 8 ký tự [ASSUMPTION]); email đã có tài khoản → "Email này đã có tài khoản" kèm "Đăng nhập" / "Quên mật khẩu"; email xác minh được gửi nhưng không chặn dùng app (UX-DR343)
+
+**Given** quên mật khẩu
+**When** nhập email
+**Then** luôn báo "Nếu email này có tài khoản, chúng tôi đã gửi link đặt lại", không lộ email có tồn tại hay không (UX-DR344)
+
+**Given** mất mạng ở S1
+**When** chọn một cách đăng nhập
+**Then** báo "Cần mạng để đăng nhập" kèm "Thử lại"
+
+**Given** đăng nhập thành công
+**When** định tuyến
+**Then** vào màn "Chưa có Hộ" tạm thời; Story 1.6 chèn S2 vào trước cho lần đăng nhập đầu, Epic 2 thay màn tạm bằng S3 (UX-DR345)
+**And** cùng tài khoản đăng nhập trên Android và web cùng lúc đều vào được (FR-1)
+
+**Given** đăng nhập trên web
+**When** chọn "Máy dùng chung"
+**Then** dữ liệu chỉ giữ trong bộ nhớ, không lưu cache bền và không ghi offline trên máy đó (AD-15)
+
+### Story 1.6: Đồng ý xử lý dữ liệu và lưu bằng chứng
+
+As a Người dùng mới,
+I want đọc và đồng ý cách OurMoney xử lý dữ liệu nhạy cảm của tôi,
+So that tôi biết dữ liệu dùng vào việc gì và OurMoney tuân thủ luật bảo vệ dữ liệu cá nhân.
+
+**Acceptance Criteria:**
+
+**Given** đăng nhập lần đầu
+**When** vào S2
+**Then** màn nêu rõ OurMoney xử lý dữ liệu nhạy cảm (lịch sử giao dịch, thông tin tài khoản), mục đích, nơi lưu ngoài Việt Nam, và link tới chính sách bảo mật; chưa đồng ý mục xử lý cốt lõi thì không vào app được (CR-1, UX-DR141)
+**And** link chính sách lấy từ cấu hình; trang chính sách tối thiểu được đăng ở Epic 5 (D-2)
+
+**Given** S2
+**When** Người dùng chọn đồng ý
+**Then** app gọi Command `recordConsent` và mỗi mục đích có một bản ghi riêng trong `consents/{id}` (chỉ máy chủ ghi): xử lý cốt lõi (bắt buộc), Analytics (tuỳ chọn), báo lỗi (tuỳ chọn), với `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng, phiên bản app (AD-24)
+**And** Rules từ chối mọi ghi trực tiếp từ client vào `consents`, có test Rules
+
+**Given** Người dùng chưa đồng ý Analytics hoặc báo lỗi
+**When** dùng app
+**Then** Analytics và báo lỗi không gửi gì ra ngoài, không thu Advertising ID; đồng ý rồi mới bật (AD-17)
+**And** số liệu và báo lỗi gửi đi không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ (NFR-8, AD-15)
+
+**Given** `policy_version` trên máy chủ tăng
+**When** Người dùng mở app
+**Then** use case ghi trả `Failure` "cần đồng ý lại" và app đưa Người dùng về S2 cho tới khi đồng ý lại (AD-24)
+
+**Given** màn S2 bằng tiếng Việt hoặc tiếng Anh
+**When** hiển thị
+**Then** nội dung theo Ngôn ngữ giao diện, và bản tiếng Việt là bản có giá trị (CR-2)
+
+### Story 1.7: Ngôn ngữ, định dạng số và ngày, cỡ chữ, giao diện sáng/tối
+
+As a Người dùng,
+I want chọn tiếng Việt hay tiếng Anh, cỡ chữ và giao diện sáng/tối,
+So that app dễ đọc với tôi trên mọi thiết bị.
+
+**Acceptance Criteria:**
+
+**Given** mở app lần đầu
+**When** ngôn ngữ thiết bị là tiếng Việt hoặc tiếng Anh
+**Then** app dùng ngôn ngữ đó; ngôn ngữ thiết bị chưa hỗ trợ → tiếng Việt; chỗ tiếng Anh chưa dịch hiện tiếng Việt và mang mã `vi` trong semantics (FR-43, UX-DR312)
+
+**Given** Cài đặt › Ngôn ngữ (S34)
+**When** đổi ngôn ngữ
+**Then** có hiệu lực ngay không cần đăng nhập lại, lưu ở `users/{uid}`, và thiết bị khác của Người dùng đổi theo khi đồng bộ (FR-43, Conv)
+
+**Given** hàm định dạng trong `domain/money/` và `intl`
+**When** hiển thị số tiền và ngày
+**Then** tiếng Việt `20.000 ₫`, `24/11/2026`; tiếng Anh `₫20,000`, `Nov 24, 2026`; định dạng độc lập với tiền tệ của số tiền; tiền tệ có phần lẻ hiện đủ chữ số (`1.500,50 US$`) (FR-45)
+**And** hàm đọc số tiền nhập vào hiểu dấu phân cách theo ngôn ngữ: VND coi cả `.` và `,` là phân cách hàng nghìn; USD/EUR dùng dấu thập phân theo ngôn ngữ, không vượt số chữ số lẻ chuẩn của tiền tệ; có unit test cho từng trường hợp ở FR-45 (FR-45)
+
+**Given** chuỗi do Người dùng nhập (tên Hộ, tên sau này của Danh mục, Tài khoản tiền, ghi chú)
+**When** đổi ngôn ngữ
+**Then** chuỗi đó hiện nguyên văn, không đi qua ARB (FR-44)
+
+**Given** Cài đặt › Hiển thị
+**When** chỉnh "Cỡ chữ" 100–200% hoặc chọn Sáng / Tối / Theo hệ thống
+**Then** cỡ chữ áp một lần ở gốc qua `textScaler` (app native mặc định theo hệ thống) và giao diện đổi ngay (NFR-11, AD-18, UX-DR301)
+**And** mọi màn có ở epic này không vỡ ở cỡ chữ 200%, rộng 360px, và khi chữ dài hơn ~40% (NFR-L10N-2, UX-DR296, UX-DR299)
+
+### Story 1.8: Đăng xuất sạch dữ liệu trên máy
+
+As a Người dùng,
+I want đăng xuất và biết dữ liệu trên máy được dọn,
+So that máy dùng chung hay máy bán đi không còn dữ liệu tài chính của nhà tôi.
+
+**Acceptance Criteria:**
+
+**Given** đang đăng nhập
+**When** chọn Cài đặt › Tài khoản › Đăng xuất (mobile) hoặc menu người dùng cuối sidebar (desktop)
+**Then** hiện hộp thoại S36 xác nhận đăng xuất (UX-DR175)
+
+**Given** Người dùng xác nhận
+**When** đăng xuất
+**Then** app dọn cache Firestore bằng `terminate` + `clearPersistence`, xoá token push của thiết bị, và quay về S1 (FR-1, AD-15)
+
+**Given** cổng đếm thay đổi chờ đồng bộ (port trong `domain/`, ở epic này luôn trả 0)
+**When** đăng xuất
+**Then** hộp thoại dùng số đếm này để nêu số thay đổi chưa đồng bộ; khi số > 0 chỉ cho "Đồng bộ rồi đăng xuất" hoặc "Huỷ", không bao giờ âm thầm xoá (FR-1) — hành vi với outbox thật được kiểm ở Epic 3
+
+### Story 1.9: Bản web cài được như app (PWA)
+
+As a người dùng iPhone trong nhà,
+I want mở OurMoney trên Safari và ghim lên màn hình chính như một app,
+So that tôi dùng OurMoney hằng ngày dù chưa có app iOS.
+
+**Acceptance Criteria:**
+
+**Given** bản web trên Cloudflare Workers Static Assets
+**When** mở trên Chrome Android, Safari iPhone hoặc trình duyệt máy tính
+**Then** có web app manifest (tên, biểu tượng, màu theo token) và cài được như PWA; chạy độc lập, không cần điện thoại mở app hay cùng Wi-Fi (FR-21, AD-18)
+
+**Given** service worker tự viết trong `web/`
+**When** đã mở web một lần lúc có mạng
+**Then** vỏ app được cache theo phiên bản build và mở được khi mất mạng; bản mới có hiệu lực ở lần mở sau (AD-18)
+
+**Given** web khởi động
+**When** người dùng trình đọc màn hình vào trang
+**Then** cây semantics đã bật sẵn, không cần tìm nút "Enable accessibility" (AD-18, UX-DR302)
+**And** trang reflow tới 320 CSS px không cuộn ngang (UX-DR300)
+
+**Given** Safari iPhone, chưa thêm vào màn hình chính
+**When** đăng nhập xong lần đầu
+**Then** hiện S5 một lần: cách "Thêm vào màn hình chính" và vì sao (dữ liệu chưa đồng bộ có thể mất nếu 7 ngày không mở; nhắc ghi sổ chỉ chạy khi đã thêm); không hiện trên desktop hay Android (UX-DR144, UX-DR397)
+
+### Story 1.10: Cấu hình từ xa và bắt buộc cập nhật
+
+As a chủ sản phẩm,
+I want bật/tắt tính năng, chỉnh giới hạn và đặt phiên bản app tối thiểu từ xa,
+So that tôi chặn được bản app cũ có lỗi và điều khiển tính năng mà không phát hành lại.
+
+**Acceptance Criteria:**
+
+**Given** Remote Config của từng môi trường
+**When** app khởi động
+**Then** `FeatureFlags` đọc được các khoá `snake_case`: cờ tính năng, `min_app_version`, `backend_provider` (theo Hộ, mặc định `firestore`), giới hạn từng Gói (số Thành viên, số Quỹ chung, dung lượng ảnh, Lượt AI/ngày) và tần suất quảng cáo — giới hạn và quảng cáo chưa áp dụng ở P1 (FR-36, AD-14, Conv)
+**And** có giá trị mặc định đóng gói sẵn để app chạy khi offline
+
+**Given** document `config/app` trong Firestore
+**When** khởi tạo môi trường
+**Then** có trường `min_write_schema` mà Rules đọc được (Conv, AD-12)
+
+**Given** phiên bản app thấp hơn `min_app_version`
+**When** mở app
+**Then** hiện S7 chặn toàn bộ app, kể cả xem [ASSUMPTION], có nút cập nhật (Android mở Google Play; web tải lại để lấy bản mới qua service worker) (FR-36, UX-DR146, AD-18)
+
+## Epic 2: Một Hộ chung, đúng người đúng quyền
+
+Minh tạo Hộ, mời Lan qua Zalo, Lan vào bằng iPhone; Vai trò được áp ở máy chủ; thay đổi của Hộ hiện trên máy kia trong vài giây và xem được khi mất mạng. Epic này dựng Security Rules theo Vai trò, sáu Command Hộ/Thành viên và `memberships` (nền cho Quỹ riêng ở Epic 6). Chưa có sổ (Epic 3); xoá Hộ và xoá tài khoản ở Epic 5.
+
+**FRs:** FR-3, FR-4, FR-5, FR-6, FR-20 (đọc dữ liệu Hộ offline, chỉ báo trạng thái đồng bộ) · **NFR:** NFR-1, NFR-2, NFR-6 · **Kiến trúc:** AD-3 (`memberships`), AD-5, AD-6, AD-7, AD-15, AD-23, Đường dẫn Firestore · **Quyết định:** D-7 · **UX-DR:** UX-DR119, UX-DR121, UX-DR142, UX-DR143, UX-DR148, UX-DR159–UX-DR161, UX-DR251, UX-DR252, UX-DR258, UX-DR270, UX-DR271, UX-DR274, UX-DR379, UX-DR380, UX-DR383–UX-DR385; component `household-switcher`, `role-chip`, `offline-banner`, `confirm-dialog`, `bottom-sheet`, `snackbar`
+**UX-DR bổ sung (rà độ phủ):** UX-DR134 (H), UX-DR269, UX-DR275
+
+### Story 2.1: Tạo Hộ đầu tiên
+
+As a Người dùng chưa có Hộ,
+I want tạo Hộ với tên, ngày bắt đầu Kỳ và Tiền chính,
+So that nhà tôi có một sổ chung để bắt đầu ghi.
+
+**Acceptance Criteria:**
+
+**Given** đã đăng nhập, đã đồng ý, chưa thuộc Hộ nào
+**When** mở app
+**Then** thấy S3 thay cho màn "Chưa có Hộ" tạm thời của Epic 1: nhập tên Hộ, ngày bắt đầu Kỳ (1–28, mặc định 1), Tiền chính (mặc định VND), và lối "Tôi có mã mời" (UX-DR142, FR-3)
+
+**Given** S3 đã điền hợp lệ và có mạng
+**When** bấm tạo
+**Then** app gọi Command `createHousehold`; Command tạo `households/{hid}` (UUID v7 do app sinh), `members/{uid}` với `role = owner`, `status = active`, `membership_id` mới, `memberships/{membership_id}`, `settings/period` và `settings/currency`; Chủ hộ không tự phong qua ghi trực tiếp từ client (AD-5, AD-7, AD-23)
+**And** Hộ mới có bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ — bộ mặc định của Money Manager bản tiếng Việt (hoặc tiếng Anh) kèm Danh mục "Phí" — lưu như dữ liệu thường, không dịch lại khi đổi ngôn ngữ (FR-3, FR-44, D-7)
+
+**Given** mất mạng ở S3
+**When** bấm tạo
+**Then** báo "Cần mạng để tạo Hộ" kèm "Thử lại", không tạo gì (UX-DR252)
+
+**Given** Hộ vừa tạo
+**When** vào app
+**Then** về Home của Hộ đó; thanh trên (compact/medium) hoặc đầu sidebar (expanded) hiện `household-switcher` với tên Hộ và `role-chip` "Chủ hộ"; Home ở trạng thái Hộ mới: Period card số 0 và empty-state "Chưa có Tài khoản tiền" (UX-DR119, UX-DR258)
+
+**Given** Security Rules cho `households`, `members`, `memberships`, `settings`, `categories`
+**When** chạy test Rules trên Emulator
+**Then** chỉ Thành viên `active` của Hộ chưa bị xoá đọc được dữ liệu Hộ; người ngoài Hộ không đọc được gì; `members` (trừ trường tự ghi), `memberships` chỉ máy chủ ghi; `settings/*` chỉ Chủ hộ ghi (FR-5, AD-6)
+
+### Story 2.2: Quyền theo Vai trò ở giao diện và máy chủ
+
+As a Chủ hộ,
+I want mỗi Thành viên chỉ làm được đúng việc của Vai trò mình,
+So that con tôi xem được sổ mà không sửa được, và không ai vượt quyền kể cả khi can thiệp vào app.
+
+**Acceptance Criteria:**
+
+**Given** bảng quyền của FR-5 (Chủ hộ, Người ghi, Người ghi tạm khoá, Người xem × đọc sổ, ghi Giao dịch, quản lý Tài khoản tiền/Quỹ chung/Danh mục, tạo/sửa Quỹ riêng của mình, mời/xoá Thành viên, mua Gói)
+**When** cài đặt chính sách quyền
+**Then** có một hàm thuần trong `domain/household/` trả quyền theo Vai trò, có unit test phủ đủ 4 × 6 ô của bảng; Người ghi mặc định không quản lý Danh mục [ASSUMPTION] (FR-5)
+**And** Vai trò chỉ đọc từ `members/{uid}.role`, không từ `owner_uid` (AD-6)
+
+**Given** Người xem đang mở app
+**When** xem bất kỳ màn nào
+**Then** không có [+], nút ghi nhanh, hàng Mẫu, nút sửa/xoá/chọn nhiều; các nút này bị **ẩn**, không hiện mờ; bottom-nav còn 4 ô (UX-DR120, UX-DR274)
+
+**Given** một client bị can thiệp gửi thao tác vượt quyền (ví dụ Người xem ghi `settings`, Người ghi sửa `members` của người khác)
+**When** ghi lên Firestore hoặc gọi Command
+**Then** Rules hoặc Command từ chối, và mỗi trường hợp có test Rules/test Command (FR-5, AD-6)
+
+**Given** khuôn test Rules
+**When** story sau thêm collection mới
+**Then** có helper test dùng lại được để kiểm từng Vai trò trên collection đó (AD-6)
+
+### Story 2.3: Mời Thành viên bằng link hoặc mã
+
+As a Chủ hộ,
+I want tạo Lời mời với Vai trò định sẵn và gửi qua Zalo hay bất kỳ kênh nào,
+So that vợ, con tôi vào đúng Hộ với đúng quyền.
+
+**Acceptance Criteria:**
+
+**Given** tab Hộ (mobile)
+**When** mở
+**Then** thấy hub S20 theo thứ tự Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt, chỉ hiện mục đã có màn (UX-DR121, UX-DR159); desktop vào qua sidebar "Household & members"
+
+**Given** Chủ hộ ở S21
+**When** bấm "Tạo Lời mời", chọn Vai trò (Người ghi hoặc Người xem)
+**Then** tạo `invites/{id}` với mã ngẫu nhiên ≥ 128 bit, hạn 7 ngày [ASSUMPTION], dùng một lần; hiện link + mã và mở bảng chia sẻ của hệ thống (FR-4, AD-5, UX-DR160)
+
+**Given** danh sách Lời mời đang chờ ở S21
+**When** Chủ hộ bấm "Thu hồi" một Lời mời chưa dùng
+**Then** Lời mời hết hiệu lực ngay; danh sách hiện hạn còn lại của từng Lời mời (FR-4)
+
+**Given** Người ghi hoặc Người xem mở S21
+**When** xem
+**Then** thấy danh sách Thành viên nhưng không có nút tạo Lời mời, thu hồi hay quản lý Thành viên (UX-DR160)
+
+**Given** Rules cho `invites`
+**When** test trên Emulator
+**Then** chỉ Chủ hộ tạo, đọc, thu hồi được Lời mời của Hộ mình; giới hạn Gói khi mời chưa áp ở P1 (FR-4, FR-36)
+
+### Story 2.4: Nhận Lời mời và vào Hộ
+
+As a người được mời,
+I want bấm link mời trên điện thoại và vào ngay Hộ của nhà mình,
+So that tôi bắt đầu dùng sổ chung mà không phải cài gì thêm trên iPhone.
+
+**Acceptance Criteria:**
+
+**Given** link mời mở trên Safari iPhone hoặc Android
+**When** chưa đăng nhập
+**Then** bản web (hoặc app Android nếu đã cài) mở, đi qua S1 → S2 lần đầu → S4, giữ nguyên link mời suốt luồng (UX-DR143, UX-DR345, UJ-1)
+
+**Given** S4 với Lời mời hợp lệ và có mạng
+**When** xác nhận vào Hộ
+**Then** Command `redeemInvite` kiểm tra hạn, số lần thử, đánh dấu Lời mời đã dùng, tạo `members/{uid}` với Vai trò định sẵn và `membership_id` mới, `memberships/{membership_id}`; người mới thấy ngay Home của Hộ (FR-4, AD-23)
+**And** trên Safari iPhone, sau khi vào Hộ hiện S5 nếu chưa hiện lần nào (UX-DR144)
+
+**Given** Lời mời hết hạn, đã dùng hoặc bị thu hồi
+**When** mở S4
+**Then** nêu đúng lý do và "Hỏi Chủ hộ gửi Lời mời mới"; mã gõ sai → "Mã không đúng hoặc đã hết hạn" và cho nhập lại; thử sai quá số lần bị chặn tạm thời (UX-DR143, AD-5)
+
+**Given** mất mạng ở S4
+**When** xác nhận
+**Then** báo "Cần mạng để nhận Lời mời" kèm "Thử lại", link mời được giữ để mở lại sau (UX-DR252)
+
+**Given** người đã là Thành viên `active` của Hộ
+**When** dùng lại một Lời mời của chính Hộ đó
+**Then** không tạo Thành viên thứ hai; báo đã ở trong Hộ
+
+### Story 2.5: Thuộc nhiều Hộ và chuyển qua lại
+
+As a Người dùng,
+I want thuộc nhiều Hộ (nhà mình, nhà bố mẹ) và chuyển nhanh giữa chúng,
+So that mỗi lúc tôi chỉ thấy đúng sổ của một Hộ.
+
+**Acceptance Criteria:**
+
+**Given** Người dùng thuộc từ 2 Hộ
+**When** mở `household-switcher` (S9)
+**Then** thấy danh sách Hộ kèm Vai trò của mình ở từng Hộ; cuối danh sách có "Tạo Hộ mới" (→ S3) và "Tham gia bằng mã" (→ nhập mã → S4) (UX-DR148, FR-3)
+
+**Given** chọn một Hộ khác
+**When** chuyển
+**Then** toàn app đổi sang Hộ đó, chỉ một Hộ hiện tại; Vai trò, chip và quyền giao diện đổi theo Hộ mới (FR-3)
+
+**Given** mở lại app
+**When** đã có Hộ
+**Then** vào Home của Hộ dùng gần nhất (UX-DR345)
+
+### Story 2.6: Đổi Vai trò và chuyển quyền Chủ hộ
+
+As a Chủ hộ,
+I want đổi Vai trò của Thành viên và chuyển quyền Chủ hộ cho người khác,
+So that quyền trong nhà theo đúng thực tế.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ mở S22 của một Thành viên
+**When** đổi Vai trò (Người ghi ↔ Người xem)
+**Then** hộp thoại nêu hậu quả; xác nhận thì Command `changeRole` đổi `members/{uid}.role` và ghi `audit_log` (FR-6, AD-5, UX-DR379)
+
+**Given** Thành viên bị đổi Vai trò đang mở app
+**When** thay đổi đồng bộ tới
+**Then** giao diện đổi ngay (nút xuất hiện/biến mất, chip đổi), snackbar "Vai trò của bạn giờ là <Vai trò>"; form đang mở ở lại với dải "Bạn không còn quyền ghi — không lưu được", nút Lưu tắt, nội dung giữ tới khi người dùng đóng (UX-DR271)
+
+**Given** Chủ hộ chọn "Chuyển quyền Chủ hộ" cho một Thành viên
+**When** xác nhận
+**Then** Command `transferOwnership` đổi Vai trò cả hai trong một giao dịch: người nhận thành Chủ hộ, Chủ hộ cũ thành Người ghi [ASSUMPTION]; `households/{hid}.owner_uid` cập nhật bản sao (FR-6, AD-5, UX-DR379)
+**And** hai lần chuyển quyền gửi gần như cùng lúc từ hai máy không bao giờ tạo ra hai Chủ hộ; có test cho trường hợp này (AD-5)
+
+### Story 2.7: Xoá Thành viên và rời Hộ
+
+As a Chủ hộ hoặc Thành viên,
+I want xoá một Thành viên khỏi Hộ, hoặc tự rời Hộ,
+So that sổ chung chỉ còn những người đang thực sự dùng chung.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S22
+**When** xoá một Thành viên và xác nhận
+**Then** Command `removeMember` đặt `status = removed`, kết thúc membership, **xoá hẳn** vùng `private/{membership_id}` của người đó, ghi `audit_log`; Giao dịch người đó đã tạo vẫn giữ và vẫn hiện tên Người tạo (`display_name` giữ lại) (FR-6, AD-3, AD-23)
+
+**Given** Thành viên không phải Chủ hộ ở cuối S21
+**When** chọn "Rời Hộ"
+**Then** màn xác nhận nhắc Quỹ riêng của mình sẽ bị **xoá hẳn**, không ai xem hay khôi phục được kể cả chính mình (theo PRD FR-6/AD-3, thay câu "lưu trữ ẩn danh" của EXPERIENCE); xác nhận thì Command `leaveHousehold` xử lý như `removeMember` (FR-6, UX-DR380)
+
+**Given** Chủ hộ còn Thành viên khác
+**When** chọn "Rời Hộ"
+**Then** phải chọn Chủ hộ mới trước (qua `transferOwnership`) rồi mới rời được (FR-6, UX-DR380)
+**And** khi Hộ chỉ còn một người, nút "Rời Hộ" không có; xoá Hộ làm ở Epic 5
+
+**Given** người bị xoá hoặc vừa rời Hộ đang mở app trên máy khác
+**When** lần đồng bộ kế tiếp tới
+**Then** hiện "Bạn không còn trong Hộ <tên>"; sau xác nhận, dữ liệu Hộ đó bị dọn khỏi máy và app chuyển sang Hộ khác hoặc S3 (UX-DR270, AD-15)
+**And** người đó vào lại bằng Lời mời mới thì có `membership_id` mới; dữ liệu Quỹ riêng cũ không quay lại (AD-23)
+
+**Given** Rules sau khi membership kết thúc
+**When** người cũ đọc/ghi dữ liệu Hộ
+**Then** bị từ chối; có test Rules (AD-6)
+
+### Story 2.8: Dữ liệu Hộ đồng bộ nhanh và xem được khi mất mạng
+
+As a Thành viên,
+I want thấy ngay thay đổi người khác làm trong Hộ, và vẫn mở được app khi mất mạng,
+So that cả nhà nhìn cùng một trạng thái mà không phải kéo làm mới.
+
+**Acceptance Criteria:**
+
+**Given** hai thiết bị của hai Thành viên cùng có mạng
+**When** Chủ hộ đổi Vai trò, tạo Lời mời hoặc một Thành viên mới vào Hộ
+**Then** thiết bị kia thấy thay đổi trong ≤ 5 giây ở 95% lần đo trên môi trường `dev`, không cần kéo làm mới, không có thông báo trong app (NFR-2, UX-DR383)
+
+**Given** đã mở Hộ ít nhất một lần lúc có mạng
+**When** mất mạng và mở lại app
+**Then** vẫn vào được Hộ, thấy danh sách Thành viên, Danh mục và cài đặt Hộ từ bộ nhớ máy (FR-20, NFR-1, UX-DR251)
+**And** thao tác cần mạng (tạo Hộ, Lời mời, đổi Vai trò…) báo "Cần mạng" thay vì treo (AD-5)
+
+**Given** mất mạng ở bất kỳ màn nào
+**When** trạng thái mạng đổi
+**Then** `offline-banner` hiện khi mất mạng và tự ẩn khi có lại, thông báo trình đọc màn hình một lần mỗi lần đổi (UX-DR385)
+**And** chỗ trạng thái đồng bộ cuối sidebar và đầu Home có sẵn, đọc từ cổng đếm thay đổi chờ đồng bộ (ở epic này luôn 0 nên ẩn); không bao giờ hiện câu "đã cập nhật tất cả" (UX-DR384)
+
+## Epic 3: Ghi sổ hằng ngày, kể cả khi mất mạng
+
+Mở đầu bằng lõi ghi: domain tiền/ngày, hình dạng Giao dịch, `LedgerWriter` + outbox + đồng bộ sổ, với lớp dữ liệu sẵn cho Quỹ riêng. Rồi Chủ hộ tạo Tài khoản tiền, Quỹ chung, Danh mục; Chủ hộ và Người ghi ghi Thu/Chi/Chuyển khoản (phí, số âm) kể cả dưới hầm không sóng, ghi nhanh bằng Mẫu, xem Sổ theo Ngày có dấu chờ đồng bộ và Lịch sử sửa. UJ-2 đủ bước PIN trên web khi xong Epic 12.
+
+**FRs:** FR-7, FR-8, FR-12, FR-13 (Quỹ chung + lớp dữ liệu Quỹ riêng), FR-14, FR-15, FR-16, FR-20 (ghi), FR-25 (Sổ Ngày cơ bản) · **NFR:** NFR-1, NFR-2, NFR-5, NFR-11, NFR-12 · **Kiến trúc:** AD-2, AD-3, AD-4, AD-7–AD-12, AD-14, AD-15, AD-18, AD-20, AD-21 · **UX-DR:** UX-DR23–UX-DR27 (hiển thị số tiền), UX-DR124, UX-DR149–UX-DR153, UX-DR163–UX-DR165, UX-DR167–UX-DR170, UX-DR172, UX-DR180–UX-DR208 (phần dùng ở đây), UX-DR214–UX-DR228, UX-DR250, UX-DR253, UX-DR255, UX-DR256, UX-DR258, UX-DR277, UX-DR280, UX-DR297, UX-DR303–UX-DR306, UX-DR310, UX-DR313–UX-DR316, UX-DR355, UX-DR369–UX-DR371, UX-DR373, UX-DR375, UX-DR382, UX-DR384, UX-DR388–UX-DR390; component `amount-input`, `keypad-key`, `keypad-key-operator`, `type-selector`, `text-field`, `field-error`, `date-time-field`, `note-suggestion`, `picker-sheet`, `collapsible-field`, `input-chip`, `swap-button`, `transaction-row`, `day-group-header`, `pending-pill`, `row-tag`, `transfer-tag`, `summary-card`, `quick-record-button`, `template-chip`, `account-card`, `account-group-header`, `book-table`, `record-form-panel`
+**UX-DR bổ sung (rà độ phủ):** UX-DR60, UX-DR128 (B), UX-DR133 (G), UX-DR229–UX-DR233, UX-DR235, UX-DR236, UX-DR240, UX-DR259, UX-DR263, UX-DR266, UX-DR278, UX-DR281, UX-DR401, UX-DR402
+
+### Story 3.1: Lõi domain tiền, ngày và Giao dịch
+
+As a nhà phát triển OurMoney,
+I want một lõi domain thuần Dart cho tiền, ngày, Kỳ và hình dạng Giao dịch,
+So that mọi số dư, tổng và báo cáo về sau tính đúng tới đồng và giống nhau ở mọi nơi.
+
+**Acceptance Criteria:**
+
+**Given** `domain/money/`
+**When** biểu diễn số tiền
+**Then** số tiền là số nguyên có dấu theo đơn vị nhỏ nhất kèm mã ISO 4217, số chữ số lẻ là thuộc tính của tiền tệ; không có `double` ở bất kỳ đâu trong domain (có kiểm tra lint/test); tỷ giá là chuỗi thập phân (AD-10)
+**And** quy đổi chỉ qua một hàm, làm tròn half-even tự viết, có unit test cho làm tròn nửa và cho tiền tệ 0/2 chữ số lẻ (AD-10)
+
+**Given** `domain/period/`
+**When** tính ngày, tuần, Kỳ
+**Then** chỉ dùng `occurred_on` (`YYYY-MM-DD`); `occurred_at` (UTC) chỉ để sắp xếp; Kỳ tính từ ngày bắt đầu Kỳ của Hộ (1–28, FR-23), ngày đầu tuần mặc định Thứ Hai [ASSUMPTION]; có unit test (AD-9, NFR-12)
+
+**Given** entity Giao dịch (freezed, sealed)
+**When** định nghĩa
+**Then** `kind` chỉ có `income | expense | transfer`; hai phía Tài khoản tiền dùng `AccountRef = Owned(accountId) | PrivateFundOf(membershipId)`; Chuyển khoản không có `category_id`; không có trường Quỹ; `origin` (thường, điều chỉnh, phí, định kỳ, sao chép, nhập) và liên kết `fee_of` không phải `kind`; Tag là mảng chuỗi (AD-4, AD-8)
+**And** Tài khoản tiền có `visibility: shared | private(membershipId)` (AD-4)
+
+**Given** danh sách entity bất kỳ
+**When** hỏi Giao dịch có hiện không và góp gì vào số dư
+**Then** mọi câu trả lời đến từ một cặp hàm `ledgerVisibility` / `balanceContribution` (gồm quy tắc Tài khoản tiền đã xoá, phí, số âm); số dư = số dư ban đầu + Thu − Chi ± Chuyển khoản, không bao giờ được lưu (AD-11, FR-7)
+**And** có helper UUID v7 cho ID thường và UUID v5 cho bốn trường hợp ID xác định của AD-7, cùng `Result<T, Failure>` với đủ loại `Failure` của Conv
+
+### Story 3.2: Cổng ghi duy nhất `LedgerWriter` và giao thức ghi
+
+As a nhà phát triển OurMoney,
+I want mọi lần ghi sổ đi qua một cổng duy nhất có giao thức ghi được Rules kiểm,
+So that sổ không bao giờ hỏng vì một tính năng ghi sai cách, và Quỹ riêng sau này không phải viết lại cổng ghi.
+
+**Acceptance Criteria:**
+
+**Given** port `LedgerWriter` trong `domain/ledger/` và adapter ở `data/firestore/ledger_writer/`
+**When** một use case ghi
+**Then** chỉ adapter này dựng DTO cho collection sổ; mỗi collection đúng một DTO, giữ lại trường lạ khi ghi trả (AD-20, Conv)
+**And** mỗi lần ghi mang `write_op`, `edited_at`, `updated_by`, `schema_version`, `server_updated_at = serverTimestamp()` (AD-12)
+
+**Given** `AccountRef` là `PrivateFundOf` hoặc Tài khoản tiền có `visibility = private`
+**When** `LedgerWriter` ghi
+**Then** nó chọn vùng `households/{hid}/private/{membership_id}/…` hoặc sổ chung và đặt bí danh `pf:{membership_id}` theo AD-3/AD-4; màn hình không tự ghép đường dẫn; Rules của vùng riêng chỉ cho người giữ membership `active` đọc/ghi, kể cả Chủ hộ không ngoại lệ — có test Rules dù chưa có màn Quỹ riêng (AD-3, AD-4, AD-6)
+
+**Given** Rules cho collection sổ
+**When** chạy test Emulator
+**Then** Rules bắt `server_updated_at == request.time`; `create` chỉ khi chưa có, thao tác khác chỉ khi đã có; tạo trùng ID xác định bị từ chối và `LedgerWriter` coi là thành công; `id`, `created_by`, `created_at`, `kind` bất biến; `schema_version` không lùi và ≥ `config/app.min_write_schema`; `update` chỉ khi `edited_at` mới hơn và ≤ `request.time` + 5 phút; chỉ xoá mềm; `restore` trong 30 ngày (AD-12)
+
+**Given** một thao tác gồm bản ghi chính và bản ghi đi kèm
+**When** chia batch
+**Then** chia theo giới hạn ≤ 20 lần `get`/`exists` của Rules, không bao giờ tách bản ghi chính khỏi bản ghi đi kèm (AD-12, AD-20)
+**And** cùng bộ contract test chạy trên adapter `memory/` và trên Firestore Emulator (AD-14)
+
+### Story 3.3: Outbox, đồng bộ sổ và chỉ báo chờ đồng bộ
+
+As a Thành viên được ghi,
+I want thay đổi tôi ghi lúc mất mạng được giữ an toàn trên máy và tự đồng bộ khi có mạng,
+So that không Giao dịch nào mất, kể cả khi app bị tắt trước lúc đồng bộ.
+
+**Acceptance Criteria:**
+
+**Given** một batch từ `LedgerWriter`
+**When** ghi
+**Then** batch vào outbox trên máy (theo Hộ, ngoài cache Firestore) tới khi máy chủ xác nhận; tắt app rồi mở lại vẫn còn và tự gửi tiếp (NFR-1, AD-20)
+
+**Given** listener delta của sổ
+**When** đồng bộ
+**Then** lọc theo `server_updated_at ≥ mốc`, khử trùng theo `(id, server_updated_at)`, chỉ đẩy mốc từ snapshot `!isFromCache && !hasPendingWrites`, có đối soát định kỳ theo collection; mốc đặt lại về 0 khi cache bị dọn; cache persistent không giới hạn kích thước (AD-21, AD-2)
+**And** `LedgerStore` theo Hộ nhận cả bản lạc quan; contract test "ghi offline → hiện ngay ở Sổ" xanh (AD-21)
+
+**Given** outbox có N thay đổi chờ
+**When** xem Home hoặc sidebar
+**Then** Home có dòng "N Giao dịch chờ đồng bộ" đầu nội dung (không chạm được), sidebar "N thay đổi chờ đồng bộ", ẩn khi N = 0, không có câu "đã cập nhật tất cả"; cổng đếm của Epic 1/2 giờ đọc từ outbox (UX-DR253, UX-DR384)
+**And** đăng xuất khi N > 0 hiện S36 với đúng số N, chỉ cho "Đồng bộ rồi đăng xuất" hoặc "Huỷ"; offline thì lựa chọn đầu chờ tới khi có mạng (FR-1, UX-DR280)
+
+**Given** máy chủ từ chối một batch
+**When** phân loại lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ)
+**Then** batch chuyển sang danh sách "Không đồng bộ được" để người dùng xem lại hoặc sao chép; không âm thầm bỏ (AD-20)
+**And** khi rời Hộ hoặc bị xoá khỏi Hộ còn outbox, người dùng được xem và chọn bỏ; không âm thầm xoá ("Xuất ra file" thêm ở Epic 5) (AD-15, UX-DR270)
+
+**Given** Safari iPhone và thay đổi chờ cũ nhất ≥ 24 giờ
+**When** mở app
+**Then** dòng chờ đồng bộ thành `offline-banner` biến thể cảnh báo ở mọi màn: "N Giao dịch chưa đồng bộ hơn 1 ngày. Mở OurMoney khi có mạng để đồng bộ." (AD-18, UX-DR390)
+
+### Story 3.4: Tài khoản tiền và nhóm
+
+As a Chủ hộ,
+I want tạo Tài khoản tiền tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử, xếp vào nhóm như Money Manager,
+So that sổ có đủ nơi tiền của nhà tôi đang nằm.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S24 (Hộ › Tài khoản tiền; desktop: Money accounts)
+**When** bấm tạo
+**Then** S25 cho chọn loại trước (tiền mặt, ngân hàng, thẻ ghi nợ, ví điện tử; các loại khác ở Epic 7), rồi nhập tên, tiền tệ (mặc định Tiền chính), số dư ban đầu, nhóm (mặc định theo loại), "Tính vào tổng" (mặc định bật); thẻ ghi nợ phải gắn một tài khoản ngân hàng liên kết (FR-7, UX-DR164, UX-DR370)
+**And** Rules: chỉ Chủ hộ tạo/sửa Tài khoản tiền chung; có test cho từng Vai trò (FR-5)
+
+**Given** S24
+**When** xem
+**Then** Tài khoản tiền theo nhóm với `account-group-header` (tổng nhóm, âm hiện `−`) và `account-card` (tên, loại, Số dư); tổng các tài khoản "Tính vào tổng"; mỗi Người dùng thu gọn/mở từng nhóm riêng trên máy mình; Chủ hộ tạo, đổi tên nhóm, chuyển tài khoản giữa nhóm, sắp xếp thứ tự tài khoản và nhóm — mọi Thành viên thấy cùng thứ tự (FR-7, UX-DR208, UX-DR369)
+
+**Given** Chi bằng thẻ ghi nợ
+**When** tính Số dư
+**Then** Số dư tài khoản liên kết giảm, Giao dịch vẫn mang tên thẻ để lọc (theo Money Manager; kiểm bằng test của `balanceContribution`) [ASSUMPTION: kiểm tra trên máy đang dùng MM] (FR-7)
+
+**Given** Chủ hộ ẩn một Tài khoản tiền
+**When** ghi Giao dịch mới
+**Then** tài khoản không có trong bộ chọn; Giao dịch cũ giữ nguyên; S24 có nhóm thu gọn "Đã ẩn (N)" để bỏ ẩn (FR-7, UX-DR277)
+
+**Given** Home
+**When** đã có Tài khoản tiền
+**Then** khối "Số dư" hiện Số dư theo nhóm và tổng; Hộ chưa có tài khoản thì empty-state "Chưa có Tài khoản tiền" + "Tạo Tài khoản tiền" (Chủ hộ) hoặc "Chủ hộ chưa tạo Tài khoản tiền" (người khác) (UX-DR124, UX-DR258)
+
+### Story 3.5: Quỹ chung
+
+As a Chủ hộ,
+I want tạo Quỹ chung như "Quỹ chi tiêu nhà" là một Tài khoản tiền loại Quỹ,
+So that cả nhà thấy số dư thật của từng quỹ và ghi chi thẳng từ quỹ.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S29 (Hộ › Quỹ; desktop: Funds)
+**When** bấm "Tạo Quỹ"
+**Then** S25 mở với loại = Quỹ, phạm vi Chung; Quỹ mới mặc định thuộc nhóm "Quỹ" và có mọi thuộc tính của Tài khoản tiền (tiền tệ, nhóm, thứ tự, Tính vào tổng, ẩn) (FR-13, UX-DR168, UX-DR377)
+**And** lựa chọn phạm vi Riêng chưa có ở epic này (Epic 6)
+
+**Given** Quỹ chung đã tạo
+**When** ghi Giao dịch
+**Then** Quỹ có trong bộ chọn Tài khoản tiền đúng nhóm; Giao dịch không có trường Quỹ — báo cáo, lọc theo Quỹ là theo Tài khoản tiền (FR-13, AD-8)
+
+**Given** Chủ hộ lưu trữ một Quỹ chung
+**When** ghi Giao dịch mới
+**Then** không ghi được vào, ra hay trong Quỹ đó; Giao dịch cũ giữ nguyên; S29 có nhóm "Đã lưu trữ (N)" để bỏ lưu trữ (FR-13, UX-DR277)
+
+**Given** S29 trống
+**When** mở
+**Then** "Chưa có Quỹ" + "Tạo Quỹ" cho Chủ hộ (UX-DR168)
+
+### Story 3.6: Danh mục hai cấp
+
+As a Chủ hộ,
+I want sửa bộ Danh mục Thu/Chi hai cấp của Hộ,
+So that cách phân loại chi tiêu hợp với nhà tôi.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S30 (Hộ › Danh mục)
+**When** quản lý
+**Then** tạo, sửa, ẩn Danh mục cha/con cho Thu và Chi; chế độ "Sắp xếp" có kéo thả và nút Lên/Xuống thay cho kéo (FR-12, UX-DR169, UX-DR318)
+**And** Người ghi và Người xem xem được nhưng không có nút quản lý; Rules chỉ cho Chủ hộ ghi `categories`, có test (FR-5)
+
+**Given** Danh mục bị ẩn
+**When** ghi Giao dịch mới
+**Then** không có trong bộ chọn; Giao dịch cũ vẫn giữ tên và vẫn tính trong báo cáo (FR-12)
+
+**Given** S23 Cài đặt Hộ › "Danh mục con" (Chủ hộ; mặc định bật; cài đặt của Hộ, không phải của máy)
+**When** tắt
+**Then** bộ chọn khi ghi chỉ còn cấp cha; Giao dịch cũ gắn Danh mục con giữ nguyên (FR-12, UX-DR162)
+
+### Story 3.7: Ô số tiền và bàn phím số
+
+As a người ghi sổ,
+I want gõ số tiền nhanh, có phím `000` và tự cộng trừ nhân chia,
+So that tôi ghi `350000+42000` và thấy ngay 392.000 ₫ mà không cần máy tính.
+
+**Acceptance Criteria:**
+
+**Given** `amount-input` với bàn phím số riêng (`keypad-key`, `keypad-key-operator`)
+**When** gõ `350000+42000`
+**Then** ô hiện biểu thức và dòng kết quả "= 392.000 ₫"; hỗ trợ `+ − × ÷`, phím `000`, xoá; giữ phần lẻ theo tiền tệ của Tài khoản tiền; hiểu dấu phân cách theo FR-45 (FR-16, FR-45, UJ-2)
+
+**Given** gõ `−` ở đầu ô trên tab Thu hoặc Chi
+**When** hiện kết quả
+**Then** dòng kết quả "= −25.000 ₫" và cho lưu số âm (theo Money Manager) (FR-14, UX-DR355)
+
+**Given** số tiền hiển thị ở mọi nơi
+**When** định dạng
+**Then** dùng chữ số bằng chiều rộng, dấu trừ U+2212, màu chữ Thu/Chi theo token kèm dấu `+`/`−` (không chỉ dựa vào màu); nhãn đọc dựng từ giá trị ("Chi 392.000 đồng") theo bảng nhãn đọc vi/en (UX-DR23–UX-DR27, UX-DR303, UX-DR304, UX-DR319)
+**And** mỗi phím có nhãn đọc ("cộng", "trừ", "nhân", "chia", "ba số không", "xoá") (UX-DR305)
+
+**Given** cỡ chữ 200% hoặc máy xoay ngang
+**When** bàn phím mở
+**Then** vùng trên thanh Lưu cuộn được, phím giãn chiều cao, không chữ số nào bị cắt; ở ngang bàn phím nằm bên phải (UX-DR214, UX-DR297)
+**And** có widget test và golden test cho `amount-input` và bàn phím
+
+### Story 3.8: Ghi Thu và Chi
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi một khoản Thu hay Chi với Danh mục, Tài khoản tiền, ngày giờ, ghi chú, Tag,
+So that mọi khoản tiền của nhà vào sổ chung trong vài giây, kể cả khi mất mạng.
+
+**Acceptance Criteria:**
+
+**Given** bấm [+] (`fab-record`) hoặc nút ghi nhanh Chi/Thu ở Home
+**When** S11 mở
+**Then** compact/medium là màn toàn phần có thanh Lưu dính đáy, không bottom-nav; expanded là `record-form-panel`; tab đúng loại, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất [ASSUMPTION] (UX-DR184, UX-DR194, UX-DR214)
+**And** thứ tự trường: số tiền → Danh mục → Tài khoản tiền → Ngày giờ → Ghi chú (+ chip Tag) → trường điều kiện; mỗi trường có nhãn hiện cố định; thứ tự tiêu điểm theo đúng thứ tự này (UX-DR216, UX-DR314)
+
+**Given** chọn Danh mục và Tài khoản tiền
+**When** mở `picker-sheet`
+**Then** Danh mục: lưới cha → danh sách con có hàng "Chỉ <cha>", không có Danh mục đã ẩn; Tài khoản tiền: theo nhóm, mỗi hàng tên + Số dư, không có tài khoản đã ẩn/lưu trữ/xoá; ngày giờ có ‹ › lùi/tiến một ngày (UX-DR217, UX-DR218, UX-DR219)
+**And** đổi loại Chi ↔ Thu giữ số tiền, ngày, ghi chú; xoá Danh mục nếu không hợp loại (UX-DR215)
+
+**Given** form hợp lệ
+**When** bấm "Lưu · 392.000 ₫"
+**Then** use case ghi qua `LedgerWriter` với Người tạo; form đóng, tiêu điểm về nút đã mở form, snackbar + thông báo trạng thái ("Đã lưu Chi 392.000 đồng"; offline: "Đã lưu trên máy này. Sẽ đồng bộ khi có mạng.") (FR-14, UX-DR224, UX-DR250, UX-DR310, UX-DR315)
+**And** offline chỉ có `offline-banner` trung tính, nút Lưu vẫn bật (UX-DR227)
+
+**Given** form đang có dữ liệu
+**When** Back / Esc / ✕
+**Then** `confirm-dialog` "Bỏ Giao dịch này?" (Bỏ / Tiếp tục sửa); Esc đóng lớp trong cùng trước (UX-DR225)
+**And** form đang mở được giữ thành bản nháp khi app khoá, chuyển app, web tải lại hoặc Android dừng app; mở lại khôi phục với dòng "Đã khôi phục bản nháp chưa lưu"; bản nháp xoá khi Lưu, Bỏ hoặc Đăng xuất (UX-DR226)
+
+**Given** Hộ chưa có Tài khoản tiền
+**When** mở S11
+**Then** bộ chọn trống có "Tạo Tài khoản tiền" (Chủ hộ) hoặc giải thích chờ Chủ hộ (người khác) (UX-DR228, UX-DR258)
+**And** Rules: chỉ Chủ hộ, Người ghi ghi được `transactions`; Người xem bị từ chối; có test (FR-5)
+
+### Story 3.9: Chuyển khoản nội bộ và phí
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi một Chuyển khoản giữa hai Tài khoản tiền (kể cả nạp, rút Quỹ) kèm phí,
+So that tổng Thu/Chi không bị sai và phí ngân hàng vẫn được tính là Chi.
+
+**Acceptance Criteria:**
+
+**Given** S11 tab Chuyển khoản
+**When** nhập
+**Then** thứ tự: số tiền → Nguồn → ⇄ → Đích → Ngày giờ → Ghi chú → Phí; không có Danh mục; nút ⇄ (`swap-button`) đổi chiều bằng một chạm; ở Đích, tài khoản đang là Nguồn hiện nhưng tắt và đọc lý do "Đang là Nguồn" (FR-14, UX-DR216, UX-DR218)
+
+**Given** nhập phí 3.300 ₫ (ô số tiền thường, "Danh mục phí" mặc định "Phí", đổi được, chú thích "Ghi là khoản Chi của <Nguồn>")
+**When** lưu
+**Then** `LedgerWriter` ghi Chuyển khoản và khoản Chi phí (`fee_of` = ID Chuyển khoản, UUID v5) trong cùng batch; Nguồn giảm số tiền + phí, Đích tăng đúng số tiền; phí là Chi của Nguồn kể cả khi Nguồn là Quỹ (FR-14, AD-7, AD-8, UX-DR223)
+
+**Given** sửa hoặc xoá Chuyển khoản có phí
+**When** lưu
+**Then** khoản phí đi theo trong cùng batch (FR-14, AD-8)
+
+**Given** tổng Thu, Chi ở mọi nơi
+**When** tính
+**Then** Chuyển khoản không vào tổng Thu hay Chi (ngoại lệ FR-50 ở Epic 7); `summary-card` ghi phạm vi "Không gồm Chuyển khoản nội bộ" (FR-14, UX-DR189)
+
+### Story 3.10: Sổ theo Ngày và chi tiết Giao dịch
+
+As a Thành viên,
+I want xem sổ nhóm theo ngày và mở chi tiết từng Giao dịch,
+So that tôi thấy ngay khoản vừa ghi (kể cả dấu chờ đồng bộ) và biết cả nhà đã chi những gì.
+
+**Acceptance Criteria:**
+
+**Given** tab Sổ trên compact/medium
+**When** mở
+**Then** cách xem Ngày (S13): `day-group-header` với Thu/Chi của ngày có dấu, rồi các `transaction-row` (dòng 1 Danh mục hoặc "Nguồn → Đích" + tag + số tiền có dấu; dòng 2 ghi chú; dòng 3 Tài khoản tiền · Người tạo · giờ); tổng Thu, Chi, Còn lại của Kỳ hiện tại bằng Tiền chính; danh sách dùng builder (FR-25, UX-DR152, UX-DR191, UX-DR205)
+**And** mỗi dòng đọc thành một câu theo UX-DR306; lần đầu tải dùng skeleton, không spinner toàn màn (UX-DR256)
+
+**Given** Book trên expanded
+**When** mở
+**Then** `book-table` (S14) với các cột Giao dịch, cột số tiền dính khi cuộn ngang, điều hướng bàn phím; lọc nhiều điều kiện thêm ở Epic 4 (UX-DR153, UX-DR300)
+
+**Given** Giao dịch vừa ghi trên máy này chưa đồng bộ
+**When** xem Sổ, Home hoặc bảng
+**Then** dòng có `pending-pill` (chữ + biểu tượng tĩnh) chỉ trên máy người ghi; pill biến mất khi đồng bộ xong, không hoạt ảnh (FR-20, UX-DR192, UX-DR253)
+**And** máy khác thấy Giao dịch trong ≤ 5 giây khi cả hai có mạng (NFR-2)
+
+**Given** chạm một dòng (mobile) hoặc Enter trên hàng bảng (desktop: ngăn bên)
+**When** mở S12
+**Then** thấy đủ trường, Người tạo, người sửa cuối, và nút Sửa/Xoá theo Vai trò; Người xem không có Sửa/Xoá (UX-DR151)
+
+**Given** Home
+**When** có Giao dịch
+**Then** Period card hiện Kỳ hiện tại (nhãn tĩnh, ngày N/M, Thu, Chi, Còn lại) và "Giao dịch gần đây" 5 dòng với lối "Xem tất cả trong Sổ" (UX-DR124)
+
+### Story 3.11: Sửa, xoá và khôi phục Giao dịch
+
+As a Chủ hộ hoặc Người ghi,
+I want sửa hoặc xoá một Giao dịch và lấy lại khi lỡ tay,
+So that sổ luôn đúng mà không sợ mất dữ liệu.
+
+**Acceptance Criteria:**
+
+**Given** S12 của Giao dịch
+**When** bấm Sửa
+**Then** S11 mở với giá trị hiện tại; lưu ghi `write_op = update` qua `LedgerWriter`; người sửa cuối cập nhật (FR-14, AD-12)
+
+**Given** bấm Xoá
+**When** xác nhận
+**Then** xoá mềm (`deleted_at`); S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối), snackbar (FR-14, UX-DR316)
+
+**Given** Hộ › Thùng rác (S33)
+**When** mở
+**Then** Giao dịch đã xoá còn trong 30 ngày, mỗi dòng "Còn N ngày để khôi phục"; khôi phục từng dòng (`write_op = restore`) bởi người có quyền sửa; quá 30 ngày không khôi phục được (FR-14, AD-12, UX-DR172)
+**And** Thùng rác trống hiện một câu nói danh sách là gì (UX-DR265)
+
+**Given** một máy sửa và một máy khác xoá cùng Giao dịch
+**When** đồng bộ
+**Then** xoá thắng, bất kể thời điểm sửa; Giao dịch vẫn khôi phục được (FR-15, AD-12)
+
+### Story 3.12: Lịch sử sửa và xung đột khi cùng sửa offline
+
+As a Thành viên,
+I want xem ai sửa Giao dịch, lúc nào, trước và sau thế nào,
+So that khi hai người cùng sửa lúc mất mạng, không bản sửa nào mất hẳn.
+
+**Acceptance Criteria:**
+
+**Given** Giao dịch được sửa
+**When** `LedgerWriter` ghi
+**Then** cùng batch ghi một mục `history` (ai, lúc nào, giá trị trước/sau); tạo mới không sinh mục lịch sử (FR-15, AD-8)
+
+**Given** S12
+**When** mở "Lịch sử sửa"
+**Then** mọi Thành viên được xem Giao dịch đều thấy các phiên bản theo thời gian (FR-15)
+
+**Given** Minh và Lan cùng sửa một Giao dịch khi cả hai offline
+**When** đồng bộ
+**Then** bản có `edited_at` muộn hơn được giữ cho cả Giao dịch (không ghép từng trường); bản thua được ghi vào Lịch sử sửa thành `rejected_version`; người thua thấy trên dòng "Bản sửa của bạn không được giữ — xem Lịch sử sửa" (tới khi mở S12) và trên Home "N thay đổi cần xem lại", thông báo một lần, không hộp thoại chặn (FR-15, AD-12, AD-20, UX-DR255, UJ-2)
+
+**Given** đồng hồ máy nhanh hơn giờ máy chủ > 5 phút
+**When** đồng bộ một bản sửa
+**Then** báo "Kiểm tra giờ trên máy", bản sửa vẫn nằm trên máy tới khi chỉnh giờ (FR-15, AD-12)
+
+### Story 3.13: Chi tiết Tài khoản tiền và điều chỉnh số dư
+
+As a Chủ hộ,
+I want xem một Tài khoản tiền theo ngày, tháng, năm và chỉnh số dư cho khớp ngân hàng,
+So that cuối kỳ tôi đối chiếu được và sửa chênh lệch bằng một Giao dịch rõ ràng.
+
+**Acceptance Criteria:**
+
+**Given** chạm một tài khoản ở S24 hoặc khối Số dư trên Home
+**When** mở S26
+**Then** bộ chuyển Ngày / Tháng / Năm hiện Giao dịch, tổng tiền vào, tổng tiền ra, Số dư cuối mỗi khoảng; mọi Thành viên xem được (FR-7, UX-DR165, UX-DR371)
+
+**Given** Chủ hộ ở S26 bấm "Điều chỉnh số dư"
+**When** nhập số dư thực tế
+**Then** hệ thống tạo một Giao dịch với `origin = adjustment` bằng chênh lệch, đánh dấu riêng trên dòng ("điều chỉnh"); Người ghi và Người xem không có nút này (FR-8, UX-DR375)
+**And** quy tắc cho Quỹ riêng (chủ Quỹ tự điều chỉnh, D-1) làm ở Epic 6; công tắc loại Giao dịch điều chỉnh khỏi báo cáo ở Epic 4
+
+### Story 3.14: Mẫu giao dịch và ghi nhanh từ Mẫu
+
+As a người ghi sổ,
+I want lưu các khoản hay ghi thành Mẫu và ghi lại bằng một chạm,
+So that ghi tiền đi chợ chỉ mất tối đa 3 thao tác, trên Android lẫn web điện thoại.
+
+**Acceptance Criteria:**
+
+**Given** Hộ › Mẫu giao dịch (S31) hoặc *Sửa* trên hàng Mẫu ở Home
+**When** tạo Mẫu
+**Then** form như S11 nhưng số tiền tuỳ chọn; Mẫu Thu/Chi điền sẵn Danh mục, Tài khoản tiền (kể cả Quỹ), ghi chú, Tag; Mẫu Chuyển khoản điền Nguồn, Đích, không Danh mục; Chủ hộ và Người ghi tạo được (FR-16, UX-DR170)
+
+**Given** Home có Mẫu
+**When** xem hàng Mẫu (`template-chip`, cuộn ngang, có ‹ › trên expanded)
+**Then** mỗi chip ghi tên Mẫu + dòng phụ "số tiền · Tài khoản tiền"; chạm → S11 điền sẵn, tiêu điểm vào ô số tiền nếu Mẫu chưa có số tiền (UX-DR195)
+
+**Given** app đã mở khoá trên Android hoặc web điện thoại
+**When** ghi từ Mẫu "Đi chợ"
+**Then** từ lúc mở app tới lúc lưu ≤ 3 thao tác (chạm Mẫu → gõ số tiền → Lưu); có test đo đường đi này (FR-16, FR-21, UX-DR396)
+
+**Given** Người xem
+**When** xem Home
+**Then** không có hàng Mẫu (UX-DR274)
+
+### Story 3.15: Gợi ý ghi chú
+
+As a người ghi sổ,
+I want app gợi ý những ghi chú tôi đã dùng khi tôi gõ,
+So that tôi không phải gõ lại "Đi chợ Big C" mỗi lần.
+
+**Acceptance Criteria:**
+
+**Given** ô Ghi chú ở S11
+**When** gõ ≥ 1 ký tự [ASSUMPTION]
+**Then** hiện tối đa 5 gợi ý từ ghi chú của các Giao dịch Người dùng được xem trong Hộ (không gồm Quỹ riêng của người khác); chạm hoặc ↑/↓ + Enter điền, Esc đóng danh sách (FR-16, UX-DR220, UX-DR373)
+
+**Given** gợi ý được lưu
+**When** lưu trữ
+**Then** gợi ý thuộc Người dùng, ở `users/{uid}/note_suggestions` (truy vấn có `limit`); việc đặt lại lịch sử gợi ý làm ở Epic 13 (AD-3)
+
+### Story 3.16: Xoá và khôi phục Tài khoản tiền
+
+As a Chủ hộ,
+I want xoá một Tài khoản tiền không dùng nữa và khôi phục khi cần,
+So that danh sách gọn mà Số dư các tài khoản khác vẫn đúng.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ xoá một Tài khoản tiền ở S25
+**When** màn xác nhận hiện
+**Then** nêu số Giao dịch bị ảnh hưởng và liệt kê các Tài khoản tiền khác có Chuyển khoản với tài khoản này (FR-7, UX-DR370)
+
+**Given** tài khoản đã xoá
+**When** xem sổ và báo cáo
+**Then** Thu/Chi của tài khoản đó không hiện tới khi khôi phục; Chuyển khoản với tài khoản còn dùng vẫn hiện ở phía còn dùng và vẫn tính vào Số dư của nó; quy tắc nằm trong `ledgerVisibility`/`balanceContribution`; không ghi gì vào Giao dịch (FR-7, AD-11) [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+**Given** lối "Tài khoản tiền đã xoá" cuối S24 (S28)
+**When** Chủ hộ khôi phục
+**Then** tài khoản và Thu/Chi của nó trở lại; khôi phục không giới hạn thời gian (FR-7, UX-DR167)
+
+## Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
+
+Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
+
+**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404
+
+### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
+
+As a Chủ hộ,
+I want đặt ngày bắt đầu Kỳ theo ngày nhận lương và ngày đầu tuần cho cả Hộ,
+So that báo cáo tháng và tuần của vợ chồng tôi luôn giống nhau.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S23 Cài đặt Hộ
+**When** đổi ngày bắt đầu Kỳ (1–28) hoặc ngày đầu tuần (mặc định Thứ Hai [ASSUMPTION])
+**Then** `confirm-dialog` nói các báo cáo sẽ tính lại; xác nhận thì ghi `settings/period`; Người ghi xem chỉ đọc [ASSUMPTION], Người xem không sửa (FR-23, UX-DR162, UX-DR204)
+**And** đây là cài đặt của Hộ, không phải của máy (khác Money Manager có chủ đích)
+
+**Given** ngày bắt đầu Kỳ vừa đổi
+**When** xem Sổ, Home, báo cáo
+**Then** mọi Kỳ, kể cả Kỳ hiện tại, tính lại ngay theo ranh giới mới; không Giao dịch nào bị ghi lại (FR-23, AD-11) [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+### Story 4.2: Bộ chọn khoảng và cách xem Lịch
+
+As a Thành viên,
+I want lùi tiến giữa các Kỳ và xem lịch tháng có Thu, Chi từng ngày,
+So that tôi nhìn ra ngày nào chi nhiều.
+
+**Acceptance Criteria:**
+
+**Given** Sổ có `view-switcher` Ngày · Lịch · Tuần · Tháng · Tổng kết (cuộn ngang trên compact; "Notes" thêm ở Epic 11)
+**When** dùng `period-selector`
+**Then** `‹ khoảng ›` lùi/tiến theo cách xem; chạm nhãn mở bottom-sheet "Khoảng báo cáo" Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn có dấu check; không vuốt ngang để đổi Kỳ; Home không có bộ chọn này (UX-DR187, UX-DR188)
+
+**Given** cách xem Lịch
+**When** mở
+**Then** lịch tháng của Kỳ: mỗi `calendar-cell` có Thu, Chi có dấu; Còn lại của Kỳ ở thẻ tổng; chạm ô → cách xem Ngày ở ngày đó [ASSUMPTION, theo MM] (FR-25, UX-DR207, UX-DR358)
+**And** mỗi ô đọc thành một mục ("Thứ Ba, 24 tháng 11: Thu 5.000.000 đồng, Chi 392.000 đồng"), ngày trống vẫn nhận tiêu điểm, hôm nay thêm "hôm nay" (UX-DR307)
+
+**Given** cỡ chữ > 130%
+**When** xem Lịch
+**Then** ô chỉ hiện Chi có dấu; ≥ 175% Lịch hiện thành danh sách ngày theo tuần [ASSUMPTION ngưỡng] (UX-DR298)
+
+### Story 4.3: Cách xem Tuần và Tháng
+
+As a Thành viên,
+I want xem tổng Thu, Chi, Còn lại từng tuần trong Kỳ và từng Kỳ trong năm,
+So that tôi so được các tuần, các tháng với nhau như trên Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** cách xem Tuần
+**When** mở
+**Then** mỗi tuần trong Kỳ là một `period-row` Thu / Chi / Còn lại, tuần theo ngày đầu tuần của Hộ; tuần đầu/cuối Kỳ có thể < 7 ngày vì cắt ở ranh giới Kỳ (FR-25, UX-DR359) [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+**Given** cách xem Tháng
+**When** mở
+**Then** mỗi Kỳ trong năm là một dòng Thu / Chi / Còn lại; bộ chọn khoảng đổi theo năm [ASSUMPTION] (FR-25, UX-DR359)
+
+**Given** chạm một dòng Tuần hoặc Tháng
+**When** mở
+**Then** sang cách xem Ngày lọc theo khoảng đó [ASSUMPTION] (UX-DR207)
+**And** mỗi dòng đọc "Tuần 16 đến 22 tháng 11: Thu …, Chi …, Còn lại …"; ở cỡ chữ lớn ba cột xếp dọc (UX-DR298, UX-DR307)
+
+### Story 4.4: Cách xem Tổng kết
+
+As a Thành viên,
+I want một màn tóm tắt Kỳ: Thu, Chi, Còn lại và chi theo từng Tài khoản tiền,
+So that tôi nắm tình hình tháng này trong một cái nhìn.
+
+**Acceptance Criteria:**
+
+**Given** cách xem Tổng kết
+**When** mở cho một Kỳ
+**Then** thấy Thu, Chi, Còn lại của Kỳ và chi theo Tài khoản tiền; mỗi khoản Chi (kể cả phí) thuộc đúng một Tài khoản tiền nên tổng các dòng bằng tổng Chi (FR-25, FR-24, UX-DR359)
+**And** khối Ngân sách rút gọn thêm khi có Ngân sách (Epic 10); dòng Carry-over thêm ở Epic 8
+
+**Given** mọi thẻ tổng của Sổ, Home, Tổng kết
+**When** hiển thị
+**Then** `summary-card` ghi "Không gồm Chuyển khoản nội bộ" và "Không gồm Quỹ riêng của người khác" (luôn hiện, kể cả khi Hộ chưa có Quỹ riêng); mọi tổng bằng Tiền chính (FR-13, FR-25, UX-DR189)
+
+### Story 4.5: Tìm kiếm và lọc nhiều điều kiện
+
+As a Chủ hộ đối chiếu cuối kỳ,
+I want tìm theo ghi chú và lọc theo Tài khoản tiền, Danh mục, Người tạo, Tag, Loại, khoảng thời gian,
+So that tôi so từng dòng với sao kê ngân hàng.
+
+**Acceptance Criteria:**
+
+**Given** Sổ (mobile) hoặc bảng S14 (desktop)
+**When** dùng `filter-chip` theo đúng thứ tự Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ") · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian (mặc định "Cả Kỳ")
+**Then** kết quả là giao của mọi điều kiện; chip đang lọc có nút ✕ riêng; không có chip Quỹ riêng (FR-25, UX-DR196)
+**And** tìm theo ghi chú tìm trong ghi chú Giao dịch (Ghi chú theo ngày thêm vào tìm kiếm ở Epic 11)
+
+**Given** đang tìm hoặc lọc
+**When** kết quả ổn định
+**Then** "Tổng của kết quả" (Sổ: `summary-card` trên nhóm ngày; S14: dải chân bảng) hiện "N Giao dịch khớp" + Thu, Chi, Còn lại của kết quả, cùng quy tắc Chuyển khoản; trình đọc màn hình được báo "N Giao dịch khớp" (FR-25, UX-DR197, UX-DR310)
+
+**Given** S14 lọc theo một Tài khoản tiền
+**When** xem
+**Then** có thẻ theo Tài khoản tiền năm ô Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra + Số dư cuối, để đối chiếu với sao kê (UX-DR190, UJ-3)
+**And** bộ lọc được giữ khi xoay máy hay đổi cỡ cửa sổ (UX-DR394)
+
+### Story 4.6: Báo cáo theo Danh mục
+
+As a Thành viên,
+I want xem Thu, Chi theo Danh mục cho tuần, Kỳ, năm hoặc khoảng tuỳ chọn,
+So that tôi biết tiền nhà mình đi đâu.
+
+**Acceptance Criteria:**
+
+**Given** tab Báo cáo (S16) với `primary-tabs` Báo cáo · Xu hướng · Ngân sách (Xu hướng và Ngân sách bật ở Epic 10)
+**When** mở lần đầu
+**Then** tab Báo cáo hiện thẻ tóm tắt Thu, Chi, chênh lệch của khoảng đang chọn (Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn), giữ tab đang xem trong phiên (FR-24, UX-DR125, UX-DR155)
+
+**Given** `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo, đang ở Danh mục (bộ chuyển Chi · Thu, mặc định Chi)
+**When** xem
+**Then** biểu đồ trong `chart-frame` dùng bảng màu biểu đồ V1, có dòng tóm tắt bằng chữ và nút "Xem dạng bảng"; breakdown hai cấp, chạm Danh mục cha mở/gập Danh mục con, đọc "đã mở"/"đã gập" (UX-DR19–UX-DR22, UX-DR210, UX-DR212, UX-DR309)
+**And** số tiền âm trừ thẳng vào Danh mục của nó; phí chuyển khoản tính là Chi; Chuyển khoản không tính; Giao dịch của Tài khoản tiền tắt "Tính vào tổng" vẫn tính (FR-24)
+
+**Given** báo cáo
+**When** hiển thị
+**Then** heading "Tóm tắt", "Biểu đồ", "Chi tiết theo <tab>"; chú thích "Không gồm Quỹ riêng của người khác"; không vỡ ở cỡ chữ 200% (UX-DR311, UX-DR189, NFR-11)
+
+### Story 4.7: Báo cáo theo Tài khoản tiền, Quỹ, Người tạo và loại Giao dịch điều chỉnh
+
+As a Chủ hộ,
+I want xem Thu, Chi theo Tài khoản tiền, theo Quỹ (kèm tiền nạp, rút) và theo người ghi, và loại Giao dịch điều chỉnh khi cần,
+So that tôi biết mỗi tài khoản, mỗi quỹ, mỗi người đã chi bao nhiêu mà không bị số điều chỉnh làm lệch.
+
+**Acceptance Criteria:**
+
+**Given** tab Tài khoản tiền
+**When** xem
+**Then** mỗi khoản Chi thuộc đúng một Tài khoản tiền (kể cả phí chuyển khoản, thuộc Nguồn), tổng các dòng = tổng Chi của báo cáo (FR-24)
+
+**Given** tab Quỹ
+**When** xem
+**Then** chỉ gồm Tài khoản tiền loại Quỹ: Thu, Chi từng Quỹ và tiền nạp vào, rút ra (Chuyển khoản, không tính vào Thu/Chi) [ASSUMPTION] (FR-24, FR-13)
+
+**Given** tab Người tạo
+**When** xem
+**Then** Thu, Chi theo Người tạo, kể cả Thành viên đã rời (giữ tên) (FR-24, FR-6)
+
+**Given** công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi" ngay dưới thẻ tóm tắt (mặc định tắt, theo phiên xem)
+**When** bật
+**Then** tóm tắt và breakdown bỏ Giao dịch `origin = adjustment`, chú thích thêm "Đã loại Giao dịch điều chỉnh"; Sổ, Home không đổi (FR-8, UX-DR376)
+
+## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
+
+Mọi Thành viên xuất được dữ liệu mình được xem; Chủ hộ xoá được cả Hộ; Người dùng tự xoá tài khoản trong app hoặc qua link web công khai; rút lại đồng ý đi cùng luồng xoá; có trang chính sách bảo mật tối thiểu. Xong epic này mới bật job đẩy lên kênh thử nghiệm Google Play. Phần xuất và xoá cho vùng Quỹ riêng được mở rộng ở Epic 6.
+
+**FRs:** FR-31 (sổ chung) · **CR:** CR-1 (rút lại), CR-2 (bản tối thiểu), CR-3, CR-10 · **Quyết định:** D-2, D-3, D-4 · **Kiến trúc:** AD-5 (`deleteHousehold`, `deleteAccount`), AD-6, AD-15, AD-16, AD-18, AD-20, AD-24, Deferred (câu hỏi pháp lý chốt trước phát hành P1) · **UX-DR:** UX-DR147, UX-DR158, UX-DR176, UX-DR268, UX-DR270, UX-DR347, UX-DR352, UX-DR380, UX-DR381
+**UX-DR bổ sung (rà độ phủ):** UX-DR132 (F), UX-DR136 (J)
+
+### Story 5.1: Xuất Excel và CSV
+
+As a Thành viên (kể cả Người xem),
+I want xuất sổ mình được xem ra Excel hoặc CSV cho một Kỳ, toàn bộ hoặc một khoảng tuỳ chọn,
+So that tôi lưu trữ, đối chiếu hoặc mang dữ liệu đi nơi khác.
+
+**Acceptance Criteria:**
+
+**Given** nút Xuất ở Báo cáo, menu ⋮ của Sổ hoặc Cài đặt
+**When** mở S19 (bottom-sheet "Xuất")
+**Then** chọn định dạng Excel (.xlsx) hoặc CSV và khoảng Kỳ đang xem (mặc định) / Toàn bộ dữ liệu / Tuỳ chọn; nút chính nói rõ việc, ví dụ "Xuất CSV · 05/11 – 04/12/2026"; xong thì lưu về máy hoặc mở bảng chia sẻ (FR-31, UX-DR158, UX-DR352)
+
+**Given** file xuất
+**When** tạo
+**Then** tên cột theo Ngôn ngữ giao diện; chứa Giao dịch (kể cả Chuyển khoản, phí, số âm, điều chỉnh), Tài khoản tiền và cài đặt của chúng (loại kể cả Quỹ, nhóm, Tính vào tổng), Danh mục; bộ cột Excel này là bộ cột chuẩn mà file mẫu nhập ở Epic 9 dùng lại (FR-31, FR-43, FR-57)
+**And** chỉ chứa dữ liệu người xuất được xem; Chuyển khoản vào/ra Quỹ riêng của người khác ghi "Quỹ riêng", không kèm tên (FR-13, D-3)
+**And** các epic sau thêm dữ liệu của chúng vào file xuất (Trả góp, cài đặt thẻ ở Epic 7; Ghi chú theo ngày ở Epic 11)
+
+**Given** đang tạo file
+**When** chờ hoặc lỗi
+**Then** "Đang tạo file…" (tiến độ không xác định); lỗi "Không tạo được file" + "Thử lại"; xuất từ dữ liệu trên máy nên chạy được cả khi offline [ASSUMPTION] (UX-DR268)
+
+**Given** danh sách "Không đồng bộ được" hoặc outbox của Hộ vừa rời (Epic 3)
+**When** người dùng xem lại
+**Then** có thêm lựa chọn "Xuất ra file" bên cạnh "Bỏ" (AD-20, UX-DR270)
+
+### Story 5.2: Xuất JSON đầy đủ
+
+As a Thành viên,
+I want xuất toàn bộ dữ liệu mình được xem ra JSON có phiên bản định dạng,
+So that sau này khôi phục được dù đổi ngôn ngữ hay đổi app.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Xuất
+**When** chọn JSON (chỉ có ở Cài đặt)
+**Then** file dùng tên trường kỹ thuật cố định, không theo ngôn ngữ, kèm phiên bản định dạng; chứa mọi entity người xuất được xem với ID gốc (FR-31, UX-DR352)
+**And** cùng quy tắc riêng tư Quỹ riêng như Story 5.1 (D-3)
+
+**Given** một file JSON vừa xuất
+**When** chạy test đọc lại
+**Then** đọc lại được đủ entity và đúng số dư, làm nền cho khôi phục ở P2 (FR-49)
+
+### Story 5.3: Xoá Hộ
+
+As a Chủ hộ,
+I want xoá hẳn một Hộ (ví dụ Hộ thử của mốc tầng 2),
+So that dữ liệu không dùng nữa không còn nằm trên máy chủ.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở cuối S21
+**When** chọn "Xoá Hộ"
+**Then** luồng hai bước nêu số Thành viên và dữ liệu sẽ bị xoá; bước cuối yêu cầu đăng nhập lại nếu lần đăng nhập đã quá 5 phút (FR-31, UX-DR380)
+
+**Given** xác nhận
+**When** Command `deleteHousehold` chạy
+**Then** trước hết ghi xác ghi `households/{hid}.deleted_at` + `server_updated_at` để máy khác thấy, rồi xoá cứng mọi dữ liệu Hộ (kể cả mọi vùng `private/*`) như một job tiếp tục được nếu bị gián đoạn; document job chỉ máy chủ ghi; ghi `audit_log` (AD-5, AD-6)
+**And** dữ liệu đã xoá rời khỏi bản sao lưu trong ≤ 14 ngày (AD-16, D-4)
+
+**Given** Hộ chỉ còn một Thành viên
+**When** người đó mở cuối S21
+**Then** "Rời Hộ" có trở lại và dẫn vào đúng luồng xoá Hộ hai bước (FR-6, UX-DR380)
+
+**Given** Thành viên khác đang mở Hộ bị xoá
+**When** đồng bộ tới
+**Then** hiện "Hộ <tên> đã bị xoá"; còn thay đổi chưa đồng bộ thì nêu số và cho "Xuất ra file" hoặc "Bỏ"; sau xác nhận dữ liệu Hộ bị dọn khỏi máy (UX-DR270, AD-15)
+
+### Story 5.4: Xoá tài khoản trong app và rút lại đồng ý
+
+As a Người dùng,
+I want tự xoá tài khoản và dữ liệu của mình trong app, không phải liên hệ ai,
+So that tôi thực hiện được quyền của mình với dữ liệu cá nhân.
+
+**Acceptance Criteria:**
+
+**Given** Home
+**When** đi Hộ › Cài đặt › Xoá tài khoản (≤ 3 chạm; desktop ở Settings)
+**Then** bước 1 nêu dữ liệu bị xoá, dữ liệu giữ lại và thời hạn (bản sao lưu ≤ 14 ngày), Hộ nào sẽ bị xoá; với mỗi Hộ mình là Chủ hộ và còn người khác thì chọn Chủ hộ mới — bỏ qua thì quyền chuyển cho Người ghi vào Hộ sớm nhất, không có Người ghi thì cho Thành viên vào sớm nhất; bước 2 xác nhận lần cuối (FR-31, UX-DR176, UX-DR381, D-4)
+**And** còn thay đổi chưa đồng bộ thì cảnh báo như S36
+
+**Given** xác nhận và đã đăng nhập trong 5 phút
+**When** Command `deleteAccount` chạy
+**Then** đặt xác ghi `users/{uid}.deleted_at` (Rules từ chối mọi lần ghi của `uid` này từ đó), thu hồi refresh token, đổi `display_name` thành "Thành viên cũ" ở mọi Hộ còn Thành viên khác, xoá các Hộ mà người đó là Thành viên duy nhất, xoá hẳn vùng riêng của mọi membership, xoá tài khoản đăng nhập; là job tiếp tục được (FR-31, AD-5)
+**And** dữ liệu đang dùng xoá ngay; máy của người đó dọn cache và về S1 (AD-15, D-4)
+
+**Given** Cài đặt › Giới thiệu & pháp lý › Rút lại đồng ý
+**When** chọn rút lại đồng ý xử lý dữ liệu cốt lõi
+**Then** đi vào đúng luồng xoá tài khoản hai bước; rút lại Analytics hoặc báo lỗi thì chỉ ghi một bản ghi đồng ý mới qua `recordConsent` và tắt thu thập tương ứng (CR-1, AD-24)
+
+### Story 5.5: Trang xoá tài khoản công khai và chính sách bảo mật tối thiểu
+
+As a người đã gỡ app,
+I want vào một trang web để đăng nhập và xoá tài khoản OurMoney,
+So that tôi xoá được dữ liệu mà không cần cài lại app.
+
+**Acceptance Criteria:**
+
+**Given** URL công khai trên Cloudflare Workers Static Assets (cùng tên miền với bản web)
+**When** mở S8
+**Then** một trang, không dùng khung điều hướng app: đăng nhập Google/email → cùng luồng hai bước như S37, gọi `deleteAccount` (FR-31, CR-10, UX-DR147)
+**And** lỗi: sai đăng nhập; mất mạng ("Cần mạng" + Thử lại); tài khoản đã xoá ("Tài khoản này đã được xoá"); không có trạng thái "đang chờ xoá" vì dữ liệu đang dùng bị xoá ngay (D-4, thay câu chữ UX-DR347)
+
+**Given** trang chính sách bảo mật tối thiểu bằng tiếng Việt
+**When** đăng
+**Then** đặt trên Cloudflare cạnh trang xoá tài khoản; nêu dữ liệu nhạy cảm được xử lý, mục đích, nơi lưu (`asia-southeast1`), dữ liệu giữ lại và thời hạn (bản sao lưu ≤ 14 ngày), cách xoá tài khoản và link S8; link chính sách ở S2 trỏ tới trang này (CR-2, D-2, D-4)
+**And** thời hạn giữ bằng chứng đồng ý sau khi xoá tài khoản được chốt với người có chuyên môn pháp lý và ghi vào trang trước khi phát hành (Deferred, Q7)
+
+### Story 5.6: Sẵn sàng phát hành lên kênh thử nghiệm Google Play
+
+As a chủ sản phẩm,
+I want một danh sách kiểm tra phát hành và job CI đẩy app lên kênh thử nghiệm Google Play,
+So that gia đình cài OurMoney qua Google Play mà app vẫn đúng yêu cầu của Google Play và luật dữ liệu cá nhân.
+
+**Acceptance Criteria:**
+
+**Given** Story 5.1–5.5 đã xong
+**When** chạy danh sách kiểm tra phát hành
+**Then** xác nhận: CR-1 (đồng ý + rút lại), CR-2 (trang chính sách tối thiểu), CR-3 (xuất), CR-10 (xoá trong app và qua link web) đều chạy được trên `prod`; link S8 và link chính sách đã khai trong mục An toàn dữ liệu của Google Play; tên miền trùng developer website (CR-10, AD-16)
+
+**Given** quy trình khôi phục sao lưu (restore sang database mới rồi đối soát)
+**When** tập dượt trên `dev`
+**Then** khôi phục thành công và ghi lại các bước, trước lần phát hành đầu (AD-16, NFR-9)
+
+**Given** CI
+**When** bật job đẩy AAB
+**Then** bản `prod` ký đúng, build `--obfuscate --split-debug-info`, lên kênh thử nghiệm Google Play; job chỉ chạy khi các bước kiểm tra ở trên đã đánh dấu xong (AD-16)
+
+## Epic 6: Quỹ riêng
+
+Mỗi Thành viên được ghi có Quỹ riêng mà người khác, kể cả Chủ hộ, không thấy; người khác chỉ chuyển tiền vào được. Lớp dữ liệu (vùng `private/{membership_id}`, bí danh `pf:`, `LedgerWriter` chọn vùng, Rules vùng riêng) đã có từ Epic 3; epic này làm giao diện, ghim Chuyển khoản đến, đổi vùng, rà kín mọi bề mặt, và mở rộng xuất/xoá (Epic 5) cho vùng riêng.
+
+**FRs:** FR-13 (Quỹ riêng), FR-31 (vùng riêng) · **CR:** CR-3 (phần Quỹ riêng) · **Quyết định:** D-1, D-3 · **Kiến trúc:** AD-3, AD-4, AD-15, AD-20, AD-21, AD-22, AD-23 · **UX-DR:** UX-DR168, UX-DR193, UX-DR308, UX-DR324–UX-DR340, UX-DR374, UX-DR377, UX-DR387; component `private-fund-badge`
+
+### Story 6.1: Tạo Quỹ riêng và Quỹ nhận mặc định
+
+As a Chủ hộ hoặc Người ghi,
+I want tạo Quỹ riêng chỉ mình thấy và chọn Quỹ nhận tiền người khác chuyển cho tôi,
+So that tôi có khoản tiền riêng mà vẫn dùng chung một sổ với gia đình.
+
+**Acceptance Criteria:**
+
+**Given** S29 › "Tạo Quỹ"
+**When** S25 mở với loại = Quỹ
+**Then** Chủ hộ chọn Chung hoặc Riêng, Người ghi chỉ có Riêng; form có tên, tiền tệ, số dư ban đầu, nhóm (mặc định "Quỹ"), công tắc "Quỹ nhận mặc định" (bật sẵn nếu là Quỹ riêng đầu tiên) và dòng giải thích quyền riêng tư (FR-13, FR-5, UX-DR377)
+**And** `LedgerWriter` ghi Quỹ vào `households/{hid}/private/{membership_id}/accounts`; `default_receiving_fund_id` ở `private/{membership_id}` (AD-3)
+
+**Given** chủ Quỹ
+**When** xem S29, S24, Home › Số dư, bộ chọn S11
+**Then** thấy Quỹ riêng của mình như mọi Tài khoản tiền với `private-fund-badge` biến thể chủ Quỹ (tên Quỹ + khoá "Quỹ riêng"); Số dư vào tổng nhóm và tổng của chính mình (UX-DR193, UX-DR324)
+
+**Given** một Thành viên khác, kể cả Chủ hộ
+**When** xem S29, S24, Home, tổng Số dư
+**Then** không có dòng nào của Quỹ riêng đó, tổng không gồm Số dư của nó, không lộ tên, Số dư hay số lượng Quỹ (FR-13, UX-DR331)
+**And** test Rules chứng minh Chủ hộ đọc `private/{membership_id}` của người khác bị từ chối (AD-3, AD-6)
+
+**Given** chủ Quỹ lưu trữ hoặc xoá Quỹ đang là Quỹ nhận mặc định
+**When** còn Quỹ riêng khác
+**Then** phải chọn Quỹ nhận mặc định mới trước khi xác nhận; Quỹ đang là mặc định không lưu trữ được; không còn Quỹ riêng nào thì Thành viên đó biến khỏi bộ chọn Đích của người khác [ASSUMPTION — UX-Q23] (UX-DR326, UX-DR328, AD-3)
+
+### Story 6.2: Ghi sổ trong Quỹ riêng của mình
+
+As a chủ Quỹ riêng,
+I want ghi Thu, Chi trong Quỹ riêng và chuyển tiền giữa Quỹ riêng với các Tài khoản tiền khác,
+So that Quỹ riêng có số dư đúng như mọi tài khoản.
+
+**Acceptance Criteria:**
+
+**Given** chủ Quỹ ghi Thu/Chi có Tài khoản tiền là Quỹ riêng của mình
+**When** lưu
+**Then** Giao dịch, Lịch sử sửa và khoản Chi phí (khi Nguồn là Quỹ riêng) nằm ở vùng `private/{membership_id}`; Thu/Chi ở sổ chung không bao giờ mang `pf:` (AD-3, AD-4)
+
+**Given** chủ Quỹ chuyển tiền giữa Tài khoản tiền chung và Quỹ riêng của mình
+**When** lưu
+**Then** Chuyển khoản nằm ở sổ chung với phía Quỹ là bí danh `pf:{membership_id}`, và `transfer_sides/{txId}` ghi cùng batch ở vùng riêng; chuyển giữa hai Quỹ riêng của chính mình nằm hẳn trong vùng riêng (AD-3)
+**And** chỉ người giữ membership tạo được Chuyển khoản ra khỏi `pf:{m}` (AD-3)
+
+**Given** chủ Quỹ ở S26 của Quỹ riêng
+**When** bấm "Điều chỉnh số dư"
+**Then** chủ Quỹ tự điều chỉnh được; Giao dịch điều chỉnh nằm ở vùng riêng (D-1, FR-8)
+
+**Given** Mẫu, gợi ý ghi chú có dùng Quỹ riêng
+**When** lưu hoặc gợi ý
+**Then** Mẫu dùng Quỹ riêng nằm ở vùng riêng, chỉ chủ Quỹ thấy; gợi ý ghi chú của người khác không lấy từ Giao dịch trong Quỹ riêng (FR-13, FR-16, UX-DR337)
+
+### Story 6.3: Chuyển khoản vào Quỹ riêng của người khác
+
+As a Thành viên được ghi,
+I want chuyển tiền vào Quỹ riêng của vợ/chồng mà không thấy tên hay số dư quỹ đó,
+So that tôi ghi được "chuyển cho Lan tiêu riêng" mà vẫn tôn trọng riêng tư của Lan.
+
+**Acceptance Criteria:**
+
+**Given** S11 tab Chuyển khoản
+**When** mở bộ chọn Đích
+**Then** có nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên (đang `active`, có Quỹ riêng, `accepts_private_transfers = true`) một hàng "Quỹ riêng của Lan" kèm khoá và dòng phụ "Ẩn tên Quỹ và Số dư"; không có ở Nguồn hay ở Thu/Chi; mọi Quỹ riêng của cùng một người chung một nhãn (FR-13, UX-DR325, UX-DR332, UX-DR374)
+**And** chọn rồi thì nút ⇄ tắt và đọc lý do (UX-DR313)
+
+**Given** lưu Chuyển khoản tới "Quỹ riêng của Lan"
+**When** ghi
+**Then** Chuyển khoản ở sổ chung với Đích `pf:{membership_id của Lan}`; dòng hiện "Techcombank → Quỹ riêng của Lan" kèm `private-fund-badge`; Số dư Techcombank giảm như mọi Chuyển khoản (FR-13, UX-DR329)
+**And** lưu lúc offline cũng được; Quỹ thật được xác định khi đồng bộ (UX-DR387)
+
+**Given** máy của Lan đã có snapshot từ máy chủ cho cả sổ chung và vùng riêng
+**When** use case `PinIncomingPrivateTransfers` chạy dưới khoá một-máy
+**Then** nó ghi `transfer_side` ghim Chuyển khoản vào Quỹ nhận mặc định **tại lúc lưu**; đổi mặc định sau đó không chuyển khoản cũ; nếu tiền tệ Chuyển khoản khác tiền tệ Quỹ thì ghi `to_amount` và `to_fx_to_main`; Lan thấy khoản nhận với tên Quỹ thật (AD-3, AD-21, UX-DR327)
+**And** chỉ Lan đổi Quỹ nhận của khoản đó được, bằng `repin` (AD-3)
+
+**Given** S12 của Chuyển khoản chạm Quỹ riêng của Lan
+**When** người khác xem
+**Then** Người tạo của Chuyển khoản vào có Sửa và Xoá (Đích khoá ở "Quỹ riêng của Lan"); mọi người khác kể cả Chủ hộ chỉ xem, có dòng lý do "Giao dịch có Quỹ riêng của Lan — chỉ Lan hoặc người tạo sửa được"; Lan đủ hành động trên mọi Giao dịch của Quỹ mình (UX-DR335, AD-3)
+**And** Lịch sử sửa ở mọi phiên bản ghi phía Quỹ là "Quỹ riêng của Lan" (FR-15, UX-DR334)
+
+### Story 6.4: Kín trên mọi bề mặt và trong file xuất
+
+As a chủ Quỹ riêng,
+I want chắc chắn không chỗ nào trong app hay file xuất của người khác lộ Quỹ riêng của tôi,
+So that riêng tư được thực thi thật chứ không chỉ ẩn giao diện.
+
+**Acceptance Criteria:**
+
+**Given** bộ test hai Người dùng (chủ Quỹ và Chủ hộ) trên cùng Hộ có Quỹ riêng với Thu, Chi, Chuyển khoản vào/ra
+**When** Chủ hộ xem Sổ (mọi cách xem), S14, Home (Period card, Số dư, Giao dịch gần đây), S24, S26 phía bên kia, Báo cáo mọi tab, tìm kiếm và lọc, S12 và Lịch sử sửa, Mẫu, gợi ý ghi chú
+**Then** Chủ hộ chỉ thấy Chuyển khoản vào/ra với nhãn "Quỹ riêng của <tên>"; không có dòng, nhãn che hay dòng gộp nào của Thu/Chi bên trong; mọi tổng không gồm chúng; không lọc được theo Quỹ riêng đó; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện (FR-13, UX-DR329–UX-DR334)
+**And** Chuyển khoản vào/ra Quỹ riêng vẫn tính vào Số dư Tài khoản tiền phía bên kia (UX-DR331)
+
+**Given** chủ Quỹ xem cùng các bề mặt đó
+**When** xem
+**Then** Thu/Chi trong Quỹ riêng của mình vào Period card, tổng Sổ, Báo cáo của chính mình — báo cáo của hai người có thể khác nhau (FR-13, UX-DR324)
+
+**Given** xuất Excel, CSV, JSON (Story 5.1, 5.2)
+**When** chủ Quỹ xuất
+**Then** file gồm toàn bộ dữ liệu Quỹ riêng của chính mình (CR-3)
+**And** khi người khác xuất, Chuyển khoản vào/ra Quỹ riêng của chủ Quỹ ghi "Quỹ riêng", không kèm tên, và không có gì khác của Quỹ riêng đó (D-3, FR-31)
+
+### Story 6.5: Đổi Giao dịch giữa sổ chung và Quỹ riêng
+
+As a chủ Quỹ riêng,
+I want sửa một Giao dịch từ tài khoản chung sang Quỹ riêng của mình (hoặc ngược lại),
+So that tôi sửa được khi lỡ ghi nhầm chỗ.
+
+**Acceptance Criteria:**
+
+**Given** chủ Quỹ sửa Tài khoản tiền của một Thu/Chi từ tài khoản chung sang Quỹ riêng của mình
+**When** lưu
+**Then** `LedgerWriter` ghi bản ở vùng đích **giữ nguyên ID** (`create`, hoặc `move_in` đè lên xác ghi `moved` của chính ID đó); bản cũ thành xác ghi `move_out` đã xoá sạch (chỉ còn `id`, `moved: true`, `deleted_at`, trường bất biến và trường AD-12), không `restore` được (AD-22)
+**And** khoản Chi phí đi kèm chuyển theo vùng đích; Lịch sử sửa cũ ở lại vùng cũ, lịch sử mới ở vùng mới (AD-22)
+
+**Given** adapter đọc gặp cả bản còn sống và xác ghi `moved` cùng ID
+**When** dựng `LedgerStore`
+**Then** khử trùng theo ID và ưu tiên bản còn sống; máy người khác không còn thấy Giao dịch đã chuyển vào vùng riêng (AD-22, FR-13)
+
+### Story 6.6: Quỹ riêng khi rời Hộ hoặc xoá tài khoản
+
+As a Thành viên,
+I want biết rõ Quỹ riêng của tôi bị xoá hẳn khi tôi rời Hộ hay xoá tài khoản,
+So that không ai, kể cả Chủ hộ, đọc được nó sau khi tôi đi.
+
+**Acceptance Criteria:**
+
+**Given** Thành viên có Quỹ riêng với dữ liệu thật
+**When** rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản (Command của Epic 2 và Epic 5)
+**Then** vùng `private/{membership_id}` bị xoá hẳn; Chuyển khoản vào/ra ở sổ chung ở lại, vẫn tính vào Số dư phía bên kia, phía Quỹ hiện "Quỹ riêng của <tên>" (xoá tài khoản: "Quỹ riêng của Thành viên cũ"); không ai xem hay khôi phục được (FR-6, FR-31, AD-3, UX-DR325, UX-DR340)
+**And** màn xác nhận rời Hộ và xoá tài khoản nhắc xuất file trước nếu muốn giữ (FR-6)
+
+**Given** người đó vào lại Hộ bằng Lời mời mới
+**When** có `membership_id` mới
+**Then** Quỹ riêng cũ không quay lại; Quỹ cũ không còn trong bộ chọn Đích của người khác (AD-23, UX-DR340)
+
+## Epic 7: Mọi loại Tài khoản tiền như Money Manager
+
+Thẻ tín dụng có sao kê, Số phải trả và Trả góp; khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản, cho mượn/đi mượn và biểu đồ tài sản ròng; Chuyển khoản tính như Chi; đa tiền tệ kể cả Chuyển khoản khác tiền tệ. Trước khi làm, chủ sản phẩm kiểm tra trên máy đang dùng Money Manager cách tính số phải trả khi có Trả góp và cách hiện Chuyển khoản tính như Chi (điểm kiểm tra #1, #2, #5, #6).
+
+**FRs:** FR-9, FR-10, FR-11, FR-50, FR-53 · **Quyết định:** D-5 · **UJ:** UJ-3 · **Kiến trúc:** AD-8 (`installment_plans`), AD-10, AD-11, AD-13 (quy tắc ngày 29–31) · **UX-DR:** UX-DR164, UX-DR166, UX-DR209, UX-DR222, UX-DR348–UX-DR350, UX-DR353, UX-DR354, UX-DR370, UX-DR372; component `net-worth-chart`, `collapsible-field`
+**UX-DR bổ sung (rà độ phủ):** UX-DR129 (C), UX-DR139 (M), UX-DR264
+
+### Story 7.1: Thẻ tín dụng và Dư nợ
+
+As a Chủ hộ,
+I want khai báo thẻ tín dụng với tài khoản thanh toán, ngày chốt sao kê, ngày thanh toán,
+So that tôi luôn biết thẻ đang nợ bao nhiêu.
+
+**Acceptance Criteria:**
+
+**Given** S25 chọn loại thẻ tín dụng
+**When** lưu
+**Then** thẻ có Tài khoản tiền thanh toán, ngày chốt sao kê, ngày thanh toán; ngày 29–31 mà tháng không có thì dùng ngày cuối tháng (FR-9, UX-DR370)
+
+**Given** khoản Chi bằng thẻ
+**When** ghi
+**Then** là Chi tại ngày chi (báo cáo theo ngày chi), Số dư thẻ âm; S27 hiện **Dư nợ** = tổng Chi chưa trả (= Số dư thẻ đổi dấu), không dấu, chữ trung tính, có dòng giải thích; S24 vẫn hiện Số dư thẻ là số âm (FR-9, UX-DR166, UX-DR372)
+
+**Given** S27
+**When** mở
+**Then** thứ tự Dư nợ → khối Thẻ chỉ đọc (sửa ở S25) → Giao dịch gần đây của thẻ; là màn con giữ bottom-nav tab cha (UX-DR372)
+**And** file xuất (Epic 5) có thêm cài đặt thẻ (FR-31)
+
+### Story 7.2: Số phải trả và nút Trả thẻ
+
+As a Chủ hộ,
+I want thấy số phải trả của chu kỳ sao kê đã chốt và trả bằng một chạm,
+So that tôi trả thẻ đúng hạn và dư nợ khớp sao kê ngân hàng.
+
+**Acceptance Criteria:**
+
+**Given** thẻ có chu kỳ sao kê đã chốt gần nhất
+**When** tính
+**Then** **Số phải trả** = Chi trong chu kỳ đó − phần đã trả, kèm giải thích (chu kỳ, phần Chi, hạn trả), hiện ở S27 ngay dưới Dư nợ; giá trị luôn được tính, không lưu (FR-9, AD-11, UX-DR372)
+
+**Given** S27
+**When** bấm "Trả <Số phải trả> từ <Tài khoản thanh toán>"
+**Then** S11 mở Chuyển khoản từ tài khoản thanh toán sang thẻ, số tiền điền sẵn, sửa được trước khi lưu; trả sớm, trả một phần, trả nhiều lần đều được; mỗi lần giảm Dư nợ và Số phải trả (FR-9, UX-DR372, UJ-3)
+
+### Story 7.3: Trả góp khi ghi khoản Chi trên thẻ
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi một khoản mua trả góp n tháng trên thẻ,
+So that báo cáo tính đủ khoản Chi ngày mua mà số phải trả mỗi tháng chỉ gồm phần đến hạn.
+
+**Acceptance Criteria:**
+
+**Given** S11 tab Chi với Tài khoản tiền là thẻ tín dụng
+**When** mở trường thu gọn "Trả góp" và nhập n tháng
+**Then** hiện trước số tiền mỗi phần (= tổng / n, phần lẻ dồn vào phần đầu); tài khoản khác thẻ không có trường này (FR-53, UX-DR222, UX-DR348)
+
+**Given** lưu
+**When** ghi
+**Then** một Giao dịch Chi đủ số tiền vào ngày mua và một `installment_plans` (`transaction_id`, `card_account_id`, `n`, `start_cycle`, số tiền mỗi phần) trong cùng batch; không sinh Giao dịch cho từng phần (FR-53, AD-8)
+
+**Given** chu kỳ sao kê đã chốt
+**When** tính Số phải trả
+**Then** = Chi trong chu kỳ **không tính khoản có Trả góp** + phần Trả góp đến hạn trong chu kỳ − phần đã trả; mỗi khoản Chi chỉ vào số phải trả một lần (FR-9) [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+**And** test với ví dụ chuẩn: chốt ngày 20; 15/3 mua tủ lạnh 12.000.000đ trả góp 6 tháng + ăn tối 500.000đ → Chi tháng 3 = 12.500.000đ; Dư nợ 12.500.000đ; Số phải trả chu kỳ chốt 20/3 = 2.500.000đ; Trả góp đã trả 1/6, còn lại 10.000.000đ; trả 2.500.000đ → Dư nợ còn 10.000.000đ (FR-9)
+
+**Given** S12 của khoản Chi có Trả góp và S27
+**When** xem
+**Then** S12 có khối Trả góp (đã trả x/n, còn lại, tổng); S27 có "Trả góp đang chạy" với mỗi khoản: tên, Danh mục · ngày mua · n phần × số tiền, "đã trả x/n · Còn lại X trên Y"; x/n tính theo chu kỳ sao kê đã chốt (FR-53, UX-DR348, UX-DR372)
+
+### Story 7.4: Gắn, sửa và tất toán sớm Trả góp
+
+As a Chủ hộ hoặc Người ghi,
+I want gắn Trả góp cho khoản Chi đã ghi, sửa số tháng hoặc tất toán sớm,
+So that Trả góp trong sổ khớp với hợp đồng thật với ngân hàng.
+
+**Acceptance Criteria:**
+
+**Given** S12 của một khoản Chi trên thẻ, hoặc S27 › "Gắn Trả góp" → chọn khoản Chi của thẻ
+**When** nhập n
+**Then** app tính sẵn "đã trả x/n" từ ngày mua và các chu kỳ sao kê đã chốt, kèm giải thích; không cho sửa x bằng tay (FR-53, UX-DR349, D-5)
+
+**Given** S27 hoặc S12
+**When** chọn "Sửa" (đổi n) hoặc "Tất toán sớm"
+**Then** hộp thoại nói phần chưa đến hạn xử lý thế nào; khoản Chi gốc giữ nguyên; tất toán sớm dồn hết phần còn lại vào chu kỳ sao kê kế tiếp [ASSUMPTION]; Lịch sử sửa gắn vào `transaction_id` của khoản Chi gốc (FR-53, AD-8, UX-DR350)
+**And** file xuất (Epic 5) có thêm Trả góp (FR-31)
+
+### Story 7.5: Khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản
+
+As a Chủ hộ,
+I want tạo các loại tài khoản vay nợ và tài sản như Money Manager,
+So that sổ phản ánh đủ những gì nhà tôi có và nợ.
+
+**Acceptance Criteria:**
+
+**Given** S25
+**When** chọn loại khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản, cho mượn hoặc đi mượn
+**Then** tạo được với các trường chung (tên, tiền tệ, số dư ban đầu, nhóm mặc định theo loại, Tính vào tổng, Ẩn) (FR-10, UX-DR370)
+
+**Given** tài khoản thấu chi
+**When** Số dư âm
+**Then** được phép âm và tính là nợ [ASSUMPTION: hành xử như nhóm Overdrafts của MM — kiểm tra trên máy đang dùng MM] (FR-10)
+
+**Given** bất động sản hoặc đầu tư
+**When** Chủ hộ cập nhật giá trị
+**Then** dùng "Điều chỉnh số dư" (FR-8); không theo dõi giá thị trường hay danh mục đầu tư (FR-10)
+
+### Story 7.6: Tài sản ròng và biểu đồ xu hướng
+
+As a Thành viên,
+I want thấy tài sản ròng của nhà qua từng Kỳ,
+So that tôi biết nhà mình đang giàu lên hay nợ thêm.
+
+**Acceptance Criteria:**
+
+**Given** S24
+**When** mở
+**Then** `net-worth-chart` ở đầu: một điểm mỗi Kỳ cho tài sản ròng, tổng tài sản, tổng nợ; dòng tóm tắt bằng chữ (giá trị hôm nay + chênh lệch so với Kỳ trước); không nhãn trục tung, giá trị ở chú giải và "Xem dạng bảng"; chú thích "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác." (FR-10, UX-DR209)
+
+**Given** tính tài sản ròng
+**When** cộng
+**Then** = tổng Số dư mọi Tài khoản tiền đang "Tính vào tổng"; khoản vay, đi mượn, thấu chi âm, dư nợ thẻ là số âm; Tiền tệ phụ quy đổi theo tỷ giá đã lưu từng Giao dịch; chỉ gồm Quỹ riêng của chính người xem; tính bằng hàm thuần, không lưu (FR-10, FR-13, AD-11)
+
+### Story 7.7: Chuyển khoản tính như Chi
+
+As a Chủ hộ,
+I want đánh dấu tài khoản tiết kiệm, bảo hiểm, đầu tư, khoản vay để tiền chuyển vào đó tính là Chi,
+So that tiền đóng bảo hiểm hằng tháng hiện trong tổng chi như trên Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** S25 của tài khoản tiết kiệm, bảo hiểm, đầu tư hoặc khoản vay
+**When** Chủ hộ bật/tắt "Chuyển khoản tính như Chi" (mặc định tắt)
+**Then** hộp thoại "Áp cho cả Chuyển khoản cũ, báo cáo sẽ tính lại"; cài đặt nằm trên Tài khoản tiền, không ghi gì vào Giao dịch (FR-50, AD-11, UX-DR353)
+
+**Given** cài đặt đang bật
+**When** tính tổng Sổ, báo cáo, widget và Carry-over
+**Then** mọi Chuyển khoản **vào** tài khoản đó tính là Chi; trong Sổ vẫn là dòng Chuyển khoản (không Danh mục, trung tính) + tag "Tính như Chi"; Báo cáo tab Danh mục có dòng riêng mang tên Tài khoản tiền đích; tab Tài khoản tiền/Quỹ tính cho tài khoản nguồn để tổng các dòng = tổng Chi; không vào Ngân sách theo Danh mục (FR-50, UX-DR353)
+**And** Chuyển khoản **ra** (rút tiết kiệm, nhận tiền bảo hiểm) vẫn là Chuyển khoản, không tính là Thu [ASSUMPTION: kiểm tra trên máy đang dùng MM]; `summary-card` ghi "trừ Chuyển khoản tính như Chi" (UX-DR189)
+
+### Story 7.8: Tiền tệ phụ và tỷ giá hiện hành
+
+As a Chủ hộ,
+I want thêm Tiền tệ phụ với tỷ giá và tạo Tài khoản tiền bằng tiền tệ đó,
+So that tôi ghi được tài khoản đô la hay ví tiền khi đi du lịch.
+
+**Acceptance Criteria:**
+
+**Given** S23 › Tiền tệ phụ (Chủ hộ)
+**When** thêm tiền tệ và tỷ giá hiện hành, hoặc "Cập nhật mọi tỷ giá"
+**Then** tỷ giá lưu là chuỗi thập phân ở `currencies/{code}`; cập nhật bằng tay hoặc lấy gợi ý tự động — chỉ đổi khi Chủ hộ chủ động xác nhận; áp cho Giao dịch mới, không đổi Giao dịch cũ (FR-11, AD-10, UX-DR354)
+
+**Given** Hộ đã có Giao dịch
+**When** xem Tiền chính ở S23
+**Then** Tiền chính chỉ đọc [ASSUMPTION] (FR-11)
+
+**Given** S25
+**When** tạo Tài khoản tiền bằng Tiền tệ phụ
+**Then** số dư ban đầu quy đổi về Tiền chính theo tỷ giá hiện hành lúc tạo; số chữ số lẻ theo chuẩn tiền tệ (VND 0; USD, EUR 2) (FR-11)
+
+### Story 7.9: Ghi bằng Tiền tệ phụ và Chuyển khoản khác tiền tệ
+
+As a người ghi sổ,
+I want ghi khoản chi bằng đô la và chuyển tiền giữa tài khoản VND với tài khoản USD,
+So that số dư mỗi bên đúng theo tiền tệ của nó và tổng vẫn quy về đồng.
+
+**Acceptance Criteria:**
+
+**Given** S11 Thu/Chi với Tài khoản tiền bằng Tiền tệ phụ
+**When** nhập số tiền
+**Then** số tiền theo tiền tệ của tài khoản; trường "Tỷ giá" thu gọn điền sẵn tỷ giá hiện hành, sửa được cho riêng Giao dịch, dòng phụ "≈ X ₫"; Giao dịch lưu `fx_to_main`; không ghi Thu/Chi bằng tiền tệ khác tiền tệ của tài khoản [ASSUMPTION: kiểm tra trên máy đang dùng MM] (FR-11, UX-DR354)
+
+**Given** Chuyển khoản giữa hai tài khoản khác tiền tệ
+**When** nhập
+**Then** có ba ô số tiền nguồn, tỷ giá, số tiền đích; sửa tỷ giá hoặc số tiền đích thì ô kia tự tính lại và hiện nhãn "đã tính lại" (không chỉ đổi màu); lưu `to_amount` và `to_fx_to_main`; tỷ giá nguồn→đích chỉ suy ra để hiển thị; phí theo tiền tệ nguồn (FR-11, FR-14, AD-10, UX-DR354)
+
+**Given** mọi tổng (báo cáo, Sổ, tài sản ròng, Ngân sách)
+**When** tính
+**Then** quy đổi từng Giao dịch về Tiền chính theo tỷ giá đã lưu của chính nó, qua một hàm làm tròn half-even; dòng Giao dịch hiện tiền tệ gốc (FR-11, AD-10)
+
+## Epic 8: Sổ tự chạy — Giao dịch định kỳ và Carry-over
+
+Tiền học của Bin tự hiện mỗi Kỳ, bỏ qua được riêng một lần; số dư chuyển sang Kỳ sau đúng như Money Manager. Trước khi làm, chủ sản phẩm kiểm tra trên máy đang dùng Money Manager điểm #7 (định kỳ "đầu tháng") và #10 (Carry-over).
+
+**FRs:** FR-17, FR-54 · **UJ:** UJ-5 (phần P1; nhắc trước ngày là FR-28, P2) · **Kiến trúc:** AD-3, AD-7, AD-11, AD-13, AD-21 · **UX-DR:** UX-DR171, UX-DR206, UX-DR337, UX-DR358, UX-DR359, UX-DR361, UX-DR386; component `carry-over-row`
+**UX-DR bổ sung (rà độ phủ):** UX-DR405, UX-DR406
+
+### Story 8.1: Tạo và quản lý Giao dịch định kỳ
+
+As a Chủ hộ hoặc Người ghi,
+I want tạo Giao dịch Thu, Chi hoặc Chuyển khoản lặp mỗi N ngày, tuần, tháng hoặc năm,
+So that những khoản cố định như học phí, tiền điện không phải ghi tay mỗi lần.
+
+**Acceptance Criteria:**
+
+**Given** Hộ › Giao dịch định kỳ (S32; desktop: Settings › Recurring)
+**When** tạo một quy tắc
+**Then** form như S11 (Thu, Chi hoặc Chuyển khoản) cộng chu kỳ "mỗi N ngày/tuần/tháng/năm", ngày bắt đầu, và cách hiện lần lặp: **vào đúng ngày** hoặc **từ ngày đầu Kỳ** chứa ngày đó (FR-17, UX-DR171)
+**And** `recurring_rules` có `effective_from` và `version`; Chủ hộ và Người ghi tạo được, Người xem không; có test Rules (AD-13, FR-5)
+
+**Given** quy tắc dùng Quỹ riêng của chính người tạo
+**When** lưu
+**Then** quy tắc nằm ở vùng riêng, chỉ chủ Quỹ thấy; người khác không chọn được "Quỹ riêng của <tên>" làm Đích của quy tắc [ASSUMPTION — UX-Q21] (FR-13, AD-3, UX-DR337)
+
+**Given** S32 trống
+**When** mở
+**Then** một câu nói danh sách là gì + nút tạo theo Vai trò (UX-DR265)
+
+### Story 8.2: Tự sinh lần lặp đúng một lần
+
+As a Thành viên,
+I want lần lặp tự xuất hiện trong sổ đúng ngày mà không bao giờ bị trùng,
+So that sổ đúng dù cả nhà mở app trên nhiều máy hay mất mạng lúc đến hạn.
+
+**Acceptance Criteria:**
+
+**Given** máy của Thành viên được ghi mở app lúc có mạng
+**When** listener của quy tắc và sổ đã có snapshot từ máy chủ
+**Then** tác vụ sinh chạy dưới khoá một-máy (Web Locks trên web), sinh tới hôm nay (chế độ "từ đầu Kỳ" thì tới cuối Kỳ hiện tại); mỗi lần lặp một batch qua `LedgerWriter`, ID UUID v5 `(rule_id, ngày lặp)`, `created_by = rule.created_by`, `generated_by` = người trên máy đã sinh; không dùng Cloud Function (FR-17, AD-13, AD-21)
+**And** người dùng không thấy bước sinh (UX-DR386)
+
+**Given** hai máy cùng sinh một lần lặp
+**When** đồng bộ
+**Then** chỉ một Giao dịch tồn tại (tạo trùng ID xác định được coi là thành công); có contract test với hai máy (FR-17, AD-12)
+
+**Given** lần lặp đến hạn khi mọi máy mất mạng
+**When** máy đầu tiên có mạng lại mở app
+**Then** lần lặp được sinh với đúng ngày của nó (FR-17)
+**And** lần lặp hằng tháng/hằng năm vào ngày 29–31 mà tháng không có thì rơi vào ngày cuối tháng (FR-17)
+
+**Given** máy của Người xem, hoặc máy không có quyền tạo đúng Giao dịch đó (ví dụ nguồn là `pf:` của người khác)
+**When** mở app
+**Then** không sinh; Rules chỉ cho tạo lần lặp khi quy tắc còn sống, `occurred_on ≥ effective_from` và `rule_version` khớp (FR-17, AD-13)
+**And** lần lặp hiện trước (chế độ "từ đầu Kỳ") tính vào Số dư và báo cáo theo ngày của nó [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+### Story 8.3: Lần lặp sắp tới, sửa hoặc bỏ qua một lần
+
+As a Chủ hộ hoặc Người ghi,
+I want xem các lần lặp sắp tới, sửa hoặc bỏ qua riêng một lần, hoặc đổi lịch từ nay về sau,
+So that tháng trường cho nghỉ hè tôi bỏ qua học phí mà không phải sửa cả chuỗi.
+
+**Acceptance Criteria:**
+
+**Given** S32
+**When** xem "Lần lặp sắp tới"
+**Then** danh sách lần lặp của mọi quy tắc mình được xem, sắp theo ngày; là phép suy ra bằng hàm thuần, không lưu; không gồm quy tắc dính Quỹ riêng của người khác (FR-17, AD-13, FR-13)
+
+**Given** một lần lặp sắp tới
+**When** chọn "Bỏ qua lần này"
+**Then** tạo trước xác ghi của lần lặp đó (cùng ID UUID v5, có `deleted_at`) nên máy nào cũng không sinh lại (FR-17, AD-13)
+**And** test UJ-5: bỏ qua lần tháng 6 → báo cáo Kỳ tháng 6 không có học phí, Kỳ tháng 7 tự có lại
+
+**Given** một lần lặp
+**When** chọn "Sửa lần này"
+**Then** chỉ Giao dịch của lần đó đổi; chuỗi giữ nguyên (FR-17)
+
+**Given** sửa lịch của quy tắc
+**When** lưu
+**Then** `version` tăng, thay đổi chỉ áp từ `effective_from`; lần lặp đã sinh trước đó giữ nguyên (AD-13)
+
+### Story 8.4: Chuyển số dư sang Kỳ sau (Carry-over)
+
+As a Chủ hộ,
+I want bật chuyển số Còn lại cuối Kỳ sang đầu Kỳ kế tiếp,
+So that sổ của nhà tôi xem giống hệt cách tôi đã quen trên Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** S23 công tắc "Chuyển số dư sang Kỳ sau" (Chủ hộ, mặc định tắt)
+**When** bật hoặc tắt
+**Then** hộp thoại nói các cách xem sổ sẽ tính lại; cài đặt nằm ở `settings`, không ghi gì vào Giao dịch (FR-54, AD-11, UX-DR361)
+
+**Given** Carry-over đang bật
+**When** xem Sổ › Ngày, Lịch, Tổng kết
+**Then** đầu mỗi Kỳ có `carry-over-row` "Chuyển từ Kỳ trước" (không phải Giao dịch, không chạm được), đã gồm phần chuyển từ các Kỳ trước nữa; Còn lại của Kỳ mới tính cả phần này; chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch trong Hộ, kể cả khi bật sau (FR-54, UX-DR206, UX-DR358, UX-DR359) [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+**Given** Carry-over đang bật
+**When** xem Báo cáo, Ngân sách, Sổ › Tuần/Tháng, "Tổng của kết quả", thẻ theo Tài khoản tiền ở S14, màn Tài khoản tiền
+**Then** không có phần chuyển sang; màn Tài khoản tiền luôn hiện Số dư luỹ kế; Period card trên Home và widget tổng không gồm phần chuyển sang [ASSUMPTION — UX-Q18] (FR-54, UX-DR361)
+
+**Given** tính Còn lại để chuyển sang
+**When** cộng
+**Then** theo quy tắc tổng FR-25 (gồm ngoại lệ Chuyển khoản tính như Chi) và theo quyền xem của từng người (FR-13); bằng hàm thuần, không lưu (FR-54, AD-11)
+
+## Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
+
+Chủ hộ nhập file Excel theo mẫu và file xuất của Money Manager vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. **Cần file xuất mẫu thật từ máy đang dùng Money Manager trước khi bắt đầu epic này.**
+
+**FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
+**UX-DR bổ sung (rà độ phủ):** UX-DR399, UX-DR400
+
+### Story 9.1: Nhập hàng loạt từ file Excel theo mẫu
+
+As a Chủ hộ,
+I want tải file Excel mẫu, điền Giao dịch từ bất kỳ nguồn nào rồi nhập vào Hộ,
+So that tôi đưa được dữ liệu cũ vào OurMoney mà không phải ghi tay từng dòng.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Nhập (S35; chỉ Chủ hộ thấy mục này [ASSUMPTION])
+**When** chọn nguồn "Excel theo mẫu" và "Tải file mẫu"
+**Then** nhận file `.xlsx` với tên cột theo Ngôn ngữ giao diện, đúng bộ cột của file xuất Excel ở Story 5.1 (ngày giờ, loại, số tiền, tiền tệ, Tài khoản tiền, Tài khoản tiền đích, tỷ giá, số tiền đích, phí, Danh mục, Danh mục con, ghi chú, Tag; không có cột Quỹ), có nhận diện phiên bản mẫu (FR-57, AD-15, UX-DR351)
+**And** thư viện đọc/ghi Excel được chọn và ghi lý do trong story này (Deferred)
+
+**Given** chọn một file đã điền
+**When** app đọc trên máy (không gửi file lên máy chủ)
+**Then** hiện xem trước: số dòng hợp lệ, từng dòng lỗi kèm lý do, đề xuất ánh xạ hoặc tạo mới Danh mục/Tài khoản tiền chưa có; không ghi gì tới khi xác nhận; file sai định dạng báo "File không đúng định dạng <nguồn>" kèm link tải file mẫu (FR-57, AD-15, UX-DR267)
+**And** cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem (kể cả Quỹ riêng của chính họ); dòng Chuyển khoản bỏ qua cột Danh mục (FR-57, UX-DR338)
+
+**Given** xác nhận nhập và có mạng
+**When** ghi
+**Then** mỗi dòng có ID UUID v5 `(hid, nguồn, dấu vân tay dòng)`, chỉ-cho-tạo, mang `import_batch_id`, ghi qua `LedgerWriter` theo giới hạn tra cứu Rules; thanh tiến độ "Đang nhập 1.204 / 3.500 dòng", thông báo theo mốc 25% (AD-25, UX-DR267)
+**And** nhập lại cùng file, hoặc chạy tiếp sau khi dừng giữa chừng, không tạo Giao dịch trùng; xem trước báo số dòng trùng sẽ bỏ qua (FR-57, UX-DR351)
+
+**Given** mất mạng
+**When** ở S35
+**Then** nút Nhập tắt kèm lý do "Cần mạng để nhập file"; mất mạng giữa chừng thì báo đúng tình trạng và cho "Thử lại" để chạy tiếp mà không trùng (AD-25, UX-DR252, UX-DR267)
+
+### Story 9.2: Nhập file xuất của Money Manager
+
+As a Chủ hộ đang dùng Money Manager,
+I want nhập thẳng file xuất của Money Manager với Tài khoản tiền, Danh mục và Giao dịch nhiều năm,
+So that cả nhà chuyển sang OurMoney mà không mất lịch sử.
+
+**Acceptance Criteria:**
+
+**Given** file xuất Excel/CSV mẫu thật từ máy đang dùng Money Manager đã có trong bộ test
+**When** chọn nguồn "Money Manager" ở S35
+**Then** app đọc được Tài khoản tiền (tên, nhóm, tiền tệ, số dư ban đầu), Danh mục và Danh mục con, Thu và Chi (kể cả số âm), Chuyển khoản, ghi chú, ngày giờ, tiền tệ (FR-30)
+
+**Given** dữ liệu Money Manager
+**When** chuyển thành Giao dịch OurMoney
+**Then** hai dòng chuyển đi/chuyển đến của cùng một Chuyển khoản ghép thành **một** Chuyển khoản; phí thành khoản Chi gắn kèm (`fee_of`); Chuyển khoản khác tiền tệ giữ số tiền hai phía; khoản Chi trả góp vào sổ với đủ số tiền ở ngày mua; dòng Chuyển khoản bỏ qua Danh mục (FR-30, FR-14, FR-11, FR-53)
+
+**Given** xem trước
+**When** có Danh mục hoặc Tài khoản tiền chưa khớp
+**Then** app đề xuất tạo mới hoặc gộp vào cái có sẵn trước khi ghi; một tài khoản Money Manager ánh xạ được thành Quỹ chung [ASSUMPTION] (FR-30, UJ-1)
+**And** dùng chung bộ máy ghi của Story 9.1 (UUID v5, chỉ-cho-tạo, `import_batch_id`, tiến độ, nhập lại không trùng)
+
+### Story 9.3: Danh sách việc cần khai lại sau khi nhập
+
+As a Chủ hộ,
+I want sau khi nhập thấy ngay những gì Money Manager không xuất được và phải khai lại,
+So that tôi không quên cài đặt thẻ, Trả góp hay Giao dịch định kỳ.
+
+**Acceptance Criteria:**
+
+**Given** một lần nhập Money Manager vừa xong
+**When** S35 hiện màn kết thúc
+**Then** liệt kê việc cần khai lại, mỗi mục liên kết tới đúng màn: cài đặt thẻ (S25), Tính vào tổng (S25), Chuyển khoản tính như Chi (S25), Trả góp đang chạy (S27 › Gắn Trả góp — x/n tính sẵn, D-5), Giao dịch định kỳ (S32), Mẫu (S31); các mục cho tính năng chưa có (Ngân sách, Ghi chú theo ngày, ảnh) hiện dạng chữ, liên kết được bổ sung khi các epic đó xong (FR-30, UX-DR378)
+**And** mục tự đánh dấu đã làm khi màn đích được lưu [ASSUMPTION]
+
+**Given** luồng UJ-1 trên môi trường `dev`
+**When** chạy test đầu cuối
+**Then** đăng nhập Google → đồng ý → tạo Hộ ngày bắt đầu Kỳ 5 → nhập file Money Manager mẫu, thấy dòng lỗi được chỉ rõ, sửa ánh xạ Danh mục, xác nhận → gửi Lời mời Người ghi → người được mời mở link trên bản web điện thoại, đăng nhập và thấy đúng Số dư các Tài khoản tiền vừa nhập (UJ-1)
+
+### Story 9.4: Hoàn tác một lần nhập
+
+As a Chủ hộ,
+I want hoàn tác cả một lần nhập khi phát hiện ánh xạ sai,
+So that tôi nhập lại cho đúng mà không phải xoá tay hàng nghìn dòng.
+
+**Acceptance Criteria:**
+
+**Given** S35 có danh sách các lần nhập của Hộ
+**When** chọn "Hoàn tác" một lần nhập và xác nhận (hộp thoại nêu số Giao dịch bị xoá)
+**Then** mọi bản ghi mang `import_batch_id` đó bị xoá mềm qua `LedgerWriter`; cần mạng; Danh mục/Tài khoản tiền tạo mới trong lần nhập mà không còn Giao dịch nào thì được đề xuất xoá (AD-25, UX-DR201)
+
+**Given** đã hoàn tác
+**When** nhập lại cùng file
+**Then** các dòng được tạo lại bình thường (xác ghi của lần trước được `restore` hoặc ghi lại theo giao thức AD-12), không bị coi là trùng (AD-12, AD-25)
+
+## Epic 10: Ngân sách và xu hướng
+
+Chủ hộ đặt Ngân sách theo Danh mục cho mỗi Kỳ, tự sao từ Kỳ trước; mọi Thành viên xem Ngân sách so với thực chi và xu hướng Thu/Chi qua nhiều Kỳ, kể cả xu hướng của một Danh mục.
+
+**FRs:** FR-26, FR-24 (xu hướng nhiều khoảng) · **Kiến trúc:** AD-2, AD-7 (ID Ngân sách UUID v5), AD-11 · **UX-DR:** UX-DR125, UX-DR156, UX-DR157, UX-DR210, UX-DR211, UX-DR309, UX-DR311, UX-DR360, UX-DR363, UX-DR364, UX-DR376; component `budget-bar`, `chart-frame`, `primary-tabs`
+**UX-DR bổ sung (rà độ phủ):** UX-DR130 (D), UX-DR262
+
+### Story 10.1: Đặt Ngân sách theo Danh mục
+
+As a Chủ hộ,
+I want đặt hạn mức chi cho từng Danh mục mỗi Kỳ, tự lấy lại hạn mức Kỳ trước,
+So that cả nhà biết tháng này được tiêu bao nhiêu cho từng khoản.
+
+**Acceptance Criteria:**
+
+**Given** tab Ngân sách (S18), Chủ hộ bấm "Sửa Ngân sách" (ẩn với người khác)
+**When** chọn một Danh mục Chi
+**Then** màn con toàn phần (quay lại + "Ngân sách <Danh mục>", không bottom-nav) có Danh mục, Kỳ, `amount-input` + bàn phím số, dòng "Sao từ Kỳ trước: X", nút "Lưu · X" (FR-26, UX-DR364)
+**And** lưu vào `budgets/{id}` với ID UUID v5 `(category_id, nhãn Kỳ)`; chỉ Chủ hộ ghi, có test Rules (AD-7, FR-5)
+
+**Given** Kỳ mới chưa có Ngân sách
+**When** xem
+**Then** hạn mức Kỳ trước hiện làm mặc định với nhãn "Sao từ Kỳ trước", sửa được; giá trị sao chép được tính khi đọc, không lưu; phần dư/vượt không chuyển sang Kỳ sau (FR-26, AD-11)
+
+**Given** Chủ hộ đổi ngày bắt đầu Kỳ (Story 4.1)
+**When** xem Ngân sách
+**Then** hạn mức đã đặt mỗi Kỳ giữ nguyên, chỉ ranh giới Kỳ đổi (FR-23)
+**And** mục "Ngân sách" trong danh sách việc khai lại sau khi nhập (Story 9.3) giờ liên kết tới màn này (UX-DR378)
+
+### Story 10.2: Ngân sách so với thực chi
+
+As a Thành viên,
+I want xem mỗi Danh mục đã chi bao nhiêu so với hạn mức,
+So that tôi biết khoản nào sắp vượt để điều chỉnh.
+
+**Acceptance Criteria:**
+
+**Given** tab Ngân sách theo `period-selector`
+**When** mở
+**Then** thứ tự: dòng tóm tắt bằng chữ ("1 Danh mục vượt Ngân sách: Ăn uống, vượt 600.000 ₫") → hàng tổng (đã chi / tổng hạn mức) → mỗi Danh mục có Ngân sách một `budget-bar` ("đã chi / hạn mức" + "Còn X" hoặc "Vượt X", vượt không chỉ dựa vào màu) → Danh mục chưa có Ngân sách ghi "Chưa đặt" → chú thích "Không gồm Quỹ riêng của người khác" → "Xem dạng bảng" (FR-26, UX-DR363, UX-DR210)
+
+**Given** tính thực chi
+**When** cộng
+**Then** bằng tổng Chi của Danh mục ở tab Báo cáo cùng khoảng: số âm trừ thẳng, quy đổi Tiền chính theo tỷ giá đã lưu, theo quyền xem; Chuyển khoản tính như Chi không vào Ngân sách theo Danh mục; công tắc "Loại Giao dịch điều chỉnh" của tab Báo cáo áp cả cho tab này và ghi "Đã loại Giao dịch điều chỉnh" (FR-26, FR-50, UX-DR364, UX-DR376)
+
+**Given** Sổ › Tổng kết (Story 4.4)
+**When** Kỳ có Ngân sách
+**Then** hiện bản rút gọn bằng `budget-bar`; không có cảnh báo vượt (FR-29 là P2) (UX-DR359, UX-DR364)
+**And** heading "Ngân sách so với thực chi"; không vỡ ở cỡ chữ 200% (UX-DR311, NFR-11)
+
+### Story 10.3: Xu hướng nhiều khoảng
+
+As a Thành viên,
+I want xem Thu, Chi, Còn lại qua nhiều Kỳ liên tiếp và xu hướng riêng của một Danh mục,
+So that tôi thấy tháng nào chi cao bất thường và khoản nào đang tăng.
+
+**Acceptance Criteria:**
+
+**Given** tab Xu hướng (S17) giờ được bật trong `primary-tabs`
+**When** mở
+**Then** mỗi Kỳ một nhóm cột Thu/Chi + đường Còn lại, cửa sổ 6 Kỳ kết thúc ở Kỳ đang chọn, `period-selector` lùi/tiến một Kỳ [ASSUMPTION]; dòng tóm tắt bằng chữ ("Chi cao nhất: 05/08 – 04/09, 27.900.000 ₫") + "Xem dạng bảng"; đổi tab không đổi khoảng đang xem (FR-24, UX-DR360, UX-DR211)
+
+**Given** hàng Danh mục đã mở ở tab Báo cáo
+**When** chọn "Xem xu hướng"
+**Then** sang tab Xu hướng lọc theo Danh mục đó, có chip ✕ để bỏ lọc (FR-24, UX-DR360)
+
+**Given** số liệu xu hướng
+**When** tính
+**Then** cùng quy tắc tổng của Báo cáo (Chuyển khoản không tính trừ Chuyển khoản tính như Chi, số âm trừ thẳng, Tiền chính, theo quyền xem, tôn trọng công tắc loại Giao dịch điều chỉnh); bằng hàm thuần đọc từ `LedgerStore` (FR-24, AD-2)
+**And** bảng so sánh mọi Danh mục qua nhiều Kỳ cạnh nhau không thuộc story này (FR-27, P3)
+
+## Epic 11: Thao tác sổ nâng cao
+
+Sao chép Giao dịch, chọn nhiều và sửa hàng loạt, Ghi chú theo ngày, ảnh hoá đơn (đính kèm lúc offline, tải lên sau), và thao tác bàn phím đầy đủ trên máy tính cho việc đối chiếu.
+
+**FRs:** FR-19, FR-51, FR-52, FR-55 · **Kiến trúc:** AD-3, AD-8, AD-12, AD-19, AD-20, AD-21, AD-22, AD-25 · **UX-DR:** UX-DR151, UX-DR154, UX-DR198, UX-DR199, UX-DR234, UX-DR237–UX-DR239, UX-DR244–UX-DR249, UX-DR254, UX-DR336, UX-DR356, UX-DR357, UX-DR362, UX-DR365; component `batch-action-bar`, `checkbox`, `day-note-card`, `photo-thumb`, `input-chip`
+**UX-DR bổ sung (rà độ phủ):** UX-DR131 (E), UX-DR138 (L)
+
+### Story 11.1: Sao chép Giao dịch
+
+As a Chủ hộ hoặc Người ghi,
+I want sao chép một Giao dịch, giữ ngày gốc hoặc lấy hôm nay,
+So that khoản lặp lại không đều (như đổ xăng) ghi lại nhanh.
+
+**Acceptance Criteria:**
+
+**Given** S12 › menu › "Sao chép"
+**When** chọn "Giữ ngày gốc" hoặc "Lấy hôm nay"
+**Then** S11 mở với mọi trường đã chép, chưa lưu tới khi bấm Lưu; lưu rồi là Giao dịch độc lập, Người tạo là người sao chép; Người xem không có lựa chọn này (FR-51, UX-DR356)
+
+**Given** Giao dịch gốc có ảnh, Lịch sử sửa, liên kết định kỳ hoặc Trả góp
+**When** sao chép
+**Then** bản sao không mang các thứ đó (FR-51, UX-DR350)
+
+**Given** gốc là Chuyển khoản vào/ra Quỹ riêng của người khác
+**When** sao chép
+**Then** bản sao để trống phía Quỹ riêng đó để người sao chép chọn lại Tài khoản tiền (FR-51, FR-13, UX-DR336)
+
+### Story 11.2: Chọn nhiều và sửa hàng loạt
+
+As a Chủ hộ hoặc Người ghi,
+I want chọn nhiều Giao dịch (hoặc mọi kết quả lọc) rồi đổi ngày, ghi chú, Tài khoản tiền, Danh mục, Tag hoặc xoá cùng lúc,
+So that dọn sổ sau khi nhập hay sửa nhầm hàng loạt không tốn cả buổi.
+
+**Acceptance Criteria:**
+
+**Given** Sổ (mobile) hoặc S14 (desktop)
+**When** nhấn giữ một dòng, chọn "Chọn" trong menu ⋮, hoặc dùng hành động "Chọn nhiều" cho trình đọc màn hình (expanded: cột ô chọn luôn hiện)
+**Then** vào chế độ chọn; `batch-action-bar` "Đã chọn N" + Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá (compact thay chỗ bottom-nav, hai hàng); thoát bằng ✕, Back hoặc Esc (FR-52, UX-DR198, UX-DR237, UX-DR239)
+**And** khi đang tìm/lọc, "Chọn tất cả kết quả" chọn cả dòng chưa cuộn tới (UX-DR238)
+
+**Given** lựa chọn có Chuyển khoản vào/ra Quỹ riêng của người khác
+**When** hiển thị
+**Then** ô chọn của dòng đó tắt, vẫn nhận tiêu điểm và đọc lý do "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Lan" (FR-52, UX-DR199)
+
+**Given** chọn một trường để đổi
+**When** mở bộ chọn
+**Then** chỉ có giá trị hợp lệ: Danh mục theo loại (Chi cho Chi, Thu cho Thu); Tài khoản tiền chỉ những cái người sửa được xem và chỉ áp cho Thu/Chi; xác nhận "Đổi N Giao dịch, bỏ qua M (lý do)"; Xoá thì "Chuyển N Giao dịch vào Thùng rác (khôi phục trong 30 ngày)" (FR-52, UX-DR357)
+
+**Given** xác nhận
+**When** áp
+**Then** ghi qua `LedgerWriter`, mỗi Giao dịch bị đổi có một mục Lịch sử sửa, xoá là xoá mềm; thoát chế độ chọn, snackbar "Đã đổi N Giao dịch"; offline có pill; trên 100 Giao dịch thì cần mạng (FR-52, FR-15, AD-25)
+
+### Story 11.3: Ghi chú theo ngày
+
+As a Chủ hộ hoặc Người ghi,
+I want ghi chú cho một ngày (như "Sinh nhật mẹ, chi nhiều"),
+So that nhìn lại sổ cả nhà hiểu vì sao hôm đó chi khác thường.
+
+**Acceptance Criteria:**
+
+**Given** tiêu đề nhóm ngày (Ngày), menu của ô ngày (Lịch) hoặc nút "Tạo" ở Notes
+**When** mở S15 (màn sửa toàn phần)
+**Then** nhập ngày, nội dung, màu tuỳ chọn (sáu màu thành hàng ô tròn, mỗi ô có nhãn đọc, kèm "Không màu"); một ngày có nhiều ghi chú; lưu vào `day_notes` qua `LedgerWriter`, ghi được khi offline (FR-55, UX-DR154, UX-DR362)
+**And** Chủ hộ, Người ghi tạo/sửa/xoá; mọi Thành viên của Hộ thấy; có test Rules
+
+**Given** Sổ
+**When** xem Ngày, Lịch hoặc cách xem Notes (thêm vào `view-switcher`)
+**Then** Ngày hiện `day-note-card` ngay dưới tiêu đề nhóm ngày; Lịch có biểu tượng ghi chú trong ô; Notes liệt kê mọi Ghi chú theo ngày, mới nhất trước, chạm mở S15 (FR-55, UX-DR358, UX-DR359)
+
+**Given** tìm kiếm ở Sổ (Story 4.5)
+**When** gõ từ khoá
+**Then** tìm cả trong Ghi chú theo ngày (FR-25)
+**And** file xuất (Epic 5) có thêm Ghi chú theo ngày; mục tương ứng trong danh sách khai lại sau khi nhập (Story 9.3) giờ có liên kết (FR-31, UX-DR378)
+
+### Story 11.4: Ảnh hoá đơn
+
+As a Chủ hộ hoặc Người ghi,
+I want chụp hoặc chọn nhiều ảnh hoá đơn đính kèm Giao dịch, kể cả khi mất mạng,
+So that cả nhà xem lại được chứng từ khi cần đối chiếu.
+
+**Acceptance Criteria:**
+
+**Given** S11 chip "Ảnh"
+**When** chụp hoặc chọn nhiều ảnh
+**Then** hiện hàng `photo-thumb`, xoá được từng ảnh trước khi lưu; ảnh được nén trước khi tải (FR-19, UX-DR365)
+
+**Given** lưu Giao dịch có ảnh
+**When** ghi
+**Then** mỗi ảnh là một document `attachments/{id}` (`transaction_id`, `status: pending_upload`) cùng vùng với Giao dịch, ghi cùng batch; lưu offline không bị chặn vì ảnh (FR-19, AD-19, AD-8)
+**And** service tải ảnh là tác vụ nền theo AD-21: tải lên đường dẫn Storage theo vùng (sổ chung hoặc `private/{membership_id}`), chỉ cập nhật document `attachments` thành `uploaded`, không bao giờ ghi document Giao dịch (AD-19)
+
+**Given** ảnh chờ tải hoặc tải lỗi
+**When** xem ở S11, S12
+**Then** thu nhỏ có nhãn "Chờ tải", tự tải khi có mạng; lỗi thì "Chưa tải được" + "Thử lại" trên ảnh đó, Giao dịch vẫn lưu (UX-DR254)
+
+**Given** S12 có ảnh
+**When** chạm ảnh
+**Then** xem toàn màn có Trước / Sau và nhãn "Ảnh 2 trên 5" (vuốt cũng được), "Lưu về máy", "Đóng"; mọi Thành viên được xem Giao dịch đều xem được (FR-19, UX-DR365, UX-DR318)
+
+**Given** Storage Rules
+**When** test trên Emulator
+**Then** chỉ Thành viên của Hộ đọc được ảnh sổ chung, chỉ người giữ membership đọc được ảnh vùng riêng; mỗi rule ≤ 2 lần đọc document Firestore (AD-19, AD-6)
+**And** Giao dịch đổi vùng (Story 6.5) mang ảnh theo trạng thái `pending_move`: chép tệp sang vùng đích rồi xoá bản cũ (AD-22)
+
+### Story 11.5: Thao tác bàn phím trên máy tính
+
+As a Chủ hộ đối chiếu trên laptop,
+I want làm mọi việc ở Sổ và form ghi bằng bàn phím,
+So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn phím.
+
+**Acceptance Criteria:**
+
+**Given** bản web expanded
+**When** dùng Tab
+**Then** Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều → bảng (UX-DR244)
+
+**Given** `book-table`
+**When** điều hướng
+**Then** một điểm Tab vào bảng; ↑/↓ giữa hàng, Home/End, PageUp/PageDown; tiêu điểm theo cả hàng, hàng đọc thành một câu; Space bật/tắt ô chọn; Enter mở S12 ở ngăn bên; Esc bỏ chọn tất cả; Shift+Tab tới `batch-action-bar` khi có hàng được chọn (UX-DR245, UX-DR246)
+
+**Given** chip lọc
+**When** dùng bàn phím
+**Then** Enter/Space mở menu, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip; ✕ là nút riêng "Xoá bộ lọc <trường>" (UX-DR247)
+
+**Given** `record-form-panel`
+**When** nhập
+**Then** gõ thẳng vào ô số tiền kể cả phép tính bằng bàn phím vật lý; Enter = Lưu khi tiêu điểm không ở ô ghi chú nhiều dòng; Ctrl/Cmd+Enter = Lưu ở mọi trường; sau Lưu hàng mới nằm đúng thứ tự ngày và nhận tiêu điểm (UX-DR234, UX-DR248)
+
+**Given** tiêu điểm không ở ô nhập
+**When** gõ `N` hoặc `/`
+**Then** `N` mở Giao dịch mới, `/` tới ô tìm; danh sách phím tắt ở menu người dùng › Phím tắt; phần tử nhận tiêu điểm luôn cuộn ra khỏi vùng dính (UX-DR249)
+
+## Epic 12: Nhắc ghi sổ, widget và khoá app
+
+Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ. Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
+
+**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21 · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397; component `pin-pad`, `widget`, `toggle-switch`
+**UX-DR bổ sung (rà độ phủ):** UX-DR179
+
+### Story 12.1: Khoá app bằng PIN hoặc sinh trắc
+
+As a Người dùng,
+I want khoá OurMoney bằng PIN hoặc vân tay và chọn sau bao lâu thì hỏi lại,
+So that người cầm máy tôi không xem được tài chính nhà tôi.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Bảo mật (S34)
+**When** bật khoá
+**Then** nhập PIN (4–6 chữ số [ASSUMPTION]) → nhập lại → chọn thời gian hỏi lại (có lựa chọn dài và "Chỉ khi rời app") → bật sinh trắc nếu có (Android: vân tay; web: WebAuthn khi trình duyệt hỗ trợ) (FR-2, UX-DR346, UX-DR321)
+
+**Given** khoá đang bật và hết thời gian
+**When** quay lại app
+**Then** S6 phủ mọi màn; `pin-pad` có nhãn chữ số, đọc "đã nhập 3 trên 6" (không đọc chữ số); sai PIN báo "PIN không đúng"; sinh trắc tự hỏi khi bật; form đang mở giữ nguyên và hiện lại sau mở khoá (FR-2, UX-DR145, UX-DR272, UX-DR321)
+**And** trên web ô PIN nhận dán và trình quản lý mật khẩu [ASSUMPTION]
+
+**Given** khoá đang bật trên Android
+**When** mở màn đa nhiệm
+**Then** không hiện nội dung tài chính (`FLAG_SECURE`); khoá là màn che, không phải mã hoá (FR-2, AD-15)
+
+**Given** quên PIN
+**When** chọn "Quên PIN?"
+**Then** đăng nhập lại để đặt PIN mới; dữ liệu trên máy, kể cả Giao dịch chưa đồng bộ, giữ nguyên (FR-2, UX-DR388)
+**And** test UJ-2 đầu cuối trên bản web điện thoại: mở app đã ghim → nhập PIN → chạm Mẫu "Đi chợ" → gõ `350000+42000` → lưu offline, thấy dấu chờ đồng bộ → có mạng thì dấu biến mất và máy kia nhận Giao dịch (UJ-2)
+
+### Story 12.2: Nhắc ghi sổ hằng ngày trên Android
+
+As a Chủ hộ hoặc Người ghi dùng Android,
+I want một thông báo nhắc ghi sổ mỗi ngày vào giờ tôi chọn, kể cả khi mất mạng,
+So that tôi không quên ghi như đã quen với Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Nhắc ghi sổ (Chủ hộ, Người ghi; mặc định tắt)
+**When** bật công tắc và chọn giờ
+**Then** app xin quyền thông báo; cài đặt theo Người dùng và theo thiết bị, lưu ở `users/{uid}/devices/{deviceId}`; hẹn thông báo cục bộ bằng `flutter_local_notifications`, chạy cả khi mất mạng (FR-56, UX-DR366)
+
+**Given** quyền thông báo bị từ chối
+**When** mở cài đặt
+**Then** công tắc không bật được, có dòng giải thích cách cho phép trong hệ thống (UX-DR279)
+
+**Given** đến giờ
+**When** thông báo hiện
+**Then** nội dung theo Ngôn ngữ giao diện, không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; chạm mở S11 (qua S6 nếu khoá bật) (FR-56, UX-DR339)
+**And** đăng xuất hoặc rời Hộ thì huỷ nhắc cục bộ (AD-15)
+
+### Story 12.3: Nhắc ghi sổ trên bản web
+
+As a người dùng iPhone ghi sổ qua bản web,
+I want nhận nhắc ghi sổ như người dùng Android, dù ở mức cố gắng,
+So that tôi cũng có nhắc mà không cần app iOS.
+
+**Acceptance Criteria:**
+
+**Given** bản web, Cài đặt › Nhắc ghi sổ
+**When** bật công tắc
+**Then** xin quyền thông báo của trình duyệt, đăng ký Web Push qua service worker của Story 1.9, lưu token và giờ nhắc ở `users/{uid}/devices/{deviceId}`; chú thích "Có thể trễ hoặc không tới; cần mạng lúc đến giờ" (FR-56, AD-18, UX-DR366)
+
+**Given** Safari iPhone chưa thêm vào màn hình chính hoặc iOS < 16.4
+**When** mở cài đặt
+**Then** công tắc tắt, lý do đọc được, kèm cách thêm vào màn hình chính (UX-DR279, UX-DR397)
+
+**Given** Command theo lịch `sendDueReminders`
+**When** chạy
+**Then** đọc các thiết bị đến giờ nhắc và gửi Web Push theo ngôn ngữ ở `users/{uid}`, nội dung không có số tiền hay tên tài khoản; tần suất chạy được chốt và ghi trong story này; ghi log có cấu trúc và `audit_log` (FR-56, AD-5, AD-17)
+**And** chạm thông báo mở bản web ở S11 (qua S6 nếu khoá bật); đăng xuất thì xoá token push của thiết bị (AD-15)
+
+### Story 12.4: Widget Android ghi nhanh
+
+As a người ghi sổ dùng Android,
+I want widget trên màn hình chính có nút Chi, Thu, Chuyển khoản và các Mẫu hay dùng,
+So that tôi ghi một khoản mà không phải tìm app.
+
+**Acceptance Criteria:**
+
+**Given** widget S38 trên màn hình chính Android (kích thước 4×1 chỉ nút, 4×2 có Mẫu [ASSUMPTION])
+**When** chạm Chi, Thu hoặc Chuyển khoản
+**Then** mở S11 đúng tab; mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367)
+
+**Given** người dùng chọn hiện tối đa 4 Mẫu [ASSUMPTION]
+**When** chạm một Mẫu
+**Then** mở S11 điền sẵn, nút Lưu bật nếu Mẫu có số tiền; không lưu thẳng từ widget (D-6: theo HV-14 trong lúc chờ kiểm tra Money Manager) (FR-22, UX-DR367)
+
+**Given** mã native của widget
+**When** chạy
+**Then** chỉ đọc dữ liệu từ kho widget do app ghi (chỉ từ dữ liệu người đó được xem, không có Quỹ riêng của người khác) và mở form; không bao giờ ghi dữ liệu sổ (AD-1, AD-15, FR-13)
+
+**Given** khoá app bật, hoặc Người xem
+**When** chạm nút ghi
+**Then** khoá bật: form mở sau khi mở khoá; Người xem không có nút ghi, chỉ tên app + "Chỉ xem" (FR-22, UX-DR367)
+**And** đăng xuất thì dọn kho widget (AD-15)
+
+### Story 12.5: Widget Android tổng Kỳ
+
+As a Thành viên dùng Android,
+I want widget hiện Thu, Chi, Còn lại của Kỳ hiện tại,
+So that liếc màn hình chính là biết tháng này đã chi bao nhiêu.
+
+**Acceptance Criteria:**
+
+**Given** widget S39 (kích thước 2×1, 4×1 [ASSUMPTION])
+**When** hiển thị
+**Then** Thu, Chi, Còn lại của Kỳ hiện tại kèm dòng Kỳ, theo quy tắc tổng FR-25 (gồm ngoại lệ Chuyển khoản tính như Chi) và quyền xem của người dùng; không gồm Quỹ riêng của người khác; không gồm Carry-over [ASSUMPTION — UX-Q18]; chạm mở Home (FR-22, UX-DR368)
+
+**Given** khoá app bật
+**When** xem widget
+**Then** không hiện số tiền, chỉ "Mở khoá để xem" (FR-22, UX-DR368)
+
+**Given** có Giao dịch mới (kể cả từ máy khác)
+**When** app cập nhật kho widget
+**Then** widget làm mới số liệu khi app chạy hoặc đồng bộ; bản web không có widget (FR-22)
+
+## Epic 13: Tinh chỉnh theo thói quen
+
+Những tinh chỉnh nhỏ cho giống Money Manager mà gia đình đang quen: chọn màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget, xoá gợi ý ghi chú. P1 chỉ phát hành khi đủ cả tầng này (Q14).
+
+**FRs:** FR-16 (đặt lại gợi ý ghi chú), FR-22 (độ trong suốt widget), FR-25 (màu Thu/Chi, màn mở đầu) · **Kiến trúc:** AD-3 (`users/{uid}`) · **UX-DR:** UX-DR4, UX-DR173 (Hiển thị, Xoá gợi ý ghi chú), UX-DR188, UX-DR320, UX-DR359, UX-DR368
+**UX-DR bổ sung (rà độ phủ):** UX-DR135 (I)
+
+### Story 13.1: Chọn màu Thu và Chi
+
+As a Người dùng,
+I want đổi màu hiển thị Thu và Chi theo thói quen của mình,
+So that tôi đọc sổ nhanh như đã quen trên Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Hiển thị (S34)
+**When** mở "Màu Thu/Chi"
+**Then** chọn từ bộ cặp màu định sẵn, không có bộ chọn màu tự do; mỗi cặp có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `surface` và `surface-container-lowest` ở cả sáng lẫn tối; không cho Thu và Chi trùng cặp; xem trước `+5.000.000 ₫` / `−392.000 ₫` ở cả hai chế độ; có "Khôi phục mặc định" (FR-25, UX-DR4, UX-DR320)
+**And** bộ cặp màu cụ thể được dựng và kiểm độ tương phản bằng test trong story này
+
+**Given** chọn một cặp
+**When** áp
+**Then** đổi ngay ở mọi nơi dùng `income`/`income-text`/`expense`/`expense-text` (Sổ, Home, báo cáo, biểu đồ), không tải lại; lưu ở `users/{uid}` nên đồng bộ theo Người dùng trên mọi thiết bị, không đổi màu của người khác trong Hộ (FR-25, UX-DR173)
+**And** dấu `+`/`−` vẫn luôn có, không chỉ dựa vào màu (UX-DR319)
+
+### Story 13.2: Chọn màn mở đầu của Sổ
+
+As a Người dùng,
+I want chọn Sổ mở ở cách xem Ngày hay Lịch,
+So that mỗi lần mở Sổ tôi thấy ngay cách xem tôi hay dùng.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Hiển thị › "Màn mở đầu của Sổ"
+**When** chọn Ngày hoặc Lịch
+**Then** lưu ở `users/{uid}`; lần đầu mở tab Sổ trong phiên, `view-switcher` mở ở cách xem đã chọn; mặc định là Ngày [ASSUMPTION] (FR-25, UX-DR188, UX-DR359)
+**And** trên desktop (S14 không có bộ chuyển cách xem) cài đặt này không ảnh hưởng
+
+### Story 13.3: Độ trong suốt widget
+
+As a người dùng Android,
+I want chỉnh độ trong suốt của widget,
+So that widget hợp với hình nền màn hình chính của tôi.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Hiển thị trên app Android
+**When** chỉnh độ trong suốt widget
+**Then** cả widget ghi nhanh (S38) và widget tổng (S39) đổi theo; chữ và nút trên widget vẫn đạt độ tương phản tối thiểu ở mọi mức trong suốt cho phép (FR-22, UX-DR368)
+**And** mục này ẩn trên bản web (UX-DR173)
+
+### Story 13.4: Xoá lịch sử gợi ý ghi chú
+
+As a Người dùng,
+I want xoá lịch sử gợi ý ghi chú của mình,
+So that những ghi chú cũ, gõ nhầm không còn hiện ra mỗi lần tôi ghi.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › "Xoá gợi ý ghi chú"
+**When** xác nhận (hộp thoại nói việc này chỉ xoá gợi ý của riêng mình, không xoá ghi chú trên Giao dịch)
+**Then** xoá `users/{uid}/note_suggestions` của Người dùng đó; gợi ý của người khác trong Hộ không đổi; ô Ghi chú ở S11 bắt đầu gợi ý lại từ các ghi chú dùng sau đó (FR-16, UX-DR173)
