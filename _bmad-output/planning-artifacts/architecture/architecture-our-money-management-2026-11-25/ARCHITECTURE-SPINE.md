@@ -1,0 +1,572 @@
+---
+name: 'OurMoney'
+type: architecture-spine
+purpose: build-substrate
+altitude: feature
+paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firestore với một cổng ghi duy nhất, thao tác vượt ranh giới tin cậy đi qua Command phía máy chủ'
+scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
+status: final
+created: '2026-11-25'
+updated: '2026-11-26'
+binds: [FR-1..FR-57, NFR-1..NFR-12, CR-1..CR-10]
+sources:
+  - ../../prds/prd-our-money-management-2026-11-24/prd.md
+  - ../../prds/prd-our-money-management-2026-11-24/addendum.md
+  - ../../ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md
+  - ../../ux-designs/ux-our-money-management-2026-11-24/DESIGN.md
+  - ../../../../docs/tong-quan-ky-thuat.md
+companions: []
+---
+
+# Architecture Spine — OurMoney
+
+## Design Paradigm
+
+**Ports & Adapters (hexagonal).** `domain/` là lõi Dart thuần, không biết Flutter, Firebase hay đường dẫn dữ liệu. Mọi I/O đi qua port do `domain/` khai báo; `data/` và `services/impl/` là adapter. Client là **offline-first**: đọc, ghi, báo cáo chạy trên dữ liệu trong cache Firestore của máy; mọi lần ghi sổ đi qua **một cổng ghi** (`LedgerWriter`, AD-20); máy chủ chỉ chạy **Command** (AD-5).
+
+```mermaid
+flowchart TD
+  P[presentation/ — widget + provider Riverpod] --> D[domain/ — entity, use case, port, hàm báo cáo thuần]
+  A[app/ — bootstrap, DI, router, flavor] --> P
+  A --> DA
+  A --> SI
+  DA[data/firestore — LedgerWriter, outbox, sync, DTO, repository] --> D
+  DM[data/memory — adapter cho test] --> D
+  SI[services/impl — Auth, ErrorReporter, Remote Config, push, local notifications, home_widget] --> S[services/ — interface]
+  S --> D
+  DA -. chỉ nơi này import SDK dữ liệu .-> FS[(Firebase SDK)]
+  SI -. chỉ nơi này import SDK dịch vụ .-> FS
+```
+
+```mermaid
+flowchart LR
+  UC[use case] -->|mọi lần ghi sổ| LW[LedgerWriter]
+  LW --> OB[(outbox trên máy)]
+  LW --> FC[(cache Firestore)]
+  FC <-->|SDK đồng bộ| SV[(Firestore)]
+  SV -->|listener delta| SY[sync]
+  SY --> ST[LedgerStore theo Hộ]
+  LW -->|bản lạc quan| ST
+  ST --> RP[hàm báo cáo thuần]
+  UC -->|cần mạng| CMD[Command]
+  CMD --> SV
+```
+
+## Invariants & Rules
+
+### AD-1 — Phân lớp và hướng phụ thuộc `[ADOPTED]`
+
+- **Binds:** all
+- **Prevents:** gọi Firebase trong widget; nghiệp vụ rải ở màn hình; đổi backend phải sửa giao diện (NFR-7).
+- **Rule:** phụ thuộc chỉ theo sơ đồ trên. Chỉ `data/` và `services/impl/` được import SDK Firebase, AdMob, RevenueCat. `presentation/` chỉ gọi use case qua provider. **Chỉ use case được ghi**, và mọi lần ghi dữ liệu sổ đi qua `LedgerWriter` (AD-20). Use case trả `Result<T, Failure>` (sealed); không exception nào vượt ra khỏi `domain/`. Mã native (widget Android, Kotlin) không bao giờ ghi dữ liệu. Ghi đè skill `flutter-apply-architecture-best-practices` (không ChangeNotifier MVVM, không thư mục `ui/`).
+
+### AD-2 — Kho trên máy là cache Firestore; báo cáo là hàm Dart thuần
+
+- **Binds:** FR-7, FR-9, FR-10, FR-20, FR-23..FR-27, FR-54, NFR-1, NFR-2, NFR-4, NFR-5
+- **Prevents:** mỗi tính năng tự query Firestore; tổng hợp phía máy chủ bằng trigger; mã báo cáo dính Firestore; cache tự dọn làm mất Giao dịch cũ khỏi báo cáo.
+- **Rule:**
+  - Cache Firestore bật persistent và **không giới hạn kích thước trên mọi nền tảng**. Ngoại lệ: chế độ "Máy dùng chung" trên web dùng cache bộ nhớ (AD-15).
+  - Mỗi Hộ đang mở có đúng một `LedgerStore` trong bộ nhớ, được nuôi bởi sync (AD-21) và bản lạc quan của `LedgerWriter`. Mọi màn hình và báo cáo đọc từ store này.
+  - Số dư, tổng, báo cáo, Ngân sách, Carry-over, tài sản ròng, tìm kiếm, lần lặp sắp tới là **hàm thuần trong `domain/`** nhận danh sách entity, không biết nguồn dữ liệu. Không lưu bảng tổng hợp nào ở P1 (bỏ `monthly_summaries` của addendum).
+
+### AD-3 — Hai vùng dữ liệu: sổ chung và vùng riêng theo lần làm Thành viên
+
+- **Binds:** FR-5, FR-6, FR-13, FR-15..FR-17, FR-22, FR-24..FR-26, FR-28, FR-29, FR-31, FR-41, FR-51, FR-52, FR-56, FR-57
+- **Prevents:** riêng tư Quỹ riêng chỉ là ẩn trên giao diện; lộ số Quỹ riêng hay dòng tiền nội bộ qua ID; Quỹ cũ sống lại khi người cũ vào lại Hộ; tiền "nhảy" Quỹ giữa hai máy của chủ Quỹ.
+- **Rule:**
+  - Mỗi lần vào Hộ có một `membership_id` mới, lưu ở `members/{uid}` và ở `memberships/{membership_id}` (`uid`, `status`; chỉ Command ghi) để Rules tra được `pf:{m}` ra người. Vùng riêng là `households/{hid}/private/{membership_id}/…`, chỉ người giữ membership đó đọc, ghi, và chỉ khi membership `active` (AD-23). **Chủ hộ không có ngoại lệ.**
+  - Vùng riêng chứa:
+    - Quỹ riêng (`accounts`);
+    - Thu/Chi trong Quỹ riêng, kể cả khoản Chi phí khi nguồn là Quỹ riêng;
+    - Chuyển khoản giữa hai Quỹ riêng của **cùng** một người;
+    - `transfer_sides/{txId}`;
+    - Lịch sử sửa, Mẫu, quy tắc định kỳ, ảnh có dính Quỹ riêng;
+    - `default_receiving_fund_id`.
+  - Chuyển khoản giữa sổ chung và một Quỹ riêng, hoặc giữa Quỹ riêng của hai người khác nhau, nằm ở sổ chung. Phía Quỹ riêng **luôn** là bí danh `pf:{membership_id}`. Thu/Chi ở sổ chung không bao giờ mang `pf:`.
+  - `transfer_side = {side: source|dest, fund_id, to_amount?, to_fx_to_main?}`.
+    - Chỉ-cho-tạo. Đổi Quỹ chỉ bằng thao tác `repin` của chủ Quỹ. Khôi phục một Chuyển khoản đã xoá thì `repin` lại nếu Quỹ cũ không còn.
+    - Chuyển khoản do chính chủ Quỹ tạo (ra khỏi hoặc vào Quỹ riêng của mình) ghi `transfer_side` **cùng batch** lúc tạo.
+    - Chuyển khoản người khác tạo vào `pf:{m}` được ghim bởi đúng một use case (`PinIncomingPrivateTransfers`), chạy sau khi cả listener sổ chung và listener vùng riêng đã có snapshot từ máy chủ (AD-21). Nếu tiền tệ Chuyển khoản khác tiền tệ Quỹ, use case ghi `to_amount` và `to_fx_to_main`.
+  - Quyền trên Chuyển khoản có `pf:`:
+    - Chỉ người tạo sửa, xoá, khôi phục được.
+    - Chuyển **ra** khỏi `pf:{m}` chỉ do người giữ `m` tạo.
+    - Chuyển **vào** `pf:{m}` do mọi Thành viên được ghi tạo, khi `m` đang `active` và `accepts_private_transfers = true` (Q15).
+  - Quỹ đang là Quỹ nhận mặc định không lưu trữ được.
+  - Dữ liệu chỉ của một người dùng (gợi ý ghi chú, cài đặt nhắc, thiết bị và token push, màn mở đầu, màu Thu/Chi, ngôn ngữ, cỡ chữ) nằm ở `users/{uid}/…`.
+  - Khi membership kết thúc (rời Hộ, bị xoá, xoá tài khoản), Command **xoá hẳn** vùng riêng của nó. Chuyển khoản cũ vẫn hiện "Quỹ riêng" với người khác (FR-6).
+
+### AD-4 — Bí danh Quỹ riêng: giải khi đọc ở adapter, đặt lại khi ghi ở LedgerWriter
+
+- **Binds:** FR-13 và mọi bề mặt ở AD-3
+- **Prevents:** màn hình tự ghép đường dẫn; mapper ngoài (Lịch sử sửa, Mẫu, định kỳ, nhập file) ghi ID thật của Quỹ riêng ra sổ chung.
+- **Rule:**
+  - Hai phía Tài khoản tiền trên Giao dịch có kiểu sealed `AccountRef = Owned(accountId) | PrivateFundOf(membershipId)`. Entity Tài khoản tiền mang `visibility: shared | private(membershipId)`.
+  - Khi đọc, chỉ adapter `data/firestore/` gộp sổ chung với vùng riêng của người đang đăng nhập và đổi `PrivateFundOf(của mình)` thành `Owned(fundId)` qua `transfer_sides`.
+  - Khi ghi, chỉ `LedgerWriter` chọn vùng và đặt lại bí danh cho **mọi** collection, kể cả `before/after` của Lịch sử sửa.
+  - Rules từ chối mọi tham chiếu Tài khoản tiền ở sổ chung không phải ID trong `households/{hid}/accounts` hoặc `pf:{…}`.
+
+### AD-5 — Command phía máy chủ cho thao tác vượt ranh giới tin cậy
+
+- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), CR-1, CR-8, CR-10
+- **Prevents:** nghiệp vụ lọt vào Rules hoặc trigger; tự phong Chủ hộ; hai Chủ hộ khi hai máy offline cùng chuyển quyền; xoá cứng mà máy khác không bao giờ biết.
+- **Rule:**
+  - Command là callable hoặc scheduled Cloud Function viết bằng **TypeScript**, tên động từ camelCase, **cần mạng**; giao diện báo "Cần mạng".
+  - Danh sách P1:
+    - `createHousehold`, `redeemInvite`, `changeRole`, `removeMember`, `leaveHousehold`, `transferOwnership`, `deleteHousehold`;
+    - `deleteAccount` (dùng cả trong app lẫn trang web công khai);
+    - `recordConsent`;
+    - `sendDueReminders` (chạy theo lịch, Web Push).
+  - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
+  - Mọi thay đổi Thành viên đi qua Command.
+  - Command xoá thì trước hết ghi xác ghi (`deleted_at` + `server_updated_at`) để máy khác thấy, rồi mới xoá cứng.
+  - `deleteAccount` và `deleteHousehold`:
+    - đòi người dùng vừa đăng nhập lại (`auth_time` ≤ 5 phút);
+    - chạy như job tiếp tục được (document job chỉ máy chủ ghi);
+    - `deleteAccount` thu hồi refresh token và đặt xác ghi `users/{uid}.deleted_at`; Rules từ chối mọi lần ghi của `uid` đã có xác ghi này.
+  - Mã mời ngẫu nhiên ≥ 128 bit, hết hạn, giới hạn số lần thử.
+  - Mọi Command ghi một dòng vào `audit_log` (chỉ máy chủ ghi). Dòng này không chứa số tiền hay ghi chú.
+  - **Không trigger Firestore nào chứa nghiệp vụ.**
+
+### AD-6 — Security Rules chỉ kiểm tra vai trò, sở hữu và toàn vẹn
+
+- **Binds:** FR-5, FR-13, NFR-6
+- **Prevents:** Rules ôm nghiệp vụ; người đã rời vẫn đọc, ghi; app tự cấp quyền hay sửa Gói.
+- **Rule:**
+  - "Là Thành viên" nghĩa là: `members/{auth.uid}` tồn tại, `status == active`, và Hộ chưa bị xoá. Vai trò chỉ đọc từ `members/{uid}.role`; `owner_uid` trên Hộ chỉ là bản sao do Command ghi.
+  - Các document chỉ máy chủ ghi:
+    - `members`, trừ các trường công khai tự ghi ở AD-23; `memberships`;
+    - `households/{hid}/server/plan` và mọi trường Gói, entitlement;
+    - `audit_log`, `consents`, `config/app`, document job.
+  - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency}`, do Chủ hộ ghi.
+  - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25.
+  - Bật App Check cho Firestore, Functions, Storage. Mỗi rule có test trên Emulator, chạy trong CI.
+
+### AD-7 — Định danh
+
+- **Binds:** all
+- **Prevents:** ID tự sinh của Firestore làm khoá; trùng lần lặp, trùng dòng nhập, trùng Ngân sách khi hai máy hoặc hai lần chạy cùng tạo.
+- **Rule:**
+  - Mặc định ID là UUID v7 do app sinh. Liên kết bằng ID dạng chuỗi, không dùng document reference.
+  - Dùng **UUID v5 xác định** chỉ ở các chỗ sau:
+    - lần lặp định kỳ: `(rule_id, ngày lặp)`;
+    - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
+    - Ngân sách: `(category_id, nhãn Kỳ)`;
+    - bản ghi đi kèm: `(primary_id, vai_trò)`.
+
+### AD-8 — Hình dạng Giao dịch và bản ghi đi kèm
+
+- **Binds:** FR-8, FR-14, FR-17, FR-19, FR-30, FR-37, FR-50..FR-53, FR-57
+- **Prevents:** mỗi tính năng thêm một "loại" Giao dịch; phí, ảnh, Trả góp, Lịch sử sửa lệch khỏi bản ghi chính.
+- **Rule:**
+  - `kind` chỉ có `income | expense | transfer` (sealed).
+  - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, không phải `kind`.
+  - Chuyển khoản không có `category_id`. Không Giao dịch nào có trường Quỹ.
+  - Tag là mảng chuỗi trên Giao dịch; danh sách Tag là phép suy ra.
+  - Bản ghi đi kèm mang ID của bản ghi chính:
+    - khoản Chi phí (`fee_of`);
+    - ảnh (`attachments`, AD-19);
+    - Lịch sử sửa;
+    - kế hoạch Trả góp;
+    - `transfer_side`.
+
+    Bản ghi đi kèm được ghi, sửa, xoá **cùng batch** với bản ghi chính, trừ hai ngoại lệ:
+    - `transfer_side` của Chuyển khoản do người khác tạo: máy chủ Quỹ ghim và dọn sau (AD-3);
+    - kế hoạch Trả góp: sửa riêng được, Lịch sử sửa của nó gắn vào `transaction_id` của bản ghi chính.
+  - Tạo mới không sinh mục Lịch sử sửa.
+
+### AD-9 — Ngày của Giao dịch
+
+- **Binds:** FR-17, FR-23..FR-26, FR-54, FR-55, NFR-12
+- **Prevents:** Giao dịch nhảy ngày hoặc Kỳ giữa hai màn, hai máy, hay sau khi sửa.
+- **Rule:**
+  - `occurred_on` (`YYYY-MM-DD`) là **nguồn sự thật** của ngày lịch, do người chọn ngày đặt.
+  - `occurred_at` (UTC) chỉ dùng để sắp xếp, và không bao giờ được dùng để suy lại `occurred_on`. Ngoại lệ duy nhất là lúc tạo bằng "bây giờ".
+  - Mọi cách gom theo ngày, tuần, Kỳ, tháng, năm, báo cáo, Ngân sách, Carry-over chỉ dùng `occurred_on`.
+  - Mốc ngày của hệ thống (Lượt AI, hạn huỷ đề xuất) dùng giờ Việt Nam.
+
+### AD-10 — Tiền và tỷ giá
+
+- **Binds:** FR-9, FR-11, FR-14, FR-24..FR-26, FR-45, FR-50, FR-53
+- **Prevents:** sai số do `double`; nhầm chiều tỷ giá; quy đổi sai 100 lần vì số chữ số thập phân.
+- **Rule:**
+  - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã ISO 4217. Số chữ số thập phân là thuộc tính của tiền tệ.
+  - Tỷ giá là chuỗi thập phân, không bao giờ là `double`, và chỉ có hai trường tên cố định:
+    - `fx_to_main`: số đơn vị lớn Tiền chính cho 1 đơn vị lớn của tiền tệ Giao dịch;
+    - `to_fx_to_main`: dùng cho phía đích của Chuyển khoản khác tiền tệ, kèm `to_amount`.
+  - Tỷ giá nguồn→đích chỉ suy ra để hiển thị.
+  - Quy đổi **chỉ qua một hàm trong `domain/money/`**. Hàm này chỉnh số mũ theo số chữ số thập phân và làm tròn half-even, tự viết vì `Decimal.round` làm tròn nửa lên.
+  - Tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác chủ động của Chủ hộ. Tỷ giá lấy tự động, nếu có, chỉ là gợi ý.
+
+### AD-11 — Giá trị suy ra không bao giờ được lưu `[ADOPTED]`
+
+- **Binds:** FR-7, FR-9, FR-10, FR-23..FR-27, FR-50, FR-54
+- **Prevents:** số dư lưu cứng lệch Giao dịch; bật/tắt cài đặt phải ghi lại sổ; ba màn dùng ba cách lọc khác nhau.
+- **Rule:**
+  - Số dư, tổng, dư nợ, số phải trả, tài sản ròng, "chép Ngân sách Kỳ trước" luôn được tính.
+  - Các cài đặt lúc tính báo cáo (FR-50, FR-54, Kỳ, ngày đầu tuần, Danh mục con, loại trừ Điều chỉnh) và việc xoá Tài khoản tiền **không bao giờ ghi vào Giao dịch**.
+  - Việc Giao dịch có hiện hay không, và nó góp gì vào số dư, do **một** cặp hàm domain quyết định (`ledgerVisibility`, `balanceContribution`). Mọi tính năng dùng cặp hàm này.
+
+### AD-12 — Giao thức ghi
+
+- **Binds:** all ghi dữ liệu, FR-14, FR-15, FR-20, NFR-1
+- **Prevents:** bản sửa cũ đồng bộ muộn đè bản sửa mới; bản app cũ xoá mất trường mới; leo thang quyền qua `created_by`; giằng co khôi phục.
+- **Rule:**
+  - Mọi lần ghi mang:
+    - `write_op ∈ {create, update, delete, restore, repin, move_out, move_in}`;
+    - `edited_at` (giờ máy), `updated_by`, `schema_version`;
+    - `server_updated_at = serverTimestamp()`, đặt cả trong Command; Rules bắt `server_updated_at == request.time`.
+  - Rules kiểm:
+    - `create` chỉ khi document chưa có; mọi thao tác khác chỉ khi đã có. Tạo trùng một ID xác định (AD-7) bị từ chối, và `LedgerWriter` coi đó là thành công.
+    - `id`, `created_by`, `created_at`, `kind` bất biến, kể cả trên xác ghi.
+    - `schema_version` không lùi, và không dưới `config/app.min_write_schema`.
+  - **Bản sửa có `edited_at` muộn hơn thắng** (FR-15). Quy tắc này chỉ áp cho `update`: Rules nhận `update` chỉ khi `edited_at` mới hơn bản đang lưu và không vượt quá `request.time` + 5 phút. Máy lệch đồng hồ quá 5 phút nhận lỗi "Kiểm tra giờ trên máy".
+  - App chỉ xoá mềm (`deleted_at`). **Xoá thắng sửa, bất kể `edited_at`:** `delete` luôn được nhận trên document còn sống; document đã xoá chỉ nhận `restore`, trong vòng 30 ngày, do người có quyền sửa nó. Xoá cứng chỉ trong Command.
+  - Mỗi batch phải nằm trong giới hạn tra cứu của Rules (tối đa 20 lần `get`/`exists`), nên `LedgerWriter` chia batch theo số tra cứu, không theo mức 500 thao tác.
+  - Thay đổi schema chỉ được thêm trường. Thay đổi phá vỡ thì phải nâng `min_write_schema` và `min_app_version` trước khi phát hành.
+
+### AD-13 — Sinh Giao dịch định kỳ
+
+- **Binds:** FR-17, FR-28, FR-53
+- **Prevents:** trùng lần lặp khi sửa hoặc xoá Quy tắc; lần đã bỏ qua bị sinh lại; batch kẹt mãi vì một lần đã có.
+- **Rule:**
+  - Quy tắc có `effective_from` và `version`. Sửa lịch chỉ áp từ `effective_from`; lần lặp đã sinh trước đó giữ nguyên.
+  - Lần lặp sinh trên máy theo AD-7, mỗi lần lặp **một batch**, chỉ sau snapshot từ máy chủ của Quy tắc và sổ (AD-21).
+  - Ai sinh, ai được ghi là Người tạo:
+    - Chỉ máy có quyền tạo đúng Giao dịch đó mới sinh; ví dụ nguồn là `pf:{m}` thì chỉ người giữ `m`.
+    - `created_by = rule.created_by`, kèm `generated_by` là người dùng trên máy đã sinh.
+  - Sinh tới đâu:
+    - mặc định tới hôm nay;
+    - Quy tắc ở chế độ "hiện từ đầu Kỳ" thì tới cuối Kỳ hiện tại.
+  - "Bỏ qua một lần" là tạo trước xác ghi của lần lặp đó, cùng ID, có `deleted_at`.
+  - Rules chỉ cho **tạo** lần lặp khi Quy tắc còn sống, `occurred_on ≥ effective_from`, và `rule_version` khớp. Danh sách sắp tới là phép suy ra.
+
+### AD-14 — Đổi được backend `[ADOPTED]`
+
+- **Binds:** NFR-7
+- **Prevents:** khoá chặt vào Firebase; buộc Người dùng đăng nhập lại.
+- **Rule:**
+  - Firebase Auth là nguồn danh tính lâu dài.
+  - Remote Config có `backend_provider` theo Hộ và `min_app_version`.
+  - Mọi adapter repository và `LedgerWriter` qua cùng bộ contract test, chạy trên `memory/` và Firestore Emulator.
+  - Đổi backend theo quy trình 6 bước ở addendum §4.
+
+### AD-15 — Dữ liệu trên máy và dữ liệu đi ra khỏi máy
+
+- **Binds:** FR-1, FR-2, FR-6, FR-22, FR-27..FR-31, FR-41, FR-49, FR-56, FR-57, NFR-8, CR-9
+- **Prevents:** dữ liệu kín tới máy người khác qua file, thông báo, báo lỗi hay sao lưu đám mây của Android; dữ liệu Hộ còn trên máy sau khi bị xoá khỏi Hộ.
+- **Rule:**
+  - File xuất và nhập (Excel, CSV, JSON, PDF), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
+  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ.
+  - Android:
+    - `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app;
+    - `FLAG_SECURE` khi bật khoá app.
+  - Khoá app là màn che, **không** phải mã hoá.
+  - Khi đăng xuất, bị xoá khỏi Hộ, Hộ bị xoá hoặc xoá tài khoản:
+    - dọn cache bằng `terminate` + `clearPersistence`, sau khi outbox của các Hộ khác đã trống;
+    - dọn kho widget, huỷ nhắc cục bộ, xoá token push của thiết bị;
+    - không bao giờ âm thầm bỏ thay đổi chưa đồng bộ (FR-1).
+  - Bản web có lựa chọn "Máy dùng chung" khi đăng nhập: dùng cache bộ nhớ, không ghi offline.
+
+### AD-16 — Môi trường, vùng, sao lưu
+
+- **Binds:** NFR-2, NFR-4, NFR-9, CR-6, PRD Q7, Q13
+- **Prevents:** chọn vùng sai không sửa được; thử nghiệm trên dữ liệu thật; sao lưu giữ dữ liệu đã xoá quá hạn công bố.
+- **Rule:**
+  - Hai project Firebase: `dev` và `prod`, đều ở **`asia-southeast1`**, gói Blaze và cảnh báo ngân sách **ngay khi tạo project**.
+  - Dùng database `(default)` (Storage Rules chỉ đọc được `(default)`). Functions và Storage cùng vùng.
+  - Test tự động chạy trên Emulator Suite.
+  - Flavor `dev` và `prod`; bản web preview theo nhánh trỏ vào `dev`.
+  - Prod có sao lưu Firestore hằng ngày giữ **14 ngày** và PITR 7 ngày (có tính phí).
+  - Xoá tài khoản xoá dữ liệu sống ngay. Dữ liệu đã xoá rời khỏi bản sao lưu trong ≤ 14 ngày.
+  - Có quy trình khôi phục (restore sang database mới rồi đối soát) được tập dượt trên `dev` trước khi phát hành P1.
+
+### AD-17 — Báo lỗi, quan sát, và thu thập theo đồng ý
+
+- **Binds:** NFR-8, NFR-10, SM-5, CR-1
+- **Prevents:** lỗi trên bản web không ai thấy; thu Analytics trước khi người dùng đồng ý; Command lỗi âm thầm.
+- **Rule:**
+  - Mọi lỗi đi qua interface `ErrorReporter` (đã lọc theo AD-15), gắn một lần ở gốc app cho cả lỗi Flutter và lỗi zone.
+  - Android dùng Crashlytics. Web dùng Crashlytics web SDK (đang preview) qua adapter interop; phải kiểm tra khi dựng khung, không dùng được thì thay bằng Sentry.
+  - Analytics và báo lỗi **tắt khi khởi động**: thu thập mặc định tắt, không thu Advertising ID. Chỉ bật sau khi có bản ghi đồng ý của mục đích tương ứng (AD-24).
+  - Command ghi log có cấu trúc. Có cảnh báo trên Cloud Monitoring khi Command lỗi hoặc khi chi phí vượt ngân sách.
+
+### AD-18 — Runtime web
+
+- **Binds:** FR-1, FR-21, NFR-1, NFR-11, UX-Q19
+- **Prevents:** web mất offline hoặc kẹt bản cũ; trình đọc màn hình phải tự bật; đăng nhập Google hỏng trên Safari; cỡ chữ áp chỗ có chỗ không.
+- **Rule:**
+  - Host trên **Cloudflare Workers Static Assets**.
+  - Một service worker tự viết lo cả cache vỏ app lẫn Web Push (gộp phần FCM), gắn phiên bản theo build. Bản mới có hiệu lực ở lần mở sau; `min_app_version` buộc tải lại.
+  - Đăng nhập Google trên web bằng **popup**.
+  - **Bật semantics ngay khi khởi động.**
+  - Cỡ chữ trong app (100–200%) áp **một lần ở gốc app** qua `textScaler`.
+  - Tuổi của thay đổi chờ cũ nhất (đọc từ outbox, AD-20) dùng cho cảnh báo 24 giờ trên Safari iPhone.
+
+### AD-19 — Ảnh đính kèm
+
+- **Binds:** FR-19, FR-13, NFR-1
+- **Prevents:** chặn lưu offline vì ảnh; service tải ảnh ghi đè bản sửa Giao dịch của người khác; ảnh của Quỹ riêng nằm chỗ người khác đọc được.
+- **Rule:**
+  - Mỗi ảnh là một document đi kèm `attachments/{id}` (`transaction_id`, `status: pending_upload | uploaded`, đường dẫn), nằm cùng vùng với Giao dịch.
+  - Service tải lên chỉ ghi document này, không bao giờ ghi document Giao dịch.
+  - Đường dẫn Storage theo vùng: `households/{hid}/attachments/…` hoặc `households/{hid}/private/{membership_id}/attachments/…`.
+  - Storage Rules kiểm tra thành viên qua Firestore (tối đa 2 lần đọc document mỗi rule).
+
+### AD-20 — LedgerWriter: cổng ghi duy nhất và outbox trên máy
+
+- **Binds:** mọi tính năng ghi sổ: form, sao chép, sửa hàng loạt, nhập, định kỳ, ghim, ảnh, widget
+- **Prevents:** mapper riêng của một tính năng làm mất trường; ghi bị Rules từ chối biến mất không ai biết; bản ghi đi kèm và bí danh mỗi nơi làm một kiểu.
+- **Rule:**
+  - Port `LedgerWriter` trong `domain/`; adapter của nó là **nơi duy nhất** dựng DTO để ghi các collection sổ. Mỗi collection có đúng một DTO, và DTO giữ lại các trường nó không biết để ghi trả nguyên vẹn.
+  - `LedgerWriter` lo:
+    - chọn vùng và đặt lại bí danh (AD-4);
+    - bản ghi đi kèm và Lịch sử sửa (AD-8);
+    - các trường của AD-12;
+    - chia batch theo giới hạn tra cứu của Rules (AD-12) mà không tách bản ghi chính khỏi bản ghi đi kèm.
+  - Mỗi batch được ghi vào **outbox trên máy** (theo Hộ), ngoài cache Firestore, cho tới khi máy chủ xác nhận.
+    - Batch bị từ chối được phân loại theo lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ), rồi chuyển sang danh sách "Không đồng bộ được" để người dùng xem lại, sao chép hoặc xuất.
+    - Khi rời Hộ, outbox của Hộ đó được đưa cho người dùng xuất hoặc bỏ, không âm thầm xoá.
+    - Bản sửa thua hoặc bị từ chối được ghi vào Lịch sử sửa thành `rejected_version`.
+  - Outbox cung cấp số thay đổi chờ đồng bộ và tuổi của thay đổi cũ nhất cho giao diện.
+
+### AD-21 — Giao thức đồng bộ
+
+- **Binds:** FR-20, NFR-1, NFR-2, NFR-4, SM-5
+- **Prevents:** mốc nhảy qua một commit chưa nhận được, làm các máy lệch vĩnh viễn; ghi offline của chính mình không hiện; tác vụ nền chạy trên dữ liệu chưa đủ hoặc chạy hai lần.
+- **Rule:**
+  - Listener delta lọc theo `server_updated_at ≥ mốc` (không bao giờ dùng `updated_at` hay `edited_at`), rồi khử trùng theo `(id, server_updated_at)`.
+  - Chỉ đẩy mốc từ snapshot có `!isFromCache && !hasPendingWrites`.
+  - Mốc lưu cùng chỗ với cache và được đặt lại về 0 mỗi khi cache bị dọn (AD-15).
+  - Có đối soát định kỳ theo collection (đếm hoặc băm), tự kéo lại khi lệch.
+  - `LedgerStore` nhận cả bản lạc quan từ `LedgerWriter`. Contract test bắt buộc: "ghi offline → hiện ngay ở Sổ".
+  - Tác vụ nền (sinh định kỳ, ghim `pf:`, tải ảnh, dọn) chỉ chạy sau khi listener liên quan có snapshot từ máy chủ, dưới **một khoá cho mỗi máy** (Web Locks trên web).
+
+### AD-22 — Đổi vùng của một Giao dịch
+
+- **Binds:** FR-13, FR-14, FR-52
+- **Prevents:** xác ghi ở sổ chung còn nguyên nội dung một khoản nay đã riêng tư; khôi phục xác ghi làm Giao dịch tồn tại ở cả hai vùng, số dư đếm đôi.
+- **Rule:**
+  - Sửa làm Giao dịch đổi vùng (chung ⇄ riêng) thì `LedgerWriter` thực hiện như sau:
+    - ghi bản ở vùng đích, **giữ ID**: `create` nếu chưa có, hoặc `move_in` đè lên xác ghi `moved` của chính ID đó (trường hợp đổi vùng lần nữa);
+    - biến bản cũ thành xác ghi **đã xoá sạch** (`write_op = move_out`; chỉ còn `id`, `moved: true`, `deleted_at`, các trường bất biến và trường của AD-12); xác ghi loại này không `restore` được;
+    - chuyển bản ghi đi kèm (phí, document ảnh) theo vùng đích. Tệp ảnh trên Storage được service tải ảnh chép sang đường dẫn của vùng đích rồi xoá bản cũ; trong lúc đó document ảnh ở trạng thái `pending_move`.
+  - Lịch sử sửa cũ ở lại vùng cũ; lịch sử từ lúc đổi vùng nằm ở vùng mới.
+  - Adapter khử trùng theo ID và ưu tiên bản còn sống.
+
+### AD-23 — Thành viên
+
+- **Binds:** FR-3..FR-6, FR-13, FR-31, FR-47
+- **Prevents:** hai nơi giữ quyền Chủ hộ; người cũ vào lại lấy lại Quỹ đã kết thúc; người khác không biết ai nhận được Chuyển khoản vào Quỹ riêng.
+- **Rule:**
+  - `members/{uid}` có:
+    - `status: active | left | removed`, `membership_id`, `role`, `write_locked`, `is_child`: chỉ Command ghi;
+    - `display_name`, `accepts_private_transfers`, `private_receiving_currency`: chính Thành viên tự ghi, Rules giới hạn theo từng trường.
+  - `display_name` giữ lại sau khi rời. Xoá tài khoản thì Command đổi thành "Thành viên cũ".
+  - Vào lại Hộ luôn tạo `membership_id` mới.
+
+### AD-24 — Bằng chứng đồng ý và nhật ký quản trị
+
+- **Binds:** CR-1, CR-5, CR-7, CR-8, FR-42, FR-47
+- **Prevents:** bằng chứng đồng ý sửa được từ app nên mất giá trị; thao tác quản trị không truy vết được.
+- **Rule:**
+  - Đồng ý ghi qua Command `recordConsent` vào `consents/{id}` (collection gốc, chỉ máy chủ ghi). Nội dung: `uid`, `purpose`, `policy_version`, `locale`, `accepted`, giờ máy chủ, nền tảng và phiên bản app.
+  - Mỗi mục đích một bản ghi: xử lý cốt lõi (bắt buộc), Analytics, báo lỗi, AI (P3), đồng ý của cha mẹ (P2).
+  - Rút lại đồng ý là một bản ghi mới. Phiên bản điều khoản tăng thì use case chặn ghi cho tới khi người dùng đồng ý lại.
+  - `audit_log` theo AD-5.
+
+### AD-25 — Nhập file và thao tác hàng loạt
+
+- **Binds:** FR-30, FR-52, FR-57
+- **Prevents:** nhập lại tạo trùng; nhập dở không biết dừng ở đâu; vượt giới hạn batch; hàng đợi ghi khổng lồ offline.
+- **Rule:**
+  - Nhập file và sửa hàng loạt trên 100 Giao dịch đều **cần mạng**.
+  - Dòng nhập có ID theo AD-7 và chỉ-cho-tạo, nên nhập lại hoặc chạy tiếp sau khi dừng giữa chừng không tạo trùng.
+  - Mọi bản ghi của một lần nhập mang `import_batch_id` để hoàn tác.
+  - Chia batch theo AD-20.
+
+## Consistency Conventions
+
+| Concern | Convention |
+| --- | --- |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `sync`, `consent` |
+| Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
+| Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
+| Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
+| State | Provider viết bằng `@riverpod` (codegen). Mỗi Hộ một `LedgerStore`. Widget đọc bằng `select` khi chỉ cần một phần |
+| Lỗi | `Result<T, Failure>`. `Failure`: cần mạng, không đủ quyền, không tìm thấy, xung đột, bị từ chối khi đồng bộ, dữ liệu không hợp lệ, cần đồng ý lại. Thông điệp lấy từ ARB theo loại |
+| Chuỗi, định dạng | ARB/gen-l10n `vi` + `en`. Không viết cứng chuỗi hiển thị. Số và ngày qua `intl` theo ngôn ngữ giao diện, tách khỏi `currency` |
+| Thời gian | `occurred_on` + `occurred_at` (AD-9). `created_at`, `edited_at`, `deleted_at`, `server_updated_at` trên mọi document sổ |
+| Cấu hình | Tính năng, hạn mức, `backend_provider`, `min_app_version` qua `FeatureFlags` (Remote Config). `min_write_schema` ở `config/app` (Firestore, để Rules đọc được) |
+| Chất lượng | `very_good_analysis`; test domain trên `memory/`; contract test chung cho adapter và `LedgerWriter`; test Rules trên Emulator; golden test component chính; kiểm ở 360 px và cỡ chữ 200% |
+| Bảo mật build | Không secret trong app; secret của Functions nằm trong Secret Manager, mỗi Function một service account quyền tối thiểu; Android dùng `--obfuscate --split-debug-info`; web dùng minify, giữ source map riêng; quét phụ thuộc trong CI |
+
+## Stack
+
+Đã kiểm tra ngày 26/11/2026.
+
+| Name | Version |
+| --- | --- |
+| Flutter (stable) / Dart | 3.50.1 / 3.14.0 |
+| flutter_riverpod / riverpod_annotation / riverpod_generator | 3.5.0 / 4.0.8 / 4.0.10 |
+| go_router | 18.1.4 |
+| freezed / json_serializable | 4.0.3 / 6.15.2 |
+| firebase_core / cloud_firestore / firebase_auth | 5.2.0 / 7.2.0 / 7.1.0 |
+| cloud_functions / firebase_storage / firebase_remote_config | 7.1.0 / 14.1.0 / 7.1.0 |
+| firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
+| flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
+| uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
+| Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
+| firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
+| firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
+
+## Structural Seed
+
+### Triển khai và môi trường
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    AND[App Android]
+    WEB[Bản web PWA — Android, iPhone Safari, máy tính]
+  end
+  subgraph CF[Cloudflare]
+    WSA[Workers Static Assets: bản web, website công khai, app-ads.txt, trang xoá tài khoản]
+    DNS[Registrar + DNS + Email Routing]
+  end
+  subgraph GCP[Firebase prod — asia-southeast1, Blaze]
+    AUTH[Firebase Auth]
+    FSDB[(Firestore default)]
+    FN[Cloud Functions TS — Commands]
+    ST[(Cloud Storage — ảnh)]
+    RC[Remote Config]
+    OBS[Crashlytics + Analytics + FCM + Cloud Monitoring]
+    BK[(Sao lưu 14 ngày + PITR 7 ngày)]
+  end
+  DEV[Firebase dev — cùng cấu trúc, Emulator Suite cho CI]
+  CI[GitHub Actions] -->|build web| WSA
+  CI -->|AAB| PLAY[Google Play — track thử nghiệm]
+  CI -->|deploy rules, functions| GCP
+  AND & WEB --> AUTH
+  AND & WEB <-->|cache offline + listener delta| FSDB
+  AND & WEB -->|callable, cần mạng| FN
+  AND & WEB --> ST
+  FN --> FSDB
+  FSDB --> BK
+  WEB --- WSA
+```
+
+### Đường dẫn Firestore
+
+```text
+config/app                                  min_write_schema (chỉ máy chủ ghi)
+consents/{id}                               bằng chứng đồng ý (chỉ máy chủ ghi)
+audit_log/{id}                              nhật ký Command (chỉ máy chủ ghi)
+users/{uid}                                 hồ sơ, ngôn ngữ, cỡ chữ, màn mở đầu, màu Thu/Chi
+users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc theo thiết bị
+users/{uid}/note_suggestions/{id}
+households/{hid}                            tên, owner_uid (bản sao do Command ghi), deleted_at
+households/{hid}/server/plan                Gói (chỉ máy chủ ghi)
+households/{hid}/settings/{period|display|currency}   Chủ hộ ghi
+households/{hid}/members/{uid}              AD-23
+households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; Rules tra pf:{m})
+households/{hid}/invites/{id}
+households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả Quỹ chung
+households/{hid}/account_groups/{id}
+households/{hid}/categories/{id}
+households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành
+households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id})
+households/{hid}/attachments/{id}
+households/{hid}/history/{id}
+households/{hid}/recurring_rules/{id}
+households/{hid}/installment_plans/{id}
+households/{hid}/templates/{id}
+households/{hid}/budgets/{id}               ID = UUID v5 (category_id, nhãn Kỳ)
+households/{hid}/day_notes/{id}
+households/{hid}/private/{membership_id}    default_receiving_fund_id
+households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
+```
+
+### Thực thể chính
+
+```mermaid
+erDiagram
+  USER ||--o{ MEMBER : "là"
+  HOUSEHOLD ||--o{ MEMBER : "có"
+  HOUSEHOLD ||--o{ INVITE : "phát"
+  HOUSEHOLD ||--o{ ACCOUNT : "có"
+  ACCOUNT_GROUP ||--o{ ACCOUNT : "gom"
+  HOUSEHOLD ||--o{ CATEGORY : "có"
+  CATEGORY ||--o{ CATEGORY : "cha-con"
+  ACCOUNT ||--o{ TRANSACTION : "account_id / to_account_id"
+  CATEGORY ||--o{ TRANSACTION : "Thu/Chi"
+  TRANSACTION ||--o| TRANSACTION : "fee_of"
+  TRANSACTION ||--o{ ATTACHMENT : "ảnh"
+  TRANSACTION ||--o{ HISTORY : "Lịch sử sửa"
+  TRANSACTION ||--o| INSTALLMENT_PLAN : "Trả góp"
+  RECURRING_RULE ||--o{ TRANSACTION : "sinh (UUID v5)"
+  MEMBER ||--o{ PRIVATE_FUND : "sở hữu theo membership_id"
+  PRIVATE_FUND ||--o{ TRANSFER_SIDE : "Quỹ thật của pf"
+  TRANSACTION ||--o| TRANSFER_SIDE : "phía Quỹ riêng"
+  CATEGORY ||--o{ BUDGET : "theo Kỳ"
+  HOUSEHOLD ||--o{ DAY_NOTE : "có"
+  USER ||--o{ CONSENT : "đồng ý"
+```
+
+### Cây mã nguồn khởi đầu
+
+```text
+lib/
+  app/            bootstrap (Firebase, ErrorReporter, đồng ý, semantics web), DI, router, flavor
+  presentation/   <feature>/ màn hình, widget, provider
+  domain/         <feature>/ entities, usecases, ports
+                  money/ (AD-10), period/ (AD-9), reports/ (hàm thuần AD-2, AD-11), ledger/ (port LedgerWriter, LedgerStore)
+  data/
+    firestore/    ledger_writer/ + outbox/ (AD-20), sync/ (AD-21), <feature>/ DTO, mapper, repository
+    memory/       adapter cho test
+  services/       interface: auth, error_reporter, analytics, feature_flags, notifications, widget, push
+    impl/         Firebase, Crashlytics + interop web, local notifications, home_widget
+  l10n/           app_vi.arb, app_en.arb
+web/              service worker (vỏ app + Web Push)
+functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
+                  leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders)
+firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
+```
+
+## Capability → Architecture Map
+
+| Capability / Area | Lives in | Governed by |
+| --- | --- | --- |
+| Đăng nhập, khoá app (FR-1, FR-2) | `auth`, `settings`; Firebase Auth (popup trên web); `local_auth`/PIN | AD-15, AD-18 |
+| Hộ, Lời mời, Vai trò, vòng đời, trẻ em (FR-3..FR-6, FR-47) | `household`; các Command Thành viên | AD-5, AD-6, AD-23 |
+| Tài khoản tiền, thẻ, vay, tài sản, Chuyển khoản tính như Chi, tiền tệ (FR-7..FR-11, FR-50) | `accounts`; `domain/money`, `domain/reports` | AD-2, AD-10, AD-11 |
+| Danh mục, Quỹ chung, Quỹ riêng (FR-12, FR-13) | `categories`, `accounts`; vùng riêng | AD-3, AD-4, AD-22 |
+| Ghi, sao chép, sửa hàng loạt, Lịch sử sửa, Mẫu, gợi ý ghi chú (FR-14..FR-16, FR-51, FR-52) | `transactions`, `templates`; `LedgerWriter` | AD-8, AD-12, AD-20, AD-25 |
+| Định kỳ, Trả góp (FR-17, FR-53) | `recurring`, `installments` | AD-7, AD-13, AD-8 |
+| Ảnh hoá đơn (FR-19) | `transactions` + service tải ảnh; Storage | AD-19 |
+| Offline, đồng bộ, web (FR-20, FR-21) | `sync`; `web/` service worker | AD-2, AD-20, AD-21, AD-18 |
+| Widget Android (FR-22) | `widget`; `home_widget` (chỉ đọc, mở form) | AD-1, AD-15 |
+| Kỳ, báo cáo, xu hướng, Sổ, Carry-over, ghi chú ngày, Ngân sách (FR-23..FR-26, FR-54, FR-55) | `reports`, `book`, `budgets`, `day_notes` | AD-2, AD-9, AD-10, AD-11 |
+| Nhắc ghi sổ (FR-56); nhắc định kỳ, cảnh báo Ngân sách (FR-28, FR-29, P2) | `reminders`; Android cục bộ, web `sendDueReminders` | AD-5, AD-15 |
+| Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold` | AD-15, AD-25, AD-5, AD-16 |
+| Đồng ý, chính sách, quyền dữ liệu (CR-1..CR-10) | `consent`; `recordConsent`; website công khai (FR-48) | AD-24, AD-17, AD-16 |
+| Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
+| Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
+| Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
+| Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
+| Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
+
+## Deferred
+
+| Hạng mục | Lý do để sau / khi nào quyết |
+| --- | --- |
+| Mô hình entitlement (Gói đi theo người mua), webhook RevenueCat, Command bị giới hạn bởi Gói | P3; AD-5, AD-6 đã chốt khuôn. Quyết trước epic P3 |
+| Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
+| Quảng cáo AdMob | P3; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
+| Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
+| Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động) | Story FR-11; AD-10 đã chốt: tỷ giá tự động chỉ là gợi ý |
+| Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
+| App iOS, Sign in with Apple, widget iOS | P3 |
+| Đọc thông báo ngân hàng, Casso/SePay | Backlog; Giao dịch tự động vào hàng chờ, đi qua Command |
+| Adapter SQLite/Drift hoặc BigQuery cho báo cáo | Chỉ khi báo cáo trên bộ nhớ không đủ (vượt NFR-5); AD-2 đã giữ đường |
+| Tần suất `sendDueReminders` | Story FR-56; không ảnh hưởng hợp đồng dữ liệu |
+| Thời hạn giữ bằng chứng đồng ý tối thiểu sau khi xoá tài khoản; quy trình báo lộ lọt theo NĐ 356 | Câu hỏi mở cho chủ sản phẩm (pháp lý). Chốt trước phát hành P1; nơi lưu đã chốt ở AD-24 |

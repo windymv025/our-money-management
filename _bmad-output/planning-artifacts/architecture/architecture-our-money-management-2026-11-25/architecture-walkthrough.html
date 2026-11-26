@@ -1,0 +1,297 @@
+<title>Kiến trúc OurMoney</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: một cột đọc ~72ch, các khối so sánh hai cột co về một cột trên điện thoại; màu lấy từ DESIGN.md của OurMoney */
+:root {
+  --bg: #FAF8FF;
+  --card: #FFFFFF;
+  --tint: #F2F3FF;
+  --line: #DCE1F2;
+  --fg: #131B2E;
+  --muted: #3E4947;
+  --accent: #0F766E;
+  --accent-soft: #D7F0EC;
+  --private: #6D28D9;
+  --private-soft: #EFE7FF;
+  --warn: #92400E;
+  --warn-soft: #FEF3C7;
+  --font-body: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #061E1C; --card: #0C2A27; --tint: #0F2522; --line: #264C49;
+    --fg: #E2F2EF; --muted: #A9C2BD; --accent: #4FD1C0; --accent-soft: #173835;
+    --private: #C4B5FD; --private-soft: #2A2348; --warn: #F59E0B; --warn-soft: #3A2A0B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #061E1C; --card: #0C2A27; --tint: #0F2522; --line: #264C49;
+  --fg: #E2F2EF; --muted: #A9C2BD; --accent: #4FD1C0; --accent-soft: #173835;
+  --private: #C4B5FD; --private-soft: #2A2348; --warn: #F59E0B; --warn-soft: #3A2A0B;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 72px; display: grid; gap: 56px; }
+header { display: grid; gap: 12px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.1; font-weight: 800; margin: 0; text-wrap: balance; }
+h2 { font-size: 26px; line-height: 1.25; font-weight: 800; margin: 0; text-wrap: balance; }
+h3 { font-size: 17px; font-weight: 700; margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lead { font-size: 18px; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--fg); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+section { display: grid; gap: 18px; min-width: 0; }
+.intro { color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+code { background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+.big-ideas { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.idea { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 6px; align-content: start; }
+.idea .k { font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600; }
+.diagram { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; }
+.two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.pane { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.pane h3 .who { color: var(--muted); font-weight: 500; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; border-radius: 8px; background: var(--tint); font-size: 14px; }
+.row .amt { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+.row .sub { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.row.priv { background: var(--private-soft); }
+.row.hidden { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+.lock { color: var(--private); font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--tint); }
+tr:last-child td { border-bottom: 0; }
+td.id { font-family: var(--font-mono); font-size: 13px; color: var(--accent); white-space: nowrap; font-weight: 600; }
+.group-head td { background: var(--accent-soft); font-weight: 700; font-size: 13px; }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
+.callout { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 15px; }
+.callout strong { color: var(--warn); }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Architecture spine · bản trình bày</div>
+  <h1>Kiến trúc OurMoney</h1>
+  <p class="lead">Sổ chi tiêu chung cho gia đình, chạy offline trên Android và web, đồng bộ qua Firebase. Trang này giải thích các quyết định trong spine cho người chưa đọc tài liệu gốc.</p>
+  <div class="meta">
+    <span class="chip">Flutter 3.50 · Dart 3.14</span>
+    <span class="chip">Firebase · asia-southeast1</span>
+    <span class="chip">Cloudflare</span>
+    <span class="chip">25 quyết định (AD-1 … AD-25)</span>
+    <span class="chip">Đã chốt · 26/11/2026</span>
+  </div>
+</header>
+
+<section aria-labelledby="s-ideas">
+  <h2 id="s-ideas">Năm ý chính</h2>
+  <div class="big-ideas">
+    <div class="idea"><span class="k">AD-2</span><h3>Máy là nơi làm việc chính</h3><p>App đọc, ghi và tính mọi báo cáo trên dữ liệu đã có trong máy. Mất mạng vẫn ghi sổ bình thường; Firestore lo đồng bộ khi có mạng lại.</p></div>
+    <div class="idea"><span class="k">AD-20</span><h3>Một cổng ghi duy nhất</h3><p>Mọi lần ghi sổ, từ form, nhập file hay giao dịch định kỳ, đều đi qua <code>LedgerWriter</code>. Nó giữ một hộp thư đi trên máy, nên không lần ghi nào biến mất mà không ai biết.</p></div>
+    <div class="idea"><span class="k">AD-3</span><h3>Quỹ riêng nằm ở vùng riêng</h3><p>Dữ liệu Quỹ riêng ở một chỗ mà chỉ chủ Quỹ đọc được, kể cả Chủ hộ cũng không. Máy chủ chặn, không chỉ giao diện ẩn đi.</p></div>
+    <div class="idea"><span class="k">AD-5</span><h3>Việc nhạy cảm đi qua máy chủ</h3><p>Vào Hộ, đổi vai trò, xoá tài khoản, ghi đồng ý: các việc này là Command trên Cloud Functions và cần mạng. Mọi việc khác ghi thẳng.</p></div>
+    <div class="idea"><span class="k">AD-14</span><h3>Đổi được backend</h3><p>Nghiệp vụ và báo cáo là Dart thuần, không biết Firebase. Sau này chuyển sang Supabase hay SQLite chỉ là viết adapter mới.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="s-system">
+  <h2 id="s-system">Hệ thống gồm những gì</h2>
+  <p class="intro">Hai project Firebase (<code>dev</code>, <code>prod</code>) đặt ở Singapore. Bản web host trên Cloudflare. App Android phát hành qua track thử nghiệm của Google Play.</p>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Clients[Thiết bị]
+    AND[App Android]
+    WEB[Bản web: Android, iPhone Safari, máy tính]
+  end
+  subgraph CF[Cloudflare]
+    WSA[Workers Static Assets: web app, website, trang xoá tài khoản]
+  end
+  subgraph GCP[Firebase prod, Singapore]
+    AUTH[Firebase Auth]
+    FSDB[(Firestore)]
+    FN[Cloud Functions: Commands]
+    ST[(Storage: ảnh hoá đơn)]
+    BK[(Sao lưu 14 ngày + PITR 7 ngày)]
+  end
+  CI[GitHub Actions] --> WSA
+  CI --> PLAY[Google Play]
+  AND --> AUTH
+  WEB --> AUTH
+  AND <-->|cache offline| FSDB
+  WEB <-->|cache offline| FSDB
+  AND -->|cần mạng| FN
+  WEB -->|cần mạng| FN
+  FN --> FSDB
+  FSDB --> BK
+  AND --> ST
+  WEB --> ST
+  WEB --- WSA
+</pre>
+  </div>
+</section>
+
+<section aria-labelledby="s-layers">
+  <h2 id="s-layers">Mã nguồn chia lớp thế nào</h2>
+  <p class="intro">Kiểu Ports &amp; Adapters. Mũi tên là "được phép phụ thuộc vào". Chỉ hai ô dưới cùng được import SDK Firebase.</p>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  P[presentation: màn hình + provider Riverpod] --> D[domain: entity, use case, hàm báo cáo thuần]
+  APP[app: khởi động, DI, routing] --> P
+  DA[data/firestore: LedgerWriter, outbox, sync] --> D
+  SI[services/impl: Auth, báo lỗi, push, widget] --> D
+  DA -.-> SDK[(Firebase SDK)]
+  SI -.-> SDK
+</pre>
+  </div>
+</section>
+
+<section aria-labelledby="s-write">
+  <h2 id="s-write">Đường đi của một lần ghi</h2>
+  <p class="intro">Lan ghi khoản đi chợ 392.000 ₫ lúc mất mạng, rồi điện thoại có mạng lại.</p>
+  <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  participant L as Lan (form ghi)
+  participant W as LedgerWriter
+  participant O as Outbox trên máy
+  participant C as Cache Firestore
+  participant S as Firestore
+  participant M as Máy của Minh
+  L->>W: AddTransaction(392.000 ₫)
+  W->>O: lưu batch, chờ xác nhận
+  W->>C: ghi vào cache
+  W-->>L: hiện ngay trong Sổ, có dấu "chờ đồng bộ"
+  Note over C,S: có mạng lại
+  C->>S: SDK đẩy lên, Rules kiểm quyền
+  S-->>O: xác nhận, xoá khỏi outbox
+  S->>M: listener delta nhận bản ghi mới
+  M->>M: báo cáo tính lại trên máy
+</pre>
+  </div>
+  <p class="note">Nếu Rules từ chối (ví dụ Lan vừa bị đổi thành Người xem), batch chuyển sang danh sách "Không đồng bộ được" để Lan xem lại hoặc xuất ra file.</p>
+</section>
+
+<section aria-labelledby="s-private">
+  <h2 id="s-private">Quỹ riêng được giữ kín thế nào</h2>
+  <p class="intro">Ví dụ: Minh chuyển 2.000.000 ₫ từ Techcombank vào Quỹ riêng của Lan. Sau đó Lan chi 350.000 ₫ từ Quỹ "Tiết kiệm học" của mình.</p>
+  <div class="two">
+    <div class="pane">
+      <h3>Minh thấy <span class="who">(Chủ hộ)</span></h3>
+      <div class="row"><span>Techcombank → Quỹ riêng của Lan</span><span class="amt">2.000.000 ₫</span><span class="sub">Chuyển khoản, nằm ở sổ chung, phía Quỹ là bí danh <code>pf:…</code></span></div>
+      <div class="row hidden"><span>Khoản chi 350.000 ₫ của Lan</span><span class="amt">—</span><span class="sub">Không có trên máy Minh. Máy chủ không gửi xuống.</span></div>
+      <p class="note">Minh không biết Lan có mấy Quỹ, quỹ nào nhận tiền, hay số dư bao nhiêu.</p>
+    </div>
+    <div class="pane">
+      <h3>Lan thấy <span class="who">(chủ Quỹ)</span></h3>
+      <div class="row priv"><span><span class="lock">●</span> Techcombank → Tiết kiệm học</span><span class="amt">2.000.000 ₫</span><span class="sub">Máy Lan ghim bí danh vào Quỹ nhận mặc định, ghi ở vùng riêng</span></div>
+      <div class="row priv"><span><span class="lock">●</span> Chi · Giáo dục · Tiết kiệm học</span><span class="amt">−350.000 ₫</span><span class="sub">Nằm ở <code>private/{membership_id}</code>, chỉ Lan đọc được</span></div>
+      <p class="note">Báo cáo của Lan gồm cả hai dòng; báo cáo của Minh chỉ có dòng chuyển khoản. Báo cáo khác nhau theo người xem là có chủ đích (FR-13).</p>
+    </div>
+  </div>
+  <p class="note">Khi Lan rời Hộ, vùng riêng của Lan bị xoá hẳn. Nếu Lan vào lại, Lan có một vùng riêng mới với mã thành viên mới, nên Quỹ cũ không sống lại.</p>
+</section>
+
+<section aria-labelledby="s-network">
+  <h2 id="s-network">Việc nào cần mạng</h2>
+  <div class="two">
+    <div class="pane">
+      <h3>Chạy offline (ghi thẳng)</h3>
+      <ul class="plain">
+        <li>Ghi, sửa, xoá, khôi phục Giao dịch</li>
+        <li>Tài khoản tiền, Quỹ, Danh mục, Mẫu, Ngân sách, ghi chú ngày</li>
+        <li>Mọi cách xem Sổ, báo cáo, tìm kiếm, xuất file</li>
+        <li>Nhắc ghi sổ trên Android</li>
+      </ul>
+    </div>
+    <div class="pane">
+      <h3>Cần mạng (Command trên máy chủ)</h3>
+      <ul class="plain">
+        <li>Tạo Hộ, nhận Lời mời, đổi vai trò, xoá Thành viên, rời Hộ, chuyển quyền Chủ hộ, xoá Hộ</li>
+        <li>Xoá tài khoản (phải vừa đăng nhập lại)</li>
+        <li>Ghi đồng ý xử lý dữ liệu</li>
+        <li>Nhập file và sửa hàng loạt lớn</li>
+        <li>Nhắc ghi sổ trên web (Web Push từ máy chủ)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-conflict">
+  <h2 id="s-conflict">Khi hai người sửa cùng lúc</h2>
+  <ul class="plain">
+    <li><strong>Giờ sửa trên máy muộn hơn thì thắng</strong> (FR-15), kể cả khi bản đó đến máy chủ trước. Máy có đồng hồ lệch quá 5 phút bị từ chối ghi.</li>
+    <li>Bản thua không mất: nó vào Lịch sử sửa, và người sửa thấy "Bản sửa của bạn không được giữ".</li>
+    <li><strong>Xoá thắng sửa.</strong> Giao dịch đã xoá chỉ khôi phục được trong 30 ngày.</li>
+    <li>Ngày của Giao dịch là <code>occurred_on</code> do người ghi chọn. Mọi báo cáo gom theo trường này, nên hai máy ở hai múi giờ vẫn thấy cùng một ngày.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="s-decisions">
+  <h2 id="s-decisions">Tất cả quyết định</h2>
+  <p class="intro">Mỗi quyết định trong spine có đủ phạm vi ràng buộc, điều nó ngăn và quy tắc cụ thể. Bảng dưới chỉ tóm tắt.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Quyết định</th></tr></thead>
+      <tbody>
+        <tr class="group-head"><td colspan="2">Cấu trúc mã</td></tr>
+        <tr><td class="id">AD-1</td><td>Phân lớp Ports &amp; Adapters; chỉ use case ghi; chỉ <code>data/</code> và <code>services/impl/</code> dùng SDK</td></tr>
+        <tr><td class="id">AD-20</td><td>LedgerWriter là cổng ghi duy nhất, có outbox trên máy, giữ trường lạ khi ghi</td></tr>
+        <tr class="group-head"><td colspan="2">Dữ liệu và đồng bộ</td></tr>
+        <tr><td class="id">AD-2</td><td>Cache Firestore không giới hạn là kho trên máy; báo cáo là hàm Dart thuần</td></tr>
+        <tr><td class="id">AD-21</td><td>Listener delta theo <code>server_updated_at</code>; mốc chỉ nhảy từ snapshot máy chủ; đối soát định kỳ</td></tr>
+        <tr><td class="id">AD-7</td><td>UUID v7; UUID v5 cho lần lặp định kỳ, dòng nhập, Ngân sách, bản ghi đi kèm</td></tr>
+        <tr><td class="id">AD-8</td><td>Chỉ ba loại Giao dịch: Thu, Chi, Chuyển khoản; phí, ảnh, Trả góp là bản ghi đi kèm</td></tr>
+        <tr><td class="id">AD-9</td><td><code>occurred_on</code> là ngày gốc của mọi báo cáo</td></tr>
+        <tr><td class="id">AD-10</td><td>Tiền là số nguyên; tỷ giá là chuỗi thập phân; một hàm quy đổi duy nhất</td></tr>
+        <tr><td class="id">AD-11</td><td>Không lưu số dư hay tổng; cài đặt báo cáo không bao giờ sửa Giao dịch</td></tr>
+        <tr><td class="id">AD-12</td><td>Giao thức ghi: <code>write_op</code>, trường bất biến, giờ sửa muộn hơn thắng, xoá thắng sửa</td></tr>
+        <tr><td class="id">AD-13</td><td>Giao dịch định kỳ sinh trên máy, ID xác định, mỗi lần lặp một batch</td></tr>
+        <tr><td class="id">AD-19</td><td>Ảnh là document riêng; service tải ảnh không đụng vào Giao dịch</td></tr>
+        <tr><td class="id">AD-25</td><td>Nhập file cần mạng, nhập lại không trùng, hoàn tác được theo lần nhập</td></tr>
+        <tr class="group-head"><td colspan="2">Riêng tư và quyền</td></tr>
+        <tr><td class="id">AD-3</td><td>Sổ chung và vùng riêng theo lần làm Thành viên; bí danh <code>pf:</code></td></tr>
+        <tr><td class="id">AD-4</td><td>Giải bí danh khi đọc ở adapter, đặt lại khi ghi ở LedgerWriter</td></tr>
+        <tr><td class="id">AD-22</td><td>Đổi vùng giữ ID, để lại xác ghi rỗng không khôi phục được</td></tr>
+        <tr><td class="id">AD-6</td><td>Rules chỉ kiểm vai trò, sở hữu, toàn vẹn; Thành viên phải đang <code>active</code></td></tr>
+        <tr><td class="id">AD-23</td><td>Thành viên: trường do máy chủ ghi và trường tự ghi; mỗi lần vào Hộ một mã mới</td></tr>
+        <tr><td class="id">AD-15</td><td>File, widget, thông báo tạo trên máy; tắt sao lưu Android; dọn dữ liệu khi rời Hộ</td></tr>
+        <tr><td class="id">AD-24</td><td>Bằng chứng đồng ý và nhật ký quản trị chỉ máy chủ ghi</td></tr>
+        <tr class="group-head"><td colspan="2">Máy chủ và vận hành</td></tr>
+        <tr><td class="id">AD-5</td><td>Command TypeScript cho việc vượt ranh giới tin cậy; không trigger nghiệp vụ</td></tr>
+        <tr><td class="id">AD-14</td><td>Đổi backend theo cờ từng Hộ, contract test chung</td></tr>
+        <tr><td class="id">AD-16</td><td><code>dev</code> + <code>prod</code> ở Singapore; sao lưu 14 ngày + PITR 7 ngày</td></tr>
+        <tr><td class="id">AD-17</td><td>Báo lỗi qua một interface; Analytics chỉ bật sau khi đồng ý</td></tr>
+        <tr><td class="id">AD-18</td><td>Web: service worker riêng, đăng nhập popup, semantics bật sẵn, cỡ chữ ở gốc app</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="s-open">
+  <h2 id="s-open">Chưa quyết</h2>
+  <ul class="plain">
+    <li>Gói trả phí, RevenueCat, quảng cáo, Trợ lý AI: để tới trước epic P3. Khuôn Command đã chốt.</li>
+    <li>Thư viện đọc và ghi Excel: chọn trong story nhập/xuất.</li>
+    <li>Nguồn tỷ giá: chọn trong story đa tiền tệ; tỷ giá tự động chỉ là gợi ý.</li>
+    <li>Tách Giao dịch (P2), app iOS (P3), đọc thông báo ngân hàng (backlog).</li>
+  </ul>
+  <div class="callout"><strong>Cần chủ sản phẩm chốt trước khi phát hành P1:</strong> giữ bằng chứng đồng ý tối thiểu bao lâu sau khi xoá tài khoản, và quy trình báo lộ lọt dữ liệu theo Nghị định 356/2025.</div>
+</section>
+
+<footer>Nguồn: <span class="mono">_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md</span>. Spine là bản dùng để build; trang này chỉ để giải thích.</footer>
+
+</div>
