@@ -2,7 +2,7 @@
 title: OurMoney
 status: final
 created: 2026-11-24
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
 # PRD: OurMoney — Sổ chi tiêu chung cho gia đình
@@ -220,10 +220,11 @@ Chủ hộ có thể đổi Vai trò, xoá Thành viên, và chuyển quyền Ch
 - Chủ hộ phải chuyển quyền trước khi rời Hộ; nếu Hộ chỉ còn 1 người, rời Hộ đồng nghĩa với xoá Hộ (FR-31).
 - Người mua Gói trả phí đang áp cho Hộ rời Hộ hoặc bị xoá khỏi Hộ → Hộ mất Gói ngay (FR-33, FR-34). App báo trước điều này cho người mua khi họ rời Hộ, và cho Chủ hộ khi xoá Thành viên là người mua Gói.
 - Giao dịch do Thành viên đã rời/bị xoá tạo vẫn giữ nguyên và vẫn hiện tên Người tạo. `[ASSUMPTION]`
-- Quỹ riêng của Thành viên rời Hộ được lưu trữ ẩn danh, không chuyển cho ai:
-  - Không ai, kể cả Chủ hộ, xem được tên, Số dư hay Thu/Chi ghi trong Quỹ đó; các Thu/Chi này tiếp tục bị ẩn với mọi người.
-  - Không ghi được Giao dịch mới vào, ra hay trong Quỹ đó, và không ai bỏ lưu trữ được.
+- Quỹ riêng của Thành viên rời Hộ hoặc bị xoá khỏi Hộ bị **xoá hẳn**, không chuyển cho ai (quyết định ở bước kiến trúc, 26/11/2026, AD-3):
+  - Tên, Số dư và mọi Thu/Chi ghi trong Quỹ đó bị xoá khỏi máy chủ; không ai, kể cả Chủ hộ hay chính người đã rời, xem hoặc khôi phục được. Người rời Hộ muốn giữ thì xuất file trước khi rời (FR-31); app nhắc điều này trên màn hình xác nhận rời Hộ.
+  - Không ghi được Giao dịch mới vào hay ra khỏi Quỹ đó.
   - Các Chuyển khoản nội bộ vào hoặc ra khỏi Quỹ đó vẫn ở lại sổ, vẫn tính vào Số dư của Tài khoản tiền phía bên kia, và phía Quỹ vẫn hiện "Quỹ riêng" như mọi Quỹ riêng của người khác (FR-13).
+  - Vào lại Hộ sau đó là một lần vào mới: Quỹ riêng cũ không quay lại.
 
 #### FR-47: Thành viên trẻ em — P2
 Chủ hộ có thể đánh dấu một Thành viên (khi tạo Lời mời, hoặc sau đó trong cài đặt Hộ) là Thành viên trẻ em. Chỉ Chủ hộ sửa được dấu này. `[ASSUMPTION: cách đánh dấu; ngưỡng dưới 16 tuổi — Q12]` Realizes UJ-4.
@@ -316,7 +317,7 @@ Quỹ là Tài khoản tiền loại Quỹ (§3): tiền để dành cho một m
   - Mỗi Thành viên có Quỹ riêng chọn một Quỹ riêng làm **Quỹ nhận mặc định**. Người khác chỉ thấy một đích "Quỹ riêng của <tên>"; tiền chuyển vào đó vào Quỹ nhận mặc định, chủ Quỹ tự chuyển tiếp giữa các Quỹ riêng của mình. (Quyết định của chủ sản phẩm, 25/11/2026, từ review UX.)
   - Giao dịch định kỳ (FR-17) có Quỹ riêng chỉ do thiết bị của chủ Quỹ sinh; Mẫu giao dịch (FR-16) dùng Quỹ riêng chỉ chủ Quỹ thấy. `[ASSUMPTION]`
   - Quy tắc áp cho mọi nơi dữ liệu đi ra: sổ và mọi cách xem (FR-25), chi tiết Tài khoản tiền (FR-7), tài sản ròng (FR-10), danh sách lần lặp sắp tới (FR-17), Lịch sử sửa (FR-15), Mẫu giao dịch và gợi ý ghi chú (FR-16), báo cáo kể cả xu hướng (FR-24, FR-27), Ngân sách (FR-26), Carry-over (FR-54), tìm kiếm và lọc (FR-25), sao chép và sửa hàng loạt (FR-51, FR-52), widget (FR-22), file xuất Excel/CSV/JSON/PDF (FR-27, FR-31), nhập Excel (FR-57), dữ liệu gửi Trợ lý AI (FR-41, CR-9), thông báo đẩy và nhắc (FR-28, FR-29, FR-56).
-- Quỹ riêng của Thành viên rời Hộ hoặc xoá tài khoản được lưu trữ ẩn danh (FR-6, FR-31).
+- Quỹ riêng của Thành viên rời Hộ, bị xoá khỏi Hộ hoặc xoá tài khoản bị xoá hẳn (FR-6, FR-31).
 
 ### 4.5 Giao dịch
 
@@ -352,7 +353,7 @@ Chủ hộ và Người ghi có thể chọn nhiều Giao dịch, hoặc chọn 
 #### FR-15: Lịch sử sửa
 Mọi Thành viên có thể xem Lịch sử sửa của một Giao dịch mình được xem: ai sửa, lúc nào, giá trị trước và sau. Theo FR-13, người khác không thấy Lịch sử sửa của Thu/Chi trong Quỹ riêng, và phía Quỹ riêng của Chuyển khoản hiện là "Quỹ riêng" ở mọi phiên bản. `[ASSUMPTION: Lịch sử sửa là tính năng mới, tài liệu kỹ thuật chưa có]`
 - Khi hai Thành viên sửa cùng Giao dịch lúc mất mạng, bản có thời điểm sửa trên thiết bị muộn hơn được giữ, bản còn lại nằm trong Lịch sử sửa; không bản sửa nào mất hẳn. Realizes UJ-2.
-- Xung đột được giải quyết theo cả Giao dịch, không ghép từng trường. Xoá thắng sửa; Giao dịch bị xoá vẫn khôi phục được (FR-14). Nếu thời điểm sửa trên thiết bị muộn hơn giờ máy chủ lúc nhận (đồng hồ máy chạy nhanh), hệ thống dùng giờ máy chủ lúc nhận. `[ASSUMPTION]`
+- Xung đột được giải quyết theo cả Giao dịch, không ghép từng trường. Xoá thắng sửa, bất kể thời điểm sửa; Giao dịch bị xoá vẫn khôi phục được (FR-14). Thiết bị có đồng hồ chạy nhanh hơn giờ máy chủ quá 5 phút không lưu được bản sửa lên máy chủ và báo "Kiểm tra giờ trên máy"; bản sửa vẫn nằm trên máy cho tới khi chỉnh lại giờ. (Kiến trúc AD-12, 26/11/2026.) `[ASSUMPTION: ngưỡng 5 phút]`
 
 #### FR-16: Nhập nhanh (F17)
 Chủ hộ và Người ghi có thể tạo Mẫu giao dịch và ghi từ Mẫu bằng một chạm; ô số tiền tự tính phép tính (`+ − × ÷`), giữ phần thập phân theo tiền tệ của Tài khoản tiền (FR-11).
@@ -526,7 +527,7 @@ Mọi Thành viên có thể xuất dữ liệu Hộ mà mình được xem (FR-
 **Xoá tài khoản**
 - **Hai đường vào:** (1) trong app, ở Cài đặt → Tài khoản, tìm được không quá 3 lần chạm từ màn hình chính; (2) trên bản web (FR-21), qua một link công khai không cần cài app — người đã gỡ app vẫn đăng nhập và xoá được. Link này được khai báo trong mục An toàn dữ liệu (Data safety) trên Google Play.
 - Người dùng tự hoàn tất việc xoá, không phải gửi email hay liên hệ hỗ trợ. Xoá được xác nhận hai bước.
-- Xoá là xoá thật tài khoản đăng nhập và dữ liệu cá nhân đi kèm, không phải chỉ vô hiệu hoá hay tạm khoá. Có hiệu lực hoàn toàn trong thời hạn công bố ở chính sách bảo mật. `[ASSUMPTION: thời hạn cụ thể — Q7]`
+- Xoá là xoá thật tài khoản đăng nhập và dữ liệu cá nhân đi kèm, không phải chỉ vô hiệu hoá hay tạm khoá. Dữ liệu đang dùng bị xoá ngay khi hoàn tất; bản sao lưu ở máy chủ còn giữ dữ liệu đã xoá tối đa 14 ngày (kiến trúc AD-16, giải Q7). Chính sách bảo mật công bố đúng thời hạn này.
 - Dữ liệu được giữ lại sau khi xoá (vì nghĩa vụ pháp lý hoặc vì thuộc Hộ còn Thành viên khác) và thời hạn giữ được nêu rõ trên màn hình xác nhận và trong chính sách bảo mật.
 - Người dùng bị xoá không còn trong Hộ nào; Giao dịch họ tạo trong Hộ còn Thành viên khác vẫn ở lại Hộ nhưng tên Người tạo đổi thành "Thành viên cũ". Quỹ riêng của họ xử lý như khi rời Hộ (FR-6). `[ASSUMPTION]`
 - Hộ mà người xoá là Thành viên duy nhất bị xoá cùng tài khoản.
@@ -540,7 +541,7 @@ Chủ hộ có thể tạo Hộ mới từ file JSON do OurMoney xuất (FR-31),
 - Khôi phục luôn vào một Hộ mới, không trộn vào Hộ đang có, để không sinh Giao dịch trùng. `[ASSUMPTION]`
 - Trước khi ghi, app hiện bản xem trước như FR-30; file hỏng hoặc khác phiên bản định dạng được báo lỗi rõ.
 - Thành viên không được khôi phục theo; Giao dịch giữ tên Người tạo dạng chữ, và Chủ hộ mời lại Thành viên qua Lời mời (FR-4). `[ASSUMPTION]`
-- File chỉ có những gì người xuất được xem (FR-31): Quỹ riêng của chính người xuất trở thành Quỹ riêng của người khôi phục; Quỹ riêng của người khác không có trong file, nên Hộ mới chỉ thấy các Chuyển khoản vào/ra của chúng, phía Quỹ ghi "Quỹ riêng" và trỏ tới một Quỹ riêng lưu trữ ẩn danh. `[ASSUMPTION]`
+- File chỉ có những gì người xuất được xem (FR-31): Quỹ riêng của chính người xuất trở thành Quỹ riêng của người khôi phục; Quỹ riêng của người khác không có trong file, nên Hộ mới chỉ thấy các Chuyển khoản vào/ra của chúng, phía Quỹ ghi "Quỹ riêng" và không mở được, giống Quỹ riêng của Thành viên đã rời Hộ (FR-6). `[ASSUMPTION]`
 - Người dùng không cần tự giữ file này để dữ liệu an toàn: dữ liệu đã được sao lưu ở máy chủ (NFR-9).
 
 ### 4.10 Làm quen lần đầu — P2
@@ -727,7 +728,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 ## 6. Yêu cầu phi chức năng xuyên suốt
 
 - **NFR-1 Offline:** mọi thao tác xem, tạo, sửa Giao dịch dùng được khi mất mạng; không mất dữ liệu đã ghi khi app bị tắt trước lúc đồng bộ.
-- **NFR-2 Đồng bộ:** khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Phụ thuộc vùng đặt dữ liệu (Q13). `[ASSUMPTION: tài liệu gốc ghi "vài giây"]`
+- **NFR-2 Đồng bộ:** khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Dữ liệu đặt ở `asia-southeast1` (Q13). `[ASSUMPTION: tài liệu gốc ghi "vài giây"]`
 - **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget (chỉ app mobile), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
 - **NFR-4 Chi phí:** chi phí hạ tầng 0 USD ở giai đoạn gia đình; gần 0 USD tới khoảng 1.000 người dùng hoạt động/ngày; có cảnh báo khi chi phí vượt ngân sách đặt trước. Chi phí AI được đo riêng theo Hộ và theo Gói; có cảnh báo và có thể tạm tắt Trợ lý AI từ xa khi chi phí vượt ngân sách.
 - **NFR-5 Mở rộng:** phục vụ tới 10.000 Hộ hoạt động, mỗi Hộ tới 10 Thành viên và 5.000 Giao dịch/năm, mà không phải thay kiến trúc. `[ASSUMPTION: con số]`
@@ -862,13 +863,13 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - **Q4.** Gói trả phí có bao gồm Báo cáo nâng cao và Ngân sách nâng cao (FR-27) như tài liệu gốc không? Premium gồm những gì ngoài bỏ quảng cáo, không giới hạn Thành viên, không giới hạn Quỹ chung và 50 Lượt AI/ngày? AI Ultra Plus có Báo cáo nâng cao không?
 - **Q5.** Hộ beta đang vượt giới hạn Gói Miễn phí (Thành viên, Quỹ chung, dung lượng ảnh) khi ra P3: tặng Premium một thời gian, hay giữ quyền vĩnh viễn? (Mặc định tạm ở §9.3.)
 - **Q6.** Phí RevenueCat cho tài khoản cá nhân hiện là bao nhiêu? (Casso/SePay hoãn theo backlog.)
-- **Q7.** Thời hạn xoá hoàn toàn dữ liệu sau khi Người dùng yêu cầu, và dữ liệu đã xoá còn nằm trong bản sao lưu (NFR-9) tối đa bao lâu? Cần chốt trước bước kiến trúc.
+- ~~**Q7.**~~ Đã giải ở bước kiến trúc (26/11/2026, AD-16): xoá tài khoản xoá dữ liệu đang dùng ngay; dữ liệu đã xoá rời khỏi bản sao lưu trong ≤ 14 ngày (sao lưu hằng ngày giữ 14 ngày, PITR 7 ngày). Còn mở cho chủ sản phẩm: giữ bằng chứng đồng ý bao lâu sau khi xoá tài khoản.
 - **Q8.** Các câu hỏi mô hình dữ liệu cần chốt trước kiến trúc (Kỳ tuỳ chỉnh, Dòng tách, Giao dịch định kỳ, loại Tài khoản tiền mới kể cả Quỹ, Chuyển khoản khác tiền tệ, lưu ảnh, riêng tư Quỹ riêng, Gói đi theo người mua) — xem [addendum.md](addendum.md) §5.
 - **Q9.** Trợ lý AI có cần trả lời câu hỏi về chi tiêu ("tháng này ăn uống hết bao nhiêu?") không, và nếu có thì từ giai đoạn nào?
 - **Q10.** Ngưỡng sử dụng hợp lý của AI Ultra Plus là bao nhiêu Lượt AI/ngày, và "tạm chậm lại" khi vượt ngưỡng là gì cụ thể?
 - **Q11.** Ngôn ngữ thứ ba là gì và khi nào?
 - **Q12.** Ngưỡng tuổi của Thành viên trẻ em theo luật (mặc định dưới 16, FR-47) và hình thức đồng ý của cha mẹ/người giám hộ nào đủ giá trị pháp lý? Cần chốt trước beta công khai (CR-8).
-- **Q13.** Đặt dữ liệu (Firestore) ở vùng nào — ví dụ `asia-southeast1` (Singapore) để độ trễ thấp với người dùng VN? Ảnh hưởng hồ sơ chuyển dữ liệu ra nước ngoài (CR-6) và độ trễ đồng bộ (NFR-2); xem [addendum.md](addendum.md) §5.
+- ~~**Q13.**~~ Đã giải ở bước kiến trúc (26/11/2026, AD-16): Firestore, Functions và Storage đặt ở `asia-southeast1` (Singapore). Hồ sơ chuyển dữ liệu ra nước ngoài (CR-6) ghi vùng này.
 - **Q14.** Thứ tự làm bên trong P1: tính năng nào chặn SM-1 (ví dụ thẻ tín dụng, Trả góp, nhập từ Money Manager, đối chiếu Số dư) phải làm trước, tính năng nào chỉ cho đủ ngang bằng (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú…) làm sau? Vì P1 phát hành một lần (§9.1), đây là công cụ cắt phạm vi duy nhất còn lại nếu P1 kéo dài.
 - ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
 
@@ -901,7 +902,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-14 — Xoá mềm khôi phục được trong 30 ngày; phí chuyển khoản vào Danh mục "Phí" mặc định.
 - FR-51 — Bản sao mở ở form để sửa; không chép ảnh, Lịch sử sửa, liên kết định kỳ/Trả góp; để trống phía Quỹ riêng của người khác.
 - FR-52 — Danh sách trường sửa hàng loạt ngoài ngày và ghi chú; nêu số Giao dịch bị bỏ qua.
-- FR-15 — Lịch sử sửa là tính năng mới; quy tắc xung đột (giờ thiết bị, xoá thắng sửa, theo cả Giao dịch, giờ máy chủ khi đồng hồ chạy nhanh).
+- FR-15 — Lịch sử sửa là tính năng mới; quy tắc xung đột (giờ thiết bị, xoá thắng sửa, theo cả Giao dịch; đồng hồ nhanh quá 5 phút thì không lưu được lên máy chủ).
 - FR-16 — Ghi từ Mẫu không quá 3 thao tác; các trường của Mẫu; gợi ý ghi chú lấy từ Giao dịch người dùng được xem, đặt lại theo từng người.
 - FR-17 — Chỉ thiết bị của Thành viên được ghi sinh lần lặp; "đầu tháng" là đầu Kỳ, lần lặp hiện trước tính vào Số dư theo ngày của nó (kiểm tra trên máy đang dùng MM); ngày 29–31 dùng ngày cuối tháng.
 - FR-53 — Chỉ thẻ tín dụng có Trả góp; mua trả góp ngoài thẻ ghi bằng khoản vay (chủ sản phẩm xác nhận 25/11/2026); x/n tính theo chu kỳ sao kê đã chốt; sửa/dừng tính lại phần chưa đến hạn.
@@ -922,7 +923,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-30 — Nhập lại cùng file không tạo trùng; tài khoản Money Manager ánh xạ được thành Quỹ chung; danh sách phần được nhập và phần phải khai lại bằng tay (cần file mẫu thật).
 - FR-57 — Bộ cột của file Excel mẫu; file Excel xuất dùng cùng bộ cột để nhập lại được.
 - FR-31 — Xuất theo khoảng thời gian; mọi Thành viên, kể cả Người xem, xuất được dữ liệu mình được xem; file xuất gồm Ghi chú theo ngày, Trả góp, cài đặt Tài khoản tiền; thời hạn xoá (Q7); Giao dịch của người đã xoá tài khoản đổi tên Người tạo thành "Thành viên cũ"; Chủ hộ xoá tài khoản không bị chặn, quyền Chủ hộ tự chuyển cho Người ghi vào Hộ sớm nhất nếu không chọn (không bao giờ cho Thành viên trẻ em); rút lại đồng ý xử lý như xoá tài khoản.
-- FR-49 — Khôi phục từ file xuất là tính năng mới, P2; luôn vào Hộ mới; không khôi phục Thành viên; Quỹ riêng của người xuất thành Quỹ riêng của người khôi phục, Quỹ riêng của người khác thành Quỹ riêng lưu trữ ẩn danh.
+- FR-49 — Khôi phục từ file xuất là tính năng mới, P2; luôn vào Hộ mới; không khôi phục Thành viên; Quỹ riêng của người xuất thành Quỹ riêng của người khôi phục, phía Quỹ riêng của người khác hiện "Quỹ riêng" và không mở được.
 - §4.10 — Luồng làm quen (FR-32) là tính năng mới, P2.
 - §4.15 — Website công khai (FR-48) thành yêu cầu.
 

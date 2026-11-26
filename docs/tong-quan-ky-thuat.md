@@ -2,6 +2,8 @@
 
 Nov 24, 2026 · @Vuong PHAM Minh
 
+> **Cập nhật 26/11/2026:** kiến trúc chính thức nằm ở [ARCHITECTURE-SPINE.md](../_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md) (AD-1…AD-25) và PRD. Khi tài liệu này khác spine hoặc PRD, theo spine và PRD. Các chỗ đã đổi được ghi "(spine AD-n)" ngay tại chỗ; mô hình dữ liệu ở mục 8 chỉ còn giá trị lịch sử.
+
 Tài liệu chốt kiến trúc giai đoạn 1: app quản lý chi tiêu cho gia đình, xây bằng Flutter + Firebase + Cloudflare, kiếm tiền bằng quảng cáo và gói Premium, và viết theo hướng đổi được backend về sau mà người dùng không bị ảnh hưởng.
 
 ## 1. Bối cảnh và nhu cầu người dùng
@@ -103,13 +105,13 @@ Chọn Flutter + Firebase + Cloudflare vì bộ này ra sản phẩm nhanh nhấ
 | App (Android, iOS, web) | Flutter, Dart 3, Riverpod | Một bộ code cho mọi nền tảng; FlutterFire và plugin AdMob do Google duy trì; đã có 1 năm kinh nghiệm Flutter |
 | Đăng nhập | Firebase Auth | Miễn phí tới 50.000 người dùng/tháng; JWT được Supabase và Cloudflare chấp nhận khi đổi backend |
 | Cơ sở dữ liệu | Cloud Firestore | Có sẵn offline và realtime; [gói miễn phí](https://cloud.google.com/firestore/pricing) 1 GiB, 50.000 lượt đọc và 20.000 lượt ghi mỗi ngày |
-| Xử lý phía server | Cloud Functions | Xác minh mua Premium, nhận webhook ngân hàng; cần gói Blaze (trả theo mức dùng) |
+| Xử lý phía server | Cloud Functions (TypeScript) | Theo mẫu Command: tạo Hộ, Lời mời, đổi Vai trò, rời/xoá Thành viên, chuyển quyền Chủ hộ, xoá Hộ, xoá tài khoản, ghi đồng ý, nhắc ghi sổ cho bản web; từ P3 thêm webhook RevenueCat và proxy Trợ lý AI. Không trigger nào chứa nghiệp vụ (spine AD-5). Gói Blaze ngay khi tạo project |
 | Cấu hình từ xa | Remote Config | Bật tắt tính năng, tần suất quảng cáo, cờ chọn backend, phiên bản app tối thiểu |
 | Theo dõi | Crashlytics, Analytics, FCM | Miễn phí |
 | Quảng cáo | AdMob | Chỉ trên app mobile |
 | Thanh toán Premium | Google Play Billing, App Store IAP (qua RevenueCat) | Bắt buộc với nội dung số bán trong app; RevenueCat gộp hai nền tảng |
 | Tên miền, DNS | Cloudflare Registrar | Bán đúng giá gốc, gia hạn không tăng giá |
-| Host web | Cloudflare Pages | Không giới hạn băng thông ở gói miễn phí |
+| Host web | Cloudflare Workers Static Assets | Host bản web và website công khai; thay Cloudflare Pages (spine AD-18) |
 | Email theo tên miền | Cloudflare Email Routing | Chuyển thư về Gmail, miễn phí |
 
 **Các phương án đã cân nhắc**
@@ -124,7 +126,7 @@ Chọn Flutter + Firebase + Cloudflare vì bộ này ra sản phẩm nhanh nhấ
 
 [embedded content: kiến trúc giai đoạn 1 · Firebase, Cloudflare, dịch vụ ngoài]
 
-App và bản web đọc ghi thẳng Firestore nhờ cache offline, nên mất mạng vẫn dùng được. Cloud Functions chỉ nhận webhook từ cửa hàng ứng dụng và ngân hàng, rồi ghi quyền Premium hoặc giao dịch nháp vào Firestore. Cloudflare lo tên miền, host trang giới thiệu và bản web, và email.
+App và bản web đọc ghi thẳng Firestore nhờ cache offline, nên mất mạng vẫn dùng được. Cloud Functions chạy các Command (thao tác vượt ranh giới tin cậy: Thành viên, xoá dữ liệu, đồng ý, nhắc ghi sổ cho bản web) và, từ P3, nhận webhook từ cửa hàng ứng dụng (spine AD-5). Cloudflare lo tên miền, host trang giới thiệu và bản web, và email.
 
 ## 7. Kiến trúc mã nguồn Flutter
 
@@ -174,11 +176,11 @@ Dữ liệu được gom theo hộ và thiết kế như bảng SQL, để chuy�
 | `households/{hid}` | name, owner\_uid, plan (free/premium), premium\_until |
 | `households/{hid}/members/{uid}` | role (owner/editor/viewer), joined\_at |
 | `households/{hid}/accounts/{id}` | name, type (cash/bank/ewallet/credit), currency, opening\_balance |
-| `households/{hid}/funds/{id}` | name, scope (shared/personal), owner\_uid |
+| ~~`households/{hid}/funds/{id}`~~ | Đã bỏ: Quỹ là Tài khoản tiền loại Quỹ; Quỹ riêng nằm ở `households/{hid}/private/{membership_id}/…` (PRD FR-13, spine AD-3) |
 | `households/{hid}/categories/{id}` | name, kind (income/expense), parent\_id |
 | `households/{hid}/transactions/{id}` | kind (income/expense/transfer), amount, account\_id, to\_account\_id, fund\_id, category\_id, occurred\_at, note, source (manual/notification/bank), created\_by |
 | `households/{hid}/inbox/{id}` | Giao dịch nháp từ thông báo hoặc ngân hàng, chờ xác nhận |
-| `households/{hid}/monthly_summaries/{yyyy-mm}` | Tổng thu chi theo tháng, giảm số lượt đọc khi xem báo cáo |
+| ~~`households/{hid}/monthly_summaries/{yyyy-mm}`~~ | Đã bỏ: không lưu bảng tổng hợp ở P1, báo cáo tính trên máy (spine AD-2) |
 
 **Quy ước bắt buộc cho mọi bản ghi**
 
@@ -277,12 +279,12 @@ Năm đầu khoảng 135 USD nếu lên cả hai store (35,5 USD nếu chưa lê
 | Tên miền .com (Cloudflare Registrar) | 10,46 USD | Năm, gia hạn cùng giá | [whtop](https://www.whtop.com/plans/cloudflare.com/135912) |
 | Google Play Console | 25 USD | Một lần | [Google Play Help](https://support.google.com/googleplay/android-developer/answer/6112435) |
 | Apple Developer Program | 99 USD | Năm | [tổng hợp 2026](https://magora-systems.com/google-play-developer-account-cost/) |
-| Firebase (Spark, sau đó Blaze) | 0 USD trong hạn mức miễn phí; Firestore khoảng 0,03 USD / 100.000 lượt đọc khi vượt | Theo mức dùng | [Firestore pricing](https://cloud.google.com/firestore/pricing) |
-| Cloudflare Pages, DNS, Email Routing | 0 USD |  | [Cloudflare Pages](https://www.cloudflare.com/developer-platform/pages/) |
+| Firebase (Blaze ngay khi tạo project, spine AD-16) | 0 USD trong hạn mức miễn phí; Firestore khoảng 0,03 USD / 100.000 lượt đọc khi vượt | Theo mức dùng | [Firestore pricing](https://cloud.google.com/firestore/pricing) |
+| Cloudflare Workers Static Assets, DNS, Email Routing | 0 USD |  | [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) |
 | RevenueCat | Chưa kiểm tra mức phí hiện tại |  |  |
 | Casso/SePay (đồng bộ ngân hàng) | Chưa kiểm tra, bù bằng doanh thu Premium | Tháng |  |
 
-Ước tính Firestore: mỗi người dùng khoảng 50 đến 200 lượt đọc mỗi ngày nhờ cache offline. 10.000 người dùng mỗi ngày với 200 lượt đọc tốn khoảng 20 USD/tháng. Đặt cảnh báo ngân sách ngay khi chuyển sang Blaze.
+Ước tính Firestore: mỗi người dùng khoảng 50 đến 200 lượt đọc mỗi ngày nhờ cache offline. 10.000 người dùng mỗi ngày với 200 lượt đọc tốn khoảng 20 USD/tháng. Đặt cảnh báo ngân sách ngay khi tạo project.
 
 ## 13. Lộ trình triển khai
 
@@ -294,10 +296,10 @@ Chưa gắn ngày cụ thể: mỗi giai đoạn kết thúc khi đạt cổng c
 
 | Rủi ro | Ảnh hưởng | Cách giảm |
 | --- | --- | --- |
-| Chi phí Firestore tăng theo lượt đọc | Hóa đơn tăng nhanh khi query kém | `monthly_summaries`, phân trang, cảnh báo ngân sách |
+| Chi phí Firestore tăng theo lượt đọc | Hóa đơn tăng nhanh khi query kém | Delta listener theo `server_updated_at`, cache offline, cảnh báo ngân sách (spine AD-21) |
 | Khoá vào Firebase | Chuyển đi tốn công | Repository, quy ước dữ liệu, quy trình mục 11 |
-| Firestore là NoSQL | Báo cáo phức tạp khó làm | Tính trên máy, bảng tổng hợp, BigQuery khi lớn |
-| Xung đột khi hai người sửa cùng giao dịch offline | Mất chỉnh sửa | Bản ghi cuối thắng theo `updated_at`; hiện lịch sử sửa |
+| Firestore là NoSQL | Báo cáo phức tạp khó làm | Tính trên máy bằng hàm thuần; adapter SQLite hoặc BigQuery khi vượt NFR-5 (spine AD-2) |
+| Xung đột khi hai người sửa cùng giao dịch offline | Mất chỉnh sửa | Bản sửa có giờ sửa trên máy (`edited_at`) muộn hơn thắng, xoá thắng sửa; hiện lịch sử sửa (spine AD-12) |
 | Plugin đọc thông báo Android kém ổn định, mẫu thông báo ngân hàng thay đổi | Nhận sai hoặc sót giao dịch | Hàng chờ xác nhận; mẫu parse cập nhật qua Remote Config |
 | Chính sách store (quyền đọc thông báo, mua trong app, Sign in with Apple) | Chậm duyệt | Đọc chính sách trước khi làm F10, F12 |
 | Pháp lý dữ liệu tài chính | Phạt, mất uy tín | Checklist mục 9 |
@@ -308,16 +310,16 @@ Chưa gắn ngày cụ thể: mỗi giai đoạn kết thúc khi đạt cổng c
 - [ ] Giới hạn số quỹ ở bản miễn phí là bao nhiêu?
 - [ ] Tên app và tên miền?
 - [ ] Mức phí hiện tại của RevenueCat và Casso/SePay cho tài khoản cá nhân?
-- [ ] Đặt Firestore ở vùng nào (Singapore cho độ trễ thấp với người dùng Việt Nam)?
+- [x] Đặt Firestore ở vùng nào? `asia-southeast1` (Singapore) (spine AD-16).
 
 **Câu hỏi mở về mô hình dữ liệu (phát sinh từ F15–F27, cần chốt trước kiến trúc)**
 
-- [ ] Ngày bắt đầu kỳ tuỳ chỉnh (F20): `monthly_summaries/{yyyy-mm}` đang tính theo tháng dương lịch, sẽ sai khi hộ chọn kỳ bắt đầu từ ngày khác ngày 1. Khoá tổng hợp theo kỳ của hộ hay tính lại trên máy?
-- [ ] Tách giao dịch (F21): giao dịch hiện chỉ có một `category_id`. Thêm danh sách dòng con (`splits[]`) và báo cáo tính theo dòng?
-- [ ] Đa tiền tệ (F27): mục 8 quy định `amount` là số nguyên VND, nhưng tài khoản có `currency`. Chỉ dùng VND, hay lưu số tiền theo đơn vị nhỏ nhất kèm mã tiền tệ ngay từ bản đầu?
-- [ ] Giao dịch định kỳ (F16) do đâu sinh ra? Cloud Function theo lịch trái nguyên tắc "không đặt nghiệp vụ trong trigger"; app tự sinh khi mở thì phải chống hai máy cùng sinh trùng (ví dụ ID xác định từ quy tắc + ngày).
+- [x] Ngày bắt đầu kỳ tuỳ chỉnh (F20): tính lại trên máy; bỏ `monthly_summaries` (spine AD-2).
+- [ ] Tách giao dịch (F21): giao dịch hiện chỉ có một `category_id`. Thêm danh sách dòng con (`splits[]`) và báo cáo tính theo dòng? (Để tới P2; spine Deferred.)
+- [x] Đa tiền tệ (F27): lưu số nguyên có dấu theo đơn vị nhỏ nhất kèm mã tiền tệ ngay từ P1; tỷ giá là chuỗi thập phân (spine AD-10).
+- [x] Giao dịch định kỳ (F16) do đâu sinh ra? App sinh trên máy, ID xác định (UUID v5) từ quy tắc + ngày nên hai máy không sinh trùng; không dùng Cloud Function (spine AD-7, AD-13).
 - [ ] Thẻ tín dụng, vay nợ (F22, F23): thêm loại tài khoản (`loan`, `savings`, `receivable`...) và các trường ngày sao kê, hạn thanh toán, kế hoạch trả góp?
-- [ ] Ảnh hoá đơn (F25): thêm Cloud Storage vào mục 5 và chi phí vào mục 12; giới hạn dung lượng bản miễn phí là bao nhiêu?
+- [ ] Ảnh hoá đơn (F25): thêm Cloud Storage vào mục 5 và chi phí vào mục 12; giới hạn dung lượng bản miễn phí là bao nhiêu? (Cách lưu đã chốt ở spine AD-19; giới hạn là PRD Q3.)
 - [ ] Định dạng file xuất của Money Manager trên Android (Excel hay file backup) để làm F15: cần lấy file mẫu thật từ máy đang dùng.
 
 ## 15. Đối chiếu với Money Manager (Realbyte)

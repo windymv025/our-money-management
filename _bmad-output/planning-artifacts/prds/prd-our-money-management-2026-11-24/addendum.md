@@ -2,17 +2,19 @@
 
 Tài liệu này giữ các ghi chú kỹ thuật không thuộc PRD, dành cho bước kiến trúc và thiết kế giải pháp. Nguồn chính: [docs/tong-quan-ky-thuat.md](../../../../docs/tong-quan-ky-thuat.md) (mục 5–12). Chi tiết đầy đủ ở [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md) phần B.
 
-**Cần chốt ở bước kiến trúc:**
-- Vùng đặt dữ liệu (Q13) — [§5](#5-câu-hỏi-cần-chốt-trước-kiến-trúc)
-- Cách thực thi giới hạn và quyền lợi Gói ở máy chủ — [§4](#4-bảo-mật-sao-lưu-và-đổi-backend)
-- Mô hình entitlement (Gói đi theo người mua) — [§3](#3-mô-hình-dữ-liệu)
-- Quỹ là Tài khoản tiền loại Quỹ (PRD FR-13): mô hình `accounts` và cách giữ kín Quỹ riêng ở máy chủ — [§3](#3-mô-hình-dữ-liệu), [§4](#4-bảo-mật-sao-lưu-và-đổi-backend)
-- Gọi Trợ lý AI qua máy chủ và chọn mô hình — [§8](#8-trợ-lý-ai-fr-37fr-42--gợi-ý-cho-kiến-trúc)
-- Nhắc ghi sổ trên bản web qua thông báo đẩy từ máy chủ (ngoại lệ thứ hai của "Functions chỉ nhận webhook") — [§10](#10-bản-web-trên-iphone-ở-p1p2-fr-21--gợi-ý-cho-kiến-trúc)
-- Các câu hỏi mô hình dữ liệu — [§5](#5-câu-hỏi-cần-chốt-trước-kiến-trúc)
-- Trường dữ liệu cho các tính năng ngang bằng Money Manager (thẻ, Trả góp, Chuyển khoản khác tiền tệ) — [§11](#11-đối-chiếu-money-manager-2026-11-25)
+> **Cập nhật 26/11/2026 — đã qua bước kiến trúc.** Mọi mục "cần chốt ở bước kiến trúc" trong addendum này đã được trả lời trong [ARCHITECTURE-SPINE.md](../../architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md); mỗi mục ghi AD tương ứng. Khi addendum và spine khác nhau, theo spine. Các ghi chú dữ liệu ở §3, §5, §11 là gợi ý trước kiến trúc; tên trường chính thức theo spine.
 
-**Việc phải làm trước bước kiến trúc:** Chủ sản phẩm kiểm tra trên máy đang dùng Money Manager cách tính số phải trả của thẻ khi có Trả góp (FR-9) và cách hiện Chuyển khoản tính như Chi (FR-50), vì hai điểm này quyết định cách tính báo cáo và `monthly_summaries`.
+**Đã chốt ở bước kiến trúc:**
+- Vùng đặt dữ liệu (Q13): `asia-southeast1` (AD-16) — [§5](#5-câu-hỏi-cần-chốt-trước-kiến-trúc)
+- Cách thực thi giới hạn và quyền lợi Gói ở máy chủ: qua Command, chi tiết để tới P3 (AD-5, Deferred) — [§4](#4-bảo-mật-sao-lưu-và-đổi-backend)
+- Mô hình entitlement (Gói đi theo người mua): để tới P3 (Deferred) — [§3](#3-mô-hình-dữ-liệu)
+- Quỹ là Tài khoản tiền loại Quỹ (PRD FR-13): mô hình `accounts` và cách giữ kín Quỹ riêng ở máy chủ: hai vùng dữ liệu và bí danh `pf:` (AD-3, AD-4) — [§3](#3-mô-hình-dữ-liệu), [§4](#4-bảo-mật-sao-lưu-và-đổi-backend)
+- Gọi Trợ lý AI qua máy chủ: một Command proxy (AD-5); chọn mô hình để tới P3 (Deferred) — [§8](#8-trợ-lý-ai-fr-37fr-42--gợi-ý-cho-kiến-trúc)
+- Nhắc ghi sổ trên bản web qua thông báo đẩy từ máy chủ: Command chạy theo lịch `sendDueReminders` (AD-5, AD-18) — [§10](#10-bản-web-trên-iphone-ở-p1p2-fr-21--gợi-ý-cho-kiến-trúc)
+- Các câu hỏi mô hình dữ liệu: AD-7…AD-13, AD-19; Dòng tách (FR-18) để tới P2 — [§5](#5-câu-hỏi-cần-chốt-trước-kiến-trúc)
+- Trường dữ liệu cho các tính năng ngang bằng Money Manager (thẻ, Trả góp, Chuyển khoản khác tiền tệ): AD-8, AD-10 — [§11](#11-đối-chiếu-money-manager-2026-11-25)
+
+**Việc phải làm trước bước kiến trúc:** Chủ sản phẩm kiểm tra trên máy đang dùng Money Manager cách tính số phải trả của thẻ khi có Trả góp (FR-9) và cách hiện Chuyển khoản tính như Chi (FR-50), vì hai điểm này quyết định cách tính báo cáo. (Bảng `monthly_summaries` đã bỏ ở bước kiến trúc, AD-2; việc kiểm tra vẫn cần trước khi build FR-9 và FR-50.)
 
 ## 1. Quyết định công nghệ
 
@@ -21,11 +23,11 @@ Theo tài liệu kỹ thuật mục 5, trừ các dòng ghi "Bổ sung từ PRD"
 - **App:** Flutter, Dart 3, Riverpod. Lý do: một bộ mã cho cả Android, iOS, web; Chủ sản phẩm có khoảng 1 năm kinh nghiệm Flutter.
 - **Đăng nhập:** Firebase Auth (miễn phí tới 50.000 người dùng/tháng). Supabase và Cloudflare chấp nhận JWT của Firebase, nên giữ Firebase Auth làm nguồn đăng nhập khi đổi backend (NFR-7).
 - **Dữ liệu:** Cloud Firestore — có sẵn offline và realtime (FR-20, NFR-1, NFR-2). Hạn mức miễn phí mỗi ngày: 1 GiB lưu trữ, 50.000 lượt đọc, 20.000 lượt ghi.
-- **Vùng đặt dữ liệu:** chưa chốt, xem §5 (Q13).
-- **Máy chủ:** Cloud Functions chỉ nhận webhook (xác minh Gói trả phí; ngân hàng ở backlog). Cần gói Blaze (trả theo mức dùng) của Firebase. Hai ngoại lệ có chủ đích, cần chốt ở bước kiến trúc: gọi Trợ lý AI (§8, P3) và gửi nhắc ghi sổ hẹn giờ cho bản web (FR-56, §10, P1).
+- **Vùng đặt dữ liệu:** `asia-southeast1` (Singapore) cho Firestore, Functions và Storage (AD-16, giải Q13).
+- **Máy chủ:** Cloud Functions viết bằng TypeScript, theo mẫu **Command** (AD-5): mọi thao tác vượt ranh giới tin cậy (tạo Hộ, Lời mời, đổi Vai trò, xoá/rời Hộ, chuyển quyền Chủ hộ, xoá Hộ, xoá tài khoản, ghi đồng ý, nhắc ghi sổ cho bản web) là callable hoặc scheduled Function; từ P3 thêm webhook xác minh Gói và proxy Trợ lý AI. Không trigger Firestore nào chứa nghiệp vụ. Thay nguyên tắc cũ "Functions chỉ nhận webhook". Gói Blaze (trả theo mức dùng) bật ngay khi tạo project (AD-16).
 - **Khác:** Remote Config (FR-36), Crashlytics + Analytics (NFR-8), FCM (FR-28, FR-29), AdMob (FR-35, chỉ mobile, từ P3), RevenueCat gộp Google Play Billing + App Store IAP (FR-33).
-- **Cloudflare:** Registrar (gia hạn theo giá gốc, không tăng giá), Pages (host bản web và website công khai FR-48, không giới hạn băng thông), Email Routing (chuyển email tên miền về Gmail).
-- **Website công khai (FR-48):** host trên Cloudflare Pages cùng tên miền. Tên miền phải trùng developer website khai báo trên Google Play/App Store. Từ P3, AdMob yêu cầu file `app-ads.txt` đặt ở gốc tên miền đó (ví dụ `https://<tên-miền>/app-ads.txt`), có dòng khai báo publisher ID của AdMob; thiếu file này thì doanh thu quảng cáo bị hạn chế.
+- **Cloudflare:** Registrar (gia hạn theo giá gốc, không tăng giá), Workers Static Assets (host bản web và website công khai FR-48; thay Cloudflare Pages, AD-18), Email Routing (chuyển email tên miền về Gmail).
+- **Website công khai (FR-48):** host trên Cloudflare Workers Static Assets cùng tên miền (AD-18). Tên miền phải trùng developer website khai báo trên Google Play/App Store. Từ P3, AdMob yêu cầu file `app-ads.txt` đặt ở gốc tên miền đó (ví dụ `https://<tên-miền>/app-ads.txt`), có dòng khai báo publisher ID của AdMob; thiếu file này thì doanh thu quảng cáo bị hạn chế.
 - **Bổ sung từ PRD:** Cloud Storage cho ảnh hoá đơn (FR-19) — chưa có trong tài liệu kỹ thuật mục 5 và mục 12.
 
 ### Phương án đã loại và lý do
@@ -44,19 +46,19 @@ Theo tài liệu kỹ thuật mục 5, trừ các dòng ghi "Bổ sung từ PRD"
 
 Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trường cần thêm".
 
-- Gom theo Hộ, thiết kế như bảng SQL: `users`, `households` (plan, premium_until), `members` (role, joined_at), `accounts`, `categories` (kind, parent_id), `transactions` (kind, amount, account_id, to_account_id, category_id, occurred_at, note, source, created_by), `inbox`, `monthly_summaries/{yyyy-mm}`.
+- Gom theo Hộ, thiết kế như bảng SQL: `users`, `households` (plan, premium_until), `members` (role, joined_at), `accounts`, `categories` (kind, parent_id), `transactions` (kind, amount, account_id, to_account_id, category_id, occurred_at, note, source, created_by), `inbox`, `monthly_summaries/{yyyy-mm}` (đã bỏ ở bước kiến trúc: không lưu bảng tổng hợp ở P1, AD-2). Mô hình chính thức: Firestore path tree và ERD trong spine.
 - Quy ước: UUID v7 do app sinh; thời gian UTC ISO 8601; `created_at/updated_at/deleted_at/schema_version`; liên kết bằng ID chuỗi, không dùng document reference.
 - **Thay đổi do PRD:**
   - Lưu số tiền theo đơn vị nhỏ nhất của từng tiền tệ (VND: 0 chữ số thập phân; USD, EUR: 2) kèm mã tiền tệ ngay từ P1 (FR-11, FR-45).
   - Cần lưu Lịch sử sửa (FR-15), bằng chứng đồng ý (CR-1, CR-8), Lời mời có hạn (FR-4).
   - **Quỹ là Tài khoản tiền** (FR-13, quyết định 25/11/2026): bỏ collection `funds` và trường `transactions.fund_id` của tài liệu kỹ thuật. Quỹ là một document `accounts` với `type = fund`, `fund_scope` (`shared` | `private`) và `owner_uid` (với Quỹ riêng). Nạp, rút = Chuyển khoản (`to_account_id`); chi từ Quỹ = Chi có `account_id` là Quỹ. Báo cáo theo Quỹ = báo cáo theo `accounts` có `type = fund`.
-- **Trường cần thêm (gợi ý; cần chốt ở bước kiến trúc):**
+- **Trường cần thêm (gợi ý trước kiến trúc; đã chốt trong spine, AD-3, AD-8, AD-23):**
   - `households.plan`: `free` | `premium` | `ai_ultra_plus`, chỉ máy chủ ghi; suy ra từ các Gói đang áp (Hộ hưởng Gói cao nhất, FR-33).
   - Quyền lợi Gói gắn với **người mua**, không gắn với Hộ (FR-33): bản ghi entitlement theo `purchaser_uid` + `applied_household_id` (null = chưa áp). RevenueCat `app_user_id` nên là uid Firebase của người mua, để chuyển Gói giữa các Hộ không phụ thuộc thiết bị.
   - `members`:
     - trạng thái `write_locked` cho Người ghi tạm khoá (FR-34) và lựa chọn của Chủ hộ về Người ghi giữ quyền ghi;
     - `is_child` cho Thành viên trẻ em (FR-47) kèm tham chiếu bằng chứng đồng ý.
-  - `accounts` loại Quỹ: `archived` (FR-13; Quỹ riêng của người đã rời Hộ được lưu trữ ẩn danh, không bỏ lưu trữ được, FR-6), `read_only_reason` khi Quỹ chung vượt giới hạn Gói (vẫn cho Chuyển khoản ra).
+  - `accounts` loại Quỹ: `archived` (FR-13; Quỹ riêng của người đã rời Hộ bị xoá hẳn, FR-6, AD-3), `read_only_reason` khi Quỹ chung vượt giới hạn Gói (vẫn cho Chuyển khoản ra).
   - Lời mời đang chờ chiếm chỗ theo Vai trò (FR-4): cần đếm được chỗ đang giữ ở máy chủ.
   - Các thực thể P1 khác cần chỗ lưu (chi tiết trường ở §11): `budgets` (FR-26), kế hoạch Trả góp (FR-53), quy tắc Giao dịch định kỳ (FR-17: mỗi N, hiện đúng ngày hay từ đầu Kỳ), Tiền tệ phụ và tỷ giá hiện hành của Hộ (FR-11), Mẫu giao dịch (FR-16), kho gợi ý ghi chú theo Người dùng (FR-16), cài đặt nhắc ghi sổ theo Người dùng và thiết bị (FR-56), `account_groups` (FR-7), `day_notes` (FR-55).
 
@@ -72,7 +74,7 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
     - Thu/Chi có `account_id` là Quỹ riêng — kể cả phí chuyển khoản khi nguồn là Quỹ riêng;
     - `account_id`/`to_account_id` trỏ tới Quỹ riêng trên Chuyển khoản người khác đọc được (chỉ mang ID mờ);
     - Lịch sử sửa (giá trị trước/sau);
-    - `monthly_summaries` và mọi bảng tổng hợp theo Kỳ, Danh mục, Tài khoản tiền, Ngân sách, tài sản ròng — vì báo cáo khác nhau theo người xem;
+    - `monthly_summaries` và mọi bảng tổng hợp theo Kỳ, Danh mục, Tài khoản tiền, Ngân sách, tài sản ròng — vì báo cáo khác nhau theo người xem (kiến trúc không lưu bảng tổng hợp nào ở P1, AD-2);
     - chi tiết Tài khoản tiền theo ngày/tháng/năm (FR-7) và danh sách lần lặp sắp tới (FR-17);
     - quy tắc Giao dịch định kỳ có Quỹ riêng (chỉ thiết bị của chủ Quỹ đọc và sinh) và Mẫu giao dịch dùng Quỹ riêng (FR-16);
     - kho gợi ý ghi chú (FR-16);
@@ -82,8 +84,8 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
     - dữ liệu gửi Trợ lý AI (FR-41);
     - nhắc cục bộ và thông báo đẩy (FR-28, FR-29, FR-56).
   - Vì Excel và CSV được tạo trên máy (§11), dữ liệu kín không bao giờ được tới máy của người khác; ẩn trên giao diện là không đủ.
-  - Hướng gợi ý: Quỹ riêng và Thu/Chi trong Quỹ riêng nằm ở đường dẫn/collection chỉ chủ Quỹ đọc được (Chủ hộ cũng không); Chuyển khoản vào/ra Quỹ riêng nằm ở sổ chung nhưng phía Quỹ chỉ mang ID mờ; bảng tổng hợp tính theo từng người xem, hoặc tách phần chung và phần riêng của từng người rồi cộng trên máy. Khi chủ Quỹ rời Hộ, Quỹ riêng được lưu trữ ẩn danh và không còn ai đọc được (FR-6). Cần chốt ở bước kiến trúc.
-- **Sao lưu (NFR-9):** sao lưu Firestore định kỳ, hoặc đẩy sang BigQuery (cũng là đường làm báo cáo nặng, §5). Thời gian giữ bản sao lưu phải khớp thời hạn xoá (PRD Q7).
+  - Hướng gợi ý: Quỹ riêng và Thu/Chi trong Quỹ riêng nằm ở đường dẫn/collection chỉ chủ Quỹ đọc được (Chủ hộ cũng không); Chuyển khoản vào/ra Quỹ riêng nằm ở sổ chung nhưng phía Quỹ chỉ mang ID mờ; bảng tổng hợp tính theo từng người xem, hoặc tách phần chung và phần riêng của từng người rồi cộng trên máy. Khi chủ Quỹ rời Hộ, Quỹ riêng bị xoá hẳn (FR-6). Đã chốt: vùng riêng `households/{hid}/private/{membership_id}`, bí danh `pf:` ở sổ chung, báo cáo tính trên máy theo người xem (AD-2, AD-3, AD-4).
+- **Sao lưu (NFR-9):** sao lưu Firestore định kỳ, hoặc đẩy sang BigQuery (cũng là đường làm báo cáo nặng, §5). Thời gian giữ bản sao lưu phải khớp thời hạn xoá (PRD Q7). Đã chốt: sao lưu hằng ngày giữ 14 ngày và PITR 7 ngày; dữ liệu đã xoá rời khỏi bản sao lưu trong ≤ 14 ngày (AD-16).
 - **Quy trình đổi backend 6 bước:**
   1. Dựng backend mới, viết adapter và contract test.
   2. Phát hành app chứa cả hai adapter, nâng `min_app_version`.
@@ -94,8 +96,8 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
 
 ## 5. Câu hỏi cần chốt trước kiến trúc
 
-- **Vùng đặt dữ liệu (câu hỏi mở PRD Q13):** ứng viên `asia-southeast1` (Singapore) để độ trễ thấp với Người dùng VN. Vùng phải chốt trước khi tạo dự án vì không đổi được sau đó. Vùng quyết định nội dung hồ sơ chuyển dữ liệu ra nước ngoài (CR-6) và ảnh hưởng ngưỡng đồng bộ ≤ 5 giây (NFR-2). Cần kiểm tra: hạn mức miễn phí và giá của vùng đơn có giống vùng đa khu vực không?
-- **Kỳ tuỳ chỉnh (FR-23):** `monthly_summaries/{yyyy-mm}` đang tính theo tháng dương lịch, sẽ sai khi Hộ chọn ngày bắt đầu Kỳ khác ngày 1, và phải tính lại khi Hộ đổi ngày bắt đầu (áp ngay cho mọi Kỳ, kể cả Kỳ hiện tại). Bảng tổng hợp cũng phải xử lý được tuần theo ngày đầu tuần của Hộ, Chuyển khoản tính như Chi (FR-50), Carry-over (FR-54), quy đổi tiền tệ theo tỷ giá đã lưu của từng Giao dịch (FR-11) và báo cáo khác nhau theo người xem (FR-13).
+- **Vùng đặt dữ liệu (câu hỏi mở PRD Q13) — đã chốt `asia-southeast1` (AD-16):** ứng viên `asia-southeast1` (Singapore) để độ trễ thấp với Người dùng VN. Vùng phải chốt trước khi tạo dự án vì không đổi được sau đó. Vùng quyết định nội dung hồ sơ chuyển dữ liệu ra nước ngoài (CR-6) và ảnh hưởng ngưỡng đồng bộ ≤ 5 giây (NFR-2). Cần kiểm tra: hạn mức miễn phí và giá của vùng đơn có giống vùng đa khu vực không?
+- **Kỳ tuỳ chỉnh (FR-23):** `monthly_summaries/{yyyy-mm}` đang tính theo tháng dương lịch, sẽ sai khi Hộ chọn ngày bắt đầu Kỳ khác ngày 1, và phải tính lại khi Hộ đổi ngày bắt đầu (áp ngay cho mọi Kỳ, kể cả Kỳ hiện tại). Bảng tổng hợp cũng phải xử lý được tuần theo ngày đầu tuần của Hộ, Chuyển khoản tính như Chi (FR-50), Carry-over (FR-54), quy đổi tiền tệ theo tỷ giá đã lưu của từng Giao dịch (FR-11) và báo cáo khác nhau theo người xem (FR-13). Đã chốt: không lưu bảng tổng hợp; mọi báo cáo là hàm thuần tính trên máy (AD-2, AD-11), nên đổi ngày bắt đầu Kỳ không cần tính lại dữ liệu đã lưu.
 - **Báo cáo trên NoSQL (rủi ro PRD §11):** báo cáo theo Kỳ tuỳ chỉnh, theo Người tạo (FR-24), theo Dòng tách (FR-18), Báo cáo nâng cao (FR-27) khó làm và tốn lượt đọc trên Firestore. Tải mới ở P1: xu hướng nhiều khoảng và Kỳ tuần (FR-23, FR-24), tính lại khi bật/tắt FR-50 và FR-54, quy đổi tiền tệ, xu hướng tài sản ròng (FR-10), chi tiết Tài khoản tiền theo ngày/tháng/năm (FR-7), số phải trả của thẻ (FR-9). Cách giảm theo tài liệu kỹ thuật: tính trên máy, bảng tổng hợp, phân trang; khi lớn thì đẩy sang BigQuery hoặc đổi backend sang Supabase (§1, §4).
 - **Dòng tách (FR-18):** lưu `splits[]` trong Giao dịch, và báo cáo tính theo dòng thế nào?
 - **Giao dịch định kỳ (FR-17):** nên sinh Giao dịch định kỳ ở đâu để các thiết bị không sinh trùng, mà không đặt nghiệp vụ vào trigger? Một hướng: ID xác định từ quy tắc + ngày.
@@ -114,7 +116,7 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
   - Apple Developer: 99 USD/năm.
 - Firebase 0 USD trong hạn mức miễn phí. Với 10.000 Người dùng/ngày, mỗi người 200 lượt đọc, chi phí ước tính khoảng 20 USD/tháng.
 - **Giả định tính chi phí (theo tài liệu kỹ thuật mục 12):** mỗi Người dùng 50–200 lượt đọc/ngày; khi vượt hạn mức miễn phí, khoảng 0,03 USD/100.000 lượt đọc (kiểm lại theo vùng đã chọn, Q13); phí RevenueCat cho tài khoản cá nhân chưa rõ (PRD Q6); phí Casso/SePay (backlog) dự kiến bù bằng doanh thu Gói trả phí.
-- Đặt cảnh báo ngân sách ngay khi chuyển sang gói Blaze.
+- Bật gói Blaze và đặt cảnh báo ngân sách ngay khi tạo project (AD-16).
 
 ## 7. Bối cảnh thị trường và pháp lý
 
@@ -126,7 +128,7 @@ Xem [research-landscape.md](research-landscape.md). Các điểm đã dùng tron
 
 ## 8. Trợ lý AI (FR-37…FR-42) — gợi ý cho kiến trúc
 
-- **Gọi AI ở máy chủ, không gọi thẳng từ app:** khoá API không nằm trong app; máy chủ đếm Lượt AI (FR-40) trước khi gọi, nên app bị can thiệp cũng không vượt được hạn mức. Đây là ngoại lệ có chủ đích với nguyên tắc "Functions chỉ nhận webhook" ở §1; cần chốt ở bước kiến trúc.
+- **Gọi AI ở máy chủ, không gọi thẳng từ app:** khoá API không nằm trong app; máy chủ đếm Lượt AI (FR-40) trước khi gọi, nên app bị can thiệp cũng không vượt được hạn mức. Kiến trúc đã chốt: proxy Trợ lý AI là một Command (AD-5), làm ở P3.
 - **Mô hình cần có:** hiểu tiếng Việt đời thường, đọc ảnh (hoá đơn), trả kết quả có cấu trúc (JSON theo schema Giao dịch đề xuất). Ứng viên: dòng Claude của Anthropic (Haiku cho tin nhắn để rẻ và nhanh, Sonnet cho ảnh hoá đơn khó) hoặc nhà cung cấp tương đương. Chọn ở bước kiến trúc, dựa trên chi phí mỗi Lượt AI và độ chính xác trên bộ hoá đơn VN thật.
 - **Đầu vào gửi cho mô hình (tối thiểu, khớp CR-9):** câu nhắn hoặc ảnh; tên Danh mục; tên các Tài khoản tiền mà người gửi tin được xem (kể cả Quỹ chung và Quỹ riêng của chính họ, không gồm Quỹ riêng của người khác, FR-13); Mẫu giao dịch người đó được xem; ánh xạ học từ thói quen (FR-41); giờ hiện tại theo múi giờ VN. Không gửi lịch sử Giao dịch đầy đủ, số dư hay tên Thành viên.
 - **Trích số tiền:** nên tách phần chuẩn hoá số tiền đời thường ("20k", "1tr2", "500 cành") thành bước xác định (quy tắc) và đối chiếu với kết quả của mô hình, để giảm sai số tiền — lỗi nghiêm trọng nhất.
@@ -151,7 +153,7 @@ Một người lớn trong gia đình chủ sản phẩm dùng iPhone và ghi s�
 - **Khoá app (FR-2):** PIN chạy trên mọi trình duyệt; sinh trắc học qua WebAuthn chỉ khi trình duyệt hỗ trợ.
 - **Thông báo đẩy (FR-28, FR-29, P2):** trên iPhone chỉ nhận được khi web app đã thêm vào màn hình chính (iOS 16.4 trở lên) và Người dùng cho phép.
 - **Widget (FR-22):** không có trên bản web.
-- **Nhắc ghi sổ hằng ngày (FR-56, P1) — PRD đưa vào P1, phần bản web còn là `[ASSUMPTION]`:** bản web có nhắc từ P1, ở mức cố gắng. Trình duyệt không hẹn giờ thông báo cục bộ được khi trang đã đóng, nên trên bản web nhắc đi qua Web Push từ máy chủ, hẹn theo giờ từng Người dùng chọn: cần mạng lúc đến giờ, cần quyền thông báo, và trên iPhone chỉ nhận được khi web app đã thêm vào màn hình chính (iOS 16.4 trở lên). Đây là ngoại lệ thứ hai của nguyên tắc "Functions chỉ nhận webhook" (§1, §2); kiến trúc chọn cách hẹn giờ (ví dụ một hàm chạy theo lịch đọc cài đặt nhắc). Trên Android, nhắc là thông báo cục bộ, không cần máy chủ.
+- **Nhắc ghi sổ hằng ngày (FR-56, P1) — PRD đưa vào P1, phần bản web còn là `[ASSUMPTION]`:** bản web có nhắc từ P1, ở mức cố gắng. Trình duyệt không hẹn giờ thông báo cục bộ được khi trang đã đóng, nên trên bản web nhắc đi qua Web Push từ máy chủ, hẹn theo giờ từng Người dùng chọn: cần mạng lúc đến giờ, cần quyền thông báo, và trên iPhone chỉ nhận được khi web app đã thêm vào màn hình chính (iOS 16.4 trở lên). Kiến trúc đã chốt: Command chạy theo lịch `sendDueReminders` đọc cài đặt nhắc và gửi Web Push (AD-5, AD-18); tần suất chốt ở story FR-56. Trên Android, nhắc là thông báo cục bộ, không cần máy chủ.
 - **Ghi nhanh (FR-16):** bố cục một cột, nút ghi trong tầm ngón cái, bàn phím số mở sẵn ở ô số tiền.
 
 ## 11. Đối chiếu Money Manager (2026-11-25)
@@ -178,7 +180,7 @@ Nguồn: [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11
 - `transactions`: `amount` có dấu (cho số tiền âm); với Chuyển khoản khác tiền tệ, `amount` theo tiền tệ nguồn, thêm `exchange_rate` và `to_amount` theo tiền tệ đích (FR-11); `exchange_rate` lưu theo Giao dịch và mọi tổng bằng Tiền chính dùng tỷ giá này; `fee_amount` (tiền tệ nguồn) và liên kết tới khoản Chi cho phí, sinh kèm Chuyển khoản; liên kết tới kế hoạch Trả góp; nhiều ảnh (`attachments[]`). Không có `fund_id`; Chuyển khoản không có `category_id`.
 - Trả góp (FR-53): **không sinh Giao dịch cho từng phần**. Khoản Chi gốc được ghi đủ số tiền vào ngày mua; một bản ghi kế hoạch Trả góp (`installment_plans`: `transaction_id`, `card_account_id`, `n`, `start_cycle`, số tiền mỗi phần, trạng thái tất toán sớm) dùng để tính số phải trả mỗi chu kỳ sao kê (FR-9) và hiện x/n, số còn lại.
 - `budgets` (FR-26): theo Danh mục và Kỳ, số tiền bằng Tiền chính. Quy tắc Giao dịch định kỳ (FR-17): `interval_unit`, `interval_n`, `display_mode` (`on_date` | `from_period_start`), các lần bỏ qua/sửa riêng; với Quỹ riêng thì chỉ chủ Quỹ đọc (§4). Tiền tệ phụ của Hộ và tỷ giá hiện hành (FR-11). Mẫu giao dịch (FR-16). Kho gợi ý ghi chú theo Người dùng (FR-16).
-- Chuyển khoản tính như Chi (FR-50) và Carry-over (FR-54) là phép tính khi làm báo cáo, không ghi thêm Giao dịch; bảng tổng hợp theo Kỳ (`monthly_summaries`) phải tính lại khi Chủ hộ bật/tắt các cài đặt này.
+- Chuyển khoản tính như Chi (FR-50) và Carry-over (FR-54) là phép tính khi làm báo cáo, không ghi thêm Giao dịch; báo cáo tính trên máy nên bật/tắt các cài đặt này có hiệu lực ngay (không có bảng tổng hợp, AD-2).
 - Ghi chú theo ngày (FR-55): collection riêng `day_notes` (ngày, nội dung, màu, Người tạo), đồng bộ offline như Giao dịch.
 - Nhắc ghi sổ (FR-56): thông báo cục bộ hẹn giờ trên Android (không cần máy chủ, chạy cả khi mất mạng); bản web qua Web Push từ máy chủ, ở mức cố gắng (§10). Cài đặt nhắc lưu theo Người dùng và thiết bị (máy chủ cần đọc được cài đặt của thiết bị web).
 - Excel (FR-31, FR-57): xuất và đọc `.xlsx` trên máy, không qua máy chủ; file xuất và file mẫu dùng cùng bộ cột để nhập lại được; có bản tiếng Việt và tiếng Anh (tên cột theo Ngôn ngữ giao diện), có cột `schema_version` hoặc ô phiên bản để nhận diện mẫu cũ. File JSON dùng tên trường kỹ thuật cố định (§5).
