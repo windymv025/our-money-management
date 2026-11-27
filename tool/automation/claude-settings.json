@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "deny": [
+      "PowerShell",
+      "Artifact",
+      "mcp__plugin_firebase_firebase",
+
+      "Bash(git push:*)",
+      "Bash(git -C:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git rebase:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git filter-repo:*)",
+      "Bash(git update-ref:*)",
+      "Bash(git remote:*)",
+      "Bash(git -c:*)",
+      "Bash(gh auth:*)",
+
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr close:*)",
+      "Bash(gh pr edit:*)",
+      "Bash(gh pr review:*)",
+      "Bash(gh pr comment:*)",
+      "Bash(gh api:*)",
+      "Bash(gh repo:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh variable:*)",
+      "Bash(gh workflow:*)",
+      "Bash(gh release:*)",
+      "Bash(gh run rerun:*)",
+      "Bash(gh run cancel:*)",
+      "Bash(gh run delete:*)",
+
+      "Bash(firebase deploy:*)",
+      "Bash(firebase projects:*)",
+      "Bash(firebase apps:create:*)",
+      "Bash(firebase firestore:delete:*)",
+      "Bash(firebase database:remove:*)",
+      "Bash(firebase functions:delete:*)",
+      "Bash(firebase hosting:disable:*)",
+      "Bash(npx firebase:*)",
+      "Bash(gcloud:*)",
+      "Bash(wrangler:*)",
+      "Bash(npx wrangler:*)",
+      "Bash(rm -rf:*)",
+
+      "Edit(./tool/automation/**)",
+      "Write(./tool/automation/**)",
+      "Edit(./.claude/**)",
+      "Write(./.claude/**)",
+      "Edit(./.github/**)",
+      "Write(./.github/**)",
+      "Edit(./_bmad/**)",
+      "Write(./_bmad/**)",
+      "Read(./**/key.properties)",
+      "Read(./**/*.jks)",
+      "Read(./**/service-account*.json)",
+      "Read(./.env*)"
+    ]
+  }
+}
