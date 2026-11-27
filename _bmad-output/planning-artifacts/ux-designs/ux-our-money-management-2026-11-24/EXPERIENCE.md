@@ -12,7 +12,7 @@ sources:
 
 Spine này nói app **hành xử** thế nào: cấu trúc màn, trạng thái, tương tác, quyền riêng tư, hành trình. Nội dung sản phẩm (quy tắc tính, quyền theo Vai trò, phạm vi P1) nằm ở PRD và chỉ được tham chiếu bằng mã FR/CR/UJ. `DESIGN.md` giữ hình thức (token màu, chữ, thành phần); spine này gọi token bằng tên `{path.to.token}`.
 
-**Mockup.** Chín màn chính đã duyệt nằm ở `mockups/key-*.html` và được link tại đúng bề mặt, luồng bên dưới; ~31 bề mặt còn lại làm từ bảng trong spine. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng (tên Quỹ, Danh mục, ghi chú) không bao giờ được dịch (FR-44). Lịch sử (bản nháp Stitch, mock cũ 01–05, file nhập) vẫn giữ ở `.working/`, `stitch/`, `imports/`.
+**Mockup.** Chín màn chính đã duyệt nằm ở `mockups/key-*.html` và được link tại đúng bề mặt, luồng bên dưới; ~31 bề mặt còn lại làm từ bảng trong spine. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng (tên Quỹ, Danh mục, ghi chú) không bao giờ được dịch (FR-44). Lịch sử (bản nháp Stitch, mock cũ 01–05, file nhập) đã xóa khỏi repo ngày 27/11/2026, còn trong lịch sử git.
 
 Ký hiệu: `[ASSUMPTION]` = chưa có quyết định trong memlog, PRD hay file đối chiếu Money Manager (MM); mọi `[ASSUMPTION]` và UX-Q có owner và điều kiện xem lại ở §Sổ giả định (cuối file). Bề mặt S1–S40 gộp từ các dòng khả năng trong [ia-closure-v2.md](.working/ia-closure-v2.md); chữ cái A–M là quyết định vị trí trong `.memlog.md`.
 

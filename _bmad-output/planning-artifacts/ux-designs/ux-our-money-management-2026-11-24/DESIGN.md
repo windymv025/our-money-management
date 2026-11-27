@@ -854,7 +854,7 @@ components:
 
 > Tài liệu này ghi quyết định thị giác; hành vi nằm ở EXPERIENCE.md, nội dung sản phẩm ở PRD trong `sources`. Tham chiếu thị giác đã duyệt nằm ở `mockups/` (9 màn chính, bảng chủ đề màu, bảng màu biểu đồ) và được link tại đúng mục bên dưới. **Spine thắng mockup khi có mâu thuẫn.** Mockup dùng dữ liệu mẫu tiếng Anh cho dễ đọc; dữ liệu người dùng không bao giờ được dịch (FR-44). Điều giữ và điều từ chối nằm ở EXPERIENCE.md › Inspiration & Anti-patterns.
 >
-> Lịch sử: bản nháp Stitch, mock cũ 01–05 và file nhập vẫn giữ ở `.working/`, `stitch/`, `imports/`; không dùng làm tham chiếu.
+> Lịch sử: bản nháp Stitch, mock cũ 01–05 và file nhập đã xóa khỏi repo ngày 27/11/2026 (còn trong lịch sử git); không dùng làm tham chiếu.
 
 ## Brand & Style
 

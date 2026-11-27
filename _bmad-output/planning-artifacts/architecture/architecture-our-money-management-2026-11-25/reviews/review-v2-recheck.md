@@ -3,7 +3,7 @@ type: architecture-review
 lens: v2-recheck
 target: ../ARCHITECTURE-SPINE.md (v2, cập nhật 2026-11-26)
 date: 2026-11-26
-inputs: review-adversarial.md, review-security-privacy.md, review-rubric.md, reconcile-prd-addendum.md, reconcile-ux-tech.md, review-currency.md
+inputs: review-adversarial.md, review-security-privacy.md, review-rubric.md, reconcile-prd-addendum.md, reconcile-ux-tech.md, review-currency.md  # vòng 1, đã xóa khỏi repo 2026-11-27, còn trong lịch sử git
 ---
 
 # Kiểm tra lại spine v2

@@ -420,6 +420,8 @@ Fix: Chọn một quy tắc cho mỗi điểm và áp ở cả hai file. Với (
 
 ## Reviewer files
 
+Ba file dưới đây đã gộp vào báo cáo này và đã xóa khỏi repo ngày 27/11/2026 (còn trong lịch sử git).
+
 - `review-rubric.md`
 - `review-accessibility.md`
 - `review-prd-crosscheck.md`
