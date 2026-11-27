@@ -617,7 +617,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - Thực thể chính (ERD): USER, HOUSEHOLD, MEMBER, INVITE, ACCOUNT, ACCOUNT_GROUP, CATEGORY (cha–con), TRANSACTION (`account_id` / `to_account_id`, `fee_of` tự tham chiếu), ATTACHMENT, HISTORY, INSTALLMENT_PLAN, RECURRING_RULE, PRIVATE_FUND (theo `membership_id`), TRANSFER_SIDE, BUDGET, DAY_NOTE, CONSENT. (Seed)
 - Mặc định ID là **UUID v7 do app sinh**; không dùng ID tự sinh của Firestore làm khoá. (AD-7, TQKT §8)
 - Liên kết bằng **ID dạng chuỗi**, không dùng document reference. (AD-7)
-- **UUID v5 xác định** chỉ dùng ở: lần lặp định kỳ `(rule_id, ngày lặp)`; dòng nhập file `(hid, nguồn, dấu vân tay dòng)`; Ngân sách `(category_id, nhãn Kỳ)`; bản ghi đi kèm `(primary_id, vai_trò)`. (AD-7)
+- **UUID v5 xác định** chỉ dùng ở: lần lặp định kỳ `(rule_id, ngày lặp)`; dòng nhập file `(hid, nguồn, dấu vân tay dòng)`; Ngân sách `(category_id, nhãn Kỳ)`; bản ghi đi kèm `(primary_id, vai_trò)`, với mục Lịch sử sửa `vai_trò` = `history:{write_id}`. (AD-7)
 - `kind` của Giao dịch chỉ có `income | expense | transfer` (sealed); không tính năng nào thêm "loại" Giao dịch mới. (AD-8)
 - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, **không phải `kind`**. (AD-8)
 - Chuyển khoản **không có `category_id`**. **Không Giao dịch nào có trường Quỹ** (không `fund_id`; Quỹ là Tài khoản tiền). (AD-8, Addendum §3)
@@ -645,20 +645,25 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - Mỗi collection có **đúng một DTO**; DTO **giữ lại các trường nó không biết** để ghi trả nguyên vẹn (chống bản app cũ xoá trường mới). (AD-20, Conv)
 - `LedgerWriter` lo: chọn vùng và đặt lại bí danh (AD-4); bản ghi đi kèm và Lịch sử sửa (AD-8); các trường của AD-12; chia batch theo giới hạn tra cứu của Rules mà **không tách bản ghi chính khỏi bản ghi đi kèm**. (AD-20)
 - Mọi tính năng ghi sổ (form, sao chép, sửa hàng loạt, nhập, định kỳ, ghim, ảnh, widget) đi qua `LedgerWriter`; không mapper riêng của tính năng. (AD-20)
-- Mỗi batch được ghi vào **outbox trên máy (theo Hộ)**, ngoài cache Firestore, cho tới khi máy chủ xác nhận. (AD-20)
-- Batch bị từ chối được phân loại theo lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ) rồi chuyển sang danh sách **"Không đồng bộ được"** để người dùng xem lại, sao chép hoặc xuất. (AD-20)
+- Mỗi batch được ghi vào **outbox trên máy (theo Hộ)**, ngoài cache Firestore, cho tới khi được xác nhận; mỗi batch có một `write_id`. (AD-20, AD-12)
+- **Firestore SDK là bên gửi và gửi lại**; outbox không gửi lại khi cache còn nguyên (kể cả sau khi tắt mở app), chỉ gửi lại khi ghi chờ của SDK đã mất (cache bị dọn, web không có persistence), với nguyên ID, `write_id`, `edited_at`. (AD-20)
+- **Xác nhận:** `commit()` thành công; hoặc sau khi mở lại app, SDK hết ghi chờ và snapshot máy chủ có dấu của batch (`create` → document tồn tại; `delete` → có `deleted_at`; khác → có mục Lịch sử sửa `(primary_id, history:{write_id})` hoặc document mang đúng `write_id`). Không có dấu → bị từ chối. (AD-20)
+- Batch bị từ chối được phân loại từ trạng thái máy chủ theo thứ tự: mất quyền → schema cũ → đã bị xoá → lệch giờ → bản sửa cũ hơn → không rõ lý do; không gửi lại; chuyển sang danh sách **"Không đồng bộ được"** để người dùng xem lại, sao chép hoặc xuất. (AD-20)
+- Bản đã nhận nhưng bị ghi đè bởi bản sửa cùng lúc của người khác: outbox giữ biên nhận 30 ngày để phát hiện và báo bản thua (UX-DR255). (AD-20)
 - Khi rời Hộ, outbox của Hộ đó được đưa cho người dùng **xuất hoặc bỏ, không âm thầm xoá**. (AD-20, AD-15)
 - Bản sửa thua hoặc bị từ chối được ghi vào Lịch sử sửa thành `rejected_version`. (AD-20)
 - Outbox cung cấp số thay đổi chờ đồng bộ và tuổi của thay đổi cũ nhất cho giao diện (dùng cho cảnh báo 24 giờ trên Safari iPhone, AD-18). (AD-20, AD-18)
 
 **Giao thức ghi (AD-12)**
-- Mọi lần ghi mang: `write_op ∈ {create, update, delete, restore, repin, move_out, move_in}`; `edited_at` (giờ máy); `updated_by`; `schema_version`; `server_updated_at = serverTimestamp()` (đặt cả trong Command). (AD-12)
+- Mọi lần ghi mang: `write_op ∈ {create, update, delete, restore, repin, move_out, move_in}`; `edited_at` (giờ máy); `updated_by`; `schema_version`; `write_id` (UUID v7 của batch, AD-20); `server_updated_at = serverTimestamp()` (đặt cả trong Command). (AD-12)
 - Rules bắt `server_updated_at == request.time`. (AD-12)
 - `create` chỉ khi document chưa có; mọi thao tác khác chỉ khi đã có. Tạo trùng một ID xác định (AD-7) bị Rules từ chối và `LedgerWriter` **coi đó là thành công**. (AD-12)
 - `id`, `created_by`, `created_at`, `kind` **bất biến**, kể cả trên xác ghi. (AD-12)
 - `schema_version` không lùi và không dưới `config/app.min_write_schema`. (AD-12)
 - **Bản sửa có `edited_at` muộn hơn thắng** — chỉ áp cho `update`: Rules nhận `update` khi `edited_at` mới hơn bản đang lưu và không vượt `request.time` + 5 phút; máy lệch giờ > 5 phút nhận lỗi "Kiểm tra giờ trên máy". (AD-12)
+- **Gửi lại đúng một lần ghi không bị coi là xung đột:** Rules nhận `update`/`delete`/`restore` khi `write_id` và `edited_at` trùng bản đang lưu. (AD-12)
 - App **chỉ xoá mềm** (`deleted_at`). **Xoá thắng sửa, bất kể `edited_at`**: `delete` luôn được nhận trên document còn sống; document đã xoá chỉ nhận `restore`, trong vòng **30 ngày**, do người có quyền sửa nó. **Xoá cứng chỉ trong Command.** (AD-12)
+- **Ngoại lệ `accounts`** (FR-7): Tài khoản tiền đã xoá nhận `restore` **không giới hạn thời gian**; không tác vụ dọn nào xoá cứng Tài khoản tiền, chỉ Command xoá Hộ/xoá tài khoản. (AD-12)
 - Mỗi batch nằm trong giới hạn tra cứu của Rules (**tối đa 20 lần `get`/`exists`**); `LedgerWriter` chia batch theo số tra cứu, không theo mức 500 thao tác. (AD-12)
 - Thay đổi schema **chỉ được thêm trường**; thay đổi phá vỡ phải nâng `min_write_schema` và `min_app_version` trước khi phát hành. (AD-12)
 
@@ -1767,7 +1772,7 @@ C. Giả định P1 khác cần chốt (không có câu hỏi Q riêng, nhưng d
 - Ai điều chỉnh số dư (FR-8) của Quỹ riêng: FR-8 chỉ ghi "Chủ hộ" nhưng Chủ hộ không xem được Quỹ riêng của người khác (FR-13) — PRD không nói chủ Quỹ có được điều chỉnh không → FR-8, FR-13. (Khoảng trống, không phải câu hỏi đã ghi trong PRD.)
 
 D. Câu hỏi mở §12 có ảnh hưởng P1:
-- Q1 (tên app, tên miền) — ảnh hưởng link xoá tài khoản công khai (FR-31/CR-10), chính sách bảo mật tối thiểu (CR-2) và tên gói trên Google Play ở P1.
+- Q1 (tên app, tên miền) — `applicationId` đã chốt `com.ourmoney.app` (27/11/2026, Story 1.1). Tên hiển thị và tên miền còn mở, chốt trước Epic 5: ảnh hưởng link xoá tài khoản công khai (FR-31/CR-10), chính sách bảo mật tối thiểu (CR-2), manifest PWA (Story 1.9).
 - Q7 phần còn mở: giữ bằng chứng đồng ý (CR-1) bao lâu sau khi xoá tài khoản → FR-31, CR-1.
 - Q8 (câu hỏi mô hình dữ liệu trước kiến trúc, addendum §5) — PRD còn trỏ tới; kiến trúc đã có (AD-x) nên có thể đã giải phần lớn, cần kiểm lại với architecture spine.
 - Q3, Q5, Q12 không chặn P1 (giới hạn Gói từ P3; Thành viên trẻ em từ P2), nhưng FR-36 (P1) phải có chỗ cấu hình các giới hạn này.
@@ -1953,6 +1958,7 @@ So that mọi story sau viết mã vào đúng chỗ và CI chặn lỗi ngay t�
 **Given** repo chưa có mã Flutter
 **When** dựng khung
 **Then** có app Flutter cho Android và web với cây `lib/app`, `lib/presentation`, `lib/domain` (gồm `money/`, `period/`, `reports/`, `ledger/`), `lib/data/firestore`, `lib/data/memory`, `lib/services` + `lib/services/impl`, `lib/l10n`, và thư mục `web/` đúng Structural Seed
+**And** `applicationId` là `com.ourmoney.app` cho flavor `prod` và `com.ourmoney.app.dev` cho flavor `dev`; tên hiển thị tạm "OurMoney" lấy từ resource/ARB để đổi sau không chạm mã (Q1)
 **And** phiên bản Flutter/Dart và các package ghim đúng bảng Stack (Riverpod + codegen, go_router, freezed, json_serializable, intl, decimal, uuid, very_good_analysis…); không dùng ChangeNotifier MVVM, không có thư mục `ui/` (AD-1)
 
 **Given** khung đã dựng
@@ -1966,32 +1972,51 @@ So that mọi story sau viết mã vào đúng chỗ và CI chặn lỗi ngay t�
 **Given** app khởi động
 **When** có lỗi Flutter, lỗi `PlatformDispatcher` hoặc lỗi zone
 **Then** lỗi đi qua một `ErrorReporter` duy nhất gắn ở gốc `app/`; việc gửi lỗi ra ngoài **tắt** mặc định cho tới khi có đồng ý báo lỗi (Story 1.6) (AD-17)
-**And** đã kiểm tra Crashlytics web SDK qua adapter interop; nếu không dùng được thì ghi quyết định dùng Sentry cho web vào tài liệu dự án (AD-17)
+
+**Given** `domain/` và `app/`
+**When** dựng lõi dùng chung
+**Then** có `Result<T, Failure>` (sealed) với đủ loại `Failure` của Conv (cần mạng, không đủ quyền, không tìm thấy, xung đột, bị từ chối khi đồng bộ, dữ liệu không hợp lệ, cần đồng ý lại) và thông điệp lấy từ ARB theo loại; helper UUID v7 cho ID thường và UUID v5 cho các ID xác định của AD-7; có unit test (Conv, AD-7)
 
 **Given** một pull request
 **When** GitHub Actions chạy
 **Then** CI chạy `dart format --set-exit-if-changed`, `flutter analyze`, `flutter test` (kể cả golden), `osv-scanner`; build AAB `--obfuscate --split-debug-info` và build web minify (source map giữ riêng) thành artifact
-**And** job đẩy AAB lên Google Play có sẵn nhưng **tắt** cho tới khi Epic 5 xong; job deploy web lên Cloudflare Workers Static Assets chạy được với preview theo nhánh trỏ vào `dev` (AD-16, AD-18)
+**And** job đẩy AAB lên Google Play có sẵn nhưng **tắt** cho tới khi Epic 5 xong (AD-16)
 
-### Story 1.2: Môi trường Firebase, khung Command và test Security Rules
+### Story 1.2: Hai môi trường Firebase và Emulator
 
 As a nhà phát triển OurMoney,
-I want hai môi trường Firebase, Emulator Suite, khung Cloud Functions và bộ test Security Rules chạy trong CI,
-So that mọi collection và Command sau này có chỗ đặt, có test, và không thử trên dữ liệu thật.
+I want hai môi trường Firebase tách biệt và Emulator Suite cho máy dev lẫn CI,
+So that không story nào thử trên dữ liệu thật và bản web xem trước được ngay trên `dev`.
 
 **Acceptance Criteria:**
 
 **Given** chưa có project Firebase
 **When** tạo môi trường
 **Then** có hai project `dev` và `prod` ở `asia-southeast1`, gói Blaze, cảnh báo ngân sách đặt ngay lúc tạo; Firestore database `(default)`; Functions và Storage cùng vùng (AD-16)
-**And** App Check bật cho Firestore, Functions, Storage; app Android và web của từng flavor nối đúng project của nó (AD-6)
+**And** app Android (`com.ourmoney.app`, `com.ourmoney.app.dev`) và web của từng flavor đăng ký và nối đúng project của nó; App Check bật cho Firestore, Functions, Storage (AD-6)
 
 **Given** máy dev hoặc CI
 **When** chạy Firebase Emulator Suite (Auth, Firestore, Functions, Storage)
 **Then** app flavor `dev` trỏ được vào Emulator bằng một cờ cấu hình, và mọi test tự động chạy trên Emulator (AD-16)
 
+**Given** project `dev` đã có
+**When** kiểm Crashlytics web SDK qua adapter interop
+**Then** `ErrorReporter` của Story 1.1 có adapter Android (Crashlytics) và web (Crashlytics nếu dùng được, nếu không thì Sentry, ghi quyết định vào tài liệu dự án); vẫn tắt gửi tới khi có đồng ý (AD-17)
+
+**Given** một pull request
+**When** GitHub Actions chạy
+**Then** job deploy web lên Cloudflare Workers Static Assets tạo preview theo nhánh trỏ vào `dev` (AD-16, AD-18)
+
+### Story 1.2b: Bộ test Security Rules, khuôn Command và cảnh báo
+
+As a nhà phát triển OurMoney,
+I want Security Rules mặc định từ chối có test, một khuôn Command chuẩn và cảnh báo khi hệ thống lỗi hoặc vượt chi phí,
+So that mọi collection và Command sau này có chỗ đặt, có test, và chủ sản phẩm biết ngay khi có sự cố.
+
+**Acceptance Criteria:**
+
 **Given** `firestore.rules` và `storage.rules` ban đầu
-**When** chạy bộ test `test/rules/` bằng `@firebase/rules-unit-testing`
+**When** chạy bộ test `test/rules/` bằng `@firebase/rules-unit-testing` trên Emulator
 **Then** mặc định từ chối mọi đọc/ghi chưa có rule cho phép, có test chứng minh điều đó, và bộ test chạy trong CI (AD-6)
 
 **Given** thư mục `functions/` (TypeScript, Node 24)
@@ -1999,9 +2024,9 @@ So that mọi collection và Command sau này có chỗ đặt, có test, và kh
 **Then** khuôn kiểm tra đăng nhập, ghi `server_updated_at`, ghi một dòng `audit_log` không chứa số tiền/ghi chú/tên Tài khoản tiền/Danh mục, log có cấu trúc, dùng service account tối thiểu và Secret Manager, không có secret trong mã app (AD-5, AD-15, AD-17)
 **And** CI chạy lint và test cho `functions/`, và có job deploy rules + functions theo môi trường
 
-**Given** Remote Config và Cloud Monitoring của `prod`
-**When** Command lỗi hoặc chi phí vượt ngân sách
-**Then** có cảnh báo gửi tới chủ sản phẩm (AD-17, NFR-4)
+**Given** Cloud Monitoring và Cloud Billing của `prod`
+**When** tỉ lệ lỗi Command vượt ngưỡng (log-based metric) hoặc chi phí vượt ngân sách
+**Then** có cảnh báo gửi email tới chủ sản phẩm; ngưỡng ghi trong tài liệu dự án (AD-17, NFR-4)
 
 ### Story 1.3: Hệ thiết kế OurMoney trong app (token sáng/tối)
 
@@ -2471,7 +2496,7 @@ So that mọi số dư, tổng và báo cáo về sau tính đúng tới đồng
 **Given** danh sách entity bất kỳ
 **When** hỏi Giao dịch có hiện không và góp gì vào số dư
 **Then** mọi câu trả lời đến từ một cặp hàm `ledgerVisibility` / `balanceContribution` (gồm quy tắc Tài khoản tiền đã xoá, phí, số âm); số dư = số dư ban đầu + Thu − Chi ± Chuyển khoản, không bao giờ được lưu (AD-11, FR-7)
-**And** có helper UUID v7 cho ID thường và UUID v5 cho bốn trường hợp ID xác định của AD-7, cùng `Result<T, Failure>` với đủ loại `Failure` của Conv
+**And** entity và use case dùng `Result<T, Failure>` và helper UUID của Story 1.1; không định nghĩa lại (Conv, AD-7)
 
 ### Story 3.2: Cổng ghi duy nhất `LedgerWriter` và giao thức ghi
 
@@ -2497,9 +2522,27 @@ So that sổ không bao giờ hỏng vì một tính năng ghi sai cách, và Qu
 **Given** một thao tác gồm bản ghi chính và bản ghi đi kèm
 **When** chia batch
 **Then** chia theo giới hạn ≤ 20 lần `get`/`exists` của Rules, không bao giờ tách bản ghi chính khỏi bản ghi đi kèm (AD-12, AD-20)
+**And** mỗi batch mang `write_id` (UUID v7) trên mọi document; mục Lịch sử sửa có ID UUID v5 `(primary_id, history:{write_id})`; Rules nhận `update`/`delete`/`restore` gửi lại khi `write_id` và `edited_at` trùng bản đang lưu, có test Rules cho gửi đôi (AD-7, AD-12)
 **And** cùng bộ contract test chạy trên adapter `memory/` và trên Firestore Emulator (AD-14)
 
-### Story 3.3: Outbox, đồng bộ sổ và chỉ báo chờ đồng bộ
+### Story 3.3: Đồng bộ sổ và kho sổ trên máy
+
+As a Thành viên,
+I want sổ trên máy tôi luôn khớp với máy chủ và hiện ngay cả những gì tôi vừa ghi lúc mất mạng,
+So that hai người trong nhà nhìn cùng một sổ.
+
+**Acceptance Criteria:**
+
+**Given** listener delta của sổ
+**When** đồng bộ
+**Then** lọc theo `server_updated_at ≥ mốc`, khử trùng theo `(id, server_updated_at)`, chỉ đẩy mốc từ snapshot `!isFromCache && !hasPendingWrites`, có đối soát định kỳ theo collection; mốc đặt lại về 0 khi cache bị dọn; cache persistent không giới hạn kích thước (AD-21, AD-2)
+**And** `LedgerStore` theo Hộ nhận cả bản lạc quan; contract test "ghi offline → hiện ngay ở Sổ" xanh (AD-21)
+
+**Given** tác vụ nền cần dữ liệu sổ
+**When** app mở lại
+**Then** tác vụ chỉ chạy sau khi listener liên quan có snapshot từ máy chủ, dưới một khoá cho mỗi máy (Web Locks trên web) (AD-21)
+
+### Story 3.3b: Outbox — giữ, xác nhận và chỉ báo chờ đồng bộ
 
 As a Thành viên được ghi,
 I want thay đổi tôi ghi lúc mất mạng được giữ an toàn trên máy và tự đồng bộ khi có mạng,
@@ -2509,22 +2552,22 @@ So that không Giao dịch nào mất, kể cả khi app bị tắt trước lú
 
 **Given** một batch từ `LedgerWriter`
 **When** ghi
-**Then** batch vào outbox trên máy (theo Hộ, ngoài cache Firestore) tới khi máy chủ xác nhận; tắt app rồi mở lại vẫn còn và tự gửi tiếp (NFR-1, AD-20)
+**Then** batch kèm `write_id` vào outbox trên máy (theo Hộ, ngoài cache Firestore); tắt app rồi mở lại vẫn còn (NFR-1, AD-20)
+**And** Firestore SDK là bên gửi và gửi lại; outbox chỉ gửi lại khi cache đã bị dọn hoặc web không có persistence, với nguyên ID, `write_id`, `edited_at` (AD-20)
 
-**Given** listener delta của sổ
-**When** đồng bộ
-**Then** lọc theo `server_updated_at ≥ mốc`, khử trùng theo `(id, server_updated_at)`, chỉ đẩy mốc từ snapshot `!isFromCache && !hasPendingWrites`, có đối soát định kỳ theo collection; mốc đặt lại về 0 khi cache bị dọn; cache persistent không giới hạn kích thước (AD-21, AD-2)
-**And** `LedgerStore` theo Hộ nhận cả bản lạc quan; contract test "ghi offline → hiện ngay ở Sổ" xanh (AD-21)
+**Given** batch đang chờ
+**When** `commit()` thành công, hoặc sau khi mở lại app SDK hết ghi chờ và listener có snapshot từ máy chủ mang dấu của batch (document tồn tại / có `deleted_at` / có mục Lịch sử sửa `history:{write_id}` / mang đúng `write_id`)
+**Then** batch được xác nhận và rời hàng chờ; outbox giữ biên nhận 30 ngày; không có dấu thì batch được đánh dấu bị từ chối, không gửi lại, không âm thầm bỏ (AD-20)
+**And** contract test: tắt app giữa chừng rồi mở lại không sinh lần ghi trùng và không sinh "bản sửa cũ hơn" giả
 
 **Given** outbox có N thay đổi chờ
 **When** xem Home hoặc sidebar
 **Then** Home có dòng "N Giao dịch chờ đồng bộ" đầu nội dung (không chạm được), sidebar "N thay đổi chờ đồng bộ", ẩn khi N = 0, không có câu "đã cập nhật tất cả"; cổng đếm của Epic 1/2 giờ đọc từ outbox (UX-DR253, UX-DR384)
 **And** đăng xuất khi N > 0 hiện S36 với đúng số N, chỉ cho "Đồng bộ rồi đăng xuất" hoặc "Huỷ"; offline thì lựa chọn đầu chờ tới khi có mạng (FR-1, UX-DR280)
 
-**Given** máy chủ từ chối một batch
-**When** phân loại lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ)
-**Then** batch chuyển sang danh sách "Không đồng bộ được" để người dùng xem lại hoặc sao chép; không âm thầm bỏ (AD-20)
-**And** khi rời Hộ hoặc bị xoá khỏi Hộ còn outbox, người dùng được xem và chọn bỏ; không âm thầm xoá ("Xuất ra file" thêm ở Epic 5) (AD-15, UX-DR270)
+**Given** rời Hộ hoặc bị xoá khỏi Hộ khi outbox của Hộ đó còn thay đổi
+**When** xử lý
+**Then** người dùng được xem và chọn bỏ; không âm thầm xoá ("Xuất ra file" thêm ở Epic 5) (AD-15, UX-DR270)
 
 **Given** Safari iPhone và thay đổi chờ cũ nhất ≥ 24 giờ
 **When** mở app
@@ -2743,7 +2786,7 @@ So that sổ luôn đúng mà không sợ mất dữ liệu.
 **When** đồng bộ
 **Then** xoá thắng, bất kể thời điểm sửa; Giao dịch vẫn khôi phục được (FR-15, AD-12)
 
-### Story 3.12: Lịch sử sửa và xung đột khi cùng sửa offline
+### Story 3.12: Lịch sử sửa, xung đột và thay đổi bị từ chối
 
 As a Thành viên,
 I want xem ai sửa Giao dịch, lúc nào, trước và sau thế nào,
@@ -2766,6 +2809,15 @@ So that khi hai người cùng sửa lúc mất mạng, không bản sửa nào 
 **Given** đồng hồ máy nhanh hơn giờ máy chủ > 5 phút
 **When** đồng bộ một bản sửa
 **Then** báo "Kiểm tra giờ trên máy", bản sửa vẫn nằm trên máy tới khi chỉnh giờ (FR-15, AD-12)
+
+**Given** outbox có batch bị từ chối (Story 3.3b)
+**When** phân loại
+**Then** lý do lấy theo thứ tự của AD-20 từ trạng thái máy chủ: mất quyền, schema cũ, đã bị xoá, lệch giờ, bản sửa cũ hơn, không rõ lý do; batch vào danh sách "Không đồng bộ được" để xem lại hoặc sao chép; Home hiện "N thay đổi cần xem lại" (AD-20, UX-DR255)
+**And** có test cho từng lý do trên Emulator
+
+**Given** bản sửa của tôi đã được nhận rồi bị bản sửa của người khác ghi đè, mà bản kia được sửa trước lúc bản của tôi lên máy chủ
+**When** listener nhận bản kia
+**Then** tôi thấy cùng thông báo bản thua như trên; bản của tôi vẫn xem được trong Lịch sử sửa (AD-20, UX-DR255)
 
 ### Story 3.13: Chi tiết Tài khoản tiền và điều chỉnh số dư
 
@@ -2842,7 +2894,7 @@ So that danh sách gọn mà Số dư các tài khoản khác vẫn đúng.
 
 **Given** lối "Tài khoản tiền đã xoá" cuối S24 (S28)
 **When** Chủ hộ khôi phục
-**Then** tài khoản và Thu/Chi của nó trở lại; khôi phục không giới hạn thời gian (FR-7, UX-DR167)
+**Then** tài khoản và Thu/Chi của nó trở lại; khôi phục không giới hạn thời gian; Rules cho `accounts` nhận `restore` không giới hạn thời gian (ngoại lệ AD-12), có test Rules (FR-7, AD-12, UX-DR167)
 
 ## Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
 

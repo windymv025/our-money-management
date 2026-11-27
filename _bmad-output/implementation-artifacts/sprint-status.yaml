@@ -1,0 +1,164 @@
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created, ready for development
+#   - in-progress: Developer actively working on implementation
+#   - review: Implementation complete, ready for review
+#   - done: Story completed
+
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when its first story starts (via build's sprint sync)
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates the next story after the previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; the status view surfaces open ones
+generated: 11-26-2026 22:42
+last_updated: 11-27-2026 17:09
+project: our-money-management
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+development_status:
+  epic-1: backlog
+  1-1-khung-app-flutter-chạy-được-trên-android-và-web: backlog
+  1-2-hai-môi-trường-firebase-và-emulator: backlog
+  1-2b-bộ-test-security-rules-khuôn-command-và-cảnh-báo: backlog
+  1-3-hệ-thiết-kế-ourmoney-trong-app-token-sáng-tối: backlog
+  1-4-khung-điều-hướng-thích-ứng-theo-kích-thước-màn-hình: backlog
+  1-5-đăng-nhập-bằng-google-hoặc-email: backlog
+  1-6-đồng-ý-xử-lý-dữ-liệu-và-lưu-bằng-chứng: backlog
+  1-7-ngôn-ngữ-định-dạng-số-và-ngày-cỡ-chữ-giao-diện-sáng-tối: backlog
+  1-8-đăng-xuất-sạch-dữ-liệu-trên-máy: backlog
+  1-9-bản-web-cài-được-như-app-pwa: backlog
+  1-10-cấu-hình-từ-xa-và-bắt-buộc-cập-nhật: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-tạo-hộ-đầu-tiên: backlog
+  2-2-quyền-theo-vai-trò-ở-giao-diện-và-máy-chủ: backlog
+  2-3-mời-thành-viên-bằng-link-hoặc-mã: backlog
+  2-4-nhận-lời-mời-và-vào-hộ: backlog
+  2-5-thuộc-nhiều-hộ-và-chuyển-qua-lại: backlog
+  2-6-đổi-vai-trò-và-chuyển-quyền-chủ-hộ: backlog
+  2-7-xoá-thành-viên-và-rời-hộ: backlog
+  2-8-dữ-liệu-hộ-đồng-bộ-nhanh-và-xem-được-khi-mất-mạng: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-lõi-domain-tiền-ngày-và-giao-dịch: backlog
+  3-2-cổng-ghi-duy-nhất-ledgerwriter-và-giao-thức-ghi: backlog
+  3-3-đồng-bộ-sổ-và-kho-sổ-trên-máy: backlog
+  3-3b-outbox-giữ-xác-nhận-và-chỉ-báo-chờ-đồng-bộ: backlog
+  3-4-tài-khoản-tiền-và-nhóm: backlog
+  3-5-quỹ-chung: backlog
+  3-6-danh-mục-hai-cấp: backlog
+  3-7-ô-số-tiền-và-bàn-phím-số: backlog
+  3-8-ghi-thu-và-chi: backlog
+  3-9-chuyển-khoản-nội-bộ-và-phí: backlog
+  3-10-sổ-theo-ngày-và-chi-tiết-giao-dịch: backlog
+  3-11-sửa-xoá-và-khôi-phục-giao-dịch: backlog
+  3-12-lịch-sử-sửa-xung-đột-và-thay-đổi-bị-từ-chối: backlog
+  3-13-chi-tiết-tài-khoản-tiền-và-điều-chỉnh-số-dư: backlog
+  3-14-mẫu-giao-dịch-và-ghi-nhanh-từ-mẫu: backlog
+  3-15-gợi-ý-ghi-chú: backlog
+  3-16-xoá-và-khôi-phục-tài-khoản-tiền: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-kỳ-tuỳ-chỉnh-và-ngày-đầu-tuần: backlog
+  4-2-bộ-chọn-khoảng-và-cách-xem-lịch: backlog
+  4-3-cách-xem-tuần-và-tháng: backlog
+  4-4-cách-xem-tổng-kết: backlog
+  4-5-tìm-kiếm-và-lọc-nhiều-điều-kiện: backlog
+  4-6-báo-cáo-theo-danh-mục: backlog
+  4-7-báo-cáo-theo-tài-khoản-tiền-quỹ-người-tạo-và-loại-giao-dịch: backlog
+  epic-4-retrospective: optional
+
+  epic-5: backlog
+  5-1-xuất-excel-và-csv: backlog
+  5-2-xuất-json-đầy-đủ: backlog
+  5-3-xoá-hộ: backlog
+  5-4-xoá-tài-khoản-trong-app-và-rút-lại-đồng-ý: backlog
+  5-5-trang-xoá-tài-khoản-công-khai-và-chính-sách-bảo-mật-tối-thiể: backlog
+  5-6-sẵn-sàng-phát-hành-lên-kênh-thử-nghiệm-google-play: backlog
+  epic-5-retrospective: optional
+
+  epic-6: backlog
+  6-1-tạo-quỹ-riêng-và-quỹ-nhận-mặc-định: backlog
+  6-2-ghi-sổ-trong-quỹ-riêng-của-mình: backlog
+  6-3-chuyển-khoản-vào-quỹ-riêng-của-người-khác: backlog
+  6-4-kín-trên-mọi-bề-mặt-và-trong-file-xuất: backlog
+  6-5-đổi-giao-dịch-giữa-sổ-chung-và-quỹ-riêng: backlog
+  6-6-quỹ-riêng-khi-rời-hộ-hoặc-xoá-tài-khoản: backlog
+  epic-6-retrospective: optional
+
+  epic-7: backlog
+  7-1-thẻ-tín-dụng-và-dư-nợ: backlog
+  7-2-số-phải-trả-và-nút-trả-thẻ: backlog
+  7-3-trả-góp-khi-ghi-khoản-chi-trên-thẻ: backlog
+  7-4-gắn-sửa-và-tất-toán-sớm-trả-góp: backlog
+  7-5-khoản-vay-thấu-chi-tiết-kiệm-đầu-tư-bảo-hiểm-bất-động-sản: backlog
+  7-6-tài-sản-ròng-và-biểu-đồ-xu-hướng: backlog
+  7-7-chuyển-khoản-tính-như-chi: backlog
+  7-8-tiền-tệ-phụ-và-tỷ-giá-hiện-hành: backlog
+  7-9-ghi-bằng-tiền-tệ-phụ-và-chuyển-khoản-khác-tiền-tệ: backlog
+  epic-7-retrospective: optional
+
+  epic-8: backlog
+  8-1-tạo-và-quản-lý-giao-dịch-định-kỳ: backlog
+  8-2-tự-sinh-lần-lặp-đúng-một-lần: backlog
+  8-3-lần-lặp-sắp-tới-sửa-hoặc-bỏ-qua-một-lần: backlog
+  8-4-chuyển-số-dư-sang-kỳ-sau-carry-over: backlog
+  epic-8-retrospective: optional
+
+  epic-9: backlog
+  9-1-nhập-hàng-loạt-từ-file-excel-theo-mẫu: backlog
+  9-2-nhập-file-xuất-của-money-manager: backlog
+  9-3-danh-sách-việc-cần-khai-lại-sau-khi-nhập: backlog
+  9-4-hoàn-tác-một-lần-nhập: backlog
+  epic-9-retrospective: optional
+
+  epic-10: backlog
+  10-1-đặt-ngân-sách-theo-danh-mục: backlog
+  10-2-ngân-sách-so-với-thực-chi: backlog
+  10-3-xu-hướng-nhiều-khoảng: backlog
+  epic-10-retrospective: optional
+
+  epic-11: backlog
+  11-1-sao-chép-giao-dịch: backlog
+  11-2-chọn-nhiều-và-sửa-hàng-loạt: backlog
+  11-3-ghi-chú-theo-ngày: backlog
+  11-4-ảnh-hoá-đơn: backlog
+  11-5-thao-tác-bàn-phím-trên-máy-tính: backlog
+  epic-11-retrospective: optional
+
+  epic-12: backlog
+  12-1-khoá-app-bằng-pin-hoặc-sinh-trắc: backlog
+  12-2-nhắc-ghi-sổ-hằng-ngày-trên-android: backlog
+  12-3-nhắc-ghi-sổ-trên-bản-web: backlog
+  12-4-widget-android-ghi-nhanh: backlog
+  12-5-widget-android-tổng-kỳ: backlog
+  epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-chọn-màu-thu-và-chi: backlog
+  13-2-chọn-màn-mở-đầu-của-sổ: backlog
+  13-3-độ-trong-suốt-widget: backlog
+  13-4-xoá-lịch-sử-gợi-ý-ghi-chú: backlog
+  epic-13-retrospective: optional

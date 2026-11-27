@@ -7,7 +7,7 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-11-26'
+updated: '2026-11-27'
 binds: [FR-1..FR-57, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
@@ -151,7 +151,7 @@ flowchart LR
     - lần lặp định kỳ: `(rule_id, ngày lặp)`;
     - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
-    - bản ghi đi kèm: `(primary_id, vai_trò)`.
+    - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa.
 
 ### AD-8 — Hình dạng Giao dịch và bản ghi đi kèm
 
@@ -214,13 +214,16 @@ flowchart LR
   - Mọi lần ghi mang:
     - `write_op ∈ {create, update, delete, restore, repin, move_out, move_in}`;
     - `edited_at` (giờ máy), `updated_by`, `schema_version`;
+    - `write_id`: UUID v7 của batch, giống nhau trên mọi document trong batch (AD-20);
     - `server_updated_at = serverTimestamp()`, đặt cả trong Command; Rules bắt `server_updated_at == request.time`.
   - Rules kiểm:
     - `create` chỉ khi document chưa có; mọi thao tác khác chỉ khi đã có. Tạo trùng một ID xác định (AD-7) bị từ chối, và `LedgerWriter` coi đó là thành công.
     - `id`, `created_by`, `created_at`, `kind` bất biến, kể cả trên xác ghi.
     - `schema_version` không lùi, và không dưới `config/app.min_write_schema`.
   - **Bản sửa có `edited_at` muộn hơn thắng** (FR-15). Quy tắc này chỉ áp cho `update`: Rules nhận `update` chỉ khi `edited_at` mới hơn bản đang lưu và không vượt quá `request.time` + 5 phút. Máy lệch đồng hồ quá 5 phút nhận lỗi "Kiểm tra giờ trên máy".
+  - **Gửi lại đúng một lần ghi không bị coi là xung đột:** Rules nhận `update`, `delete`, `restore` khi `write_id` và `edited_at` trùng đúng bản đang lưu (lần gửi lại của chính lần ghi đó, do Firestore tự gửi lại hoặc outbox gửi lại). Nhờ vậy gửi đôi không sinh "bản sửa cũ hơn" giả.
   - App chỉ xoá mềm (`deleted_at`). **Xoá thắng sửa, bất kể `edited_at`:** `delete` luôn được nhận trên document còn sống; document đã xoá chỉ nhận `restore`, trong vòng 30 ngày, do người có quyền sửa nó. Xoá cứng chỉ trong Command.
+    - **Ngoại lệ `accounts`** (FR-7, theo Money Manager): Tài khoản tiền đã xoá nhận `restore` **không giới hạn thời gian**, do người có quyền sửa nó (Chủ hộ; chủ Quỹ với Quỹ riêng); không tác vụ dọn nào xoá cứng Tài khoản tiền. Chỉ xoá Hộ hoặc xoá tài khoản (Command) mới xoá cứng.
   - Mỗi batch phải nằm trong giới hạn tra cứu của Rules (tối đa 20 lần `get`/`exists`), nên `LedgerWriter` chia batch theo số tra cứu, không theo mức 500 thao tác.
   - Thay đổi schema chỉ được thêm trường. Thay đổi phá vỡ thì phải nâng `min_write_schema` và `min_app_version` trước khi phát hành.
 
@@ -323,10 +326,15 @@ flowchart LR
     - bản ghi đi kèm và Lịch sử sửa (AD-8);
     - các trường của AD-12;
     - chia batch theo giới hạn tra cứu của Rules (AD-12) mà không tách bản ghi chính khỏi bản ghi đi kèm.
-  - Mỗi batch được ghi vào **outbox trên máy** (theo Hộ), ngoài cache Firestore, cho tới khi máy chủ xác nhận.
-    - Batch bị từ chối được phân loại theo lý do (mất quyền, đã bị xoá, bản sửa cũ hơn, lệch giờ, schema cũ), rồi chuyển sang danh sách "Không đồng bộ được" để người dùng xem lại, sao chép hoặc xuất.
+  - Mỗi batch được ghi vào **outbox trên máy** (theo Hộ), ngoài cache Firestore, cho tới khi được xác nhận. Mỗi batch có một `write_id` (AD-12).
+  - **Outbox và hàng đợi ghi của Firestore:**
+    - Firestore SDK là bên **gửi và gửi lại**. Outbox không gửi lại khi cache Firestore còn nguyên, kể cả sau khi tắt mở app, vì SDK tự gửi tiếp các lần ghi đang chờ.
+    - Outbox chỉ gửi lại khi các lần ghi đang chờ của SDK đã mất: cache bị dọn (mốc đồng bộ về 0, AD-15/AD-21) hoặc web không bật được persistence. Gửi lại dùng nguyên ID, `write_id` và `edited_at`; Rules nhận lần gửi lại (AD-12).
+    - **Xác nhận:** (1) `commit()` trả về thành công; hoặc (2) sau khi mở lại app, khi SDK không còn ghi chờ (`waitForPendingWrites`) và listener đã có snapshot từ máy chủ, batch được coi là đã lên nếu máy chủ có dấu của nó: `create` → document tồn tại; `delete` → document có `deleted_at`; thao tác khác → có mục Lịch sử sửa ID `(primary_id, history:{write_id})` hoặc document mang đúng `write_id`. Không có dấu → batch bị từ chối.
+    - **Phân loại lý do từ chối** (Firestore chỉ trả `permission-denied`, hoặc không trả gì sau khi mở lại app): máy đọc trạng thái máy chủ theo thứ tự — membership không còn `active` hoặc mất quyền ghi → *mất quyền*; `config/app.min_write_schema` > `schema_version` của batch → *schema cũ*; document đích có `deleted_at` (và thao tác không phải `restore`) → *đã bị xoá*; `edited_at` của batch > giờ máy chủ ước lượng + 5 phút → *lệch giờ*; `edited_at` trên máy chủ ≥ của batch → *bản sửa cũ hơn*; còn lại → *không rõ lý do*.
+    - Batch bị từ chối không gửi lại; nó chuyển sang danh sách "Không đồng bộ được" để người dùng xem lại, sao chép hoặc xuất. Bản *bản sửa cũ hơn* được ghi vào Lịch sử sửa thành `rejected_version`.
+    - **Bản đã nhận nhưng bị ghi đè:** outbox giữ biên nhận của batch đã xác nhận (ID document, `edited_at`, `server_updated_at`) 30 ngày. Khi listener nhận bản sửa của người khác lên document đó có `edited_at` muộn hơn bản của mình nhưng sớm hơn `server_updated_at` của bản mình (hai người sửa cùng lúc), bản của mình là bản thua: báo cho người dùng (UX-DR255); bản đó vẫn nằm trong Lịch sử sửa (mục `after` của chính lần sửa), không cần ghi thêm.
     - Khi rời Hộ, outbox của Hộ đó được đưa cho người dùng xuất hoặc bỏ, không âm thầm xoá.
-    - Bản sửa thua hoặc bị từ chối được ghi vào Lịch sử sửa thành `rejected_version`.
   - Outbox cung cấp số thay đổi chờ đồng bộ và tuổi của thay đổi cũ nhất cho giao diện.
 
 ### AD-21 — Giao thức đồng bộ

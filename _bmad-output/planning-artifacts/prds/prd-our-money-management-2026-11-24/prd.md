@@ -857,7 +857,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 ## 12. Câu hỏi mở
 
-- **Q1.** Tên app và tên miền?
+- **Q1.** Tên app và tên miền? — Một phần đã chốt (27/11/2026): `applicationId` Android = `com.ourmoney.app` (không đổi được sau lần upload Google Play đầu tiên). Tên hiển thị và tên miền vẫn mở, chốt trước Epic 5 (trang xoá tài khoản, chính sách bảo mật).
 - **Q2.** Giá Premium và AI Ultra Plus theo tháng và theo năm? Có dùng thử miễn phí không?
 - **Q3.** Gói Miễn phí cho bao nhiêu Quỹ chung? Giới hạn dung lượng ảnh hoá đơn là bao nhiêu?
 - **Q4.** Gói trả phí có bao gồm Báo cáo nâng cao và Ngân sách nâng cao (FR-27) như tài liệu gốc không? Premium gồm những gì ngoài bỏ quảng cáo, không giới hạn Thành viên, không giới hạn Quỹ chung và 50 Lượt AI/ngày? AI Ultra Plus có Báo cáo nâng cao không?
