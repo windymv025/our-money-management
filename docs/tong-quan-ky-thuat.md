@@ -130,6 +130,8 @@ App và bản web đọc ghi thẳng Firestore nhờ cache offline, nên mất m
 
 ## 7. Kiến trúc mã nguồn Flutter
 
+> Khi lệch nhau, theo [ARCHITECTURE-SPINE](../_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md). Cây thư mục chính xác ở mục Structural Seed và AD-1 của spine.
+
 Quy tắc gốc: chỉ lớp `data/` và `services/impl/` được import SDK của Firebase, AdMob, RevenueCat. Đổi nhà cung cấp là viết adapter mới, không sửa màn hình hay nghiệp vụ.
 
 ```
@@ -168,6 +170,8 @@ lib/
 
 ## 8. Mô hình dữ liệu và quy ước
 
+> Khi lệch nhau, theo [ARCHITECTURE-SPINE](../_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md) (đường dẫn Firestore ở Structural Seed; AD-7 đến AD-12).
+
 Dữ liệu được gom theo hộ và thiết kế như bảng SQL, để chuyển sang Postgres hoặc SQLite chỉ là việc chép dữ liệu.
 
 | Collection (Firestore) | Trường chính |
@@ -178,16 +182,16 @@ Dữ liệu được gom theo hộ và thiết kế như bảng SQL, để chuy�
 | `households/{hid}/accounts/{id}` | name, type (cash/bank/ewallet/credit), currency, opening\_balance |
 | ~~`households/{hid}/funds/{id}`~~ | Đã bỏ: Quỹ là Tài khoản tiền loại Quỹ; Quỹ riêng nằm ở `households/{hid}/private/{membership_id}/…` (PRD FR-13, spine AD-3) |
 | `households/{hid}/categories/{id}` | name, kind (income/expense), parent\_id |
-| `households/{hid}/transactions/{id}` | kind (income/expense/transfer), amount, account\_id, to\_account\_id, fund\_id, category\_id, occurred\_at, note, source (manual/notification/bank), created\_by |
+| `households/{hid}/transactions/{id}` | kind (income/expense/transfer), amount, account\_id, to\_account\_id, category\_id, occurred\_on, occurred\_at, note, source (manual/notification/bank), created\_by |
 | `households/{hid}/inbox/{id}` | Giao dịch nháp từ thông báo hoặc ngân hàng, chờ xác nhận |
 | ~~`households/{hid}/monthly_summaries/{yyyy-mm}`~~ | Đã bỏ: không lưu bảng tổng hợp ở P1, báo cáo tính trên máy (spine AD-2) |
 
 **Quy ước bắt buộc cho mọi bản ghi**
 
 - `id`: UUID v7 do app sinh, không dùng ID tự động của Firestore.
-- `amount`: số nguyên, đơn vị VND; số dư tính từ giao dịch, không lưu cứng.
-- Thời gian: UTC, ISO 8601; hiển thị theo múi giờ thiết bị.
-- `created_at`, `updated_at`, `deleted_at` (xoá mềm), `schema_version`.
+- `amount`: số nguyên có dấu theo đơn vị nhỏ nhất của tiền tệ, kèm mã ISO 4217; không dùng `double` (spine AD-10). Số dư tính từ giao dịch, không lưu cứng.
+- Ngày: `occurred_on` (`YYYY-MM-DD`) là nguồn sự thật của ngày lịch; `occurred_at` (UTC) chỉ để sắp xếp (spine AD-9).
+- `created_at`, `edited_at`, `server_updated_at`, `deleted_at` (xoá mềm), `schema_version`; không dùng `updated_at` (spine AD-12).
 - Liên kết bằng ID dạng chuỗi, không dùng document reference.
 - Chuyển khoản nội bộ là một bản ghi `kind = transfer` có cả `account_id` và `to_account_id`.
 

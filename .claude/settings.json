@@ -2,6 +2,16 @@
   "env": {
     "MCP_TOOL_TIMEOUT": "600000"
   },
+  "permissions": {
+    "ask": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm -rf:*)",
+      "Bash(firebase deploy:*)",
+      "Bash(firebase firestore:delete:*)"
+    ]
+  },
   "enabledPlugins": {
     "hallmark@hallmark": true,
     "dart-flutter@dart-flutter": true,

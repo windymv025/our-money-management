@@ -43,6 +43,11 @@ linked_*.ds
 unlinked.ds
 unlinked_spec.ds
 
+# Code generation output (build_runner, freezed, mockito) — regenerate, never commit
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+
 # FVM Version Cache
 .fvm/
 

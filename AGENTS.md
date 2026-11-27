@@ -1,0 +1,54 @@
+<!-- bmad:context -->
+<!-- Verified 2026-11-27 against 65fad96. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+
+## OurMoney
+
+Family finance app replacing Money Manager (Realbyte) for a Vietnamese household: Flutter (Android + web in P1), Firebase (offline-first Firestore, Cloud Functions in TypeScript), Cloudflare hosting. No app code exists yet; Story 1.1 creates the scaffold. Planning lives in `_bmad-output/planning-artifacts/`, and its architecture spine is the binding technical contract.
+
+## Policy
+
+- Never push to `main`; work on a branch and merge through a PR only after CI passes. A merge to `main` triggers CD to the test environment (Firebase project `dev`).
+- CI/CD workflows use path filters so docs-only changes (`docs/`, `_bmad-output/`, `*.md`) trigger nothing; any code change triggers them.
+- Every feature ships with unit tests; code that talks to an external system also gets integration tests; finished features get automation tests (`integration_test`).
+- Integration and automation tests run on the Firebase Emulator Suite or mocks, never on the `dev`/`prod` projects or other live services.
+- Before opening a PR: every test passes, `/security-review` is run, and temp files, scratch output and anything without lasting value are deleted.
+- Every PR carries a short video of the automation test run: CI runs the tests on an emulator, records the screen and uploads the video as an artifact of the PR's run (TODO: add this job with the CI story).
+- Ask Vuong before any destructive or risky command: force push, `git reset --hard`, history rewrite, deleting files outside the task, any `firebase deploy` or data deletion, Play uploads, cloud resource or billing changes.
+- Commit messages in English, Conventional Commits (`type(scope): summary`).
+- Never commit generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, build output); keep them in `.gitignore` and regenerate them.
+- Never put secrets in the app or the repo; Functions secrets go in Secret Manager.
+
+## Where things are
+
+- Sources, in precedence order when they disagree (under `_bmad-output/planning-artifacts/`): `prds/prd-our-money-management-2026-11-24/prd.md` → `architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md` → `ux-designs/ux-our-money-management-2026-11-24/EXPERIENCE.md` and `DESIGN.md` → mockups. The spine overrides the PRD addendum and `docs/tong-quan-ky-thuat.md` on technical points.
+- Stories: `_bmad-output/planning-artifacts/epics.md`; status: `_bmad-output/implementation-artifacts/sprint-status.yaml`.
+- Before editing `lib/domain/ledger/`, `lib/data/firestore/`, `firestore.rules`, `storage.rules` or `functions/`, read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22.
+
+## Running and verifying
+
+- TODO (Story 1.1): pin Flutter 3.50.1 / Dart 3.14.0 and Node 24 for `functions/` as the spine's Stack table states; replace this line with the verified commands, including the `build_runner` invocation, once the scaffold exists.
+- Run per flavor: `flutter run --flavor dev` or `--flavor prod`.
+- Rules tests live in `test/rules/` (`@firebase/rules-unit-testing`, Emulator); every rule needs one.
+
+## Conventions that differ from defaults
+
+- Follow the spine's Ports & Adapters layout (`lib/app|presentation|domain|data|services`), Riverpod `@riverpod` codegen and freezed; ignore the `flutter-apply-architecture-best-practices` skill (no ChangeNotifier MVVM, no `ui/` folder).
+- Only `lib/data/` and `lib/services/impl/` import Firebase, AdMob or RevenueCat SDKs; `domain/` is pure Dart and returns `Result<T, Failure>` instead of throwing.
+- All ledger writes go from a use case through `LedgerWriter`; screens read the household's single `LedgerStore`, never their own Firestore query.
+- Money is a signed integer in the currency's minor unit plus an ISO 4217 code, never `double`; FX rates are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` function.
+- Group by `occurred_on` (`YYYY-MM-DD`); `occurred_at` is for sorting only, never for deriving the date.
+- Never store derived values (balances, totals, net worth, carry-over); compute them in pure `domain/` functions and decide visibility and balance effect only via `ledgerVisibility` / `balanceContribution`.
+- IDs are app-generated UUID v7 strings (UUID v5 only in the AD-7 cases), never Firestore auto-IDs or document references.
+- Ledger documents use `edited_at` and `server_updated_at`, never `updated_at`; delete softly (`deleted_at`), hard-delete only inside a Command.
+- `households/{hid}/private/{membership_id}/…` is readable by that membership only, with no exception for the owner; only `LedgerWriter` picks the zone and sets the `pf:` alias.
+- Analytics, push, logs and error reports never carry amounts, notes, or account, category or fund names.
+- Use Firestore `limit` only on non-ledger queries; never truncate data that feeds `LedgerStore`.
+- Code, comments, identifiers and tests use plain, common English; UI strings go only through ARB (`vi`, `en`). Terms: Hộ = household, Thành viên = member, Chủ hộ = owner, Tài khoản tiền = account, Quỹ chung/riêng = shared/private fund, Giao dịch = transaction, Thu/Chi/Chuyển khoản = income/expense/transfer, Danh mục = category, Kỳ = period, Ngân sách = budget, Sổ = book, Định kỳ = recurring, Trả góp = installment.
+- Money Manager parity: for shared features, an explicit PRD statement wins; otherwise match Money Manager Android 4.13.3. Never "fix" the PRD's intentional differences, and never apply parity to OurMoney-only parts (household, roles, private funds, plans, AI).
+- Story keys in `sprint-status.yaml` keep Vietnamese diacritics; after editing `epics.md`, rerun `bmad-sprint-planning` instead of hand-editing keys.
+
+## Known pitfalls
+
+- Use only this project's `bmad-*` skills; the user-wide `elcai-method:*` skills show up too but are not used here, and `install-elcai-method` would overwrite `_bmad/`.
+
+<!-- /bmad:context -->
