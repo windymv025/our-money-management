@@ -30,7 +30,7 @@ context:
 - CI chỉ chạy khi có thay đổi mã (bỏ qua `docs/**`, `_bmad-output/**`, `**/*.md`).
 
 **Quyết định (Vuong, 27/11/2026):**
-- Job video automation test làm ngay trong 1.1: CI chạy `integration_test` trên Android emulator, quay màn hình, tải video làm artifact của lần chạy PR.
+- ~~Job video automation test làm ngay trong 1.1: CI chạy `integration_test` trên Android emulator, quay màn hình, tải video làm artifact của lần chạy PR.~~ Thay bằng (Vuong, 27/11/2026, sau lần chạy CI đầu: emulator chậm ~13 phút, video phải tải và giải nén mới xem được): automation test Android chạy trên emulator ở máy trước khi mở PR; CI chạy cùng bộ test trên web (Chrome headless), ghép ảnh chụp thành GIF và hiện ngay trong một comment của PR. Bản web preview theo PR (Cloudflare) đến cùng Story 1.2.
 - Tên hiển thị: prod "OurMoney", dev "OurMoney Dev".
 - Giữ spec đầy đủ dù vượt 1.600 token.
 
@@ -74,13 +74,13 @@ Repo chưa có mã; chỉ có `.gitignore` (đã bỏ qua `*.g.dart`, `*.freezed
 - [x] `tool/check_imports.dart` -- quét `lib/`, báo lỗi import `firebase_*`, `cloud_firestore`, `cloud_functions`, `google_mobile_ads`, `purchases_flutter` ngoài `lib/data/` và `lib/services/impl/`.
 - [x] `test/` -- unit test Result, Failure message (vi, en), ids, flavor, error reporter + bootstrap handlers, check_imports; widget test + golden màn chờ (`flutter_test_config.dart` so golden có ngưỡng nhỏ để chạy được cả Windows và Linux CI).
 - [x] `integration_test/app_test.dart` -- mở app, thấy chữ màn chờ.
-- [x] `.github/workflows/ci.yml` -- PR + push `main`, `paths-ignore` tài liệu; job check (pub get, build_runner, `dart format --set-exit-if-changed` trên file được track, analyze, check_imports, test); osv-scanner; build AAB dev/prod `--obfuscate --split-debug-info` + symbols; build web dev/prod `--source-maps`, tách `*.map` sang artifact riêng; job `automation` chạy `integration_test --flavor dev` trên Android emulator (KVM), `adb shell screenrecord` song song, tải video `.mp4` làm artifact; job `play-upload` `if: false` kèm ghi chú bật sau Epic 5.
+- [x] `.github/workflows/ci.yml` -- PR + push `main`, `paths-ignore` tài liệu; job check (pub get, build_runner, `dart format --set-exit-if-changed` trên file được track, analyze, check_imports, test); osv-scanner; build AAB dev/prod `--obfuscate --split-debug-info` + symbols; build web dev/prod `--source-maps`, tách `*.map` sang artifact riêng; job `e2e-web` chạy `integration_test` bằng `flutter drive` trên Chrome headless, ghép ảnh chụp thành GIF (`tool/make_e2e_gif.dart`), đẩy lên nhánh `ci-media` và cập nhật một comment cố định trên PR (thay job emulator ban đầu); job `play-upload` `if: false` kèm ghi chú bật sau Epic 5.
 - [x] `AGENTS.md` -- thay dòng TODO "Running and verifying" bằng lệnh đã kiểm; xoá "(TODO: add this job with the CI story)" vì job video đã có.
 
 **Acceptance Criteria:**
 - Given khung đã dựng, when `flutter run --flavor dev|prod` trên Android hoặc chạy bản web build cho từng flavor, then app mở màn chờ chữ lấy từ `app_vi.arb`.
 - Given mã hiện có, when `flutter analyze`, then 0 issue; when thêm import Firebase vào `presentation/`, then `dart run tool/check_imports.dart` thất bại.
-- Given một PR sửa mã, when GitHub Actions chạy, then mọi job xanh và có artifact AAB, symbols, web, source map và video automation test; PR chỉ sửa tài liệu thì không job nào chạy.
+- Given một PR sửa mã, when GitHub Actions chạy, then mọi job xanh và có artifact AAB, symbols, web, source map và GIF automation test hiện trong comment của PR; PR chỉ sửa tài liệu thì không job nào chạy.
 
 ## Implementation Notes
 
@@ -95,6 +95,8 @@ Repo chưa có mã; chỉ có `.gitignore` (đã bỏ qua `*.g.dart`, `*.freezed
 - Bỏ ngoài phạm vi (không có trong AC 1.1): `allowBackup=false` + `dataExtractionRules` (AD-15), bật semantics web khi khởi động (AD-18).
 
 ## Spec Change Log
+
+- 27/11/2026 — Vuong đổi quyết định về video (sau lần chạy CI đầu của PR #5: job emulator ~13 phút, phải dọn đĩa runner mới chạy, video chỉ xem được sau khi tải `.zip`). Sửa: bỏ job emulator khỏi CI; Android automation test bắt buộc pass ở máy trước khi mở PR (ghi trong `AGENTS.md`); CI chạy `integration_test` trên web, đăng GIF vào comment PR. Tránh: PR chờ lâu và bằng chứng khó xem. KEEP: `integration_test/app_test.dart` vẫn chạy được cả `flutter test integration_test --flavor dev` (Android) lẫn `flutter drive` (web).
 
 ## Review Triage Log
 
