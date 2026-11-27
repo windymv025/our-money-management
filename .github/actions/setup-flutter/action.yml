@@ -1,0 +1,19 @@
+name: Set up Flutter
+description: Installs the pinned Flutter SDK, gets packages and runs code generation.
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      with:
+        flutter-version: 3.50.1
+        channel: stable
+        cache: true
+
+    - name: Get packages from pubspec.lock (also runs gen-l10n)
+      shell: bash
+      run: flutter pub get --enforce-lockfile
+
+    - name: Generate code
+      shell: bash
+      run: dart run build_runner build

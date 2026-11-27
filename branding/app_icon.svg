@@ -1,0 +1,13 @@
+<!-- OurMoney app icon, "house book" mark: a roof over an open book.
+     Source of truth for the icon geometry.
+     android/app/src/main/res/drawable/ic_launcher_*.xml use the same paths
+     (scaled to 0.75); change them together, then re-export the PNGs in
+     android/app/src/main/res/mipmap-*dpi, web/ and branding/. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <rect width="108" height="108" fill="#0F766E"/>
+  <g transform="translate(0 3)">
+    <path d="M27 49 L54 28 L81 49" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 56 C39 53 46 53 51.5 57 L51.5 76 C46 72.5 39 72.5 32 75 Z" fill="#A3FAEF"/>
+    <path d="M76 56 C69 53 62 53 56.5 57 L56.5 76 C62 72.5 69 72.5 76 75 Z" fill="#A3FAEF"/>
+  </g>
+</svg>

@@ -1,0 +1,232 @@
+name: CI
+
+# Runs only when code changes: docs-only changes trigger nothing.
+on:
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '_bmad-output/**'
+      - '**/*.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '_bmad-output/**'
+      - '**/*.md'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Never cancel runs on main: each push must produce its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, analyze, imports, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Check SDK imports (AD-1)
+        run: dart run tool/check_imports.dart
+
+      - name: Unit, widget and golden tests
+        run: flutter test
+
+      - name: Flavor from the FLAVOR dart-define (web path)
+        run: flutter test --dart-define=FLAVOR=prod test/app/current_flavor_test.dart
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-failures
+          path: test/**/failures/
+          if-no-files-found: ignore
+
+  osv-scanner:
+    name: Dependency vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan pubspec.lock
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock
+
+  build-android:
+    name: Android AAB (${{ matrix.flavor }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [dev, prod]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: ./.github/actions/setup-flutter
+
+      # Without android/key.properties the release build is signed with the
+      # debug key: fine for CI artifacts, never for Play.
+      - name: Build AAB
+        run: >-
+          flutter build appbundle
+          --flavor ${{ matrix.flavor }}
+          --release
+          --obfuscate
+          --split-debug-info=build/symbols/${{ matrix.flavor }}
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aab-${{ matrix.flavor }}
+          path: build/app/outputs/bundle/${{ matrix.flavor }}Release/*.aab
+          if-no-files-found: error
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-${{ matrix.flavor }}
+          path: build/symbols/${{ matrix.flavor }}/
+          if-no-files-found: error
+
+  build-web:
+    name: Web (${{ matrix.flavor }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [dev, prod]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Build web
+        run: >-
+          flutter build web
+          --release
+          --dart-define=FLAVOR=${{ matrix.flavor }}
+          --source-maps
+
+      # Source maps are kept as a separate artifact and never deployed.
+      - name: Move source maps out of the web build
+        run: |
+          mkdir -p build/web-sourcemaps
+          cd build/web
+          find . -name '*.map' -print0 | while IFS= read -r -d '' file; do
+            mkdir -p "../web-sourcemaps/$(dirname "$file")"
+            mv "$file" "../web-sourcemaps/$file"
+          done
+          if find . -name '*.map' | grep -q .; then
+            echo 'Source maps left in build/web' >&2
+            exit 1
+          fi
+
+      - name: Upload web build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ matrix.flavor }}
+          path: build/web/
+          if-no-files-found: error
+
+      - name: Upload source maps
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-sourcemaps-${{ matrix.flavor }}
+          path: build/web-sourcemaps/
+          if-no-files-found: error
+
+  # Automation tests on web (headless Chrome): fast and no emulator. The
+  # screenshots the tests take become a GIF shown in a PR comment. The
+  # Android run happens locally before the PR is opened (see AGENTS.md).
+  e2e-web:
+    name: Automation tests (web, screenshots)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # push the GIF to the ci-media branch
+      pull-requests: write # post the PR comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Start chromedriver
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          sleep 2
+
+      - name: Run integration_test on headless Chrome
+        run: >-
+          flutter drive
+          --driver=test_driver/integration_test.dart
+          --target=integration_test/app_test.dart
+          -d web-server
+          --browser-name=chrome
+          --headless
+          --browser-dimension=390x844@2
+          --dart-define=FLAVOR=dev
+
+      - name: Make the GIF
+        if: always()
+        run: dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web-screenshots
+          path: |
+            build/e2e_screenshots/
+            build/e2e/demo.gif
+          if-no-files-found: error
+
+      # Fork PRs get a read-only token, so they skip this step.
+      - name: Show the GIF on the pull request
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TEST_OUTCOME: ${{ job.status }}
+        run: bash .github/scripts/publish_e2e_media.sh
+
+  play-upload:
+    name: Upload to Google Play (disabled)
+    # Turned on after Epic 5, once the Play listing, release key and service
+    # account secret exist. Never runs before that.
+    if: false
+    needs: [build-android, e2e-web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder
+        run: echo 'Play upload is disabled until Epic 5.'
