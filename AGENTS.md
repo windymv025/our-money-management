@@ -56,3 +56,11 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Use only this project's `bmad-*` skills; the user-wide `elcai-method:*` skills show up too but are not used here, and `install-elcai-method` would overwrite `_bmad/`.
 
 <!-- /bmad:context -->
+
+## Unattended story pipeline
+
+- `tool/automation/run_epic.sh <epic>` (Git Bash) runs an epic's stories in order, one PR per story, with no human: `bmad-build-auto` → pre-PR gate (`/security-review`, the CI checks, Android automation tests) → push and PR → up to 3 CI-fix sessions → squash merge → CI on `main` → next story. `--dry-run` shows the next story; logs go to `build/automation/`.
+- Every AI step is a fresh `claude -p` session limited by `tool/automation/claude-settings.json`. Those sessions never push, open, edit or merge PRs, switch branches or edit `.github/`; the script does the git and GitHub steps, and stops if a session changed the branch or any remote branch. A story that needs a workflow change is finished by hand.
+- Vuong authorizes this script, and only it, to push `auto/story-*` branches and to squash-merge a story PR once all its CI runs pass. Everything else in the "Ask Vuong" list still needs Vuong.
+- It stops for a human when a story is blocked or needs an "Ask Vuong" action, the gate fails, CI fails 3 times, the PR conflicts with `main`, or `main` goes red. Fix the cause on the story branch, commit, and rerun; it resumes from the branch, the spec status and any open PR.
+- Needs a running Android emulator or device (`ANDROID_DEVICE` to choose one), and `gh`, `claude`, `jq`, `flutter` and `adb` on the PATH.
