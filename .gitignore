@@ -47,6 +47,15 @@ unlinked_spec.ds
 *.g.dart
 *.freezed.dart
 *.mocks.dart
+# gen-l10n output (flutter pub get / flutter gen-l10n regenerates it)
+lib/l10n/gen/
+
+# IDE
+.idea/
+*.iml
+
+# Golden test failure output
+test/**/failures/
 
 # FVM Version Cache
 .fvm/

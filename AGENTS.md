@@ -12,7 +12,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Every feature ships with unit tests; code that talks to an external system also gets integration tests; finished features get automation tests (`integration_test`).
 - Integration and automation tests run on the Firebase Emulator Suite or mocks, never on the `dev`/`prod` projects or other live services.
 - Before opening a PR: every test passes, `/security-review` is run, and temp files, scratch output and anything without lasting value are deleted.
-- Every PR carries a short video of the automation test run: CI runs the tests on an emulator, records the screen and uploads the video as an artifact of the PR's run (TODO: add this job with the CI story).
+- Every PR carries a short video of the automation test run: CI runs the tests on an emulator, records the screen and uploads the video as an artifact of the PR's run.
 - Ask Vuong before any destructive or risky command: force push, `git reset --hard`, history rewrite, deleting files outside the task, any `firebase deploy` or data deletion, Play uploads, cloud resource or billing changes.
 - Commit messages in English, Conventional Commits (`type(scope): summary`).
 - Never commit generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, build output); keep them in `.gitignore` and regenerate them.
@@ -26,8 +26,12 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Running and verifying
 
-- TODO (Story 1.1): pin Flutter 3.50.1 / Dart 3.14.0 and Node 24 for `functions/` as the spine's Stack table states; replace this line with the verified commands, including the `build_runner` invocation, once the scaffold exists.
-- Run per flavor: `flutter run --flavor dev` or `--flavor prod`.
+- Toolchain: Flutter 3.50.1 / Dart 3.14.0, pinned in `pubspec.yaml` and CI; Node 24 for `functions/` comes with Story 1.2.
+- Setup: `flutter pub get` (also generates `lib/l10n/gen/` from the ARB files), then `dart run build_runner build` (build_runner 2.17 no longer takes `--delete-conflicting-outputs`).
+- Checks, same as CI: `dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')`, `flutter analyze`, `dart run tool/check_imports.dart`, `flutter test` (`--update-goldens` after an intended UI change).
+- Run per flavor: Android `flutter run --flavor dev` or `--flavor prod`; web has no `--flavor`, so `flutter run -d chrome --dart-define=FLAVOR=dev`.
+- Build: `flutter build appbundle --flavor dev --release --obfuscate --split-debug-info=build/symbols`; `flutter build web --release --dart-define=FLAVOR=prod --source-maps`.
+- Automation tests: `flutter test integration_test --flavor dev` on an emulator or device.
 - Rules tests live in `test/rules/` (`@firebase/rules-unit-testing`, Emulator); every rule needs one.
 
 ## Conventions that differ from defaults

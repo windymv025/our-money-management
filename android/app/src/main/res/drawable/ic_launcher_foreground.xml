@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same paths as branding/app_icon.svg, scaled to 0.75 so the mark sits
+     inside the adaptive icon's 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.75"
+        android:scaleY="0.75">
+        <group android:translateY="3">
+            <path
+                android:pathData="M27,49 L54,28 L81,49"
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="7"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="#A3FAEF"
+                android:pathData="M32,56 C39,53 46,53 51.5,57 L51.5,76 C46,72.5 39,72.5 32,75 Z" />
+            <path
+                android:fillColor="#A3FAEF"
+                android:pathData="M76,56 C69,53 62,53 56.5,57 L56.5,76 C62,72.5 69,72.5 76,75 Z" />
+        </group>
+    </group>
+</vector>

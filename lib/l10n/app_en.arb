@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "appTitle": "OurMoney",
+  "splashLoading": "Opening your books…",
+  "failureNetworkRequired": "Needs internet. Connect and try again.",
+  "failurePermissionDenied": "You don't have permission to do this.",
+  "failureNotFound": "Not found. It may have been deleted.",
+  "failureConflict": "This was just changed elsewhere. Review it and try again.",
+  "failureSyncRejected": "This change couldn't be synced. You can review it in the Not synced list.",
+  "failureInvalidData": "Some data isn't valid. Please check it.",
+  "failureConsentRequired": "The terms have changed. Accept them again to continue."
+}

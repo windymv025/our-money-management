@@ -1,0 +1,39 @@
+{
+  "@@locale": "vi",
+  "appTitle": "OurMoney",
+  "@appTitle": {
+    "description": "App name shown in the window title and task switcher."
+  },
+  "splashLoading": "Đang mở sổ…",
+  "@splashLoading": {
+    "description": "Text on the splash screen while the app starts."
+  },
+  "failureNetworkRequired": "Cần mạng. Hãy kết nối Internet rồi thử lại.",
+  "@failureNetworkRequired": {
+    "description": "Error: the action needs an internet connection."
+  },
+  "failurePermissionDenied": "Bạn không có quyền làm việc này.",
+  "@failurePermissionDenied": {
+    "description": "Error: the user lacks permission for the action."
+  },
+  "failureNotFound": "Không tìm thấy dữ liệu. Có thể nó đã bị xoá.",
+  "@failureNotFound": {
+    "description": "Error: the requested data does not exist."
+  },
+  "failureConflict": "Dữ liệu vừa được thay đổi ở nơi khác. Hãy xem lại rồi thử lại.",
+  "@failureConflict": {
+    "description": "Error: the data was changed elsewhere at the same time."
+  },
+  "failureSyncRejected": "Thay đổi này không đồng bộ được. Bạn có thể xem lại trong danh sách Không đồng bộ được.",
+  "@failureSyncRejected": {
+    "description": "Error: the server rejected a change during sync."
+  },
+  "failureInvalidData": "Dữ liệu chưa hợp lệ. Hãy kiểm tra lại.",
+  "@failureInvalidData": {
+    "description": "Error: the input or stored data is not valid."
+  },
+  "failureConsentRequired": "Điều khoản đã thay đổi. Hãy đồng ý lại để tiếp tục.",
+  "@failureConsentRequired": {
+    "description": "Error: the user must accept the updated terms again."
+  }
+}
