@@ -1,7 +1,12 @@
 rules_version = '2';
 
-// Placeholder until Story 1.2b: deny every client read and write. Only the
-// Emulator uses this file for now; nothing is deployed from this story.
+// Cloud Storage Security Rules (architecture spine AD-6, AD-19).
+//
+// Default deny: no client may read or write any object yet. Receipt photos
+// (AD-19) open `households/{hid}/attachments/...` and
+// `households/{hid}/private/{membership_id}/attachments/...` in their own
+// story, checking membership through Firestore. Every rule has a test in
+// test/rules/ (run on the Emulator).
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {

@@ -9,3 +9,5 @@ analyzer:
     - "build/**"
     - android/**
     - web/**
+    - functions/**
+    - test/rules/**
