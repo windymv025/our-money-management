@@ -1,0 +1,33 @@
+{
+  "name": "ourmoney-functions",
+  "private": true,
+  "description": "OurMoney Commands (Cloud Functions, AD-5). Built and tested on the Firebase Emulator only while P1 runs on the Spark plan.",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "firebase-admin": "14.5.1",
+    "firebase-functions": "7.4.0",
+    "uuid": "14.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "firebase-functions-test": "3.5.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "firebase-functions-test": {
+      "firebase-admin": "$firebase-admin"
+    }
+  }
+}

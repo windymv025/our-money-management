@@ -26,14 +26,15 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Running and verifying
 
-- Toolchain: Flutter 3.50.1 / Dart 3.14.0, pinned in `pubspec.yaml` and CI; Node 24 (CI runs firebase-tools and wrangler on it); `functions/` comes with Story 1.2b.
+- Toolchain: Flutter 3.50.1 / Dart 3.14.0, pinned in `pubspec.yaml` and CI; Node 24 (CI runs firebase-tools and wrangler on it; `functions/` and `test/rules/` are npm packages run on it, set up with `npm ci --prefix functions` and `npm ci --prefix test/rules`).
 - Setup: `flutter pub get` (also generates `lib/l10n/gen/` from the ARB files), then `dart run build_runner build` (build_runner 2.17 no longer takes `--delete-conflicting-outputs`).
 - Checks, same as CI: `dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')`, `flutter analyze`, `dart run tool/check_imports.dart`, `flutter test` (`--update-goldens` after an intended UI change).
 - Run per flavor: Android `flutter run --flavor dev` or `--flavor prod`; web has no `--flavor`, so `flutter run -d chrome --dart-define=FLAVOR=dev`.
 - Emulator (project `demo-ourmoney`, needs Java 21; never the global `firebase`): `npx firebase-tools@15.37.0 emulators:start --project demo-ourmoney`, then add `--dart-define=USE_EMULATOR=true` to a `dev` run (optional `EMULATOR_HOST`; `prod` with the flag stops with a `StateError`). Projects, web dart-defines (`RECAPTCHA_SITE_KEY`, `SENTRY_DSN`) and the console checklist: `docs/firebase-environments.md`.
 - Build: `flutter build appbundle --flavor dev --release --obfuscate --split-debug-info=build/symbols/dev` (symbols per flavor); `flutter build web --release --dart-define=FLAVOR=prod --source-maps`.
 - Automation tests always run against the Emulator, which must be running: `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test --flavor dev"` on an Android emulator or device (required before a PR). Web, as CI runs it: start `chromedriver --port=4444`, then wrap `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev` in the same `emulators:exec`; screenshots land in `build/e2e_screenshots/`, and `dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif` joins them.
-- Rules tests live in `test/rules/` (`@firebase/rules-unit-testing`, Emulator); every rule needs one.
+- Rules tests live in `test/rules/` (`@firebase/rules-unit-testing`, Emulator); every rule needs one. Commands use `defineCommand` (`functions/src/command/`), which checks sign-in and writes `server_updated_at`, one filtered `audit_log` row and a structured log; their tests call the handler through `firebase-functions-test` on the Firestore Emulator.
+- Rules and Commands, run before a PR (CI jobs for them are added by hand later): `npm --prefix functions run lint`, `npm --prefix functions run build`, then on the Emulator `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "npm --prefix functions test && npm --prefix test/rules test"`. With an Emulator already running (the `run_epic.sh` gate starts one), run the two `npm --prefix ... test` commands directly; the tests default to the ports in `firebase.json`.
 
 ## Conventions that differ from defaults
 

@@ -1,0 +1,257 @@
+// The one way to write a Command (AD-5): a callable Cloud Function in
+// `asia-southeast1` that
+// - enforces App Check (AD-6): calls without a valid App Check token are
+//   refused before the Command runs;
+// - refuses callers that are not signed in, before any other work;
+// - runs the Command inside one Firestore transaction whose writes all get
+//   `server_updated_at = serverTimestamp()` (AD-12);
+// - writes one `audit_log` row per call, in the same transaction when the
+//   Command succeeds, and on its own when it fails (AD-24);
+// - logs structured entries without the request data (AD-17):
+//   `command_succeeded` (INFO), `command_failed` (ERROR), `command_rejected`
+//   (WARNING, caller not signed in) and `audit_log_failed` (ERROR);
+// - turns any error that is not an `HttpsError` into `internal`, so internal
+//   messages never reach the caller.
+//
+// P1 runs on the Spark plan: Commands are built and tested on the Emulator
+// only and are not deployed (docs/firebase-environments.md).
+import { getApps, initializeApp } from 'firebase-admin/app';
+import {
+  FieldValue,
+  getFirestore,
+  type DocumentData,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+  type SetOptions,
+  type Transaction,
+  type UpdateData,
+} from 'firebase-admin/firestore';
+import {
+  HttpsError,
+  onCall,
+  type CallableFunction,
+  type CallableRequest,
+} from 'firebase-functions/https';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AUDIT_LOG_COLLECTION, auditLogDocument, type AuditResult } from './audit_log.ts';
+import { commandLog, stackFrames } from './logger.ts';
+
+/** Region of every Command, the same as Firestore and Storage (AD-16). */
+export const COMMAND_REGION = 'asia-southeast1';
+
+/** Command names are camelCase verbs, for example `recordConsent`. */
+const COMMAND_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/** The signed-in caller of a Command. */
+export type CommandAuth = NonNullable<CallableRequest['auth']>;
+
+/**
+ * Reads and writes of a Command, inside its transaction. Firestore
+ * transactions need every read before the first write. Each write records the
+ * document ID in the audit row, and `create`, `set` and `update` add
+ * `server_updated_at`.
+ */
+export interface CommandWrites {
+  readonly get: <T extends DocumentData>(ref: DocumentReference<T>) => Promise<DocumentSnapshot<T>>;
+  /** Fails the Command when the document already exists. */
+  readonly create: (ref: DocumentReference, data: DocumentData) => void;
+  readonly set: (ref: DocumentReference, data: DocumentData, options?: SetOptions) => void;
+  readonly update: (ref: DocumentReference, data: UpdateData<DocumentData>) => void;
+  /** Hard delete: only after a tombstone was written and synced (AD-5). */
+  readonly delete: (ref: DocumentReference) => void;
+}
+
+/** What a Command handler gets. */
+export interface CommandContext<Req> {
+  readonly auth: CommandAuth;
+  readonly uid: string;
+  /** The request data, already checked by `parse`. */
+  readonly data: Req;
+  /**
+   * Only for building document references (`db.collection(...).doc(...)`).
+   * Every read and write must go through `writes`: a write made on `db`
+   * directly skips the transaction, `server_updated_at` and the audit row.
+   */
+  readonly db: Firestore;
+  readonly writes: CommandWrites;
+  /** Records the household the Command works on, for the audit row. */
+  readonly setHouseholdId: (householdId: string) => void;
+}
+
+/** Definition of one Command. */
+export interface CommandDefinition<Req, Res> {
+  /** camelCase verb, also used in the audit row and the logs. */
+  readonly name: string;
+  /**
+   * Checks the request data and returns it typed. Throws
+   * `HttpsError('invalid-argument', ...)` when the data is wrong.
+   */
+  readonly parse: (data: unknown) => Req;
+  /** The Command itself. May run more than once if the transaction retries. */
+  readonly handler: (context: CommandContext<Req>) => Promise<Res>;
+}
+
+function firestore(): Firestore {
+  if (getApps().length === 0) initializeApp();
+  return getFirestore();
+}
+
+/** Fields that the transaction adds to every document a Command writes. */
+function stamped(data: DocumentData): DocumentData {
+  return { ...data, server_updated_at: FieldValue.serverTimestamp() };
+}
+
+/** Audit details collected while the Command runs. */
+class AuditState {
+  householdId: string | undefined;
+  readonly targetIds = new Set<string>();
+
+  reset(): void {
+    this.householdId = undefined;
+    this.targetIds.clear();
+  }
+}
+
+function transactionWrites(transaction: Transaction, audit: AuditState): CommandWrites {
+  return {
+    get: (ref) => transaction.get(ref),
+    create: (ref, data) => {
+      audit.targetIds.add(ref.id);
+      transaction.create(ref, stamped(data));
+    },
+    set: (ref, data, options) => {
+      audit.targetIds.add(ref.id);
+      if (options === undefined) {
+        transaction.set(ref, stamped(data));
+      } else if ('mergeFields' in options && options.mergeFields !== undefined) {
+        // Only the listed fields are written, so the stamp must be listed too.
+        transaction.set(ref, stamped(data), {
+          mergeFields: [...options.mergeFields, 'server_updated_at'],
+        });
+      } else {
+        transaction.set(ref, stamped(data), options);
+      }
+    },
+    update: (ref, data) => {
+      audit.targetIds.add(ref.id);
+      transaction.update(ref, { ...data, server_updated_at: FieldValue.serverTimestamp() });
+    },
+    delete: (ref) => {
+      audit.targetIds.add(ref.id);
+      transaction.delete(ref);
+    },
+  };
+}
+
+/**
+ * The error the caller sees: an `HttpsError` thrown on purpose keeps its code
+ * and message; anything else becomes `internal` with a fixed message.
+ */
+function publicError(error: unknown): HttpsError {
+  if (error instanceof HttpsError) return error;
+  return new HttpsError('internal', 'Internal error.');
+}
+
+function errorType(error: unknown): string {
+  if (error instanceof Error) return error.constructor.name;
+  return typeof error;
+}
+
+/** Defines a Command; export the result from `src/index.ts` to deploy it. */
+export function defineCommand<Req, Res>(
+  definition: CommandDefinition<Req, Res>,
+): CallableFunction<unknown, Promise<Res>> {
+  const { name, parse, handler } = definition;
+  if (!COMMAND_NAME.test(name)) {
+    throw new Error(`Command name must be a camelCase verb: ${name}`);
+  }
+
+  return onCall({ region: COMMAND_REGION, enforceAppCheck: true }, async (request: CallableRequest<unknown>) => {
+    const started = Date.now();
+    const auth = request.auth;
+    if (auth === undefined) {
+      commandLog.write({
+        severity: 'WARNING',
+        message: 'command_rejected',
+        command: name,
+        failure_code: 'unauthenticated',
+      });
+      throw new HttpsError('unauthenticated', 'Sign in to continue.');
+    }
+
+    const uid = auth.uid;
+    const db = firestore();
+    const auditRef = db.collection(AUDIT_LOG_COLLECTION).doc(uuidv7());
+    const audit = new AuditState();
+    const auditRow = (result: AuditResult, failureCode?: string) =>
+      auditLogDocument({
+        command: name,
+        uid,
+        householdId: audit.householdId,
+        targetIds: [...audit.targetIds],
+        result,
+        failureCode,
+      });
+
+    try {
+      const data = parse(request.data);
+      const response = await db.runTransaction(async (transaction) => {
+        audit.reset();
+        const result = await handler({
+          auth,
+          uid,
+          data,
+          db,
+          writes: transactionWrites(transaction, audit),
+          setHouseholdId: (householdId) => {
+            audit.householdId = householdId;
+          },
+        });
+        transaction.create(auditRef, auditRow('succeeded'));
+        return result;
+      });
+      commandLog.write({
+        severity: 'INFO',
+        message: 'command_succeeded',
+        command: name,
+        uid,
+        duration_ms: Date.now() - started,
+      });
+      return response;
+    } catch (error) {
+      const failure = publicError(error);
+      // Nothing of the failed transaction was written, so the row lists no
+      // target IDs.
+      audit.targetIds.clear();
+      try {
+        await auditRef.create(auditRow('failed', failure.code));
+      } catch (auditError) {
+        commandLog.write({
+          severity: 'ERROR',
+          message: 'audit_log_failed',
+          command: name,
+          uid,
+          error_type: errorType(auditError),
+        });
+      }
+      commandLog.write({
+        severity: 'ERROR',
+        message: 'command_failed',
+        command: name,
+        uid,
+        failure_code: failure.code,
+        error_type: errorType(error),
+        ...optional('stack', stackFrames(error)),
+        duration_ms: Date.now() - started,
+      });
+      throw failure;
+    }
+  });
+}
+
+/** `{ [key]: value }` when [value] is set, `{}` otherwise. */
+function optional<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
+  return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
+}

@@ -1,0 +1,22 @@
+{
+  "name": "ourmoney-rules-tests",
+  "private": true,
+  "description": "Tests of firestore.rules and storage.rules on the Firebase Emulator (AD-6).",
+  "type": "module",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "test": "tsc --noEmit && node --test \"*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "24.19.4",
+    "firebase": "13.4.0",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
+  }
+}

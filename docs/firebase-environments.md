@@ -1,6 +1,7 @@
 # Firebase environments and Emulator
 
-Story 1.2. Binding decisions: architecture spine AD-15, AD-16, AD-17, AD-18.
+Stories 1.2 and 1.2b. Binding decisions: architecture spine AD-5, AD-6, AD-15,
+AD-16, AD-17, AD-18.
 
 ## Projects
 
@@ -91,9 +92,51 @@ Automation tests always start on the Emulator: `integration_test/app_test.dart`
 sets the Emulator target itself and does not read `USE_EMULATOR` (it reads
 `EMULATOR_HOST`, for a physical device with `adb reverse`). The
 `emulators:exec` command above starts the Emulator, runs the tests and stops
-it again; run without it, the tests fail. The placeholder `firestore.rules` and
-`storage.rules` deny everything; the real rules and their tests come with
-Story 1.2b.
+it again; run without it, the tests fail.
+
+If the Firestore Emulator stops at start with `Unable to establish loopback
+connection` in `firestore-debug.log` (seen on Windows when Java cannot connect
+to a Unix domain socket under `%TEMP%`), point Java's socket folder at a path
+that does not exist, for example
+`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\no-such-folder`; Java then
+falls back to a TCP loopback connection.
+
+## Security rules and Commands (Story 1.2b)
+
+- `firestore.rules`: default deny, so a path without a rule is refused to every
+  client. `config/app`, `consents/{id}` and `audit_log/{id}` are server only:
+  no client reads or writes them (the rules can still read `config/app` with
+  `get()`). Later stories open their own paths.
+- `storage.rules`: default deny on every object until the receipt photo story
+  (AD-19).
+- `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
+  is written with `defineCommand` (`src/command/define_command.ts`). It
+  enforces App Check (`enforceAppCheck: true`, AD-6), refuses callers that are
+  not signed in, runs the Command in one Firestore transaction that adds
+  `server_updated_at` to each write, writes one `audit_log` row with only
+  `command`, `uid`, `household_id`, `target_ids`, `result`, `failure_code` and
+  `server_time`, and turns any error that is not an `HttpsError` into
+  `internal`. Its structured logs carry no request data: `command_succeeded`
+  (INFO), `command_failed` (ERROR), `command_rejected` (WARNING, caller not
+  signed in) and `audit_log_failed` (ERROR, the audit row could not be
+  written). No Command is exported yet; the first is `recordConsent`
+  (Story 1.6).
+
+Tests run on the Emulator only (project `demo-ourmoney`):
+
+```sh
+npm ci --prefix functions && npm ci --prefix test/rules
+npm --prefix functions run lint && npm --prefix functions run build
+npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "npm --prefix functions test && npm --prefix test/rules test"
+```
+
+With an Emulator already running, `npm --prefix functions test` and
+`npm --prefix test/rules test` work on their own; they read
+`FIRESTORE_EMULATOR_HOST` and `FIREBASE_STORAGE_EMULATOR_HOST`, defaulting to
+the ports above. The Command tests call the handler through
+`firebase-functions-test`, so they need the Firestore Emulator but not the
+Functions Emulator. CI jobs for these tests, and deploying the rules to `dev`,
+are set up by hand after Story 1.2b.
 
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web
 
@@ -196,8 +239,16 @@ free Spark plan on `dev` and `prod`. Until Blaze is on:
 - Not set up: Cloud Functions deploy, Secret Manager, the Command runtime
   service account, the Cloud Storage bucket, Cloud Monitoring alerts and the
   Cloud Billing budgets.
-- Thresholds to apply once Blaze is on: alert when Commands fail 5 times or
-  more and more than 5% of calls fail within 10 minutes; budgets as in the
-  checklist above.
+- To set up once Blaze is on (decided 2026-11-28):
+  - Command failure alert on each project: a log-based metric counting the
+    Command log entries with `severity=ERROR` and
+    `jsonPayload.message="command_failed"`, and one counting every Command
+    call (`command_succeeded` plus `command_failed`). The alert fires when
+    there are 5 failures or more **and** more than 5% of calls fail within
+    10 minutes, and emails the address Vuong chooses.
+  - Budgets: `dev` 5 USD and `prod` 20 USD per month, alerts at 50/90/100%.
+  - Secret Manager (`defineSecret`) and a least-privilege runtime service
+    account per Command, added with the first Command that needs them.
 - Security rules can still be deployed on Spark; that deploy is done by hand
-  for now (Ask Vuong).
+  for now (Ask Vuong), with `--only firestore:rules`. A plain `firebase deploy`
+  would also target Functions (needs Blaze) and Storage (no bucket on Spark).
