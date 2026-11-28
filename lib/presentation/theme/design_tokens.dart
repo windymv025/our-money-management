@@ -1,0 +1,385 @@
+// The design tokens of DESIGN.md
+// (`_bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/DESIGN.md`),
+// copied value by value from its frontmatter.
+//
+// This is the only file under `lib/` that may contain colour values. Dark
+// values are the `-dark` tokens copied by hand, never computed in code.
+// `test/presentation/theme/design_tokens_test.dart` compares every value with
+// DESIGN.md, so a change there must be copied here.
+
+import 'package:material_ui/material_ui.dart';
+
+/// Opacity of the `scrim` colour behind dialogs and bottom sheets (DESIGN
+/// `confirm-dialog` and `bottom-sheet` `scrimOpacity`).
+const double scrimOpacity = 0.32;
+
+/// Light-mode colours, keyed by the DESIGN token name.
+const Map<String, Color> lightColorTokens = {
+  'primary': Color(0xFF0F766E),
+  'on-primary': Color(0xFFFFFFFF),
+  'primary-container': Color(0xFF0F766E),
+  'on-primary-container': Color(0xFFA3FAEF),
+  'primary-fixed': Color(0xFF9CF2E8),
+  'on-primary-fixed-variant': Color(0xFF00504A),
+  'secondary': Color(0xFFD97706),
+  'income': Color(0xFF10B981),
+  'expense': Color(0xFFF43F5E),
+  'transfer': Color(0xFF131B2E),
+  'pending': Color(0xFFD97706),
+  'pending-container': Color(0xFFFEF3C7),
+  'on-pending-container': Color(0xFF92400E),
+  'surface': Color(0xFFFAF8FF),
+  'surface-container-lowest': Color(0xFFFFFFFF),
+  'surface-container-low': Color(0xFFF2F3FF),
+  'surface-container': Color(0xFFEAEDFF),
+  'surface-container-high': Color(0xFFE2E7FF),
+  'surface-container-highest': Color(0xFFDAE2FD),
+  'on-surface': Color(0xFF131B2E),
+  'on-surface-variant': Color(0xFF3E4947),
+  'outline': Color(0xFF6E7977),
+  'outline-variant': Color(0xFFBDC9C6),
+  'error': Color(0xFFBA1A1A),
+  'on-error': Color(0xFFFFFFFF),
+  'error-container': Color(0xFFFFDAD6),
+  'on-error-container': Color(0xFF93000A),
+  'income-text': Color(0xFF047857),
+  'expense-text': Color(0xFFBE123C),
+  'inverse-surface': Color(0xFF283044),
+  'inverse-on-surface': Color(0xFFEEF0FF),
+  'scrim': Color(0xFF000000),
+  'chart-1': Color(0xFF6D28D9),
+  'chart-2': Color(0xFF38BDF8),
+  'chart-3': Color(0xFF2563EB),
+  'chart-4': Color(0xFF84CC16),
+  'chart-5': Color(0xFF0891B2),
+  'chart-6': Color(0xFF312E81),
+  'chart-7': Color(0xFFC026D3),
+  'chart-8': Color(0xFFDB2777),
+  'chart-line': Color(0xFF1E1B4B),
+};
+
+/// Dark-mode colours, keyed by the DESIGN token name (light name + `-dark`).
+const Map<String, Color> darkColorTokens = {
+  'primary-dark': Color(0xFF4FD1C0),
+  'on-primary-dark': Color(0xFF00302B),
+  'primary-container-dark': Color(0xFF00504A),
+  'on-primary-container-dark': Color(0xFFA3FAEF),
+  'primary-fixed-dark': Color(0xFF9CF2E8),
+  'on-primary-fixed-variant-dark': Color(0xFF00504A),
+  'secondary-dark': Color(0xFFF59E0B),
+  'income-dark': Color(0xFF34D399),
+  'expense-dark': Color(0xFFFB7185),
+  'transfer-dark': Color(0xFFE2F2EF),
+  'pending-dark': Color(0xFFF59E0B),
+  'pending-container-dark': Color(0xFF3B2A07),
+  'on-pending-container-dark': Color(0xFFFCD34D),
+  'surface-dark': Color(0xFF061E1C),
+  'surface-container-lowest-dark': Color(0xFF0C2A27),
+  'surface-container-low-dark': Color(0xFF0F2522),
+  'surface-container-dark': Color(0xFF173835),
+  'surface-container-high-dark': Color(0xFF1E423F),
+  'surface-container-highest-dark': Color(0xFF264C49),
+  'on-surface-dark': Color(0xFFE2F2EF),
+  'on-surface-variant-dark': Color(0xFFA9C2BD),
+  'outline-dark': Color(0xFF7F9894),
+  'outline-variant-dark': Color(0xFF3F5A56),
+  'error-dark': Color(0xFFFFB4AB),
+  'on-error-dark': Color(0xFF690005),
+  'error-container-dark': Color(0xFF93000A),
+  'on-error-container-dark': Color(0xFFFFDAD6),
+  'income-text-dark': Color(0xFF6EE7B7),
+  'expense-text-dark': Color(0xFFFDA4AF),
+  'inverse-surface-dark': Color(0xFFD2E7E3),
+  'inverse-on-surface-dark': Color(0xFF0C2A27),
+  'scrim-dark': Color(0xFF000000),
+  'chart-1-dark': Color(0xFF8B5CF6),
+  'chart-2-dark': Color(0xFFBAE6FD),
+  'chart-3-dark': Color(0xFF3B82F6),
+  'chart-4-dark': Color(0xFFBEF264),
+  'chart-5-dark': Color(0xFF22D3EE),
+  'chart-6-dark': Color(0xFF6366F1),
+  'chart-7-dark': Color(0xFFF0ABFC),
+  'chart-8-dark': Color(0xFFEC4899),
+  'chart-line-dark': Color(0xFFF5F3FF),
+};
+
+/// Suffix of the dark-mode twin of a colour or elevation token.
+const String darkTokenSuffix = '-dark';
+
+/// The font family bundled from `assets/fonts/` (Plus Jakarta Sans).
+const String appFontFamily = 'PlusJakartaSans';
+
+/// One DESIGN typography token, in DESIGN units.
+@immutable
+class TypographyToken {
+  /// Creates a typography token.
+  const new({
+    required this.fontSize,
+    required this.fontWeight,
+    required this.lineHeight,
+    this.letterSpacingEm = 0,
+  });
+
+  /// Font size in logical pixels.
+  final double fontSize;
+
+  /// Font weight.
+  final FontWeight fontWeight;
+
+  /// Line height in logical pixels.
+  final double lineHeight;
+
+  /// Letter spacing in em (multiples of [fontSize]).
+  final double letterSpacingEm;
+}
+
+/// The 13 typography tokens, keyed by the DESIGN token name. Every token uses
+/// [appFontFamily].
+const Map<String, TypographyToken> typographyTokens = {
+  'display-lg': TypographyToken(
+    fontSize: 34,
+    fontWeight: FontWeight.w700,
+    lineHeight: 42,
+    letterSpacingEm: -0.02,
+  ),
+  'display-lg-mobile': TypographyToken(
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    lineHeight: 36,
+    letterSpacingEm: -0.015,
+  ),
+  'headline-lg': TypographyToken(
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    lineHeight: 32,
+    letterSpacingEm: -0.01,
+  ),
+  'headline-md': TypographyToken(
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    lineHeight: 28,
+  ),
+  'headline-sm': TypographyToken(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    lineHeight: 24,
+  ),
+  'body-lg': TypographyToken(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    lineHeight: 24,
+  ),
+  'body-md': TypographyToken(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    lineHeight: 20,
+  ),
+  'body-sm': TypographyToken(
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    lineHeight: 18,
+  ),
+  'label-lg': TypographyToken(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    lineHeight: 20,
+    letterSpacingEm: 0.01,
+  ),
+  'label-md': TypographyToken(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    lineHeight: 18,
+    letterSpacingEm: 0.02,
+  ),
+  'label-sm': TypographyToken(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    lineHeight: 16,
+    letterSpacingEm: 0.03,
+  ),
+  'currency-display': TypographyToken(
+    fontSize: 32,
+    fontWeight: FontWeight.w700,
+    lineHeight: 42,
+    letterSpacingEm: -0.02,
+  ),
+  'currency-body': TypographyToken(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    lineHeight: 22,
+  ),
+};
+
+/// The spacing scale, in logical pixels.
+abstract final class AppSpacing {
+  /// `space-2xs`: vertical padding of pills and tags only.
+  static const double space2xs = 2;
+
+  /// `space-xs`.
+  static const double spaceXs = 4;
+
+  /// `space-sm`.
+  static const double spaceSm = 8;
+
+  /// `space-sm-md`.
+  static const double spaceSmMd = 12;
+
+  /// `space-md`.
+  static const double spaceMd = 16;
+
+  /// `space-lg`.
+  static const double spaceLg = 24;
+
+  /// `space-xl`.
+  static const double spaceXl = 32;
+
+  /// `margin`: screen margin on compact windows.
+  static const double margin = 16;
+
+  /// `margin-tablet`: screen margin on medium windows.
+  static const double marginTablet = 24;
+
+  /// `margin-desktop`: screen margin on expanded windows.
+  static const double marginDesktop = 32;
+
+  /// `gutter`.
+  static const double gutter = 16;
+
+  /// `gutter-sm`.
+  static const double gutterSm = 12;
+
+  /// `min-touch-target`: on Android and touch screens. A desktop pointer
+  /// needs at least 24 (WCAG 2.5.8).
+  static const double minTouchTarget = 48;
+}
+
+/// The spacing tokens, keyed by the DESIGN token name.
+const Map<String, double> spacingTokens = {
+  'space-2xs': AppSpacing.space2xs,
+  'space-xs': AppSpacing.spaceXs,
+  'space-sm': AppSpacing.spaceSm,
+  'space-sm-md': AppSpacing.spaceSmMd,
+  'space-md': AppSpacing.spaceMd,
+  'space-lg': AppSpacing.spaceLg,
+  'space-xl': AppSpacing.spaceXl,
+  'margin': AppSpacing.margin,
+  'margin-tablet': AppSpacing.marginTablet,
+  'margin-desktop': AppSpacing.marginDesktop,
+  'gutter': AppSpacing.gutter,
+  'gutter-sm': AppSpacing.gutterSm,
+  'min-touch-target': AppSpacing.minTouchTarget,
+};
+
+/// The corner radius scale ("roundness 8"), in logical pixels.
+abstract final class AppRadius {
+  /// `sm`: checkbox frame.
+  static const double sm = 4;
+
+  /// `DEFAULT`: inner tiles, text fields, snackbar.
+  static const double base = 8;
+
+  /// `md`: cards, transaction rows, keypad keys.
+  static const double md = 12;
+
+  /// `lg`: amount input, primary button, chart frame.
+  static const double lg = 16;
+
+  /// `xl`: dialogs and the top corners of bottom sheets.
+  static const double xl = 24;
+
+  /// `full`: chips, pills, text buttons.
+  static const double full = 9999;
+}
+
+/// The radius tokens, keyed by the DESIGN token name.
+const Map<String, double> radiusTokens = {
+  'sm': AppRadius.sm,
+  'DEFAULT': AppRadius.base,
+  'md': AppRadius.md,
+  'lg': AppRadius.lg,
+  'xl': AppRadius.xl,
+  'full': AppRadius.full,
+};
+
+/// Light-mode shadows, keyed by the DESIGN token name. Each CSS
+/// `box-shadow` layer `x y blur rgba(...)` becomes a [BoxShadow] with the
+/// same offset and blur and no spread; `none` is an empty list.
+const Map<String, List<BoxShadow>> lightElevationTokens = {
+  'level-0': [],
+  'level-1': [
+    BoxShadow(
+      offset: Offset(0, 1),
+      blurRadius: 3,
+      color: Color.fromRGBO(15, 23, 42, 0.04),
+    ),
+    BoxShadow(
+      offset: Offset(0, 6),
+      blurRadius: 16,
+      color: Color.fromRGBO(15, 118, 110, 0.05),
+    ),
+  ],
+  'level-1-row': [
+    BoxShadow(
+      offset: Offset(0, 1),
+      blurRadius: 2,
+      color: Color.fromRGBO(0, 0, 0, 0.05),
+    ),
+  ],
+  'bar-top': [
+    BoxShadow(
+      offset: Offset(0, 1),
+      blurRadius: 8,
+      color: Color.fromRGBO(0, 0, 0, 0.04),
+    ),
+  ],
+  'bar-bottom': [
+    BoxShadow(
+      offset: Offset(0, -4),
+      blurRadius: 20,
+      color: Color.fromRGBO(15, 118, 110, 0.06),
+    ),
+  ],
+  'level-2': [
+    BoxShadow(
+      offset: Offset(0, 8),
+      blurRadius: 24,
+      color: Color.fromRGBO(15, 118, 110, 0.24),
+    ),
+    BoxShadow(
+      offset: Offset(0, 2),
+      blurRadius: 6,
+      color: Color.fromRGBO(15, 23, 42, 0.06),
+    ),
+  ],
+  'level-3': [
+    BoxShadow(
+      offset: Offset(0, 12),
+      blurRadius: 32,
+      color: Color.fromRGBO(15, 23, 42, 0.18),
+    ),
+  ],
+};
+
+/// Dark-mode shadows, keyed by the DESIGN token name (light name + `-dark`).
+/// Resting levels have no shadow in dark mode.
+const Map<String, List<BoxShadow>> darkElevationTokens = {
+  'level-0-dark': [],
+  'level-1-dark': [],
+  'level-1-row-dark': [],
+  'bar-top-dark': [],
+  'bar-bottom-dark': [],
+  'level-2-dark': [
+    BoxShadow(
+      offset: Offset(0, 8),
+      blurRadius: 24,
+      color: Color.fromRGBO(0, 0, 0, 0.48),
+    ),
+  ],
+  'level-3-dark': [
+    BoxShadow(
+      offset: Offset(0, 12),
+      blurRadius: 32,
+      color: Color.fromRGBO(0, 0, 0, 0.56),
+    ),
+  ],
+};

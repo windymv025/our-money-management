@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
+import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 import 'package:our_money/services/backend_initializer.dart';
@@ -82,6 +83,14 @@ void main() {
       expect(container.read(flavorProvider), Flavor.dev);
       expect(container.read(backendTargetProvider), target);
       expect(container.read(errorReporterProvider), same(reporter));
+      addTearDown(LicenseRegistry.reset);
+      final licenses = await tester.runAsync(
+        () => LicenseRegistry.licenses.toList(),
+      );
+      expect(
+        licenses!.expand((entry) => entry.packages),
+        contains(fontLicensePackage),
+      );
 
       final flutterError = StateError('flutter');
       FlutterError.onError!(_details(flutterError));

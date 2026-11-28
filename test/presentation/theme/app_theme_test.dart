@@ -1,0 +1,349 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart';
+import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_elevation.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+
+import '../../support/design_md.dart';
+import '../../support/theme_harness.dart';
+
+Color _scaffoldBackground(WidgetTester tester) {
+  final material = tester.widget<Material>(
+    find
+        .descendant(of: find.byType(Scaffold), matching: find.byType(Material))
+        .first,
+  );
+  return material.color!;
+}
+
+Widget _buttons() => Scaffold(
+  body: Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilledButton(onPressed: () {}, child: const Text('A')),
+        TextButton(onPressed: () {}, child: const Text('B')),
+        OutlinedButton(onPressed: () {}, child: const Text('C')),
+        ElevatedButton(onPressed: () {}, child: const Text('D')),
+        IconButton(
+          onPressed: () {},
+          icon: const SizedBox.square(dimension: 24),
+        ),
+      ],
+    ),
+  ),
+);
+
+const List<Type> _themeButtons = [
+  FilledButton,
+  TextButton,
+  OutlinedButton,
+  ElevatedButton,
+  IconButton,
+];
+
+void main() {
+  group('OurMoneyApp follows the system brightness', () {
+    testWidgets('light system: light theme on surface #FAF8FF', (tester) async {
+      setUpTestView(tester);
+      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(SplashScreen));
+      expect(Theme.of(context).brightness, Brightness.light);
+      expect(_scaffoldBackground(tester), parseHexColor('#FAF8FF'));
+      expect(context.appColors.primary, parseHexColor('#0F766E'));
+      expect(context.appColors, AppColors.light);
+      expect(context.appElevation, AppElevation.light);
+    });
+
+    testWidgets('dark system: dark theme on surface-dark #061E1C', (
+      tester,
+    ) async {
+      setUpTestView(tester, brightness: Brightness.dark);
+      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(SplashScreen));
+      expect(Theme.of(context).brightness, Brightness.dark);
+      expect(_scaffoldBackground(tester), parseHexColor('#061E1C'));
+      expect(context.appColors.primary, parseHexColor('#4FD1C0'));
+      expect(context.appColors, AppColors.dark);
+      expect(context.appElevation, AppElevation.dark);
+    });
+
+    testWidgets('splash text uses the bundled Plus Jakarta Sans', (
+      tester,
+    ) async {
+      setUpTestView(tester);
+      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpAndSettle();
+
+      final title = tester.renderObject<RenderParagraph>(find.text('OurMoney'));
+      expect(title.text.style!.fontFamily, appFontFamily);
+      expect(
+        title.text.style!.fontSize,
+        typographyTokens['headline-md']!.fontSize,
+      );
+    });
+  });
+
+  group('buildAppTheme', () {
+    for (final brightness in Brightness.values) {
+      test('maps the ColorScheme slots from the ${brightness.name} tokens', () {
+        final theme = buildAppTheme(brightness);
+        final colors = brightness == Brightness.dark
+            ? AppColors.dark
+            : AppColors.light;
+        final scheme = theme.colorScheme;
+
+        expect(theme.brightness, brightness);
+        expect(scheme.brightness, brightness);
+        expect(scheme.primary, colors.primary);
+        expect(scheme.onPrimary, colors.onPrimary);
+        expect(scheme.primaryContainer, colors.primaryContainer);
+        expect(scheme.onPrimaryContainer, colors.onPrimaryContainer);
+        expect(scheme.primaryFixed, colors.primaryFixed);
+        expect(scheme.onPrimaryFixedVariant, colors.onPrimaryFixedVariant);
+        expect(scheme.secondary, colors.secondary);
+        expect(scheme.onSecondary, colors.onPrimary);
+        expect(scheme.error, colors.error);
+        expect(scheme.onError, colors.onError);
+        expect(scheme.errorContainer, colors.errorContainer);
+        expect(scheme.onErrorContainer, colors.onErrorContainer);
+        expect(scheme.surface, colors.surface);
+        expect(scheme.onSurface, colors.onSurface);
+        expect(scheme.onSurfaceVariant, colors.onSurfaceVariant);
+        expect(scheme.surfaceContainerLowest, colors.surfaceContainerLowest);
+        expect(scheme.surfaceContainerLow, colors.surfaceContainerLow);
+        expect(scheme.surfaceContainer, colors.surfaceContainer);
+        expect(scheme.surfaceContainerHigh, colors.surfaceContainerHigh);
+        expect(scheme.surfaceContainerHighest, colors.surfaceContainerHighest);
+        expect(scheme.outline, colors.outline);
+        expect(scheme.outlineVariant, colors.outlineVariant);
+        expect(scheme.inverseSurface, colors.inverseSurface);
+        expect(scheme.onInverseSurface, colors.inverseOnSurface);
+        expect(scheme.scrim, colors.scrim);
+        expect(scheme.shadow, colors.scrim);
+        expect(scheme.surfaceTint, Colors.transparent);
+        expect(theme.scaffoldBackgroundColor, colors.surface);
+        expect(
+          theme.bottomSheetTheme.modalBarrierColor,
+          colors.scrim.withValues(alpha: scrimOpacity),
+        );
+        expect(
+          theme.dialogTheme.barrierColor,
+          colors.scrim.withValues(alpha: scrimOpacity),
+        );
+        expect(theme.bottomSheetTheme.showDragHandle, isTrue);
+        expect(theme.bottomSheetTheme.dragHandleColor, colors.outline);
+        expect(theme.bottomSheetTheme.dragHandleSize, const Size(32, 4));
+      });
+    }
+
+    testWidgets('lays out theme text and token text with the same leading', (
+      tester,
+    ) async {
+      // Theme.of merges Material's text geometry (an `even` leading) into
+      // the TextTheme; button labels take the token style as it is.
+      setUpTestView(tester);
+      late TextTheme textTheme;
+      await tester.pumpWidget(
+        themedApp(
+          home: Builder(
+            builder: (context) {
+              textTheme = Theme.of(context).textTheme;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      for (final style in [
+        textTheme.headlineMedium,
+        textTheme.bodyLarge,
+        textTheme.labelLarge,
+      ]) {
+        expect(style!.leadingDistribution, TextLeadingDistribution.even);
+      }
+      expect(
+        AppTypography.headlineMd.leadingDistribution,
+        TextLeadingDistribution.even,
+      );
+    });
+
+    test('maps the TextTheme slots from the typography tokens', () {
+      final textTheme = buildAppTheme(Brightness.light).textTheme;
+      // A list, not a map keyed by style: slots that share a token have
+      // equal styles and would collapse into one entry.
+      final expected = [
+        ('displayLarge', textTheme.displayLarge, AppTypography.displayLg),
+        (
+          'displayMedium',
+          textTheme.displayMedium,
+          AppTypography.displayLgMobile,
+        ),
+        ('headlineLarge', textTheme.headlineLarge, AppTypography.headlineLg),
+        ('headlineMedium', textTheme.headlineMedium, AppTypography.headlineMd),
+        ('headlineSmall', textTheme.headlineSmall, AppTypography.headlineSm),
+        ('titleLarge', textTheme.titleLarge, AppTypography.headlineSm),
+        ('titleMedium', textTheme.titleMedium, AppTypography.labelLg),
+        ('titleSmall', textTheme.titleSmall, AppTypography.labelMd),
+        ('bodyLarge', textTheme.bodyLarge, AppTypography.bodyLg),
+        ('bodyMedium', textTheme.bodyMedium, AppTypography.bodyMd),
+        ('bodySmall', textTheme.bodySmall, AppTypography.bodySm),
+        ('labelLarge', textTheme.labelLarge, AppTypography.labelLg),
+        ('labelMedium', textTheme.labelMedium, AppTypography.labelMd),
+        ('labelSmall', textTheme.labelSmall, AppTypography.labelSm),
+      ];
+      for (final (slot, actual, token) in expected) {
+        expect(actual!.fontFamily, appFontFamily, reason: slot);
+        expect(actual.fontSize, token.fontSize, reason: slot);
+        expect(actual.fontWeight, token.fontWeight, reason: slot);
+        expect(actual.height, token.height, reason: slot);
+        expect(actual.letterSpacing, token.letterSpacing, reason: slot);
+      }
+    });
+
+    test('keeps a standard density and padded tap targets everywhere', () {
+      for (final platform in TargetPlatform.values) {
+        final theme = buildAppTheme(Brightness.light, platform: platform);
+        expect(theme.visualDensity, VisualDensity.standard);
+        expect(theme.materialTapTargetSize, MaterialTapTargetSize.padded);
+      }
+    });
+  });
+
+  group('theme buttons', () {
+    testWidgets('meet the 48x48 Android tap target guideline', (tester) async {
+      setUpTestView(tester);
+      await tester.pumpWidget(themedApp(home: _buttons()));
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      for (final type in _themeButtons) {
+        final size = tester.getSize(find.byType(type));
+        expect(size.width, greaterThanOrEqualTo(48), reason: '$type');
+        expect(size.height, greaterThanOrEqualTo(48), reason: '$type');
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('stay at least 48x48 (and so 24x24) with a desktop pointer', (
+      tester,
+    ) async {
+      setUpTestView(tester, size: const Size(1280, 800));
+      await tester.pumpWidget(themedApp(home: _buttons()));
+
+      for (final type in _themeButtons) {
+        final size = tester.getSize(find.byType(type));
+        expect(size.width, greaterThanOrEqualTo(48), reason: '$type');
+        expect(size.height, greaterThanOrEqualTo(48), reason: '$type');
+      }
+    }, variant: TargetPlatformVariant.desktop());
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'use the DESIGN button radii, colours and label (${brightness.name})',
+        (tester) async {
+          setUpTestView(tester, brightness: brightness);
+          await tester.pumpWidget(themedApp(home: _buttons()));
+          final colors = brightness == Brightness.dark
+              ? AppColors.dark
+              : AppColors.light;
+          final theme = Theme.of(tester.element(find.byType(FilledButton)));
+
+          RoundedRectangleBorder rounded(double radius, [BorderSide? side]) =>
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(radius)),
+                side: side ?? BorderSide.none,
+              );
+          final expected = [
+            (
+              FilledButton,
+              theme.filledButtonTheme.style!,
+              rounded(AppRadius.lg),
+              colors.primary,
+            ),
+            (
+              TextButton,
+              theme.textButtonTheme.style!,
+              rounded(AppRadius.full),
+              Colors.transparent,
+            ),
+            (
+              OutlinedButton,
+              theme.outlinedButtonTheme.style!,
+              rounded(AppRadius.lg, BorderSide(color: colors.outline)),
+              Colors.transparent,
+            ),
+            (
+              ElevatedButton,
+              theme.elevatedButtonTheme.style!,
+              rounded(AppRadius.lg),
+              colors.surfaceContainerLowest,
+            ),
+            (
+              IconButton,
+              theme.iconButtonTheme.style!,
+              rounded(AppRadius.full),
+              Colors.transparent,
+            ),
+          ];
+          for (final (type, style, shape, color) in expected) {
+            final material = tester.widget<Material>(
+              find.descendant(
+                of: find.byType(type),
+                matching: find.byType(Material),
+              ),
+            );
+            expect(material.shape, shape, reason: '$type');
+            expect(material.color, color, reason: '$type');
+            if (type != IconButton) {
+              expect(
+                material.textStyle!.fontSize,
+                AppTypography.labelLg.fontSize,
+                reason: '$type',
+              );
+              expect(
+                material.textStyle!.fontWeight,
+                AppTypography.labelLg.fontWeight,
+                reason: '$type',
+              );
+              // Same leading as theme text (Theme.of merges an `even` one).
+              expect(
+                material.textStyle!.leadingDistribution,
+                TextLeadingDistribution.even,
+                reason: '$type',
+              );
+            }
+            // The focus ring follows the button outline.
+            final ring = style.backgroundBuilder!(
+              tester.element(find.byType(type)),
+              const {WidgetState.focused},
+              null,
+            );
+            expect(
+              (ring as FocusRing).borderRadius,
+              shape.borderRadius,
+              reason: '$type',
+            );
+          }
+          expect(tester.getSize(find.byType(FilledButton)).height, 48);
+        },
+      );
+    }
+
+    test('pads button-text with space-sm-md on each side', () {
+      final style = buildAppTheme(Brightness.light).textButtonTheme.style!;
+      expect(
+        style.padding!.resolve(const {}),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSmMd),
+      );
+    });
+  });
+}
