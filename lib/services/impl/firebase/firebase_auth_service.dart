@@ -1,0 +1,276 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show immutable, kIsWeb;
+import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/error_reporter.dart';
+
+/// Maps a Firebase Auth error [code] to the [AuthError] the user sees.
+///
+/// Wrong password, unknown email and a disabled account all map to
+/// [AuthError.wrongCredentials], so the app never tells whether an email has
+/// an account. A closed popup or browser tab is [AuthError.cancelled].
+AuthError authErrorFromCode(String code) => switch (code) {
+  'invalid-credential' ||
+  'wrong-password' ||
+  'user-not-found' ||
+  'user-disabled' => AuthError.wrongCredentials,
+  'invalid-email' => AuthError.invalidEmail,
+  'too-many-requests' => AuthError.tooManyRequests,
+  'email-already-in-use' => AuthError.emailAlreadyInUse,
+  'weak-password' => AuthError.weakPassword,
+  // The second is the Android Google browser flow without a connection.
+  'network-request-failed' ||
+  'web-network-request-failed' => AuthError.networkRequired,
+  'popup-closed-by-user' ||
+  'cancelled-popup-request' ||
+  'web-context-canceled' => AuthError.cancelled,
+  _ => AuthError.unknown,
+};
+
+/// Fixed `reason` of every [SignInFailedError] report.
+const String signInFailedReason = 'sign-in failed';
+
+/// Reported to the `ErrorReporter` when Google sign-in, email sign-in or
+/// account creation fails for an unexpected reason ([AuthError.unknown]).
+///
+/// Holds only the [method] and the Firebase error [code], never the error
+/// message, the email or the password (AD-15). The code tells, for example, a
+/// blocked popup (`popup-blocked`), a domain missing from the authorized
+/// domains (`unauthorized-domain`) or a missing SHA on Android
+/// (`internal-error`) apart.
+@immutable
+final class SignInFailedError implements Exception {
+  /// Creates the report for [method] with [code].
+  const new(this.method, this.code);
+
+  /// The action that failed: `google`, `email` or `create`.
+  final String method;
+
+  /// The `FirebaseException.code`, or [unexpectedCode] for any other error.
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  @override
+  String toString() => 'SignInFailedError($method, $code)';
+}
+
+/// [AuthService] on Firebase Auth.
+///
+/// - Google: `signInWithPopup` on web (AD-18, no redirect),
+///   `signInWithProvider` on Android (the Firebase browser flow, no extra
+///   package).
+/// - Shared device (web only): before signing in, Auth persistence is set to
+///   [Persistence.NONE] and the Firestore cache to memory. Both must happen
+///   before the first Firestore use, so nothing reads Firestore before
+///   sign-in.
+/// - Errors never escape: every exception becomes an [AuthError]. When
+///   Firebase did not start (`no-app`), the state stream gives `null` and
+///   every action fails with [AuthError.unknown].
+/// - An [AuthError.unknown] from Google sign-in, email sign-in or account
+///   creation goes to [reporter] as a [SignInFailedError] with the Firebase
+///   error code only.
+/// - Verification and password reset emails use [languageCode].
+class FirebaseAuthService implements AuthService {
+  /// Creates the service. [auth] and [firestore] default to the instances of
+  /// the default Firebase app, read only when needed; [isWeb] defaults to
+  /// [kIsWeb].
+  new({
+    required this.languageCode,
+    this.reporter,
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    this.isWeb = kIsWeb,
+  }) : _authOverride = auth,
+       _firestoreOverride = firestore;
+
+  final FirebaseAuth? _authOverride;
+  final FirebaseFirestore? _firestoreOverride;
+
+  /// Whether the app runs on web, where Google uses a popup and the
+  /// shared-device choice applies.
+  final bool isWeb;
+
+  /// Language of the verification and password reset emails, for example
+  /// `vi`: the language of the app.
+  final String languageCode;
+
+  /// Receives a [SignInFailedError] for every unexpected sign-in failure.
+  /// Nothing is reported when `null`.
+  final ErrorReporter? reporter;
+
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
+
+  @override
+  Stream<AuthUser?> authStateChanges() async* {
+    final Stream<User?> source;
+    try {
+      source = _auth.authStateChanges();
+    } on Object {
+      // Firebase did not start (`no-app`): nobody can be signed in.
+      yield null;
+      return;
+    }
+    yield* source
+        .map((user) => user == null ? null : _toAuthUser(user))
+        .transform(
+          StreamTransformer<AuthUser?, AuthUser?>.fromHandlers(
+            handleError: (_, _, sink) => sink.add(null),
+          ),
+        );
+  }
+
+  @override
+  Future<Result<AuthUser, AuthError>> signInWithGoogle({
+    required bool sharedDevice,
+  }) => _signIn(method: 'google', sharedDevice: sharedDevice, () {
+    final provider = GoogleAuthProvider();
+    return isWeb
+        ? _auth.signInWithPopup(provider)
+        : _auth.signInWithProvider(provider);
+  });
+
+  @override
+  Future<Result<AuthUser, AuthError>> signInWithEmail({
+    required String email,
+    required String password,
+    required bool sharedDevice,
+  }) async {
+    final result = await _signIn(
+      method: 'email',
+      sharedDevice: sharedDevice,
+      () => _auth.signInWithEmailAndPassword(email: email, password: password),
+    );
+    // A malformed email is just another wrong credential when signing in.
+    return switch (result) {
+      Err(error: AuthError.invalidEmail) => const Err(
+        AuthError.wrongCredentials,
+      ),
+      _ => result,
+    };
+  }
+
+  @override
+  Future<Result<AuthUser, AuthError>> createAccountWithEmail({
+    required String email,
+    required String password,
+    required bool sharedDevice,
+  }) => _signIn(method: 'create', sharedDevice: sharedDevice, () async {
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    final user = credential.user;
+    if (user != null) unawaited(_sendVerification(user));
+    return credential;
+  });
+
+  @override
+  Future<Result<void, AuthError>> sendPasswordReset(String email) async {
+    try {
+      await _setLanguage();
+      await _auth.sendPasswordResetEmail(email: email);
+      return const Ok(null);
+    } on FirebaseAuthException catch (error) {
+      return switch (authErrorFromCode(error.code)) {
+        final AuthError e
+            when e == AuthError.networkRequired ||
+                e == AuthError.tooManyRequests =>
+          Err(e),
+        // Unknown email, malformed email and the rest: the same answer, so
+        // the app never tells whether an email has an account.
+        _ => const Ok(null),
+      };
+    } on Object {
+      // Firebase did not start, or the SDK failed in an unexpected way.
+      return const Err(AuthError.unknown);
+    }
+  }
+
+  Future<Result<AuthUser, AuthError>> _signIn(
+    Future<UserCredential> Function() action, {
+    required String method,
+    required bool sharedDevice,
+  }) async {
+    try {
+      // Apart from the shared-device settings, no await may come before the
+      // action: a popup must open while the browser still counts the tap.
+      if (isWeb && sharedDevice) await _useSharedDeviceSettings();
+      final user = (await action()).user;
+      if (user == null) {
+        _report(method, SignInFailedError.unexpectedCode);
+        return const Err(AuthError.unknown);
+      }
+      return Ok(_toAuthUser(user));
+    } on FirebaseException catch (error) {
+      final authError = authErrorFromCode(error.code);
+      if (authError == AuthError.unknown) _report(method, error.code);
+      return Err(authError);
+    } on Object {
+      _report(method, SignInFailedError.unexpectedCode);
+      return const Err(AuthError.unknown);
+    }
+  }
+
+  /// Reports an unexpected failure of [method] with the error [code] only:
+  /// never the exception, its message or what the user typed (AD-15).
+  void _report(String method, String code) {
+    final sink = reporter;
+    if (sink == null) return;
+    try {
+      unawaited(
+        sink
+            .recordError(
+              SignInFailedError(method, code),
+              StackTrace.current,
+              reason: signInFailedReason,
+            )
+            .catchError((Object _) {}),
+      );
+    } on Object {
+      // Reporting must never break sign-in.
+    }
+  }
+
+  /// Makes Firebase write its emails in [languageCode]. A failure only means
+  /// the email comes in the console's default language.
+  Future<void> _setLanguage() async {
+    try {
+      await _auth.setLanguageCode(languageCode);
+    } on Object {
+      // Ignored: the email is still sent.
+    }
+  }
+
+  /// Keeps nothing on a shared computer: the Auth session lives in memory
+  /// only, and the Firestore cache too. The Firestore setting only takes
+  /// effect before the first Firestore use.
+  Future<void> _useSharedDeviceSettings() async {
+    await _auth.setPersistence(Persistence.NONE);
+    _firestore.settings = const Settings(persistenceEnabled: false);
+  }
+
+  Future<void> _sendVerification(User user) async {
+    try {
+      await _setLanguage();
+      await user.sendEmailVerification();
+    } on Object {
+      // Not blocking and not shown: the user can use the app unverified.
+    }
+  }
+
+  AuthUser _toAuthUser(User user) => AuthUser(
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+    emailVerified: user.emailVerified,
+  );
+}

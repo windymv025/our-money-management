@@ -6,6 +6,31 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
+/// Minimum height of a text field box (DESIGN `text-field` `minHeight`).
+const double textFieldMinHeight = 56;
+
+/// Padding inside a text field box (DESIGN `text-field` `padding`:
+/// `space-sm-md` vertical, `space-md` horizontal).
+const EdgeInsets textFieldPadding = EdgeInsets.symmetric(
+  vertical: AppSpacing.spaceSmMd,
+  horizontal: AppSpacing.spaceMd,
+);
+
+/// Border width of a text field at rest (DESIGN `text-field`
+/// `borderWidth`).
+const double textFieldBorderWidth = 1;
+
+/// Border width of a focused text field (DESIGN `text-field`
+/// `focusedBorderWidth`).
+const double textFieldFocusedBorderWidth = 2;
+
+/// Border width of an unchecked checkbox (DESIGN `checkbox` `borderWidth`).
+const double checkboxBorderWidth = 2;
+
+/// Opacity of a disabled control, as DESIGN gives for its other controls
+/// (`disabledOpacity`).
+const double disabledOpacity = 0.38;
+
 /// Reads the DESIGN tokens of the current [Theme].
 extension AppThemeContext on BuildContext {
   /// The DESIGN colours of the current brightness.
@@ -57,6 +82,8 @@ ThemeData buildAppTheme(Brightness brightness, {TargetPlatform? platform}) {
       style: _elevatedButtonStyle(colors),
     ),
     iconButtonTheme: IconButtonThemeData(style: _iconButtonStyle()),
+    inputDecorationTheme: _inputDecorationTheme(colors),
+    checkboxTheme: _checkboxTheme(colors),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.surfaceContainerLowest,
       modalBackgroundColor: colors.surfaceContainerLowest,
@@ -186,3 +213,70 @@ ButtonStyle _iconButtonStyle() => IconButton.styleFrom(
     borderRadius: BorderRadius.all(Radius.circular(AppRadius.full)),
   ),
 ).copyWith(backgroundBuilder: focusRingLayer(AppRadius.full));
+
+/// DESIGN `text-field` and `field-error`: a `surface-container-lowest` box
+/// with an `outline` border (2px `primary` when focused, `error` on error),
+/// `rounded.DEFAULT` corners, the label always above the value
+/// (`label-md`), helper and error text in `body-sm`.
+///
+/// The `field-error` icon is added by the field itself (`FieldError`), so
+/// an error is never shown by colour alone.
+InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
+  OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+    borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
+    borderSide: BorderSide(color: color, width: width),
+  );
+  final labelStyle = AppTypography.labelMd.copyWith(
+    color: colors.onSurfaceVariant,
+  );
+  return InputDecorationThemeData(
+    filled: true,
+    fillColor: colors.surfaceContainerLowest,
+    contentPadding: textFieldPadding,
+    constraints: const BoxConstraints(minHeight: textFieldMinHeight),
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    labelStyle: labelStyle,
+    floatingLabelStyle: labelStyle,
+    helperStyle: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+    helperMaxLines: 3,
+    errorStyle: AppTypography.bodySm.copyWith(color: colors.error),
+    errorMaxLines: 3,
+    border: border(colors.outline, textFieldBorderWidth),
+    enabledBorder: border(colors.outline, textFieldBorderWidth),
+    focusedBorder: border(colors.primary, textFieldFocusedBorderWidth),
+    errorBorder: border(colors.error, textFieldBorderWidth),
+    focusedErrorBorder: border(colors.error, textFieldFocusedBorderWidth),
+    disabledBorder: border(
+      colors.outline.withValues(alpha: disabledOpacity),
+      textFieldBorderWidth,
+    ),
+  );
+}
+
+/// DESIGN `checkbox`: an 18px box with `rounded.sm` corners and a 2px
+/// `on-surface-variant` border; checked, a `primary` fill with an
+/// `on-primary` check.
+CheckboxThemeData _checkboxTheme(AppColors colors) {
+  final disabled = colors.onSurface.withValues(alpha: disabledOpacity);
+  return CheckboxThemeData(
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
+    ),
+    fillColor: WidgetStateProperty.resolveWith((states) {
+      if (!states.contains(WidgetState.selected)) return Colors.transparent;
+      return states.contains(WidgetState.disabled) ? disabled : colors.primary;
+    }),
+    checkColor: WidgetStatePropertyAll(colors.onPrimary),
+    side: WidgetStateBorderSide.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return const BorderSide(width: 0, color: Colors.transparent);
+      }
+      return BorderSide(
+        color: states.contains(WidgetState.disabled)
+            ? disabled
+            : colors.onSurfaceVariant,
+        width: checkboxBorderWidth,
+      );
+    }),
+  );
+}

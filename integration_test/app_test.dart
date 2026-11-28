@@ -13,6 +13,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -25,6 +26,7 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
 
 import 'support/screenshots.dart';
@@ -49,7 +51,7 @@ void main() {
     await const FirebaseBackendInitializer().initialize(_emulator);
   });
 
-  testWidgets('app starts on the Emulator and opens the navigation frame', (
+  testWidgets('sign-in on the Emulator, then the navigation frame', (
     tester,
   ) async {
     // Same flavor resolution as main(): `--flavor dev` on Android,
@@ -57,12 +59,91 @@ void main() {
     final flavor = currentFlavor();
     expect(flavor, Flavor.dev);
     expect(Firebase.app().options.projectId, emulatorProjectId);
+    final l10n = await AppLocalizations.delegate.load(appLocale);
 
-    // The placeholder rules deny everything, so the Emulator answers
-    // permission-denied: proof that the app talks to the Emulator.
+    // A session from an earlier run on this device must not skip S1.
+    await FirebaseAuth.instance.signOut();
+
+    // Nothing reads Firestore before sign-in: the shared-computer choice
+    // must reach the Firestore settings first.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          flavorProvider.overrideWithValue(flavor),
+          backendTargetProvider.overrideWithValue(_emulator),
+          errorReporterProvider.overrideWithValue(
+            ConsentGatedErrorReporter(sink: const NoopErrorSink()),
+          ),
+          authServiceProvider.overrideWithValue(
+            FirebaseAuthService(languageCode: appLocale.languageCode),
+          ),
+        ],
+        child: const OurMoneyApp(),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(SignInScreen));
+    expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
+    expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
+    expect(find.text(l10n.authCreateAccountWithEmail), findsOneWidget);
+    await takeScreenshot(binding, tester, '01-sign-in');
+
+    // On web (CI), as on a shared computer.
+    if (kIsWeb) {
+      await _tap(tester, find.text(l10n.authSharedDevice));
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+    }
+
+    // Create an account with a new email.
+    final email = 'e2e-${DateTime.now().millisecondsSinceEpoch}@example.com';
+    const password = 'e2e-pass';
+    await _tap(tester, find.text(l10n.authCreateAccountWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), password);
+    await _tap(tester, find.text(l10n.authCreateAccount).last);
+    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    expect(FirebaseAuth.instance.currentUser?.email, email);
+    await takeScreenshot(binding, tester, '02-home');
+    if (kIsWeb) {
+      expect(FirebaseFirestore.instance.settings.persistenceEnabled, isFalse);
+    }
+
+    // Signed out elsewhere: back to S1.
+    await FirebaseAuth.instance.signOut();
+    await _pumpUntilFound(tester, find.byType(SignInScreen));
+
+    // A wrong password.
+    await _tap(tester, find.text(l10n.authSignInWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), 'wrong-pass');
+    await _tap(tester, find.text(l10n.authSignIn).last);
+    await _pumpUntilFound(tester, find.text(l10n.authWrongCredentials));
+    await takeScreenshot(binding, tester, '03-wrong-password');
+
+    // Forgot password: the same answer whatever the email.
+    await _tap(tester, find.text(l10n.authForgotPasswordLink));
+    await _tap(tester, find.text(l10n.authSendResetLink));
+    await _pumpUntilFound(tester, find.text(l10n.authResetLinkSent));
+    await takeScreenshot(binding, tester, '04-reset-link-sent');
+    await _tap(tester, find.text(l10n.authBackToSignIn));
+    expect(find.byType(SignInScreen), findsOneWidget);
+
+    // The right password opens Home.
+    await _tap(tester, find.text(l10n.authSignInWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), password);
+    await _tap(tester, find.text(l10n.authSignIn).last);
+    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    expect(FirebaseAuth.instance.currentUser?.email, email);
+
+    // The rules deny what no client may read, even when signed in, so the
+    // Emulator answers permission-denied: proof that the app talks to the
+    // Emulator.
     await expectLater(
       FirebaseFirestore.instance
-          .doc('config/app')
+          .doc('consents/probe')
           .get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 20)),
       throwsA(
@@ -73,13 +154,6 @@ void main() {
         ),
       ),
     );
-
-    // Anonymous sign-in works on the Auth Emulator without any setup.
-    final credential = await FirebaseAuth.instance.signInAnonymously().timeout(
-      const Duration(seconds: 20),
-    );
-    expect(credential.user, isNotNull);
-    await FirebaseAuth.instance.signOut();
 
     // The placeholder Storage rules deny everything too.
     await expectLater(
@@ -99,22 +173,6 @@ void main() {
         isFalse,
       );
     }
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          flavorProvider.overrideWithValue(flavor),
-          backendTargetProvider.overrideWithValue(_emulator),
-          errorReporterProvider.overrideWithValue(
-            ConsentGatedErrorReporter(sink: const NoopErrorSink()),
-          ),
-        ],
-        child: const OurMoneyApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final l10n = await AppLocalizations.delegate.load(appLocale);
 
     // A phone (and the 390-wide CI browser) is compact: top bar, bottom bar
     // and Home's empty state.
@@ -148,13 +206,11 @@ void main() {
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }
 
-    await takeScreenshot(binding, tester, '01-home');
-
     // Through the other three tabs.
     for (final (destination, shot) in [
-      (AppDestination.book, '02-book'),
-      (AppDestination.reports, '03-reports'),
-      (AppDestination.household, '04-household'),
+      (AppDestination.book, '05-book'),
+      (AppDestination.reports, '06-reports'),
+      (AppDestination.household, '07-household'),
     ]) {
       await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
       await tester.pumpAndSettle();
@@ -179,7 +235,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectEmptyState(tester, AppDestination.funds, l10n);
-    await takeScreenshot(binding, tester, '05-sidebar');
+    await takeScreenshot(binding, tester, '08-sidebar');
 
     // Back to the phone size: Funds stays open as a child of the household tab.
     final semantics = tester.ensureSemantics();
@@ -199,6 +255,35 @@ void main() {
     _expectEmptyState(tester, AppDestination.funds, l10n);
     semantics.dispose();
   });
+}
+
+/// The text field labelled [label].
+Finder _field(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(TextField));
+
+/// Scrolls [finder] into view, taps it and lets the app settle.
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Pumps until [finder] finds something: sign-in answers come from the
+/// Emulator over the network.
+Future<void> _pumpUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (finder.evaluate().isEmpty) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out after $timeout waiting for $finder');
+    }
+    await tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  await tester.pumpAndSettle();
 }
 
 Finder _inBottomNav(Finder matching) =>

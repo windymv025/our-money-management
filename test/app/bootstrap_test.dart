@@ -4,15 +4,20 @@ import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/app/app.dart';
 import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 
+import '../support/fake_auth_service.dart';
 import '../support/fake_error_reporter.dart';
 
 FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
@@ -71,6 +76,7 @@ void main() {
         target: target,
         backend: backend,
         reporter: reporter,
+        auth: FakeAuthService.signedIn(),
       );
       await tester.pumpAndSettle();
 
@@ -111,6 +117,45 @@ void main() {
     }
   });
 
+  testWidgets('without auth, bootstrap installs the Firebase adapter with '
+      'its reporter and the app language', (tester) async {
+    final reporter = RecordingErrorReporter();
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      // No Firebase app exists in widget tests: the adapter sees `no-app`,
+      // so nobody is signed in and S1 shows.
+      bootstrap(
+        Flavor.dev,
+        target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+        backend: _FakeBackend(),
+        reporter: reporter,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SignInScreen), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SignInScreen)),
+      );
+      final auth = container.read(authServiceProvider);
+      expect(auth, isA<FirebaseAuthService>());
+      auth as FirebaseAuthService;
+      expect(auth.reporter, same(reporter));
+      expect(auth.languageCode, appLocale.languageCode);
+
+      final l10n = await AppLocalizations.delegate.load(appLocale);
+      await tester.tap(find.text(l10n.authContinueWithGoogle));
+      await tester.pumpAndSettle();
+
+      expect(reporter.recorded.map((r) => '${r.error}'), [
+        'SignInFailedError(google, no-app)',
+      ]);
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
   testWidgets('when the backend fails to start, the error is reported and '
       'the app still opens', (tester) async {
     final reporter = RecordingErrorReporter();
@@ -123,6 +168,7 @@ void main() {
         target: const BackendTarget.project(Flavor.prod),
         backend: _FakeBackend(error: failure),
         reporter: reporter,
+        auth: FakeAuthService.signedIn(),
       );
       await tester.pumpAndSettle();
 

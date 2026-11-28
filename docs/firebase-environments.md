@@ -13,7 +13,7 @@ AD-16, AD-17, AD-18.
 | Web app | one web app | one web app |
 | Region | Firestore `(default)` and Functions `asia-southeast1`; Storage `us-east1` | same as `dev` |
 | Plan, budget | Blaze, 100,000 VND/month, alerts at 50/90/100% | Blaze, 100,000 VND/month, alerts at 50/90/100% |
-| App Check | monitor only until Story 1.5, then enforce | enforced from the start |
+| App Check | monitor only until sign-in is checked on `dev` (Story 1.5), then enforce | enforced from the start |
 | Used by | flavor `dev` (Android `--flavor dev`, web `FLAVOR=dev`), the web preview on Cloudflare | flavor `prod` |
 
 The Emulator uses project `demo-ourmoney` (alias `emulator`, also
@@ -139,6 +139,51 @@ the ports above. The Command tests call the handler through
 Functions Emulator. CI jobs for these tests, and deploying the rules to `dev`,
 are set up by hand after Story 1.2b.
 
+## Sign-in (Story 1.5)
+
+`FirebaseAuthService` (`lib/services/impl/firebase/`) is the only code that
+talks to Firebase Auth; screens see the `AuthService` interface.
+
+- Providers on both projects: Email/Password (without email link) and
+  Google. Nothing else (no Apple, no phone, no anonymous).
+- Google on web uses `signInWithPopup` (AD-18, never redirect). The popup
+  needs the page's domain in Authentication > Settings > Authorized domains:
+  `localhost` and the `workers.dev` main domain are there on `dev`; a
+  `pr-<number>` preview needs its own entry (the list takes no wildcard).
+  Email sign-in works on every domain.
+- Google on Android uses `signInWithProvider` (the Firebase browser flow in
+  a Custom Tab, no `google_sign_in` package). It needs the SHA-1 and SHA-256
+  of the signing key on the Firebase Android app, then a fresh
+  `google-services.json`. Done for the local debug keystore on `dev`; the
+  `prod` signing key comes with Epic 5. A missing SHA shows as "Không đăng
+  nhập được" in the app.
+- Signing in and resetting a password do not tell whether an email has an
+  account: wrong password, unknown email, malformed email and a disabled
+  account give one message, and a password reset always answers the same.
+  Creating an account does tell, on purpose: it says "Email này đã có tài
+  khoản" and offers sign-in and password reset. A new account gets a
+  verification email but can use the app unverified.
+- Verification and password reset emails are sent in the app's language
+  (`setLanguageCode`, today `vi`) with the console's email templates.
+- An unexpected sign-in failure (Google, email sign-in or account creation)
+  is passed to the `ErrorReporter` as `SignInFailedError(method, code)` with
+  the reason `sign-in failed`. It carries only the action and the Firebase
+  error code (for example `popup-blocked`, `unauthorized-domain`, or
+  `internal-error` for a missing SHA on Android), never the message, the
+  email or the password. Note: `ScrubbingErrorSink` (AD-15) still sends only
+  the error type name and the stack, so today the code is visible in debug
+  logs but does not reach Crashlytics or Sentry.
+- "Máy dùng chung" (web only, off by default): before signing in, Auth
+  persistence is set to `Persistence.NONE` (the session lives in memory;
+  reloading or closing the tab signs out) and Firestore to
+  `persistenceEnabled: false` (memory cache). The Firestore setting only
+  works before the first Firestore use, so nothing reads Firestore before
+  sign-in. A restored session at start is therefore never a shared-computer
+  one.
+- Automation tests sign up and sign in with email on the Auth Emulator
+  (`integration_test/app_test.dart`); Google sign-in cannot run there and is
+  covered by unit and widget tests with a fake.
+
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web
 
 Checked on 2026-11-28 with `firebase_crashlytics` 6.1.0: the Flutter plugin
@@ -207,8 +252,9 @@ Console status (2026-11-28):
 - [x] SHA-1 and SHA-256 of the local debug keystore on the `dev` Android
   app (Google sign-in on Android needs them); `android/app/src/dev/google-services.json`
   downloaded again afterwards. The `prod` signing key comes with Epic 5.
-- [ ] After sign-in works on `dev`: switch App Check on `dev` from monitor
-  to enforce.
+- [ ] After Google and email sign-in are checked by hand on the `dev`
+  build (Android and web): switch App Check on `dev` from monitor to
+  enforce.
 - [x] reCAPTCHA Enterprise site key `ourmoney-dev-web` on `ourmoney-dev`
   (domains `localhost`, `workers.dev`), in the repository variable
   `RECAPTCHA_SITE_KEY_DEV`.

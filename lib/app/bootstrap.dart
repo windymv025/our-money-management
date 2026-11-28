@@ -8,10 +8,12 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
@@ -28,11 +30,16 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// The backend ([backend], Firebase by default) is initialized for [target]
 /// (by default from the `USE_EMULATOR` dart-define) before the first frame.
 /// If that fails, the error is reported and the app still opens.
+///
+/// Sign-in goes through [auth], by default the Firebase adapter, created
+/// after the backend is initialized. It reports unexpected sign-in failures to
+/// the same [ErrorReporter] and sends its emails in the app's language.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
   BackendInitializer? backend,
   ErrorReporter? reporter,
+  AuthService? auth,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
@@ -52,6 +59,13 @@ void bootstrap(
             flavorProvider.overrideWithValue(flavor),
             backendTargetProvider.overrideWithValue(backendTarget),
             errorReporterProvider.overrideWithValue(errorReporter),
+            authServiceProvider.overrideWithValue(
+              auth ??
+                  FirebaseAuthService(
+                    reporter: errorReporter,
+                    languageCode: appLocale.languageCode,
+                  ),
+            ),
           ],
           child: const OurMoneyApp(),
         ),
