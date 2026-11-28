@@ -1,5 +1,6 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
-// and the paths only the server writes: `config/app`, `consents` and `audit_log`.
+// and the paths only the server writes: `config/app`, `consents` (each user
+// reads only their own) and `audit_log`.
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import { after, before, describe, it } from 'node:test';
 
@@ -122,22 +123,42 @@ describe('config/app', () => {
 });
 
 describe('consents', () => {
-  for (const [who, context] of CLIENTS) {
-    it(`cannot be read by a client, even the own records (${who})`, async () => {
-      const db = context().firestore();
-      await assertFails(db.doc(`consents/${ALICE_CONSENT}`).get());
-      await assertFails(db.doc(`consents/${BOB_CONSENT}`).get());
-      await assertFails(db.collection('consents').where('uid', '==', ALICE).get());
-      await assertFails(db.collection('consents').get());
-    });
+  it('a signed-in client can get its own record', async () => {
+    await assertSucceeds(alice().firestore().doc(`consents/${ALICE_CONSENT}`).get());
+  });
 
+  it("a signed-in client cannot get another user's record", async () => {
+    await assertFails(alice().firestore().doc(`consents/${BOB_CONSENT}`).get());
+  });
+
+  it('a signed-in client can list its own records, filtered on its uid', async () => {
+    await assertSucceeds(alice().firestore().collection('consents').where('uid', '==', ALICE).get());
+  });
+
+  it("a signed-in client cannot list another user's records or all records", async () => {
+    const db = alice().firestore();
+    await assertFails(db.collection('consents').where('uid', '==', BOB).get());
+    await assertFails(db.collection('consents').get());
+    await assertFails(db.collection('consents').where('purpose', '==', 'core').get());
+  });
+
+  it('a signed-out client cannot read any record', async () => {
+    const db = signedOut().firestore();
+    await assertFails(db.doc(`consents/${ALICE_CONSENT}`).get());
+    await assertFails(db.collection('consents').where('uid', '==', ALICE).get());
+    await assertFails(db.collection('consents').get());
+  });
+
+  for (const [who, context] of CLIENTS) {
     it(`cannot be created, changed or deleted by a client, even for oneself (${who})`, async () => {
       const db = context().firestore();
       await assertFails(
         db.doc('consents/consent-alice-new').set({ uid: ALICE, purpose: 'core', accepted: true }),
       );
+      await assertFails(db.doc(`consents/${ALICE_CONSENT}`).set({ uid: ALICE, purpose: 'core', accepted: false }));
       await assertFails(db.doc(`consents/${ALICE_CONSENT}`).update({ accepted: false }));
       await assertFails(db.doc(`consents/${ALICE_CONSENT}`).delete());
+      await assertFails(db.doc(`consents/${BOB_CONSENT}`).update({ accepted: false }));
     });
   }
 

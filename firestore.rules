@@ -8,23 +8,30 @@ rules_version = '2';
 // every rule has a test in test/rules/ (run on the Emulator).
 //
 // The Admin SDK used by the Commands (functions/, AD-5) bypasses these rules,
-// so "server only" below means: no client may read or write, only a Command
-// can. Rules may still read these documents with get().
+// so "server only" below means: no client may write, only a Command can.
+// Rules may still read these documents with get().
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // App-wide settings, for example `min_write_schema` (AD-12). Only the
-    // server writes it. Signed-in clients read it to tell why the server
-    // refused a write (outbox, AD-12), and the rules read it with get().
+    // App-wide settings, for example `min_write_schema` (AD-12) and
+    // `policy_version` / `privacy_policy_url` (Story 1.6). Only the server
+    // writes it. Signed-in clients read it to tell why the server refused a
+    // write (outbox, AD-12) and which terms version is current, and the rules
+    // read it with get().
     match /config/app {
       allow read: if request.auth != null;
       allow write: if false;
     }
 
-    // Consent evidence (AD-24), written only by the `recordConsent` Command.
-    // Server only, so the evidence keeps its value.
+    // Consent evidence (AD-24), written only by the `recordConsent` Command
+    // (server only, so the evidence keeps its value). A signed-in user may
+    // read their own records (`uid` equal to their uid), so the app can tell
+    // whether they consented to the current terms (Story 1.6). Nobody reads
+    // another user's records: a query must filter on the caller's own `uid`.
     match /consents/{consentId} {
-      allow read, write: if false;
+      allow get, list: if request.auth != null
+        && resource.data.uid == request.auth.uid;
+      allow write: if false;
     }
 
     // One row per Command call (AD-5). Server only.

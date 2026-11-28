@@ -1,12 +1,14 @@
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -36,6 +38,10 @@ abstract final class AppRoutes {
 
   /// Send a password reset link.
   static const String signInReset = '$signIn/$signInResetSegment';
+
+  /// S2: consent to the processing of personal data, after sign-in and
+  /// whenever the terms change.
+  static const String consent = '/consent';
 
   /// Path segment of [signInEmail] under [signIn].
   static const String signInEmailSegment = 'email';
@@ -74,9 +80,10 @@ abstract final class AppRoutes {
   static final String settings = AppDestination.settings.path;
 }
 
-/// The app's routes: the splash screen, the sign-in screens, and the
-/// navigation shell with one branch per bottom-bar tab (Trang chủ, Sổ, Báo
-/// cáo, Hộ); the other destinations are child routes of Hộ.
+/// The app's routes: the splash screen, the sign-in screens, the consent
+/// screen, and the navigation shell with one branch per bottom-bar tab
+/// (Trang chủ, Sổ, Báo cáo, Hộ); the other destinations are child routes of
+/// Hộ.
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -106,6 +113,7 @@ List<RouteBase> appRoutes() => [
       ),
     ],
   ),
+  GoRoute(path: AppRoutes.consent, builder: (_, _) => const ConsentScreen()),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) =>
         AppShell(navigationShell: navigationShell),
@@ -136,48 +144,67 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
   _ => null,
 };
 
-/// Where the router goes for the sign-in state [auth] at [location], or
-/// `null` to stay.
+/// Where the router goes for the sign-in state [auth] and the consent state
+/// [consent] at [location], or `null` to stay.
 ///
-/// - Loading: the splash screen, keeping [location] in its `from` parameter.
+/// - Sign-in state loading: the splash screen, keeping [location] in its
+///   `from` parameter.
 /// - Signed out, or the state failed: S1 (or the sign-in screen already
-///   open).
-/// - Signed in: away from the splash screen to its `from` location when it
-///   is a path of this app, otherwise Home; away from the sign-in screens to
-///   Home.
+///   open); the consent screen too goes to S1.
+/// - Signed in, consent state loading (or not read yet): the splash screen,
+///   keeping [location] in `from`.
+/// - Signed in without core consent for the current terms ([requireConsent]
+///   fails), or the consent state failed: S2, whatever was asked for.
+/// - Signed in with consent: away from the splash screen to its `from`
+///   location when it is a path of this app, otherwise Home; away from the
+///   sign-in and consent screens to Home.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
 String? authRedirect({
   required AsyncValue<AuthUser?> auth,
+  required AsyncValue<ConsentState?> consent,
   required Uri location,
 }) {
   final path = location.path;
   final onSplash = path == AppRoutes.splash;
   final onSignIn = _isSignInPath(path);
-  if (!auth.hasValue && !auth.hasError) {
-    if (onSplash) return null;
-    return Uri(
-      path: AppRoutes.splash,
-      queryParameters: {AppRoutes.fromParameter: location.toString()},
-    ).toString();
-  }
+  final onConsent = path == AppRoutes.consent;
+  if (!auth.hasValue && !auth.hasError) return _toSplash(location);
   // A failed state stream counts as signed out.
   final user = auth.hasValue ? auth.value : null;
   if (user == null) return onSignIn ? null : AppRoutes.signIn;
+  // A failed consent stream counts as no consent.
+  if (!consent.hasError &&
+      (consent.isLoading || !consent.hasValue || consent.value == null)) {
+    return _toSplash(location);
+  }
+  final state = consent.hasError ? null : consent.value;
+  if (requireConsent(state).isErr) return onConsent ? null : AppRoutes.consent;
   if (onSplash) {
     return _safeFrom(location.queryParameters[AppRoutes.fromParameter]) ??
         AppRoutes.home;
   }
-  if (onSignIn) return AppRoutes.home;
+  if (onSignIn || onConsent) return AppRoutes.home;
   return null;
+}
+
+/// The splash screen keeping [location] in its `from` parameter, or `null`
+/// when [location] is the splash screen already.
+String? _toSplash(Uri location) {
+  if (location.path == AppRoutes.splash) return null;
+  return Uri(
+    path: AppRoutes.splash,
+    queryParameters: {AppRoutes.fromParameter: location.toString()},
+  ).toString();
 }
 
 bool _isSignInPath(String path) =>
     path == AppRoutes.signIn || path.startsWith('${AppRoutes.signIn}/');
 
 /// [from] when it is a path inside the app (one leading `/`, no scheme or
-/// host) other than the splash or sign-in screens; otherwise `null`.
+/// host) other than the splash, sign-in or consent screens; otherwise
+/// `null`.
 String? _safeFrom(String? from) {
   if (from == null || !from.startsWith('/') || from.startsWith('//')) {
     return null;
@@ -186,7 +213,11 @@ String? _safeFrom(String? from) {
   if (from.contains(r'\')) return null;
   final uri = Uri.tryParse(from);
   if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
-  if (uri.path == AppRoutes.splash || _isSignInPath(uri.path)) return null;
+  if (uri.path == AppRoutes.splash ||
+      uri.path == AppRoutes.consent ||
+      _isSignInPath(uri.path)) {
+    return null;
+  }
   return from;
 }
 
@@ -197,29 +228,43 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
 
 /// The app's single [GoRouter]. It opens on [AppRoutes.home] (a deep link,
 /// such as `/reports` on the web, opens its own route instead), and
-/// [authRedirect] sends it to the splash or sign-in screen as the sign-in
-/// state requires.
+/// [authRedirect] sends it to the splash, sign-in or consent screen as the
+/// sign-in and consent states require.
 ///
-/// The sign-in state is listened to, not watched, so the router is built
-/// once and only re-runs its redirect when the state changes.
+/// Both states are listened to, not watched, so the router is built once and
+/// only re-runs its redirect when one of them changes.
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final auth = ValueNotifier<AsyncValue<AuthUser?>>(const AsyncLoading());
-  ref.listen(
-    authStateProvider,
-    (_, next) => auth.value = next,
-    fireImmediately: true,
+  final consent = ValueNotifier<AsyncValue<ConsentState?>>(
+    const AsyncLoading(),
   );
+  ref
+    ..listen(
+      authStateProvider,
+      (_, next) => auth.value = next,
+      fireImmediately: true,
+    )
+    ..listen(
+      consentStateProvider,
+      (_, next) => consent.value = next,
+      fireImmediately: true,
+    );
   final router = GoRouter(
     initialLocation: AppRoutes.home,
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
-    refreshListenable: auth,
-    redirect: (_, state) => authRedirect(auth: auth.value, location: state.uri),
+    refreshListenable: Listenable.merge([auth, consent]),
+    redirect: (_, state) => authRedirect(
+      auth: auth.value,
+      consent: consent.value,
+      location: state.uri,
+    ),
   );
   ref.onDispose(() {
     router.dispose();
     auth.dispose();
+    consent.dispose();
   });
   return router;
 }

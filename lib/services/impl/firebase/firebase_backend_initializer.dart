@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -15,10 +16,16 @@ import 'package:our_money/services/impl/firebase/firebase_options_prod.dart';
 /// Region of the Cloud Functions, the same as Firestore and Storage (AD-16).
 const String functionsRegion = 'asia-southeast1';
 
+/// A made-up API key for the Emulator. It is not a key of any project; it
+/// only has the shape of one (`A` and 38 more characters), because the
+/// Android Functions SDK refuses to call even the Emulator without a
+/// well-formed key.
+const String emulatorApiKey = 'AIzaDemoKeyForTheOurMoneyEmulatorOnly00';
+
 /// Options for the Emulator Suite: project `demo-ourmoney`, which does not
 /// exist, so no request can reach a real project.
 FirebaseOptions get emulatorFirebaseOptions => const FirebaseOptions(
-  apiKey: 'demo-api-key',
+  apiKey: emulatorApiKey,
   appId: kIsWeb
       ? '1:000000000000:web:0000000000000000000000'
       : '1:000000000000:android:0000000000000000000000',
@@ -53,8 +60,11 @@ const String _recaptchaSiteKeyDefine = String.fromEnvironment(
 /// - Emulator: initializes project `demo-ourmoney` and points Auth,
 ///   Firestore, Functions and Storage at the Emulator; App Check stays off.
 ///
-/// Crashlytics collection is turned off at every start (AD-17); only
-/// `ErrorReporter.setCollectionEnabled(true)` turns it on.
+/// On Android, Crashlytics and Analytics collection are turned off at every
+/// start (AD-17): both SDKs keep the last setting across launches, and that
+/// kept setting overrides the manifest flag. Only the consent state turns
+/// them on again (`ErrorReporter.setCollectionEnabled(true)`,
+/// `AnalyticsService.setCollectionEnabled(true)`).
 class FirebaseBackendInitializer implements BackendInitializer {
   /// Creates the initializer. `recaptchaSiteKey` defaults to the
   /// `RECAPTCHA_SITE_KEY` dart-define.
@@ -76,6 +86,7 @@ class FirebaseBackendInitializer implements BackendInitializer {
     }
     if (!kIsWeb) {
       await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(false);
+      await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(false);
     }
   }
 

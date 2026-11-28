@@ -268,5 +268,77 @@
   },
   "@authSharedDeviceDescription": {
     "description": "Web only: explanation under the shared computer checkbox."
+  },
+  "consentTitle": "Đồng ý xử lý dữ liệu cá nhân",
+  "@consentTitle": {
+    "description": "Title of the consent screen (S2), shown after the first sign-in and whenever the terms change."
+  },
+  "consentSensitiveData": "OurMoney xử lý dữ liệu cá nhân nhạy cảm của bạn: lịch sử giao dịch (số tiền, ngày, ghi chú, Danh mục) và thông tin tài khoản (Tài khoản tiền, số dư, email đăng nhập).",
+  "@consentSensitiveData": {
+    "description": "Consent screen: which sensitive personal data the app processes."
+  },
+  "consentPurposeHeading": "Dùng vào việc gì",
+  "@consentPurposeHeading": {
+    "description": "Consent screen: heading of the paragraph on the purpose of the processing."
+  },
+  "consentPurposeBody": "Để ghi chép, đồng bộ và hiển thị sổ tiền của Hộ cho bạn và những Thành viên bạn cho phép, trên mọi thiết bị bạn đăng nhập.",
+  "@consentPurposeBody": {
+    "description": "Consent screen: the purpose of the processing."
+  },
+  "consentStorageHeading": "Lưu ở đâu",
+  "@consentStorageHeading": {
+    "description": "Consent screen: heading of the paragraph on where the data is stored."
+  },
+  "consentStorageBody": "Dữ liệu được lưu trên Google Firebase tại Singapore, tức là được chuyển ra ngoài Việt Nam. Số liệu sử dụng và báo lỗi, nếu bạn bật, cũng được lưu ngoài Việt Nam.",
+  "@consentStorageBody": {
+    "description": "Consent screen: where the data is stored (outside Vietnam)."
+  },
+  "consentPolicyLink": "Đọc chính sách bảo mật",
+  "@consentPolicyLink": {
+    "description": "Consent screen: link that opens the privacy policy in the browser."
+  },
+  "consentPolicyUnavailable": "Chưa mở được chính sách bảo mật. Hãy thử lại sau.",
+  "@consentPolicyUnavailable": {
+    "description": "Snackbar when the privacy policy link has no address or the browser could not open it."
+  },
+  "consentOptionalHeading": "Không bắt buộc",
+  "@consentOptionalHeading": {
+    "description": "Consent screen: heading of the group of optional switches."
+  },
+  "consentAnalyticsTitle": "Gửi số liệu sử dụng ẩn danh",
+  "@consentAnalyticsTitle": {
+    "description": "Consent screen: optional switch for usage statistics (Analytics). Off by default."
+  },
+  "consentAnalyticsBody": "Giúp chúng tôi biết tính năng nào được dùng. Không kèm số tiền, ghi chú hay tên Tài khoản tiền, Danh mục, Quỹ.",
+  "@consentAnalyticsBody": {
+    "description": "Consent screen: explanation under the usage statistics switch."
+  },
+  "consentErrorReportsTitle": "Gửi báo lỗi",
+  "@consentErrorReportsTitle": {
+    "description": "Consent screen: optional switch for error reports. Off by default."
+  },
+  "consentErrorReportsBody": "Khi app gặp lỗi, gửi loại lỗi và vị trí trong code để chúng tôi sửa. Không kèm dữ liệu tài chính của bạn.",
+  "@consentErrorReportsBody": {
+    "description": "Consent screen: explanation under the error reports switch."
+  },
+  "consentCoreNote": "Chạm “Đồng ý và tiếp tục” là bạn đồng ý cho OurMoney xử lý dữ liệu nêu trên để cung cấp dịch vụ. Việc này bắt buộc để dùng OurMoney.",
+  "@consentCoreNote": {
+    "description": "Consent screen: sentence right above the main button saying that tapping it is the required core consent. Quotes the consentAgree label."
+  },
+  "consentVietnamesePrevails": "Nếu bản tiếng Việt và bản tiếng Anh khác nhau, bản tiếng Việt có giá trị.",
+  "@consentVietnamesePrevails": {
+    "description": "Consent screen: legal note that the Vietnamese text is the binding one."
+  },
+  "consentAgree": "Đồng ý và tiếp tục",
+  "@consentAgree": {
+    "description": "Consent screen: the main button; records the consent and opens the app."
+  },
+  "consentNetworkRequired": "Cần mạng để lưu lựa chọn của bạn.",
+  "@consentNetworkRequired": {
+    "description": "Consent screen error when saving the consent fails because the device is offline; followed by a Try again button."
+  },
+  "consentSaveFailed": "Không lưu được lựa chọn của bạn. Hãy thử lại.",
+  "@consentSaveFailed": {
+    "description": "Consent screen error when saving the consent fails for any other reason."
   }
 }

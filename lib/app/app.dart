@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -18,12 +19,16 @@ const List<LocalizationsDelegate<Object?>> appLocalizationsDelegates = [
 ];
 
 /// The root widget of OurMoney.
+///
+/// It keeps error reports and usage statistics in line with the user's
+/// consent ([consentCollectionProvider]) for as long as the app runs.
 class OurMoneyApp extends ConsumerWidget {
   /// Creates the root widget.
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(consentCollectionProvider);
     return MaterialApp.router(
       routerConfig: ref.watch(routerProvider),
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,

@@ -8,11 +8,15 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
@@ -34,12 +38,20 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// Sign-in goes through [auth], by default the Firebase adapter, created
 /// after the backend is initialized. It reports unexpected sign-in failures to
 /// the same [ErrorReporter] and sends its emails in the app's language.
+///
+/// Consent is read and recorded through [consent], by default the Firestore
+/// adapter, and usage statistics go through [analytics], by default Firebase
+/// Analytics on Android and nothing on web; both are created after the
+/// backend is initialized. Error reports and usage statistics are turned on
+/// only once the user consents to them.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
   BackendInitializer? backend,
   ErrorReporter? reporter,
   AuthService? auth,
+  ConsentRepository? consent,
+  AnalyticsService? analytics,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
@@ -65,6 +77,15 @@ void bootstrap(
                     reporter: errorReporter,
                     languageCode: appLocale.languageCode,
                   ),
+            ),
+            consentRepositoryProvider.overrideWithValue(
+              consent ?? FirestoreConsentRepository(reporter: errorReporter),
+            ),
+            analyticsServiceProvider.overrideWithValue(
+              analytics ??
+                  (kIsWeb
+                      ? const NoopAnalyticsService()
+                      : FirebaseAnalyticsService()),
             ),
           ],
           child: const OurMoneyApp(),

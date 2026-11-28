@@ -9,15 +9,19 @@ import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 
+import '../support/fake_analytics_service.dart';
 import '../support/fake_auth_service.dart';
+import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
 
 FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
@@ -71,12 +75,16 @@ void main() {
     final flutterOnError = FlutterError.onError;
     final platformOnError = PlatformDispatcher.instance.onError;
     try {
+      final consent = FakeConsentRepository.accepted();
+      final analytics = FakeAnalyticsService();
       bootstrap(
         Flavor.dev,
         target: target,
         backend: backend,
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
+        consent: consent,
+        analytics: analytics,
       );
       await tester.pumpAndSettle();
 
@@ -89,6 +97,8 @@ void main() {
       expect(container.read(flavorProvider), Flavor.dev);
       expect(container.read(backendTargetProvider), target);
       expect(container.read(errorReporterProvider), same(reporter));
+      expect(container.read(consentRepositoryProvider), same(consent));
+      expect(container.read(analyticsServiceProvider), same(analytics));
       addTearDown(LicenseRegistry.reset);
       final licenses = await tester.runAsync(
         () => LicenseRegistry.licenses.toList(),
@@ -142,6 +152,18 @@ void main() {
       auth as FirebaseAuthService;
       expect(auth.reporter, same(reporter));
       expect(auth.languageCode, appLocale.languageCode);
+      final consent = container.read(consentRepositoryProvider);
+      expect(consent, isA<FirestoreConsentRepository>());
+      consent as FirestoreConsentRepository;
+      expect(consent.reporter, same(reporter));
+      expect(consent.isWeb, kIsWeb);
+      // Tests run on the VM, as Android does; web gets the no-op service.
+      expect(
+        container.read(analyticsServiceProvider),
+        kIsWeb ? isA<NoopAnalyticsService>() : isA<FirebaseAnalyticsService>(),
+      );
+      // Nobody is signed in, so nothing turned collection on.
+      expect(reporter.isCollectionEnabled, isFalse);
 
       final l10n = await AppLocalizations.delegate.load(appLocale);
       await tester.tap(find.text(l10n.authContinueWithGoogle));
@@ -169,6 +191,8 @@ void main() {
         backend: _FakeBackend(error: failure),
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
       );
       await tester.pumpAndSettle();
 

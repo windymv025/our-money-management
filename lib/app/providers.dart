@@ -1,10 +1,16 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/consent/consent.dart';
+import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 part 'providers.g.dart';
 
@@ -40,3 +46,72 @@ Stream<AuthUser?> authState(Ref ref) =>
 /// parts, such as the shared-computer choice on the sign-in screen.
 @Riverpod(keepAlive: true)
 bool isWeb(Ref ref) => kIsWeb;
+
+/// The app's single [ConsentRepository]. Overridden in `bootstrap` with the
+/// Firestore adapter.
+@Riverpod(keepAlive: true)
+ConsentRepository consentRepository(Ref ref) =>
+    throw UnimplementedError('consentRepositoryProvider must be overridden.');
+
+/// The app's single [AnalyticsService]. Overridden in `bootstrap`: Firebase
+/// Analytics on Android, nothing on web.
+@Riverpod(keepAlive: true)
+AnalyticsService analyticsService(Ref ref) =>
+    throw UnimplementedError('analyticsServiceProvider must be overridden.');
+
+/// The signed-in user's [ConsentState]: `null` while nobody is signed in,
+/// loading until the repository answers, then every change.
+///
+/// Firestore is read only after sign-in (the shared-computer settings must
+/// reach Firestore before its first use), and only the signed-in user's own
+/// records.
+@Riverpod(keepAlive: true)
+Stream<ConsentState?> consentState(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(consentRepositoryProvider).watch(uid);
+}
+
+/// Keeps error reports and usage statistics in line with the consent state
+/// (AD-17): each is on only while its consent is on; loading, a read error,
+/// no consent and signed out all turn both off.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+void consentCollection(Ref ref) {
+  final reporter = ref.watch(errorReporterProvider);
+  final analytics = ref.watch(analyticsServiceProvider);
+  bool? errorReportsOn;
+  bool? analyticsOn;
+  var pending = Future<void>.value();
+  ref.listen(consentStateProvider, (_, next) {
+    final state = next.isLoading || next.hasError ? null : next.value;
+    final errorReports = state?.errorReportsEnabled ?? false;
+    final usage = state?.analyticsEnabled ?? false;
+    if (errorReports == errorReportsOn && usage == analyticsOn) return;
+    errorReportsOn = errorReports;
+    analyticsOn = usage;
+    // One switch at a time, in order, so a quick on-off cannot end on.
+    pending = pending.then((_) async {
+      // Neither switch throws by contract; keep the chain alive anyway.
+      try {
+        await reporter.setCollectionEnabled(enabled: errorReports);
+      } on Object {
+        // Ignored, see above.
+      }
+      try {
+        await analytics.setCollectionEnabled(enabled: usage);
+      } on Object {
+        // Ignored, see above.
+      }
+    });
+  }, fireImmediately: true);
+}
+
+/// Opens a link outside the app; returns whether it opened.
+typedef LinkOpener = Future<bool> Function(Uri uri);
+
+/// Opens links in the external browser. Tests override it.
+@Riverpod(keepAlive: true)
+LinkOpener linkOpener(Ref ref) =>
+    (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);

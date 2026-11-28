@@ -5,10 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 
+import 'fake_analytics_service.dart';
+import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
 
 /// The user a [FakeAuthService] signs in by default.
@@ -159,18 +163,31 @@ class FakeAuthService implements AuthService {
 
 /// [OurMoneyApp] in a [ProviderScope] with [auth] as the [AuthService],
 /// [reporter] (by default a [RecordingErrorReporter]) as the
-/// [ErrorReporter], and [isWeb] for the web-only parts.
+/// [ErrorReporter], [consent] (by default a user who consented) as the
+/// [ConsentRepository], [analytics] (by default a [FakeAnalyticsService])
+/// as the [AnalyticsService], and [isWeb] for the web-only parts.
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
+  ConsentRepository? consent,
+  AnalyticsService? analytics,
+  LinkOpener? linkOpener,
   bool isWeb = false,
+  Widget child = const OurMoneyApp(),
 }) => ProviderScope(
   overrides: [
     authServiceProvider.overrideWithValue(auth),
     errorReporterProvider.overrideWithValue(
       reporter ?? RecordingErrorReporter(),
     ),
+    consentRepositoryProvider.overrideWithValue(
+      consent ?? FakeConsentRepository.accepted(),
+    ),
+    analyticsServiceProvider.overrideWithValue(
+      analytics ?? FakeAnalyticsService(),
+    ),
+    if (linkOpener != null) linkOpenerProvider.overrideWithValue(linkOpener),
     isWebProvider.overrideWithValue(isWeb),
   ],
-  child: const OurMoneyApp(),
+  child: child,
 );

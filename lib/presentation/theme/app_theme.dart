@@ -27,6 +27,10 @@ const double textFieldFocusedBorderWidth = 2;
 /// Border width of an unchecked checkbox (DESIGN `checkbox` `borderWidth`).
 const double checkboxBorderWidth = 2;
 
+/// Border width of the track of a switch that is off (DESIGN
+/// `toggle-switch` `trackOffBorderWidth`).
+const double switchTrackOffBorderWidth = 2;
+
 /// Opacity of a disabled control, as DESIGN gives for its other controls
 /// (`disabledOpacity`).
 const double disabledOpacity = 0.38;
@@ -84,6 +88,7 @@ ThemeData buildAppTheme(Brightness brightness, {TargetPlatform? platform}) {
     iconButtonTheme: IconButtonThemeData(style: _iconButtonStyle()),
     inputDecorationTheme: _inputDecorationTheme(colors),
     checkboxTheme: _checkboxTheme(colors),
+    switchTheme: _switchTheme(colors),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.surfaceContainerLowest,
       modalBackgroundColor: colors.surfaceContainerLowest,
@@ -278,5 +283,45 @@ CheckboxThemeData _checkboxTheme(AppColors colors) {
         width: checkboxBorderWidth,
       );
     }),
+  );
+}
+
+/// DESIGN `toggle-switch`: on, a `primary` track with an `on-primary` thumb
+/// holding a `primary` check; off, a `surface-container-highest` track with a
+/// 2px `outline` border and an `outline` thumb. Disabled, the same colours at
+/// [disabledOpacity]. The 52x32 size is the Material 3 default.
+SwitchThemeData _switchTheme(AppColors colors) {
+  Color faded(Color color, Set<WidgetState> states) =>
+      states.contains(WidgetState.disabled)
+      ? color.withValues(alpha: disabledOpacity)
+      : color;
+  return SwitchThemeData(
+    trackColor: WidgetStateProperty.resolveWith(
+      (states) => faded(
+        states.contains(WidgetState.selected)
+            ? colors.primary
+            : colors.surfaceContainerHighest,
+        states,
+      ),
+    ),
+    thumbColor: WidgetStateProperty.resolveWith(
+      (states) => faded(
+        states.contains(WidgetState.selected)
+            ? colors.onPrimary
+            : colors.outline,
+        states,
+      ),
+    ),
+    trackOutlineColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? Colors.transparent
+          : faded(colors.outline, states),
+    ),
+    trackOutlineWidth: const WidgetStatePropertyAll(switchTrackOffBorderWidth),
+    thumbIcon: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected)
+          ? Icon(Icons.check, color: faded(colors.primary, states))
+          : null,
+    ),
   );
 }
