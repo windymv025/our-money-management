@@ -13,6 +13,19 @@ import 'package:material_ui/material_ui.dart';
 /// `confirm-dialog` and `bottom-sheet` `scrimOpacity`).
 const double scrimOpacity = 0.32;
 
+/// Opacity of the `surface` background of the top app bar (DESIGN
+/// `top-app-bar` `backgroundOpacity`). Solid under high contrast.
+const double topAppBarOpacity = 0.85;
+
+/// Opacity of the `surface` background of the bottom navigation bar (DESIGN
+/// `bottom-nav` `backgroundOpacity`). Solid under high contrast.
+const double bottomNavOpacity = 0.9;
+
+/// Blur behind the top app bar and the bottom navigation bar, in logical
+/// pixels (DESIGN `top-app-bar` and `bottom-nav` `backdropBlur`). Off under
+/// high contrast.
+const double barBackdropBlur = 24;
+
 /// Light-mode colours, keyed by the DESIGN token name.
 const Map<String, Color> lightColorTokens = {
   'primary': Color(0xFF0F766E),

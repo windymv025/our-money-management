@@ -22,6 +22,7 @@ const List<String> appFontAssets = [
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await loadAppFonts();
+  await loadMaterialIcons();
   final comparator = goldenFileComparator;
   if (comparator is LocalFileComparator) {
     goldenFileComparator = TolerantGoldenFileComparator(
@@ -38,6 +39,14 @@ Future<void> loadAppFonts() async {
   for (final asset in appFontAssets) {
     loader.addFont(rootBundle.load(asset));
   }
+  await loader.load();
+}
+
+/// Loads the bundled Material Icons font, so icons in goldens are drawn
+/// instead of the test font's boxes.
+Future<void> loadMaterialIcons() async {
+  final loader = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
   await loader.load();
 }
 

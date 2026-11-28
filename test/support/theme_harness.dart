@@ -5,14 +5,16 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 /// Sets the test view: logical [size] at device pixel ratio 1, the system
-/// [brightness], the system [textScale] and the reduced-motion flag
-/// ([disableAnimations]). Everything is reset when the test ends.
+/// [brightness], the system [textScale], the reduced-motion flag
+/// ([disableAnimations]) and the high-contrast flag ([highContrast]).
+/// Everything is reset when the test ends.
 void setUpTestView(
   WidgetTester tester, {
   Size size = const Size(360, 640),
   Brightness brightness = Brightness.light,
   double textScale = 1,
   bool disableAnimations = false,
+  bool highContrast = false,
 }) {
   final dispatcher = tester.platformDispatcher;
   tester.view
@@ -21,9 +23,10 @@ void setUpTestView(
   dispatcher
     ..platformBrightnessTestValue = brightness
     ..textScaleFactorTestValue = textScale;
-  if (disableAnimations) {
-    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
-      disableAnimations: true,
+  if (disableAnimations || highContrast) {
+    dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+      disableAnimations: disableAnimations,
+      highContrast: highContrast,
     );
   }
   addTearDown(() {

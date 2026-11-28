@@ -1,0 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/shell/full_screen_page.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+
+import 'theme_harness.dart';
+
+/// Path of a root route outside the shell that shows a [FullScreenPage],
+/// standing in for a full-screen edit screen.
+const String testEditPath = '/test-edit';
+
+/// Title of the [FullScreenPage] at [testEditPath].
+const String testEditTitle = 'Giao dịch mới';
+
+/// Compact phone size used by most tests.
+const Size compactSize = Size(360, 800);
+
+/// Expanded desktop size used by most tests.
+const Size expandedSize = Size(1280, 800);
+
+/// Pumps the app's routes ([appRoutes]) plus [testEditPath] in a
+/// [GoRouter] that starts at [location], with the OurMoney themes and
+/// [locale], on a view of [size]. Returns the router.
+Future<GoRouter> pumpShell(
+  WidgetTester tester, {
+  String location = '/home',
+  Size size = compactSize,
+  Locale locale = appLocale,
+  double textScale = 1,
+  bool highContrast = false,
+  Brightness brightness = Brightness.light,
+}) async {
+  setUpTestView(
+    tester,
+    size: size,
+    textScale: textScale,
+    highContrast: highContrast,
+    brightness: brightness,
+  );
+  final router = GoRouter(
+    initialLocation: location,
+    routes: [
+      ...appRoutes(),
+      GoRoute(
+        path: testEditPath,
+        builder: (_, _) => const FullScreenPage(
+          title: testEditTitle,
+          child: SizedBox.expand(),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        debugShowCheckedModeBanner: false,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
+}
+
+/// The current path of [router].
+String currentPath(GoRouter router) => router.state.uri.path;
+
+/// Changes the logical size of the test view and lets the frame settle.
+Future<void> resizeView(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  await tester.pumpAndSettle();
+}

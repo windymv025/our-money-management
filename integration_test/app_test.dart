@@ -13,7 +13,13 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
-import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/shell/app_bottom_nav.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/app_shell.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -43,7 +49,7 @@ void main() {
     await const FirebaseBackendInitializer().initialize(_emulator);
   });
 
-  testWidgets('app starts on the Emulator and opens the splash screen', (
+  testWidgets('app starts on the Emulator and opens the navigation frame', (
     tester,
   ) async {
     // Same flavor resolution as main(): `--flavor dev` on Android,
@@ -109,33 +115,103 @@ void main() {
     await tester.pumpAndSettle();
 
     final l10n = await AppLocalizations.delegate.load(appLocale);
-    expect(find.byType(SplashScreen), findsOneWidget);
-    expect(find.text(l10n.appTitle), findsOneWidget);
-    expect(find.text(l10n.splashLoading), findsOneWidget);
+
+    // A phone (and the 390-wide CI browser) is compact: top bar, bottom bar
+    // and Home's empty state.
+    expect(find.byType(AppShell), findsOneWidget);
+    expect(find.byType(AppTopBar), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsOneWidget);
+    expect(find.byType(AppSidebarNav), findsNothing);
+    expect(find.byType(FabRecord), findsOneWidget);
+    _expectEmptyState(tester, AppDestination.home, l10n);
 
     // The theme follows the system brightness, and text uses the bundled
     // Plus Jakarta Sans.
-    final context = tester.element(find.byType(SplashScreen));
+    final context = tester.element(find.byType(DestinationPage));
     final brightness = MediaQuery.platformBrightnessOf(context);
     expect(Theme.of(context).brightness, brightness);
     final expectedColors = brightness == Brightness.dark
         ? AppColors.dark
         : AppColors.light;
     expect(context.appColors, expectedColors);
-    final splashMaterial = tester.widget<Material>(
+    final pageMaterial = tester.widget<Material>(
       find
           .descendant(
-            of: find.byType(SplashScreen),
+            of: find.byType(DestinationPage),
             matching: find.byType(Material),
           )
           .first,
     );
-    expect(splashMaterial.color, expectedColors.surface);
-    for (final text in [l10n.appTitle, l10n.splashLoading]) {
+    expect(pageMaterial.color, expectedColors.surface);
+    for (final text in [l10n.appTitle, l10n.emptyHomeTitle]) {
       final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }
 
-    await takeScreenshot(binding, tester, '01-splash');
+    await takeScreenshot(binding, tester, '01-home');
+
+    // Through the other three tabs.
+    for (final (destination, shot) in [
+      (AppDestination.book, '02-book'),
+      (AppDestination.reports, '03-reports'),
+      (AppDestination.household, '04-household'),
+    ]) {
+      await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
+      await tester.pumpAndSettle();
+      _expectEmptyState(tester, destination, l10n);
+      await takeScreenshot(binding, tester, shot);
+    }
+
+    // An expanded window: the sidebar replaces both bars.
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.physicalSize = const Size(1280, 800) * ratio;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSidebarNav), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsNothing);
+    expect(find.byType(AppTopBar), findsNothing);
+    final funds = AppDestination.funds.label(l10n);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(funds),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectEmptyState(tester, AppDestination.funds, l10n);
+    await takeScreenshot(binding, tester, '05-sidebar');
+
+    // Back to the phone size: Funds stays open as a child of the household tab.
+    final semantics = tester.ensureSemantics();
+    tester.view.resetPhysicalSize();
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBottomNav), findsOneWidget);
+    expect(find.byType(AppSidebarNav), findsNothing);
+    expect(
+      tester.getSemantics(
+        _inBottomNav(
+          find.bySemanticsLabel(AppDestination.household.label(l10n)),
+        ),
+      ),
+      isSemantics(isSelected: true),
+    );
+    expect(find.byType(BackButton), findsOneWidget);
+    _expectEmptyState(tester, AppDestination.funds, l10n);
+    semantics.dispose();
   });
+}
+
+Finder _inBottomNav(Finder matching) =>
+    find.descendant(of: find.byType(AppBottomNav), matching: matching);
+
+/// Expects the visible screen to be [destination] with its empty state.
+void _expectEmptyState(
+  WidgetTester tester,
+  AppDestination destination,
+  AppLocalizations l10n,
+) {
+  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
+  expect(page.destination, destination);
+  expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
+  expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
 }
