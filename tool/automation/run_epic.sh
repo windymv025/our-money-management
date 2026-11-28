@@ -303,14 +303,24 @@ stop_emulator() {
 }
 
 pre_pr_gate() {
-  local device body=$LOG_DIR/$NUM-pr-body.md
+  local device body=$LOG_DIR/$NUM-pr-body.md report=$LOG_DIR/$NUM-security-review.md
   device=$(android_device)
   [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
+
+  # /security-review ends the session with its report, so it gets a session
+  # of its own; the gate session then reads the report and fixes findings.
+  run_claude security "/security-review"
+  printf '%s\n' "$CLAUDE_RESULT" >"$report"
+  [ -s "$report" ] || stop "the security review wrote no report to $report"
+  require_clean_tree
+
   start_emulator
 
   run_claude gate "You are the pre-PR gate for branch $BRANCH (story $LABEL, spec $SPEC). Base: main.
 Do these in order:
-1. Run /security-review on this branch's changes against main. Fix every high or medium finding and commit the fix.
+Do all the steps in this one session; do not stop after any of them.
+1. Read the security review of this branch against main in $report (already done; do not run /security-review).
+   Fix every high or medium finding it lists and commit the fix.
 2. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test),
    plus the automation tests on the connected Android device: flutter test integration_test --flavor dev -d $device
    (this script already runs the Firebase Emulator Suite for them; never start or stop it yourself).
