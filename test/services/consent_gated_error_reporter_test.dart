@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/report_scrubber.dart';
 
 import '../support/fake_error_reporter.dart';
 
@@ -13,6 +14,20 @@ class _ThrowingSink implements ErrorSink {
     String? reason,
   }) async {
     throw StateError('sink down');
+  }
+}
+
+class _SwitchableSink extends RecordingErrorSink
+    implements SwitchableErrorSink {
+  new({this.failSwitch = false});
+
+  final bool failSwitch;
+  final List<bool> switches = [];
+
+  @override
+  Future<void> setCollectionEnabled({required bool enabled}) async {
+    if (failSwitch) throw StateError('switch failed');
+    switches.add(enabled);
   }
 }
 
@@ -54,7 +69,54 @@ void main() {
       expect(reporter.isCollectionEnabled, isTrue);
       expect(sink.sent, hasLength(1));
       expect(sink.sent.single.fatal, isTrue);
-      expect(sink.sent.single.reason, 'test');
+    });
+
+    test('the sink only gets the error type and stack (AD-15)', () async {
+      final stack = StackTrace.current;
+      await reporter.setCollectionEnabled(enabled: true);
+      await reporter.recordError(
+        StateError('Số dư 20.000 ₫ của Ví Mẹ'),
+        stack,
+        reason: 'while showing Ví Mẹ',
+      );
+
+      final sent = sink.sent.single;
+      expect(sent.error, const ScrubbedError('StateError'));
+      expect(sent.error.toString(), 'StateError');
+      expect(sent.stack, same(stack));
+      expect(sent.reason, isNull);
+    });
+
+    test('logs the full error on the device only', () async {
+      final error = StateError('Số dư 20.000 ₫ của Ví Mẹ');
+      await reporter.recordError(error, StackTrace.current);
+
+      expect(localErrors.single, same(error));
+    });
+
+    test('switches the SDK of a switchable sink with the flag', () async {
+      final switchable = _SwitchableSink();
+      final gated = ConsentGatedErrorReporter(
+        sink: switchable,
+        localLog: (error, stack, {required fatal}) => localErrors.add(error),
+      );
+
+      await gated.setCollectionEnabled(enabled: true);
+      await gated.setCollectionEnabled(enabled: false);
+
+      expect(switchable.switches, [true, false]);
+      expect(gated.isCollectionEnabled, isFalse);
+    });
+
+    test('never throws when the SDK switch fails', () async {
+      final gated = ConsentGatedErrorReporter(
+        sink: _SwitchableSink(failSwitch: true),
+        localLog: (error, stack, {required fatal}) => localErrors.add(error),
+      );
+
+      await expectLater(gated.setCollectionEnabled(enabled: true), completes);
+      expect(gated.isCollectionEnabled, isTrue);
+      expect(localErrors.single, isA<StateError>());
     });
 
     test('stops sending after collection is disabled again', () async {

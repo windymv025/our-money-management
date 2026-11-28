@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082539481188",
+    "project_id": "ourmoney-dev",
+    "storage_bucket": "ourmoney-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082539481188:android:d31bd826c9ab106147a771",
+        "android_client_info": {
+          "package_name": "com.ourmoney.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCzFykTopOwpKsyemix035EIWl99DRdds4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

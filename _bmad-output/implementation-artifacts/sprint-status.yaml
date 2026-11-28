@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 11-27-2026 22:21
+last_updated: 11-28-2026 12:00
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -37,7 +37,7 @@ story_location: _bmad-output/implementation-artifacts
 development_status:
   epic-1: in-progress
   1-1-khung-app-flutter-chạy-được-trên-android-và-web: done
-  1-2-hai-môi-trường-firebase-và-emulator: backlog
+  1-2-hai-môi-trường-firebase-và-emulator: review
   1-2b-bộ-test-security-rules-khuôn-command-và-cảnh-báo: backlog
   1-3-hệ-thiết-kế-ourmoney-trong-app-token-sáng-tối: backlog
   1-4-khung-điều-hướng-thích-ứng-theo-kích-thước-màn-hình: backlog

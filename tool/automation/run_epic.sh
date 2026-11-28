@@ -39,7 +39,8 @@ if [ -z "${RUN_EPIC_COPY:-}" ]; then
   cp "$0" "$copy"
   RUN_EPIC_COPY=1 exec bash "$copy" "$@"
 fi
-trap 'rm -f "$0" 2>/dev/null || true' EXIT
+EMULATOR_PID=""
+trap 'stop_emulator; rm -f "$0" 2>/dev/null || true' EXIT
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
@@ -100,7 +101,7 @@ stop() {
 
 require_tools() {
   local tool
-  for tool in git gh claude jq flutter adb; do
+  for tool in git gh claude jq flutter adb npx java curl; do
     command -v "$tool" >/dev/null || stop "'$tool' is not on PATH"
   done
   gh auth status >/dev/null 2>&1 || stop "gh is not logged in (run: gh auth login)"
@@ -252,16 +253,67 @@ $UNATTENDED_RULES"
   require_clean_tree
 }
 
+# The automation tests always run against the Firebase Emulator Suite
+# (project demo-ourmoney, never a real project). This script starts it, so
+# the claude sessions never need to run firebase-tools themselves.
+FIREBASE_TOOLS_VERSION=15.37.0
+
+EMULATOR_PORTS="8080 9099 9199" # Firestore, Auth, Storage
+
+port_answers() { curl -s -o /dev/null "http://127.0.0.1:$1"; }
+
+start_emulator() {
+  [ -f firebase.json ] || return 0
+  local port
+  for port in $EMULATOR_PORTS; do
+    ! port_answers "$port" ||
+      stop "port $port is already in use (a leftover Firebase Emulator?); stop it and rerun"
+  done
+  log "starting the Firebase Emulator Suite (demo-ourmoney)"
+  npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" emulators:start --project demo-ourmoney >>"$LOG_DIR/$NUM-emulator.log" 2>&1 &
+  EMULATOR_PID=$!
+  local waited=0 ready
+  while :; do
+    ready=true
+    for port in $EMULATOR_PORTS; do
+      port_answers "$port" || ready=false
+    done
+    [ "$ready" = true ] && break
+    sleep 2
+    waited=$((waited + 2))
+    kill -0 "$EMULATOR_PID" 2>/dev/null ||
+      stop "the Firebase Emulator exited; see $LOG_DIR/$NUM-emulator.log"
+    [ "$waited" -lt 180 ] ||
+      stop "the Firebase Emulator did not start in 180 s; see $LOG_DIR/$NUM-emulator.log"
+  done
+}
+
+# Stops the whole process tree: under Git Bash, killing the npx PID alone
+# leaves the Java emulators running and holding the ports.
+stop_emulator() {
+  [ -n "$EMULATOR_PID" ] || return 0
+  if [ -f "/proc/$EMULATOR_PID/winpid" ]; then
+    taskkill //T //F //PID "$(cat "/proc/$EMULATOR_PID/winpid")" >/dev/null 2>&1 || true
+  else
+    pkill -P "$EMULATOR_PID" 2>/dev/null || true
+    kill "$EMULATOR_PID" 2>/dev/null || true
+  fi
+  wait "$EMULATOR_PID" 2>/dev/null || true
+  EMULATOR_PID=""
+}
+
 pre_pr_gate() {
   local device body=$LOG_DIR/$NUM-pr-body.md
   device=$(android_device)
   [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
+  start_emulator
 
   run_claude gate "You are the pre-PR gate for branch $BRANCH (story $LABEL, spec $SPEC). Base: main.
 Do these in order:
 1. Run /security-review on this branch's changes against main. Fix every high or medium finding and commit the fix.
 2. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test),
    plus the automation tests on the connected Android device: flutter test integration_test --flavor dev -d $device
+   (this script already runs the Firebase Emulator Suite for them; never start or stop it yourself).
    Fix failures and commit. Never weaken, skip or delete tests or checks to make them pass.
 3. Delete temp files and scratch output with no lasting value. Never delete tracked files that this story did not add.
 4. Leave the working tree clean: every change committed (English, Conventional Commits).
@@ -273,6 +325,7 @@ Do these in order:
 $UNATTENDED_RULES
 The last line of your reply must be exactly 'GATE: PASS' or 'GATE: FAIL <reason>'."
 
+  stop_emulator
   case "$(last_line)" in
     "GATE: PASS") ;;
     *) stop "pre-PR gate for $LABEL did not pass: $(last_line)" ;;

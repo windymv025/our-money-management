@@ -35,3 +35,13 @@ abstract interface class ErrorSink {
     String? reason,
   });
 }
+
+/// An [ErrorSink] whose SDK has its own collection switch, for example
+/// Crashlytics.
+///
+/// [ErrorReporter.setCollectionEnabled] turns that switch on and off too, so
+/// the SDK collects nothing on its own before consent.
+abstract interface class SwitchableErrorSink implements ErrorSink {
+  /// Turns collection of the SDK behind this sink on or off.
+  Future<void> setCollectionEnabled({required bool enabled});
+}

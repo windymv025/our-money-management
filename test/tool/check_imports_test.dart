@@ -100,6 +100,42 @@ import 'stub.dart'
     expect(findViolations(root), isEmpty);
   });
 
+  test('allows Sentry only in services/impl/', () {
+    writeFile(
+      'lib/services/impl/sentry_error_sink.dart',
+      "import 'package:sentry_flutter/sentry_flutter.dart';\n",
+    );
+    writeFile('lib/app/bootstrap.dart', '''
+import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:sentry/sentry.dart';
+import 'package:sentryish/a.dart';
+''');
+
+    expect(findViolations(root).map((v) => '${v.path}:${v.package}'), [
+      'lib/app/bootstrap.dart:sentry_flutter',
+      'lib/app/bootstrap.dart:sentry',
+    ]);
+  });
+
+  test(
+    'flags every Firebase SDK of this story outside the allowed folders',
+    () {
+      writeFile('lib/presentation/x.dart', '''
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+''');
+
+      expect(findViolations(root).map((v) => v.package), [
+        'firebase_storage',
+        'firebase_app_check',
+        'firebase_crashlytics',
+        'cloud_firestore',
+      ]);
+    },
+  );
+
   test('catches every RevenueCat Flutter package', () {
     writeFile(
       'lib/presentation/paywall.dart',

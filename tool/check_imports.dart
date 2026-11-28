@@ -1,6 +1,6 @@
 // Checks the layering rules of AD-1: only `lib/data/` and `lib/services/impl/`
-// may import the Firebase, AdMob or RevenueCat SDKs, and `lib/domain/` stays
-// pure Dart (no Flutter, `material_ui` or `dart:ui`).
+// may import the Firebase, Sentry, AdMob or RevenueCat SDKs, and
+// `lib/domain/` stays pure Dart (no Flutter, `material_ui` or `dart:ui`).
 //
 // Usage: dart run tool/check_imports.dart [project_root]
 // Exits with code 1 and lists every violation when one is found.
@@ -10,7 +10,7 @@ import 'dart:io';
 /// Packages that only `lib/data/` and `lib/services/impl/` may import.
 final RegExp forbiddenPackage = RegExp(
   r'^(firebase_\w+|cloud_firestore\w*|cloud_functions\w*|google_mobile_ads|'
-  r'purchases_\w*flutter)$',
+  r'purchases_\w*flutter|sentry(_\w+)?)$',
 );
 
 /// Packages that `lib/domain/` may not import: it is pure Dart.
@@ -103,7 +103,8 @@ int runCheck(Directory projectRoot, StringSink out) {
   }
   out.writeln(
     'check_imports: only ${allowedFolders.join(' and ')} may import '
-    'Firebase, AdMob or RevenueCat SDKs, and $domainFolder may not import '
+    'Firebase, Sentry, AdMob or RevenueCat SDKs, and $domainFolder may not '
+    'import '
     'Flutter, material_ui or dart:ui (AD-1).',
   );
   violations.forEach(out.writeln);

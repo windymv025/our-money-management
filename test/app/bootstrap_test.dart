@@ -8,6 +8,8 @@ import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/services/backend_initializer.dart';
+import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 
 import '../support/fake_error_reporter.dart';
@@ -18,6 +20,23 @@ FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
   library: 'bootstrap_test',
   context: ErrorDescription('while testing'),
 );
+
+class _FakeBackend implements BackendInitializer {
+  new({this.error, this.hang = false});
+
+  final Error? error;
+  final bool hang;
+  final List<BackendTarget> targets = [];
+
+  @override
+  Future<void> initialize(BackendTarget target) {
+    targets.add(target);
+    if (hang) return Completer<void>().future;
+    final failure = error;
+    if (failure != null) return Future.error(failure);
+    return Future.value();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,19 +58,29 @@ void main() {
     tester,
   ) async {
     final reporter = RecordingErrorReporter();
+    final backend = _FakeBackend();
+    const target = BackendTarget.emulator(emulatorHost: 'localhost');
     // Restored inside the test: the test binding checks FlutterError.onError
     // before tearDown runs.
     final flutterOnError = FlutterError.onError;
     final platformOnError = PlatformDispatcher.instance.onError;
     try {
-      bootstrap(Flavor.dev, reporter: reporter);
+      bootstrap(
+        Flavor.dev,
+        target: target,
+        backend: backend,
+        reporter: reporter,
+      );
       await tester.pumpAndSettle();
 
+      expect(backend.targets, [target]);
+      expect(reporter.recorded, isEmpty);
       expect(find.byType(SplashScreen), findsOneWidget);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(SplashScreen)),
       );
       expect(container.read(flavorProvider), Flavor.dev);
+      expect(container.read(backendTargetProvider), target);
       expect(container.read(errorReporterProvider), same(reporter));
 
       final flutterError = StateError('flutter');
@@ -71,6 +100,75 @@ void main() {
       FlutterError.onError = flutterOnError;
       PlatformDispatcher.instance.onError = platformOnError;
     }
+  });
+
+  testWidgets('when the backend fails to start, the error is reported and '
+      'the app still opens', (tester) async {
+    final reporter = RecordingErrorReporter();
+    final failure = StateError('no network');
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      bootstrap(
+        Flavor.prod,
+        target: const BackendTarget.project(Flavor.prod),
+        backend: _FakeBackend(error: failure),
+        reporter: reporter,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(reporter.recorded.single.error, same(failure));
+      expect(reporter.recorded.single.fatal, isFalse);
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
+  group('initializeBackend', () {
+    test('initializes the backend for the target', () async {
+      final backend = _FakeBackend();
+      final reporter = RecordingErrorReporter();
+
+      await initializeBackend(
+        backend,
+        const BackendTarget.project(Flavor.dev),
+        reporter,
+      );
+
+      expect(backend.targets, [const BackendTarget.project(Flavor.dev)]);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('reports an error instead of throwing', () async {
+      final reporter = RecordingErrorReporter();
+      final failure = UnsupportedError('bad config');
+
+      await expectLater(
+        initializeBackend(
+          _FakeBackend(error: failure),
+          const BackendTarget.project(Flavor.dev),
+          reporter,
+        ),
+        completes,
+      );
+
+      expect(reporter.recorded.single.error, same(failure));
+    });
+
+    test('reports a timeout when the backend never answers', () async {
+      final reporter = RecordingErrorReporter();
+
+      await initializeBackend(
+        _FakeBackend(hang: true),
+        const BackendTarget.project(Flavor.dev),
+        reporter,
+        timeout: const Duration(milliseconds: 10),
+      );
+
+      expect(reporter.recorded.single.error, isA<TimeoutException>());
+    });
   });
 
   group('installErrorHandlers', () {
