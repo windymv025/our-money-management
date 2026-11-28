@@ -1,0 +1,114 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// Minimum height of the top app bar below the status bar (DESIGN
+/// `top-app-bar` `minHeight`).
+const double topAppBarMinHeight = 64;
+
+/// What the top app bar shows before its title.
+enum AppTopBarLeading {
+  /// Nothing: the root screen of a tab.
+  none,
+
+  /// A back button: a child screen inside a tab.
+  back,
+
+  /// A close (✕) button: a full-screen edit screen.
+  close,
+}
+
+/// DESIGN `top-app-bar`: [title] in `headline-sm`, after a back or close
+/// button when [leading] asks for one.
+///
+/// The background is `surface` at [topAppBarOpacity] with a
+/// [barBackdropBlur] blur, solid and unblurred under high contrast, with the
+/// `bar-top` shadow. The bar is at least [topAppBarMinHeight] tall and grows
+/// with large text: [preferredSize] only caps how tall the [Scaffold] lets it
+/// get (the whole view), and the [Scaffold] lays the body out under the
+/// bar's real height.
+class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
+  /// Creates a top app bar.
+  const new({
+    super.key,
+    required this.title,
+    this.leading = AppTopBarLeading.none,
+  });
+
+  /// The title.
+  final String title;
+
+  /// The button before the title.
+  final AppTopBarLeading leading;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(double.maxFinite);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final button = switch (leading) {
+      AppTopBarLeading.none => null,
+      AppTopBarLeading.back => const BackButton(),
+      AppTopBarLeading.close => const CloseButton(),
+    };
+    final bar = SafeArea(
+      bottom: false,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: topAppBarMinHeight),
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: button == null ? AppSpacing.margin : AppSpacing.spaceXs,
+            end: AppSpacing.margin,
+            top: AppSpacing.spaceSm,
+            bottom: AppSpacing.spaceSm,
+          ),
+          child: Row(
+            children: [
+              if (button != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(color: colors.onSurface),
+                  child: button,
+                ),
+                const SizedBox(width: AppSpacing.spaceXs),
+              ],
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: AppTypography.headlineSm.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(boxShadow: context.appElevation.barTop),
+      child: ClipRect(
+        child: BackdropFilter(
+          enabled: !highContrast,
+          filter: ImageFilter.blur(
+            sigmaX: barBackdropBlur,
+            sigmaY: barBackdropBlur,
+          ),
+          child: ColoredBox(
+            color: highContrast
+                ? colors.surface
+                : colors.surface.withValues(alpha: topAppBarOpacity),
+            child: Material(type: MaterialType.transparency, child: bar),
+          ),
+        ),
+      ),
+    );
+  }
+}

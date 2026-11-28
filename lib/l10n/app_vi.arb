@@ -35,5 +35,130 @@
   "failureConsentRequired": "Điều khoản đã thay đổi. Hãy đồng ý lại để tiếp tục.",
   "@failureConsentRequired": {
     "description": "Error: the user must accept the updated terms again."
+  },
+  "navHome": "Trang chủ",
+  "@navHome": {
+    "description": "Navigation label of the Home destination (bottom bar and sidebar)."
+  },
+  "navBook": "Sổ",
+  "@navBook": {
+    "description": "Navigation label of the Book destination, the list of transactions."
+  },
+  "navReports": "Báo cáo",
+  "@navReports": {
+    "description": "Navigation label of the Reports destination."
+  },
+  "navHousehold": "Hộ",
+  "@navHousehold": {
+    "description": "Navigation label of the Household hub in the bottom bar."
+  },
+  "navMoneyAccounts": "Tài khoản tiền",
+  "@navMoneyAccounts": {
+    "description": "Navigation label and screen title of the money accounts list."
+  },
+  "navFunds": "Quỹ",
+  "@navFunds": {
+    "description": "Navigation label and screen title of the funds list."
+  },
+  "navCategories": "Danh mục",
+  "@navCategories": {
+    "description": "Navigation label and screen title of the categories list."
+  },
+  "navHouseholdMembers": "Hộ & Thành viên",
+  "@navHouseholdMembers": {
+    "description": "Sidebar label and screen title of the household and its members."
+  },
+  "navSettings": "Cài đặt",
+  "@navSettings": {
+    "description": "Navigation label and screen title of the settings."
+  },
+  "recordTransaction": "Ghi Giao dịch",
+  "@recordTransaction": {
+    "description": "Accessible label and tooltip of the round [+] button in the middle of the bottom bar."
+  },
+  "mainNavigation": "Điều hướng chính",
+  "@mainNavigation": {
+    "description": "Accessible label of the bottom bar and the sidebar."
+  },
+  "pendingSyncCount": "{count, plural, other{{count} thay đổi chờ đồng bộ}}",
+  "@pendingSyncCount": {
+    "description": "Sidebar footer: how many changes on this device are not on the server yet. Hidden when 0.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyHomeTitle": "Chưa có Hộ",
+  "@emptyHomeTitle": {
+    "description": "Empty state title on Home before the user has a household."
+  },
+  "emptyHomeBody": "Khi bạn tạo hoặc tham gia một Hộ, tình hình tiền của cả nhà sẽ hiện ở đây.",
+  "@emptyHomeBody": {
+    "description": "Empty state text on Home before the user has a household."
+  },
+  "emptyBookTitle": "Sổ còn trống",
+  "@emptyBookTitle": {
+    "description": "Empty state title of the Book when it has no transactions."
+  },
+  "emptyBookBody": "Các Giao dịch của Hộ sẽ hiện ở đây, xếp theo ngày.",
+  "@emptyBookBody": {
+    "description": "Empty state text of the Book when it has no transactions."
+  },
+  "emptyReportsTitle": "Chưa có gì để báo cáo",
+  "@emptyReportsTitle": {
+    "description": "Empty state title of Reports when there is no data."
+  },
+  "emptyReportsBody": "Khi đã có Giao dịch, báo cáo Thu, Chi và Ngân sách theo Kỳ sẽ hiện ở đây.",
+  "@emptyReportsBody": {
+    "description": "Empty state text of Reports when there is no data."
+  },
+  "emptyHouseholdTitle": "Chưa có Hộ",
+  "@emptyHouseholdTitle": {
+    "description": "Empty state title of the Household hub before the user has a household."
+  },
+  "emptyHouseholdBody": "Khi bạn tạo hoặc tham gia một Hộ, Thành viên, Tài khoản tiền, Quỹ và Danh mục của Hộ sẽ ở đây.",
+  "@emptyHouseholdBody": {
+    "description": "Empty state text of the Household hub before the user has a household."
+  },
+  "emptyMoneyAccountsTitle": "Chưa có Tài khoản tiền",
+  "@emptyMoneyAccountsTitle": {
+    "description": "Empty state title of the money accounts list."
+  },
+  "emptyMoneyAccountsBody": "Tiền mặt, tài khoản ngân hàng, ví điện tử và thẻ của Hộ sẽ hiện ở đây.",
+  "@emptyMoneyAccountsBody": {
+    "description": "Empty state text of the money accounts list."
+  },
+  "emptyFundsTitle": "Chưa có Quỹ",
+  "@emptyFundsTitle": {
+    "description": "Empty state title of the funds list."
+  },
+  "emptyFundsBody": "Quỹ chung của Hộ và Quỹ riêng của bạn sẽ hiện ở đây.",
+  "@emptyFundsBody": {
+    "description": "Empty state text of the funds list."
+  },
+  "emptyCategoriesTitle": "Chưa có Danh mục",
+  "@emptyCategoriesTitle": {
+    "description": "Empty state title of the categories list."
+  },
+  "emptyCategoriesBody": "Danh mục Thu và Chi của Hộ sẽ hiện ở đây.",
+  "@emptyCategoriesBody": {
+    "description": "Empty state text of the categories list."
+  },
+  "emptyHouseholdMembersTitle": "Chưa có Thành viên",
+  "@emptyHouseholdMembersTitle": {
+    "description": "Empty state title of the household and members screen."
+  },
+  "emptyHouseholdMembersBody": "Khi bạn tạo hoặc tham gia một Hộ, các Thành viên và vai trò của họ sẽ hiện ở đây.",
+  "@emptyHouseholdMembersBody": {
+    "description": "Empty state text of the household and members screen."
+  },
+  "emptySettingsTitle": "Chưa có cài đặt nào",
+  "@emptySettingsTitle": {
+    "description": "Empty state title of the settings screen."
+  },
+  "emptySettingsBody": "Ngôn ngữ, cỡ chữ, giao diện sáng hoặc tối và các cài đặt khác sẽ ở đây.",
+  "@emptySettingsBody": {
+    "description": "Empty state text of the settings screen."
   }
 }

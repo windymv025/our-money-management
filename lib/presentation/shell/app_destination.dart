@@ -1,0 +1,153 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+
+/// A place the navigation frame leads to.
+///
+/// [home], [book], [reports] and [household] are the roots of the four
+/// bottom-bar tabs (one navigation branch each); the others are child
+/// screens of [household] that the sidebar lists on expanded windows. Icons
+/// are the bundled Material Icons: [icon] (outlined) at rest and
+/// [selectedIcon] (filled) while selected; DESIGN asks for Material Symbols,
+/// which the stack has no package for, so they are kept here to change in
+/// one place.
+enum AppDestination {
+  /// Trang chủ.
+  home('/home', Icons.home_outlined, Icons.home),
+
+  /// Sổ.
+  book('/book', Icons.menu_book_outlined, Icons.menu_book),
+
+  /// Báo cáo.
+  reports('/reports', Icons.pie_chart_outline, Icons.pie_chart),
+
+  /// Hộ: the hub of the household branch.
+  household('/household', Icons.groups_outlined, Icons.groups),
+
+  /// Tài khoản tiền.
+  moneyAccounts(
+    '/household/accounts',
+    Icons.account_balance_wallet_outlined,
+    Icons.account_balance_wallet,
+  ),
+
+  /// Quỹ.
+  funds('/household/funds', Icons.savings_outlined, Icons.savings),
+
+  /// Danh mục.
+  categories('/household/categories', Icons.category_outlined, Icons.category),
+
+  /// Hộ & Thành viên.
+  householdMembers('/household/members', Icons.people_outline, Icons.people),
+
+  /// Cài đặt.
+  settings('/household/settings', Icons.settings_outlined, Icons.settings);
+
+  const new(this.path, this.icon, this.selectedIcon);
+
+  /// The full route path.
+  final String path;
+
+  /// The icon at rest (outlined).
+  final IconData icon;
+
+  /// The icon while selected (filled).
+  final IconData selectedIcon;
+
+  /// The four bottom-bar tabs, in branch order. The [+] button sits between
+  /// the second and the third.
+  static const List<AppDestination> bottomTabs = [
+    home,
+    book,
+    reports,
+    household,
+  ];
+
+  /// The eight sidebar items, in DESIGN order.
+  static const List<AppDestination> sidebarItems = [
+    home,
+    book,
+    reports,
+    moneyAccounts,
+    funds,
+    categories,
+    householdMembers,
+    settings,
+  ];
+
+  /// The tab root this destination belongs to: itself for a tab root,
+  /// [household] for its child screens.
+  AppDestination get tab => isTabRoot ? this : household;
+
+  /// Whether this destination is the root of a bottom-bar tab.
+  bool get isTabRoot => bottomTabs.contains(this);
+
+  /// Index of [tab] in [bottomTabs], which is also its branch index.
+  int get branchIndex => bottomTabs.indexOf(tab);
+
+  /// The path relative to [tab], for a child screen (`funds` for
+  /// `/household/funds`).
+  String get childSegment {
+    assert(!isTabRoot, 'a tab root has no parent');
+    return path.substring(tab.path.length + 1);
+  }
+
+  /// The navigation label, also the title of a child screen.
+  String label(AppLocalizations l10n) => switch (this) {
+    home => l10n.navHome,
+    book => l10n.navBook,
+    reports => l10n.navReports,
+    household => l10n.navHousehold,
+    moneyAccounts => l10n.navMoneyAccounts,
+    funds => l10n.navFunds,
+    categories => l10n.navCategories,
+    householdMembers => l10n.navHouseholdMembers,
+    settings => l10n.navSettings,
+  };
+
+  /// Title of the empty state shown until the feature exists.
+  String emptyTitle(AppLocalizations l10n) => switch (this) {
+    home => l10n.emptyHomeTitle,
+    book => l10n.emptyBookTitle,
+    reports => l10n.emptyReportsTitle,
+    household => l10n.emptyHouseholdTitle,
+    moneyAccounts => l10n.emptyMoneyAccountsTitle,
+    funds => l10n.emptyFundsTitle,
+    categories => l10n.emptyCategoriesTitle,
+    householdMembers => l10n.emptyHouseholdMembersTitle,
+    settings => l10n.emptySettingsTitle,
+  };
+
+  /// Text of the empty state shown until the feature exists.
+  String emptyBody(AppLocalizations l10n) => switch (this) {
+    home => l10n.emptyHomeBody,
+    book => l10n.emptyBookBody,
+    reports => l10n.emptyReportsBody,
+    household => l10n.emptyHouseholdBody,
+    moneyAccounts => l10n.emptyMoneyAccountsBody,
+    funds => l10n.emptyFundsBody,
+    categories => l10n.emptyCategoriesBody,
+    householdMembers => l10n.emptyHouseholdMembersBody,
+    settings => l10n.emptySettingsBody,
+  };
+}
+
+/// The sidebar item to show as selected for the route [location] (a path):
+/// the destination whose path is the longest prefix of [location], whole
+/// segments only. The household hub (`/household`) has no sidebar item of
+/// its own and selects [AppDestination.householdMembers]. `null` when no
+/// destination matches (such as the splash route).
+AppDestination? sidebarDestinationFor(String location) {
+  AppDestination? best;
+  for (final destination in AppDestination.values) {
+    final path = destination.path;
+    final matches =
+        location == path ||
+        (location.startsWith(path) && location[path.length] == '/');
+    if (matches && (best == null || path.length > best.path.length)) {
+      best = destination;
+    }
+  }
+  return best == AppDestination.household
+      ? AppDestination.householdMembers
+      : best;
+}
