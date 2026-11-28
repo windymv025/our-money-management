@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// Share of pixels that may differ before a golden test fails.
 ///
@@ -9,7 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// differences between Windows (local) and Linux (CI) rendering.
 const double goldenDiffTolerance = 0.005;
 
+/// The bundled font files, loaded for every test so text and goldens use
+/// the real font instead of the test font.
+const List<String> appFontAssets = [
+  'assets/fonts/PlusJakartaSans-Regular.ttf',
+  'assets/fonts/PlusJakartaSans-SemiBold.ttf',
+  'assets/fonts/PlusJakartaSans-Bold.ttf',
+];
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  await loadAppFonts();
   final comparator = goldenFileComparator;
   if (comparator is LocalFileComparator) {
     goldenFileComparator = TolerantGoldenFileComparator(
@@ -18,6 +30,15 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     );
   }
   await testMain();
+}
+
+/// Loads [appFontAssets] as the [appFontFamily] family.
+Future<void> loadAppFonts() async {
+  final loader = FontLoader(appFontFamily);
+  for (final asset in appFontAssets) {
+    loader.addFont(rootBundle.load(asset));
+  }
+  await loader.load();
 }
 
 /// A [LocalFileComparator] that passes when at most [tolerance] of the

@@ -4,14 +4,19 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
@@ -107,6 +112,29 @@ void main() {
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text(l10n.appTitle), findsOneWidget);
     expect(find.text(l10n.splashLoading), findsOneWidget);
+
+    // The theme follows the system brightness, and text uses the bundled
+    // Plus Jakarta Sans.
+    final context = tester.element(find.byType(SplashScreen));
+    final brightness = MediaQuery.platformBrightnessOf(context);
+    expect(Theme.of(context).brightness, brightness);
+    final expectedColors = brightness == Brightness.dark
+        ? AppColors.dark
+        : AppColors.light;
+    expect(context.appColors, expectedColors);
+    final splashMaterial = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(SplashScreen),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(splashMaterial.color, expectedColors.surface);
+    for (final text in [l10n.appTitle, l10n.splashLoading]) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(paragraph.text.style!.fontFamily, appFontFamily);
+    }
 
     await takeScreenshot(binding, tester, '01-splash');
   });

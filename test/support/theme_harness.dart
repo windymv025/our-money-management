@@ -1,0 +1,58 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+
+/// Sets the test view: logical [size] at device pixel ratio 1, the system
+/// [brightness], the system [textScale] and the reduced-motion flag
+/// ([disableAnimations]). Everything is reset when the test ends.
+void setUpTestView(
+  WidgetTester tester, {
+  Size size = const Size(360, 640),
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+  bool disableAnimations = false,
+}) {
+  final dispatcher = tester.platformDispatcher;
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  dispatcher
+    ..platformBrightnessTestValue = brightness
+    ..textScaleFactorTestValue = textScale;
+  if (disableAnimations) {
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+  }
+  addTearDown(() {
+    tester.view.reset();
+    dispatcher
+      ..clearPlatformBrightnessTestValue()
+      ..clearTextScaleFactorTestValue()
+      ..clearAccessibilityFeaturesTestValue();
+  });
+}
+
+/// A [MaterialApp] with the OurMoney light and dark themes following the
+/// system brightness, the app's localizations and [home].
+Widget themedApp({required Widget home, TargetPlatform? platform}) {
+  return MaterialApp(
+    theme: buildAppTheme(Brightness.light, platform: platform),
+    darkTheme: buildAppTheme(Brightness.dark, platform: platform),
+    locale: appLocale,
+    supportedLocales: const [Locale('vi'), Locale('en')],
+    localizationsDelegates: appLocalizationsDelegates,
+    debugShowCheckedModeBanner: false,
+    home: home,
+  );
+}
+
+/// The four strings DESIGN.md requires for Vietnamese diacritics, at 100%
+/// and 200% text size.
+const List<String> diacriticSamples = [
+  'Ở Ễ Ậ Ỗ Ữ Ỷ',
+  'CHUYỂN KHOẢN NỘI BỘ',
+  'Điều chỉnh số dư',
+  'Quỹ riêng của Lan',
+];

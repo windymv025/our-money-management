@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
+import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -42,6 +43,7 @@ void bootstrap(
   unawaited(
     runZonedGuarded(() async {
       WidgetsFlutterBinding.ensureInitialized();
+      registerFontLicenses();
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
       runApp(
