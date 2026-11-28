@@ -14,31 +14,31 @@ abstract final class AppRoutes {
   /// sign-in state loads.
   static const String splash = '/';
 
-  /// Trang chủ, where the app opens.
+  /// Home, where the app opens.
   static final String home = AppDestination.home.path;
 
-  /// Sổ.
+  /// The book.
   static final String book = AppDestination.book.path;
 
-  /// Báo cáo.
+  /// Reports.
   static final String reports = AppDestination.reports.path;
 
-  /// Hộ, the household hub.
+  /// The household hub.
   static final String household = AppDestination.household.path;
 
-  /// Tài khoản tiền, under Hộ.
+  /// Money accounts, under the household.
   static final String moneyAccounts = AppDestination.moneyAccounts.path;
 
-  /// Quỹ, under Hộ.
+  /// Funds, under the household.
   static final String funds = AppDestination.funds.path;
 
-  /// Danh mục, under Hộ.
+  /// Categories, under the household.
   static final String categories = AppDestination.categories.path;
 
-  /// Hộ & Thành viên, under Hộ.
+  /// Household and members, under the household.
   static final String householdMembers = AppDestination.householdMembers.path;
 
-  /// Cài đặt, under Hộ.
+  /// Settings, under the household.
   static final String settings = AppDestination.settings.path;
 }
 

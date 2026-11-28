@@ -15,6 +15,7 @@ import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
@@ -338,6 +339,32 @@ void main() {
       for (final label in labels.skip(1)) {
         _expectSelected(tester, _sidebar, label, selected: false);
       }
+      semantics.dispose();
+    });
+
+    testWidgets('sidebar is the navigation landmark, content the main one', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(tester, size: expandedSize);
+
+      SemanticsFinder withRole(SemanticsRole role) => find.semantics
+          .byPredicate((node) => node.getSemanticsData().role == role);
+      expect(withRole(SemanticsRole.navigation), findsOne);
+      expect(withRole(SemanticsRole.main), findsOne);
+      expect(
+        tester.getSemantics(_sidebar).getSemanticsData().role,
+        SemanticsRole.navigation,
+      );
+      final mainNode = tester.getSemantics(
+        find.ancestor(
+          of: find.byType(DestinationPage),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.role == SemanticsRole.main,
+          ),
+        ),
+      );
+      expect(mainNode.getSemanticsData().role, SemanticsRole.main);
       semantics.dispose();
     });
 
@@ -669,7 +696,7 @@ void main() {
           final label = _inBottomNav(find.text(tab.label(l10n)));
           expect(label, findsOneWidget);
           final text = tester.widget<Text>(label);
-          const fontSize = 12.0;
+          final fontSize = AppTypography.labelMd.fontSize!;
           expect(
             text.textScaler!.scale(fontSize),
             lessThanOrEqualTo(fontSize * bottomNavLabelMaxScale + 0.001),
@@ -695,6 +722,25 @@ void main() {
         }
       });
     }
+
+    testWidgets('200% text at 360: a label keeps its size when selected', (
+      tester,
+    ) async {
+      double householdScale() => tester
+          .widget<Text>(_inBottomNav(find.text(en.navHousehold)))
+          .textScaler!
+          .scale(1);
+
+      await pumpShell(tester, locale: const Locale('en'), textScale: 2);
+      final atRest = householdScale();
+      await pumpShell(
+        tester,
+        location: '/household',
+        locale: const Locale('en'),
+        textScale: 2,
+      );
+      expect(householdScale(), atRest);
+    });
 
     testWidgets('a word too wide for its item is scaled down to fit', (
       tester,

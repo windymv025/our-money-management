@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -48,10 +49,14 @@ class AppShell extends StatelessWidget {
             ),
             // The sidebar already keeps clear of the left system inset.
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: true,
-                child: navigationShell,
+              child: Semantics(
+                container: true,
+                role: SemanticsRole.main,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  child: navigationShell,
+                ),
               ),
             ),
           ],

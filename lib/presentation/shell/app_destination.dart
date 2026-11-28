@@ -11,35 +11,35 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 /// which the stack has no package for, so they are kept here to change in
 /// one place.
 enum AppDestination {
-  /// Trang chủ.
+  /// Home.
   home('/home', Icons.home_outlined, Icons.home),
 
-  /// Sổ.
+  /// The book.
   book('/book', Icons.menu_book_outlined, Icons.menu_book),
 
-  /// Báo cáo.
+  /// Reports.
   reports('/reports', Icons.pie_chart_outline, Icons.pie_chart),
 
-  /// Hộ: the hub of the household branch.
+  /// The hub of the household branch.
   household('/household', Icons.groups_outlined, Icons.groups),
 
-  /// Tài khoản tiền.
+  /// Money accounts.
   moneyAccounts(
     '/household/accounts',
     Icons.account_balance_wallet_outlined,
     Icons.account_balance_wallet,
   ),
 
-  /// Quỹ.
+  /// Funds.
   funds('/household/funds', Icons.savings_outlined, Icons.savings),
 
-  /// Danh mục.
+  /// Categories.
   categories('/household/categories', Icons.category_outlined, Icons.category),
 
-  /// Hộ & Thành viên.
+  /// Household and members.
   householdMembers('/household/members', Icons.people_outline, Icons.people),
 
-  /// Cài đặt.
+  /// Settings.
   settings('/household/settings', Icons.settings_outlined, Icons.settings);
 
   new(this.path, this.icon, this.selectedIcon);

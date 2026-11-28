@@ -5,12 +5,21 @@ created: '2026-11-28'
 status: 'done'
 baseline_revision: 'c974e7b170aa987a29b9ba7ffef223f106a9fd7c'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/DESIGN.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Trên Android, nút back của hệ thống ở gốc tab Sổ, Báo cáo hoặc Hộ thoát app thay vì về Trang chủ.
+    evidence: |-
+      Chưa xác minh được đây có phải lỗi không. AppShell không có PopScope; nhánh hiện tại không pop được và navigator gốc chỉ có trang shell, nên back thoát app.
+      Spec, EXPERIENCE và UX-DR không nói back ở gốc tab phải làm gì. Hướng dẫn Material về bottom navigation cho rằng back không chuyển giữa các tab; nguyên tắc điều hướng của Android ("fixed start destination") thì về Trang chủ trước.
+      Để chốt: Vuong chọn một hành vi, hoặc so với Money Manager Android 4.13.3 (quy tắc parity). Nếu chọn "về Trang chủ" thì thêm PopScope ở AppShell gọi goBranch(0) kèm test.
+    location: >-
+      lib/presentation/shell/app_shell.dart
+    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -138,6 +147,42 @@ deferred: []
   - `[maybe-false]` `[reject]` (intent) Người xem phải có 4 ô. — Vai trò chưa có; cùng gốc với dòng blind ở trên. Nếu đúng thì chỉ ở mức low.
   - `[false]` `[reject]` (intent) Trạng thái của spec mâu thuẫn: khối Auto Run Result ghi `blocked`. — Khối đó do lần chạy lại 19:09 ghi, khi nó thấy chính phiên này đang sửa cây; bước Finalize thay khối này bằng kết quả thật. Không phải lỗi của mã.
 
+### 2026-11-28 — Review pass
+- verdicts: 32 findings — high 0, medium 0, low 22, false 8, maybe-false 2
+- findings:
+  - `[low]` `[patch]` (blind) Sidebar và vùng nội dung không có vai trò landmark. EXPERIENCE (dòng 214, 354, 402) yêu cầu landmark điều hướng và nội dung chính trên desktop; Flutter 3.50 có `SemanticsRole.navigation`/`main`. — Đã vá: `role: SemanticsRole.navigation` ở `AppSidebarNav`, `Semantics(container: true, role: SemanticsRole.main)` quanh `navigationShell` trên expanded. Test mới "sidebar is the navigation landmark, content the main one" fail khi bỏ bản vá.
+  - `[maybe-false]` `[defer]` (blind) Back của Android ở gốc tab Sổ/Báo cáo/Hộ thoát app. — Có xảy ra, nhưng spec, EXPERIENCE và UX-DR không chọn hành vi; hướng dẫn Material và Android trái nhau. Cần Vuong chốt hoặc so với Money Manager; đã ghi vào `deferred` (medium, chưa xác minh).
+  - `[low]` `[reject]` (blind) Chưa có khôi phục trạng thái (restoration) sau khi Android tắt app chạy nền. — Ngoài intent; mở lại ở Trang chủ không mất dữ liệu; thêm `restorationScopeId` cho router và từng nhánh là thêm cơ chế.
+  - `[low]` `[reject]` (blind) `goHomeOnUnknownRoute` nuốt mọi `GoException`, kể cả vòng lặp redirect sau này. — Router chưa có `redirect` nào nên hôm nay chỉ có lỗi "không tìm thấy route"; Story 1.5 thêm redirect thì xem lại chỗ này.
+  - `[low]` `[reject]` (blind) Router của `pumpShell` khác router thật (không `onException`, không `themeMode`). — Nhóm test deep link pump `OurMoneyApp` với router thật; `pumpShell` dùng cùng `appRoutes()`. Gom thành builder chung là thêm bề mặt công khai, chưa có hại cụ thể.
+  - `[low]` `[reject]` (blind) `fitLongestWord` không có cận dưới; test 200% cứng cỡ chữ 12. — Ở 320 px "Household" chỉ co còn khoảng 0,9×, vẫn đọc được; thêm cận dưới thì lại vỡ giữa từ (UX-DR299). Phần cỡ chữ cứng đã được phiên review song song sửa (đọc `AppTypography.labelMd.fontSize`). Scaler phi tuyến chỉ đổi sang tuyến tính khi phải co, khi đó chỉ có một cỡ chữ.
+  - `[low]` `[reject]` (blind) `fitLongestWord` đo chữ lại mỗi lần build. — Bốn nhãn, mỗi nhãn một hai từ, tối đa bốn vòng đo; không đo được độ chậm nào. Cache là thêm cơ chế.
+  - `[low]` `[reject]` (blind) Không có tiêu đề trang theo route trên web, tab trình duyệt luôn là "OurMoney". — Ngoài intent (ma trận chốt tiêu đề "OurMoney"); mục tab vừa chọn đã được đọc "đã chọn". Thêm `Title` theo từng trang là thêm cơ chế.
+  - `[false]` `[reject]` (blind) `FullScreenPage` không cho form chặn việc đóng. — `CloseButton` gọi `Navigator.maybePop`, nên một `PopScope(canPop: false)` trong form vẫn chặn được ✕ và back. Phím Esc thuộc các form ở Epic 3.
+  - `[low]` `[reject]` (blind) `usePathUrlStrategy()` không có test nào chạy qua. — Cùng gốc với dòng verification-gap bên dưới.
+  - `[low]` `[reject]` (blind) Test DESIGN.md bỏ qua phần lớn `pending-pill` và cỡ icon/avatar sidebar. — AC chỉ nêu năm thành phần, không có `pending-pill`; icon 20 và avatar 36 lấy từ mockup, frontmatter không có để so.
+  - `[low]` `[reject]` (blind) Automation test không chạm [+], nút back, hay tab đang chọn. — Widget test đã phủ ba thao tác này; automation test làm đúng danh sách bước của spec.
+  - `[false]` `[reject]` (blind) Test vùng chạm bỏ qua medium. — Ở medium các ô rộng hơn compact và [+] giữ nguyên 56, nên không thể fail ở medium khi compact đã pass.
+  - `[low]` `[reject]` (blind) `AppRoutes` lặp lại `AppDestination.path` bằng `static final`, test so khớp thành ra luôn đúng. — Không gây hại cho người dùng; chỗ cần `const` (redirect của Story 1.5) chưa tồn tại.
+  - `[low]` `[reject]` (edge) Automation test fail trên thiết bị ≥ 840. — carried: dòng `[low] [reject]` "Automation test sẽ fail trên máy tính bảng ≥ 840" của lượt trước; mã vẫn như mô tả.
+  - `[false]` `[reject]` (edge) Nên dùng `addTearDown(semantics.dispose)`. — carried: dòng `[false] [reject]` của lượt trước (thử rồi, 10 test fail vì kiểm handle chạy trước teardown).
+  - `[maybe-false]` `[defer]` (edge) Back của Android ở gốc tab không phải Trang chủ thoát app. — Cùng gốc với dòng blind ở trên; đã hoãn.
+  - `[low]` `[reject]` (edge) Ở hub trên expanded, chạm "Hộ & Thành viên" đang sáng lại mở màn khác (`/household/members`). — Có thật, cùng gốc với hai dòng hub/expanded đã bác ở lượt trước: spec chọn ánh xạ này (dòng "Hub trên expanded"). Hub chỉ tới được trên expanded khi mở rộng từ compact hoặc qua deep link; sửa cần đổi cấu trúc route.
+  - `[false]` `[reject]` (edge) Sau bốn bước co, `fitLongestWord` trả scaler chưa kiểm. — Mỗi bước nhân theo tỉ lệ `maxWidth / widest × 0,99`; chỉ khi riêng khoảng cách chữ đã rộng hơn ô thì mới không hội tụ, điều không xảy ra với `label-md`.
+  - `[low]` `[reject]` (edge) Tiêu đề dài ở chữ 200% khi xoay ngang làm thanh trên cao quá. — Các tiêu đề hiện có tối đa ba từ và vừa; cắt bằng dấu "…" thì trái UX-DR299 ("không cắt").
+  - `[low]` `[reject]` (verification-gap) Bỏ `usePathUrlStrategy()` khỏi `main()` thì không test nào fail. — Hành vi hiện tại đúng; chỉ là thiếu lưới bắt hồi quy. Muốn test phải tách hàm công khai mới và thêm kiểm tra chỉ chạy được trong e2e web của CI (máy này không chạy được). Rủi ro còn lại ghi ở Auto Run Result: kiểm tay `/reports` trên preview của PR.
+  - `[low]` `[reject]` (intent) Deep link web chỉ được kiểm trên VM qua `defaultRouteName`. — Cùng gốc với dòng verification-gap ở trên.
+  - `[false]` `[reject]` (intent) `go('/')` trong app ra splash, không vào `/home`. — Code Map giữ splash ở `/` cho Story 1.5; dòng ma trận nói về lúc mở app, và đã có test "/ opens Home".
+  - `[low]` `[reject]` (intent) Màn toàn phần chỉ có route trong test. — carried: dòng `[low] [reject]` của lượt trước.
+  - `[low]` `[reject]` (intent) Kiểm "cùng `Element`" chỉ chạy trên router của `pumpShell`. — `pumpShell` dùng chính `appRoutes()`; chỉ thêm một route thử. Automation test trên Android cũng qua mốc 840 và kiểm tab, nút back, empty-state.
+  - `[low]` `[reject]` (intent) Chữ 200% và tương phản cao chỉ được kiểm trong widget test. — Widget test điều khiển đúng các cờ nền tảng này; automation test không đặt được chúng trên thiết bị.
+  - `[low]` `[reject]` (intent) Chạm vào mục sidebar ở hub trên expanded. — Cùng gốc với dòng edge ở trên.
+  - `[false]` `[reject]` (intent) Test chân sidebar hiện số chờ đồng bộ và vai trò, trong khi Never đẩy chúng sang 1.8/2.1. — AC đòi chính cách hiện này (`pendingCount: 3` cùng một người dùng); Never chỉ cấm port đếm và menu người dùng, không cấm chỗ hiển thị.
+  - `[low]` `[reject]` (intent) Icon 20 và avatar 36 của sidebar không được so với frontmatter. — Cùng gốc với dòng blind về test DESIGN.md.
+  - `[low]` `[reject]` (intent) Bo của focus ring (+4) không được test trong diff này. — +4 nằm ở `FocusRing` của Story 1.3, đã có test riêng; diff chỉ truyền bo của mục.
+  - `[false]` `[reject]` (intent) Không thấy ảnh golden trong diff. — Ảnh PNG bị loại khỏi file diff; bốn file `goldens/{windows,linux}/shell_*.png` có trong commit.
+  - `[false]` `[reject]` (intent) `pie_chart_outline` và `people_outline` không có hậu tố `_outlined`. — Design Notes chọn đúng hai tên này; đó là biến thể viền của hai glyph trong Material Icons.
+
 ## Design Notes
 
 - **Icon:** DESIGN chọn Material Symbols Outlined nhưng spine không có gói icon nào. Material Icons có sẵn (font đóng gói, tree-shake) có cặp `_outlined`/tô đặc gần như cùng hình; dùng chúng, gom ở `AppDestination` để đổi sau chỉ sửa một chỗ. Gợi ý: home `home_outlined`/`home`, book `menu_book_outlined`/`menu_book`, reports `pie_chart_outline`/`pie_chart`, household `groups_outlined`/`groups`, accounts `account_balance_wallet_outlined`/…, funds `savings_outlined`/…, categories `category_outlined`/…, members `people_outline`/`people`, settings `settings_outlined`/`settings`, [+] `add`. Icon sidebar 20px (mock), bottom-nav 24px (token).
@@ -245,3 +290,38 @@ deferred: []
 - Phiên thứ hai thấy phiên này đang sửa cây nên dừng với `blocked` mà không sửa mã. Nó ghi `status: blocked` và một khối Auto Run Result vào spec.
 - Khối đó đã được thay bằng kết quả này, theo đề nghị của phiên `run_epic.sh` của Vuong.
 - Mã trong commit `fee2ecb` là một phần của chính lần triển khai này, nên nằm trong diff đã review (baseline `c974e7b`).
+
+### Lượt review tiếp theo (2026-11-28, 21:00–21:20)
+
+**Hai phiên chạy song song:** hai lần chạy `run_epic.sh` (`epic-1-20261128-182142` và `epic-1-20261128-210023`) cùng khởi động bước `review-followup` lúc 21:00, trên cùng cây làm việc.
+- Phiên của lần chạy `182142` (transcript `e117bc51`) đã vá 3 lỗi low, rồi phát hiện phiên còn lại và dừng ở `blocked` lúc 21:11:53 mà không commit. Nó khuyên giữ lần chạy `210023`, tức phiên này.
+- Lúc 21:10:43 phiên này chạy `git stash` để kiểm test mới khi bỏ bản vá, nên cuốn theo cả bản vá của phiên kia. Đã `git stash pop` lại lúc 21:11:02, không xung đột, không mất thay đổi nào. Đây là dòng `reset: moving to HEAD` trong reflog mà phiên kia nhắc tới.
+- Commit này gồm bản vá của cả hai phiên. Toàn bộ kiểm chứng bên dưới chạy trên cây đã gộp.
+
+**Thay đổi trong lượt này:**
+- Phiên này, 1 bản vá low: landmark cho desktop.
+  - `lib/presentation/shell/app_sidebar_nav.dart`: sidebar có `role: SemanticsRole.navigation`.
+  - `lib/presentation/shell/app_shell.dart`: trên expanded, nội dung nằm trong `Semantics(container: true, role: SemanticsRole.main)`.
+  - `test/presentation/shell/app_shell_test.dart`: test "sidebar is the navigation landmark, content the main one". Đã kiểm test này fail khi bỏ `role` của sidebar.
+- Phiên `e117bc51`, 3 bản vá low (theo báo cáo của nó):
+  - `lib/presentation/shell/app_bottom_nav.dart`: nhãn bottom-nav luôn đo bằng chữ đậm, nên ở chữ lớn nhãn không đổi cỡ khi được chọn. Có test mới "a label keeps its size when selected".
+  - `lib/app/router.dart`, `lib/presentation/shell/app_destination.dart`, `integration_test/app_test.dart`: viết lại các chú thích chỉ có chữ Việt sang tiếng Anh, theo AGENTS.md.
+  - `test/presentation/shell/app_shell_test.dart`: test 200% đọc cỡ chữ từ `AppTypography.labelMd`, không cứng số 12.
+
+**Kết quả review của phiên này:** 32 phát hiện: 0 high, 0 medium, 22 low, 8 false, 2 maybe-false (chi tiết ở Review Triage Log).
+- **Đã vá:** 1 nhóm low (landmark). Theo mức: 0 high, 0 medium, 1 low.
+- **Hoãn:** 1 nhóm, nút back của Android ở gốc tab không phải Trang chủ thoát app (medium, chưa xác minh, cần Vuong chốt hành vi). Xem `deferred`.
+- **Bác:** các dòng low và false còn lại, lý do ở từng dòng của Review Triage Log. Các dòng carried từ lượt trước giữ nguyên kết luận.
+
+**Đề xuất review tiếp theo: `false`.** Đây là lượt follow-up và không vá dòng high nào, nên công việc đã hội tụ.
+
+**Kiểm chứng (trên cây đã gộp):**
+- `dart format --set-exit-if-changed`: 0 file đổi. `flutter analyze`: không lỗi. `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 339 pass, 1 skip có từ trước (đường `FLAVOR` dart-define). Có cả golden `windows` của khung.
+- `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney --only auth,firestore,storage "flutter test integration_test --flavor dev -d emulator-5554"`: pass.
+- Golden Linux không chạy lại. Hai bản vá không đổi hình: landmark chỉ thêm semantics; nhãn đo bằng chữ đậm không đổi cỡ ở chữ 1,0× vì "Household" vẫn vừa ô 68,8 px ở bề rộng 360. CI chạy trên Linux sẽ xác nhận.
+
+**Rủi ro còn lại:**
+- `usePathUrlStrategy()` vẫn chưa được test nào chạy qua. Nên mở thử `/reports` và tải lại trang trên preview Cloudflare của PR.
+- Hành vi back ở gốc tab (mục `deferred`) cần Vuong quyết định.
+- Cần xem lại `run_epic.sh` để hai lần chạy không thể cùng làm một story; đây là lần chồng phiên thứ hai trong ngày (lần đầu lúc 19:09).

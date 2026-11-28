@@ -238,7 +238,8 @@ class _BottomNavItem extends StatelessWidget {
 
 /// A bottom-bar label: the system text scale capped at
 /// [bottomNavLabelMaxScale], up to two lines, and scaled down further when
-/// one word is still wider than the item.
+/// one word is still wider than the item. The fit is measured in bold, the
+/// selected weight, so the label keeps its size when selection moves.
 class _NavLabel extends StatelessWidget {
   const new(this.text, {required this.style});
 
@@ -256,7 +257,7 @@ class _NavLabel extends StatelessWidget {
         style: style,
         textScaler: fitLongestWord(
           text: text,
-          style: style,
+          style: style.copyWith(fontWeight: FontWeight.w700),
           textScaler: capped,
           maxWidth: constraints.maxWidth,
           textDirection: direction,

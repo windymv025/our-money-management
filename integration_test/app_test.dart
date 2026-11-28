@@ -181,7 +181,7 @@ void main() {
     _expectEmptyState(tester, AppDestination.funds, l10n);
     await takeScreenshot(binding, tester, '05-sidebar');
 
-    // Back to the phone size: Funds stays open as a child of the Hộ tab.
+    // Back to the phone size: Funds stays open as a child of the household tab.
     final semantics = tester.ensureSemantics();
     tester.view.resetPhysicalSize();
     await tester.pumpAndSettle();

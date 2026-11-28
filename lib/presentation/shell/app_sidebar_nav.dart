@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -68,6 +69,7 @@ class AppSidebarNav extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
+      role: SemanticsRole.navigation,
       label: l10n.mainNavigation,
       child: DecoratedBox(
         decoration: BoxDecoration(
