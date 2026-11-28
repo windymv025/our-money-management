@@ -197,8 +197,18 @@ Console status (2026-11-28):
 
 - [x] Firestore database `(default)` in `asia-southeast1` on both projects,
   production mode (deny all).
-- [x] Authentication turned on for both projects (providers come with
-  Story 1.5).
+- [x] Authentication turned on for both projects, with the Email/Password
+  (no email link) and Google providers; public-facing names "OurMoney Dev"
+  and "OurMoney"; email templates in Vietnamese.
+- [x] Authorized domains on `dev`: the defaults plus
+  `ourmoney-dev.minhvuongpham025.workers.dev`. The list takes no wildcard,
+  so Google sign-in on a `pr-<number>` preview works only after that
+  preview's domain is added; email sign-in works everywhere.
+- [x] SHA-1 and SHA-256 of the local debug keystore on the `dev` Android
+  app (Google sign-in on Android needs them); `android/app/src/dev/google-services.json`
+  downloaded again afterwards. The `prod` signing key comes with Epic 5.
+- [ ] After sign-in works on `dev`: switch App Check on `dev` from monitor
+  to enforce.
 - [x] reCAPTCHA Enterprise site key `ourmoney-dev-web` on `ourmoney-dev`
   (domains `localhost`, `workers.dev`), in the repository variable
   `RECAPTCHA_SITE_KEY_DEV`.
