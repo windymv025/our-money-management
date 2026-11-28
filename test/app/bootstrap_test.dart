@@ -8,7 +8,7 @@ import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
@@ -76,9 +76,9 @@ void main() {
 
       expect(backend.targets, [target]);
       expect(reporter.recorded, isEmpty);
-      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(AppShell), findsOneWidget);
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(SplashScreen)),
+        tester.element(find.byType(AppShell)),
       );
       expect(container.read(flavorProvider), Flavor.dev);
       expect(container.read(backendTargetProvider), target);
@@ -126,7 +126,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(AppShell), findsOneWidget);
       expect(reporter.recorded.single.error, same(failure));
       expect(reporter.recorded.single.fatal, isFalse);
     } finally {

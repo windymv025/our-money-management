@@ -2,19 +2,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/app_shell.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 
-Future<void> _pumpApp(WidgetTester tester, {Size size = const Size(360, 640)}) {
-  tester.view
-    ..physicalSize = size
-    ..devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+import '../../support/theme_harness.dart';
+
+/// The splash screen on its own: since Story 1.4 the app opens on Home, and
+/// Story 1.5 shows the splash while the sign-in state loads.
+Future<void> _pumpSplash(
+  WidgetTester tester, {
+  Size size = const Size(360, 640),
+  double textScale = 1,
+}) {
+  setUpTestView(tester, size: size, textScale: textScale);
+  return tester.pumpWidget(themedApp(home: const SplashScreen()));
+}
+
+Future<void> _pumpApp(WidgetTester tester) {
+  setUpTestView(tester);
   return tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
 }
 
 void main() {
-  testWidgets('app opens on the splash screen in Vietnamese', (tester) async {
-    await _pumpApp(tester);
+  testWidgets('splash screen shows its Vietnamese strings', (tester) async {
+    await _pumpSplash(tester);
     await tester.pumpAndSettle();
 
     expect(find.byType(SplashScreen), findsOneWidget);
@@ -38,6 +52,36 @@ void main() {
     expect(find.text('Opening your books…'), findsOneWidget);
   });
 
+  testWidgets('app opens on Home inside the navigation frame', (tester) async {
+    await _pumpApp(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
+    final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
+    expect(page.destination, AppDestination.home);
+    expect(find.text('Chưa có Hộ'), findsOneWidget);
+  });
+
+  testWidgets('the splash route stays at /', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    setUpTestView(tester);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const OurMoneyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(routerProvider).go(AppRoutes.splash);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.byType(AppShell), findsNothing);
+  });
+
   testWidgets('app title comes from the ARB file', (tester) async {
     await _pumpApp(tester);
     await tester.pumpAndSettle();
@@ -49,16 +93,14 @@ void main() {
   testWidgets('splash screen does not overflow at 320 px and 200% text', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await _pumpApp(tester, size: const Size(320, 480));
+    await _pumpSplash(tester, size: const Size(320, 480), textScale: 2);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('splash screen golden', (tester) async {
-    await _pumpApp(tester);
+    await _pumpSplash(tester);
     await tester.pumpAndSettle();
 
     await expectLater(

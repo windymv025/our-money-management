@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
-import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -56,7 +56,7 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
       await tester.pumpAndSettle();
 
-      final context = tester.element(find.byType(SplashScreen));
+      final context = tester.element(find.byType(DestinationPage));
       expect(Theme.of(context).brightness, Brightness.light);
       expect(_scaffoldBackground(tester), parseHexColor('#FAF8FF'));
       expect(context.appColors.primary, parseHexColor('#0F766E'));
@@ -71,7 +71,7 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
       await tester.pumpAndSettle();
 
-      final context = tester.element(find.byType(SplashScreen));
+      final context = tester.element(find.byType(DestinationPage));
       expect(Theme.of(context).brightness, Brightness.dark);
       expect(_scaffoldBackground(tester), parseHexColor('#061E1C'));
       expect(context.appColors.primary, parseHexColor('#4FD1C0'));
@@ -79,18 +79,17 @@ void main() {
       expect(context.appElevation, AppElevation.dark);
     });
 
-    testWidgets('splash text uses the bundled Plus Jakarta Sans', (
-      tester,
-    ) async {
+    testWidgets('app text uses the bundled Plus Jakarta Sans', (tester) async {
       setUpTestView(tester);
       await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
       await tester.pumpAndSettle();
 
+      // The top bar title on Home.
       final title = tester.renderObject<RenderParagraph>(find.text('OurMoney'));
       expect(title.text.style!.fontFamily, appFontFamily);
       expect(
         title.text.style!.fontSize,
-        typographyTokens['headline-md']!.fontSize,
+        typographyTokens['headline-sm']!.fontSize,
       );
     });
   });

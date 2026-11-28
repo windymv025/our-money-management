@@ -42,7 +42,7 @@ enum AppDestination {
   /// Cài đặt.
   settings('/household/settings', Icons.settings_outlined, Icons.settings);
 
-  const new(this.path, this.icon, this.selectedIcon);
+  new(this.path, this.icon, this.selectedIcon);
 
   /// The full route path.
   final String path;
@@ -53,7 +53,7 @@ enum AppDestination {
   /// The icon while selected (filled).
   final IconData selectedIcon;
 
-  /// The four bottom-bar tabs, in branch order. The [+] button sits between
+  /// The four bottom-bar tabs, in branch order. The `[+]` button sits between
   /// the second and the third.
   static const List<AppDestination> bottomTabs = [
     home,

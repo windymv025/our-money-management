@@ -8,14 +8,14 @@ import 'package:our_money/presentation/theme/motion.dart';
 /// Diameter of the record button (DESIGN `fab-record` `size`).
 const double fabRecordSize = 56;
 
-/// Size of its [+] icon (DESIGN `fab-record` `iconSize`).
+/// Size of its `[+]` icon (DESIGN `fab-record` `iconSize`).
 const double fabRecordIconSize = 28;
 
 /// How far the record button rises above the top of the bottom bar's items
 /// (DESIGN `fab-record` `offsetY`).
 const double fabRecordOffsetY = -20;
 
-/// DESIGN `fab-record`: the round [+] button in the middle of the bottom bar,
+/// DESIGN `fab-record`: the round `[+]` button in the middle of the bottom bar,
 /// `primary` with an `on-primary` icon and the `level-2` shadow.
 ///
 /// Its accessible label and tooltip are "Ghi Giao dịch". It scales down
