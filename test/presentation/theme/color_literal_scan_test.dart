@@ -8,7 +8,9 @@ const String tokenFile = 'lib/presentation/theme/design_tokens.dart';
 /// Colour literals that may only appear in [tokenFile]: hex `0xAARRGGBB`,
 /// `Color(0x…)`, CSS `#RRGGBB` / `#AARRGGBB`, the `Color.fromARGB`,
 /// `Color.fromRGBO` and `Color.from` constructors, decimal `Color(…)`, named
-/// `Colors.*` except `Colors.transparent`, and `CupertinoColors.*`.
+/// `Colors.*` except `Colors.transparent`, `CupertinoColors.*`, and colours
+/// computed by code (`ColorScheme.fromSeed`/`fromSwatch`/`fromImageProvider`,
+/// `HSLColor`/`HSVColor`).
 final List<RegExp> colorLiteralPatterns = [
   RegExp(r'\b0x[0-9A-Fa-f]{8}\b'),
   RegExp(r'\bColor\(\s*0x'),
@@ -17,6 +19,8 @@ final List<RegExp> colorLiteralPatterns = [
   RegExp(r'\bColors\.(?!transparent\b)\w+'),
   RegExp(r'\bCupertinoColors\.\w+'),
   RegExp(r'\bColor\(\s*\d'),
+  RegExp(r'\bColorScheme\.(?:fromSeed|fromSwatch|fromImageProvider)\b'),
+  RegExp(r'\b(?:HSLColor|HSVColor)\.from\w+'),
 ];
 
 /// The colour literals found in [source], one entry per match.
@@ -45,6 +49,14 @@ void main() {
         'CupertinoColors.systemRed',
       ]);
       expect(findColorLiterals('const c = Color(4278190080);'), isNotEmpty);
+      expect(findColorLiterals('ColorScheme.fromSeed(seedColor: seed)'), [
+        'ColorScheme.fromSeed',
+      ]);
+      expect(findColorLiterals('ColorScheme.fromSwatch()'), isNotEmpty);
+      expect(findColorLiterals('HSLColor.fromAHSL(1, 170, 0.8, 0.3)'), [
+        'HSLColor.fromAHSL',
+      ]);
+      expect(findColorLiterals('HSVColor.fromColor(c).toColor()'), isNotEmpty);
     });
 
     test('allows transparent, token names and small hex numbers', () {

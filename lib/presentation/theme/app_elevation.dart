@@ -86,7 +86,11 @@ class AppElevation extends ThemeExtension<AppElevation> {
       'copyWith only replaces existing tokens',
     );
     return AppElevation._(
-      Map.unmodifiable(<String, List<BoxShadow>>{..._shadows, ...shadows}),
+      Map.unmodifiable(<String, List<BoxShadow>>{
+        ..._shadows,
+        for (final MapEntry(:key, :value) in shadows.entries)
+          key: List<BoxShadow>.unmodifiable(value),
+      }),
     );
   }
 

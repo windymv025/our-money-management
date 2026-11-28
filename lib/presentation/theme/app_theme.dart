@@ -62,6 +62,7 @@ ThemeData buildAppTheme(Brightness brightness, {TargetPlatform? platform}) {
       modalBackgroundColor: colors.surfaceContainerLowest,
       surfaceTintColor: Colors.transparent,
       modalBarrierColor: colors.scrim.withValues(alpha: scrimOpacity),
+      showDragHandle: true,
       dragHandleColor: colors.outline,
       dragHandleSize: const Size(32, 4),
       shape: const RoundedRectangleBorder(

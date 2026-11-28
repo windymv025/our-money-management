@@ -4,9 +4,13 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// Converts a DESIGN typography token to a [TextStyle] in [appFontFamily].
 ///
 /// `lineHeight` becomes `height = lineHeight / fontSize` and the letter
-/// spacing in em becomes logical pixels. [tabularFigures] adds
-/// [FontFeature.tabularFigures] for amounts. No colour: it comes from the
-/// [Theme].
+/// spacing in em becomes logical pixels. The leading is
+/// [TextLeadingDistribution.even], as CSS `line-height` in the DESIGN
+/// mockups and Material's text geometry: without it, text inheriting the
+/// theme's `DefaultTextStyle` and text styled directly (such as button
+/// labels) would sit at different heights in the same line box.
+/// [tabularFigures] adds [FontFeature.tabularFigures] for amounts. No colour:
+/// it comes from the [Theme].
 TextStyle textStyleFromToken(
   TypographyToken token, {
   bool tabularFigures = false,
@@ -16,6 +20,7 @@ TextStyle textStyleFromToken(
     fontSize: token.fontSize,
     fontWeight: token.fontWeight,
     height: token.lineHeight / token.fontSize,
+    leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: token.letterSpacingEm * token.fontSize,
     fontFeatures: tabularFigures ? const [FontFeature.tabularFigures()] : null,
   );

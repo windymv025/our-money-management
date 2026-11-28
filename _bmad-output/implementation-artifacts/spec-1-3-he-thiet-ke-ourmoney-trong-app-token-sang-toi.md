@@ -5,7 +5,7 @@ created: '2026-11-28'
 status: 'done'
 baseline_revision: 'a3a25cfffd67023bef0b25dc06f2e5513a9ca224'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/ux-designs/ux-our-money-management-2026-11-24/DESIGN.md'
@@ -153,6 +153,45 @@ deferred:
   - `[low]` `[reject]` (intent) automation test chỉ kiểm splash — focus, vùng chạm, giảm chuyển động đã có widget test; theme thể hiện trên splash, màn duy nhất hiện có.
   - `[false]` `[reject]` (intent) test chuyển màn dùng `Navigator.push` thay vì GoRouter — trang mặc định của GoRouter là `MaterialPage`, dùng cùng `pageTransitionsTheme`.
 
+### 2026-11-28 — Review pass (follow-up)
+- verdicts: 35 findings — high 0, medium 3, low 28, false 4, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` (blind) cùng một token nhưng chữ đi qua theme và chữ đặt style trực tiếp có leading khác nhau — kiểm thấy: `ThemeData.localize` gộp hình học chữ M3 (`leadingDistribution: even`, `typography_defaults_m3.g.dart:20`) vào `textTheme`, và `Text` gộp style với `DefaultTextStyle` nên chữ thường vốn vẽ `even`; riêng nhãn nút (Material đặt `textStyle` trực tiếp, không gộp) vẽ `proportional`, nên nhãn nút và chữ bên cạnh lệch vị trí trong cùng hộp dòng. Dòng "proportional có chủ đích" của lượt đầu dựa trên giả định sai. Vá: `textStyleFromToken` đặt `leadingDistribution: even` (giống CSS `line-height` của mockup DESIGN và hành vi mà test dấu đã kiểm), thêm test leading của `textTheme` và của nhãn năm loại nút; golden Windows và Linux vẫn qua (nhãn nút đổi dưới ngưỡng 0,5%).
+  - `[low]` `[reject]` (blind) `letterSpacing` em đổi ra px nên không tăng theo `textScaler` ở 200% — Flutter chỉ nhân `fontSize`; spec yêu cầu đổi em ra px theo `fontSize`; tracking 0,03 em lệch không đáng kể; sửa phải dựng style theo `textScaler`, không phải sửa trực tiếp.
+  - `[low]` `[patch]` (blind) theme đặt màu và cỡ tay nắm sheet nhưng không bật `showDragHandle`, nên sheet không có tay nắm 32×4 mà DESIGN `bottom-sheet` yêu cầu — vá: `showDragHandle: true` trong `bottomSheetTheme`, thêm kiểm trong test ColorScheme.
+  - `[low]` `[reject]` (blind) `button-primary` bị tắt vẫn phải nhận focus (DESIGN) nhưng nút Flutter tắt không nhận focus — app chưa có nút tắt nào; cần thành phần riêng, việc của story có form đầu tiên.
+  - `[low]` `[patch]` (blind) quét mã màu bỏ sót `ColorScheme.fromSeed`/`fromSwatch`, `HSLColor`/`HSVColor` dù spec cấm `fromSeed` — vá: thêm hai mẫu regex (cả `fromImageProvider`) và ca mẫu.
+  - `[low]` `[reject]` (blind) predictive back trên Android vẫn chuyển động khi giảm chuyển động — kiểm `predictive_back_page_transitions_builder.dart`: với animation đã xong mà wrapper truyền vào, scale giữ 1 và dịch ngang 0; chỉ còn dịch dọc theo ngón tay (tối đa ~1/20 chiều cao, chỉ khi vuốt back trên Android 16, targetSdk 36); là chuyển động do người dùng tự kéo, giống dòng kéo sheet đã bác; chặn cần nhánh riêng.
+  - `[low]` `[reject]` (blind) `PressScale` thu nhỏ cả khi nhấn chuột phải/giữa, và không giảm bóng — có thật trên web/desktop nhưng ít gặp, chưa có nơi gọi; lọc nút là thêm điều kiện; giảm bóng thuộc thành phần có bóng.
+  - `[medium]` `[patch]` (blind) test theme nút chỉ kiểm FilledButton/TextButton, chưa kiểm Outlined/Elevated/Icon, `side`, `label-lg`, padding `button-text`, scrim hộp thoại — cùng gốc với hai dòng verification-gap bên dưới; vá: test kiểm `shape`, `color`, `side`, `label-lg` (cỡ, độ đậm, leading) của năm nút ở sáng và tối, bán kính focus-ring khớp `shape` từng nút, padding `space-sm-md` của `button-text`, `dialogTheme.barrierColor`.
+  - `[false]` `[reject]` (blind) kiểm WCAG ≥ 24 trên desktop không chứng minh gì và bỏ qua chiều cao — chiều rộng và chiều cao đều được kiểm ≥ 48 (`app_theme_test.dart` dòng 200–201), 48 bao hàm 24; dòng thừa đã xoá khi sửa test bên cạnh.
+  - `[low]` `[reject]` (blind) kiểm font chỉ so tên family, font rơi về Roboto vẫn qua — `font_assets_test` đã kiểm khai báo family/weight/asset trong `pubspec.yaml` và file tồn tại; lỗi còn lại cần lỗi của công cụ Flutter; đo bề rộng chữ là thêm cơ chế.
+  - `[low]` `[patch]` (blind) `AppElevation.copyWith` giữ list người gọi truyền vào (có thể bị sửa sau) trong khi `fromTokens` và `lerp` sao chép thành list không đổi — vá: `copyWith` bọc từng list bằng `List.unmodifiable`.
+  - `[low]` `[reject]` (blind) `context.appColors` lặng lẽ dùng token tĩnh khi theme thiếu extension — chỉ xảy ra khi tự dựng `ThemeData()` mới bên trong app; thêm assert là thêm điều kiện, ít gặp.
+  - `[low]` `[patch]` (blind) `themedApp` ghi cứng locale thay vì `AppLocalizations.supportedLocales` — vá: dùng `AppLocalizations.supportedLocales`.
+  - `[low]` `[reject]` (edge) vòng trên `Overlay` thoát clip viewport, đè app bar — carried: cùng dòng `FocusRing` của lượt đầu; mã không đổi.
+  - `[low]` `[reject]` (edge) nút trong thanh công cụ chọn chữ (dưới `CompositedTransformFollower`) làm assert khi có focus bàn phím — assert chỉ chạy khi vòng hiện (focus + `highlightMode` traditional, `focus_ring.dart` build); chạm trên Android không bao giờ hiện vòng; đã ghi trong doc comment và rủi ro còn lại; tự phát hiện follower để vẽ tại chỗ là thêm cơ chế.
+  - `[low]` `[reject]` (edge) giảm chuyển động mà kéo sheet thì sheet trượt khi thả — carried: cùng dòng kéo sheet của lượt đầu.
+  - `[low]` `[reject]` (edge) ô `secondaryContainer`/`tertiary` rơi về amber — carried: cùng dòng `ColorScheme` của lượt đầu.
+  - `[low]` `[reject]` (edge) FAB, SegmentedButton, MenuItemButton, Chip, ListTile, InkWell chưa có focus-ring — carried: cùng lý do với phần chip/hàng bị bác ở lượt đầu; app chưa có phần tử nào như vậy, thành phần dựng sau dùng `FocusRing`.
+  - `[low]` `[patch]` (edge) test ánh xạ `TextTheme` dùng map khoá bằng `TextStyle`: các ô dùng chung token có style bằng nhau nên gộp khoá, một ánh xạ sai có thể bị ghi đè mà test vẫn qua — vá: đổi sang list bản ghi `(tên ô, style, token)`, thêm `reason` theo tên ô.
+  - `[low]` `[patch]` (edge) quét mã màu bỏ sót `HSLColor`/`HSVColor`, `#RGB`, hằng số nguyên thập phân — cùng gốc với dòng `fromSeed` ở trên (đã vá phần HSL/HSV); phần `#RGB` bị bác vì regex sẽ bắt nhầm symbol Dart như `#fade`, và Dart không có API đọc chuỗi hex; phần hằng số nguyên đặt tên bị bác vì gượng ép.
+  - `[low]` `[defer]` (edge) golden splash dùng chung hai hệ điều hành — carried: đã có trong `deferred`.
+  - `[false]` `[reject]` (edge) `AppColors.lerp` ném lỗi khi hai bộ key khác nhau — `fromTokens` chỉ được gọi với hằng token đầy đủ, `design_tokens_test` kiểm tập key; chưa có đường nào tới trạng thái đó.
+  - `[low]` `[reject]` (edge) `PressScale` thu nhỏ khi nhấn chuột phải — cùng gốc với dòng `PressScale` ở trên.
+  - `[low]` `[reject]` (edge) `design_md.dart` ném `RangeError` khi DESIGN.md sai định dạng — carried: cùng dòng của lượt đầu.
+  - `[low]` `[reject]` (edge) test dấu chỉ đếm pixel có kênh < 200 trong khi spec nói "pixel khác nền" — nét dấu có lõi đậm dưới ngưỡng nên dấu bị cắt vẫn làm biên mực lệch quá ±1px; viền khử răng cưa bị bỏ chỉ ≤ 1px, nằm trong dung sai; chỗ lệch là câu chữ của spec.
+  - `[medium]` `[patch]` (verification-gap) shape, màu của OutlinedButton/ElevatedButton/IconButton và việc bán kính focus-ring khớp shape chưa được test — cùng gốc với dòng test theme nút ở trên; đã vá như trên.
+  - `[low]` `[patch]` (verification-gap) `dialogTheme.barrierColor` chưa được test — cùng gốc với dòng test theme nút ở trên; đã thêm kiểm cho sáng và tối.
+  - `[low]` `[reject]` (intent) nhấn chuột không làm ẩn vòng — carried: cùng dòng của lượt đầu.
+  - `[low]` `[reject]` (intent) focus-ring trong bố cục thật (thoát clip, assert dưới follower) — cùng gốc với hai dòng `FocusRing` của edge ở trên.
+  - `[low]` `[defer]` (intent) route mờ ~15 ms, sheet 200 ms; `showModalBottomSheet` gốc, dialog không được phủ — carried: phần thời lượng route là dòng đã bác ở lượt đầu, phần quy ước dùng `showAppModalBottomSheet` đã có trong `deferred`.
+  - `[low]` `[reject]` (intent) dấu 200% chỉ kiểm trong thẻ đệm 16px, chưa có pill hay co giãn phi tuyến — carried: cùng dòng của lượt đầu.
+  - `[false]` `[reject]` (intent) golden tách theo hệ điều hành thay vì một bộ chung — intent yêu cầu golden qua trên cả Windows lẫn Linux với comparator chung; mỗi hệ so với bộ của mình qua đúng comparator đó và đều qua (lượt này chạy lại cả hai); phần golden splash dùng chung đã nằm trong `deferred`.
+  - `[low]` `[reject]` (intent) kiểm font lúc chạy chỉ so tên family — cùng gốc với dòng font ở blind.
+  - `[low]` `[reject]` (intent) sửa DESIGN.md không kích hoạt CI chạy test token — lọc đường dẫn là chính sách AGENTS.md, sửa phải đụng `.github/` mà intent cấm.
+  - `[false]` `[reject]` (intent) desktop chỉ đặt `TargetPlatform`, không giả lập chuột — kích thước nút do theme quyết (`VisualDensity.standard`, `padded` cho mọi nền tảng, có test), không phụ thuộc loại con trỏ.
+
 ## Design Notes
 
 - **Ánh xạ `ColorScheme`:** ô trùng tên token gán thẳng (`primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `primaryFixed`, `onPrimaryFixedVariant`, `secondary`, `error*`, `surface`, `onSurface`, `onSurfaceVariant`, `surfaceContainer*`, `outline`, `outlineVariant`, `inverseSurface`, `onInverseSurface`←`inverse-on-surface`, `scrim`, `shadow`←`scrim`). `onSecondary`←`on-primary` (DESIGN không có token; `secondary` chỉ dùng cho Pending nên không có chữ trên nền amber). `surfaceTint: Colors.transparent` để M3 không phủ tint lên bề mặt nổi (DESIGN phân tầng bằng tông và bóng). Ô còn lại để mặc định của framework; không thành phần OurMoney nào dùng chúng.
@@ -227,3 +266,57 @@ deferred:
 - Khi giảm chuyển động, route mờ rất nhanh (~15 ms), còn sheet mờ 200 ms.
 - `FocusRing` không đặt được vị trí dưới `CompositedTransformFollower` (debug sẽ báo assert). Vòng có thể đè lên app bar khi nút có focus bị cuộn khuất một phần.
 - Trong WSL còn bản sao `~/om` và `~/flutter-3.50.1` do implementer tạo, nằm ngoài repo.
+
+### Lượt review tiếp theo (2026-11-28)
+
+**Tóm tắt:** Lượt này review lại toàn bộ thay đổi từ baseline. Bốn lớp review chạy song song. Có 7 nhóm được vá. Không có lỗi high, không có intent_gap hay bad_spec.
+
+**File thay đổi trong lượt này:**
+- `lib/presentation/theme/app_typography.dart`: token đặt `leadingDistribution: even`, nên nhãn nút và chữ đi qua theme nằm cùng vị trí trong hộp dòng.
+- `lib/presentation/theme/app_theme.dart`: `bottomSheetTheme.showDragHandle: true`, sheet có tay nắm 32×4 theo DESIGN.
+- `lib/presentation/theme/app_elevation.dart`: `copyWith` sao chép từng list thành list không đổi.
+- `test/presentation/theme/app_theme_test.dart`: có test mới cho:
+  - leading của theme và nhãn nút;
+  - shape, màu, `side` và `label-lg` của năm loại nút, ở sáng và tối;
+  - bán kính focus-ring khớp shape của từng nút;
+  - padding của `button-text`;
+  - scrim của hộp thoại và tay nắm sheet;
+  - ánh xạ `TextTheme`, nay dùng list thay map.
+
+  Xoá dòng kiểm WCAG thừa.
+- `test/presentation/theme/color_literal_scan_test.dart`: bắt thêm `ColorScheme.fromSeed`/`fromSwatch`/`fromImageProvider` và `HSLColor`/`HSVColor`.
+- `test/support/theme_harness.dart`: dùng `AppLocalizations.supportedLocales`.
+
+**Kết quả review:** 35 phát hiện: 0 high, 3 medium, 28 low, 4 false.
+- Đã vá 7 nhóm:
+  - 2 nhóm medium: leading lệch giữa chữ theme và nhãn nút; test theme nút và scrim hộp thoại còn thiếu.
+  - 5 nhóm low: tay nắm sheet; quét mã màu sinh bằng code; `copyWith` giữ list có thể sửa; locale ghi cứng; map khoá bằng `TextStyle`.
+- Không hoãn thêm mục nào. Hai dòng đã có trong `deferred` từ lượt đầu được ghi lại là carried: golden splash dùng chung, và quy ước dùng `showAppModalBottomSheet`.
+- Bác, lý do từng dòng ở Review Triage Log:
+  - `letterSpacing` không giãn theo cỡ chữ.
+  - Nút tắt vẫn phải nhận focus.
+  - Predictive back dịch dọc theo ngón tay khi giảm chuyển động.
+  - `PressScale` phản ứng với chuột phải.
+  - Font chỉ được kiểm qua tên family.
+  - `appColors` lặng lẽ dùng token tĩnh khi theme thiếu extension.
+  - Assert dưới `CompositedTransformFollower`.
+  - Ngưỡng pixel của test dấu.
+  - DESIGN.md không kích hoạt CI.
+  - Các dòng carried từ lượt đầu.
+- False (4): dòng kiểm WCAG; `lerp` với hai bộ key khác nhau; golden tách theo hệ điều hành; desktop không giả lập chuột.
+
+**Đề xuất review tiếp theo: `false`.** Đây là lượt tiếp theo và không vá lỗi high nào, nên thay đổi đã hội tụ. Số nhóm đã vá theo mức: 0 high, 2 medium, 5 low.
+
+**Kiểm chứng (sau khi vá):**
+- `dart format --set-exit-if-changed` trên mọi file `.dart`: 0 file đổi.
+- `flutter analyze`: không lỗi.
+- `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 268 pass, 1 skip (skip này có từ trước).
+- Golden Windows qua. Thay đổi leading chỉ làm nhãn nút xê dịch dưới ngưỡng, nên không cần sinh lại golden.
+- Linux: chép `lib/`, `test/`, `assets/` và pubspec vào `~/om` trong WSL Ubuntu, rồi chạy `flutter test test/presentation` bằng Flutter 3.50.1: 166 pass, golden theme không bị skip.
+- `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney --only auth,firestore,storage "flutter test integration_test --flavor dev -d emulator-5554"`: exit 0.
+
+**Rủi ro còn lại:**
+- Vẫn còn các rủi ro của lượt đầu.
+- Mọi chữ token nay dùng leading `even`. Dấu chồng của chữ hoa ở các token có `lineHeight` dưới 1,26 em (vd. `display-lg`) có thể vượt hộp dòng vài px. Test dấu đã chạy với leading này từ lượt đầu, vì `Text` vốn gộp leading `even` của theme.
+- `/security-review` chưa chạy, vì đó là bước gate trước PR của `run_epic.sh`.

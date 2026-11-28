@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 /// Sets the test view: logical [size] at device pixel ratio 1, the system
@@ -41,7 +42,7 @@ Widget themedApp({required Widget home, TargetPlatform? platform}) {
     theme: buildAppTheme(Brightness.light, platform: platform),
     darkTheme: buildAppTheme(Brightness.dark, platform: platform),
     locale: appLocale,
-    supportedLocales: const [Locale('vi'), Locale('en')],
+    supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     debugShowCheckedModeBanner: false,
     home: home,

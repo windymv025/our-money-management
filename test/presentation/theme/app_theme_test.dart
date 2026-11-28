@@ -9,6 +9,7 @@ import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/design_md.dart';
 import '../../support/theme_harness.dart';
@@ -137,33 +138,76 @@ void main() {
           theme.bottomSheetTheme.modalBarrierColor,
           colors.scrim.withValues(alpha: scrimOpacity),
         );
+        expect(
+          theme.dialogTheme.barrierColor,
+          colors.scrim.withValues(alpha: scrimOpacity),
+        );
+        expect(theme.bottomSheetTheme.showDragHandle, isTrue);
+        expect(theme.bottomSheetTheme.dragHandleColor, colors.outline);
+        expect(theme.bottomSheetTheme.dragHandleSize, const Size(32, 4));
       });
     }
 
+    testWidgets('lays out theme text and token text with the same leading', (
+      tester,
+    ) async {
+      // Theme.of merges Material's text geometry (an `even` leading) into
+      // the TextTheme; button labels take the token style as it is.
+      setUpTestView(tester);
+      late TextTheme textTheme;
+      await tester.pumpWidget(
+        themedApp(
+          home: Builder(
+            builder: (context) {
+              textTheme = Theme.of(context).textTheme;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      for (final style in [
+        textTheme.headlineMedium,
+        textTheme.bodyLarge,
+        textTheme.labelLarge,
+      ]) {
+        expect(style!.leadingDistribution, TextLeadingDistribution.even);
+      }
+      expect(
+        AppTypography.headlineMd.leadingDistribution,
+        TextLeadingDistribution.even,
+      );
+    });
+
     test('maps the TextTheme slots from the typography tokens', () {
       final textTheme = buildAppTheme(Brightness.light).textTheme;
-      final expected = {
-        textTheme.displayLarge: AppTypography.displayLg,
-        textTheme.displayMedium: AppTypography.displayLgMobile,
-        textTheme.headlineLarge: AppTypography.headlineLg,
-        textTheme.headlineMedium: AppTypography.headlineMd,
-        textTheme.headlineSmall: AppTypography.headlineSm,
-        textTheme.titleLarge: AppTypography.headlineSm,
-        textTheme.titleMedium: AppTypography.labelLg,
-        textTheme.titleSmall: AppTypography.labelMd,
-        textTheme.bodyLarge: AppTypography.bodyLg,
-        textTheme.bodyMedium: AppTypography.bodyMd,
-        textTheme.bodySmall: AppTypography.bodySm,
-        textTheme.labelLarge: AppTypography.labelLg,
-        textTheme.labelMedium: AppTypography.labelMd,
-        textTheme.labelSmall: AppTypography.labelSm,
-      };
-      for (final MapEntry(key: actual, value: token) in expected.entries) {
-        expect(actual!.fontFamily, appFontFamily);
-        expect(actual.fontSize, token.fontSize);
-        expect(actual.fontWeight, token.fontWeight);
-        expect(actual.height, token.height);
-        expect(actual.letterSpacing, token.letterSpacing);
+      // A list, not a map keyed by style: slots that share a token have
+      // equal styles and would collapse into one entry.
+      final expected = [
+        ('displayLarge', textTheme.displayLarge, AppTypography.displayLg),
+        (
+          'displayMedium',
+          textTheme.displayMedium,
+          AppTypography.displayLgMobile,
+        ),
+        ('headlineLarge', textTheme.headlineLarge, AppTypography.headlineLg),
+        ('headlineMedium', textTheme.headlineMedium, AppTypography.headlineMd),
+        ('headlineSmall', textTheme.headlineSmall, AppTypography.headlineSm),
+        ('titleLarge', textTheme.titleLarge, AppTypography.headlineSm),
+        ('titleMedium', textTheme.titleMedium, AppTypography.labelLg),
+        ('titleSmall', textTheme.titleSmall, AppTypography.labelMd),
+        ('bodyLarge', textTheme.bodyLarge, AppTypography.bodyLg),
+        ('bodyMedium', textTheme.bodyMedium, AppTypography.bodyMd),
+        ('bodySmall', textTheme.bodySmall, AppTypography.bodySm),
+        ('labelLarge', textTheme.labelLarge, AppTypography.labelLg),
+        ('labelMedium', textTheme.labelMedium, AppTypography.labelMd),
+        ('labelSmall', textTheme.labelSmall, AppTypography.labelSm),
+      ];
+      for (final (slot, actual, token) in expected) {
+        expect(actual!.fontFamily, appFontFamily, reason: slot);
+        expect(actual.fontSize, token.fontSize, reason: slot);
+        expect(actual.fontWeight, token.fontWeight, reason: slot);
+        expect(actual.height, token.height, reason: slot);
+        expect(actual.letterSpacing, token.letterSpacing, reason: slot);
       }
     });
 
@@ -199,32 +243,106 @@ void main() {
         final size = tester.getSize(find.byType(type));
         expect(size.width, greaterThanOrEqualTo(48), reason: '$type');
         expect(size.height, greaterThanOrEqualTo(48), reason: '$type');
-        expect(size.width, greaterThanOrEqualTo(24), reason: 'WCAG 2.5.8');
       }
     }, variant: TargetPlatformVariant.desktop());
 
-    testWidgets('use the DESIGN button radii and colours', (tester) async {
-      setUpTestView(tester);
-      await tester.pumpWidget(themedApp(home: _buttons()));
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'use the DESIGN button radii, colours and label (${brightness.name})',
+        (tester) async {
+          setUpTestView(tester, brightness: brightness);
+          await tester.pumpWidget(themedApp(home: _buttons()));
+          final colors = brightness == Brightness.dark
+              ? AppColors.dark
+              : AppColors.light;
+          final theme = Theme.of(tester.element(find.byType(FilledButton)));
 
-      Material materialOf(Type type) => tester.widget<Material>(
-        find.descendant(of: find.byType(type), matching: find.byType(Material)),
+          RoundedRectangleBorder rounded(double radius, [BorderSide? side]) =>
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(radius)),
+                side: side ?? BorderSide.none,
+              );
+          final expected = [
+            (
+              FilledButton,
+              theme.filledButtonTheme.style!,
+              rounded(AppRadius.lg),
+              colors.primary,
+            ),
+            (
+              TextButton,
+              theme.textButtonTheme.style!,
+              rounded(AppRadius.full),
+              Colors.transparent,
+            ),
+            (
+              OutlinedButton,
+              theme.outlinedButtonTheme.style!,
+              rounded(AppRadius.lg, BorderSide(color: colors.outline)),
+              Colors.transparent,
+            ),
+            (
+              ElevatedButton,
+              theme.elevatedButtonTheme.style!,
+              rounded(AppRadius.lg),
+              colors.surfaceContainerLowest,
+            ),
+            (
+              IconButton,
+              theme.iconButtonTheme.style!,
+              rounded(AppRadius.full),
+              Colors.transparent,
+            ),
+          ];
+          for (final (type, style, shape, color) in expected) {
+            final material = tester.widget<Material>(
+              find.descendant(
+                of: find.byType(type),
+                matching: find.byType(Material),
+              ),
+            );
+            expect(material.shape, shape, reason: '$type');
+            expect(material.color, color, reason: '$type');
+            if (type != IconButton) {
+              expect(
+                material.textStyle!.fontSize,
+                AppTypography.labelLg.fontSize,
+                reason: '$type',
+              );
+              expect(
+                material.textStyle!.fontWeight,
+                AppTypography.labelLg.fontWeight,
+                reason: '$type',
+              );
+              // Same leading as theme text (Theme.of merges an `even` one).
+              expect(
+                material.textStyle!.leadingDistribution,
+                TextLeadingDistribution.even,
+                reason: '$type',
+              );
+            }
+            // The focus ring follows the button outline.
+            final ring = style.backgroundBuilder!(
+              tester.element(find.byType(type)),
+              const {WidgetState.focused},
+              null,
+            );
+            expect(
+              (ring as FocusRing).borderRadius,
+              shape.borderRadius,
+              reason: '$type',
+            );
+          }
+          expect(tester.getSize(find.byType(FilledButton)).height, 48);
+        },
       );
-      final filled = materialOf(FilledButton);
+    }
+
+    test('pads button-text with space-sm-md on each side', () {
+      final style = buildAppTheme(Brightness.light).textButtonTheme.style!;
       expect(
-        filled.shape,
-        const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-        ),
-      );
-      expect(filled.color, AppColors.light.primary);
-      expect(tester.getSize(find.byType(FilledButton)).height, 48);
-      final text = materialOf(TextButton);
-      expect(
-        text.shape,
-        const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(AppRadius.full)),
-        ),
+        style.padding!.resolve(const {}),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSmMd),
       );
     });
   });
