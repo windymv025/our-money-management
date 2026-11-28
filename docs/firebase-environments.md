@@ -11,8 +11,8 @@ AD-16, AD-17, AD-18.
 | Alias in `.firebaserc` | `dev` | `prod` |
 | Android app | `com.ourmoney.app.dev` | `com.ourmoney.app` |
 | Web app | one web app | one web app |
-| Region | `asia-southeast1` (Firestore `(default)`, Storage, Functions) | `asia-southeast1` |
-| Plan, budget | Blaze, 5 USD/month, alerts at 50/90/100% | Blaze, 20 USD/month, alerts at 50/90/100% |
+| Region | Firestore `(default)` and Functions `asia-southeast1`; Storage `us-east1` | same as `dev` |
+| Plan, budget | Blaze, 100,000 VND/month, alerts at 50/90/100% | Blaze, 100,000 VND/month, alerts at 50/90/100% |
 | App Check | monitor only until Story 1.5, then enforce | enforced from the start |
 | Used by | flavor `dev` (Android `--flavor dev`, web `FLAVOR=dev`), the web preview on Cloudflare | flavor `prod` |
 
@@ -209,12 +209,14 @@ Console status (2026-11-28):
   `npx firebase-tools@15.37.0 appcheck:debugtokens:create <token> --project ourmoney-dev --app <android app id>`.
 - [x] Sentry project `windymv/ourmoney-web` (EU region); DSN in the
   repository variable `SENTRY_DSN_WEB`.
-- [ ] Blaze plan on both projects; budgets dev 5 USD and prod 20 USD per
-  month with alerts at 50/90/100% to the email Vuong chooses. Deferred: P1
-  runs on the Spark plan (see "P1 on the Spark plan").
-- [ ] Cloud Storage bucket in `asia-southeast1` on both projects, production
-  mode (deny all). Deferred: needs Blaze, and no story uses Storage yet; the
-  Emulator covers the Storage tests until then.
+- [x] Blaze plan on both projects, both linked to the one prepaid billing
+  account "Firebase Payment"; a budget per project of 100,000 VND per month
+  with alerts at 50/90/100%.
+- [x] Default Cloud Storage bucket on both projects
+  (`ourmoney-{dev,prod}.firebasestorage.app`) in `us-east1`, the no-cost
+  location (5 GB stored, 1 GB downloaded per day free). It differs from the
+  spine's `asia-southeast1` on purpose: images load a little slower from
+  Vietnam, and the location cannot change without a new bucket.
 - [ ] App Check, still open: Play Integrity (needs the SHA-256 of the signing key) and a
   production-domain reCAPTCHA key on `prod`, then enforce Firestore and
   Storage on `prod` (the console offers Enforce only after an app is
@@ -229,27 +231,31 @@ and `prod`, Crashlytics `dev` receiving no report before consent and a
 message-free report after `setCollectionEnabled(true)`, and the PR preview URL
 opening the `dev` web build.
 
-## P1 on the Spark plan
+## What each project holds
 
-Decided by Vuong on 2026-11-28: Blaze could not be enabled, so P1 runs on the
-free Spark plan on `dev` and `prod`. Until Blaze is on:
+Decided by Vuong on 2026-11-28; both projects are on Blaze.
 
-- Commands (`functions/`) follow the spine (AD-5) and are built and tested on
-  the Emulator only; they are not deployed. On `dev`/`prod` a feature that
-  calls a Command returns a `Failure` (the Command is not deployed).
-- Not set up: Cloud Functions deploy, Secret Manager, the Command runtime
-  service account, the Cloud Storage bucket, Cloud Monitoring alerts and the
-  Cloud Billing budgets.
-- To set up once Blaze is on (decided 2026-11-28):
-  - Command failure alert on each project: a log-based metric counting the
+- `dev` holds test data only. It is the target of CD on every merge to
+  `main`, the PR web previews and any manual trial; its data may be reset at
+  any time.
+- `prod` holds the family's real data from the first P1 release. Never write
+  test data to it, never run tests or scripts against it, and deploy to it
+  only on purpose (an "Ask Vuong" action) after the same change is on `dev`.
+- Every deploy names its targets (`--only firestore:rules`, `--only storage`,
+  `--only functions`), never a plain `firebase deploy`, and names the project
+  (`--project dev` or `--project prod`).
+- Before the first P1 release on `prod`: enforce App Check on `prod` (see the
+  checklist), deploy the rules and Commands, and set up the alerts below.
+- Still to set up on both projects:
+  - Command failure alert: a log-based metric counting the
     Command log entries with `severity=ERROR` and
     `jsonPayload.message="command_failed"`, and one counting every Command
     call (`command_succeeded` plus `command_failed`). The alert fires when
     there are 5 failures or more **and** more than 5% of calls fail within
     10 minutes, and emails the address Vuong chooses.
-  - Budgets: `dev` 5 USD and `prod` 20 USD per month, alerts at 50/90/100%.
   - Secret Manager (`defineSecret`) and a least-privilege runtime service
     account per Command, added with the first Command that needs them.
-- Security rules can still be deployed on Spark; that deploy is done by hand
-  for now (Ask Vuong), with `--only firestore:rules`. A plain `firebase deploy`
-  would also target Functions (needs Blaze) and Storage (no bucket on Spark).
+  - Optional spend cap on the budgets (Cloud Billing "Budgets & caps"), which
+    pauses services when the cap is reached.
+  - Backups of `prod` Firestore (scheduled export or point-in-time recovery)
+    before real data goes in.
