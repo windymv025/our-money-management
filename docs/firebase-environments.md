@@ -166,7 +166,8 @@ Console status (2026-11-28):
 - [x] Sentry project `windymv/ourmoney-web` (EU region); DSN in the
   repository variable `SENTRY_DSN_WEB`.
 - [ ] Blaze plan on both projects; budgets dev 5 USD and prod 20 USD per
-  month with alerts at 50/90/100% to the email Vuong chooses.
+  month with alerts at 50/90/100% to the email Vuong chooses. Deferred: P1
+  runs on the Spark plan (see "P1 on the Spark plan").
 - [ ] Cloud Storage bucket in `asia-southeast1` on both projects, production
   mode (deny all). Deferred: needs Blaze, and no story uses Storage yet; the
   Emulator covers the Storage tests until then.
@@ -183,3 +184,20 @@ Acceptance checks that need these steps: App Check tokens accepted on `dev`
 and `prod`, Crashlytics `dev` receiving no report before consent and a
 message-free report after `setCollectionEnabled(true)`, and the PR preview URL
 opening the `dev` web build.
+
+## P1 on the Spark plan
+
+Decided by Vuong on 2026-11-28: Blaze could not be enabled, so P1 runs on the
+free Spark plan on `dev` and `prod`. Until Blaze is on:
+
+- Commands (`functions/`) follow the spine (AD-5) and are built and tested on
+  the Emulator only; they are not deployed. On `dev`/`prod` a feature that
+  calls a Command returns a `Failure` (the Command is not deployed).
+- Not set up: Cloud Functions deploy, Secret Manager, the Command runtime
+  service account, the Cloud Storage bucket, Cloud Monitoring alerts and the
+  Cloud Billing budgets.
+- Thresholds to apply once Blaze is on: alert when Commands fail 5 times or
+  more and more than 5% of calls fail within 10 minutes; budgets as in the
+  checklist above.
+- Security rules can still be deployed on Spark; that deploy is done by hand
+  for now (Ask Vuong).

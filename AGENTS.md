@@ -54,6 +54,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Known pitfalls
 
+- P1 runs on the Firebase Spark plan (no Blaze): build and test Commands in `functions/` on the Emulator only, never deploy them, and add nothing that needs Blaze (Secret Manager, Storage bucket, Monitoring alerts, budgets). See `docs/firebase-environments.md`, "P1 on the Spark plan".
 - Use only this project's `bmad-*` skills; the user-wide `elcai-method:*` skills show up too but are not used here, and `install-elcai-method` would overwrite `_bmad/`.
 
 <!-- /bmad:context -->
