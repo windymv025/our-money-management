@@ -1,0 +1,40 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:our_money/services/analytics_service.dart';
+
+/// [AnalyticsService] on Firebase Analytics, for Android only.
+///
+/// Collection starts off: the Android manifest sets
+/// `firebase_analytics_collection_enabled=false` for the first launch, and
+/// because the SDK keeps the last `setAnalyticsCollectionEnabled` value
+/// across launches (overriding the manifest), the backend initializer turns
+/// it off again at every start. Only the consent state turns it on, through
+/// this service. No Advertising ID and no ad personalization signals. The
+/// SDK is read only when needed, and a failure is swallowed (the switch
+/// stays as it was).
+class FirebaseAnalyticsService implements AnalyticsService {
+  /// Creates the service. [analytics] defaults to the instance of the
+  /// default Firebase app.
+  new({FirebaseAnalytics? analytics}) : _analyticsOverride = analytics;
+
+  final FirebaseAnalytics? _analyticsOverride;
+
+  @override
+  Future<void> setCollectionEnabled({required bool enabled}) async {
+    try {
+      final analytics = _analyticsOverride ?? FirebaseAnalytics.instance;
+      await analytics.setAnalyticsCollectionEnabled(enabled);
+    } on Object {
+      // Firebase did not start, or the SDK failed: nothing to switch.
+    }
+  }
+}
+
+/// [AnalyticsService] for web, which has no Analytics (no `measurementId`):
+/// does nothing and never touches `FirebaseAnalytics`.
+class NoopAnalyticsService implements AnalyticsService {
+  /// Creates the service.
+  const new();
+
+  @override
+  Future<void> setCollectionEnabled({required bool enabled}) async {}
+}

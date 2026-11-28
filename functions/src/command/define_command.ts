@@ -1,7 +1,9 @@
 // The one way to write a Command (AD-5): a callable Cloud Function in
 // `asia-southeast1` that
 // - enforces App Check (AD-6): calls without a valid App Check token are
-//   refused before the Command runs;
+//   refused before the Command runs. The only exception is the Functions
+//   Emulator of a `demo-*` project, where the app cannot get App Check tokens
+//   ([appCheckEnforced]);
 // - refuses callers that are not signed in, before any other work;
 // - runs the Command inside one Firestore transaction whose writes all get
 //   `server_updated_at = serverTimestamp()` (AD-12);
@@ -13,8 +15,8 @@
 // - turns any error that is not an `HttpsError` into `internal`, so internal
 //   messages never reach the caller.
 //
-// P1 runs on the Spark plan: Commands are built and tested on the Emulator
-// only and are not deployed (docs/firebase-environments.md).
+// P1 runs on the Blaze plan: Commands are tested on the Emulator and
+// deployed to `dev` and `prod` by hand (docs/firebase-environments.md).
 import { getApps, initializeApp } from 'firebase-admin/app';
 import {
   FieldValue,
@@ -40,6 +42,29 @@ import { commandLog, stackFrames } from './logger.ts';
 
 /** Region of every Command, the same as Firestore and Storage (AD-16). */
 export const COMMAND_REGION = 'asia-southeast1';
+
+/**
+ * Whether Commands enforce App Check under [env]: always, except on the
+ * Functions Emulator (`FUNCTIONS_EMULATOR=true`) of a `demo-*` project. A
+ * `demo-` project has no App Check, so the app never sends a token there;
+ * both conditions together can never hold for a real project.
+ */
+export function appCheckEnforced(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.FUNCTIONS_EMULATOR !== 'true') return true;
+  const project = env.GCLOUD_PROJECT ?? projectOfFirebaseConfig(env.FIREBASE_CONFIG);
+  return !(project?.startsWith('demo-') ?? false);
+}
+
+/** The `projectId` of a `FIREBASE_CONFIG` JSON value, if any. */
+function projectOfFirebaseConfig(config: string | undefined): string | undefined {
+  if (config === undefined) return undefined;
+  try {
+    const projectId = (JSON.parse(config) as { projectId?: unknown }).projectId;
+    return typeof projectId === 'string' ? projectId : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Command names are camelCase verbs, for example `recordConsent`. */
 const COMMAND_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -168,7 +193,7 @@ export function defineCommand<Req, Res>(
     throw new Error(`Command name must be a camelCase verb: ${name}`);
   }
 
-  return onCall({ region: COMMAND_REGION, enforceAppCheck: true }, async (request: CallableRequest<unknown>) => {
+  return onCall({ region: COMMAND_REGION, enforceAppCheck: appCheckEnforced() }, async (request: CallableRequest<unknown>) => {
     const started = Date.now();
     const auth = request.auth;
     if (auth === undefined) {

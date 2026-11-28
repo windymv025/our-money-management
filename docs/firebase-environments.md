@@ -84,8 +84,13 @@ npx firebase-tools@15.37.0 emulators:start --project demo-ourmoney
 flutter run --flavor dev --dart-define=USE_EMULATOR=true
 flutter run -d chrome --dart-define=FLAVOR=dev --dart-define=USE_EMULATOR=true
 
-# Automation tests (Android emulator or device), as before a PR
+# Automation tests (Android emulator or device), as before a PR; build the
+# Commands first so the Functions Emulator loads recordConsent
+npm ci --prefix functions && npm --prefix functions run build
 npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test --flavor dev"
+
+# With --only, keep functions in the list, or S2 cannot save consent
+npx firebase-tools@15.37.0 emulators:exec --only auth,firestore,functions,storage --project demo-ourmoney "flutter test integration_test --flavor dev"
 ```
 
 Automation tests always start on the Emulator: `integration_test/app_test.dart`
@@ -106,13 +111,16 @@ falls back to a TCP loopback connection.
 - `firestore.rules`: default deny, so a path without a rule is refused to every
   client. Only the server writes `config/app`, `consents/{id}` and
   `audit_log/{id}`. Signed-in clients may read `config/app` (the outbox reads
-  `min_write_schema` to tell why a write was refused, AD-12); no client reads
-  the other two. Later stories open their own paths.
+  `min_write_schema` to tell why a write was refused, AD-12; the app reads
+  the terms version, Story 1.6) and their own `consents` records (a query
+  must filter on `uid ==` their uid); no client reads `audit_log`. Later
+  stories open their own paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
   is written with `defineCommand` (`src/command/define_command.ts`). It
-  enforces App Check (`enforceAppCheck: true`, AD-6), refuses callers that are
+  enforces App Check (AD-6; skipped only on the Functions Emulator of a
+  `demo-*` project, see Consent below), refuses callers that are
   not signed in, runs the Command in one Firestore transaction that adds
   `server_updated_at` to each write, writes one `audit_log` row with only
   `command`, `uid`, `household_id`, `target_ids`, `result`, `failure_code` and
@@ -120,8 +128,7 @@ falls back to a TCP loopback connection.
   `internal`. Its structured logs carry no request data: `command_succeeded`
   (INFO), `command_failed` (ERROR), `command_rejected` (WARNING, caller not
   signed in) and `audit_log_failed` (ERROR, the audit row could not be
-  written). No Command is exported yet; the first is `recordConsent`
-  (Story 1.6).
+  written). The first exported Command is `recordConsent` (Story 1.6).
 
 Tests run on the Emulator only (project `demo-ourmoney`):
 
@@ -183,6 +190,63 @@ talks to Firebase Auth; screens see the `AuthService` interface.
 - Automation tests sign up and sign in with email on the Auth Emulator
   (`integration_test/app_test.dart`); Google sign-in cannot run there and is
   covered by unit and widget tests with a fake.
+
+## Consent (Story 1.6)
+
+After sign-in the app shows S2 (`/consent`) until the user has consented to
+the current terms; nothing else in the app opens before that.
+
+- **Command `recordConsent`** (`functions/src/commands/record_consent.ts`)
+  takes exactly `{policy_version, locale, platform, app_version, choices:
+  {core, analytics, error_reports}}` (`locale` `vi`/`en`, `platform`
+  `android`/`web`, `core` must be `true`). Any other shape fails with
+  `invalid-argument`; a `policy_version` that is not the current one fails
+  with `failed-precondition` and writes nothing.
+- **Records:** one `consents/{id}` per purpose (`core`, `analytics`,
+  `error_reports`), `id` a UUID v7 chosen by the server, with `id`, `uid`,
+  `purpose`, `accepted`, `policy_version`, `locale`, `platform`,
+  `app_version`, `server_time` (server clock) and `server_updated_at`. The
+  audit row holds only the three IDs. Only the Command writes them; a
+  signed-in user reads their own (the app needs them to decide whether S2
+  shows) and nobody reads another user's.
+- **Current terms:** `config/app.policy_version`, a positive integer; a
+  missing document or field, or any other value, counts as `1`, in the app
+  and in the Command alike. It must be a field of type **number**: the
+  console creates new fields as strings by default, and a string such as
+  `"2"` silently counts as `1`. To ask everyone to consent again, raise it by
+  one in the console (Vuong, on `dev` first, then `prod`): open apps go back
+  to S2 with the earlier optional choices filled in.
+  `config/app.privacy_policy_url` (a field of type string) is the privacy
+  policy link (`https://` only); until it is set (Story 5.5 publishes the page) the link on S2 shows
+  "Chưa mở được chính sách bảo mật".
+- **Error reports and Analytics** are turned off at every start on Android
+  (both SDKs keep the last setting across launches, overriding the
+  manifest), and stay off while the consent state is
+  loading, failed, missing or signed out, and turn on only for the purposes
+  the user accepted (`ErrorReporter.setCollectionEnabled`,
+  `AnalyticsService.setCollectionEnabled`). Analytics exists on Android only:
+  the manifest turns collection off at start
+  (`firebase_analytics_collection_enabled=false`), never collects the
+  Advertising ID (`google_analytics_adid_collection_enabled=false`,
+  `google_analytics_default_allow_ad_personalization_signals=false`, and the
+  `AD_ID` permission removed). Web has no Analytics (no `measurementId`) and
+  never calls `FirebaseAnalytics`. No Analytics event is logged yet.
+- **App Check on the Emulator:** a `demo-*` project cannot issue App Check
+  tokens, so `defineCommand` skips `enforceAppCheck` only when
+  `FUNCTIONS_EMULATOR=true` **and** the project starts with `demo-`
+  (`appCheckEnforced`); everywhere else it is enforced.
+- **Automation tests:** the Android run (required before a PR) calls the real
+  Command, so build the Commands before starting the Emulator
+  (`npm ci --prefix functions && npm --prefix functions run build`); the
+  test fails with that hint when `recordConsent` is not loaded. The CI web
+  job does not build `functions/` yet (adding the two steps to
+  `.github/workflows/ci.yml` is a manual change for Vuong), so on web without
+  the Command the test writes the three records over the Firestore Emulator
+  REST API with owner rights, as the Command would, and prints a notice.
+- **Deployed to `dev`** by Vuong on 2026-11-29 (`--only
+  firestore:rules,functions --project dev`). Still to do by Vuong: check S2
+  on the `dev` build with an App Check debug token; `prod` only on purpose
+  later.
 
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web
 

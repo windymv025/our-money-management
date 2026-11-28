@@ -2,11 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/consent/consent.dart';
 
 const AuthUser _user = AuthUser(uid: 'u1');
 
-String? _redirect(AsyncValue<AuthUser?> auth, String location) =>
-    authRedirect(auth: auth, location: Uri.parse(location));
+const ConsentState _consented = ConsentState(
+  policy: PolicyInfo(),
+  coreAccepted: true,
+);
+
+const AsyncValue<ConsentState?> _accepted = AsyncData(_consented);
+
+String? _redirect(
+  AsyncValue<AuthUser?> auth,
+  String location, {
+  AsyncValue<ConsentState?> consent = _accepted,
+}) => authRedirect(auth: auth, consent: consent, location: Uri.parse(location));
 
 void main() {
   group('while the sign-in state loads', () {
@@ -61,6 +72,14 @@ void main() {
       expect(_redirect(signedOut, '/abc'), AppRoutes.signIn);
     });
 
+    test('the consent screen goes to S1', () {
+      expect(_redirect(signedOut, AppRoutes.consent), AppRoutes.signIn);
+      expect(
+        _redirect(signedOut, AppRoutes.consent, consent: const AsyncData(null)),
+        AppRoutes.signIn,
+      );
+    });
+
     test('a path that only starts like the sign-in path goes to S1', () {
       expect(_redirect(signedOut, '/sign-inx'), AppRoutes.signIn);
     });
@@ -94,6 +113,7 @@ void main() {
         '/?from=/reports',
         '/sign-in',
         '/sign-in/email',
+        '/consent',
       ]) {
         final location = from == null
             ? '/'
@@ -122,15 +142,35 @@ void main() {
     test('an unknown path is left to the router', () {
       expect(_redirect(signedIn, '/abc'), isNull);
     });
+
+    test('the consent screen goes to Home once consent is given', () {
+      expect(_redirect(signedIn, AppRoutes.consent), AppRoutes.home);
+    });
   });
 
-  test('every target needs no further redirect', () {
-    const states = <AsyncValue<AuthUser?>>[
-      AsyncLoading(),
-      AsyncData(null),
-      AsyncData(_user),
-    ];
-    for (final auth in states) {
+  group('signed in, consent', () {
+    const signedIn = AsyncData<AuthUser?>(_user);
+
+    test('while it loads, the splash screen keeps the location', () {
+      for (final consent in <AsyncValue<ConsentState?>>[
+        const AsyncLoading(),
+        // Not read yet: the sign-in state changed just before.
+        const AsyncData(null),
+      ]) {
+        final target = _redirect(signedIn, '/reports', consent: consent);
+        final uri = Uri.parse(target!);
+        expect(uri.path, AppRoutes.splash, reason: '$consent');
+        expect(uri.queryParameters[AppRoutes.fromParameter], '/reports');
+        expect(
+          _redirect(signedIn, '/?from=/reports', consent: consent),
+          isNull,
+          reason: '$consent',
+        );
+      }
+    });
+
+    test('without consent, every screen goes to S2', () {
+      const none = AsyncData<ConsentState?>(ConsentState(policy: PolicyInfo()));
       for (final location in [
         '/',
         '/?from=/reports',
@@ -140,13 +180,87 @@ void main() {
         AppRoutes.signIn,
         AppRoutes.signInEmail,
       ]) {
-        final target = _redirect(auth, location);
-        if (target == null) continue;
         expect(
-          _redirect(auth, target),
-          isNull,
-          reason: '$auth: $location -> $target',
+          _redirect(signedIn, location, consent: none),
+          AppRoutes.consent,
+          reason: location,
         );
+      }
+      expect(_redirect(signedIn, AppRoutes.consent, consent: none), isNull);
+    });
+
+    test('consent to older terms goes to S2', () {
+      final old = AsyncData<ConsentState?>(
+        consentStateOf([
+          ConsentRecord(
+            id: 'c1',
+            purpose: ConsentPurpose.core,
+            accepted: true,
+            policyVersion: 1,
+            serverTime: DateTime.utc(2026, 11, 29),
+          ),
+        ], const PolicyInfo(version: 2)),
+      );
+      expect(_redirect(signedIn, '/home', consent: old), AppRoutes.consent);
+      expect(_redirect(signedIn, AppRoutes.consent, consent: old), isNull);
+    });
+
+    test('a failed consent stream counts as no consent', () {
+      final failed = AsyncError<ConsentState?>(
+        StateError('x'),
+        StackTrace.empty,
+      );
+      expect(_redirect(signedIn, '/home', consent: failed), AppRoutes.consent);
+      expect(_redirect(signedIn, '/', consent: failed), AppRoutes.consent);
+      expect(_redirect(signedIn, AppRoutes.consent, consent: failed), isNull);
+    });
+
+    test('with consent, the splash screen opens from, or Home', () {
+      expect(_redirect(signedIn, '/?from=/reports'), '/reports');
+      expect(_redirect(signedIn, '/'), AppRoutes.home);
+      expect(
+        _redirect(
+          signedIn,
+          '/?from=${Uri.encodeQueryComponent(AppRoutes.consent)}',
+        ),
+        AppRoutes.home,
+      );
+    });
+  });
+
+  test('every target needs no further redirect', () {
+    const states = <AsyncValue<AuthUser?>>[
+      AsyncLoading(),
+      AsyncData(null),
+      AsyncData(_user),
+    ];
+    final consents = <AsyncValue<ConsentState?>>[
+      const AsyncLoading(),
+      const AsyncData(null),
+      const AsyncData(ConsentState(policy: PolicyInfo())),
+      _accepted,
+      AsyncError(StateError('x'), StackTrace.empty),
+    ];
+    for (final auth in states) {
+      for (final consent in consents) {
+        for (final location in [
+          '/',
+          '/?from=/reports',
+          '/home',
+          '/reports',
+          '/abc',
+          AppRoutes.signIn,
+          AppRoutes.signInEmail,
+          AppRoutes.consent,
+        ]) {
+          final target = _redirect(auth, location, consent: consent);
+          if (target == null) continue;
+          expect(
+            _redirect(auth, target, consent: consent),
+            isNull,
+            reason: '$auth, $consent: $location -> $target',
+          );
+        }
       }
     }
   });

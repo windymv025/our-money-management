@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -7,13 +10,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -26,8 +32,10 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
+import 'package:our_money/services/impl/platform_error_sink.dart';
 
 import 'support/screenshots.dart';
 
@@ -51,9 +59,8 @@ void main() {
     await const FirebaseBackendInitializer().initialize(_emulator);
   });
 
-  testWidgets('sign-in on the Emulator, then the navigation frame', (
-    tester,
-  ) async {
+  testWidgets('sign-in and consent on the Emulator, then the navigation '
+      'frame', (tester) async {
     // Same flavor resolution as main(): `--flavor dev` on Android,
     // `--dart-define=FLAVOR=dev` on web.
     final flavor = currentFlavor();
@@ -61,8 +68,17 @@ void main() {
     expect(Firebase.app().options.projectId, emulatorProjectId);
     final l10n = await AppLocalizations.delegate.load(appLocale);
 
-    // A session from an earlier run on this device must not skip S1.
+    // A session from an earlier run on this device must not skip S1, and
+    // the terms start at version 1 (no config/app).
     await FirebaseAuth.instance.signOut();
+    await _deleteAppConfig();
+    addTearDown(_deleteAppConfig);
+
+    // The same error reporter, consent repository and analytics as the
+    // app; collection stays off until consent.
+    final reporter = ConsentGatedErrorReporter(
+      sink: createPlatformErrorSink(flavor: flavor),
+    );
 
     // Nothing reads Firestore before sign-in: the shared-computer choice
     // must reach the Firestore settings first.
@@ -71,11 +87,18 @@ void main() {
         overrides: [
           flavorProvider.overrideWithValue(flavor),
           backendTargetProvider.overrideWithValue(_emulator),
-          errorReporterProvider.overrideWithValue(
-            ConsentGatedErrorReporter(sink: const NoopErrorSink()),
-          ),
+          errorReporterProvider.overrideWithValue(reporter),
           authServiceProvider.overrideWithValue(
-            FirebaseAuthService(languageCode: appLocale.languageCode),
+            FirebaseAuthService(
+              reporter: reporter,
+              languageCode: appLocale.languageCode,
+            ),
+          ),
+          consentRepositoryProvider.overrideWithValue(
+            FirestoreConsentRepository(reporter: reporter),
+          ),
+          analyticsServiceProvider.overrideWithValue(
+            kIsWeb ? const NoopAnalyticsService() : FirebaseAnalyticsService(),
           ),
         ],
         child: const OurMoneyApp(),
@@ -96,55 +119,88 @@ void main() {
       );
     }
 
-    // Create an account with a new email.
+    // Create an account with a new email: S2 comes before the app.
     final email = 'e2e-${DateTime.now().millisecondsSinceEpoch}@example.com';
     const password = 'e2e-pass';
     await _tap(tester, find.text(l10n.authCreateAccountWithEmail));
     await tester.enterText(_field(l10n.authEmailLabel), email);
     await tester.enterText(_field(l10n.authPasswordLabel), password);
     await _tap(tester, find.text(l10n.authCreateAccount).last);
-    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntilFound(tester, find.byType(ConsentScreen));
     expect(FirebaseAuth.instance.currentUser?.email, email);
-    await takeScreenshot(binding, tester, '02-home');
+    final uid = FirebaseAuth.instance.currentUser!.uid;
     if (kIsWeb) {
       expect(FirebaseFirestore.instance.settings.persistenceEnabled, isFalse);
     }
+    expect(find.text(l10n.consentTitle), findsOneWidget);
+    expect(_switchOf(tester, l10n.consentAnalyticsTitle).value, isFalse);
+    expect(_switchOf(tester, l10n.consentErrorReportsTitle).value, isFalse);
+    await takeScreenshot(binding, tester, '02-consent');
 
-    // Signed out elsewhere: back to S1.
-    await FirebaseAuth.instance.signOut();
-    await _pumpUntilFound(tester, find.byType(SignInScreen));
+    // Error reports stay off until consent (AD-17).
+    expect(reporter.isCollectionEnabled, isFalse);
+    if (!kIsWeb) {
+      expect(
+        FirebaseCrashlytics.instance.isCrashlyticsCollectionEnabled,
+        isFalse,
+      );
+    }
 
-    // A wrong password.
-    await _tap(tester, find.text(l10n.authSignInWithEmail));
-    await tester.enterText(_field(l10n.authEmailLabel), email);
-    await tester.enterText(_field(l10n.authPasswordLabel), 'wrong-pass');
-    await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.text(l10n.authWrongCredentials));
-    await takeScreenshot(binding, tester, '03-wrong-password');
+    // The Command runs on the Functions Emulator when functions/ is built.
+    // CI web does not build it yet: there the records are written over REST
+    // instead, as the Command would (docs/firebase-environments.md).
+    final viaCommand = await _recordConsentIsLoaded();
+    if (!viaCommand) {
+      if (!kIsWeb) {
+        fail(
+          'recordConsent is not loaded on the Functions Emulator. Build it '
+          'first (npm ci --prefix functions && npm --prefix functions run '
+          'build), then start the Emulator again.',
+        );
+      }
+      debugPrint(
+        'recordConsent is not loaded on the Functions Emulator: writing the '
+        'consent records over REST instead of calling the Command.',
+      );
+    }
 
-    // Forgot password: the same answer whatever the email.
-    await _tap(tester, find.text(l10n.authForgotPasswordLink));
-    await _tap(tester, find.text(l10n.authSendResetLink));
-    await _pumpUntilFound(tester, find.text(l10n.authResetLinkSent));
-    await takeScreenshot(binding, tester, '04-reset-link-sent');
-    await _tap(tester, find.text(l10n.authBackToSignIn));
-    expect(find.byType(SignInScreen), findsOneWidget);
-
-    // The right password opens Home.
-    await _tap(tester, find.text(l10n.authSignInWithEmail));
-    await tester.enterText(_field(l10n.authEmailLabel), email);
-    await tester.enterText(_field(l10n.authPasswordLabel), password);
-    await _tap(tester, find.text(l10n.authSignIn).last);
+    // Turn on error reports only, then agree.
+    await _tap(tester, find.text(l10n.consentErrorReportsTitle));
+    expect(_switchOf(tester, l10n.consentErrorReportsTitle).value, isTrue);
+    await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 1);
     await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
-    expect(FirebaseAuth.instance.currentUser?.email, email);
+    await takeScreenshot(binding, tester, '03-home');
 
-    // The rules deny what no client may read, even when signed in, so the
-    // Emulator answers permission-denied: proof that the app talks to the
-    // Emulator.
+    // Error reports are on now; Analytics was not chosen.
+    await _pumpUntil(tester, () => reporter.isCollectionEnabled);
+    if (!kIsWeb) {
+      await _pumpUntil(
+        tester,
+        () => FirebaseCrashlytics.instance.isCrashlyticsCollectionEnabled,
+      );
+    }
+
+    // The user reads their own three records; no client may write one.
+    final records = await FirebaseFirestore.instance
+        .collection(consentsCollection)
+        .where('uid', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 20));
+    final accepted = {
+      for (final doc in records.docs)
+        doc.get('purpose') as String: doc.get('accepted') as bool,
+    };
+    expect(accepted, {'core': true, 'analytics': false, 'error_reports': true});
+    for (final doc in records.docs) {
+      expect(doc.get('policy_version'), 1);
+      expect(doc.get('locale'), appLocale.languageCode);
+      expect(doc.get('platform'), kIsWeb ? 'web' : 'android');
+    }
     await expectLater(
       FirebaseFirestore.instance
-          .doc('consents/probe')
-          .get(const GetOptions(source: Source.server))
+          .collection(consentsCollection)
+          .doc('e2e-forged-$uid')
+          .set({'uid': uid, 'purpose': 'core', 'accepted': true})
           .timeout(const Duration(seconds: 20)),
       throwsA(
         isA<FirebaseException>().having(
@@ -155,7 +211,7 @@ void main() {
       ),
     );
 
-    // The placeholder Storage rules deny everything too.
+    // The placeholder Storage rules deny everything.
     await expectLater(
       FirebaseStorage.instance
           .ref('probe.txt')
@@ -166,13 +222,47 @@ void main() {
       ),
     );
 
-    // Error reports stay off until consent (AD-17).
-    if (!kIsWeb) {
-      expect(
-        FirebaseCrashlytics.instance.isCrashlyticsCollectionEnabled,
-        isFalse,
-      );
-    }
+    // Signed out elsewhere: back to S1, error reports off.
+    await FirebaseAuth.instance.signOut();
+    await _pumpUntilFound(tester, find.byType(SignInScreen));
+    await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
+
+    // A wrong password.
+    await _tap(tester, find.text(l10n.authSignInWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), 'wrong-pass');
+    await _tap(tester, find.text(l10n.authSignIn).last);
+    await _pumpUntilFound(tester, find.text(l10n.authWrongCredentials));
+    await takeScreenshot(binding, tester, '04-wrong-password');
+
+    // Forgot password: the same answer whatever the email.
+    await _tap(tester, find.text(l10n.authForgotPasswordLink));
+    await _tap(tester, find.text(l10n.authSendResetLink));
+    await _pumpUntilFound(tester, find.text(l10n.authResetLinkSent));
+    await takeScreenshot(binding, tester, '05-reset-link-sent');
+    await _tap(tester, find.text(l10n.authBackToSignIn));
+    expect(find.byType(SignInScreen), findsOneWidget);
+
+    // The right password opens Home straight away: consent is on record.
+    await _tap(tester, find.text(l10n.authSignInWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), password);
+    await _tap(tester, find.text(l10n.authSignIn).last);
+    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    expect(find.byType(ConsentScreen), findsNothing);
+    expect(FirebaseAuth.instance.currentUser?.email, email);
+
+    // The terms change while the app is open: back to S2, with the earlier
+    // choice filled in, until the user agrees again.
+    await _setPolicyVersion(2);
+    await _pumpUntilFound(tester, find.byType(ConsentScreen));
+    expect(_switchOf(tester, l10n.consentErrorReportsTitle).value, isTrue);
+    expect(_switchOf(tester, l10n.consentAnalyticsTitle).value, isFalse);
+    await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
+    await takeScreenshot(binding, tester, '06-reconsent');
+    await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
+    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntil(tester, () => reporter.isCollectionEnabled);
 
     // A phone (and the 390-wide CI browser) is compact: top bar, bottom bar
     // and Home's empty state.
@@ -208,9 +298,9 @@ void main() {
 
     // Through the other three tabs.
     for (final (destination, shot) in [
-      (AppDestination.book, '05-book'),
-      (AppDestination.reports, '06-reports'),
-      (AppDestination.household, '07-household'),
+      (AppDestination.book, '07-book'),
+      (AppDestination.reports, '08-reports'),
+      (AppDestination.household, '09-household'),
     ]) {
       await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
       await tester.pumpAndSettle();
@@ -235,7 +325,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectEmptyState(tester, AppDestination.funds, l10n);
-    await takeScreenshot(binding, tester, '08-sidebar');
+    await takeScreenshot(binding, tester, '10-sidebar');
 
     // Back to the phone size: Funds stays open as a child of the household tab.
     final semantics = tester.ensureSemantics();
@@ -255,6 +345,116 @@ void main() {
     _expectEmptyState(tester, AppDestination.funds, l10n);
     semantics.dispose();
   });
+}
+
+/// The switch row titled [title] on S2.
+SwitchListTile _switchOf(WidgetTester tester, String title) =>
+    tester.widget<SwitchListTile>(
+      find.ancestor(
+        of: find.text(title),
+        matching: find.byType(SwitchListTile),
+      ),
+    );
+
+/// Agrees on S2 for the terms [version]: through the button (the Command),
+/// or, when [viaCommand] is false (CI web without Functions), by writing the
+/// three records over REST as the Command would, with error reports on.
+Future<void> _agree(
+  WidgetTester tester,
+  AppLocalizations l10n, {
+  required bool viaCommand,
+  required String uid,
+  required int version,
+}) async {
+  if (viaCommand) {
+    await _tap(tester, find.text(l10n.consentAgree));
+    return;
+  }
+  final now = DateTime.now().toUtc().toIso8601String();
+  for (final (purpose, accepted) in [
+    ('core', true),
+    ('analytics', false),
+    ('error_reports', true),
+  ]) {
+    final id = 'e2e-$uid-v$version-$purpose';
+    final response = await http.post(
+      Uri.parse('$_firestoreRest/$consentsCollection?documentId=$id'),
+      headers: _ownerHeaders,
+      body: jsonEncode({
+        'fields': {
+          'id': {'stringValue': id},
+          'uid': {'stringValue': uid},
+          'purpose': {'stringValue': purpose},
+          'accepted': {'booleanValue': accepted},
+          'policy_version': {'integerValue': '$version'},
+          'locale': {'stringValue': appLocale.languageCode},
+          'platform': {'stringValue': kIsWeb ? 'web' : 'android'},
+          'app_version': {'stringValue': 'e2e'},
+          'server_time': {'timestampValue': now},
+          'server_updated_at': {'timestampValue': now},
+        },
+      }),
+    );
+    expect(response.statusCode, 200, reason: response.body);
+  }
+}
+
+/// Whether `recordConsent` is loaded on the Functions Emulator: a call with
+/// no data reaches the Command, which refuses it as `invalid-argument`. Any
+/// other answer (`not-found` on Android, `internal` on web) means it is not;
+/// the answer is printed.
+Future<bool> _recordConsentIsLoaded() async {
+  try {
+    await FirebaseFunctions.instanceFor(region: functionsRegion)
+        .httpsCallable(recordConsentCommand)
+        .call<Object?>(<String, Object?>{})
+        .timeout(const Duration(seconds: 20));
+    return true;
+  } on FirebaseFunctionsException catch (error) {
+    debugPrint('recordConsent probe: ${error.code} ${error.message}');
+    return error.code == 'invalid-argument';
+  } on Object catch (error) {
+    debugPrint('recordConsent probe: ${error.runtimeType}');
+    return false;
+  }
+}
+
+/// REST base of the Firestore Emulator documents of `demo-ourmoney`.
+String get _firestoreRest =>
+    'http://${_emulator.emulatorHost}:${EmulatorPorts.firestore}/v1/projects/'
+    '$emulatorProjectId/databases/(default)/documents';
+
+/// `Bearer owner` makes the Firestore Emulator skip the rules, as the
+/// Admin SDK of a Command does.
+const Map<String, String> _ownerHeaders = {
+  'Authorization': 'Bearer owner',
+  'Content-Type': 'application/json',
+};
+
+/// Sets `config/app.policy_version` to [version], as Vuong does in the
+/// console when the terms change.
+Future<void> _setPolicyVersion(int version) async {
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$appConfigPath?updateMask.fieldPaths=policy_version',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'policy_version': {'integerValue': '$version'},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
+
+/// Deletes `config/app`, so the terms are back at version 1.
+Future<void> _deleteAppConfig() async {
+  final response = await http.delete(
+    Uri.parse('$_firestoreRest/$appConfigPath'),
+    headers: _ownerHeaders,
+  );
+  expect(response.statusCode, 200, reason: response.body);
 }
 
 /// The text field labelled [label].
@@ -284,6 +484,23 @@ Future<void> _pumpUntilFound(
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
   await tester.pumpAndSettle();
+}
+
+/// Pumps until [condition] holds: the collection switches answer
+/// asynchronously.
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out after $timeout waiting for a condition');
+    }
+    await tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
 }
 
 Finder _inBottomNav(Finder matching) =>

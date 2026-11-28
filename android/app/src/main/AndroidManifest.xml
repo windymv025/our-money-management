@@ -38,6 +38,21 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
+        <!-- Analytics collects nothing until the user consents to usage
+             statistics (AD-17). The SDK keeps the last setting across
+             launches and that overrides this flag, so the app also turns
+             collection off at every start (FirebaseBackendInitializer); only
+             the consent state turns it on again. It never collects the
+             Advertising ID or allows ad personalization signals. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
         <!-- Firebase is initialized from Dart with the options of the flavor,
              or of project demo-ourmoney for the Emulator, so the default app
              must not be created at process start from google-services.json. -->
@@ -51,6 +66,11 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
+    <!-- No Advertising ID (AD-17): removes the permission that the Analytics
+         SDK would merge into the app. -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
          https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
@@ -60,6 +80,11 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- The privacy policy link opens in a browser (url_launcher). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

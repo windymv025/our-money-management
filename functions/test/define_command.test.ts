@@ -16,7 +16,7 @@ import functionsTest from 'firebase-functions-test';
 import { v7 as uuidv7 } from 'uuid';
 
 import { AUDIT_LOG_COLLECTION } from '../src/command/audit_log.ts';
-import { COMMAND_REGION, defineCommand } from '../src/command/define_command.ts';
+import { appCheckEnforced, COMMAND_REGION, defineCommand } from '../src/command/define_command.ts';
 import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import {
   failWithBadHouseholdId,
@@ -103,8 +103,14 @@ async function callOverHttp(command: typeof recordSample, data: unknown): Promis
   return res;
 }
 
+// Counts only the rows of this file's Commands: `node --test` runs the test files in parallel,
+// and the other files write their own audit_log rows to the same Emulator.
 async function auditRowCount(): Promise<number> {
-  const snapshot = await getFirestore().collection(AUDIT_LOG_COLLECTION).count().get();
+  const snapshot = await getFirestore()
+    .collection(AUDIT_LOG_COLLECTION)
+    .where('command', 'in', ['recordSample', 'emulatorSample'])
+    .count()
+    .get();
   return snapshot.data().count;
 }
 
@@ -159,6 +165,59 @@ describe('defineCommand', () => {
       assert.deepEqual(logs, []);
       assert.equal(sampleCalls.count, callsBefore);
       assert.equal(await auditRowCount(), rowsBefore);
+    });
+  });
+
+  describe('appCheckEnforced', () => {
+    it('enforces App Check by default', () => {
+      assert.equal(appCheckEnforced({}), true);
+    });
+
+    it('does not enforce it on the Functions Emulator of a demo- project', () => {
+      assert.equal(appCheckEnforced({ FUNCTIONS_EMULATOR: 'true', GCLOUD_PROJECT: 'demo-ourmoney' }), false);
+      assert.equal(
+        appCheckEnforced({ FUNCTIONS_EMULATOR: 'true', FIREBASE_CONFIG: '{"projectId":"demo-ourmoney"}' }),
+        false,
+      );
+    });
+
+    it('enforces it on the Emulator of a real project', () => {
+      assert.equal(appCheckEnforced({ FUNCTIONS_EMULATOR: 'true', GCLOUD_PROJECT: 'ourmoney-dev' }), true);
+      assert.equal(appCheckEnforced({ FUNCTIONS_EMULATOR: 'true' }), true);
+      assert.equal(appCheckEnforced({ FUNCTIONS_EMULATOR: 'true', FIREBASE_CONFIG: 'not json' }), true);
+    });
+
+    it('enforces it for a demo- project outside the Emulator', () => {
+      assert.equal(appCheckEnforced({ GCLOUD_PROJECT: 'demo-ourmoney' }), true);
+      assert.equal(appCheckEnforced({ FUNCTIONS_EMULATOR: 'false', GCLOUD_PROJECT: 'demo-ourmoney' }), true);
+    });
+
+    it('lets a call without a token reach the template on the demo- Emulator', async () => {
+      const previous = process.env.FUNCTIONS_EMULATOR;
+      process.env.FUNCTIONS_EMULATOR = 'true';
+      try {
+        const onEmulator = defineCommand({
+          name: 'emulatorSample',
+          parse: () => null,
+          handler: () => Promise.resolve({ ok: true }),
+        });
+        const rowsBefore = await auditRowCount();
+
+        const response = await callOverHttp(onEmulator as unknown as typeof recordSample, {});
+
+        // Not stopped by App Check: the template refused the signed-out caller.
+        assert.equal(response.statusCode, 401);
+        assert.deepEqual(logs, [
+          { severity: 'WARNING', message: 'command_rejected', command: 'emulatorSample', failure_code: 'unauthenticated' },
+        ]);
+        assert.equal(await auditRowCount(), rowsBefore);
+      } finally {
+        if (previous === undefined) {
+          delete process.env.FUNCTIONS_EMULATOR;
+        } else {
+          process.env.FUNCTIONS_EMULATOR = previous;
+        }
+      }
     });
   });
 

@@ -5,24 +5,31 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_error_reporter.dart';
 import 'theme_harness.dart';
 
-/// Pumps the app with [auth] (by default signed out) on a view of [size],
-/// opening [location] like a deep link, and lets it settle.
+/// Pumps the app with [auth] (by default signed out) and [consent] (by
+/// default a user who consented) on a view of [size], opening [location]
+/// like a deep link, and lets it settle.
 ///
 /// In Vietnamese (the default) it pumps [OurMoneyApp] itself; for another
 /// [locale] the same router and themes in a [MaterialApp.router] with that
-/// locale. Returns the app's [GoRouter].
+/// locale, which keeps the consent switches in line too. Returns the app's
+/// [GoRouter].
 Future<GoRouter> pumpAuthApp(
   WidgetTester tester, {
   AuthService? auth,
   RecordingErrorReporter? reporter,
+  ConsentRepository? consent,
+  AnalyticsService? analytics,
+  LinkOpener? linkOpener,
   bool isWeb = false,
   String? location,
   Locale locale = appLocale,
@@ -38,26 +45,35 @@ Future<GoRouter> pumpAuthApp(
   final service = auth ?? FakeAuthService.signedOut();
   final Widget app;
   if (locale == appLocale) {
-    app = appWithAuth(service, reporter: reporter, isWeb: isWeb);
+    app = appWithAuth(
+      service,
+      reporter: reporter,
+      consent: consent,
+      analytics: analytics,
+      linkOpener: linkOpener,
+      isWeb: isWeb,
+    );
   } else {
-    app = ProviderScope(
-      overrides: [
-        authServiceProvider.overrideWithValue(service),
-        errorReporterProvider.overrideWithValue(
-          reporter ?? RecordingErrorReporter(),
-        ),
-        isWebProvider.overrideWithValue(isWeb),
-      ],
+    app = appWithAuth(
+      service,
+      reporter: reporter,
+      consent: consent,
+      analytics: analytics,
+      linkOpener: linkOpener,
+      isWeb: isWeb,
       child: Consumer(
-        builder: (context, ref, _) => MaterialApp.router(
-          routerConfig: ref.watch(routerProvider),
-          locale: locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: appLocalizationsDelegates,
-          theme: buildAppTheme(Brightness.light),
-          darkTheme: buildAppTheme(Brightness.dark),
-          debugShowCheckedModeBanner: false,
-        ),
+        builder: (context, ref, _) {
+          ref.watch(consentCollectionProvider);
+          return MaterialApp.router(
+            routerConfig: ref.watch(routerProvider),
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: appLocalizationsDelegates,
+            theme: buildAppTheme(Brightness.light),
+            darkTheme: buildAppTheme(Brightness.dark),
+            debugShowCheckedModeBanner: false,
+          );
+        },
       ),
     );
   }
