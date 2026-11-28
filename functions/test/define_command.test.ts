@@ -103,8 +103,14 @@ async function callOverHttp(command: typeof recordSample, data: unknown): Promis
   return res;
 }
 
+// Counts only the rows of this file's Commands: `node --test` runs the test files in parallel,
+// and the other files write their own audit_log rows to the same Emulator.
 async function auditRowCount(): Promise<number> {
-  const snapshot = await getFirestore().collection(AUDIT_LOG_COLLECTION).count().get();
+  const snapshot = await getFirestore()
+    .collection(AUDIT_LOG_COLLECTION)
+    .where('command', 'in', ['recordSample', 'emulatorSample'])
+    .count()
+    .get();
   return snapshot.data().count;
 }
 
