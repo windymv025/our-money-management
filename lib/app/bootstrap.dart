@@ -7,31 +7,74 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/services/backend_initializer.dart';
+import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
+import 'package:our_money/services/impl/platform_error_sink.dart';
+
+/// How long startup waits for the backend before opening the app anyway.
+const Duration backendInitTimeout = Duration(seconds: 15);
 
 /// Starts the app for [flavor].
 ///
 /// Every uncaught error (Flutter framework, `PlatformDispatcher`, zone) goes
 /// to one [ErrorReporter]. Sending reports out of the device stays off until
-/// consent (AD-17).
-void bootstrap(Flavor flavor, {ErrorReporter? reporter}) {
+/// consent (AD-17); the default reporter sends to Crashlytics on Android and
+/// Sentry on web once enabled.
+///
+/// The backend ([backend], Firebase by default) is initialized for [target]
+/// (by default from the `USE_EMULATOR` dart-define) before the first frame.
+/// If that fails, the error is reported and the app still opens.
+void bootstrap(
+  Flavor flavor, {
+  BackendTarget? target,
+  BackendInitializer? backend,
+  ErrorReporter? reporter,
+}) {
+  final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
-      reporter ?? ConsentGatedErrorReporter(sink: const NoopErrorSink());
+      reporter ??
+      ConsentGatedErrorReporter(sink: createPlatformErrorSink(flavor: flavor));
+  final backendInitializer = backend ?? const FirebaseBackendInitializer();
 
-  runZonedGuarded(() {
-    WidgetsFlutterBinding.ensureInitialized();
-    installErrorHandlers(errorReporter);
-    runApp(
-      ProviderScope(
-        overrides: [
-          flavorProvider.overrideWithValue(flavor),
-          errorReporterProvider.overrideWithValue(errorReporter),
-        ],
-        child: const OurMoneyApp(),
-      ),
+  unawaited(
+    runZonedGuarded(() async {
+      WidgetsFlutterBinding.ensureInitialized();
+      installErrorHandlers(errorReporter);
+      await initializeBackend(backendInitializer, backendTarget, errorReporter);
+      runApp(
+        ProviderScope(
+          overrides: [
+            flavorProvider.overrideWithValue(flavor),
+            backendTargetProvider.overrideWithValue(backendTarget),
+            errorReporterProvider.overrideWithValue(errorReporter),
+          ],
+          child: const OurMoneyApp(),
+        ),
+      );
+    }, zoneErrorHandler(errorReporter)),
+  );
+}
+
+/// Initializes [backend] for [target], reporting any error or a timeout to
+/// [reporter] instead of throwing, so the app can still open.
+Future<void> initializeBackend(
+  BackendInitializer backend,
+  BackendTarget target,
+  ErrorReporter reporter, {
+  Duration timeout = backendInitTimeout,
+}) async {
+  try {
+    await backend.initialize(target).timeout(timeout);
+  } on Object catch (error, stack) {
+    await reporter.recordError(
+      error,
+      stack,
+      reason: 'while initializing the backend',
     );
-  }, zoneErrorHandler(errorReporter));
+  }
 }
 
 /// Routes Flutter framework errors and `PlatformDispatcher` errors to

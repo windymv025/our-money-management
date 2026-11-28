@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- dev only: the Emulator Suite on the development machine speaks plain
+         HTTP. Cleartext is allowed for the Emulator hosts only. -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>

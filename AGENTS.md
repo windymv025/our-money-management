@@ -12,7 +12,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Every feature ships with unit tests; code that talks to an external system also gets integration tests; finished features get automation tests (`integration_test`).
 - Integration and automation tests run on the Firebase Emulator Suite or mocks, never on the `dev`/`prod` projects or other live services.
 - Before opening a PR: every test passes, `/security-review` is run, and temp files, scratch output and anything without lasting value are deleted.
-- Before opening a PR, the automation tests pass on a local Android emulator or device (`flutter test integration_test --flavor dev`); CI has no emulator. CI runs the same tests on web (headless Chrome) and posts their screenshots as a GIF in a PR comment; tests call `takeScreenshot` (`integration_test/support/screenshots.dart`) at the steps worth seeing.
+- Before opening a PR, the automation tests pass on a local Android emulator or device against the Firebase Emulator (see "Running and verifying"); CI has no Android emulator. CI runs the same tests on web (headless Chrome) and posts their screenshots as a GIF in a PR comment; tests call `takeScreenshot` (`integration_test/support/screenshots.dart`) at the steps worth seeing.
 - Ask Vuong before any destructive or risky command: force push, `git reset --hard`, history rewrite, deleting files outside the task, any `firebase deploy` or data deletion, Play uploads, cloud resource or billing changes.
 - Commit messages in English, Conventional Commits (`type(scope): summary`).
 - Never commit generated files (`*.g.dart`, `*.freezed.dart`, `*.mocks.dart`, build output); keep them in `.gitignore` and regenerate them.
@@ -26,12 +26,13 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Running and verifying
 
-- Toolchain: Flutter 3.50.1 / Dart 3.14.0, pinned in `pubspec.yaml` and CI; Node 24 for `functions/` comes with Story 1.2.
+- Toolchain: Flutter 3.50.1 / Dart 3.14.0, pinned in `pubspec.yaml` and CI; Node 24 (CI runs firebase-tools and wrangler on it); `functions/` comes with Story 1.2b.
 - Setup: `flutter pub get` (also generates `lib/l10n/gen/` from the ARB files), then `dart run build_runner build` (build_runner 2.17 no longer takes `--delete-conflicting-outputs`).
 - Checks, same as CI: `dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')`, `flutter analyze`, `dart run tool/check_imports.dart`, `flutter test` (`--update-goldens` after an intended UI change).
 - Run per flavor: Android `flutter run --flavor dev` or `--flavor prod`; web has no `--flavor`, so `flutter run -d chrome --dart-define=FLAVOR=dev`.
-- Build: `flutter build appbundle --flavor dev --release --obfuscate --split-debug-info=build/symbols`; `flutter build web --release --dart-define=FLAVOR=prod --source-maps`.
-- Automation tests: `flutter test integration_test --flavor dev` on an emulator or device (required before a PR). Web, as CI runs it: start `chromedriver --port=4444`, then `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev`; screenshots land in `build/e2e_screenshots/`, and `dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif` joins them.
+- Emulator (project `demo-ourmoney`, needs Java 21; never the global `firebase`): `npx firebase-tools@15.37.0 emulators:start --project demo-ourmoney`, then add `--dart-define=USE_EMULATOR=true` to a `dev` run (optional `EMULATOR_HOST`; `prod` with the flag stops with a `StateError`). Projects, web dart-defines (`RECAPTCHA_SITE_KEY`, `SENTRY_DSN`) and the console checklist: `docs/firebase-environments.md`.
+- Build: `flutter build appbundle --flavor dev --release --obfuscate --split-debug-info=build/symbols/dev` (symbols per flavor); `flutter build web --release --dart-define=FLAVOR=prod --source-maps`.
+- Automation tests always run against the Emulator, which must be running: `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test --flavor dev"` on an Android emulator or device (required before a PR). Web, as CI runs it: start `chromedriver --port=4444`, then wrap `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev` in the same `emulators:exec`; screenshots land in `build/e2e_screenshots/`, and `dart run tool/make_e2e_gif.dart build/e2e_screenshots build/e2e/demo.gif` joins them.
 - Rules tests live in `test/rules/` (`@firebase/rules-unit-testing`, Emulator); every rule needs one.
 
 ## Conventions that differ from defaults

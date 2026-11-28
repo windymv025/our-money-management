@@ -22,6 +22,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  FIREBASE_TOOLS_VERSION: 15.37.0
+  WRANGLER_VERSION: 4.159.0
+
 jobs:
   check:
     name: Format, analyze, imports, tests
@@ -135,17 +139,7 @@ jobs:
 
       # Source maps are kept as a separate artifact and never deployed.
       - name: Move source maps out of the web build
-        run: |
-          mkdir -p build/web-sourcemaps
-          cd build/web
-          find . -name '*.map' -print0 | while IFS= read -r -d '' file; do
-            mkdir -p "../web-sourcemaps/$(dirname "$file")"
-            mv "$file" "../web-sourcemaps/$file"
-          done
-          if find . -name '*.map' | grep -q .; then
-            echo 'Source maps left in build/web' >&2
-            exit 1
-          fi
+        run: bash .github/scripts/move_source_maps.sh
 
       - name: Upload web build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -161,7 +155,8 @@ jobs:
           path: build/web-sourcemaps/
           if-no-files-found: error
 
-  # Automation tests on web (headless Chrome): fast and no emulator. The
+  # Automation tests on web (headless Chrome) against the Firebase Emulator
+  # Suite (project demo-ourmoney: no credentials, never a real project). The
   # screenshots the tests take become a GIF shown in a PR comment. The
   # Android run happens locally before the PR is opened (see AGENTS.md).
   e2e-web:
@@ -175,6 +170,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The Firestore and Storage emulators need Java; firebase-tools needs
+      # Node.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
       - uses: ./.github/actions/setup-flutter
 
       - name: Start chromedriver
@@ -182,16 +188,21 @@ jobs:
           "$CHROMEWEBDRIVER/chromedriver" --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
           sleep 2
 
-      - name: Run integration_test on headless Chrome
+      # emulators:exec starts the Emulator Suite (no UI), runs the command and
+      # stops the emulators again.
+      - name: Run integration_test on headless Chrome against the Emulator
         run: >-
-          flutter drive
+          npx --yes firebase-tools@${{ env.FIREBASE_TOOLS_VERSION }}
+          emulators:exec
+          --project demo-ourmoney
+          "flutter drive
           --driver=test_driver/integration_test.dart
           --target=integration_test/app_test.dart
           -d web-server
           --browser-name=chrome
           --headless
           --browser-dimension=390x844@2
-          --dart-define=FLAVOR=dev
+          --dart-define=FLAVOR=dev"
 
       - name: Make the GIF
         if: always()
@@ -219,6 +230,85 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TEST_OUTCOME: ${{ job.status }}
         run: bash .github/scripts/publish_e2e_media.sh
+
+  # Deploys the `dev` web build to the Cloudflare Worker `ourmoney-dev`
+  # (AD-18): a preview version with the alias pr-<number> for every same-repo
+  # PR, and the main version on every push to main. Fork PRs and runs without
+  # the Cloudflare secrets skip the upload and stay green.
+  web-preview:
+    name: Web preview (dev, Cloudflare)
+    needs: [check, e2e-web]
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # post the preview URL comment
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check the Cloudflare secrets
+        id: secrets
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::No Cloudflare secrets: the web preview is skipped.'
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.secrets.outputs.available == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.secrets.outputs.available == 'true'
+        with:
+          node-version: '24'
+
+      - uses: ./.github/actions/setup-flutter
+        if: steps.secrets.outputs.available == 'true'
+
+      # Always flavor dev: the preview and the Worker never point at prod.
+      # The reCAPTCHA site key and the Sentry DSN are public identifiers kept
+      # in repository variables; when unset, this dev build uses the App Check
+      # debug provider and sends no error reports.
+      - name: Build web (dev)
+        if: steps.secrets.outputs.available == 'true'
+        env:
+          RECAPTCHA_SITE_KEY: ${{ vars.RECAPTCHA_SITE_KEY_DEV }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_WEB }}
+        run: >-
+          flutter build web
+          --release
+          --dart-define=FLAVOR=dev
+          --dart-define=RECAPTCHA_SITE_KEY="$RECAPTCHA_SITE_KEY"
+          --dart-define=SENTRY_DSN="$SENTRY_DSN"
+          --source-maps
+
+      - name: Move source maps out of the web build
+        if: steps.secrets.outputs.available == 'true'
+        run: bash .github/scripts/move_source_maps.sh
+
+      - name: Upload a preview version and comment its URL
+        if: >-
+          steps.secrets.outputs.available == 'true' &&
+          github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/publish_web_preview.sh
+
+      - name: Deploy the main version
+        if: >-
+          steps.secrets.outputs.available == 'true' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main'
+        run: npx --yes wrangler@${{ env.WRANGLER_VERSION }} deploy
 
   play-upload:
     name: Upload to Google Play (disabled)

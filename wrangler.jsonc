@@ -1,0 +1,15 @@
+// Cloudflare Worker that serves the `dev` web build (AD-18): the main version
+// is deployed on every push to main, and every same-repo PR gets a preview
+// version with the alias pr-<number> (see .github/workflows/ci.yml).
+// The web build must be made with --dart-define=FLAVOR=dev; it never points
+// at prod. Source maps are moved out of build/web before upload.
+{
+  "name": "ourmoney-dev",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./build/web",
+    "not_found_handling": "single-page-application"
+  }
+}

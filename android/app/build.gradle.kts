@@ -1,8 +1,11 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -65,6 +68,12 @@ android {
 
     buildTypes {
         release {
+            // Builds never upload R8 mapping files to Crashlytics: CI and local
+            // builds must not write to the dev or prod projects. Turned on
+            // with the Play release pipeline (Epic 5).
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
             signingConfig =
                 if (hasReleaseKey) {
                     signingConfigs.getByName("release")
