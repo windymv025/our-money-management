@@ -1,8 +1,6 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:our_money/app/app.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
@@ -12,6 +10,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/design_md.dart';
+import '../../support/fake_auth_service.dart';
 import '../../support/theme_harness.dart';
 
 Color _scaffoldBackground(WidgetTester tester) {
@@ -53,7 +52,7 @@ void main() {
   group('OurMoneyApp follows the system brightness', () {
     testWidgets('light system: light theme on surface #FAF8FF', (tester) async {
       setUpTestView(tester);
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       final context = tester.element(find.byType(DestinationPage));
@@ -68,7 +67,7 @@ void main() {
       tester,
     ) async {
       setUpTestView(tester, brightness: Brightness.dark);
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       final context = tester.element(find.byType(DestinationPage));
@@ -81,7 +80,7 @@ void main() {
 
     testWidgets('app text uses the bundled Plus Jakarta Sans', (tester) async {
       setUpTestView(tester);
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       // The top bar title on Home.

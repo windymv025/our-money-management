@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:our_money/app/app.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -20,6 +18,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
+import '../../support/fake_auth_service.dart';
 import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
@@ -797,7 +796,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
       setUpTestView(tester, size: compactSize);
 
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       expect(_shownDestination(tester), AppDestination.reports);
@@ -810,7 +809,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
       setUpTestView(tester, size: compactSize);
 
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       expect(_shownDestination(tester), AppDestination.home);
@@ -822,7 +821,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
       setUpTestView(tester, size: compactSize);
 
-      await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+      await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       expect(_shownDestination(tester), AppDestination.home);

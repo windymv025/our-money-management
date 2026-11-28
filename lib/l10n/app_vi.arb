@@ -160,5 +160,113 @@
   "emptySettingsBody": "Ngôn ngữ, cỡ chữ, giao diện sáng hoặc tối và các cài đặt khác sẽ ở đây.",
   "@emptySettingsBody": {
     "description": "Empty state text of the settings screen."
+  },
+  "authTagline": "Sổ tiền chung của cả nhà",
+  "authContinueWithGoogle": "Tiếp tục với Google",
+  "authSignInWithEmail": "Đăng nhập bằng email",
+  "authCreateAccountWithEmail": "Tạo tài khoản bằng email",
+  "authEmailLabel": "Email",
+  "authPasswordLabel": "Mật khẩu",
+  "authShowPassword": "Hiện mật khẩu",
+  "authHidePassword": "Ẩn mật khẩu",
+  "authForgotPasswordLink": "Quên mật khẩu?",
+  "authSignIn": "Đăng nhập",
+  "authCreateAccount": "Tạo tài khoản",
+  "authPasswordHelper": "Tối thiểu 8 ký tự",
+  "authPasswordTooShort": "Mật khẩu cần ít nhất 8 ký tự",
+  "authPasswordRequired": "Hãy nhập mật khẩu",
+  "authEmailInvalid": "Email không hợp lệ",
+  "authWrongCredentials": "Email hoặc mật khẩu không đúng",
+  "authTooManyRequests": "Thử lại sau ít phút",
+  "authEmailAlreadyInUse": "Email này đã có tài khoản",
+  "authForgotPasswordTitle": "Quên mật khẩu",
+  "authSendResetLink": "Gửi link đặt lại",
+  "authResetLinkSent": "Nếu email này có tài khoản, chúng tôi đã gửi link đặt lại",
+  "authBackToSignIn": "Quay lại đăng nhập",
+  "authNetworkRequired": "Cần mạng để đăng nhập",
+  "authTryAgain": "Thử lại",
+  "authUnknownError": "Không đăng nhập được. Hãy thử lại.",
+  "authSharedDevice": "Máy dùng chung",
+  "authSharedDeviceDescription": "Không lưu dữ liệu trên máy này; tải lại hoặc đóng trang là đăng xuất.",
+  "@authTagline": {
+    "description": "Line under the app name on the sign-in screen."
+  },
+  "@authContinueWithGoogle": {
+    "description": "Sign-in screen button: sign in or sign up with a Google account."
+  },
+  "@authSignInWithEmail": {
+    "description": "Sign-in screen button and title of the email sign-in screen."
+  },
+  "@authCreateAccountWithEmail": {
+    "description": "Sign-in screen button and title of the create-account screen."
+  },
+  "@authEmailLabel": {
+    "description": "Label of the email field."
+  },
+  "@authPasswordLabel": {
+    "description": "Label of the password field."
+  },
+  "@authShowPassword": {
+    "description": "Accessible label of the button that shows the typed password."
+  },
+  "@authHidePassword": {
+    "description": "Accessible label of the button that hides the typed password again."
+  },
+  "@authForgotPasswordLink": {
+    "description": "Link on the email sign-in screen to the password reset screen."
+  },
+  "@authSignIn": {
+    "description": "Button that signs in with the typed email and password; also offered when an email already has an account."
+  },
+  "@authCreateAccount": {
+    "description": "Button that creates the account on the create-account screen."
+  },
+  "@authPasswordHelper": {
+    "description": "Helper text under the new password field, shown before typing."
+  },
+  "@authPasswordTooShort": {
+    "description": "Error under the new password field when it is shorter than 8 characters."
+  },
+  "@authPasswordRequired": {
+    "description": "Error under the password field when signing in with an empty password."
+  },
+  "@authEmailInvalid": {
+    "description": "Error under the email field when the email is not well formed."
+  },
+  "@authWrongCredentials": {
+    "description": "Error after a failed email sign-in. Never says which part was wrong."
+  },
+  "@authTooManyRequests": {
+    "description": "Error after too many sign-in attempts."
+  },
+  "@authEmailAlreadyInUse": {
+    "description": "Error when creating an account for an email that already has one; followed by Sign in and Forgot password buttons."
+  },
+  "@authForgotPasswordTitle": {
+    "description": "Title of the password reset screen and button that opens it."
+  },
+  "@authSendResetLink": {
+    "description": "Button on the password reset screen that sends the reset email."
+  },
+  "@authResetLinkSent": {
+    "description": "Shown after asking for a reset link, whether or not the email has an account."
+  },
+  "@authBackToSignIn": {
+    "description": "Button that returns to the sign-in screen after sending a reset link."
+  },
+  "@authNetworkRequired": {
+    "description": "Error when a sign-in action fails because the device is offline; followed by a Try again button."
+  },
+  "@authTryAgain": {
+    "description": "Button that runs the failed sign-in action again."
+  },
+  "@authUnknownError": {
+    "description": "Error when a sign-in action fails for any other reason."
+  },
+  "@authSharedDevice": {
+    "description": "Web only: checkbox on the sign-in screen for a computer other people also use."
+  },
+  "@authSharedDeviceDescription": {
+    "description": "Web only: explanation under the shared computer checkbox."
   }
 }
