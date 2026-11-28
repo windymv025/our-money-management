@@ -7,7 +7,7 @@ route: 'auto'
 baseline_commit: '60c308d9789f39693eebc50f225a3d3d07f3ff9a'
 baseline_revision: '7fdb6c1cdc280c5230fdd854bb65ca4923c11505'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -148,6 +148,45 @@ deferred:
   - `[low]` `[patch]` (intent) `firebase deploy` trơn giờ nhắm cả Functions (cần Blaze), docs chưa nói `--only` — ghi lệnh deploy rules tay dùng `--only firestore:rules`.
   - `[false]` `[reject]` (intent) test Storage dùng `assertFails` không riêng `storage/unauthorized` — `assertFails` của `@firebase/rules-unit-testing` chỉ chấp nhận lỗi quyền (`permission-denied`/`unauthorized`); các điểm nhỏ còn lại chỉ là nhận xét khớp intent.
 
+### 2026-11-28 — Review pass (follow-up)
+- verdicts: 35 findings — high 0, medium 6, low 23, false 6, maybe-false 0
+- findings:
+  - `[low]` `[patch]` (blind) rules đóng quyền đọc `config/app` với client, trong khi spine dòng 334 cho máy đọc `config/app.min_write_schema` để phân loại lý do bị từ chối (outbox) — mở `allow read: if request.auth != null` cho `config/app`, ghi vẫn `if false`; test: đã đăng nhập đọc được, chưa đăng nhập bị từ chối; sửa chú thích rules và docs. `consents`, `audit_log` vẫn đóng.
+  - `[medium]` `[defer]` (blind) carried — test rules/functions không chạy ở CI (cùng dòng CI/gate đã hoãn ở lượt trước).
+  - `[medium]` `[defer]` (blind) carried — gate `run_epic.sh` không chạy test rules/functions (cùng dòng hoãn ở lượt trước).
+  - `[low]` `[defer]` (blind) carried — khối `functions` trong `firebase.json` làm Functions Emulator nạp mã chưa build (cùng dòng hoãn ở lượt trước).
+  - `[low]` `[reject]` (blind) mọi lỗi, kể cả `HttpsError` mong đợi (`invalid-argument`…), log `severity=ERROR` `command_failed` nên cảnh báo sau này sẽ nhiễu — ma trận I/O của spec yêu cầu `severity=ERROR` khi handler ném lỗi; cảnh báo chỉ có khi bật Blaze (lượt trước đã giữ quyết định lọc metric); sửa cần thêm nhánh.
+  - `[medium]` `[patch]` (blind) `enforceAppCheck: true` không có test nào chạm tới — thêm test `call without an App Check token` gọi `recordSample` qua handler HTTP của `onCall` (POST đúng giao thức callable, không header App Check): kiểm 401 `UNAUTHENTICATED`, handler không chạy, không dòng audit, không log `command_rejected` (khuôn chưa chạy). Đã thử đột biến `enforceAppCheck: false`: test này fail (17 pass, 1 fail), rồi khôi phục.
+  - `[low]` `[reject]` (blind) test để lại dữ liệu trong Emulator dùng chung, có thể lọt sang automation test; `auditRowCount()` đếm toàn collection — ID seed (`alice`, `h1`, `test_samples/<uuid>`) không trùng dữ liệu app tạo bằng UUID v7; automation test hiện chỉ đọc `config/app` khi chưa đăng nhập; phần đếm toàn cục giữ lý do bác ở lượt trước (hai bộ test chạy tuần tự); xoá sạch Emulator cũng có thể xoá dữ liệu của lượt chạy khác.
+  - `[low]` `[reject]` (blind) `CommandWrites.get` chỉ đọc một document, không có query trong transaction — chưa Command nào cần; Command đầu tiên cần query sẽ mở rộng `CommandWrites` (bề mặt công khai mới).
+  - `[low]` `[reject]` (blind) carried — xoá cứng hai bước (tombstone) chỉ là chú thích, chưa có helper (cùng dòng bác ở lượt trước).
+  - `[low]` `[reject]` (blind) audit chỉ ghi ID trơn, mất collection/vùng — intent khai danh sách trắng là `target_ids`; ID là UUID v7 duy nhất toàn cục; ít khi gặp trong dùng thường ngày.
+  - `[low]` `[reject]` (blind) caller đã đăng nhập có thể tạo dòng `audit_log` thất bại không giới hạn — cần caller đã đăng nhập và qua App Check; P1 không deploy Functions; giới hạn tần suất là thêm cơ chế mới.
+  - `[low]` `[reject]` (blind) chưa test transaction retry và `create` trên document đã tồn tại — phần `create` cùng gốc dòng bác ánh xạ ALREADY_EXISTS ở lượt trước (Command tự kiểm tồn tại trước, như mẫu); ép tranh chấp transaction trên Emulator là thêm hạ tầng test cho hai dòng `reset()`.
+  - `[low]` `[reject]` (blind) `stackFrames` tính số dòng tiêu đề từ `error.message` hiện tại, nếu thư viện rút ngắn message sau khi tạo lỗi thì dòng cũ bắt đầu bằng `at ` có thể lọt — cần message gốc chứa dữ liệu người dùng và bị thư viện thay ngắn hơn; lỗi Firestore/gRPC không mang dữ liệu người dùng; rất khó gặp.
+  - `[low]` `[reject]` (edge) carried — uid có ký tự ngoài `SAFE_ID` làm Command lỗi `internal` (cùng dòng bác `SAFE_ID` ở lượt trước).
+  - `[low]` `[reject]` (edge) carried — handler ghi doc ID không phải UUID bị rollback ở bước audit (cùng dòng bác ở lượt trước).
+  - `[low]` `[reject]` (edge) carried — `setHouseholdId` nhận giá trị không phải ID (cùng gốc `SAFE_ID` bị bác; nhánh này có test `audit row that cannot be built`).
+  - `[low]` `[reject]` (edge) carried — commit đã áp nhưng `runTransaction` vẫn reject (cùng dòng DEADLINE_EXCEEDED bị bác ở lượt trước); `commandLog.write` chỉ in ra console, không ném.
+  - `[low]` `[reject]` (edge) `HttpsError` mong đợi vẫn log `ERROR` — cùng gốc với dòng severity bị bác ở trên.
+  - `[false]` `[reject]` (edge) `mergeFields` đã có `server_updated_at` (trùng) hoặc rỗng làm SDK từ chối — `DocumentMask.removeFromSortedArray` (`@google-cloud/firestore/build/src/document.js:662-676`) xoá mọi đường dẫn trùng, nên trùng không lỗi; danh sách rỗng chỉ ghi dấu thời gian, hợp lệ.
+  - `[low]` `[reject]` (edge) hai document cùng ID ở hai collection chỉ cho một `target_ids` — cùng gốc với dòng ID trơn bị bác ở trên.
+  - `[low]` `[reject]` (edge) `stackFrames` với message bị sửa sau khi tạo lỗi — cùng gốc với dòng `stackFrames` bị bác ở trên.
+  - `[low]` `[reject]` (edge) carried — biến môi trường host Emulator không có `:` (cùng dòng bác ở lượt trước).
+  - `[low]` `[reject]` (edge) dịch vụ khác nghe ở cổng Firestore Emulator làm `requireFirestoreEmulator` qua mặt — test sau đó vẫn fail rõ ràng; thêm nhận diện phản hồi là thêm guard.
+  - `[medium]` `[patch]` (verification-gap) `enforceAppCheck` chưa có test — cùng gốc với dòng App Check ở trên; đã thêm test qua handler HTTP.
+  - `[medium]` `[defer]` (verification-gap) carried — test rules/Command không chạy trong đường kiểm tra tự động nào (cùng dòng CI/gate hoãn ở lượt trước).
+  - `[low]` `[reject]` (verification-gap) mọi test đều mock `commandLog.write`, thân hàm thật (`logger.write`) không được kiểm — mã hiện đúng (`write({ ...entry })`); metric cảnh báo chỉ có khi bật Blaze; test chặn `process.stderr` là thêm hạ tầng test; ít khi gặp.
+  - `[low]` `[patch]` (intent) rules đóng cả quyền đọc của client, chặt hơn intent ("chỉ máy chủ ghi") — cùng gốc với dòng `config/app` ở trên: mở đọc cho `config/app` theo spine; `consents` giữ đóng vì spine không yêu cầu client đọc (quyền đọc consent thuộc Story 1.6).
+  - `[medium]` `[patch]` (intent) App Check chỉ được chứng minh ở tầng handler, không ở tầng callable — cùng gốc với dòng App Check ở trên.
+  - `[low]` `[patch]` (intent) carried — `server_updated_at`/danh sách trắng chỉ đúng khi handler ghi qua `writes`, `ctx.db` lách được (đã vá bằng chú thích ở lượt trước, không vá lại).
+  - `[low]` `[reject]` (intent) log được kiểm qua mock, không qua dòng JSON thật — cùng gốc với dòng `commandLog.write` bị bác ở trên.
+  - `[false]` `[reject]` (intent) "Admin SDK ghi được" chỉ chứng minh qua context tắt rules — Admin SDK bỏ qua rules là hành vi nền tảng; ghi thật bằng `firebase-admin` lên `audit_log` đã có trong test functions.
+  - `[false]` `[reject]` (intent) "đường dẫn bất kỳ" chỉ test danh sách cố định — Firestore từ chối mọi đường dẫn không `match` nào cho phép; danh sách phủ nhiều độ sâu và cả collection con dưới các match đã khai.
+  - `[false]` `[reject]` (intent) khối `functions` trong `firebase.json` là cấu hình cần Blaze — Tasks của spec yêu cầu khối này; danh sách Never chỉ cấm `infra/monitoring/`, `defineSecret`, service account; bản thân `functions/` là yêu cầu của intent.
+  - `[false]` `[reject]` (intent) ba Command mẫu thay vì một — cả ba chỉ nằm trong test, `src/index.ts` không export gì; đúng ý "chỉ dùng trong test".
+  - `[false]` `[reject]` (intent) app chưa có `Failure` "Command chưa deploy" — chưa có đường gọi Command nào trong app; Quyết định mô tả hành vi của các tính năng sau.
+
 ## Verification
 
 **Commands:**
@@ -158,7 +197,7 @@ deferred:
 
 ## Auto Run Result
 
-**Tóm tắt:** Rules Firestore/Storage mặc định từ chối; `config/app`, `consents`, `audit_log` chỉ máy chủ đọc/ghi. Có bộ test `test/rules/` (43 test, Emulator). `functions/` (TypeScript, Node 24) có khuôn `defineCommand`: kiểm đăng nhập, App Check, một transaction tự thêm `server_updated_at`, một dòng `audit_log` theo danh sách trắng trường, log có cấu trúc không chứa payload, ánh xạ lỗi sang `HttpsError`, region `asia-southeast1`. Các Command mẫu chỉ nằm trong test (17 test). Ngưỡng cảnh báo và ngân sách đã ghi vào docs, áp dụng khi bật Blaze. Không deploy gì.
+**Tóm tắt:** Rules Firestore/Storage mặc định từ chối; `config/app`, `consents`, `audit_log` chỉ máy chủ ghi; client đã đăng nhập chỉ đọc được `config/app` (spine dòng 334). Có bộ test `test/rules/` (43 test, Emulator). `functions/` (TypeScript, Node 24) có khuôn `defineCommand`: kiểm đăng nhập, App Check, một transaction tự thêm `server_updated_at`, một dòng `audit_log` theo danh sách trắng trường, log có cấu trúc không chứa payload, ánh xạ lỗi sang `HttpsError`, region `asia-southeast1`. Các Command mẫu chỉ nằm trong test (17 test). Ngưỡng cảnh báo và ngân sách đã ghi vào docs, áp dụng khi bật Blaze. Không deploy gì.
 
 **File thay đổi:**
 - `firestore.rules`, `storage.rules`: mặc định từ chối, ba đường dẫn chỉ máy chủ, chú thích AD-6.
@@ -187,3 +226,31 @@ deferred:
 - Gate và CI chưa chạy test rules và functions (đã hoãn, cần làm tay).
 - `firebase-functions-test` 3.5.0 cần override `firebase-admin` 14.5.1. `npm audit` còn 2 cảnh báo moderate (`ts-deepmerge`, chỉ dùng trong test).
 - Khi chạy, implementer từng lỡ chạy lại `npm ci` do lỗi backtick trong shell, không có thay đổi nào ngoài ý muốn. Còn một file socket rỗng ngoài repo, ở `%TEMP%\ourmoney-uds`.
+
+### Lượt review tiếp theo (follow-up, 2026-11-28)
+
+**Tóm tắt:** Bốn lớp review chạy lại trên toàn bộ thay đổi kể từ `7fdb6c1cdc280c5230fdd854bb65ca4923c11505` (không gồm hai `package-lock.json` sinh tự động và chính spec). Vá 2 nhóm, không hoãn thêm mục nào, không đổi mã nguồn của khuôn Command.
+
+**File thay đổi trong lượt này:**
+- `functions/test/define_command.test.ts`: test `call without an App Check token` gọi Command qua handler HTTP của `onCall` (giả lập request/response tối thiểu), chứng minh `enforceAppCheck` chặn lời gọi trước khi khuôn chạy.
+- `firestore.rules`: `config/app` cho client đã đăng nhập đọc (outbox đọc `min_write_schema`, spine dòng 334); ghi vẫn chỉ máy chủ.
+- `test/rules/firestore.test.ts`: test đọc `config/app` (đã đăng nhập được, chưa đăng nhập bị từ chối) thay cho test "client không đọc được".
+- `docs/firebase-environments.md`: mô tả quyền đọc mới của `config/app`.
+
+**Kết quả review:** 35 phát hiện: 0 high, 6 medium, 23 low, 6 false.
+- Đã vá: App Check chưa có test (medium; blind, verification-gap, intent); quyền đọc `config/app` lệch spine (low; blind, intent).
+- Hoãn: không có mục mới; các dòng CI/gate và Functions Emulator là `carried` từ lượt trước, đã có trong `deferred`.
+- Bác (lý do từng dòng ở Review Triage Log): severity `ERROR` cho `HttpsError` mong đợi (spec yêu cầu `ERROR`, cảnh báo chỉ có khi bật Blaze); dữ liệu test còn lại trong Emulator; `CommandWrites` chưa có query; audit chỉ ghi ID trơn (2 dòng); audit thất bại không giới hạn; chưa test retry/`create` trùng; `stackFrames` khi message bị sửa sau (2 dòng); dịch vụ lạ ở cổng Emulator; log thật bị mock (2 dòng); các dòng `carried` (`SAFE_ID`, tombstone, DEADLINE_EXCEEDED, host không có `:`). False: `mergeFields` trùng/rỗng; Admin SDK qua context tắt rules; "đường dẫn bất kỳ"; khối `functions` trong `firebase.json`; ba Command mẫu; `Failure` phía app.
+
+**Đề xuất review tiếp theo: `false`.** Lượt follow-up chỉ vá 1 nhóm medium và 1 nhóm low, không có high, nên công việc đã hội tụ. Rủi ro App Check mà lượt trước nêu nay đã có test, và đã thử đột biến để chắc test bắt được lỗi.
+
+**Kiểm chứng (sau khi vá):**
+- `npm --prefix functions run lint`, `npm --prefix functions run build`: exit 0.
+- `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney --only auth,firestore,storage "npm --prefix functions test && npm --prefix test/rules test"`: functions 18/18, rules 43/43, không test nào bị bỏ qua (cần `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<thư mục không tồn tại>` trên máy này).
+- Đột biến `enforceAppCheck: false`: test App Check fail (17 pass, 1 fail); đã khôi phục, `git diff functions/src` rỗng.
+- `dart format` (0 file đổi), `flutter analyze` (không lỗi), `dart run tool/check_imports.dart` (OK), `flutter test` (109 pass, 1 skip có sẵn).
+
+**Rủi ro còn lại:**
+- Các rủi ro của lượt trước vẫn còn (CI/gate chưa chạy test rules và functions; `JAVA_TOOL_OPTIONS` cho Emulator trên máy này).
+- Test App Check dựng request/response giả theo cách `firebase-functions` 7.4.0 đọc chúng (`header()`, `status().send()`, sự kiện `finish`); nâng phiên bản `firebase-functions` có thể phải chỉnh lại hàm `callOverHttp`.
+- Chú thích trong `integration_test/app_test.dart` vẫn gọi rules là "placeholder"; hành vi test không đổi vì nó đọc `config/app` khi chưa đăng nhập, vẫn bị từ chối.

@@ -104,9 +104,10 @@ falls back to a TCP loopback connection.
 ## Security rules and Commands (Story 1.2b)
 
 - `firestore.rules`: default deny, so a path without a rule is refused to every
-  client. `config/app`, `consents/{id}` and `audit_log/{id}` are server only:
-  no client reads or writes them (the rules can still read `config/app` with
-  `get()`). Later stories open their own paths.
+  client. Only the server writes `config/app`, `consents/{id}` and
+  `audit_log/{id}`. Signed-in clients may read `config/app` (the outbox reads
+  `min_write_schema` to tell why a write was refused, AD-12); no client reads
+  the other two. Later stories open their own paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command

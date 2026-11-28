@@ -1,5 +1,5 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
-// and the server-only paths `config/app`, `consents` and `audit_log`.
+// and the paths only the server writes: `config/app`, `consents` and `audit_log`.
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import { after, before, describe, it } from 'node:test';
 
@@ -97,11 +97,15 @@ describe('a path without a rule', () => {
 });
 
 describe('config/app', () => {
-  for (const [who, context] of CLIENTS) {
-    it(`cannot be read by a client (${who})`, async () => {
-      await assertFails(context().firestore().doc('config/app').get());
-    });
+  it('can be read by a signed-in client', async () => {
+    await assertSucceeds(alice().firestore().doc('config/app').get());
+  });
 
+  it('cannot be read by a signed-out client', async () => {
+    await assertFails(signedOut().firestore().doc('config/app').get());
+  });
+
+  for (const [who, context] of CLIENTS) {
     it(`cannot be written by a client (${who})`, async () => {
       const ref = context().firestore().doc('config/app');
       await assertFails(ref.set({ min_write_schema: 0 }));

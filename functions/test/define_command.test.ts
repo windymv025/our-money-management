@@ -1,10 +1,12 @@
 // Tests of the Command template (`defineCommand`) on the Firestore Emulator,
 // one group per Command row of the I/O matrix in the Story 1.2b spec. The
-// sample Command is called straight through firebase-functions-test; no
-// Functions Emulator is needed.
+// sample Command is called straight through firebase-functions-test, except
+// for App Check, which only the HTTP handler of `onCall` checks; no Functions
+// Emulator is needed.
 import { PROJECT_ID, requireFirestoreEmulator } from './support/emulator.ts';
 
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -58,6 +60,49 @@ async function auditRowsOf(uid: string): Promise<DocumentData[]> {
   return snapshot.docs.map((doc) => doc.data());
 }
 
+/** Response of [callOverHttp]. */
+class HttpResponse extends EventEmitter {
+  statusCode = 200;
+  body: unknown;
+  private readonly headers = new Map<string, unknown>();
+
+  setHeader(name: string, value: unknown): void {
+    this.headers.set(name.toLowerCase(), value);
+  }
+
+  getHeader(name: string): unknown {
+    return this.headers.get(name.toLowerCase());
+  }
+
+  status(code: number): this {
+    this.statusCode = code;
+    return this;
+  }
+
+  send(body: unknown): this {
+    this.body = body;
+    this.emit('finish');
+    return this;
+  }
+
+  end(): void {
+    this.emit('finish');
+  }
+}
+
+/**
+ * Calls [command] the way a client does, as a POST of the callable protocol
+ * with no Authorization and no App Check header. Unlike firebase-functions-test,
+ * this goes through the checks of `onCall` itself.
+ */
+async function callOverHttp(command: typeof recordSample, data: unknown): Promise<HttpResponse> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  const req = { method: 'POST', headers, body: { data }, header: (name: string) => headers[name.toLowerCase()] };
+  const res = new HttpResponse();
+  await command(req as unknown as Parameters<typeof command>[0], res as unknown as Parameters<typeof command>[1]);
+  return res;
+}
+
 async function auditRowCount(): Promise<number> {
   const snapshot = await getFirestore().collection(AUDIT_LOG_COLLECTION).count().get();
   return snapshot.data().count;
@@ -99,6 +144,22 @@ describe('defineCommand', () => {
       () => defineCommand({ name: 'record_sample', parse: () => null, handler: () => Promise.resolve(null) }),
       /camelCase/,
     );
+  });
+
+  describe('call without an App Check token', () => {
+    it('is refused by onCall before the Command runs', async () => {
+      const callsBefore = sampleCalls.count;
+      const rowsBefore = await auditRowCount();
+
+      const response = await callOverHttp(recordSample, samplePayload());
+
+      assert.equal(response.statusCode, 401);
+      assert.deepEqual(response.body, { error: { status: 'UNAUTHENTICATED', message: 'Unauthenticated' } });
+      // `command_rejected` would show that the template ran: App Check did not stop the call.
+      assert.deepEqual(logs, []);
+      assert.equal(sampleCalls.count, callsBefore);
+      assert.equal(await auditRowCount(), rowsBefore);
+    });
   });
 
   describe('caller not signed in', () => {
