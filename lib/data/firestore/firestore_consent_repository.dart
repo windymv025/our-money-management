@@ -197,6 +197,10 @@ class FirestoreConsentRepository implements ConsentRepository {
 
     void fail(Object error, StackTrace stack) {
       failed = true;
+      for (final subscription in subscriptions) {
+        unawaited(subscription.cancel());
+      }
+      subscriptions.clear();
       if (!controller.isClosed) controller.addError(error, stack);
     }
 

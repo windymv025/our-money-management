@@ -450,10 +450,11 @@ Future<void> _setPolicyVersion(int version) async {
 
 /// Deletes `config/app`, so the terms are back at version 1.
 Future<void> _deleteAppConfig() async {
-  await http.delete(
+  final response = await http.delete(
     Uri.parse('$_firestoreRest/$appConfigPath'),
     headers: _ownerHeaders,
   );
+  expect(response.statusCode, 200, reason: response.body);
 }
 
 /// The text field labelled [label].

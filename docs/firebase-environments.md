@@ -243,9 +243,9 @@ the current terms; nothing else in the app opens before that.
   `.github/workflows/ci.yml` is a manual change for Vuong), so on web without
   the Command the test writes the three records over the Firestore Emulator
   REST API with owner rights, as the Command would, and prints a notice.
-- **Still to do by Vuong:** deploy the rules and the Command to `dev`
-  (`--only firestore:rules`, `--only functions`, `--project dev`), then check
-  S2 on the `dev` build with an App Check debug token; `prod` only on purpose
+- **Deployed to `dev`** by Vuong on 2026-11-29 (`--only
+  firestore:rules,functions --project dev`). Still to do by Vuong: check S2
+  on the `dev` build with an App Check debug token; `prod` only on purpose
   later.
 
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web

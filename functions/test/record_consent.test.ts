@@ -200,6 +200,11 @@ describe('recordConsent', () => {
         code: 'failed-precondition',
       });
       assert.equal((await consentsOf(uid)).length, 0);
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'failed');
+      assert.equal(rows[0]!.failure_code, 'failed-precondition');
+      assert.deepEqual(rows[0]!.target_ids, []);
 
       await callRecordConsent(request(payload({ policy_version: 2 }), uid));
       const records = await consentsOf(uid);

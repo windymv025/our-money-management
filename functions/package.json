@@ -1,7 +1,7 @@
 {
   "name": "ourmoney-functions",
   "private": true,
-  "description": "OurMoney Commands (Cloud Functions, AD-5). Built and tested on the Firebase Emulator only while P1 runs on the Spark plan.",
+  "description": "OurMoney Commands (Cloud Functions, AD-5). Tested on the Firebase Emulator; deployed to dev and prod on the Blaze plan.",
   "type": "module",
   "main": "lib/index.js",
   "engines": {

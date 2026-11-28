@@ -5,7 +5,7 @@ created: '2026-11-29'
 status: 'done'
 baseline_revision: '7f0f2e6ed4762f43ab53a19e129d7c51575a7792'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
   - '{project-root}/docs/firebase-environments.md'
@@ -185,6 +185,48 @@ deferred:
   - `[false]` `[reject]` (intent) "Use case ghi trả Failure cần đồng ý lại" chỉ kiểm ở router — Epic 1 chưa có use case ghi nào; `requireConsent` là cổng dùng chung (đã unit test) và router dùng chính nó; AC "app đưa về S2" được kiểm ở widget và automation test.
   - `[low]` `[reject]` (intent) Ngoại lệ App Check trên Emulator đổi khuôn dùng chung ngoài lời story — là quyết định của spec (Design Notes), điều kiện kép không thể đúng trên project thật, có test thuần và test qua HTTP.
 
+### 2026-11-29 — Review pass
+- verdicts: 38 findings — high 0, medium 8, low 23, false 7, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (blind) S2 không có từ chối/đăng xuất — carried: đăng xuất là Story 1.8; người dùng không đồng ý thì đóng app.
+  - `[medium]` `[patch]` (blind) Một lần đọc consent lỗi chỉ gỡ được bằng cách đồng ý lại, lỗi đọc không được báo — carried: phần hồi phục (`invalidate` sau mọi kết quả lưu) đã vá ở lượt trước, trạng thái "không tải được" riêng đã bỏ; không vá lại.
+  - `[low]` `[patch]` (blind) Sau khi một listener lỗi, listener kia vẫn mở tới khi `invalidate`/đăng xuất — `fail()` giờ huỷ mọi subscription trước khi phát lỗi (`firestore_consent_repository.dart`).
+  - `[low]` `[reject]` (blind) `watch` không xét `metadata.fromCache`, snapshot cache rỗng → S2 — carried: hiếm, tự về Home khi có mạng; bỏ snapshot cache rỗng làm web offline kẹt ở splash.
+  - `[false]` `[reject]` (blind) Bằng chứng không cho biết người dùng đã thấy văn bản nào — mỗi bản ghi có `app_version` + `locale`; chuỗi S2 nằm trong ARB của đúng bản phát hành đó, nên văn bản hiển thị dựng lại được.
+  - `[low]` `[patch]` (blind) `policy_version` sai kiểu (chuỗi) lặng lẽ thành 1 — carried: docs đã ghi trường phải là number ở lượt trước; không vá lại.
+  - `[false]` `[reject]` (blind) Nhánh rút lại đồng ý trong domain là code chết — intent giao rút lại cho Story 5.4 và yêu cầu `consentStateOf` lấy bản mới nhất theo mục đích; `requireConsent` là cổng dùng chung cho các story sau, không phải code chết.
+  - `[low]` `[reject]` (blind) Đầu dò `_recordConsentIsLoaded` coi mọi mã khác `invalid-argument` là "chưa nạp" — Android (bắt buộc trước PR) vẫn fail to; web vốn đã đi nhánh REST ở CI (đã defer); phân biệt mã cần nhánh mới mà không kiểm được Emulator CI trả mã gì khi thiếu `functions/lib`.
+  - `[medium]` `[defer]` (blind) CI web không chạy lưu consent thật — carried: cần build `functions/` trong `.github/workflows/ci.yml` (việc tay của Vuong), đã có trong `deferred`.
+  - `[low]` `[patch]` (blind) Docs vẫn ghi "Still to do by Vuong: deploy … to `dev`" trong khi spec ghi đã deploy — sửa `docs/firebase-environments.md`: đã deploy lên `dev` ngày 2026-11-29, còn lại kiểm S2 bằng App Check debug token.
+  - `[low]` `[reject]` (blind) Đồng ý được dù chưa đọc được chính sách bảo mật — carried: AC đặt trang chính sách ở Epic 5 (D-2).
+  - `[medium]` `[patch]` (blind) Adapter Analytics không có test; `setAnalyticsCollectionEnabled(false)` lúc khởi động không bọc — phần test: thêm `test/services/firebase/firebase_analytics_service_test.dart` (chuyển đúng giá trị, nuốt lỗi SDK, Noop). Phần khởi động: false — cùng mẫu với lệnh Crashlytics ngay trên (từ 1.5), lỗi SDK không được chứng minh xảy ra, và thất bại to an toàn hơn để thu thập bật ngầm.
+  - `[low]` `[patch]` (blind) Test Command `failed-precondition` không kiểm dòng audit; test chưa đăng nhập không kiểm gì — thêm kiểm một dòng audit `failed`, `failure_code: failed-precondition`, `target_ids: []`. Ca chưa đăng nhập không có `uid` để lọc, khuôn từ chối trước mọi ghi (test khuôn 1.2b).
+  - `[low]` `[patch]` (blind) `_deleteAppConfig` bỏ qua lỗi — kiểm `statusCode == 200` kèm body (`integration_test/app_test.dart`).
+  - `[low]` `[reject]` (blind) `isWebOfflineError` dựa vào đúng chữ của SDK — các gói được ghim chính xác trong `pubspec.yaml`/lock, nâng cấp đi qua review; thêm nhận dạng khác cần nhánh mới.
+  - `[low]` `[reject]` (edge) Lưu thành công nhưng stream không bao giờ thấy core hợp lệ (tăng phiên bản đúng lúc, đọc lỗi lại) → S2 với nút tắt mãi — cửa sổ đua vài giây với thao tác console hiếm; khởi động lại app là hết; sửa cần lắng nghe trạng thái và nhánh mới.
+  - `[medium]` `[patch]` (edge) Một listener lỗi một lần → người đã đồng ý bị giữ ở S2 — carried: cùng dòng hồi phục sau lỗi đọc của lượt trước; không vá lại.
+  - `[low]` `[reject]` (edge) S2 do đọc lỗi không có giá trị trước → công tắc tắt, đồng ý ghi đè lựa chọn "có" cũ — người dùng thấy công tắc tắt và tự chọn trước khi chạm, bản ghi đúng với điều họ đồng ý; chỉ xảy ra khi đọc lỗi; chờ dữ liệu cần trạng thái mới.
+  - `[false]` `[reject]` (edge) `policy_version` NaN/Infinity/1.5 trong bản ghi làm `toInt()` ném — client không ghi được `consents` (Rules, có test), Command chỉ ghi số nguyên dương đã kiểm (`parseConsentRequest`, có test `1.5`), nên dữ liệu đó không thể có.
+  - `[false]` `[reject]` (edge) `setAnalyticsCollectionEnabled(false)` lúc khởi động ném làm app không mở được — cùng dòng blind về adapter: lỗi không được chứng minh xảy ra, cùng mẫu Crashlytics sẵn có.
+  - `[low]` `[patch]` (edge) `_deleteAppConfig` không kiểm kết quả — cùng gốc với dòng blind, đã vá.
+  - `[low]` `[reject]` (verification-gap) Không test nào kiểm gộp hai listener/huỷ/lỗi của `watch` — carried: dòng "logic đọc của adapter ít test" lượt trước; automation Android phủ đồng ý lần đầu và tăng phiên bản khi đang mở.
+  - `[medium]` `[patch]` (verification-gap) Không gì kiểm `FirebaseAnalyticsService` chuyển giá trị tới SDK — cùng gốc với dòng blind về test adapter; đã thêm test với `FirebaseAnalytics` giả.
+  - `[low]` `[reject]` (verification-gap) Thứ tự và xử lý lỗi của chuỗi bật/tắt trong `consentCollection` chưa có test — code đúng khi đọc (chuỗi tuần tự, mỗi bước bắt lỗi); test chỉ chặn hồi quy tương lai và cần fake dùng `Completer`.
+  - `[medium]` `[defer]` (verification-gap) Automation web CI không chạy Command hay nút đồng ý — carried, đã có trong `deferred`.
+  - `[medium]` `[defer]` (verification-gap) Test Command và Rules không chạy trong CI lẫn gate — carried, đã có trong `deferred`; sửa đụng `.github/`/`tool/automation/` (ngoài quyền phiên).
+  - `[low]` `[patch]` (verification-gap) `functions/package.json` `description` vẫn nói "chỉ trên Emulator khi P1 dùng Spark" — sửa thành "Tested on the Firebase Emulator; deployed to dev and prod on the Blaze plan." (story này lần đầu deploy Command lên `dev`).
+  - `[low]` `[reject]` (verification-gap) `manifest_test` chỉ so chữ trong manifest — carried: SDK không có getter trạng thái Analytics; manifest và fake đã kiểm.
+  - `[false]` `[reject]` (intent) Báo lỗi `record consent failed` trên S2 không bao giờ rời máy vì `ConsentGatedErrorReporter` chặn khi chưa đồng ý — đó chính là ràng buộc của intent ("mọi trạng thái khác (… chưa đồng ý …) → tắt", AD-17); gửi đi sẽ vi phạm đồng ý.
+  - `[false]` `[reject]` (intent) "Thử lại" gửi công tắc hiện tại thay vì payload đã lỗi — sau lỗi công tắc vẫn bật để sửa; gửi đúng điều người dùng đang thấy là "đúng lựa chọn"; lượt trước đã chọn cách này có chủ đích và có test.
+  - `[low]` `[patch]` (intent) `failed-precondition` có ghi dòng audit `failed` — khuôn `defineCommand` luôn ghi một dòng audit (AGENTS.md), "không ghi gì" nghĩa là không ghi consent; cùng gốc với dòng blind về test audit, đã thêm kiểm.
+  - `[low]` `[reject]` (intent) Trên web, lỗi 500 không phải JSON cũng thành `internal`/`internal` → "Cần mạng" và không báo — hiếm (lỗi hạ tầng; lỗi của Command luôn là JSON `Internal error.`); phân biệt cần nhánh mới.
+  - `[low]` `[reject]` (intent) `firebase_analytics_web` có thể nạp script Analytics trên web — dù nạp, không có `measurementId` và không gọi `getAnalytics`, nên không thu gì; chặn script cần cấu hình thêm.
+  - `[false]` `[reject]` (intent) Cache offline của Firestore là "cờ đồng ý trên máy" — app không ghi cờ nào; cache bản ghi máy chủ là thiết kế offline-first (Design Notes "Đọc consent của chính mình").
+  - `[low]` `[reject]` (intent) Đọc lỗi rồi lưu lỗi → `invalidate` đưa về splash, S2 dựng lại mất banner lỗi — cần hai lỗi liên tiếp hiếm; người dùng chạm lại sẽ thấy lỗi; giữ lỗi qua lần dựng lại cần trạng thái mới.
+  - `[low]` `[reject]` (intent) Trạng thái Analytics thật trên Android chỉ kiểm bằng fake — carried, SDK không có getter.
+  - `[medium]` `[defer]` (intent) Web: "Đồng ý" đi REST thay vì Command — carried, đã có trong `deferred`.
+  - `[low]` `[patch]` (intent) Docs ghi deploy `dev` là việc còn lại, trái với commit `1aba775` — cùng gốc với dòng blind về docs, đã sửa.
+
 ## Design Notes
 
 - **`policy_version` ở `config/app` (R29 còn mở):** spine chỉ nói "trên máy chủ"; `config/app` là doc chỉ máy chủ ghi, client đã đăng nhập đọc được, Command đọc được trong transaction — nên một nguồn duy nhất cho cả hai phía. Remote Config (1.10) không cho Command kiểm. Mặc định 1 để `dev`/`prod` chạy được khi chưa ai tạo doc.
@@ -265,3 +307,24 @@ Status: done
 - Thêm `npm ci --prefix functions && npm --prefix functions run build` vào job e2e-web (`.github/`), và job CI cho test Rules/Command.
 - Đặt `config/app.privacy_policy_url` khi có trang chính sách (Story 5.5); tới lúc đó link chỉ báo "Chưa mở được chính sách bảo mật".
 - Android automation test cần build `functions/` trước khi bật Emulator (đã ghi trong docs; gate dùng `functions/lib` đã build sẵn ở máy này).
+
+### Lượt review tiếp theo (follow-up, 2026-11-29)
+
+**Kết quả review (38 phát hiện: 0 high, 8 medium, 23 low, 7 false; nhiều dòng carried từ lượt trước):**
+- Patch đã áp (lượt này): test cho `FirebaseAnalyticsService`/`NoopAnalyticsService` (medium); `watch` huỷ listener còn lại khi một listener lỗi (low); test Command `failed-precondition` kiểm dòng audit `failed` (low); `_deleteAppConfig` trong automation test kiểm mã trả về (low); docs ghi đã deploy Rules + Command lên `dev` (low); `functions/package.json` `description` bỏ câu "chỉ Emulator khi dùng Spark" (low). Đếm theo verdict của entry: medium 1, low 5, high 0.
+- Carried, không vá lại: hồi phục sau lỗi đọc consent (đã vá lượt trước), docs `policy_version` phải là number.
+- Defer (carried, đã có trong `deferred`, không thêm mục mới): CI web chưa build `functions/` nên không chạm nút đồng ý; test Rules/Command chưa có trong CI và gate.
+- Bị loại (lý do ở Review Triage Log): không có từ chối/đăng xuất trên S2 (1.8); cache rỗng → S2; link chính sách chưa có URL (Epic 5); đầu dò Functions của automation test; nhận dạng web offline theo chữ SDK (gói đã ghim); kẹt busy khi tăng phiên bản đúng lúc lưu; công tắc tắt khi đọc lỗi trước khi đồng ý lại; test gộp listener của `watch`; test thứ tự bật/tắt của `consentCollection`; `manifest_test` chỉ so chữ; lỗi 500 không JSON trên web coi như mất mạng; script Analytics có thể nạp trên web (không thu gì); mất banner khi đọc lỗi rồi lưu lỗi; trạng thái Analytics thật chỉ kiểm bằng fake. False: bằng chứng không biết văn bản đã hiển thị (có `app_version` + `locale`); nhánh rút lại là code chết (Story 5.4); `policy_version` NaN/1.5 trong bản ghi (không thể có); lệnh tắt Analytics lúc khởi động làm app không mở (không chứng minh được); báo lỗi bị chặn trên S2 (đúng ràng buộc đồng ý); "Thử lại" dùng công tắc hiện tại (có chủ đích); cache Firestore là "cờ trên máy".
+- Đề xuất review tiếp: `false` — lượt follow-up không vá phát hiện `high` nào; công việc đã hội tụ.
+
+**Kiểm tra đã chạy (sau patch lượt này):**
+- `flutter pub get && dart run build_runner build` — thành công.
+- `dart format --output=none --set-exit-if-changed` (mọi file Dart, kể cả file test mới) — 0 thay đổi.
+- `flutter analyze` — không lỗi. `dart run tool/check_imports.dart` — OK.
+- `flutter test` — 559 pass, 1 skip có từ trước.
+- `npm --prefix functions run lint` và `run build` — thành công, `functions/lib/index.js` export `recordConsent`.
+- `emulators:exec … "npm --prefix functions test && npm --prefix test/rules test"` — 51/51 và 46/46 pass.
+- `emulators:exec … "flutter test integration_test --flavor dev -d emulator-5554"` — pass, qua Command thật, teardown xoá `config/app` trả 200.
+- Bản web như CI (headless Chrome 390×844): pass khi Functions đã build (qua Command thật) và pass khi `functions/lib` tạm đổi tên (nhánh REST, như CI).
+
+**Rủi ro còn lại / việc cho người (Vuong):** như trên, trừ việc deploy `dev` đã xong; còn kiểm S2 trên bản `dev` với App Check debug token, thêm build `functions/` vào job e2e-web và job CI cho test Rules/Command, đặt `config/app.privacy_policy_url` ở Story 5.5.
