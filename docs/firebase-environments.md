@@ -149,26 +149,35 @@ are skipped with a notice and the job stays green.
 Done by the agent on 2026-11-28 (Firebase MCP): projects `ourmoney-dev` and
 `ourmoney-prod`, Android and web apps, client configuration.
 
-Still to do in the consoles:
+Console status (2026-11-28):
 
+- [x] Firestore database `(default)` in `asia-southeast1` on both projects,
+  production mode (deny all).
+- [x] Authentication turned on for both projects (providers come with
+  Story 1.5).
+- [x] reCAPTCHA Enterprise site key `ourmoney-dev-web` on `ourmoney-dev`
+  (domains `localhost`, `workers.dev`), in the repository variable
+  `RECAPTCHA_SITE_KEY_DEV`.
+- [x] App Check: `dev` web app registered with reCAPTCHA Enterprise, not
+  enforced; debug token for the local Android emulator (`Pixel_API_36`)
+  registered on the `dev` Android app. Another device prints its own token
+  in logcat (`DebugAppCheckProvider`); register it with
+  `npx firebase-tools@15.37.0 appcheck:debugtokens:create <token> --project ourmoney-dev --app <android app id>`.
+- [x] Sentry project `windymv/ourmoney-web` (EU region); DSN in the
+  repository variable `SENTRY_DSN_WEB`.
 - [ ] Blaze plan on both projects; budgets dev 5 USD and prod 20 USD per
   month with alerts at 50/90/100% to the email Vuong chooses.
-- [ ] Firestore database `(default)` in `asia-southeast1` on both projects,
-  created in production mode (deny all).
-- [ ] Cloud Storage bucket in `asia-southeast1` on both projects, created in
-  production mode (deny all).
-- [ ] Authentication turned on (providers come with Story 1.5).
-- [ ] reCAPTCHA Enterprise site key for web per project; allowed domains
-  `localhost`, the `workers.dev` preview domain (`*-ourmoney-dev.<subdomain>.workers.dev`)
-  and later the production domain. Put the dev key in the repository
-  variable `RECAPTCHA_SITE_KEY_DEV`.
-- [ ] App Check: register Play Integrity (needs the SHA-256 of the signing
-  key), reCAPTCHA Enterprise, and debug tokens for development devices.
-  Enforce on `prod` now; on `dev` monitor only until Story 1.5.
-- [ ] Sentry account and project for web; put the DSN in the repository
-  variable `SENTRY_DSN_WEB`.
-- [ ] Cloudflare API token with "Workers Scripts: Edit"; GitHub secrets
-  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- [ ] Cloud Storage bucket in `asia-southeast1` on both projects, production
+  mode (deny all). Deferred: needs Blaze, and no story uses Storage yet; the
+  Emulator covers the Storage tests until then.
+- [ ] App Check, still open: Play Integrity (needs the SHA-256 of the signing key) and a
+  production-domain reCAPTCHA key on `prod`, then enforce Firestore and
+  Storage on `prod` (the console offers Enforce only after an app is
+  registered).
+- [x] Cloudflare account with the `minhvuongpham025.workers.dev` subdomain;
+  GitHub secret `CLOUDFLARE_ACCOUNT_ID` set.
+- [x] Cloudflare API token from the "Edit Cloudflare Workers" template;
+  GitHub secret `CLOUDFLARE_API_TOKEN`. Renew it before it expires.
 
 Acceptance checks that need these steps: App Check tokens accepted on `dev`
 and `prod`, Crashlytics `dev` receiving no report before consent and a
