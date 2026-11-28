@@ -2,7 +2,7 @@
 title: 'Story 1.6 — Đồng ý xử lý dữ liệu và lưu bằng chứng'
 type: 'feature'
 created: '2026-11-29'
-status: 'blocked'
+status: 'done'
 baseline_revision: '7f0f2e6ed4762f43ab53a19e129d7c51575a7792'
 review_loop_iteration: 0
 followup_review_recommended: true
@@ -221,8 +221,8 @@ deferred:
 
 ## Auto Run Result
 
-Status: blocked
-Blocking condition: Ask Vuong — deploy Firestore Rules và Command `recordConsent` lên `dev` (`npx firebase-tools@15.37.0 deploy --only firestore:rules,functions --project dev`) trước khi merge; nếu không, CD đưa bản web mới lên `dev` và mọi người dùng `dev` kẹt ở S2 (Rules cũ chặn đọc `consents`, Command chưa tồn tại). Code, test và review đã xong và đã commit trên nhánh; deploy xong thì đổi `status` thành `done` rồi chạy lại `run_epic.sh`.
+Status: done
+Đã xử lý (2026-11-29, Vuong đồng ý): đã deploy Firestore Rules và Command `recordConsent` lên `dev` (`npx firebase-tools@15.37.0 deploy --only firestore:rules,functions --project dev`) (Rules released, `recordConsent` tạo ở asia-southeast1, cleanup policy ảnh container 1 ngày). Lý do cần deploy trước merge: CD đưa bản web mới lên `dev` và mọi người dùng `dev` kẹt ở S2 (Rules cũ chặn đọc `consents`, Command chưa tồn tại).
 
 **Tóm tắt:** Thêm màn S2 "Đồng ý xử lý dữ liệu cá nhân" (`/consent`) giữa đăng nhập và Home (CR-1, CR-2, AD-17, AD-24). Nút "Đồng ý và tiếp tục" gọi Command `recordConsent`, Command ghi ba bản ghi `consents/{uuid v7}` (core, analytics, error_reports) với `uid`, `accepted`, `policy_version`, `locale`, `platform`, `app_version`, giờ máy chủ. App đọc bản ghi của chính mình và `config/app.policy_version` (mặc định 1): thiếu đồng ý cốt lõi cho phiên bản hiện hành → S2 (kể cả khi đang mở app); đủ → bật báo lỗi/Analytics theo lựa chọn, đăng xuất hay chưa đồng ý → tắt. Analytics chỉ trên Android, tắt ở mỗi lần khởi động, không thu Advertising ID.
 
