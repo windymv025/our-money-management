@@ -22,7 +22,10 @@ import type { CommandWrites } from './define_command.ts';
 /** Root collection of the households. */
 const HOUSEHOLDS_COLLECTION = 'households';
 
-/** The permissions of FR-5, by their fixture codes. */
+/**
+ * The permissions of FR-5, by their fixture codes. `read_book` never covers
+ * another member's private zone (FR-13).
+ */
 export const HOUSEHOLD_PERMISSIONS = [
   'read_book',
   'record_transactions',
@@ -114,9 +117,10 @@ function denied(): HttpsError {
  * `membership_id`.
  *
  * Throws `permission-denied`, with the same message for every reason, when
- * [householdId] is not a lowercase UUID v7, the household is missing or deleted (`deleted_at` set), the member document
- * is missing, not `active` or holds an unknown role, the permission is
- * unknown, or the role does not have it.
+ * [householdId] is not a lowercase UUID v7, the household is missing or
+ * deleted (`deleted_at` set), the member document is missing, not `active`
+ * or holds an unknown role, the permission is unknown, or the role does not
+ * have it.
  */
 export async function requireHouseholdPermission(check: HouseholdPermissionCheck): Promise<HouseholdCaller> {
   const { db, writes, uid, householdId, permission } = check;

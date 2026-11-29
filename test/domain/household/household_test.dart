@@ -229,7 +229,6 @@ void main() {
         writeLocked: true,
       );
       expect(locked, isNot(unlocked));
-      expect(locked.hashCode, isNot(unlocked.hashCode));
     });
 
     test('the name stays out of logs', () {

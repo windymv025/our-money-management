@@ -5,12 +5,26 @@ created: '2026-11-29'
 status: 'done'
 baseline_revision: '5d9a969f3e1b743f1d5e5c036413d9ff298fa08e'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-2-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      CI và cổng trước PR của run_epic.sh không chạy test functions và test Rules, nên bảng FR-5 phía máy chủ và tập Vai trò của test Rules có thể lệch fixture mà không ai phát hiện.
+    evidence: |-
+      .github/workflows/ci.yml chỉ chạy dart format, flutter analyze, check_imports, flutter test và e2e web; tool/automation/run_epic.sh (prompt pre_pr_gate) chỉ yêu cầu các bước CI và automation Android. Chỉ có kiểm fixture phía Dart (test/domain/household/permissions_test.dart) chạy trên mọi thay đổi. AGENTS.md ghi CI job cho Rules và Commands sẽ được thêm tay sau. Sửa cần đổi .github/ hoặc prompt agent trong run_epic.sh, ngoài phạm vi phiên tự động.
+    location: >-
+      .github/workflows/ci.yml; tool/automation/run_epic.sh (pre_pr_gate)
+    severity: medium
+  - summary: >-
+      Người ghi tạm khoá và Người xem vẫn tự sửa được display_name, accepts_private_transfers và private_receiving_currency trên member doc của mình, trong khi PRD nói Người ghi tạm khoá "tạm chỉ được đọc".
+    evidence: |-
+      Rule self-update của members có từ Story 2.1 (firestore.rules, khối members) và không xét role hay write_locked; story 2.2 không được đổi hành vi Rules. Cần quyết định sản phẩm: các trường hồ sơ riêng có nằm ngoài bảng FR-5 hay không; nếu có thì ghi rõ và thêm ca theo Vai trò cho hai trường còn lại, nếu không thì chặn.
+    location: >-
+      firestore.rules (members self-update)
+    severity: low
 ---
 
 <intent-contract>
@@ -137,6 +151,34 @@ deferred: []
   - `[medium]` `[patch]` (Intent) Test Rules gắn `settings` với cột `manage_members` thay vì `manage_accounts_and_categories` — nhóm G2.
   - `[false]` `[reject]` (Intent) Auditor không chạy test nên chưa xác nhận pass — đã chạy: `flutter test` 1093 pass, functions 153, rules 137, automation Android pass.
 
+### 2026-11-29 — Review pass
+- verdicts: 24 findings — high 0, medium 3, low 17, false 4, maybe-false 0
+- findings:
+  - `[low]` `[patch]` (Blind) Comment FR-5 trong `firestore.rules` nói test Rules phủ "mọi đường dẫn Hộ" bằng `roles.ts`, nhưng member doc của chính mình và collection-group `members` chỉ do test 2.1 phủ — sửa comment nêu rõ hai ngoại lệ.
+  - `[low]` `[patch]` (Blind) Ví dụ đầu `test/rules/roles.ts` dùng `OWNER_ONLY` cho `settings/period`, trái với G2 vòng trước (cột `manage_accounts_and_categories`) — đổi ví dụ sang `ACCOUNT_MANAGERS`.
+  - `[low]` `[reject]` (Blind) Rules nên có hàm theo tên quyền thay vì `isHouseholdOwner` để dễ đổi khi giả định Danh mục lật — hiện chỉ `settings` dùng hàm này, tìm và đổi bằng grep là đủ; thêm hàm và đổi Rules là hơn một sửa trực tiếp, trong khi story giữ nguyên Rules.
+  - `[low]` `[patch]` (Blind) Doc của `read_book` (Dart và TS) không nói rằng quyền này không bao giờ phủ vùng riêng của Thành viên khác (FR-13) — thêm một dòng doc ở `permissions.dart` và `household_access.ts`.
+  - `[medium]` `[defer]` (Blind) CI không chạy test functions/Rules nên lời hứa "một fixture giữ ba bản khớp nhau" chỉ được kiểm ở máy dev — có từ trước story, sửa phải đổi `.github/`; cùng gốc với dòng VG, ghi vào `deferred`.
+  - `[low]` `[defer]` (Blind) Người ghi tạm khoá / Người xem tự sửa được `display_name`, `accepts_private_transfers`, `private_receiving_currency` của mình — rule self-update có từ 2.1 (`git show 5d9a969:firestore.rules` đã có), story không được đổi hành vi Rules; ghi vào `deferred` để quyết định sản phẩm.
+  - `[false]` `[reject]` (Blind) `command/household_access.ts` import từ `commands/request_checks.ts` làm ngược chiều phụ thuộc — `request_checks.ts` không import gì nên không thể có vòng; không nêu được tác hại cụ thể.
+  - `[low]` `[patch]` (Blind) Test `CurrentHousehold` khẳng định `hashCode` của hai đối tượng khác nhau phải khác — hợp đồng `hashCode` không hứa điều đó; xoá dòng đó, giữ kiểm `isNot(unlocked)`.
+  - `[low]` `[patch]` (Blind) Tên test "the role sets come from the fixture" nói quá điều nó kiểm (so với literal) — đổi tên thành "the role sets hold the current fixture values".
+  - `[low]` `[reject]` (Blind) Bước Người xem ghi `settings` trong automation test thiếu đối chứng dương sau khi đổi lại Chủ hộ — payload (`start_day` 6, `server_updated_at`) hợp lệ theo Rules và cùng dạng với ca `settings-period` của bảng Vai trò, nơi owner được phép; thêm bước ghi rồi khôi phục là hơn một sửa trực tiếp.
+  - `[low]` `[patch]` (Blind) Một dòng doc trong `household_access.ts` dài gấp đôi vì chưa ngắt lại — ngắt lại đoạn doc.
+  - `[low]` `[reject]` (Blind) Test gọi trực tiếp dùng `as unknown as CommandWrites` che thay đổi interface — chỉ trong test, lệch sẽ lộ ngay bằng lỗi chạy; đổi kiểu tham số helper là thêm bề mặt công khai.
+  - `[low]` `[reject]` (Edge) uid chứa `/` làm `doc(uid)` ném lỗi không phải `HttpsError` — carried: app không phát custom token, đã loại ở vòng trước.
+  - `[low]` `[reject]` (Edge) `membership_id` là chuỗi rỗng — chỉ có khi dữ liệu hỏng (Command luôn ghi UUID); sửa là thêm guard.
+  - `[medium]` `[patch]` (Edge) `expectRoleAccess` dùng Hộ cố định `${prefix}-${actor}`; trên Emulator dùng lại (cổng `run_epic.sh`, các phiên sửa CI), một lần tạo được phép ở lượt trước biến lần tạo lượt sau thành update và bị xét bằng rule khác — thêm `RUN_ID` (`Date.now()` base 36) vào ID Hộ, cập nhật comment đầu file.
+  - `[low]` `[reject]` (Edge) Test `settings` dùng `ACCOUNT_MANAGERS` trong khi phần Tasks của spec ghi `OWNER_ONLY` — lựa chọn có chủ ý của G2 vòng trước (Design Notes gán Cài đặt Hộ cho `manage_accounts_and_categories`); sửa là sửa spec.
+  - `[medium]` `[defer]` (VG) Nửa máy chủ của bảng FR-5 (`household_access.ts`, ma trận Rules) không được CI hay cổng trước PR tự động chạy — có từ trước; sửa đổi `.github/` hoặc prompt agent trong `run_epic.sh`; nhóm với dòng Blind tương ứng, ghi vào `deferred`.
+  - `[low]` `[reject]` (Intent) Rules chỉ kiểm 2/6 cột, `RECORDERS`/`OWNER_ONLY` chưa dùng, Người ghi tạm khoá chỉ có ở comment — carried: chưa có collection ghi Giao dịch/Quỹ riêng, đã loại ở vòng trước.
+  - `[low]` `[patch]` (Intent) Test gắn `settings` với cột `manage_accounts_and_categories` còn comment Rules chỉ nói "the owner only" — sửa comment Rules: "household settings writes (manage_accounts_and_categories, the owner only)".
+  - `[false]` `[reject]` (Intent) Helper trả camelCase còn intent ghi `{role, write_locked, membership_id}` — dòng intent ở mức Command ("Command, đủ quyền"), và Command thử trả đúng snake_case.
+  - `[false]` `[reject]` (Intent) Helper từ chối thêm `householdId` không phải UUID v7 và member thiếu `membership_id` — mọi `hid` là UUID v7 do app sinh (AD-7), `createHousehold` luôn ghi `membership_id`; hai ca chỉ có với dữ liệu không hợp lệ, từ chối là fail-closed đúng thông điệp cố định.
+  - `[low]` `[reject]` (Intent) Người ghi tạm khoá chỉ được kiểm ở widget test và parse domain, không đầu-cuối — carried: đã loại ở vòng trước.
+  - `[low]` `[reject]` (Intent) `shownHouseholdOf` ẩn [+] cả khi đang tải lại có giá trị cũ — cùng chiều fail-closed với intent; đã ghi ở rủi ro còn lại (chuyển Hộ 2.5).
+  - `[false]` `[reject]` (Intent) Sidebar expanded không có test Người xem — carried: sidebar không có [+] ở mọi Vai trò.
+
 ## Design Notes
 
 **Bảng quyền** (mã fixture; ✓ = có):
@@ -217,3 +259,31 @@ Status: done
 - Automation test đổi Vai trò bằng REST bỏ qua Rules, thay cho `changeRole` (2.6); không đặt `server_updated_at`.
 - Story này không cần deploy Rules mới (logic không đổi); helper Command chưa được Command thật nào dùng nên cũng không cần deploy functions.
 - `/security-review` chưa chạy trong phiên này; đây là bước gate trước PR của script.
+
+### Lượt review tiếp theo (2026-11-29)
+
+**Kết quả review:** 24 phát hiện — high 0, medium 3, low 17, false 4. Không có intent_gap hay bad_spec.
+- Đã vá (8 mục, medium 1, low 7):
+  - (medium) `test/rules/roles.ts`: ID Hộ của `expectRoleAccess` thêm `RUN_ID`, nên chạy lại trên Emulator đang chạy không biến lần tạo được phép thành update.
+  - (low) `firestore.rules`: comment nêu settings thuộc cột `manage_accounts_and_categories` và hai đường dẫn bảng Vai trò không phủ.
+  - (low) `test/rules/roles.ts`: ví dụ đầu file dùng `ACCOUNT_MANAGERS`.
+  - (low) `lib/domain/household/permissions.dart`, `functions/src/command/household_access.ts`: doc `read_book` nói rõ không phủ vùng riêng của người khác (FR-13).
+  - (low) `household_access.ts`: ngắt lại dòng doc quá dài.
+  - (low) `test/domain/household/household_test.dart`: bỏ khẳng định hai `hashCode` phải khác nhau.
+  - (low) `test/rules/firestore.test.ts`: đổi tên test so tập Vai trò với literal.
+- Deferred (2): CI và cổng trước PR không chạy test functions và Rules (medium, cần đổi `.github/` hoặc prompt trong `run_epic.sh`); Người ghi tạm khoá và Người xem vẫn tự sửa được các trường hồ sơ riêng trên member doc (low, Rule có từ 2.1, cần quyết định sản phẩm).
+- Bị loại (lý do từng dòng ở Review Triage Log): hàm Rules theo tên quyền; chiều import `command/` → `commands/` (false); đối chứng dương trong automation test; kiểu `as unknown as CommandWrites` trong test; uid chứa `/` (carried); `membership_id` rỗng; spec ghi `OWNER_ONLY` cho settings; Rules chỉ kiểm 2/6 cột (carried); camelCase ở helper (false); từ chối `hid` không phải UUID v7 hoặc thiếu `membership_id` (false); Người ghi tạm khoá đầu-cuối (carried); ẩn [+] khi đang tải lại; sidebar expanded (false, carried).
+- Hai rủi ro vòng trước đề nghị xem lại: (1) từ chối `hid` không phải UUID v7 không gây hại, vì mọi `hid` do app sinh là UUID v7 (AD-7); (2) không lớp review nào phản đối ca `update-own-server-fields`.
+
+**Đề xuất review tiếp:** `false`. Đây là lượt tiếp theo và không vá mục high nào (đã vá: high 0, medium 1, low 7).
+
+**Kiểm tra đã chạy (cây sau khi vá):**
+- `dart format` (lib, test, integration_test, tool, test_driver): 0 file đổi.
+- `flutter analyze`: không có issue.
+- `check_imports`: OK.
+- `flutter test`: 1093 pass, 1 skip.
+- `npm --prefix functions run lint` và `build`: OK.
+- Trên Emulator (`emulators:exec`): functions 157/157, rules 138/138.
+- Automation Android: không chạy lại. Thay đổi trong `lib/` chỉ là doc comment, còn `integration_test/` không đổi. Cổng trước PR của script sẽ chạy lại.
+
+**Rủi ro còn lại:** như vòng trước, cộng hai mục deferred ở trên.

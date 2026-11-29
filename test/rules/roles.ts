@@ -5,15 +5,15 @@
 //
 //   await expectRoleAccess(testEnv, {
 //     prefix: 'settings-period',
-//     allowed: OWNER_ONLY,
+//     allowed: ACCOUNT_MANAGERS,
 //     attempt: ({ db, hid }) =>
 //       db.doc(`households/${hid}/settings/period`)
 //         .update({ start_day: 2, server_updated_at: serverTimestamp() }),
 //   });
 //
-// Each actor gets their own household (`${prefix}-${actor}`), seeded again
-// just before their attempt, so an allowed write never changes what the
-// next actor sees. Every household has all the members below, the
+// Each actor gets their own household (`${prefix}-${actor}-${RUN_ID}`),
+// seeded again just before their attempt, so an allowed write never changes
+// what the next actor sees, nor what a later run on the same Emulator sees. Every household has all the members below, the
 // `settings/period` and `settings/currency` documents and one category;
 // `seed` adds the documents of the collection under test.
 import { readFileSync } from 'node:fs';
@@ -21,6 +21,9 @@ import { readFileSync } from 'node:fs';
 import type { RulesTestContext, RulesTestEnvironment } from '@firebase/rules-unit-testing';
 
 import { Timestamp } from 'firebase/firestore';
+
+/** Makes the household IDs of this run unique on a reused Emulator. */
+const RUN_ID = Date.now().toString(36);
 
 /** The FR-5 table shared with the app and the Commands. */
 const fixture = JSON.parse(
@@ -216,7 +219,7 @@ export async function expectRoleAccess(testEnv: RulesTestEnvironment, testCase: 
   const { prefix, allowed, attempt, seed } = testCase;
   const problems: string[] = [];
   for (const actor of ACTORS) {
-    const hid = `${prefix}-${actor}`;
+    const hid = `${prefix}-${actor}-${RUN_ID}`;
     await seedRoleHousehold(testEnv, hid, { deleted: actor === 'deleted_owner', seed });
     const uid = ROLE_UIDS[actor];
     const context = actor === 'signed_out' ? testEnv.unauthenticatedContext() : testEnv.authenticatedContext(uid);

@@ -20,7 +20,8 @@ service cloud.firestore {
     // Commands' functions/src/command/household_access.ts) maps to these
     // functions:
     // - read the book (every active role): isActiveMember(hid);
-    // - household settings writes (the owner only): isHouseholdOwner(hid);
+    // - household settings writes (manage_accounts_and_categories, the owner
+    //   only): isHouseholdOwner(hid);
     // - categories, money accounts, shared funds and members (except a
     //   member's own public fields) are written only by Commands for now; a
     //   later client rule for any of them must use isHouseholdOwner(hid);
@@ -29,8 +30,9 @@ service cloud.firestore {
     //   collections must also refuse an editor whose `write_locked` is true
     //   (Người ghi tạm khoá).
     // Buying a plan (P3) goes through a Command, never these rules. The rules
-    // tests check every household path for every role with
-    // test/rules/roles.ts.
+    // tests check the household paths for every role with test/rules/roles.ts,
+    // except a member's own member document and the collection-group query
+    // on `members`, which the Story 2.1 tests cover.
 
     function signedIn() {
       return request.auth != null;

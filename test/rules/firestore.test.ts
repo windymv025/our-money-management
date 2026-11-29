@@ -948,7 +948,7 @@ describe('role table (Story 2.2)', () => {
     });
   });
 
-  it('the role sets come from the fixture', () => {
+  it('the role sets hold the current fixture values', () => {
     assert.deepEqual([...READERS], ['owner', 'editor', 'locked_editor', 'viewer']);
     assert.deepEqual([...RECORDERS], ['owner', 'editor']);
     assert.deepEqual([...OWNER_ONLY], ['owner']);

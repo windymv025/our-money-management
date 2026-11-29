@@ -6,7 +6,8 @@ import 'package:our_money/domain/household/household.dart';
 /// Commands (`functions/src/command/household_access.ts`). All three are
 /// checked against `test/fixtures/role_permissions.json`.
 enum HouseholdPermission {
-  /// Đọc sổ: read the household's book, members, categories and settings.
+  /// Đọc sổ: read the household's book, members, categories and settings;
+  /// never another member's private zone (FR-13).
   readBook('read_book'),
 
   /// Ghi Giao dịch: record, edit and delete transactions.
