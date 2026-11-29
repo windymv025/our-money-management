@@ -14,6 +14,23 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Shared checks of the household paths (Story 2.1, AD-6, AD-23).
+    //
+    // The FR-5 permission table (Story 2.2; test/fixtures/role_permissions.json,
+    // shared with the app's lib/domain/household/permissions.dart and the
+    // Commands' functions/src/command/household_access.ts) maps to these
+    // functions:
+    // - read the book (every active role): isActiveMember(hid);
+    // - household settings writes (the owner only): isHouseholdOwner(hid);
+    // - categories, money accounts, shared funds and members (except a
+    //   member's own public fields) are written only by Commands for now; a
+    //   later client rule for any of them must use isHouseholdOwner(hid);
+    // - record transactions (owner, editor) and manage one's own private
+    //   funds: no rule yet. The function added with the first of those
+    //   collections must also refuse an editor whose `write_locked` is true
+    //   (Người ghi tạm khoá).
+    // Buying a plan (P3) goes through a Command, never these rules. The rules
+    // tests check every household path for every role with
+    // test/rules/roles.ts.
 
     function signedIn() {
       return request.auth != null;

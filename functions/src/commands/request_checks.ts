@@ -2,6 +2,9 @@
 // a boolean, so a Command throws its own fixed `invalid-argument` message
 // and the request data never goes back into an error.
 
+/** A lowercase UUID v7 (version nibble 7, RFC 9562 variant), as every `hid` is (AD-7). */
+export const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 /** Whether [value] is a plain object (not `null`, not an array). */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

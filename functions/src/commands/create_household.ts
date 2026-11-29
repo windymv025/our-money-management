@@ -27,7 +27,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { defineCommand, type CommandAuth } from '../command/define_command.ts';
 import { defaultCategories, type CategoryLocale } from './default_categories.ts';
-import { hasExactKeys, isOneOf, isPlainObject, runeLength, takeRunes } from './request_checks.ts';
+import { hasExactKeys, isOneOf, isPlainObject, runeLength, takeRunes, UUID_V7 } from './request_checks.ts';
 
 /** Root collection of the households. */
 export const HOUSEHOLDS_COLLECTION = 'households';
@@ -46,9 +46,6 @@ export const HOUSEHOLD_SCHEMA_VERSION = 1;
 
 const LOCALES = ['vi', 'en'] as const;
 const REQUEST_KEYS = ['household_id', 'name', 'period_start_day', 'main_currency', 'locale'];
-
-/** A lowercase UUID v7 (version nibble 7, RFC 9562 variant). */
-const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** A checked `createHousehold` request. */
 export interface CreateHouseholdRequest {

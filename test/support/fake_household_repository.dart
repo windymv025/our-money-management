@@ -12,18 +12,21 @@ const String testHouseholdId = '019a0000-0000-7000-8000-000000000001';
 /// Name of the household of [FakeHouseholdRepository.owner] by default.
 const String testHouseholdName = 'Nhà Minh';
 
-/// A household named [name] where the user has [role], with periods from
-/// day [periodStartDay] and [mainCurrency].
+/// A household named [name] where the user has [role] (locked when
+/// [writeLocked]), with periods from day [periodStartDay] and
+/// [mainCurrency].
 CurrentHousehold testHousehold({
   String id = testHouseholdId,
   String name = testHouseholdName,
   HouseholdRole role = HouseholdRole.owner,
+  bool writeLocked = false,
   int periodStartDay = defaultPeriodStartDay,
   String mainCurrency = defaultMainCurrency,
 }) => CurrentHousehold(
   id: id,
   name: name,
   role: role,
+  writeLocked: writeLocked,
   periodStartDay: periodStartDay,
   mainCurrency: mainCurrency,
 );

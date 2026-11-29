@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/permissions.dart';
 
 Map<String, Object?> _member({
   Object? uid = 'u1',
@@ -150,6 +151,85 @@ void main() {
       expect(read(member: const {'role': 'boss', 'status': 'active'}), isNull);
       expect(read(member: const {'role': 'owner', 'status': 'left'}), isNull);
       expect(read(member: const {'role': 'owner'}), isNull);
+    });
+
+    test('reads write_locked: on only when it is true', () {
+      for (final (value, locked) in <(Object?, bool)>[
+        (true, true),
+        (false, false),
+        (null, false),
+        ('true', false),
+        (1, false),
+      ]) {
+        final household = read(
+          member: {'role': 'editor', 'status': 'active', 'write_locked': value},
+        )!;
+        expect(household.writeLocked, locked, reason: '$value');
+      }
+      expect(read()!.writeLocked, isFalse);
+    });
+
+    test('a locked editor reads the book and buys a plan, nothing more', () {
+      final household = read(
+        member: const {
+          'role': 'editor',
+          'status': 'active',
+          'write_locked': true,
+        },
+      )!;
+      expect(household.access, HouseholdAccess.lockedEditor);
+      expect(
+        {
+          for (final permission in HouseholdPermission.values)
+            if (household.can(permission)) permission,
+        },
+        {HouseholdPermission.readBook, HouseholdPermission.buyPlan},
+      );
+    });
+
+    test('write_locked on an owner or a viewer changes nothing', () {
+      for (final (role, access) in [
+        ('owner', HouseholdAccess.owner),
+        ('viewer', HouseholdAccess.viewer),
+      ]) {
+        final household = read(
+          member: {'role': role, 'status': 'active', 'write_locked': true},
+        )!;
+        expect(household.access, access, reason: role);
+      }
+    });
+
+    test('the role never comes from owner_uid', () {
+      final household = read(
+        household: const {
+          'name': 'Nhà Minh',
+          'owner_uid': 'me',
+          'deleted_at': null,
+        },
+        member: const {'uid': 'me', 'role': 'viewer', 'status': 'active'},
+      )!;
+      expect(household.role, HouseholdRole.viewer);
+      expect(household.can(HouseholdPermission.manageMembers), isFalse);
+      expect(
+        household.can(HouseholdPermission.manageAccountsAndCategories),
+        isFalse,
+      );
+    });
+
+    test('write_locked is part of equality', () {
+      const unlocked = CurrentHousehold(
+        id: 'h1',
+        name: 'Nhà Minh',
+        role: HouseholdRole.editor,
+      );
+      const locked = CurrentHousehold(
+        id: 'h1',
+        name: 'Nhà Minh',
+        role: HouseholdRole.editor,
+        writeLocked: true,
+      );
+      expect(locked, isNot(unlocked));
+      expect(locked.hashCode, isNot(unlocked.hashCode));
     });
 
     test('the name stays out of logs', () {

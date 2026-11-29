@@ -44,7 +44,10 @@ const double _fabOverhang = -(_itemsTopPadding + fabRecordOffsetY);
 /// The selected tab ([currentIndex], an index into
 /// [AppDestination.bottomTabs]) has the `primary` pill behind its filled
 /// `on-primary` icon and a bold label, not only a colour change. The middle
-/// slot is the [FabRecord], raised by [fabRecordOffsetY]. The background is
+/// slot is the [FabRecord], raised by [fabRecordOffsetY]. Without
+/// [onRecord] (a member who may not record transactions, FR-5) the bar has
+/// four equal items and no [FabRecord] at all, not a disabled one, and
+/// keeps no strip above itself for it. The background is
 /// `surface` at [bottomNavOpacity] with a [barBackdropBlur] blur (solid and
 /// unblurred under high contrast) and the `bar-bottom` shadow.
 class AppBottomNav extends StatelessWidget {
@@ -63,8 +66,9 @@ class AppBottomNav extends StatelessWidget {
   /// selected.
   final ValueChanged<int> onTabSelected;
 
-  /// Called when the record button is pressed.
-  final VoidCallback onRecord;
+  /// Called when the record button is pressed; `null` hides the button and
+  /// its slot.
+  final VoidCallback? onRecord;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +77,9 @@ class AppBottomNav extends StatelessWidget {
     final highContrast = MediaQuery.highContrastOf(context);
     final viewPadding = MediaQuery.paddingOf(context);
     const tabs = AppDestination.bottomTabs;
+    final onRecord = this.onRecord;
+    // The strip above the bar that the raised record button needs.
+    final overhang = onRecord == null ? 0.0 : _fabOverhang;
 
     Widget item(int index, double sortOrder) => Expanded(
       child: _BottomNavItem(
@@ -109,9 +116,9 @@ class AppBottomNav extends StatelessWidget {
         type: MaterialType.transparency,
         child: Stack(
           children: [
-            Positioned.fill(top: _fabOverhang, child: background),
+            Positioned.fill(top: overhang, child: background),
             Padding(
-              padding: const EdgeInsets.only(top: _fabOverhang),
+              padding: EdgeInsets.only(top: overhang),
               child: SafeArea(
                 top: false,
                 child: ConstrainedBox(
@@ -127,31 +134,35 @@ class AppBottomNav extends StatelessWidget {
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        item(0, 0),
-                        item(1, 1),
-                        // The record button's slot; the button itself is
-                        // positioned above so it can rise out of the bar.
-                        const Expanded(child: SizedBox.shrink()),
-                        item(2, 3),
-                        item(3, 4),
-                      ],
+                      children: onRecord == null
+                          ? [item(0, 0), item(1, 1), item(2, 2), item(3, 3)]
+                          : [
+                              item(0, 0),
+                              item(1, 1),
+                              // The record button's slot; the button itself
+                              // is positioned above so it can rise out of
+                              // the bar.
+                              const Expanded(child: SizedBox.shrink()),
+                              item(2, 3),
+                              item(3, 4),
+                            ],
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              top: 0,
-              left: viewPadding.left,
-              right: viewPadding.right,
-              child: Center(
-                child: Semantics(
-                  sortKey: const OrdinalSortKey(2),
-                  child: FabRecord(onPressed: onRecord),
+            if (onRecord != null)
+              Positioned(
+                top: 0,
+                left: viewPadding.left,
+                right: viewPadding.right,
+                child: Center(
+                  child: Semantics(
+                    sortKey: const OrdinalSortKey(2),
+                    child: FabRecord(onPressed: onRecord),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
