@@ -381,9 +381,29 @@ wait_ci() {
   FAILED_RUNS=""
   for id in $ids; do
     log "waiting for CI run $id (${sha:0:7})"
-    gh run watch "$id" --exit-status --interval 30 >/dev/null 2>&1 || FAILED_RUNS="$FAILED_RUNS $id"
+    run_passed "$id" || FAILED_RUNS="$FAILED_RUNS $id"
   done
   [ -z "$FAILED_RUNS" ]
+}
+
+# Waits for one run and reads its real result. `gh run watch` can exit early on
+# a network or API error while the run is still going, so its exit code alone
+# is not trusted: the run's status is checked and the watch resumed until done.
+run_passed() {
+  local id=$1 tries=0 state=""
+  while [ "$tries" -lt 20 ]; do
+    gh run watch "$id" --interval 30 >/dev/null 2>&1 || true
+    state=$(gh run view "$id" --json status,conclusion --jq '.status + " " + .conclusion' 2>/dev/null) || state=""
+    case "$state" in
+      "completed success" | "completed skipped" | "completed neutral") return 0 ;;
+      completed*) return 1 ;;
+    esac
+    tries=$((tries + 1))
+    log "CI run $id not finished yet (${state:-status unknown}); watching again"
+    sleep 30
+  done
+  log "CI run $id: gave up after $tries watch attempts"
+  return 1
 }
 
 ci_with_fixes() {
