@@ -108,6 +108,11 @@ void main() {
       final browser = createHomeScreenHintService();
       expect(browser, isA<BrowserHomeScreenHintService>());
       expect(browser.inIphoneSafariTab, isFalse);
+      // Kept in localStorage: a new service (a later visit) sees it. The
+      // browser profile is new for every run.
+      expect(browser.wasShown, isFalse);
+      browser.markShown();
+      expect(createHomeScreenHintService().wasShown, isTrue);
     }
 
     // Nothing reads Firestore before sign-in: the shared-computer choice

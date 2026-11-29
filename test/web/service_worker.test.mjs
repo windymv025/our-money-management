@@ -116,6 +116,8 @@ function loadWorker({
   routes = {},
   windows = 1,
   activeScript = null,
+  installingScript = null,
+  waitingScript = null,
 } = {}) {
   const listeners = {};
   const fetches = [];
@@ -129,7 +131,11 @@ function loadWorker({
     caches,
     console,
     location: new URL(`${ORIGIN}/sw.js${query}`),
-    registration: { active: activeScript ? { scriptURL: activeScript } : null },
+    registration: {
+      active: activeScript ? { scriptURL: activeScript } : null,
+      installing: installingScript ? { scriptURL: installingScript } : null,
+      waiting: waitingScript ? { scriptURL: waitingScript } : null,
+    },
     clients: {
       async claim() {
         state.claimed = true;
@@ -326,7 +332,8 @@ test('a new build fetches again what the old build cached from this origin, '
   const cache = await worker.caches.open('ourmoney-shell-B');
   assert.equal((await cache.match(at('main.dart.js'))).body, `body of ${at('main.dart.js')}`);
   assert.equal((await cache.match(canvasKit)).body, 'new canvaskit');
-  assert.equal(worker.fetches.find((f) => f.url === canvasKit).init.cache, 'reload');
+  // Revalidated (a cheap 304 when unchanged), not downloaded again.
+  assert.equal(worker.fetches.find((f) => f.url === canvasKit).init.cache, 'no-cache');
   assert.equal((await cache.match(FIREBASE_JS)).type, 'opaque');
   assert.ok(!worker.fetchedUrls().includes(FIREBASE_JS), 'CDN file copied, not fetched');
   assert.ok(!worker.fetchedUrls().includes(at('other.txt')));
@@ -344,6 +351,20 @@ test('activate deletes the other builds\' caches only, then controls the '
 
   assert.deepEqual(worker.caches.names(), ['flutter-app-cache', 'ourmoney-shell-B', 'someone-else']);
   assert.equal(worker.state.claimed, true);
+});
+
+test('activate keeps the cache of a newer build that is still installing '
+  + 'or waiting (two deploys since the last start)', async () => {
+  for (const [field, build] of [['installingScript', 'C'], ['waitingScript', 'D']]) {
+    const worker = loadWorker({ [field]: `${ORIGIN}/sw.js?v=${build}` });
+    for (const name of ['ourmoney-shell-A', 'ourmoney-shell-B', `ourmoney-shell-${build}`]) {
+      await worker.caches.open(name);
+    }
+
+    await worker.activate();
+
+    assert.deepEqual(worker.caches.names(), ['ourmoney-shell-B', `ourmoney-shell-${build}`]);
+  }
 });
 
 test('without a version the cache is ourmoney-shell-unversioned', async () => {
@@ -461,6 +482,23 @@ test('installing a new build while another build is active works', async () => {
   await worker.install();
 
   assert.deepEqual((await worker.caches.open('ourmoney-shell-B')).urls(), [...REQUIRED].sort());
+});
+
+test('a page load that takes more than 3 s without a cached shell waits '
+  + 'for the network', async () => {
+  let answer;
+  const late = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const worker = loadWorker({ routes: { [`${ORIGIN}/`]: () => late } });
+
+  const pending = worker.request(`${ORIGIN}/`, { mode: 'navigate' }).done();
+  await tick();
+  worker.fireTimers(3000);
+  await tick();
+  answer(response('late index'));
+
+  assert.equal((await pending).body, 'late index');
 });
 
 test('a page load offline without a cached shell is a network error', async () => {

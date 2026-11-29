@@ -65,9 +65,20 @@
       .catch(function () {});
   }
 
+  // The build id of a worker (the `v` of its script URL), or [fallback].
+  function buildOf(worker, fallback) {
+    try {
+      return new URL(worker.scriptURL).searchParams.get('v') || fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   // Resolves with true when the page is reloading into the new build.
   function activateWaiting(container, registration, build) {
-    var key = RELOAD_KEY_PREFIX + build;
+    // Keyed on the waiting build, which can be older than this page's build
+    // (two deploys since the last start): the next one still gets its turn.
+    var key = RELOAD_KEY_PREFIX + buildOf(registration.waiting, build);
     // Already reloaded once for this build: never loop.
     if (readSession(key)) return Promise.resolve(false);
     return new Promise(function (resolve) {

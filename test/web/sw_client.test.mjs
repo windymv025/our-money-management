@@ -21,9 +21,10 @@ async function state(promise) {
   return Promise.race([promise.then(() => 'resolved'), flush().then(() => PENDING)]);
 }
 
-function fakeWorker() {
+function fakeWorker(scriptURL) {
   const messages = [];
   return {
+    scriptURL,
     messages,
     postMessage(message) {
       // Copied out of the script's realm, as postMessage would.
@@ -73,6 +74,7 @@ function loadClient({
   };
   const context = {
     Promise,
+    URL,
     navigator: serviceWorker ? { serviceWorker: container } : {},
     sessionStorage: {
       getItem(key) {
@@ -188,6 +190,29 @@ test('a waiting new build takes over: the page reloads once and Flutter '
   // A second controllerchange does not reload again.
   client.controllerChange();
   assert.deepEqual(client.reloads, [true]);
+});
+
+test('a waiting build older than the page (two deploys since the last '
+  + 'start): the reload guard names the waiting build, so the newest one '
+  + 'still takes over after the reload', async () => {
+  const older = fakeWorker('https://ourmoney.example/sw.js?v=4141');
+  const client = loadClient({ register: { waiting: older, active: fakeWorker() } });
+  await flush();
+
+  client.controllerChange();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.get('ourmoney.shell_reload.4141'), '1');
+  assert.equal(client.store.has('ourmoney.shell_reload.4242'), false);
+
+  // After the reload, this page's build is the one waiting: it takes over too.
+  const newest = fakeWorker('https://ourmoney.example/sw.js?v=4242');
+  loadClient({
+    register: { waiting: newest, active: fakeWorker() },
+    session: Object.fromEntries(client.store),
+  });
+  await flush();
+  assert.deepEqual(newest.messages, [{ type: 'activate-update' }]);
 });
 
 test('no takeover within 3 s (another window is open): the old build runs', async () => {

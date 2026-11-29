@@ -5,7 +5,7 @@ created: '2026-11-29'
 status: 'done'
 baseline_revision: '32da6dc0d4ff1586e4a306b34557516458f53fa1'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
   - '{project-root}/docs/firebase-environments.md'
@@ -169,6 +169,48 @@ deferred:
   - `[false]` `[reject]` (intent) e2e làm S5 hiện trên Android/Chrome — đó là service giả trong test; mặc định thật là `NoHomeScreenHintService`, có test.
   - `[false]` `[reject]` (intent) Không HALT dù cần kiểm tay trên thiết bị — kiểm tay sau deploy không phải bước tiên quyết ngoài repo (console, secret, billing, store) theo quy tắc HALT.
 
+### 2026-11-29 — Review pass
+- verdicts: 38 findings — high 0, medium 1, low 28, false 6, maybe-false 3
+- findings:
+  - `[medium]` `[patch]` (blind) `activateShell` xoá cả cache của build mới hơn đang cài: build B1 active, B2 chờ, trang mang build B3 → `register('sw.js?v=B3')` resolve khi B3 còn `installing`, trang xin B2 kích hoạt, B2 xoá `ourmoney-shell-B3` giữa lúc B3 cài → B3 lên với cache rỗng (`./` không bao giờ được lưu lúc chạy) và mở offline lỗi — `activateShell` giữ cache của `registration.installing`/`waiting`; thêm test node (fail trên code cũ).
+  - `[low]` `[patch]` (blind) Khoá tải lại một lần theo build id của trang, không theo build đang chờ: hai deploy giữa hai lần mở → tải lại vào B2 và ghi khoá B3, sau đó B3 chờ mà bị chặn cả phiên — khoá lấy `v` từ `registration.waiting.scriptURL` (dự phòng build của trang); thêm test (fail trên code cũ).
+  - `[low]` `[reject]` (blind) carried — Không kiểm file trong cache thuộc đúng build (deploy trùng lúc cài) — như dòng pass trước: chỉ khi deploy đúng trong vài giây cài; sửa cần guard so build id.
+  - `[low]` `[reject]` (blind) carried — Fallback SPA trả `index.html` 200 cho file thiếu và bị lưu/chép sang build sau — như dòng pass trước: app không xin file không tồn tại; sửa cần guard content-type.
+  - `[low]` `[patch]` (blind) Mỗi deploy tải lại toàn bộ file tuỳ chọn (CanvasKit, font, icon) vì `cache: 'reload'` bỏ qua HTTP cache — gặp ở mọi deploy, sửa trực tiếp: `cacheOptional` dùng `cache: 'no-cache'` (hỏi lại server, 304 khi không đổi); file bắt buộc vẫn `reload`; test cập nhật.
+  - `[false]` `[reject]` (blind) Chỉ báo file đã nạp một lần ở first frame nên file nạp sau không bao giờ vào cache — sai: khi trang đã được SW điều khiển, mọi request cùng origin/CDN đi qua `handleCacheFirst` và được lưu; phần còn lại (trước `clients.claim` ở lần đầu) là E9 đã loại ở pass trước.
+  - `[low]` `[reject]` (blind) Không có đường gỡ SW (kill switch); đăng ký cũ trên `localhost` chiếm phiên `flutter run` — `sw.js` không bao giờ được cache và đăng ký dùng `updateViaCache: 'none'`, nên một `sw.js` sửa lỗi luôn tới được máy; `flutter run`/`flutter drive` dùng cổng ngẫu nhiên; sửa là nhánh unregister mới cho tình huống hiếm.
+  - `[low]` `[reject]` (blind) carried — Build id dựa token Flutter deprecated, chỉ test file nguồn — như dòng pass trước: cần bước CI trong `.github/` (intent cấm sửa); ghi rủi ro cho Vuong.
+  - `[low]` `[reject]` (blind) carried — SW thật không chạy đầu-cuối trong test tự động — như dòng pass trước (AC kiểm bằng giả lập node, cần job trình duyệt trong `.github/`).
+  - `[low]` `[reject]` (blind) Trang trắng khi giữ Flutter chờ, không splash, không navigation preload — preload và chờ ~9 s đã loại ở pass trước; splash là UI mới ngoài intent, chỉ thấy khi mạng chậm.
+  - `[low]` `[patch]` (blind) Adapter S5 trình duyệt chưa test đọc/ghi `localStorage` thật — gộp với verification-gap 3: e2e web gọi `markShown()` trên service thật rồi kiểm service mới có `wasShown == true` (và `false` trước đó, profile mới mỗi lượt).
+  - `[maybe-false]` `[reject]` (blind) carried — SFSafariViewController/Brave dùng UA y hệt Safari nên thấy S5 — như dòng pass trước: cần UA thật trên iPhone; nếu đúng chỉ `low`.
+  - `[low]` `[patch]` (blind) Doc comment của `bootstrap` gắn S5 với `[isWeb]` nhưng S5 chọn bằng import có điều kiện; không có tham số tiêm service S5 — sửa doc comment cho đúng; phần thêm tham số bị loại như verification-gap 2.
+  - `[low]` `[reject]` (blind) Chuỗi `homeScreenHintWhyReminders` nói về nhắc ghi sổ chưa có tới Story 12.3 — chuỗi lấy từ Design Notes/EXPERIENCE (nêu điều kiện của iOS, không hứa tính năng đã có); sửa là sửa spec.
+  - `[low]` `[reject]` (blind) Chuỗi `homeScreenHintWhyData` nói Safari xoá thay đổi chưa đồng bộ sau 7 ngày trong khi web đang dùng cache bộ nhớ — chuỗi theo Design Notes, đúng khi FR-20 bật cache persistent; sửa là sửa spec.
+  - `[low]` `[reject]` (blind) Ba bước S5 không đánh số — thứ tự đọc semantics theo bố cục đã đúng; thêm số là thay đổi UI ngoài Design Notes, người dùng khó gặp vấn đề.
+  - `[low]` `[reject]` (edge E1) Cache miss cùng origin sau deploy mới lưu file của build mới vào cache build cũ — app chỉ xin bộ file cố định của build (không deferred import); file thiếu thường là asset cùng nội dung; sửa cần guard mới.
+  - `[low]` `[reject]` (edge E2) carried — `caches.open`/`match` lỗi thì mọi file lỗi — như E8 pass trước.
+  - `[maybe-false]` `[reject]` (edge E3) `cache-urls` lấy lại file cùng origin bằng chế độ HTTP cache mặc định có thể lưu file cũ — cần xác nhận header `Cache-Control` của Workers Static Assets (mặc định được ghi là `max-age=0, must-revalidate`, khi đó luôn hỏi lại server); nếu đúng chỉ `low`.
+  - `[low]` `[reject]` (edge E4) carried — Fallback SPA trả `index.html` cho file bắt buộc thiếu → cài build hỏng — như dòng pass trước: file bắt buộc luôn có trong build.
+  - `[low]` `[patch]` (edge E5) Khoá tải lại theo sai build — cùng gốc với dòng blind thứ hai; cùng sửa.
+  - `[maybe-false]` `[reject]` (edge E6) carried — SFSafariViewController có UA giống Safari — như pass trước.
+  - `[low]` `[patch]` (edge E7, claim) Docs nói một lần mở chạy file của một build, nhưng lần mở thấy build mới chạy `index.html` mới với script cũ — sửa docs: `index.html` luôn lấy từ mạng, giữ thay đổi của nó tương thích bản trước; thêm câu về hai deploy giữa hai lần mở.
+  - `[low]` `[reject]` (verification-gap 1) carried — Không kiểm `flutter build web` điền build id — như dòng pass trước: cần bước trong `.github/`; đã kiểm tay lần này (`build/web/index.html` có `ourMoneyBuild = "1474513545"`).
+  - `[low]` `[reject]` (verification-gap 2) Test `bootstrap` vẫn pass khi bỏ override S5 — sửa cần thêm tham số mới cho `bootstrap`; ai xoá dòng override là hiếm và e2e web giờ kiểm adapter thật.
+  - `[low]` `[patch]` (verification-gap 3) `localStorage` của adapter S5 không chạy trong trình duyệt thật — đã thêm vào e2e web (cùng dòng blind adapter); nửa standalone không kiểm được trong Chrome headless, để danh sách kiểm tay.
+  - `[low]` `[patch]` (verification-gap 4) Điều hướng quá 3 s mà không có vỏ cache chưa có test — thêm test node: mạng trả muộn sau timer 3 s → trả bản mạng.
+  - `[low]` `[reject]` (verification-gap, other) `version.json?cachebuster=…` của `PackageInfo` tích vào cache shell và được lấy lại mỗi build — `PackageInfo.fromPlatform()` chỉ gọi khi ghi đồng ý (`firestore_consent_repository.dart:173`), vài mục nhỏ trong đời máy; sửa cần thêm điều kiện mới.
+  - `[low]` `[reject]` (intent) carried — Kỳ vọng ở trình duyệt thật (offline, đổi build, nhận diện iPhone, semantics trong DOM, cài đặt) chỉ kiểm bằng giả lập — như các dòng intent pass trước; cần job trình duyệt trong `.github/`.
+  - `[low]` `[reject]` (intent) Job `check` của CI không `setup-node`, dựa Node có sẵn trên runner — sửa nằm ở `.github/` mà intent cấm; runner ubuntu có Node; điều kiện Node đã ghi `deferred`.
+  - `[false]` `[reject]` (intent) Diff vượt hợp đồng ở nhánh điều hướng `/__/`, 5xx, chờ mạng khi không có vỏ, chặn cài lại build active, mục opaque với `cors` — đều là patch có chủ đích của pass trước (ghi ở log), không có kết quả xấu.
+  - `[false]` `[reject]` (intent) Chép mục CDN thay vì lấy lại, giới hạn 10 s/500 URL — Always của intent ghi "mọi URL … (vỏ cùng tên + CDN đã dùng)"; URL CDN bất biến nên chép là đúng; giới hạn là guard, không có hại.
+  - `[low]` `[reject]` (intent) carried — Bản chờ kích hoạt muộn sau 3 s đổi build dưới trang đang chạy — như E5 pass trước.
+  - `[false]` `[reject]` (intent) Tiêu đề "Vì sao nên thêm" dùng `label-lg` thay `title-md` — DESIGN.md không có token `title-md`; `label-lg` là kiểu tiêu đề phụ của hệ thiết kế.
+  - `[low]` `[reject]` (intent) `homeScreenHintStepShare` khác chuỗi trong Design Notes — chuỗi code đúng theo patch iOS 26 của pass trước; sửa là sửa spec.
+  - `[low]` `[reject]` (intent) carried — S5 theo máy chứ không theo lần đăng nhập — như dòng pass trước.
+  - `[false]` `[reject]` (intent) `integration_test/support/screenshots.dart` và layout 320 nằm ngoài hợp đồng — sửa treo chụp ảnh Android đã ghi ở Auto Run Result; layout 320 thuộc task list và AC; không có kết quả xấu.
+  - `[false]` `[reject]` (intent) Spec `in-review` lệch `sprint-status.yaml` `done` — đó là trạng thái tạm của chính lượt review này, trả về `done` khi kết thúc.
+
 ## Design Notes
 
 - **Vì sao đăng ký ở `index.html`:** điều hướng đi mạng trước nên `index.html` luôn mới và biết build id mới; `flutter_bootstrap.js`, `main.dart.js` và CanvasKit đi cache trước nên một lần mở luôn chạy trọn một build (không lẫn bootstrap mới với `main.dart.js` cũ). Bản mới cài nền ở lần mở này, kích hoạt ở lần mở sau trước khi Flutter chạy.
@@ -231,3 +273,26 @@ Status: done
 - Nên thêm bước CI kiểm `build/web/index.html` có `window.ourMoneyBuild = "<số>"` (sửa `.github/`, pipeline không làm): nếu Flutter bỏ token này, SW tắt im lặng.
 - Mở web offline chỉ có vỏ app (deferred AD-2). Ảnh Android quá 30 s nay bị bỏ qua thay vì treo cả lượt chạy.
 - Thư mục profile Chrome tạm `C:\Users\Administrator\AppData\Local\Temp\omcdp` do subagent tạo chưa xoá được (bị từ chối quyền), nằm ngoài repo.
+
+### Lượt review tiếp theo (2026-11-29)
+
+**Patch đã áp (7 entry: medium 1, low 6):**
+- `web/sw.js` — `activateShell` giữ cache của build đang cài/đang chờ (medium: hai deploy giữa hai lần mở làm build mới nhất lên với cache rỗng, mở offline lỗi); file tuỳ chọn lấy lại bằng `cache: 'no-cache'` (304 khi không đổi) thay vì tải lại toàn bộ.
+- `web/sw_client.js` — khoá tải lại một lần theo build của worker đang chờ, không theo build của trang.
+- `test/web/service_worker.test.mjs`, `test/web/sw_client.test.mjs` — test giữ cache build đang cài/chờ, test khoá theo build chờ, test điều hướng quá 3 s không có vỏ cache, kiểm `no-cache` (59 test; ba test fail trên code cũ).
+- `integration_test/app_test.dart` — e2e web gọi `markShown()` trên service S5 thật và kiểm service mới thấy `wasShown`.
+- `lib/app/bootstrap.dart` — doc comment: S5 chọn khi biên dịch, không theo `isWeb`.
+- `docs/firebase-environments.md` — `index.html` luôn lấy từ mạng nên lần mở thấy build mới chạy `index.html` mới với script cũ; hai deploy giữa hai lần mở thì build chờ cũ hơn lên trước.
+
+**Defer:** không có mục mới. **Bị loại:** 29 dòng (lý do ở Review Triage Log, pass thứ hai), trong đó 12 dòng `carried` từ pass trước; 6 `false`, 3 `maybe-false` (nếu đúng chỉ `low`).
+
+**Đề xuất review tiếp:** `false` — lượt follow-up không patch `high` nào (patch theo verdict entry: medium 1, low 6).
+
+**Kiểm tra đã chạy (sau patch):**
+- `node --test test/web/service_worker.test.mjs test/web/sw_client.test.mjs` — 59/59 pass.
+- `dart format --set-exit-if-changed` — 0 thay đổi; `flutter analyze` — không lỗi; `dart run tool/check_imports.dart` — OK; `flutter test` — 807 pass, 1 skip có từ trước.
+- `flutter build web --release --dart-define=FLAVOR=dev` — thành công; `build/web/index.html` có `ourMoneyBuild = "1474513545"`; `serviceWorkerSettings` chỉ có trong mã loader của Flutter, bootstrap của app không truyền.
+- Android `emulators:exec … "flutter test integration_test --flavor dev -d emulator-5554"` — pass (ảnh `10-sidebar` quá 30 s, bỏ qua như cũ).
+- Bản web như CI (chromedriver + `flutter drive` headless 390×844 trong `emulators:exec`) — pass, có ảnh `02b-home-screen-hint`.
+
+**Rủi ro còn lại:** như lượt trước (kiểm tay trên `dev`, bước CI kiểm build id, offline web chỉ có vỏ app). Hai sửa trong `sw.js`/`sw_client.js` lượt này chỉ được kiểm bằng giả lập node; nên thử trên `dev` sau hai deploy liên tiếp: mở offline sau khi build mới nhất lên.

@@ -64,9 +64,11 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 ///
 /// On web ([isWeb], by default `kIsWeb`) the semantics tree is on from the
 /// start, so screen readers find the app without Flutter's "Enable
-/// accessibility" button, and S5 ("Thêm vào màn hình chính") asks the
-/// browser whether it runs in a Safari tab on an iPhone; elsewhere S5 never
-/// shows.
+/// accessibility" button.
+///
+/// S5 ("Thêm vào màn hình chính") uses `createHomeScreenHintService()`,
+/// chosen when compiling (not by [isWeb]): in a browser it asks whether it
+/// runs in a Safari tab on an iPhone; elsewhere S5 never shows.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,

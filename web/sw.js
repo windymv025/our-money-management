@@ -9,7 +9,8 @@
 //   ones (fonts, icons, and every URL the earlier build had cached) are
 //   best effort. No skipWaiting here: a new build waits until the page asks
 //   for it (`activate-update`) at the next start, before Flutter runs.
-// - activate: deletes the caches of other builds, then controls open pages.
+// - activate: deletes the caches of other builds (except a newer one still
+//   installing or waiting), then controls open pages.
 // - fetch: page loads go to the network first (so index.html always knows
 //   the newest build id) and fall back to the cached shell when offline or
 //   slow. The app's own files and the immutable CDN files come from the
@@ -230,7 +231,9 @@ async function cacheOptional(cache) {
     }
   }
   await Promise.all(
-    [...urls].map((url) => addIfMissing(cache, url, { cache: 'reload' })),
+    // Revalidated, not downloaded again: an unchanged file (CanvasKit) is a
+    // cheap 304.
+    [...urls].map((url) => addIfMissing(cache, url, { cache: 'no-cache' })),
   );
 }
 
@@ -259,10 +262,17 @@ async function installShell() {
 }
 
 async function activateShell() {
+  // A newer build may be installing (or waiting) already: its cache is kept,
+  // or it would go live with an empty cache and fail offline.
+  const keep = new Set([CACHE_NAME]);
+  const registration = self.registration || {};
+  for (const worker of [registration.installing, registration.waiting]) {
+    if (worker) keep.add(CACHE_PREFIX + versionOf(worker.scriptURL));
+  }
   const names = await caches.keys();
   await Promise.all(
     names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .filter((name) => name.startsWith(CACHE_PREFIX) && !keep.has(name))
       .map((name) => caches.delete(name)),
   );
   await self.clients.claim();

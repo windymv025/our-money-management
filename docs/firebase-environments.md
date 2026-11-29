@@ -418,7 +418,12 @@ opened online.
   a new build id still runs the cached build and installs the new one in
   the background. At the next start, before Flutter runs, the waiting build
   takes over and the page reloads once (guarded in `sessionStorage`), so a
-  start normally runs files of one build only. A takeover that lands after
+  start normally runs files of one build only. `index.html` is the
+  exception: it always comes from the network when online, so the start
+  that sees a new build runs the new `index.html` with the old build's
+  scripts; keep its changes compatible with the previous build. With two
+  deploys since the last start, the older waiting build takes over first
+  and the newest one at a later start. A takeover that lands after
   the 3 s wait (Chrome waits until the old worker is idle) can still switch
   builds under a page that is already running. With another window of the app
   open, the takeover waits (3 s) and the old build runs until every other
