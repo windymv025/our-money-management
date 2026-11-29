@@ -69,6 +69,22 @@ void main() {
       }
     });
 
+    test('takes the code out of the whole invite message without a link '
+        'pasted', () async {
+      for (final locale in const [Locale('vi'), Locale('en')]) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        final message = l10n.inviteShareMessageNoLink(
+          'Nhà Minh',
+          l10n.roleEditor,
+          formatInviteCode(_code),
+          7,
+        );
+        expect(message, contains('\n'));
+        expect(normalizeInviteCode(message), _code, reason: '$locale');
+      }
+      expect(normalizeInviteCode('${formatInviteCode(_code)}-ABCD'), isNull);
+    });
+
     test('a link without a code is no code', () {
       expect(normalizeInviteCode('https://ourmoney.example/join/'), isNull);
       expect(normalizeInviteCode('https://ourmoney.example/join/abc'), isNull);

@@ -200,19 +200,41 @@ void main() {
       expect(result.exceptions!.single.value, isNull);
     });
 
-    test('removes the request, so the page address (an invite code) never '
-        'leaves', () {
+    test('removes the page address, so an invite code never leaves, and '
+        'keeps the User-Agent', () {
       const code = 'ABCDEFGH23456789JKMNPQRSTVWX';
       final event = SentryEvent(
         throwable: const ScrubbedError('RedeemInviteFailedError'),
-        request: SentryRequest(url: 'https://ourmoney.example/join/$code'),
+        request: SentryRequest(
+          url: 'https://ourmoney.example/join/$code',
+          queryString: 'c=$code',
+          fragment: code,
+          headers: {'User-Agent': 'Mozilla/5.0 Safari'},
+        ),
+        transaction: '/join/$code',
       );
 
       final result = scrubSentryEvent(event, Hint());
 
       expect(result, isNotNull);
-      expect(result!.request, isNull);
+      expect(result!.request!.url, isNull);
+      expect(result.request!.headers, {'User-Agent': 'Mozilla/5.0 Safari'});
+      expect(result.transaction, '/join');
       expect(result.toJson().toString(), isNot(contains(code)));
+    });
+
+    test('drops a request without a User-Agent and keeps other page '
+        'paths', () {
+      final event = SentryEvent(
+        throwable: const ScrubbedError('StateError'),
+        request: SentryRequest(url: 'https://ourmoney.example/settings'),
+        transaction: '/settings',
+      );
+
+      final result = scrubSentryEvent(event, Hint());
+
+      expect(result!.request, isNull);
+      expect(result.transaction, '/settings');
     });
   });
 

@@ -9,6 +9,8 @@ import 'package:our_money/domain/household/invite.dart';
 ///
 /// - A pasted link, or the whole invite message, keeps only what follows
 ///   `/join/` (up to a `?`, `#`, `/` or white space).
+/// - The whole invite message without a link keeps only the code in its
+///   grouped form ([formatInviteCode]).
 /// - Spaces and `-` go, letters become upper case.
 /// - The Crockford look-alikes become what they stand for: `O` is `0`, `I`
 ///   and `L` are `1`. `U` is not a code character.
@@ -20,6 +22,9 @@ String? normalizeInviteCode(String input) {
     text = text.substring(link + marker.length);
     final end = text.indexOf(RegExp(r'[?#/\s]'));
     if (end >= 0) text = text.substring(0, end);
+  } else {
+    final grouped = _groupedCode.firstMatch(text);
+    if (grouped != null) text = grouped[0]!;
   }
   final code = text
       .replaceAll(RegExp(r'[\s-]'), '')
@@ -32,6 +37,16 @@ String? normalizeInviteCode(String input) {
   }
   return code;
 }
+
+/// A code in the grouped form [formatInviteCode] shows, for example inside
+/// the whole invite message, with no letter, digit or `-` around it.
+final RegExp _groupedCode = RegExp(
+  '(?<![0-9A-Za-z-])'
+  '[0-9A-Za-z]{$inviteCodeGroupLength}'
+  '(?:-[0-9A-Za-z]{$inviteCodeGroupLength})'
+  '{${inviteCodeLength ~/ inviteCodeGroupLength - 1}}'
+  '(?![0-9A-Za-z-])',
+);
 
 /// What the `redeemInvite` Command answered.
 enum JoinStatus {

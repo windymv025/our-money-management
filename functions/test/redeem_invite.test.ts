@@ -275,7 +275,7 @@ describe('redeemInvite', () => {
       assert.equal(logs[0]!.message, 'command_succeeded');
     });
 
-    it('takes display_name from the profile, or null without one', async () => {
+    it('sets display_name to null when the caller has no profile name', async () => {
       const seeded = await seedInvite();
       const uid = newUid();
 

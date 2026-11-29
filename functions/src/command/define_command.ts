@@ -78,9 +78,9 @@ export type CommandAuth = NonNullable<CallableRequest['auth']>;
 
 /**
  * Reads and writes of a Command, inside its transaction. Firestore
- * transactions need every read (`get`, `query`) before the first write. Each write records the
- * document ID in the audit row, and `create`, `set` and `update` add
- * `server_updated_at`.
+ * transactions need every read (`get`, `query`) before the first write.
+ * Each write records the document ID in the audit row, and `create`, `set`
+ * and `update` add `server_updated_at`.
  */
 export interface CommandWrites {
   readonly get: <T extends DocumentData>(ref: DocumentReference<T>) => Promise<DocumentSnapshot<T>>;

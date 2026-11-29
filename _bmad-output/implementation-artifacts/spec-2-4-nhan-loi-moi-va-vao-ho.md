@@ -5,7 +5,7 @@ created: '2026-11-30'
 baseline_revision: 'b618f6fdffe0c221bb55cc268457472da56a851c'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-2-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -249,6 +249,44 @@ deferred:
   - `[low]` `[reject]` (Intent) Mã chờ mất khi app Android bị tắt. Trên Android, người dùng không đi vào bằng link (chưa có App Links) mà nhập mã ở S3. Trên web, URL `/join/<mã>` vẫn giữ mã khi tải lại.
   - `[false]` `[reject]` (Intent) `refuse()` và `writes.query` của `defineCommand` nằm ngoài chữ của intent. Đây là mô tả, không phải lỗi: chúng cần để lưu lần thử sai mà AC3 đòi, và có test riêng.
 
+### 2026-11-30 — Review pass
+- verdicts: 34 findings — high 0, medium 1, low 26, false 7, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (Blind) Khi `redeemInvite` chưa deploy, SDK callable trả `not-found` (HTTP 404), nên S4 báo "mã sai" và không gửi báo lỗi. Đúng là vậy, nhưng chỉ xảy ra trước khi deploy, mà việc deploy đã có trong `deferred`. Sửa phải thêm một `reason` mới vào lỗi `not-found` và một nhánh ở client, trái với cách đổi `not-found` → `NotFoundFailure` mà intent đã chốt.
+  - `[low]` `[reject]` (Blind) Mã trùng hai Hộ hoặc Hộ đã xoá bị tính là lần thử sai của người gọi, và không có log. Intent yêu cầu chính xác việc tính như mã sai (bước 2). Mã 28 ký tự Crockford (140 bit ngẫu nhiên) thì trùng là gần như không thể; thêm log là thêm nhánh.
+  - `[low]` `[reject]` (Blind) Tải lại link sai mỗi lần tốn một lần thử, và nút vẫn bật khi đang bị chặn. Tự kiểm tra khi mở link là intent yêu cầu; phần "đang bị chặn vẫn tốn transaction" trùng dòng đã loại ở lượt trước. Trả `blocked_until` và tắt nút là thêm bề mặt API và trạng thái mới.
+  - `[low]` `[reject]` (Blind) Bộ đếm không xoá khi vào Hộ thành công, và `invite_attempts` không có TTL. Intent chỉ nói hết cửa sổ thì đếm lại; người đã vào Hộ hiếm khi nhập mã sai nữa. Mỗi người dùng tối đa một document nhỏ, với một hộ gia đình thì không đáng kể. Sửa phải thêm trường TTL và policy.
+  - `[low]` `[reject]` (Blind) S4 quay mãi sau khi vào Hộ nếu luồng memberships báo lỗi. Lỗi của luồng memberships làm hỏng cả app (Home cũng không đọc được), không riêng S4; vào Hộ đã commit, khởi động lại app là vào đúng Hộ. Sửa phải thêm nhánh lỗi và timeout (biến thể "snapshot chậm" đã loại ở lượt trước).
+  - `[low]` `[patch]` (Blind) `event.request = null` làm mất `User-Agent`, nên báo lỗi web không còn trình duyệt và hệ điều hành. Khi kiểm chứng còn thấy SDK web đặt `event.transaction = window.location.pathname` trước `beforeSend` (`sentry-10.7.0/lib/src/enrichment/web_enricher_event_processor.dart`), nên `/join/<mã>` vẫn tới Sentry qua `transaction`. Đã vá `scrubSentryEvent`: request chỉ giữ `User-Agent` (không còn url, query, fragment), `transaction` bỏ mã (`/join/<mã>` → `/join`). Có test cho cả hai, và cho request không có `User-Agent`.
+  - `[low]` `[reject]` (Blind) Automation test tìm hàng Thành viên bằng tên lớp private `_TwoLineRow`. Đổi tên lớp thì test hỏng rõ ràng (không lặng lẽ pass), và việc đổi tên này hiếm; sửa phải thêm `Key` vào code giao diện.
+  - `[low]` `[patch]` (Blind) Tên test "takes display_name from the profile, or null without one" hứa hai trường hợp mà chỉ kiểm một. Đã vá: đổi tên thành "sets display_name to null when the caller has no profile name".
+  - `[low]` `[reject]` (Blind) `nextAttempts` thiếu unit test cho các nhánh phòng thủ (dữ liệu hỏng, mốc cửa sổ). `invite_attempts` chỉ máy chủ ghi, nên dữ liệu hỏng gần như không xảy ra; đường chính đã có test trên Emulator.
+  - `[low]` `[reject]` (Blind) `window_started_at` dùng `serverTimestamp` còn các phép so dùng `Date.now()` của function. Hai đồng hồ đều của Google, lệch không đáng kể so với cửa sổ 15 phút; intent yêu cầu `serverTimestamp`.
+  - `[low]` `[reject]` (Blind) Không có test gửi nhiều mã sai song song. Transaction Firestore khoá `invite_attempts/{uid}` nên các lần gọi được xếp hàng; test hai người dùng một Lời mời đã kiểm cơ chế này.
+  - `[low]` `[patch]` (Blind) Một dòng doc comment ở `define_command.ts` dài khoảng 95 ký tự. Đã vá: ngắt dòng lại.
+  - `[low]` `[reject]` (Edge) Mã chờ còn sau khi đổi người dùng. carried: trùng dòng đã loại ở lượt trước, code vẫn như mô tả.
+  - `[low]` `[reject]` (Edge) Rời S4 bằng nút back hay URL gõ tay thì bị đưa về `/join/<mã>`. Intent chốt đúng quy tắc này ("ngoài `/join…` mà có mã chờ thì đi `/join/<mã>`", chỉ lối ra của S4 xoá mã), và S4 luôn có lối ra.
+  - `[low]` `[reject]` (Edge) S4 quay mãi khi `currentHouseholdId` không bao giờ bằng Hộ vừa vào. Cùng gốc và cùng lý do với dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) Kiểm tra lỗi khi mất mạng, người dùng sửa ô mã rồi bấm "Thử lại" thì app kiểm mã cũ. Matrix yêu cầu "Thử lại" lặp lại đúng bước đó; nếu mã cũ hợp lệ thì S4 hiện tên Hộ trước khi xác nhận, không vào nhầm. Sửa phải thêm tham số cho `retry`.
+  - `[low]` `[patch]` (Edge) Dán nguyên lời nhắn không có link (`inviteShareMessageNoLink`, dùng khi không có origin web) thì bị báo mã sai mà không hỏi máy chủ. Đã vá: khi không có `/join/`, `normalizeInviteCode` lấy mã dạng nhóm `XXXX-…` (7 nhóm, không có chữ, số hay `-` bao quanh). Có test với lời nhắn vi và en, và mã dư một nhóm vẫn là `null`.
+  - `[low]` `[reject]` (Edge) Member `active` không có `role` chuỗi thì bị vào lại Hộ. carried: trùng dòng đã loại ở lượt trước.
+  - `[low]` `[reject]` (Edge) Lời mời có `role` lạ hoặc Hộ có tên không phải chuỗi bị tính là lần thử sai. Lời mời chỉ do Command `createInvite` ghi với `editor`/`viewer`, nên không xảy ra trong thực tế; guard và test đã có từ lượt trước.
+  - `[low]` `[reject]` (VG, other) Mã chờ không reset khi đổi người dùng (đăng xuất ở tab khác). carried: trùng dòng đã loại ở lượt trước; đăng xuất ở tab khác đúng lúc đang ở S4 chính là trường hợp "bị đăng xuất cưỡng bức" đã xét.
+  - `[false]` `[reject]` (Intent) Mọi lần từ chối (dùng rồi, thu hồi, hết hạn, bị chặn) đều qua `refuse()`, log WARNING. Mỗi lần vẫn có đúng một dòng audit `failed` như intent yêu cầu; lỗi do người dùng ở mức WARNING là đúng, không phải lỗi.
+  - `[false]` `[reject]` (Intent) Mã chỉ được lưu khi vị trí đổi, không phải "mọi lần redirect". Lưu lại mỗi lần sẽ làm mã S4 vừa xoá quay về; cách này giữ đúng ý intent.
+  - `[false]` `[reject]` (Intent) `blocked_until` tính bằng đồng hồ function. "Mọi thời gian là `serverTimestamp`" thuộc các lần ghi khi vào Hộ (bước 6); `now + 15 phút` không biểu diễn được bằng `serverTimestamp`.
+  - `[low]` `[reject]` (Intent) Thêm các trường hợp mã sai ngoài danh sách bước 2 (role lạ, tên Hộ không phải chuỗi). Cùng gốc và cùng lý do với dòng Edge về role lạ.
+  - `[false]` `[reject]` (Intent) "Tạo Hộ mới" hoặc "Huỷ" tuỳ trạng thái Hộ. Đúng như phần Tasks đã chốt.
+  - `[low]` `[reject]` (Intent) Mã chờ sống qua đăng xuất. carried: trùng dòng đã loại ở lượt trước.
+  - `[false]` `[reject]` (Intent) Báo cả `invalid-argument`, và `internal` trên web đổi thành mất mạng. Báo `invalid-argument` là bản vá của lượt trước; `isWebOfflineError` là khuôn có sẵn của `create`.
+  - `[false]` `[reject]` (Intent) Thêm splash `from=/join` và bỏ `request` của Sentry. Đây là mô tả các phần thêm, không phải lỗi.
+  - `[low]` `[reject]` (Intent) AC1 chỉ được kiểm bằng route trong app. carried: trùng dòng đã loại ở lượt trước.
+  - `[low]` `[reject]` (Intent) CI web bỏ qua luồng join. carried: trùng dòng đã loại ở lượt trước.
+  - `[medium]` `[defer]` (Intent) Index `invites.code` không được kiểm trên Emulator. carried: đã có trong `deferred` từ lượt trước, không thêm lần nữa.
+  - `[low]` `[reject]` (Intent) `wrap` của `firebase-functions-test` không đi qua App Check. App Check là việc của `defineCommand` từ các story trước, dùng chung cho mọi Command; không phải phần của story này.
+  - `[low]` `[reject]` (Intent) S5 chỉ được kiểm bằng fake. carried: trùng dòng đã loại ở lượt trước.
+  - `[false]` `[reject]` (Intent) Thông báo "quá số lần" là banner, không nằm dưới ô mã. Matrix chỉ đặt lỗi dưới ô mã cho dòng "Mã sai", không nói vị trí cho dòng này.
+
 ## Design Notes
 
 **Vì sao `join:false` thay vì Command xem trước riêng:** AD-5 liệt kê Command P1 và chỉ có `redeemInvite` cho việc này. AC muốn "mở S4 → nêu đúng lý do" và UJ-1 muốn người nhận biết mình vào Hộ nào trước khi xác nhận. Chế độ kiểm tra dùng chung đường tra, bộ đếm thử sai và audit nên không mở thêm cửa cho dò mã.
@@ -362,4 +400,38 @@ Phía máy chủ:
 - Trước khi deploy `functions` và `firestore:indexes` lên `dev`, S4 trên `dev` báo lỗi với mọi mã. CD không deploy hai thứ này.
 - Trên Android, link mời mở bản web chứ chưa mở app (App Links, xem `deferred`).
 - Mã chờ chỉ nằm trong bộ nhớ: tải lại trang khi đang ở S1/S2 thì mất link, người dùng phải mở lại link.
+- `/security-review` chưa chạy trong phiên này; đây là bước gate trước PR của script.
+
+### Lượt review tiếp theo (2026-11-30)
+
+**Tóm tắt:** Lượt review độc lập thứ hai (bốn layer: Blind, Edge, Verification Gap, Intent). Không có intent_gap hay bad_spec; 4 bản vá nhỏ, không thêm deferred mới.
+
+**File thay đổi trong lượt này:**
+- `lib/services/impl/sentry_error_sink.dart` -- `scrubSentryEvent` giữ `User-Agent` (trình duyệt, hệ điều hành) nhưng bỏ url/query/fragment, và bỏ mã khỏi `transaction` (`/join/<mã>` → `/join`).
+- `lib/domain/household/join_household.dart` -- `normalizeInviteCode` lấy được mã dạng nhóm từ nguyên lời nhắn không có link.
+- `functions/src/command/define_command.ts` -- ngắt lại một dòng doc comment.
+- Test: `test/services/error_sinks_test.dart`, `test/domain/household/join_household_test.dart`, đổi tên một test trong `functions/test/redeem_invite.test.ts`.
+
+**Kết quả review:** 34 phát hiện: high 0, medium 1, low 26, false 7.
+- Đã vá (4 low):
+  - Sentry: mất `User-Agent`. Khi kiểm chứng còn thấy `transaction` (SDK web đặt bằng `window.location.pathname`) vẫn mang `/join/<mã>` tới Sentry; đã vá cùng lúc. Đây cũng là rủi ro số 2 mà lượt trước nêu.
+  - dán nguyên lời nhắn không có link;
+  - tên test `display_name`;
+  - dòng doc comment quá dài.
+- Deferred: không thêm mới (index `invites.code` là dòng carried, đã có trong `deferred`).
+- Bị loại (lý do từng dòng ở Review Triage Log): `not-found` khi Command chưa deploy; mã trùng/Hộ đã xoá bị tính lần thử; tải lại link sai tốn lần thử; bộ đếm không xoá, không TTL; S4 quay mãi khi luồng memberships lỗi; `_TwoLineRow` trong automation test; thiếu unit test `nextAttempts`; hai đồng hồ; không test song song; back/URL gõ tay quay về `/join`; "Thử lại" kiểm mã cũ; role lạ tính là lần thử; App Check qua `wrap`; các dòng carried (mã chờ khi đổi người dùng, `role` kiểu lỏng, AC1 trong app, CI web, S5 bằng fake); các dòng false của Intent auditor (đều là mô tả, không phải lỗi).
+
+**Đề xuất review tiếp:** `false`. Đây là lượt follow-up và không vá mục high nào (đã vá: high 0, medium 0, low 4); kết quả đã hội tụ. Rủi ro số 1 của lượt trước (`refuse()`) đã được bốn layer đọc lại, không có phát hiện nào về nó.
+
+**Kiểm tra đã chạy (cây sau khi vá):**
+- `dart format` (lib, test, integration_test, tool, test_driver): 0 file đổi.
+- `flutter analyze`: không có issue. `check_imports`: OK.
+- `flutter test`: 1278 pass, 1 skip có từ trước.
+- `npm --prefix functions run lint` và `build`: OK.
+- Trên Emulator (`emulators:exec`): functions 202/202, rules 150/150.
+- Automation Android (`flutter test integration_test --flavor dev` trên emulator-5554 với Firebase Emulator): pass.
+
+**Rủi ro còn lại:**
+- Như lượt trước: `redeemInvite` và index `invites.code` chưa deploy lên `dev`; App Links trên Android; mã chờ chỉ trong bộ nhớ.
+- Bản vá Sentry được kiểm bằng sự kiện dựng tay theo đúng thứ tự xử lý của `sentry` 10.7.0 (event processor chạy trước `beforeSend`), chưa qua SDK web thật.
 - `/security-review` chưa chạy trong phiên này; đây là bước gate trước PR của script.
