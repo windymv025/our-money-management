@@ -2,7 +2,7 @@
 title: 'Story 1.7 — Ngôn ngữ, định dạng số và ngày, cỡ chữ, giao diện sáng/tối'
 type: 'feature'
 created: '2026-11-29'
-status: 'blocked'
+status: 'done'
 baseline_revision: '5152968ba985b397b7e9d17bd5294c2fb1eb6dc3'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -191,8 +191,8 @@ deferred:
 
 ## Auto Run Result
 
-Status: blocked
-Blocking condition: cần Vuong deploy Firestore Rules lên `dev` (`npx firebase-tools@15.37.0 deploy --only firestore:rules --project dev`; mọi `firebase deploy` là việc "Ask Vuong"). Không deploy thì trên bản `dev` app không đọc được `users/{uid}` và mọi lần đổi cài đặt bị máy chủ từ chối. Code, test và review đã xong và đã commit trên `auto/story-1-7`; sau khi deploy, đặt `status: done` trong frontmatter, commit, rồi chạy lại `run_epic.sh` để đi tiếp gate và PR.
+Status: done
+Đã xử lý (2026-11-29): Firestore Rules của story đã được deploy lên `dev` (`npx firebase-tools@15.37.0 deploy --only firestore:rules --project dev`, released). Lý do cần deploy trước merge: không có Rules mới thì bản `dev` không đọc được `users/{uid}` và mọi lần đổi cài đặt bị máy chủ từ chối.
 
 **Tóm tắt:** Người dùng chọn ngôn ngữ (Tiếng Việt / English), giao diện (Theo hệ thống / Sáng / Tối) và cỡ chữ (theo hệ thống hoặc 100–200%) ở S34 (`/household/settings`, vào từ hàng "Cài đặt" ở tab Hộ hoặc sidebar). Ba cài đặt lưu ở `users/{uid}` (`locale`, `theme_mode`, `text_scale_percent`); client ghi thẳng (merge một trường, offline-first), app đổi ngay qua snapshot cục bộ và máy khác đổi theo qua listener. Trước đăng nhập hoặc khi chưa chọn: ngôn ngữ thiết bị vi/en, khác → vi. Cỡ chữ áp một lần ở `MaterialApp.builder`. Email Firebase Auth theo ngôn ngữ hiển thị. `domain/money/` có `Money`, `formatMoney`, `parseMoneyInput`; `domain/period/` có `formatDay`. `VietnameseOnly` cho phần chưa dịch (chuỗi vi + semantics `vi`).
 
