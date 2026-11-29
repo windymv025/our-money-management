@@ -24,16 +24,35 @@ Future<void> takeScreenshot(
     _surfaceConverted = true;
     await tester.pumpAndSettle();
   }
-  // On Android the plugin waits for a new Flutter frame and asks for one
-  // only once; when that frame is drawn before the plugin looks, it waits
-  // forever. Keep asking until the screenshot is taken.
-  final frames = Timer.periodic(
-    const Duration(milliseconds: 100),
-    (_) => binding.scheduleFrame(),
-  );
+  // On Android the plugin retries until it gets a new Flutter image, and
+  // asks for a frame only once; when no new image comes, it waits forever.
+  // Keep asking for a repainted frame until the screenshot is taken.
+  final frames = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    for (final view in binding.renderViews) {
+      view.markNeedsPaint();
+    }
+    binding.scheduleFrame();
+  });
   try {
-    await binding.takeScreenshot(name);
+    final shot = binding.takeScreenshot(name);
+    if (kIsWeb) {
+      await shot;
+    } else {
+      // Android screenshots are not part of the CI GIF (web): a stuck one
+      // must not hang the whole run.
+      await shot.timeout(
+        androidScreenshotTimeout,
+        onTimeout: () {
+          debugPrint('Screenshot "$name" timed out; continuing without it.');
+          return const <int>[];
+        },
+      );
+    }
   } finally {
     frames.cancel();
   }
 }
+
+/// How long an Android screenshot may take before the run goes on without
+/// it.
+const Duration androidScreenshotTimeout = Duration(seconds: 30);

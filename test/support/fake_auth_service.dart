@@ -14,6 +14,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
 import 'fake_analytics_service.dart';
@@ -224,6 +225,8 @@ class FakeAuthService implements AuthService {
 /// [pendingChanges] (by default a count of 0), [push] (by default a
 /// [FakePushService]) and [pageReloader] (by default one that does
 /// nothing).
+///
+/// [homeScreenHint] decides whether S5 shows; by default it never does.
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
@@ -235,6 +238,7 @@ Widget appWithAuth(
   PushService? push,
   PageReloader? pageReloader,
   LinkOpener? linkOpener,
+  HomeScreenHintService? homeScreenHint,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
@@ -263,6 +267,9 @@ Widget appWithAuth(
       pageReloader ?? FakePageReloader().call,
     ),
     if (linkOpener != null) linkOpenerProvider.overrideWithValue(linkOpener),
+    homeScreenHintServiceProvider.overrideWithValue(
+      homeScreenHint ?? const NoHomeScreenHintService(),
+    ),
     isWebProvider.overrideWithValue(isWeb),
   ],
   child: child,

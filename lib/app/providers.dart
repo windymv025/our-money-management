@@ -17,6 +17,7 @@ import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -237,3 +238,11 @@ typedef PageReloader = void Function();
 /// instance is never used again. Tests override it.
 @Riverpod(keepAlive: true)
 PageReloader pageReloader(Ref ref) => reloadPage;
+
+/// The app's single [HomeScreenHintService], which tells whether S5 ("Thêm
+/// vào màn hình chính") should show. [NoHomeScreenHintService] (never) by
+/// default; overridden in `bootstrap` with the browser's on web. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+HomeScreenHintService homeScreenHintService(Ref ref) =>
+    const NoHomeScreenHintService();

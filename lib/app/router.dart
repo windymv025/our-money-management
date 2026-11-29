@@ -10,6 +10,7 @@ import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -86,7 +87,8 @@ abstract final class AppRoutes {
 /// screen, and the navigation shell with one branch per bottom-bar tab
 /// (Trang chủ, Sổ, Báo cáo, Hộ); the other destinations are child routes of
 /// Hộ. Settings (S34) has its screen; the other destinations show their
-/// empty state until their feature exists.
+/// empty state until their feature exists. The shell opens S5 once, in a
+/// Safari tab on an iPhone ([HomeScreenHintGate]).
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -119,7 +121,7 @@ List<RouteBase> appRoutes() => [
   GoRoute(path: AppRoutes.consent, builder: (_, _) => const ConsentScreen()),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) =>
-        AppShell(navigationShell: navigationShell),
+        HomeScreenHintGate(child: AppShell(navigationShell: navigationShell)),
     branches: [
       for (final tab in AppDestination.bottomTabs)
         StatefulShellBranch(

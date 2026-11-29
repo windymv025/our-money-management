@@ -8,6 +8,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -23,6 +24,7 @@ import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
+import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
 /// How long startup waits for the backend before opening the app anyway.
@@ -59,6 +61,12 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// default the Firestore adapter (`terminate` then `clearPersistence`),
 /// created after the backend is initialized; it reports a failure to the
 /// same [ErrorReporter] and sign-out goes on.
+///
+/// On web ([isWeb], by default `kIsWeb`) the semantics tree is on from the
+/// start, so screen readers find the app without Flutter's "Enable
+/// accessibility" button, and S5 ("Thêm vào màn hình chính") asks the
+/// browser whether it runs in a Safari tab on an iPhone; elsewhere S5 never
+/// shows.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
@@ -69,6 +77,7 @@ void bootstrap(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   LocalDataRepository? localData,
+  bool isWeb = kIsWeb,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
@@ -79,6 +88,7 @@ void bootstrap(
   unawaited(
     runZonedGuarded(() async {
       WidgetsFlutterBinding.ensureInitialized();
+      keepSemanticsOn(isWeb: isWeb);
       registerFontLicenses();
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
@@ -101,6 +111,9 @@ void bootstrap(
             localDataRepositoryProvider.overrideWithValue(
               localData ??
                   FirestoreLocalDataRepository(reporter: errorReporter),
+            ),
+            homeScreenHintServiceProvider.overrideWithValue(
+              createHomeScreenHintService(),
             ),
             analyticsServiceProvider.overrideWithValue(
               analytics ??

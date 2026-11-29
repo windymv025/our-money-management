@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart' show SemanticsBinding;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -18,6 +20,7 @@ import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -181,6 +184,11 @@ void main() {
       expect(localData, isA<FirestoreLocalDataRepository>());
       localData as FirestoreLocalDataRepository;
       expect(localData.reporter, same(reporter));
+      // S5 never shows outside the web.
+      expect(
+        container.read(homeScreenHintServiceProvider),
+        isA<NoHomeScreenHintService>(),
+      );
       // Sign-out has no push notifications and no pending changes yet.
       expect(container.read(pushServiceProvider), isA<NoopPushService>());
       expect(
@@ -234,6 +242,43 @@ void main() {
       PlatformDispatcher.instance.onError = platformOnError;
     }
   });
+
+  for (final isWeb in [true, false]) {
+    testWidgets(
+      isWeb
+          ? 'on web, bootstrap turns the semantics tree on at start'
+          : 'outside the web, bootstrap leaves semantics to the platform',
+      (tester) async {
+        final flutterOnError = FlutterError.onError;
+        final platformOnError = PlatformDispatcher.instance.onError;
+        try {
+          expect(SemanticsBinding.instance.semanticsEnabled, isFalse);
+
+          bootstrap(
+            Flavor.dev,
+            target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+            backend: _FakeBackend(),
+            reporter: RecordingErrorReporter(),
+            auth: FakeAuthService.signedIn(),
+            consent: FakeConsentRepository.accepted(),
+            analytics: FakeAnalyticsService(),
+            isWeb: isWeb,
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AppShell), findsOneWidget);
+          expect(SemanticsBinding.instance.semanticsEnabled, isWeb);
+        } finally {
+          // Before the end-of-test check for open semantics handles.
+          releaseSemanticsForTest();
+          FlutterError.onError = flutterOnError;
+          PlatformDispatcher.instance.onError = platformOnError;
+        }
+      },
+      // The test binding turns semantics on by default.
+      semanticsEnabled: false,
+    );
+  }
 
   group('initializeBackend', () {
     test('initializes the backend for the target', () async {

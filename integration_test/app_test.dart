@@ -23,6 +23,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -35,10 +36,13 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
+import 'package:our_money/services/impl/home_screen_hint/browser_home_screen_hint_service.dart';
+import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
 import 'support/screenshots.dart';
@@ -94,6 +98,18 @@ void main() {
     // keeps running.
     var reloads = 0;
 
+    // As in a Safari tab on an iPhone, on every platform: S5 shows once,
+    // after the first consent.
+    final homeScreenHint = _SafariIphoneTab();
+
+    // The real browser service runs here: headless Chrome is not Safari on
+    // an iPhone.
+    if (kIsWeb) {
+      final browser = createHomeScreenHintService();
+      expect(browser, isA<BrowserHomeScreenHintService>());
+      expect(browser.inIphoneSafariTab, isFalse);
+    }
+
     // Nothing reads Firestore before sign-in: the shared-computer choice
     // must reach the Firestore settings first.
     await tester.pumpWidget(
@@ -115,6 +131,7 @@ void main() {
             FirestoreLocalDataRepository(reporter: reporter),
           ),
           pageReloaderProvider.overrideWithValue(() => reloads++),
+          homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           analyticsServiceProvider.overrideWithValue(
             kIsWeb ? const NoopAnalyticsService() : FirebaseAnalyticsService(),
           ),
@@ -186,6 +203,21 @@ void main() {
     await _tap(tester, find.text(l10n.consentErrorReportsTitle));
     expect(_switchOf(tester, l10n.consentErrorReportsTitle).value, isTrue);
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 1);
+
+    // S5 opens once over the app ("Thêm vào màn hình chính"); "Đóng"
+    // closes it.
+    await _pumpUntilFound(tester, find.byType(HomeScreenHintSheet));
+    expect(homeScreenHint.marks, 1);
+    expect(find.text(l10n.homeScreenHintTitle), findsOneWidget);
+    await takeScreenshot(binding, tester, '02b-home-screen-hint');
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HomeScreenHintSheet),
+        matching: find.widgetWithText(TextButton, l10n.commonClose),
+      ),
+    );
+    expect(find.byType(HomeScreenHintSheet), findsNothing);
     await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
     await takeScreenshot(binding, tester, '03-home');
 
@@ -269,6 +301,8 @@ void main() {
     await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
     expect(find.byType(ConsentScreen), findsNothing);
     expect(FirebaseAuth.instance.currentUser?.email, email);
+    // S5 showed already: not again after signing in again.
+    expect(find.byType(HomeScreenHintSheet), findsNothing);
 
     // The terms change while the app is open: back to S2, with the earlier
     // choice filled in, until the user agrees again.
@@ -281,6 +315,9 @@ void main() {
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
     await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
+    // Nor after consenting again.
+    expect(find.byType(HomeScreenHintSheet), findsNothing);
+    expect(homeScreenHint.marks, 1);
 
     // A phone (and the 390-wide CI browser) is compact: top bar, bottom bar
     // and Home's empty state.
@@ -464,6 +501,21 @@ void main() {
     expect(FirebaseAuth.instance.currentUser?.email, email);
     await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
   });
+}
+
+/// A Safari tab on an iPhone where S5 has not shown yet; remembers
+/// [markShown] in memory, as the browser service does without storage.
+class _SafariIphoneTab implements HomeScreenHintService {
+  int marks = 0;
+
+  @override
+  bool get inIphoneSafariTab => true;
+
+  @override
+  bool get wasShown => marks > 0;
+
+  @override
+  void markShown() => marks++;
 }
 
 /// Waits until `users/{uid}.[field]` on the Emulator server is [expected]:
