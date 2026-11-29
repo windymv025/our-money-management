@@ -36,6 +36,8 @@ Future<void> _pumpHome(
   WidgetTester tester,
   FakeHomeScreenHintService hint, {
   Locale locale = fallbackLocale,
+  Size size = const Size(360, 800),
+  double textScale = 1,
 }) => pumpAuthApp(
   tester,
   auth: FakeAuthService.signedIn(),
@@ -43,6 +45,8 @@ Future<void> _pumpHome(
   homeScreenHint: hint,
   location: '/home',
   locale: locale,
+  size: size,
+  textScale: textScale,
 );
 
 void main() {
@@ -197,8 +201,8 @@ void main() {
   });
 
   testWidgets('the title is a heading, "Đóng" has focus and is at least '
-      '48 × 48, and the sheet meets the tap target and contrast '
-      'guidelines', (tester) async {
+      '48 × 48, every text has WCAG contrast on the sheet, and the sheet '
+      'meets the tap target guideline', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pumpHome(tester, FakeHomeScreenHintService());
 
@@ -216,6 +220,67 @@ void main() {
       tester.widget<TextButton>(close),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    // The colours as drawn, with the guideline's own WCAG thresholds.
+    final background = tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+    const guideline = MinimumTextContrastGuideline();
+    final texts = _inSheet(find.byType(Text)).evaluate();
+    expect(texts, isNotEmpty);
+    for (final element in texts) {
+      final style = tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.byElementPredicate((e) => e == element),
+              matching: find.byType(RichText),
+            ),
+          )
+          .text
+          .style!;
+      final ratio =
+          (background.computeLuminance() + 0.05) /
+          (style.color!.computeLuminance() + 0.05);
+      expect(
+        ratio,
+        greaterThanOrEqualTo(
+          guideline.targetContrastRatio(
+            style.fontSize,
+            bold: style.fontWeight == FontWeight.bold,
+          ),
+        ),
+        reason: (element.widget as Text).data,
+      );
+    }
+    semantics.dispose();
+  });
+
+  // textContrastGuideline takes the most frequent dark pixel colour in each
+  // text's box. At 100 % the strokes of 14 px body text are about one pixel
+  // wide, so on Linux an anti-aliasing grey can win that vote over the real
+  // text colour. At 200 % (the largest text size, NFR-11) the strokes are
+  // solid, and the guideline still asks 4.5:1 for 14 px text. The view is
+  // tall enough that no text is scrolled away and skipped.
+  testWidgets('at 200 % text the sheet meets the text contrast guideline', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpHome(
+      tester,
+      FakeHomeScreenHintService(),
+      size: const Size(360, 1600),
+      textScale: 2,
+    );
+
+    final texts = _inSheet(find.byType(Text));
+    expect(texts.hitTestable().evaluate(), hasLength(texts.evaluate().length));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     semantics.dispose();
   });
