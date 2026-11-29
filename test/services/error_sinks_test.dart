@@ -199,6 +199,21 @@ void main() {
       expect(result!.exceptions!.single.type, 'StateError');
       expect(result.exceptions!.single.value, isNull);
     });
+
+    test('removes the request, so the page address (an invite code) never '
+        'leaves', () {
+      const code = 'ABCDEFGH23456789JKMNPQRSTVWX';
+      final event = SentryEvent(
+        throwable: const ScrubbedError('RedeemInviteFailedError'),
+        request: SentryRequest(url: 'https://ourmoney.example/join/$code'),
+      );
+
+      final result = scrubSentryEvent(event, Hint());
+
+      expect(result, isNotNull);
+      expect(result!.request, isNull);
+      expect(result.toJson().toString(), isNot(contains(code)));
+    });
   });
 
   group('createPlatformErrorSink', () {

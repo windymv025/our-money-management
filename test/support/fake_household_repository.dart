@@ -5,12 +5,41 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/join_household.dart';
 
 /// ID of the household of [FakeHouseholdRepository.owner] by default.
 const String testHouseholdId = '019a0000-0000-7000-8000-000000000001';
 
 /// Name of the household of [FakeHouseholdRepository.owner] by default.
 const String testHouseholdName = 'Nhà Minh';
+
+/// ID of the household the invites of [FakeHouseholdRepository] lead to by
+/// default: newer than [testHouseholdId].
+const String testInviteHouseholdId = '019a0000-0000-7000-8000-000000000009';
+
+/// Name of the household of [testInviteHouseholdId].
+const String testInviteHouseholdName = 'Nhà Lan';
+
+/// A valid invite code (28 characters of the code alphabet).
+const String testInviteCode = 'ABCDEFGH23456789JKMNPQRSTVWX';
+
+/// The answer about an invite to [testInviteHouseholdId] for an editor,
+/// with [status].
+JoinAnswer testJoinAnswer(
+  JoinStatus status, {
+  String householdId = testInviteHouseholdId,
+  String householdName = testInviteHouseholdName,
+  HouseholdRole role = HouseholdRole.editor,
+}) => JoinAnswer(
+  status: status,
+  householdId: householdId,
+  householdName: householdName,
+  role: role,
+);
+
+/// One call of [FakeHouseholdRepository.checkInvite] (`join` false) or
+/// [FakeHouseholdRepository.redeemInvite] (`join` true).
+typedef InviteCall = ({String code, bool join});
 
 /// A household named [name] where the user has [role] (locked when
 /// [writeLocked]), with periods from day [periodStartDay] and
@@ -50,7 +79,11 @@ HouseholdMembership membershipOf(
 /// possibly answered apart ([householdAnswer]); [create] answers with
 /// [resultFor] (success by default), optionally waits for [hold], keeps
 /// every call in [calls], and on success adds the new household as the
-/// server would.
+/// server would. [checkInvite] and [redeemInvite] answer with
+/// [inviteResultFor] (an editor invite to [testInviteHouseholdId] by
+/// default), optionally wait for [inviteHold], keep every call in
+/// [inviteCalls], and after [JoinStatus.joined] add the household with the
+/// invite's role, as the server would.
 class FakeHouseholdRepository implements HouseholdRepository {
   /// A repository whose households have not answered yet (loading), until
   /// [emit].
@@ -85,6 +118,23 @@ class FakeHouseholdRepository implements HouseholdRepository {
 
   /// When set, every [create] call waits for it before answering.
   Completer<void>? hold;
+
+  /// Every [checkInvite] and [redeemInvite] call, in order.
+  final List<InviteCall> inviteCalls = [];
+
+  /// The answer of a [checkInvite] (`join` false) or [redeemInvite]
+  /// (`join` true) call.
+  Result<JoinAnswer, Failure> Function(String code, {required bool join})
+  inviteResultFor = (_, {required join}) =>
+      Ok(testJoinAnswer(join ? JoinStatus.joined : JoinStatus.invited));
+
+  /// When set, every [checkInvite] and [redeemInvite] call waits for it
+  /// before answering.
+  Completer<void>? inviteHold;
+
+  /// Whether a [JoinStatus.joined] answer adds the household at once; a
+  /// test turns it off to hold the new membership back.
+  bool emitOnJoin = true;
 
   /// The status of the user's membership per household ID, active when not
   /// set, so a test can end a membership (`left`, `removed`).
@@ -156,6 +206,37 @@ class FakeHouseholdRepository implements HouseholdRepository {
           role: HouseholdRole.owner,
           periodStartDay: request.periodStartDay,
           mainCurrency: request.mainCurrency,
+        ),
+      ]);
+    }
+    return result;
+  }
+
+  @override
+  Future<Result<JoinAnswer, Failure>> checkInvite(String code) =>
+      _invite(code, join: false);
+
+  @override
+  Future<Result<JoinAnswer, Failure>> redeemInvite(String code) =>
+      _invite(code, join: true);
+
+  Future<Result<JoinAnswer, Failure>> _invite(
+    String code, {
+    required bool join,
+  }) async {
+    inviteCalls.add((code: code, join: join));
+    await inviteHold?.future;
+    final result = inviteResultFor(code, join: join);
+    if (result case Ok(value: final answer)
+        when emitOnJoin && answer.status == JoinStatus.joined) {
+      statuses.remove(answer.householdId);
+      emit([
+        for (final household in _households ?? const <CurrentHousehold>[])
+          if (household.id != answer.householdId) household,
+        CurrentHousehold(
+          id: answer.householdId,
+          name: answer.householdName,
+          role: answer.role,
         ),
       ]);
     }

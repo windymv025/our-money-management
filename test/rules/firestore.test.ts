@@ -56,6 +56,10 @@ const UNMATCHED_DOCUMENTS = [
   'households/h1/private/m1/accounts/a1',
   'config/other',
   'some_collection/some_doc',
+  // The wrong-code counters of redeemInvite (Story 2.4): server only, the
+  // user's own document included.
+  'invite_attempts/u1',
+  'invite_attempts/alice',
   // Below the server-only documents: their rules do not reach sub-collections.
   'config/app/sub/x',
   'consents/c1/sub/x',

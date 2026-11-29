@@ -84,3 +84,39 @@ final class ConsentRequiredFailure extends Failure {
   @override
   String get name => 'consent_required';
 }
+
+/// The invite is past its end (`created_at` plus `inviteLifetime`).
+final class InviteExpiredFailure extends Failure {
+  /// Creates the failure.
+  const new();
+
+  @override
+  String get name => 'invite_expired';
+}
+
+/// The invite was used already: it works only once.
+final class InviteUsedFailure extends Failure {
+  /// Creates the failure.
+  const new();
+
+  @override
+  String get name => 'invite_used';
+}
+
+/// The owner revoked the invite.
+final class InviteRevokedFailure extends Failure {
+  /// Creates the failure.
+  const new();
+
+  @override
+  String get name => 'invite_revoked';
+}
+
+/// Too many wrong attempts: the user is blocked for a while.
+final class TooManyAttemptsFailure extends Failure {
+  /// Creates the failure.
+  const new();
+
+  @override
+  String get name => 'too_many_attempts';
+}

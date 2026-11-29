@@ -36,6 +36,22 @@
   "@failureConsentRequired": {
     "description": "Error: the user must accept the updated terms again."
   },
+  "failureInviteExpired": "Lời mời này đã hết hạn.",
+  "@failureInviteExpired": {
+    "description": "Error: the invite is past its end (7 days after it was made)."
+  },
+  "failureInviteUsed": "Lời mời này đã được dùng.",
+  "@failureInviteUsed": {
+    "description": "Error: the invite was used already; it works only once."
+  },
+  "failureInviteRevoked": "Chủ hộ đã thu hồi Lời mời này.",
+  "@failureInviteRevoked": {
+    "description": "Error: the household owner revoked the invite."
+  },
+  "failureTooManyAttempts": "Bạn đã nhập sai quá nhiều lần. Hãy thử lại sau ít phút.",
+  "@failureTooManyAttempts": {
+    "description": "Error: too many wrong invite codes; the user is blocked for a few minutes."
+  },
   "navHome": "Trang chủ",
   "@navHome": {
     "description": "Navigation label of the Home destination (bottom bar and sidebar)."
@@ -624,11 +640,79 @@
   },
   "createHouseholdHaveInvite": "Tôi có mã mời",
   "@createHouseholdHaveInvite": {
-    "description": "S3: text button for users who were invited to an existing household."
+    "description": "S3: text button for users who were invited to an existing household; opens S4 (join with an invite code)."
   },
-  "createHouseholdInviteLater": "Nhập mã mời sẽ có ở bản cập nhật sau.",
-  "@createHouseholdInviteLater": {
-    "description": "S3: snackbar after tapping the invite code button, until joining with a code exists."
+  "joinTitle": "Vào Hộ bằng Lời mời",
+  "@joinTitle": {
+    "description": "S4: title of the screen that joins a household with an invite link or code."
+  },
+  "joinIntro": "Nhập mã mời Chủ hộ gửi cho bạn, hoặc mở link mời.",
+  "@joinIntro": {
+    "description": "S4: line under the title, before the code is checked."
+  },
+  "joinCodeHelper": "Có thể dán cả link mời",
+  "@joinCodeHelper": {
+    "description": "S4: helper text under the invite code field."
+  },
+  "joinContinue": "Tiếp tục",
+  "@joinContinue": {
+    "description": "S4: the main button while entering a code; checks the invite."
+  },
+  "joinCodeWrong": "Mã không đúng hoặc đã hết hạn",
+  "@joinCodeWrong": {
+    "description": "S4: error under the invite code field for a code that does not exist (or cannot be a code)."
+  },
+  "joinAskOwner": "Hỏi Chủ hộ gửi Lời mời mới.",
+  "@joinAskOwner": {
+    "description": "S4: shown after the reason when an invite expired, was used or was revoked."
+  },
+  "joinNetworkRequired": "Cần mạng để nhận Lời mời",
+  "@joinNetworkRequired": {
+    "description": "S4 error when checking or using the invite fails because the device is offline; followed by a Try again button."
+  },
+  "joinFailed": "Không nhận được Lời mời. Hãy thử lại.",
+  "@joinFailed": {
+    "description": "S4 error when checking or using the invite fails for any other reason."
+  },
+  "joinInvited": "Bạn được mời vào Hộ \"{household}\" với Vai trò {role}.",
+  "@joinInvited": {
+    "description": "S4: what the invite leads to, once checked: household name and the role the user gets.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      },
+      "role": {
+        "type": "String",
+        "example": "Người ghi"
+      }
+    }
+  },
+  "joinAction": "Vào Hộ",
+  "@joinAction": {
+    "description": "S4: the main button once the invite is checked; joins the household and opens its Home."
+  },
+  "joinUseAnotherCode": "Dùng mã khác",
+  "@joinUseAnotherCode": {
+    "description": "S4: goes back to the invite code field."
+  },
+  "joinAlreadyMember": "Bạn đã ở trong Hộ \"{household}\".",
+  "@joinAlreadyMember": {
+    "description": "S4: the user is already a member of the household the invite leads to; household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "joinOpenHousehold": "Mở Hộ",
+  "@joinOpenHousehold": {
+    "description": "S4: the main button when the user is already a member; opens Home of that household."
+  },
+  "joinCreateHousehold": "Tạo Hộ mới",
+  "@joinCreateHousehold": {
+    "description": "S4, for a user without a household: leaves S4 for S3 (create a household)."
   },
   "roleOwner": "Chủ hộ",
   "@roleOwner": {

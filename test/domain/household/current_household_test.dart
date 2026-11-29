@@ -47,4 +47,44 @@ void main() {
       newer,
     );
   });
+
+  group('preferred', () {
+    const older = '019a0000-0000-7000-8000-000000000001';
+    const newer = '019b0000-0000-7000-8000-000000000001';
+
+    test('an active preferred household wins over a newer one', () {
+      expect(
+        currentHouseholdIdOf([
+          _membership(newer),
+          _membership(older),
+        ], preferred: older),
+        older,
+      );
+    });
+
+    test('a preferred household whose membership ended is skipped', () {
+      expect(
+        currentHouseholdIdOf([
+          _membership(newer),
+          _membership(older, status: MemberStatus.left),
+        ], preferred: older),
+        newer,
+      );
+    });
+
+    test('a preferred household without a membership is skipped', () {
+      expect(
+        currentHouseholdIdOf([_membership(older)], preferred: newer),
+        older,
+      );
+      expect(currentHouseholdIdOf(const [], preferred: newer), isNull);
+    });
+
+    test('no preferred household keeps the newest one', () {
+      expect(
+        currentHouseholdIdOf([_membership(older), _membership(newer)]),
+        newer,
+      );
+    });
+  });
 }

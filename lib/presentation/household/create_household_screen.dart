@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -49,9 +51,8 @@ String createHouseholdFailureMessage(AppLocalizations l10n, Failure failure) =>
 /// field), the day each period starts on (1 to 28, day 1 by default) and the
 /// main currency (VND by default); the creator becomes the owner, and the
 /// default categories come in the language the app is shown in. Needs a
-/// connection: offline it says so, with "Thử lại". "Tôi có mã mời" leads to
-/// joining with an invite code, which comes in a later story. No top bar
-/// and no way back.
+/// connection: offline it says so, with "Thử lại". "Tôi có mã mời" opens S4
+/// with an empty code field. No top bar and no way back.
 class CreateHouseholdScreen extends ConsumerStatefulWidget {
   /// Creates S3.
   const new({super.key});
@@ -81,12 +82,6 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
         AppLanguage.fromCode(Localizations.localeOf(context).languageCode) ??
         AppLanguage.vi;
     await _controller.submit(name: _name.text, language: language);
-  }
-
-  void _showInviteLater(AppLocalizations l10n) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.createHouseholdInviteLater)));
   }
 
   @override
@@ -198,7 +193,7 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
         ),
         const SizedBox(height: AppSpacing.spaceSm),
         TextButton(
-          onPressed: busy ? null : () => _showInviteLater(l10n),
+          onPressed: busy ? null : () => context.go(AppRoutes.join),
           child: Text(l10n.createHouseholdHaveInvite),
         ),
       ],

@@ -54,12 +54,15 @@ class SentrySdkApi implements SentryApi {
   }
 }
 
-/// Drops every event that did not come through the sink, and shows the
-/// original error type instead of `ScrubbedError`.
+/// Drops every event that did not come through the sink, shows the
+/// original error type instead of `ScrubbedError`, and removes the request
+/// the web SDK fills in from the page address (an invite link
+/// `/join/<code>` holds a secret code).
 /// Used as Sentry `beforeSend`.
 SentryEvent? scrubSentryEvent(SentryEvent event, Hint hint) {
   final error = event.throwable;
   if (error is! ScrubbedError) return null;
+  event.request = null;
   for (final exception in event.exceptions ?? const <SentryException>[]) {
     exception
       ..type = error.typeName

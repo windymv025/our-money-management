@@ -13,6 +13,7 @@ import 'package:our_money/presentation/auth/auth_page.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 
@@ -420,16 +421,24 @@ void main() {
       );
     });
 
-    testWidgets('"Tôi có mã mời" says joining with a code comes later', (
+    testWidgets('"Tôi có mã mời" opens S4 with an empty code field', (
       tester,
     ) async {
       final households = await _pumpS3(tester);
 
       await tapText(tester, l10n.createHouseholdHaveInvite);
 
-      expect(find.text(l10n.createHouseholdInviteLater), findsOneWidget);
-      expect(pathOf(tester), AppRoutes.createHousehold);
+      expect(pathOf(tester), AppRoutes.join);
+      expect(find.byType(JoinHouseholdScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(joinCodeFieldKey))
+            .controller!
+            .text,
+        isEmpty,
+      );
       expect(households.calls, isEmpty);
+      expect(households.inviteCalls, isEmpty);
     });
   });
 

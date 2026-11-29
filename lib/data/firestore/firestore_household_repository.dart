@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions;
+import 'package:cloud_functions/cloud_functions.dart'
+    show FirebaseFunctions, FirebaseFunctionsException;
 import 'package:flutter/foundation.dart' show immutable, kIsWeb, listEquals;
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -9,6 +10,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/join_household.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
     show functionsRegion;
@@ -78,6 +80,90 @@ Map<String, Object> createHouseholdPayload(CreateHouseholdRequest request) => {
   'main_currency': request.mainCurrency,
   'locale': request.language.code,
 };
+
+/// Name of the Command that checks an invite and joins its household.
+const String redeemInviteCommand = 'redeemInvite';
+
+/// Fixed `reason` of every [RedeemInviteFailedError] report.
+const String redeemInviteFailedReason = 'redeem invite failed';
+
+/// The request data of `redeemInvite`: the invite [code] (stored form) and
+/// whether to [join] or only check it.
+Map<String, Object> redeemInvitePayload(String code, {required bool join}) => {
+  'code': code,
+  'join': join,
+};
+
+/// The [JoinAnswer] of the `redeemInvite` answer [data], or `null` when it
+/// is not exactly `{status, household_id, household_name, role}` with a
+/// known status, non-empty strings and a known role.
+JoinAnswer? joinAnswerFrom(Object? data) {
+  if (data is! Map) return null;
+  const keys = {'status', 'household_id', 'household_name', 'role'};
+  if (data.length != keys.length || !data.keys.every(keys.contains)) {
+    return null;
+  }
+  final status = JoinStatus.fromWire(data['status']);
+  final householdId = data['household_id'];
+  final householdName = data['household_name'];
+  final role = HouseholdRole.fromWire(data['role']);
+  if (status == null ||
+      householdId is! String ||
+      householdId.isEmpty ||
+      householdName is! String ||
+      householdName.isEmpty ||
+      role == null) {
+    return null;
+  }
+  return JoinAnswer(
+    status: status,
+    householdId: householdId,
+    householdName: householdName,
+    role: role,
+  );
+}
+
+/// The [Failure] for a `redeemInvite` error [code] with its [details]: no
+/// connection; a wrong code (`not-found`, or `invalid-argument` for a code
+/// the server refuses as malformed); an invite expired, used or revoked
+/// (`failed-precondition` with `details.reason`); too many wrong codes
+/// (`resource-exhausted`); anything else is rejected.
+Failure redeemFailureFrom(String code, Object? details) {
+  if (isCommandNetworkErrorCode(code)) return const NetworkRequiredFailure();
+  return switch (code) {
+    'not-found' || 'invalid-argument' => const NotFoundFailure(),
+    'resource-exhausted' => const TooManyAttemptsFailure(),
+    'failed-precondition' => switch (details) {
+      {'reason': 'expired'} => const InviteExpiredFailure(),
+      {'reason': 'used'} => const InviteUsedFailure(),
+      {'reason': 'revoked'} => const InviteRevokedFailure(),
+      _ => const SyncRejectedFailure(),
+    },
+    _ => const SyncRejectedFailure(),
+  };
+}
+
+/// Reported to the `ErrorReporter` when `redeemInvite` fails with a
+/// [SyncRejectedFailure]: an unexpected error code or answer. Holds only the
+/// error [code], never the message, the details, the invite code or the
+/// household name (AD-15).
+@immutable
+final class RedeemInviteFailedError implements Exception {
+  /// Creates the report for [code].
+  const new(this.code);
+
+  /// The `FirebaseException.code`, [unexpectedCode] or [badAnswerCode].
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  /// The [code] of an answer that is not a [JoinAnswer] ([joinAnswerFrom]).
+  static const String badAnswerCode = 'bad-answer';
+
+  @override
+  String toString() => 'RedeemInviteFailedError($code)';
+}
 
 /// The household ID of the member document at [path]
 /// (`households/{hid}/members/{uid}`), or `null` for any other path.
@@ -268,6 +354,10 @@ Stream<List<HouseholdMembership>> membershipsFromSnapshots(
 /// - [create] calls `createHousehold` in [functionsRegion]. It never throws;
 ///   a failure other than the network goes to [reporter] as a
 ///   [CreateHouseholdFailedError] with the error code only.
+/// - [checkInvite] and [redeemInvite] call `redeemInvite` in
+///   [functionsRegion] with `join` false and true. They never throw; a
+///   [SyncRejectedFailure] or an `invalid-argument` goes to [reporter] as a
+///   [RedeemInviteFailedError] with the error code only.
 ///
 /// A read error goes on as a stream error, and to [reporter] as a
 /// [HouseholdReadFailedError] with the error code only, so a missing index
@@ -288,8 +378,9 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
   final FirebaseFunctions? _functionsOverride;
 
   /// Receives a [CreateHouseholdFailedError] for every failure of [create]
-  /// but the network, and a [HouseholdReadFailedError] for every read
-  /// error.
+  /// but the network, a [RedeemInviteFailedError] for every unexpected
+  /// failure of [checkInvite] and [redeemInvite], and a
+  /// [HouseholdReadFailedError] for every read error.
   final ErrorReporter? reporter;
 
   /// Whether the app runs on web, where an offline call fails differently.
@@ -389,6 +480,60 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
       return const Err(SyncRejectedFailure());
     }
   }
+
+  @override
+  Future<Result<JoinAnswer, Failure>> checkInvite(String code) =>
+      _redeem(code, join: false);
+
+  @override
+  Future<Result<JoinAnswer, Failure>> redeemInvite(String code) =>
+      _redeem(code, join: true);
+
+  Future<Result<JoinAnswer, Failure>> _redeem(
+    String code, {
+    required bool join,
+  }) async {
+    final Object? data;
+    try {
+      final result = await _functions
+          .httpsCallable(redeemInviteCommand)
+          .call<Object?>(redeemInvitePayload(code, join: join));
+      data = result.data;
+    } on FirebaseException catch (error) {
+      if (isWebOfflineError(
+        isWeb: isWeb,
+        code: error.code,
+        message: error.message,
+      )) {
+        return const Err(NetworkRequiredFailure());
+      }
+      final details = error is FirebaseFunctionsException
+          ? error.details
+          : null;
+      final failure = redeemFailureFrom(error.code, details);
+      // `invalid-argument` shows as a wrong code, but means the app and the
+      // Command disagree on the request: reported too.
+      if (failure is SyncRejectedFailure || error.code == 'invalid-argument') {
+        _reportRedeem(error.code);
+      }
+      return Err(failure);
+    } on Object {
+      _reportRedeem(RedeemInviteFailedError.unexpectedCode);
+      return const Err(SyncRejectedFailure());
+    }
+    final answer = joinAnswerFrom(data);
+    if (answer == null) {
+      _reportRedeem(RedeemInviteFailedError.badAnswerCode);
+      return const Err(SyncRejectedFailure());
+    }
+    return Ok(answer);
+  }
+
+  /// Reports a failure of [checkInvite] or [redeemInvite] with the error
+  /// [code] only: never the exception, its details, the invite code or the
+  /// household name (AD-15).
+  void _reportRedeem(String code) =>
+      _send(RedeemInviteFailedError(code), redeemInviteFailedReason);
 
   /// Reports a failure of [create] with the error [code] only: never the
   /// exception, its message or the request data (AD-15).
