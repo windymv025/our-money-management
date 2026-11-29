@@ -75,19 +75,24 @@ final class SignInFailedError implements Exception {
 /// - An [AuthError.unknown] from Google sign-in, email sign-in or account
 ///   creation goes to [reporter] as a [SignInFailedError] with the Firebase
 ///   error code only.
-/// - Verification and password reset emails use [languageCode].
+/// - Verification and password reset emails use [languageCode], which
+///   follows the app's language through [useLanguage].
 class FirebaseAuthService implements AuthService {
   /// Creates the service. [auth] and [firestore] default to the instances of
   /// the default Firebase app, read only when needed; [isWeb] defaults to
-  /// [kIsWeb].
+  /// [kIsWeb]; [languageCode] is the email language until [useLanguage]
+  /// changes it.
   new({
-    required this.languageCode,
+    this._languageCode = defaultLanguageCode,
     this.reporter,
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
     this.isWeb = kIsWeb,
   }) : _authOverride = auth,
        _firestoreOverride = firestore;
+
+  /// The email language until the app tells its own: Vietnamese.
+  static const String defaultLanguageCode = 'vi';
 
   final FirebaseAuth? _authOverride;
   final FirebaseFirestore? _firestoreOverride;
@@ -96,9 +101,11 @@ class FirebaseAuthService implements AuthService {
   /// shared-device choice applies.
   final bool isWeb;
 
+  String _languageCode;
+
   /// Language of the verification and password reset emails, for example
-  /// `vi`: the language of the app.
-  final String languageCode;
+  /// `vi`: the language the app is shown in.
+  String get languageCode => _languageCode;
 
   /// Receives a [SignInFailedError] for every unexpected sign-in failure.
   /// Nothing is reported when `null`.
@@ -108,6 +115,9 @@ class FirebaseAuthService implements AuthService {
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
+
+  @override
+  void useLanguage(String languageCode) => _languageCode = languageCode;
 
   @override
   Stream<AuthUser?> authStateChanges() async* {

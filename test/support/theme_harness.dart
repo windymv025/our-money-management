@@ -5,8 +5,9 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 /// Sets the test view: logical [size] at device pixel ratio 1, the system
-/// [brightness], the system [textScale], the reduced-motion flag
-/// ([disableAnimations]) and the high-contrast flag ([highContrast]).
+/// [brightness], the system [textScale], the device languages ([locales],
+/// Vietnamese by default, the language the app shows), the reduced-motion
+/// flag ([disableAnimations]) and the high-contrast flag ([highContrast]).
 /// Everything is reset when the test ends.
 void setUpTestView(
   WidgetTester tester, {
@@ -15,6 +16,7 @@ void setUpTestView(
   double textScale = 1,
   bool disableAnimations = false,
   bool highContrast = false,
+  List<Locale> locales = const [fallbackLocale],
 }) {
   final dispatcher = tester.platformDispatcher;
   tester.view
@@ -22,7 +24,8 @@ void setUpTestView(
     ..devicePixelRatio = 1;
   dispatcher
     ..platformBrightnessTestValue = brightness
-    ..textScaleFactorTestValue = textScale;
+    ..textScaleFactorTestValue = textScale
+    ..localesTestValue = locales;
   if (disableAnimations || highContrast) {
     dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
       disableAnimations: disableAnimations,
@@ -34,6 +37,7 @@ void setUpTestView(
     dispatcher
       ..clearPlatformBrightnessTestValue()
       ..clearTextScaleFactorTestValue()
+      ..clearLocalesTestValue()
       ..clearAccessibilityFeaturesTestValue();
   });
 }
@@ -44,7 +48,7 @@ Widget themedApp({required Widget home, TargetPlatform? platform}) {
   return MaterialApp(
     theme: buildAppTheme(Brightness.light, platform: platform),
     darkTheme: buildAppTheme(Brightness.dark, platform: platform),
-    locale: appLocale,
+    locale: fallbackLocale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     debugShowCheckedModeBanner: false,

@@ -1,0 +1,175 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+
+import '../../support/fake_error_reporter.dart';
+import '../../support/fake_settings_firestore.dart';
+
+({
+  FirestoreUserSettingsRepository repository,
+  FakeSettingsFirestore firestore,
+  FakeSettingsDoc doc,
+  RecordingErrorReporter reporter,
+})
+_setUp({Object? error}) {
+  final doc = FakeSettingsDoc(error);
+  final firestore = FakeSettingsFirestore(FakeSettingsCollection(doc));
+  final reporter = RecordingErrorReporter();
+  return (
+    repository: FirestoreUserSettingsRepository(
+      reporter: reporter,
+      firestore: firestore,
+    ),
+    firestore: firestore,
+    doc: doc,
+    reporter: reporter,
+  );
+}
+
+/// The parts of the Firestore adapter that need no Firebase: reading the
+/// document and saving through a fake reference. The rules are tested in
+/// `test/rules/`, and the real document in the automation test on the
+/// Emulator.
+void main() {
+  group('userSettingsFrom', () {
+    test('a missing document follows the device in everything', () {
+      expect(userSettingsFrom(null), UserSettings.defaults);
+      expect(userSettingsFrom(const {}), UserSettings.defaults);
+    });
+
+    test('reads valid values', () {
+      expect(
+        userSettingsFrom(const {
+          'locale': 'en',
+          'theme_mode': 'dark',
+          'text_scale_percent': 200,
+          'display_name': 'Lan',
+        }),
+        const UserSettings(
+          language: AppLanguage.en,
+          theme: ThemePreference.dark,
+          textScalePercent: 200,
+        ),
+      );
+    });
+
+    test('a null text size follows the system', () {
+      expect(
+        userSettingsFrom(const {'locale': 'vi', 'text_scale_percent': null}),
+        const UserSettings(language: AppLanguage.vi),
+      );
+    });
+
+    test('an unknown value falls back for that field only', () {
+      expect(
+        userSettingsFrom(const {
+          'locale': 'fr',
+          'theme_mode': 'light',
+          'text_scale_percent': 250,
+        }),
+        const UserSettings(theme: ThemePreference.light),
+      );
+      expect(
+        userSettingsFrom(const {
+          'locale': 'en',
+          'theme_mode': 'blue',
+          'text_scale_percent': '150',
+        }),
+        const UserSettings(language: AppLanguage.en),
+      );
+    });
+  });
+
+  test('the field names are those of the rules', () {
+    expect(usersCollection, 'users');
+    expect(localeField, 'locale');
+    expect(themeModeField, 'theme_mode');
+    expect(textScalePercentField, 'text_scale_percent');
+  });
+
+  group('saving', () {
+    test('merges only the one field into users/{uid}', () async {
+      final (:repository, :firestore, :doc, :reporter) = _setUp();
+
+      expect(
+        await repository.saveLanguage('u1', AppLanguage.en),
+        const Ok<void, Failure>(null),
+      );
+      await repository.saveTheme('u1', ThemePreference.dark);
+      await repository.saveTextScale('u1', 150);
+      await repository.saveTextScale('u1', null);
+
+      expect(firestore.collections, everyElement('users'));
+      expect(firestore.users.ids, everyElement('u1'));
+      expect(doc.writes.map((w) => w.$1), [
+        {'locale': 'en'},
+        {'theme_mode': 'dark'},
+        {'text_scale_percent': 150},
+        {'text_scale_percent': null},
+      ]);
+      for (final (_, options) in doc.writes) {
+        expect(options?.merge, isTrue);
+      }
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('a refused write fails as rejected and reports only the code, '
+        'once', () async {
+      final (:repository, doc: _, firestore: _, :reporter) = _setUp(
+        error: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'permission-denied',
+          message: 'Missing or insufficient permissions: en',
+        ),
+      );
+
+      final result = await repository.saveLanguage('u1', AppLanguage.en);
+      await pumpEventQueue();
+
+      expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+      expect(reporter.recorded, hasLength(1));
+      final report = reporter.recorded.single;
+      expect(report.error, isA<SaveSettingsFailedError>());
+      expect('${report.error}', 'SaveSettingsFailedError(permission-denied)');
+      expect(report.reason, saveSettingsFailedReason);
+      expect(report.fatal, isFalse);
+    });
+
+    test('any other error is reported as unexpected', () async {
+      final (:repository, doc: _, firestore: _, :reporter) = _setUp(
+        error: StateError('boom 150'),
+      );
+
+      final result = await repository.saveTextScale('u1', 150);
+      await pumpEventQueue();
+
+      expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+      expect(
+        '${reporter.recorded.single.error}',
+        'SaveSettingsFailedError(unexpected)',
+      );
+    });
+  });
+
+  group('FirestoreUserSettingsRepository without Firebase', () {
+    test('a save fails as rejected and reports only the code', () async {
+      final reporter = RecordingErrorReporter();
+      final repository = FirestoreUserSettingsRepository(reporter: reporter);
+
+      final result = await repository.saveTheme('u1', ThemePreference.dark);
+      await pumpEventQueue();
+
+      expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+      expect(reporter.recorded.single.error, isA<SaveSettingsFailedError>());
+    });
+
+    test('watch fails as a stream error instead of throwing', () async {
+      final repository = FirestoreUserSettingsRepository();
+
+      await expectLater(repository.watch('u1'), emitsError(anything));
+    });
+  });
+}

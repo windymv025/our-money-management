@@ -1,0 +1,139 @@
+import 'dart:async';
+
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
+
+/// Which [UserSettingsRepository] save a [FakeSettingsCall] went to.
+enum FakeSettingsMethod {
+  /// [UserSettingsRepository.saveLanguage].
+  language,
+
+  /// [UserSettingsRepository.saveTheme].
+  theme,
+
+  /// [UserSettingsRepository.saveTextScale].
+  textScale,
+}
+
+/// One save on a [FakeUserSettingsRepository].
+typedef FakeSettingsCall = ({
+  FakeSettingsMethod method,
+  String uid,
+  Object? value,
+});
+
+/// A [UserSettingsRepository] for tests, shared by every user.
+///
+/// The settings are set by hand ([emit], [emitError]), as another device or
+/// the server would. A save first emits the new settings, as the Firestore
+/// local snapshot does, then answers with [resultFor] (success by default);
+/// a failed save emits the settings from before again, as Firestore rolls
+/// back a refused write. Every save is kept in [calls].
+class FakeUserSettingsRepository implements UserSettingsRepository {
+  /// A repository whose settings are [settings] (by default, all following
+  /// the device).
+  new([UserSettings settings = UserSettings.defaults]) {
+    _settings = settings;
+  }
+
+  /// A repository whose settings have not answered yet (loading), until
+  /// [emit].
+  new loading();
+
+  final StreamController<UserSettings> _changes =
+      StreamController<UserSettings>.broadcast();
+  UserSettings? _settings;
+  Object? _error;
+
+  /// The settings emitted last.
+  UserSettings? get settings => _settings;
+
+  /// The uids [watch] was called for, in order.
+  final List<String> watchedUids = [];
+
+  /// Every save, in order.
+  final List<FakeSettingsCall> calls = [];
+
+  /// The answer of a save.
+  Result<void, Failure> Function(FakeSettingsCall call) resultFor = (_) =>
+      const Ok(null);
+
+  /// Sets the settings and tells the listeners.
+  void emit(UserSettings settings) {
+    _settings = settings;
+    _error = null;
+    _changes.add(settings);
+  }
+
+  /// Fails the settings stream with [error].
+  void emitError(Object error) {
+    _error = error;
+    _changes.addError(error);
+  }
+
+  @override
+  Stream<UserSettings> watch(String uid) async* {
+    watchedUids.add(uid);
+    final error = _error;
+    if (error != null) {
+      yield* Stream<UserSettings>.error(error);
+      return;
+    }
+    final settings = _settings;
+    if (settings != null) yield settings;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<Result<void, Failure>> saveLanguage(
+    String uid,
+    AppLanguage language,
+  ) => _save(
+    (method: FakeSettingsMethod.language, uid: uid, value: language),
+    (s) => UserSettings(
+      language: language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme) =>
+      _save(
+        (method: FakeSettingsMethod.theme, uid: uid, value: theme),
+        (s) => UserSettings(
+          language: s.language,
+          theme: theme,
+          textScalePercent: s.textScalePercent,
+        ),
+      );
+
+  @override
+  Future<Result<void, Failure>> saveTextScale(String uid, int? percent) =>
+      _save(
+        (method: FakeSettingsMethod.textScale, uid: uid, value: percent),
+        (s) => UserSettings(
+          language: s.language,
+          theme: s.theme,
+          textScalePercent: percent,
+        ),
+      );
+
+  Future<Result<void, Failure>> _save(
+    FakeSettingsCall call,
+    UserSettings Function(UserSettings before) change,
+  ) async {
+    calls.add(call);
+    final before = _settings ?? UserSettings.defaults;
+    emit(change(before));
+    await Future<void>.delayed(Duration.zero);
+    final result = resultFor(call);
+    if (result.isErr) emit(before);
+    return result;
+  }
+
+  /// Closes the settings stream.
+  Future<void> dispose() => _changes.close();
+}

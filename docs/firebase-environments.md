@@ -113,8 +113,9 @@ falls back to a TCP loopback connection.
   `audit_log/{id}`. Signed-in clients may read `config/app` (the outbox reads
   `min_write_schema` to tell why a write was refused, AD-12; the app reads
   the terms version, Story 1.6) and their own `consents` records (a query
-  must filter on `uid ==` their uid); no client reads `audit_log`. Later
-  stories open their own paths.
+  must filter on `uid ==` their uid); no client reads `audit_log`. Each
+  user reads and writes their own settings in `users/{uid}` (Story 1.7,
+  below). Later stories open their own paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
@@ -170,8 +171,9 @@ talks to Firebase Auth; screens see the `AuthService` interface.
   Creating an account does tell, on purpose: it says "Email này đã có tài
   khoản" and offers sign-in and password reset. A new account gets a
   verification email but can use the app unverified.
-- Verification and password reset emails are sent in the app's language
-  (`setLanguageCode`, today `vi`) with the console's email templates.
+- Verification and password reset emails are sent in the language the app
+  is shown in (`setLanguageCode`, `vi` or `en`, see User settings below)
+  with the console's email templates.
 - An unexpected sign-in failure (Google, email sign-in or account creation)
   is passed to the `ErrorReporter` as `SignInFailedError(method, code)` with
   the reason `sign-in failed`. It carries only the action and the Firebase
@@ -247,6 +249,38 @@ the current terms; nothing else in the app opens before that.
   firestore:rules,functions --project dev`). Still to do by Vuong: check S2
   on the `dev` build with an App Check debug token; `prod` only on purpose
   later.
+
+## User settings (Story 1.7)
+
+Each user's language, light or dark choice and text size live in
+`users/{uid}` and follow them to every device (S34, under Hộ > Cài đặt).
+
+- **Fields:** `locale` (`vi` or `en`), `theme_mode` (`system`, `light` or
+  `dark`) and `text_scale_percent` (a whole number from 100 to 200, or
+  `null` to follow the system or browser text size). A missing field, or a
+  value the app does not know, follows the device for that field only.
+- **Before sign-in, and while the document loads or cannot be read,** the
+  app follows the device: the first device language that is `vi` or `en`,
+  otherwise Vietnamese; the system appearance; the system text size.
+  Nothing is stored on the device outside the Firestore cache, and the
+  router never waits for the settings.
+- **Writes:** the app writes the document itself (no Command), one field
+  at a time with `set(..., merge: true)`. The change shows at once from the
+  local cache and reaches the server when the device is online; offline it
+  waits without a message. A refused write (for example
+  `permission-denied`) shows "Không lưu được cài đặt" and goes to the
+  `ErrorReporter` as `SaveSettingsFailedError(code)` with the error code
+  only, never the value.
+- **Rules** (`firestore.rules`, tests in `test/rules/firestore.test.ts`):
+  only the user reads their document, nobody lists `users`; a client may
+  create or change only the three fields above, each to a valid value, and
+  never delete the document; once the server sets the `deleted_at`
+  tombstone (account deletion, a later story), every client write to this
+  document is refused. Other fields belong to the server.
+- **Deploy:** the rules must be deployed to `dev` (Vuong,
+  `--only firestore:rules --project dev`) before settings can be saved on
+  the `dev` build; until then a save is refused and the choice snaps back.
+  `prod` only on purpose later.
 
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web
 

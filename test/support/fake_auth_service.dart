@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/error_reporter.dart';
@@ -14,6 +15,7 @@ import 'package:our_money/services/error_reporter.dart';
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
+import 'fake_user_settings_repository.dart';
 
 /// The user a [FakeAuthService] signs in by default.
 const AuthUser testUser = AuthUser(
@@ -157,6 +159,16 @@ class FakeAuthService implements AuthService {
     return Ok(userOnSuccess);
   }
 
+  /// Every language [useLanguage] was given, in order.
+  final List<String> emailLanguages = [];
+
+  /// The email language now: the last one given, `vi` before any.
+  String get emailLanguage =>
+      emailLanguages.isEmpty ? 'vi' : emailLanguages.last;
+
+  @override
+  void useLanguage(String languageCode) => emailLanguages.add(languageCode);
+
   /// Closes the state stream.
   Future<void> dispose() => _states.close();
 }
@@ -165,12 +177,15 @@ class FakeAuthService implements AuthService {
 /// [reporter] (by default a [RecordingErrorReporter]) as the
 /// [ErrorReporter], [consent] (by default a user who consented) as the
 /// [ConsentRepository], [analytics] (by default a [FakeAnalyticsService])
-/// as the [AnalyticsService], and [isWeb] for the web-only parts.
+/// as the [AnalyticsService], [settings] (by default settings that follow
+/// the device) as the [UserSettingsRepository], and [isWeb] for the web-only
+/// parts.
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
+  UserSettingsRepository? settings,
   LinkOpener? linkOpener,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -182,6 +197,9 @@ Widget appWithAuth(
     ),
     consentRepositoryProvider.overrideWithValue(
       consent ?? FakeConsentRepository.accepted(),
+    ),
+    userSettingsRepositoryProvider.overrideWithValue(
+      settings ?? FakeUserSettingsRepository(),
     ),
     analyticsServiceProvider.overrideWithValue(
       analytics ?? FakeAnalyticsService(),

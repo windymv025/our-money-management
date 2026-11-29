@@ -1,0 +1,53 @@
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'settings_controller.g.dart';
+
+/// Saves the choices made on the settings screen (S34) to the signed-in
+/// user's settings. Its state is the failure of the last save, if any.
+///
+/// The app changes at once: the repository's local snapshot reaches
+/// [currentUserSettingsProvider] before the server answers. Each method
+/// returns the [Failure] when the server refused the change, so the screen
+/// can tell the user; offline it waits for the sync and returns nothing
+/// until then. A refused save is reported by the repository adapter, with
+/// its error code only, not here.
+@riverpod
+class SettingsController extends _$SettingsController {
+  @override
+  Failure? build() => null;
+
+  /// Saves the app language.
+  Future<Failure?> setLanguage(AppLanguage language) =>
+      _save((repository, uid) => repository.saveLanguage(uid, language));
+
+  /// Saves light, dark or system.
+  Future<Failure?> setTheme(ThemePreference theme) =>
+      _save((repository, uid) => repository.saveTheme(uid, theme));
+
+  /// Saves the text size in percent; `null` follows the system text size.
+  Future<Failure?> setTextScale(int? percent) =>
+      _save((repository, uid) => repository.saveTextScale(uid, percent));
+
+  Future<Failure?> _save(
+    Future<Result<void, Failure>> Function(
+      UserSettingsRepository repository,
+      String uid,
+    )
+    save,
+  ) async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return null;
+    final result = await save(ref.read(userSettingsRepositoryProvider), uid);
+    final failure = switch (result) {
+      Ok() => null,
+      Err(:final error) => error,
+    };
+    if (ref.mounted) state = failure;
+    return failure;
+  }
+}

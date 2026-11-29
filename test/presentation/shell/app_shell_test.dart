@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -663,6 +664,12 @@ void main() {
             );
             expect(tester.takeException(), isNull);
             expect(_shownDestination(tester), destination);
+            if (destination == AppDestination.settings) {
+              // S34 has its own screen since Story 1.7.
+              expect(find.byType(SettingsScreen), findsOneWidget);
+              expect(find.byType(EmptyState), findsNothing);
+              continue;
+            }
             final emptyState = find.byType(EmptyState);
             expect(emptyState, findsOneWidget);
             final widget = tester.widget<EmptyState>(emptyState);

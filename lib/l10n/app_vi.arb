@@ -340,5 +340,76 @@
   "consentSaveFailed": "Không lưu được lựa chọn của bạn. Hãy thử lại.",
   "@consentSaveFailed": {
     "description": "Consent screen error when saving the consent fails for any other reason."
+  },
+  "settingsLanguageHeading": "Ngôn ngữ",
+  "@settingsLanguageHeading": {
+    "description": "Settings screen: heading of the section where the user picks the app language."
+  },
+  "languageVietnamese": "Tiếng Việt",
+  "@languageVietnamese": {
+    "description": "Name of the Vietnamese language, always written in Vietnamese so a Vietnamese speaker finds it in any language."
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "Name of the English language, always written in English so an English speaker finds it in any language."
+  },
+  "settingsDisplayHeading": "Hiển thị",
+  "@settingsDisplayHeading": {
+    "description": "Settings screen: heading of the section with appearance (light/dark) and text size."
+  },
+  "settingsThemeLabel": "Giao diện",
+  "@settingsThemeLabel": {
+    "description": "Settings screen: label above the light, dark and system choices."
+  },
+  "settingsThemeSystem": "Theo hệ thống",
+  "@settingsThemeSystem": {
+    "description": "Settings screen: appearance choice that follows the device's light or dark setting."
+  },
+  "settingsThemeLight": "Sáng",
+  "@settingsThemeLight": {
+    "description": "Settings screen: appearance choice that is always light."
+  },
+  "settingsThemeDark": "Tối",
+  "@settingsThemeDark": {
+    "description": "Settings screen: appearance choice that is always dark."
+  },
+  "settingsTextSizeLabel": "Cỡ chữ",
+  "@settingsTextSizeLabel": {
+    "description": "Settings screen: label of the text size control."
+  },
+  "settingsTextSizeSystem": "Theo cỡ chữ của hệ thống",
+  "@settingsTextSizeSystem": {
+    "description": "Settings screen: switch that makes the app follow the device (or browser) text size; when off, a slider sets the size."
+  },
+  "settingsTextSizeValue": "{percent}%",
+  "@settingsTextSizeValue": {
+    "description": "Settings screen: the chosen text size in percent, shown next to the slider and read by screen readers.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPreviewLabel": "Xem trước",
+  "@settingsPreviewLabel": {
+    "description": "Settings screen: label above a sample line showing how amounts and dates look with the current settings."
+  },
+  "settingsPreviewSample": "Ví dụ: {amount}, ngày {date}",
+  "@settingsPreviewSample": {
+    "description": "Settings screen: sample line with an amount and a date formatted in the current language.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "20.000 ₫"
+      },
+      "date": {
+        "type": "String",
+        "example": "24/11/2026"
+      }
+    }
+  },
+  "settingsSaveFailed": "Không lưu được cài đặt. Hãy thử lại.",
+  "@settingsSaveFailed": {
+    "description": "Settings screen: message when the server refused to save a setting."
   }
 }

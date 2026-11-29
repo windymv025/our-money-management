@@ -17,9 +17,11 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -66,7 +68,13 @@ void main() {
     final flavor = currentFlavor();
     expect(flavor, Flavor.dev);
     expect(Firebase.app().options.projectId, emulatorProjectId);
-    final l10n = await AppLocalizations.delegate.load(appLocale);
+    // The flow reads the Vietnamese strings: the device (an Emulator or the
+    // CI Chrome may be in English) is set to Vietnamese until the user
+    // picks English on S34.
+    tester.platformDispatcher.localesTestValue = const [Locale('vi', 'VN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final l10n = await AppLocalizations.delegate.load(fallbackLocale);
+    final l10nEn = await AppLocalizations.delegate.load(const Locale('en'));
 
     // A session from an earlier run on this device must not skip S1, and
     // the terms start at version 1 (no config/app).
@@ -89,13 +97,13 @@ void main() {
           backendTargetProvider.overrideWithValue(_emulator),
           errorReporterProvider.overrideWithValue(reporter),
           authServiceProvider.overrideWithValue(
-            FirebaseAuthService(
-              reporter: reporter,
-              languageCode: appLocale.languageCode,
-            ),
+            FirebaseAuthService(reporter: reporter),
           ),
           consentRepositoryProvider.overrideWithValue(
             FirestoreConsentRepository(reporter: reporter),
+          ),
+          userSettingsRepositoryProvider.overrideWithValue(
+            FirestoreUserSettingsRepository(reporter: reporter),
           ),
           analyticsServiceProvider.overrideWithValue(
             kIsWeb ? const NoopAnalyticsService() : FirebaseAnalyticsService(),
@@ -193,7 +201,7 @@ void main() {
     expect(accepted, {'core': true, 'analytics': false, 'error_reports': true});
     for (final doc in records.docs) {
       expect(doc.get('policy_version'), 1);
-      expect(doc.get('locale'), appLocale.languageCode);
+      expect(doc.get('locale'), fallbackLocale.languageCode);
       expect(doc.get('platform'), kIsWeb ? 'web' : 'android');
     }
     await expectLater(
@@ -344,7 +352,82 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
     _expectEmptyState(tester, AppDestination.funds, l10n);
     semantics.dispose();
+
+    // Back on the household tab, the "Cài đặt" row opens S34.
+    await _tap(tester, find.byType(BackButton));
+    _expectEmptyState(tester, AppDestination.household, l10n);
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(l10n.navSettings),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
+    expect(find.text(l10n.settingsLanguageHeading), findsOneWidget);
+    await takeScreenshot(binding, tester, '11-settings');
+
+    // English: the whole app changes at once, without signing in again,
+    // and the choice reaches users/{uid} on the Emulator.
+    await _tap(tester, find.text(l10n.languageEnglish));
+    await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text(l10nEn.navHousehold), findsOneWidget);
+    await _expectServerSetting(uid, localeField, 'en');
+
+    // Dark.
+    await _tap(tester, find.text(l10nEn.settingsThemeDark));
+    await _pumpUntil(
+      tester,
+      () =>
+          Theme.of(tester.element(find.byType(SettingsScreen))).brightness ==
+          Brightness.dark,
+    );
+    await _expectServerSetting(uid, themeModeField, 'dark');
+    await takeScreenshot(binding, tester, '12-settings-en-dark');
+
+    // Own text size, slider to the end: 200% on every screen.
+    await _tap(tester, find.text(l10nEn.settingsTextSizeSystem));
+    final slider = find.byType(Slider);
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    await tester.drag(slider, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    await _pumpUntil(
+      tester,
+      () =>
+          MediaQuery.textScalerOf(tester.element(find.byType(SettingsScreen)))
+              .scale(1) ==
+          2,
+    );
+    await _expectServerSetting(uid, textScalePercentField, 200);
+    await takeScreenshot(binding, tester, '13-text-200');
   });
+}
+
+/// Waits until `users/{uid}.[field]` on the Emulator server is [expected]:
+/// a settings write reaches the server shortly after the app shows it.
+Future<void> _expectServerSetting(
+  String uid,
+  String field,
+  Object expected, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  Object? value;
+  while (true) {
+    final doc = await FirebaseFirestore.instance
+        .collection(usersCollection)
+        .doc(uid)
+        .get(const GetOptions(source: Source.server))
+        .timeout(timeout);
+    value = doc.data()?[field];
+    if (value == expected) return;
+    if (DateTime.now().isAfter(deadline)) {
+      fail('users/$uid.$field is $value on the server, not $expected');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
 }
 
 /// The switch row titled [title] on S2.
@@ -387,7 +470,7 @@ Future<void> _agree(
           'purpose': {'stringValue': purpose},
           'accepted': {'booleanValue': accepted},
           'policy_version': {'integerValue': '$version'},
-          'locale': {'stringValue': appLocale.languageCode},
+          'locale': {'stringValue': fallbackLocale.languageCode},
           'platform': {'stringValue': kIsWeb ? 'web' : 'android'},
           'app_version': {'stringValue': 'e2e'},
           'server_time': {'timestampValue': now},

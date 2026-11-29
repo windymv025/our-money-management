@@ -9,7 +9,9 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
@@ -37,13 +39,19 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 ///
 /// Sign-in goes through [auth], by default the Firebase adapter, created
 /// after the backend is initialized. It reports unexpected sign-in failures to
-/// the same [ErrorReporter] and sends its emails in the app's language.
+/// the same [ErrorReporter] and sends its emails in the language the app is
+/// shown in.
 ///
 /// Consent is read and recorded through [consent], by default the Firestore
 /// adapter, and usage statistics go through [analytics], by default Firebase
 /// Analytics on Android and nothing on web; both are created after the
 /// backend is initialized. Error reports and usage statistics are turned on
 /// only once the user consents to them.
+///
+/// The user's language, light or dark and text size are read and saved
+/// through [settings], by default the Firestore adapter (`users/{uid}`),
+/// created after the backend is initialized; it reports refused saves to the
+/// same [ErrorReporter].
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
@@ -52,6 +60,7 @@ void bootstrap(
   AuthService? auth,
   ConsentRepository? consent,
   AnalyticsService? analytics,
+  UserSettingsRepository? settings,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
@@ -72,14 +81,14 @@ void bootstrap(
             backendTargetProvider.overrideWithValue(backendTarget),
             errorReporterProvider.overrideWithValue(errorReporter),
             authServiceProvider.overrideWithValue(
-              auth ??
-                  FirebaseAuthService(
-                    reporter: errorReporter,
-                    languageCode: appLocale.languageCode,
-                  ),
+              auth ?? FirebaseAuthService(reporter: errorReporter),
             ),
             consentRepositoryProvider.overrideWithValue(
               consent ?? FirestoreConsentRepository(reporter: errorReporter),
+            ),
+            userSettingsRepositoryProvider.overrideWithValue(
+              settings ??
+                  FirestoreUserSettingsRepository(reporter: errorReporter),
             ),
             analyticsServiceProvider.overrideWithValue(
               analytics ??

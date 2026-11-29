@@ -83,5 +83,19 @@
   "consentVietnamesePrevails": "If the Vietnamese and English versions differ, the Vietnamese version prevails.",
   "consentAgree": "Agree and continue",
   "consentNetworkRequired": "You need a connection to save your choices.",
-  "consentSaveFailed": "Your choices could not be saved. Please try again."
+  "consentSaveFailed": "Your choices could not be saved. Please try again.",
+  "settingsLanguageHeading": "Language",
+  "languageVietnamese": "Tiếng Việt",
+  "languageEnglish": "English",
+  "settingsDisplayHeading": "Display",
+  "settingsThemeLabel": "Appearance",
+  "settingsThemeSystem": "Use system setting",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsTextSizeLabel": "Text size",
+  "settingsTextSizeSystem": "Use system text size",
+  "settingsTextSizeValue": "{percent}%",
+  "settingsPreviewLabel": "Preview",
+  "settingsPreviewSample": "Example: {amount} on {date}",
+  "settingsSaveFailed": "Your settings could not be saved. Please try again."
 }

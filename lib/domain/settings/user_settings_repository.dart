@@ -1,0 +1,30 @@
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+
+/// Reads and saves the settings of the signed-in user (`users/{uid}`).
+///
+/// The Firestore adapter lives in `data/firestore/`. Settings are written
+/// straight from the client (no Command) and work offline: a save shows at
+/// once through [watch] and reaches the server when the device is online.
+/// Nothing is kept on the device outside the Firestore cache.
+abstract interface class UserSettingsRepository {
+  /// The settings of [uid], then every change, including changes made on
+  /// another device. A missing document gives [UserSettings.defaults]; a
+  /// failure to read comes as a stream error.
+  Stream<UserSettings> watch(String uid);
+
+  /// Saves the language of [uid].
+  ///
+  /// Never throws. Completes once the server accepted the change (offline,
+  /// it waits); fails with [SyncRejectedFailure] when the server refused it.
+  Future<Result<void, Failure>> saveLanguage(String uid, AppLanguage language);
+
+  /// Saves the light, dark or system choice of [uid]. Same contract as
+  /// [saveLanguage].
+  Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme);
+
+  /// Saves the text size of [uid] in percent, `null` to follow the system.
+  /// Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveTextScale(String uid, int? percent);
+}

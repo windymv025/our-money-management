@@ -1,0 +1,108 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+
+/// How much longer every string is: 40% (DESIGN "Co giãn chữ", NFR-11).
+const double longTextFactor = 0.4;
+
+/// [text] made [longTextFactor] longer by repeating its own characters, so
+/// it keeps its words, its spaces and its diacritics.
+String lengthened(String text) {
+  if (text.isEmpty) return text;
+  final extra = (text.length * longTextFactor).ceil();
+  final filler = StringBuffer();
+  while (filler.length < extra) {
+    filler.write(' $text');
+  }
+  return '$text${filler.toString().substring(0, extra)}';
+}
+
+/// [AppLocalizations] whose every string is [longTextFactor] longer than in
+/// the ARB file of its locale, for the layout tests.
+///
+/// Strings with placeholders (plural included) are the real ones, built by
+/// the generated class, then lengthened, so their placeholders still work.
+/// The others are read from `lib/l10n/app_<locale>.arb` by name: the
+/// generated getters are named after the ARB keys.
+class LongTextLocalizations implements AppLocalizations {
+  /// Creates the strings of [locale].
+  new(Locale locale)
+    : _base = lookupAppLocalizations(locale),
+      _messages = _readArb(locale.languageCode);
+
+  final AppLocalizations _base;
+  final Map<String, String> _messages;
+
+  /// The delegate to use instead of [AppLocalizations.delegate].
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _LongTextDelegate();
+
+  /// [delegate] with the Material, Cupertino and widgets delegates.
+  static const List<LocalizationsDelegate<Object?>> delegates = [
+    delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
+
+  static final Map<String, Map<String, String>> _cache = {};
+
+  static Map<String, String> _readArb(String languageCode) =>
+      _cache.putIfAbsent(languageCode, () {
+        final json = jsonDecode(
+          File('lib/l10n/app_$languageCode.arb').readAsStringSync(),
+        ) as Map<String, Object?>;
+        return {
+          for (final MapEntry(:key, :value) in json.entries)
+            if (!key.startsWith('@') && value is String) key: value,
+        };
+      });
+
+  static final RegExp _symbolName = RegExp(r'^Symbol\("(.+)"\)$');
+
+  @override
+  String get localeName => _base.localeName;
+
+  @override
+  String pendingSyncCount(int count) =>
+      lengthened(_base.pendingSyncCount(count));
+
+  @override
+  String settingsTextSizeValue(int percent) =>
+      lengthened(_base.settingsTextSizeValue(percent));
+
+  @override
+  String settingsPreviewSample(String amount, String date) =>
+      lengthened(_base.settingsPreviewSample(amount, date));
+
+  @override
+  Object? noSuchMethod(Invocation invocation) {
+    final name = _symbolName
+        .firstMatch(invocation.memberName.toString())
+        ?.group(1);
+    final message = name == null ? null : _messages[name];
+    if (!invocation.isGetter || message == null) {
+      throw UnsupportedError(
+        'LongTextLocalizations has no ${invocation.memberName}: add an '
+        'override for each message with placeholders.',
+      );
+    }
+    return lengthened(message);
+  }
+}
+
+class _LongTextDelegate extends LocalizationsDelegate<AppLocalizations> {
+  const new();
+
+  @override
+  bool isSupported(Locale locale) =>
+      AppLocalizations.delegate.isSupported(locale);
+
+  @override
+  Future<AppLocalizations> load(Locale locale) =>
+      SynchronousFuture(LongTextLocalizations(locale));
+
+  @override
+  bool shouldReload(_LongTextDelegate old) => false;
+}

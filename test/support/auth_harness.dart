@@ -6,78 +6,73 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
-import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_error_reporter.dart';
+import 'long_text_localizations.dart';
 import 'theme_harness.dart';
 
-/// Pumps the app with [auth] (by default signed out) and [consent] (by
-/// default a user who consented) on a view of [size], opening [location]
-/// like a deep link, and lets it settle.
+/// Sets the device languages to [locales] for the rest of the test.
+void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
+  tester.platformDispatcher.localesTestValue = locales;
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+}
+
+/// Pumps [OurMoneyApp] with [auth] (by default signed out), [consent] (by
+/// default a user who consented) and [settings] (by default settings that
+/// follow the device) on a view of [size] and a device in [locale], opening
+/// [location] like a deep link, and lets it settle.
 ///
-/// In Vietnamese (the default) it pumps [OurMoneyApp] itself; for another
-/// [locale] the same router and themes in a [MaterialApp.router] with that
-/// locale, which keeps the consent switches in line too. Returns the app's
-/// [GoRouter].
+/// With [longText], every string is 40% longer ([LongTextLocalizations]).
+/// Returns the app's [GoRouter].
 Future<GoRouter> pumpAuthApp(
   WidgetTester tester, {
   AuthService? auth,
   RecordingErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
+  UserSettingsRepository? settings,
   LinkOpener? linkOpener,
   bool isWeb = false,
   String? location,
-  Locale locale = appLocale,
+  Locale locale = fallbackLocale,
   Size size = const Size(360, 800),
   double textScale = 1,
+  Brightness brightness = Brightness.light,
+  bool longText = false,
   bool settle = true,
 }) async {
-  setUpTestView(tester, size: size, textScale: textScale);
+  setUpTestView(
+    tester,
+    size: size,
+    textScale: textScale,
+    brightness: brightness,
+    locales: [locale],
+  );
   if (location != null) {
     tester.platformDispatcher.defaultRouteNameTestValue = location;
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
   }
-  final service = auth ?? FakeAuthService.signedOut();
-  final Widget app;
-  if (locale == appLocale) {
-    app = appWithAuth(
-      service,
+  await tester.pumpWidget(
+    appWithAuth(
+      auth ?? FakeAuthService.signedOut(),
       reporter: reporter,
       consent: consent,
       analytics: analytics,
+      settings: settings,
       linkOpener: linkOpener,
       isWeb: isWeb,
-    );
-  } else {
-    app = appWithAuth(
-      service,
-      reporter: reporter,
-      consent: consent,
-      analytics: analytics,
-      linkOpener: linkOpener,
-      isWeb: isWeb,
-      child: Consumer(
-        builder: (context, ref, _) {
-          ref.watch(consentCollectionProvider);
-          return MaterialApp.router(
-            routerConfig: ref.watch(routerProvider),
-            locale: locale,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: appLocalizationsDelegates,
-            theme: buildAppTheme(Brightness.light),
-            darkTheme: buildAppTheme(Brightness.dark),
-            debugShowCheckedModeBanner: false,
-          );
-        },
-      ),
-    );
-  }
-  await tester.pumpWidget(app);
+      child: longText
+          ? const OurMoneyApp(
+              localizationsDelegates: LongTextLocalizations.delegates,
+            )
+          : const OurMoneyApp(),
+    ),
+  );
   if (settle) await tester.pumpAndSettle();
   return routerOf(tester);
 }
@@ -91,7 +86,7 @@ GoRouter routerOf(WidgetTester tester) =>
 String pathOf(WidgetTester tester) => routerOf(tester).state.uri.path;
 
 /// The Vietnamese strings.
-Future<AppLocalizations> vi() => AppLocalizations.delegate.load(appLocale);
+Future<AppLocalizations> vi() => AppLocalizations.delegate.load(fallbackLocale);
 
 /// The English strings.
 Future<AppLocalizations> en() =>

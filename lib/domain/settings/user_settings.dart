@@ -1,0 +1,121 @@
+import 'package:meta/meta.dart';
+
+/// A language the app is shown in (FR-43).
+enum AppLanguage {
+  /// Vietnamese, the default.
+  vi,
+
+  /// English.
+  en;
+
+  /// The ISO 639-1 code, also the value stored in `users/{uid}.locale`.
+  String get code => name;
+
+  /// The language with [code], or `null` when [code] is not one of them.
+  static AppLanguage? fromCode(Object? code) {
+    for (final language in values) {
+      if (language.code == code) return language;
+    }
+    return null;
+  }
+}
+
+/// The language to show: [chosen] when the user picked one, otherwise the
+/// first of [deviceLanguageCodes] (the device's languages, in order) that
+/// the app has, otherwise [AppLanguage.vi].
+AppLanguage appLanguageFor({
+  required List<String> deviceLanguageCodes,
+  AppLanguage? chosen,
+}) {
+  if (chosen != null) return chosen;
+  for (final code in deviceLanguageCodes) {
+    final language = AppLanguage.fromCode(code);
+    if (language != null) return language;
+  }
+  return AppLanguage.vi;
+}
+
+/// Light, dark, or as the system says.
+enum ThemePreference {
+  /// Follows the system brightness, the default.
+  system,
+
+  /// Always light.
+  light,
+
+  /// Always dark.
+  dark;
+
+  /// The value stored in `users/{uid}.theme_mode`.
+  String get wireName => name;
+
+  /// The preference stored as [value]; [system] when it is missing or
+  /// unknown.
+  static ThemePreference fromWire(Object? value) {
+    for (final preference in values) {
+      if (preference.wireName == value) return preference;
+    }
+    return system;
+  }
+}
+
+/// The smallest text size the user can choose, in percent.
+const int minTextScalePercent = 100;
+
+/// The largest text size the user can choose, in percent (NFR-11).
+const int maxTextScalePercent = 200;
+
+/// The step of the text size control, in percent.
+const int textScalePercentStep = 10;
+
+/// The text size stored as [value]: a whole number from
+/// [minTextScalePercent] to [maxTextScalePercent], or `null` (follow the
+/// system) for anything else.
+int? textScalePercentFrom(Object? value) {
+  if (value is! num || !value.isFinite || value != value.roundToDouble()) {
+    return null;
+  }
+  final percent = value.toInt();
+  if (percent < minTextScalePercent || percent > maxTextScalePercent) {
+    return null;
+  }
+  return percent;
+}
+
+/// The settings of one user, kept in `users/{uid}` and shared by all their
+/// devices (FR-43, FR-44, NFR-11).
+@immutable
+final class UserSettings {
+  /// Creates settings; by default everything follows the device.
+  const new({
+    this.language,
+    this.theme = ThemePreference.system,
+    this.textScalePercent,
+  });
+
+  /// Settings that follow the device in everything.
+  static const UserSettings defaults = UserSettings();
+
+  /// The language the user chose, or `null` to follow the device.
+  final AppLanguage? language;
+
+  /// Light, dark or system.
+  final ThemePreference theme;
+
+  /// The text size in percent, or `null` to follow the system text size.
+  final int? textScalePercent;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UserSettings &&
+      other.language == language &&
+      other.theme == theme &&
+      other.textScalePercent == textScalePercent;
+
+  @override
+  int get hashCode => Object.hash(language, theme, textScalePercent);
+
+  @override
+  String toString() =>
+      'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent)';
+}
