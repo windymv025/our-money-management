@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -14,7 +19,10 @@ import 'package:our_money/presentation/shell/window_class.dart';
 /// [navigationShell], whose global key moves it from one to the other, so
 /// crossing the breakpoint keeps the selected tab, every branch's stack and
 /// the state of its screens.
-class AppShell extends StatelessWidget {
+///
+/// The sidebar footer shows the pending-change count and the signed-in
+/// user, whose account menu opens S36.
+class AppShell extends ConsumerWidget {
   /// Creates the frame around [navigationShell].
   const new({super.key, required this.navigationShell});
 
@@ -36,9 +44,18 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (windowClassOf(context) == WindowClass.expanded) {
       final location = GoRouterState.of(context).uri.path;
+      final account = ref.watch(
+        authStateProvider.select((auth) {
+          final user = auth.value;
+          return user == null
+              ? null
+              : (name: user.displayName, email: user.email);
+        }),
+      );
+      final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
       return Scaffold(
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,6 +63,14 @@ class AppShell extends StatelessWidget {
             AppSidebarNav(
               selected: sidebarDestinationFor(location),
               onSelected: (destination) => _goDestination(context, destination),
+              pendingCount: pendingCount,
+              account: account == null
+                  ? null
+                  : sidebarAccountOf(
+                      displayName: account.name,
+                      email: account.email,
+                    ),
+              onSignOut: () => unawaited(showSignOutDialog(context)),
             ),
             // The sidebar already keeps clear of the left system inset.
             Expanded(
@@ -75,4 +100,12 @@ class AppShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The sidebar entry of the signed-in user: the [displayName], trimmed, or
+/// the [email] when the name is empty. No role until households exist
+/// (Epic 2).
+SidebarAccount sidebarAccountOf({String? displayName, String? email}) {
+  final name = displayName?.trim() ?? '';
+  return SidebarAccount(name: name.isNotEmpty ? name : (email ?? ''));
 }

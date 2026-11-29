@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -22,9 +24,10 @@ const Size _narrowPhone = Size(360, 800);
 /// The largest text size of NFR-11.
 const double _largestText = 2;
 
-/// Every screen of Epic 1 at 360×800, at 200% text and with every string
-/// 40% longer, in both languages (NFR-11, DESIGN "Co giãn chữ"): nothing
-/// overflows. An overflow is a Flutter error, which fails the test.
+/// Every screen of Epic 1, S36 included, at 360×800, at 200% text and with
+/// every string 40% longer, in both languages (NFR-11, DESIGN "Co giãn
+/// chữ"): nothing overflows. An overflow is a Flutter error, which fails
+/// the test.
 void main() {
   test('long strings are 40% longer and keep their placeholders', () {
     expect(lengthened('Sổ'), 'Sổ ');
@@ -37,6 +40,11 @@ void main() {
     );
     expect(long.settingsTextSizeValue(150), startsWith('150%'));
     expect(long.pendingSyncCount(3), startsWith(base.pendingSyncCount(3)));
+    expect(long.signOutSyncing(3), startsWith(base.signOutSyncing(3)));
+    expect(
+      long.signOutPendingTitle(3),
+      startsWith(base.signOutPendingTitle(3)),
+    );
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
@@ -46,12 +54,14 @@ void main() {
         required String location,
         FakeAuthService? auth,
         FakeConsentRepository? consent,
+        MemoryPendingChangesRepository? pendingChanges,
         bool settle = true,
       }) async {
         await pumpAuthApp(
           tester,
           auth: auth ?? FakeAuthService.signedIn(),
           consent: consent,
+          pendingChanges: pendingChanges,
           location: location,
           locale: locale,
           // Explicit although it is the default: NFR-11 names this size.
@@ -104,6 +114,41 @@ void main() {
         );
         expect(find.byType(ConsentScreen), findsOneWidget);
       });
+
+      for (final pending in [0, 3]) {
+        testWidgets('SignOutDialog, $pending pending', (tester) async {
+          await pumpAt(
+            tester,
+            location: '/household/settings',
+            pendingChanges: MemoryPendingChangesRepository(count: pending),
+          );
+          final strings = lookupAppLocalizations(locale);
+          final row = find.text(lengthened(strings.signOutAction));
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(SignOutDialog), findsOneWidget);
+          if (pending > 0) {
+            // Waiting for the sync: the longest content of S36.
+            await tester.tap(
+              find
+                  .descendant(
+                    of: find.byType(SignOutDialog),
+                    matching: find.byType(TextButton),
+                  )
+                  .last,
+            );
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(tester.takeException(), isNull);
+            expect(
+              find.text(lengthened(strings.signOutSyncing(pending))),
+              findsOneWidget,
+            );
+          }
+        });
+      }
 
       for (final destination in AppDestination.values) {
         testWidgets('${destination.name} (${destination.path})', (

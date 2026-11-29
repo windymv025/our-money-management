@@ -69,6 +69,13 @@ class _FakeFirebaseAuth extends Fake implements FirebaseAuth {
   Stream<User?> authStateChanges() => states.stream;
 
   @override
+  Future<void> signOut() async {
+    calls.add('signOut');
+    final failure = error;
+    if (failure != null) throw failure;
+  }
+
+  @override
   Future<void> setLanguageCode(String? languageCode) async {
     calls.add('setLanguageCode');
     if (failLanguageCode) throw FirebaseAuthException(code: 'internal-error');
@@ -514,6 +521,76 @@ void main() {
       }
     });
 
+    group('sign-out', () {
+      test('signs out of Firebase Auth only', () async {
+        final result = await service(isWeb: false).signOut();
+
+        expect(result, const Ok<void, AuthError>(null));
+        expect(auth.calls, ['signOut']);
+        expect(firestore.lastSettings, isNull);
+        expect(reporter.recorded, isEmpty);
+      });
+
+      test('no connection is networkRequired and is not reported', () async {
+        auth.error = FirebaseAuthException(code: 'network-request-failed');
+
+        final result = await service(isWeb: false).signOut();
+        await pumpEventQueue();
+
+        expect(result, const Err<void, AuthError>(AuthError.networkRequired));
+        expect(reporter.recorded, isEmpty);
+      });
+
+      test('an unexpected Firebase error is unknown and reported with its '
+          'code only', () async {
+        auth.error = FirebaseAuthException(
+          code: 'internal-error',
+          message: 'lan@example.com could not be signed out',
+        );
+
+        final result = await service(isWeb: true).signOut();
+        await pumpEventQueue();
+
+        expect(result, const Err<void, AuthError>(AuthError.unknown));
+        final report = reporter.recorded.single;
+        expect(report.error, isA<SignOutFailedError>());
+        expect((report.error as SignOutFailedError).code, 'internal-error');
+        expect(report.reason, signOutFailedReason);
+        expect(report.reason, 'sign-out failed');
+        expect('${report.error}', 'SignOutFailedError(internal-error)');
+        expect('${report.error}', isNot(contains('lan@example.com')));
+      });
+
+      test('an error that is not from Firebase is unknown, reported as '
+          'unexpected, and does not escape', () async {
+        auth.error = Exception('broken');
+
+        final result = await service(isWeb: false).signOut();
+        await pumpEventQueue();
+
+        expect(result, const Err<void, AuthError>(AuthError.unknown));
+        expect(
+          (reporter.recorded.single.error as SignOutFailedError).code,
+          SignOutFailedError.unexpectedCode,
+        );
+      });
+
+      test('a reporter that throws does not break sign-out', () async {
+        auth.error = FirebaseAuthException(code: 'internal-error');
+        final broken = FirebaseAuthService(
+          reporter: _ThrowingErrorReporter(),
+          auth: auth,
+          firestore: firestore,
+          isWeb: false,
+        );
+
+        expect(
+          await broken.signOut(),
+          const Err<void, AuthError>(AuthError.unknown),
+        );
+      });
+    });
+
     test('the state stream maps users and turns errors into null', () async {
       final states = <AuthUser?>[];
       final subscription = service(isWeb: false)
@@ -575,11 +652,19 @@ void main() {
       );
       await pumpEventQueue();
 
-      // Google, email sign-in and account creation report `no-app`.
+      expect(
+        await service.signOut(),
+        const Err<void, AuthError>(AuthError.unknown),
+      );
+      await pumpEventQueue();
+
+      // Google, email sign-in, account creation and sign-out report
+      // `no-app`.
       expect(reporter.recorded.map((r) => '${r.error}'), [
         'SignInFailedError(google, no-app)',
         'SignInFailedError(email, no-app)',
         'SignInFailedError(create, no-app)',
+        'SignOutFailedError(no-app)',
       ]);
     });
   });

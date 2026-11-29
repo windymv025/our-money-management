@@ -59,6 +59,9 @@ class FakeConsentRepository implements ConsentRepository {
   /// The state emitted last.
   ConsentState? get state => _state;
 
+  /// Called when the listener of a [watch] stream cancels it.
+  void Function()? onWatchCancel;
+
   /// The uids [watch] was called for, in order.
   final List<String> watchedUids = [];
 
@@ -89,8 +92,27 @@ class FakeConsentRepository implements ConsentRepository {
   }
 
   @override
-  Stream<ConsentState> watch(String uid) async* {
+  Stream<ConsentState> watch(String uid) {
     watchedUids.add(uid);
+    StreamSubscription<ConsentState>? source;
+    late final StreamController<ConsentState> controller;
+    controller = StreamController<ConsentState>(
+      onListen: () => source = _watch().listen(
+        controller.add,
+        onError: controller.addError,
+        onDone: controller.close,
+      ),
+      onPause: () => source?.pause(),
+      onResume: () => source?.resume(),
+      onCancel: () {
+        onWatchCancel?.call();
+        return source?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  Stream<ConsentState> _watch() async* {
     final error = _error;
     if (error != null) {
       yield* Stream<ConsentState>.error(error);

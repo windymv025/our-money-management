@@ -17,7 +17,15 @@ String? _redirect(
   AsyncValue<AuthUser?> auth,
   String location, {
   AsyncValue<ConsentState?> consent = _accepted,
-}) => authRedirect(auth: auth, consent: consent, location: Uri.parse(location));
+  bool? signingOut,
+}) => signingOut == null
+    ? authRedirect(auth: auth, consent: consent, location: Uri.parse(location))
+    : authRedirect(
+        auth: auth,
+        consent: consent,
+        location: Uri.parse(location),
+        signingOut: signingOut,
+      );
 
 void main() {
   group('while the sign-in state loads', () {
@@ -263,5 +271,62 @@ void main() {
         }
       }
     }
+  });
+
+  group('while sign-out clears the device', () {
+    const signedOut = AsyncData<AuthUser?>(null);
+    const loading = AsyncLoading<AuthUser?>();
+    final failed = AsyncError<AuthUser?>(StateError('x'), StackTrace.empty);
+    final consentFailed = AsyncError<ConsentState?>(
+      StateError('x'),
+      StackTrace.empty,
+    );
+
+    test('the router stays, whatever the states', () {
+      for (final location in ['/household/settings', '/home', '/']) {
+        expect(
+          _redirect(signedOut, location, signingOut: true),
+          isNull,
+          reason: 'signed out at $location',
+        );
+        expect(
+          _redirect(loading, location, signingOut: true),
+          isNull,
+          reason: 'loading at $location',
+        );
+        expect(
+          _redirect(failed, location, signingOut: true),
+          isNull,
+          reason: 'failed at $location',
+        );
+        expect(
+          _redirect(
+            const AsyncData(_user),
+            location,
+            consent: consentFailed,
+            signingOut: true,
+          ),
+          isNull,
+          reason: 'consent failed at $location',
+        );
+      }
+    });
+
+    test('signingOut false keeps the usual rules', () {
+      expect(
+        _redirect(signedOut, '/household/settings', signingOut: false),
+        AppRoutes.signIn,
+      );
+      expect(
+        _redirect(
+          const AsyncData(_user),
+          '/home',
+          consent: consentFailed,
+          signingOut: false,
+        ),
+        AppRoutes.consent,
+      );
+      expect(_redirect(signedOut, '/household/settings'), AppRoutes.signIn);
+    });
   });
 }

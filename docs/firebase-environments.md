@@ -282,6 +282,47 @@ Each user's language, light or dark choice and text size live in
   the `dev` build; until then a save is refused and the choice snaps back.
   `prod` only on purpose later.
 
+## Sign-out (Story 1.8)
+
+S36 opens from S34 > Tài khoản > Đăng xuất (every window size) and from the
+account menu at the foot of the sidebar (expanded windows). It never signs
+out while changes on the device are not on the server yet (FR-1).
+
+- **Pending changes:** S36 reads the count from `PendingChangesRepository`
+  (`lib/domain/sync/`). Until the outbox exists (Epic 3) the app uses
+  `MemoryPendingChangesRepository`, which always counts 0, so S36 always
+  offers "Đăng xuất" straight away. Above 0, S36 offers only "Huỷ" and
+  "Đồng bộ rồi đăng xuất", which waits, without a time limit (offline, until
+  the device is online again), for the count to reach 0. The sidebar footer
+  shows the same count.
+- **Order** (`SignOutController`, `lib/presentation/auth/`), once the count
+  is 0: remove this device's push token while still signed in
+  (`PushService`, a no-op until Story 12.3) → `AuthService.signOut()` (on
+  failure S36 says so, the user stays signed in and nothing is cleared) →
+  wait for the app to see nobody signed in, so the consent and settings
+  listeners are closed → `terminate()` then `clearPersistence()` on
+  Firestore (`FirestoreLocalDataRepository`) → on web, reload the page → S1.
+  The router stays where it is from the sign-out until S36 has closed, so
+  nobody reaches S1 and signs in again while the cache is being cleared.
+- **Why web reloads the page:** after `terminate()` the Firestore web
+  instance cannot be used again (FlutterFire keeps the terminated instance),
+  so the page is reloaded and starts a fresh one. On Android the next
+  Firestore use creates a new instance with the same settings, the Emulator
+  host included, so the app goes on without a restart.
+- **Errors:** an unexpected sign-out failure goes to the `ErrorReporter` as
+  `SignOutFailedError(code)` (reason `sign-out failed`); a cache that could
+  not be cleared as `ClearLocalDataFailedError(code)` (reason `clear local
+  data failed`), and sign-out still ends on S1. Both carry the error code
+  only, never an email or a name.
+- **Settings changes not yet on the server are lost:** `terminate()` keeps
+  writes that have not reached the server, but `clearPersistence()` drops
+  them. The pending count only counts ledger changes, so a settings change
+  (language, theme, text size) not yet on the server (made offline, or
+  made just before signing out) is lost at sign-out. Accepted: the user can
+  choose it again.
+- **Remaining risk:** if the app is killed between signing out and clearing
+  the cache, the cache stays until the next sign-out on that device.
+
 ## Error reports (AD-17): Crashlytics on Android, Sentry on web
 
 Checked on 2026-11-28 with `firebase_crashlytics` 6.1.0: the Flutter plugin

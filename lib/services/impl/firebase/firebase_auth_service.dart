@@ -60,6 +60,27 @@ final class SignInFailedError implements Exception {
   String toString() => 'SignInFailedError($method, $code)';
 }
 
+/// Fixed `reason` of every [SignOutFailedError] report.
+const String signOutFailedReason = 'sign-out failed';
+
+/// Reported to the `ErrorReporter` when signing out fails for an unexpected
+/// reason ([AuthError.unknown]). Holds only the Firebase error [code]
+/// (AD-15).
+@immutable
+final class SignOutFailedError implements Exception {
+  /// Creates the report for [code].
+  const new(this.code);
+
+  /// The `FirebaseException.code`, or [unexpectedCode] for any other error.
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  @override
+  String toString() => 'SignOutFailedError($code)';
+}
+
 /// [AuthService] on Firebase Auth.
 ///
 /// - Google: `signInWithPopup` on web (AD-18, no redirect),
@@ -75,6 +96,8 @@ final class SignInFailedError implements Exception {
 /// - An [AuthError.unknown] from Google sign-in, email sign-in or account
 ///   creation goes to [reporter] as a [SignInFailedError] with the Firebase
 ///   error code only.
+/// - [signOut] only ends the Firebase session; an [AuthError.unknown] goes
+///   to [reporter] as a [SignOutFailedError] with the error code only.
 /// - Verification and password reset emails use [languageCode], which
 ///   follows the app's language through [useLanguage].
 class FirebaseAuthService implements AuthService {
@@ -107,7 +130,8 @@ class FirebaseAuthService implements AuthService {
   /// `vi`: the language the app is shown in.
   String get languageCode => _languageCode;
 
-  /// Receives a [SignInFailedError] for every unexpected sign-in failure.
+  /// Receives a [SignInFailedError] for every unexpected sign-in failure
+  /// and a [SignOutFailedError] for every unexpected sign-out failure.
   /// Nothing is reported when `null`.
   final ErrorReporter? reporter;
 
@@ -205,6 +229,21 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
+  @override
+  Future<Result<void, AuthError>> signOut() async {
+    try {
+      await _auth.signOut();
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      final authError = authErrorFromCode(error.code);
+      if (authError == AuthError.unknown) _reportSignOut(error.code);
+      return Err(authError);
+    } on Object {
+      _reportSignOut(SignOutFailedError.unexpectedCode);
+      return const Err(AuthError.unknown);
+    }
+  }
+
   Future<Result<AuthUser, AuthError>> _signIn(
     Future<UserCredential> Function() action, {
     required String method,
@@ -232,21 +271,24 @@ class FirebaseAuthService implements AuthService {
 
   /// Reports an unexpected failure of [method] with the error [code] only:
   /// never the exception, its message or what the user typed (AD-15).
-  void _report(String method, String code) {
+  void _report(String method, String code) =>
+      _send(SignInFailedError(method, code), signInFailedReason);
+
+  /// Reports an unexpected sign-out failure with the error [code] only.
+  void _reportSignOut(String code) =>
+      _send(SignOutFailedError(code), signOutFailedReason);
+
+  void _send(Exception error, String reason) {
     final sink = reporter;
     if (sink == null) return;
     try {
       unawaited(
         sink
-            .recordError(
-              SignInFailedError(method, code),
-              StackTrace.current,
-              reason: signInFailedReason,
-            )
+            .recordError(error, StackTrace.current, reason: reason)
             .catchError((Object _) {}),
       );
     } on Object {
-      // Reporting must never break sign-in.
+      // Reporting must never break sign-in or sign-out.
     }
   }
 

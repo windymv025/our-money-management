@@ -411,5 +411,67 @@
   "settingsSaveFailed": "Không lưu được cài đặt. Hãy thử lại.",
   "@settingsSaveFailed": {
     "description": "Settings screen: message when the server refused to save a setting."
+  },
+  "commonCancel": "Huỷ",
+  "@commonCancel": {
+    "description": "Button that closes a dialog without doing anything."
+  },
+  "signOutAction": "Đăng xuất",
+  "@signOutAction": {
+    "description": "Sign-out row in Settings, account menu item in the sidebar, and the confirm button of the sign-out dialog."
+  },
+  "signOutTitle": "Đăng xuất khỏi máy này?",
+  "@signOutTitle": {
+    "description": "Sign-out dialog title when every change is synced."
+  },
+  "signOutBody": "Dữ liệu của bạn trên máy này sẽ được xoá. Mọi thứ vẫn còn trên máy chủ và được tải lại khi bạn đăng nhập.",
+  "@signOutBody": {
+    "description": "Sign-out dialog body: signing out removes the data kept on this device; it stays on the server."
+  },
+  "signOutPendingTitle": "{count, plural, other{Còn {count} thay đổi chưa đồng bộ}}",
+  "@signOutPendingTitle": {
+    "description": "Sign-out dialog title when some changes on this device are not on the server yet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutPendingBody": "Các thay đổi này chưa lên máy chủ. Đăng xuất bây giờ sẽ làm mất chúng, nên app đồng bộ xong rồi mới đăng xuất.",
+  "@signOutPendingBody": {
+    "description": "Sign-out dialog body when some changes are not synced: the app syncs them first, then signs out."
+  },
+  "signOutSyncThenSignOut": "Đồng bộ rồi đăng xuất",
+  "@signOutSyncThenSignOut": {
+    "description": "Sign-out dialog button when some changes are not synced: wait for them to sync, then sign out."
+  },
+  "signOutSyncing": "{count, plural, other{Đang đồng bộ, còn {count} thay đổi. App sẽ đăng xuất khi xong.}}",
+  "@signOutSyncing": {
+    "description": "Sign-out dialog progress line while waiting for the remaining changes to sync.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutInProgress": "Đang đăng xuất…",
+  "@signOutInProgress": {
+    "description": "Sign-out dialog progress line while signing out and clearing the device."
+  },
+  "signOutFailed": "Không đăng xuất được. Hãy thử lại.",
+  "@signOutFailed": {
+    "description": "Sign-out dialog error line when signing out failed; the user is still signed in."
+  },
+  "settingsAccountHeading": "Tài khoản",
+  "@settingsAccountHeading": {
+    "description": "Settings screen: heading of the account section (sign-in email, sign out)."
+  },
+  "settingsSignedInEmail": "Email đăng nhập",
+  "@settingsSignedInEmail": {
+    "description": "Settings screen: label above the email the user signed in with."
+  },
+  "accountMenuLabel": "Menu tài khoản",
+  "@accountMenuLabel": {
+    "description": "Sidebar footer: tooltip and screen reader label of the button that opens the account menu."
   }
 }

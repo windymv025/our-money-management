@@ -4,15 +4,20 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/flavor.dart';
+import 'package:our_money/app/page_reload.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/domain/sync/local_data_repository.dart';
+import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -199,3 +204,36 @@ void authEmailLanguage(Ref ref) {
     fireImmediately: true,
   );
 }
+
+/// The app's single [PendingChangesRepository]: a count that stays 0 until
+/// the outbox connects its real count (Epic 3). Tests override it.
+@Riverpod(keepAlive: true)
+PendingChangesRepository pendingChangesRepository(Ref ref) =>
+    MemoryPendingChangesRepository();
+
+/// How many changes on this device are not on the server yet: loading until
+/// the repository answers, then every change. Sign-out waits for 0; the
+/// sidebar footer shows it.
+@Riverpod(keepAlive: true)
+Stream<int> pendingChangeCount(Ref ref) =>
+    ref.watch(pendingChangesRepositoryProvider).watchCount();
+
+/// The app's single [LocalDataRepository], which removes the data kept on
+/// the device at sign-out. Overridden in `bootstrap` with the Firestore
+/// adapter.
+@Riverpod(keepAlive: true)
+LocalDataRepository localDataRepository(Ref ref) =>
+    throw UnimplementedError('localDataRepositoryProvider must be overridden.');
+
+/// The app's single [PushService]: [NoopPushService] until push
+/// notifications exist (Story 12.3).
+@Riverpod(keepAlive: true)
+PushService pushService(Ref ref) => const NoopPushService();
+
+/// Reloads the web page; does nothing on other platforms.
+typedef PageReloader = void Function();
+
+/// Reloads the web page after sign-out, so a terminated Firestore web
+/// instance is never used again. Tests override it.
+@Riverpod(keepAlive: true)
+PageReloader pageReloader(Ref ref) => reloadPage;

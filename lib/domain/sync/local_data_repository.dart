@@ -1,0 +1,10 @@
+/// Removes the app data kept on this device (AD-15).
+///
+/// Sign-out calls it after the user is signed out, so the next person on a
+/// shared or sold device finds nothing of the previous user's.
+abstract interface class LocalDataRepository {
+  /// Removes every piece of app data kept on this device, such as the
+  /// Firestore cache. Never throws: a failure is reported by the adapter
+  /// and sign-out goes on.
+  Future<void> clear();
+}

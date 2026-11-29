@@ -4,17 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/domain/sync/local_data_repository.dart';
+import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/push_service.dart';
 
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
+import 'fake_local_data_repository.dart';
+import 'fake_push_service.dart';
 import 'fake_user_settings_repository.dart';
 
 /// The user a [FakeAuthService] signs in by default.
@@ -38,6 +44,9 @@ enum FakeAuthMethod {
 
   /// [AuthService.sendPasswordReset].
   reset,
+
+  /// [AuthService.signOut].
+  signOut,
 }
 
 /// One call to a [FakeAuthService].
@@ -80,11 +89,19 @@ class FakeAuthService implements AuthService {
   /// Every call, in order.
   final List<FakeAuthCall> calls = [];
 
+  /// When set, every call also adds its method name here, so one list can
+  /// hold the calls of several fakes in order.
+  List<String>? log;
+
   /// The error a call answers with, or `null` for success.
   AuthError? Function(FakeAuthCall call) errorFor = (_) => null;
 
   /// When set, every action waits for it before answering.
   Completer<void>? hold;
+
+  /// Whether a successful [signOut] tells the listeners nobody is signed
+  /// in. Off, it stands for a state stream that answers late.
+  bool emitOnSignOut = true;
 
   /// Signed in by a successful sign-in or account creation.
   AuthUser userOnSuccess = testUser;
@@ -144,14 +161,36 @@ class FakeAuthService implements AuthService {
       password: null,
       sharedDevice: null,
     );
-    calls.add(call);
+    _record(call);
     await hold?.future;
     final error = errorFor(call);
     return error == null ? const Ok(null) : Err(error);
   }
 
-  Future<Result<AuthUser, AuthError>> _signIn(FakeAuthCall call) async {
+  /// Signs out: on success nobody is signed in any more, as with Firebase.
+  @override
+  Future<Result<void, AuthError>> signOut() async {
+    const call = (
+      method: FakeAuthMethod.signOut,
+      email: null,
+      password: null,
+      sharedDevice: null,
+    );
+    _record(call);
+    await hold?.future;
+    final error = errorFor(call);
+    if (error != null) return Err(error);
+    if (emitOnSignOut) emit(null);
+    return const Ok(null);
+  }
+
+  void _record(FakeAuthCall call) {
     calls.add(call);
+    log?.add(call.method.name);
+  }
+
+  Future<Result<AuthUser, AuthError>> _signIn(FakeAuthCall call) async {
+    _record(call);
     await hold?.future;
     final error = errorFor(call);
     if (error != null) return Err(error);
@@ -180,12 +219,21 @@ class FakeAuthService implements AuthService {
 /// as the [AnalyticsService], [settings] (by default settings that follow
 /// the device) as the [UserSettingsRepository], and [isWeb] for the web-only
 /// parts.
+///
+/// For sign-out: [localData] (by default a [FakeLocalDataRepository]),
+/// [pendingChanges] (by default a count of 0), [push] (by default a
+/// [FakePushService]) and [pageReloader] (by default one that does
+/// nothing).
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
+  LocalDataRepository? localData,
+  PendingChangesRepository? pendingChanges,
+  PushService? push,
+  PageReloader? pageReloader,
   LinkOpener? linkOpener,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -203,6 +251,16 @@ Widget appWithAuth(
     ),
     analyticsServiceProvider.overrideWithValue(
       analytics ?? FakeAnalyticsService(),
+    ),
+    localDataRepositoryProvider.overrideWithValue(
+      localData ?? FakeLocalDataRepository(),
+    ),
+    pendingChangesRepositoryProvider.overrideWithValue(
+      pendingChanges ?? MemoryPendingChangesRepository(),
+    ),
+    pushServiceProvider.overrideWithValue(push ?? FakePushService()),
+    pageReloaderProvider.overrideWithValue(
+      pageReloader ?? FakePageReloader().call,
     ),
     if (linkOpener != null) linkOpenerProvider.overrideWithValue(linkOpener),
     isWebProvider.overrideWithValue(isWeb),

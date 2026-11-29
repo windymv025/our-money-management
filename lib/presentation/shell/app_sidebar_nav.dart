@@ -48,6 +48,7 @@ class AppSidebarNav extends StatelessWidget {
     required this.onSelected,
     this.pendingCount = 0,
     this.account,
+    this.onSignOut,
   });
 
   /// The selected item, or `null` for none.
@@ -61,6 +62,10 @@ class AppSidebarNav extends StatelessWidget {
 
   /// The signed-in user shown in the footer, or `null` for none.
   final SidebarAccount? account;
+
+  /// Called by "Đăng xuất" in the footer's account menu; `null` hides the
+  /// menu.
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +133,11 @@ class AppSidebarNav extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SidebarFooter(pendingCount: pendingCount, account: account),
+                    SidebarFooter(
+                      pendingCount: pendingCount,
+                      account: account,
+                      onSignOut: onSignOut,
+                    ),
                   ],
                 ),
               ),
@@ -225,19 +234,29 @@ class SidebarAccount {
 /// The foot of the sidebar: a `pending-pill` style line "N thay đổi chờ đồng
 /// bộ", hidden when [pendingCount] is 0, and the signed-in user (initial in
 /// a `surface-container-high` circle, name and optional role), hidden when
-/// [account] is `null`.
+/// [account] is `null`. With [onSignOut], the user row ends with a
+/// `more_vert` button opening the account menu, whose one item is
+/// "Đăng xuất".
 ///
-/// The frame passes 0 and `null` until Story 1.8 adds the pending-changes
-/// port and the user menu.
+/// The frame passes the pending-change count and the signed-in user.
 class SidebarFooter extends StatelessWidget {
   /// Creates the footer.
-  const new({super.key, required this.pendingCount, required this.account});
+  const new({
+    super.key,
+    required this.pendingCount,
+    required this.account,
+    this.onSignOut,
+  });
 
   /// Number of changes waiting to sync.
   final int pendingCount;
 
   /// The signed-in user, or `null` for none.
   final SidebarAccount? account;
+
+  /// Called by "Đăng xuất" in the account menu; `null` hides the menu
+  /// button.
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -346,12 +365,69 @@ class SidebarFooter extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (onSignOut case final signOut?)
+                      _AccountMenuButton(onSignOut: signOut),
                   ],
                 ),
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The `more_vert` button of the footer's user row, at least 48 square,
+/// labelled "Menu tài khoản" (also its tooltip). It opens the account menu,
+/// whose one item is "Đăng xuất".
+class _AccountMenuButton extends StatelessWidget {
+  const new({required this.onSignOut});
+
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = AppLocalizations.of(context);
+    const shape = CircleBorder();
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: Icon(Icons.logout, color: colors.onSurfaceVariant),
+          onPressed: onSignOut,
+          child: Text(
+            l10n.signOutAction,
+            style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+          ),
+        ),
+      ],
+      builder: (context, controller, _) => Tooltip(
+        message: l10n.accountMenuLabel,
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          button: true,
+          label: l10n.accountMenuLabel,
+          child: FocusRing(
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            child: Material(
+              type: MaterialType.transparency,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                customBorder: shape,
+                focusColor: Colors.transparent,
+                child: SizedBox.square(
+                  dimension: AppSpacing.minTouchTarget,
+                  child: Icon(Icons.more_vert, color: colors.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

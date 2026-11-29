@@ -4,15 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
@@ -80,7 +84,8 @@ Finder _rowNode(String label) =>
     find.descendant(of: _row(label), matching: find.byType(MergeSemantics));
 
 Future<void> _tapRow(WidgetTester tester, String label) async {
-  await tester.ensureVisible(_row(label));
+  // Centred, so the row is never under the translucent top bar.
+  await Scrollable.ensureVisible(tester.element(_row(label)), alignment: 0.5);
   await tester.pumpAndSettle();
   await tester.tap(_row(label));
   await tester.pumpAndSettle();
@@ -511,6 +516,105 @@ void main() {
         ?.fontWeight;
     expect(weightOf(vi.settingsThemeDark), FontWeight.w700);
     expect(weightOf(vi.settingsThemeLight), isNot(FontWeight.w700));
+  });
+  group('account', () {
+    Finder signOutRow() => find.ancestor(
+      of: find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.text(vi.signOutAction),
+      ),
+      matching: find.byType(InkWell),
+    );
+
+    testWidgets('the last section shows the sign-in email as it is, then '
+        'Đăng xuất', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(
+          const AuthUser(uid: 'u1', email: 'Lan.Nguyen+Nha@Example.com'),
+        ),
+        location: '/household/settings',
+      );
+
+      final heading = find.text(vi.settingsAccountHeading);
+      final label = find.text(vi.settingsSignedInEmail);
+      final email = find.text('Lan.Nguyen+Nha@Example.com');
+      final row = signOutRow();
+      expect(heading, findsOneWidget);
+      expect(label, findsOneWidget);
+      expect(email, findsOneWidget);
+      expect(row, findsOneWidget);
+      // In this order, after the preview.
+      final preview = find.text(vi.settingsPreviewLabel);
+      final tops = [
+        for (final finder in [preview, heading, label, email, row])
+          tester.getTopLeft(finder).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
+      expect(
+        find.descendant(of: row, matching: find.byIcon(Icons.logout)),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(of: row, matching: find.byType(FocusRing)),
+        findsOneWidget,
+      );
+      final text = tester.widget<Text>(
+        find.descendant(of: row, matching: find.text(vi.signOutAction)),
+      );
+      expect(text.style!.fontSize, AppTypography.bodyLg.fontSize);
+      expect(
+        tester.getSemantics(row),
+        isSemantics(
+          label: vi.signOutAction,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('without an email, only Đăng xuất shows', (tester) async {
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(const AuthUser(uid: 'u1')),
+        location: '/household/settings',
+      );
+
+      expect(find.text(vi.settingsAccountHeading), findsOneWidget);
+      expect(find.text(vi.settingsSignedInEmail), findsNothing);
+      expect(signOutRow(), findsOneWidget);
+    });
+
+    testWidgets('Đăng xuất opens S36', (tester) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+      await Scrollable.ensureVisible(
+        tester.element(signOutRow()),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(signOutRow());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SignOutDialog), findsOneWidget);
+    });
+
+    testWidgets('in English', (tester) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        locale: const Locale('en'),
+      );
+
+      expect(find.text(en.settingsAccountHeading), findsOneWidget);
+      expect(find.text(en.settingsSignedInEmail), findsOneWidget);
+      expect(find.text(testUser.email!), findsOneWidget);
+      expect(find.text(en.signOutAction), findsOneWidget);
+    });
   });
 }
 

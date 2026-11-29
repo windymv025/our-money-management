@@ -9,9 +9,11 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
@@ -52,6 +54,11 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// through [settings], by default the Firestore adapter (`users/{uid}`),
 /// created after the backend is initialized; it reports refused saves to the
 /// same [ErrorReporter].
+///
+/// Sign-out removes the data kept on the device through [localData], by
+/// default the Firestore adapter (`terminate` then `clearPersistence`),
+/// created after the backend is initialized; it reports a failure to the
+/// same [ErrorReporter] and sign-out goes on.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
@@ -61,6 +68,7 @@ void bootstrap(
   ConsentRepository? consent,
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
+  LocalDataRepository? localData,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
   final errorReporter =
@@ -89,6 +97,10 @@ void bootstrap(
             userSettingsRepositoryProvider.overrideWithValue(
               settings ??
                   FirestoreUserSettingsRepository(reporter: errorReporter),
+            ),
+            localDataRepositoryProvider.overrideWithValue(
+              localData ??
+                  FirestoreLocalDataRepository(reporter: errorReporter),
             ),
             analyticsServiceProvider.overrideWithValue(
               analytics ??
