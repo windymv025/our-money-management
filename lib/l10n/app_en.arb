@@ -110,5 +110,14 @@
   "signOutFailed": "Could not sign out. Please try again.",
   "settingsAccountHeading": "Account",
   "settingsSignedInEmail": "Sign-in email",
-  "accountMenuLabel": "Account menu"
+  "accountMenuLabel": "Account menu",
+  "commonClose": "Close",
+  "homeScreenHintTitle": "Add OurMoney to your Home Screen",
+  "homeScreenHintIntro": "Open OurMoney like an app, right from your iPhone Home Screen.",
+  "homeScreenHintStepShare": "Tap Safari's Share button (the square with an arrow pointing up). From iOS 26, it is in the \"•••\" menu.",
+  "homeScreenHintStepAdd": "Choose \"Add to Home Screen\". If you do not see it, scroll down the list.",
+  "homeScreenHintStepConfirm": "Tap \"Add\", then open OurMoney from the new icon.",
+  "homeScreenHintWhyHeading": "Why add it",
+  "homeScreenHintWhyData": "If you do not open OurMoney in Safari for 7 days, Safari may delete changes on this phone that are not synced yet. Opened from the Home Screen, it does not have this limit.",
+  "homeScreenHintWhyReminders": "Reminders to record only work once OurMoney is on your Home Screen."
 }

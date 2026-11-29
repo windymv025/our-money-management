@@ -372,6 +372,95 @@ Fork PRs and runs without the secrets `CLOUDFLARE_API_TOKEN` and
 an existing Worker: until the first push to `main` deploys it, PR previews
 are skipped with a notice and the job stays green.
 
+## Installable web app (Story 1.9)
+
+The web build installs like an app (Chrome on Android and desktop "Install",
+Safari on iPhone "Add to Home Screen") and opens offline once it has been
+opened online.
+
+- **Manifest** (`web/manifest.json`): `id`, `start_url` and `scope` `/`,
+  `display: standalone`, name "OurMoney" (placeholder until Epic 5),
+  `theme_color` = DESIGN `colors.primary`, `background_color` =
+  `colors.surface`, icons 192 and 512, plain and maskable. iOS uses
+  `icons/apple-touch-icon.png` (180 × 180, from `Icon-maskable-512.png`) and
+  the `apple-mobile-web-app-*` tags of `web/index.html`.
+- **Build id:** `index.html` sets `window.ourMoneyBuild =
+  {{flutter_service_worker_version}}`. `flutter build web` puts a new random
+  id there on every build (the default `--pwa-strategy`; keep it). `flutter
+  run` and `flutter drive` put `null`, so development and the e2e tests
+  register no service worker.
+- **Service worker** (`web/sw.js`, registered by `web/sw_client.js` as
+  `sw.js?v=<build id>` with `updateViaCache: 'none'`): one cache per build,
+  `ourmoney-shell-<build id>`.
+  - Install: `index.html`, `flutter_bootstrap.js`, `sw_client.js`,
+    `main.dart.js`, `manifest.json`, `assets/AssetManifest.bin.json` and
+    `assets/FontManifest.json` must all load past the HTTP cache, or the
+    new build is not installed and the old one keeps running (it tries
+    again at the next start). Then, best effort: the fonts of
+    `FontManifest.json`, the icons, `favicon.png`, and every URL the
+    previous build had cached.
+  - After Flutter's first frame the page sends the files it loaded
+    (CanvasKit, fonts, Firebase JS SDK) to be cached as well.
+  - Page loads go to the network first (3 s at most), so `index.html`
+    always knows the newest build id; offline or slow, the cached
+    `index.html` answers. The app's own files come from the cache first.
+    Cached from other origins: only `https://www.gstatic.com/firebasejs/`
+    and `https://fonts.gstatic.com/`, whose URLs never change content
+    (without the Firebase JS SDK, an offline start waits 15 seconds for
+    `Firebase.initializeApp` and fails). Firestore, Auth, App Check,
+    Sentry, `/__/…`, POST requests and everything else go straight to the
+    network.
+  - Flutter's own `flutter_service_worker.js` is still in `build/web` but
+    is never registered (`web/flutter_bootstrap.js` passes no service
+    worker settings); CanvasKit loads from `canvaskit/` on this origin,
+    not the gstatic CDN, so it can be cached.
+- **A new deploy runs at the next start, not at once.** The start that sees
+  a new build id still runs the cached build and installs the new one in
+  the background. At the next start, before Flutter runs, the waiting build
+  takes over and the page reloads once (guarded in `sessionStorage`), so a
+  start normally runs files of one build only. `index.html` is the
+  exception: it always comes from the network when online, so the start
+  that sees a new build runs the new `index.html` with the old build's
+  scripts; keep its changes compatible with the previous build. With two
+  deploys since the last start, the older waiting build takes over first
+  and the newest one at a later start. A takeover that lands after
+  the 3 s wait (Chrome waits until the old worker is idle) can still switch
+  builds under a page that is already running. With another window of the app
+  open, the takeover waits (3 s) and the old build runs until every other
+  window is closed. A build whose install fails is simply retried.
+- **Offline is the app shell only, for now.** Web keeps Firestore in a
+  memory cache (persistent cache on web is deferred, AD-2), so an offline
+  start shows the app but cannot read the consent state or any data yet and
+  may stop at S2; offline data on web comes with FR-20 (Epic 2) and the
+  outbox (Epic 3).
+- **Screen readers:** `bootstrap` turns the semantics tree on at start on
+  web (`keepSemanticsOn`), so there is no hidden "Enable accessibility"
+  button to find first.
+- **S5 "Thêm vào màn hình chính":** only in Safari on an iPhone or iPod, in
+  a tab (not opened from the Home Screen: neither `navigator.standalone`
+  nor `display-mode: standalone`), once per device (`localStorage`
+  `ourmoney.home_screen_hint_shown`; when storage is blocked, once per page
+  load). It opens over the app after sign-in and consent. Never on Android,
+  desktop, iPad, other iPhone browsers (Chrome, Firefox, Edge, …) or in-app
+  browsers (Zalo, Facebook).
+- **Unit tests:** `test/web/*.test.mjs` run the service worker and its page
+  script under `node --test` (no packages); `flutter test` runs them through
+  `test/web/web_shell_test.dart`, so `node` must be on the PATH.
+
+Manual checks after a deploy to `dev` (Vuong):
+
+- [ ] Safari on iPhone, in a tab: sign in (email; Google popup), consent,
+  S5 shows once; reload: no S5. Add to Home Screen, open from the icon: no
+  S5, standalone, Google sign-in popup works.
+- [ ] iPhone from the Home Screen: open the Home Screen icon once online
+  first (a Home Screen app has its own storage, apart from the Safari tab),
+  then in flight mode: the app opens (shell only, see above).
+- [ ] Chrome on Android and on a computer: "Install app" is offered, the
+  installed app opens standalone, no S5; DevTools > Application shows the
+  manifest without errors and `sw.js` active.
+- [ ] Offline (DevTools > Network > Offline) and reload: the app opens.
+  Deploy again, reload twice: the second reload runs the new build.
+
 ## Console checklist (Vuong)
 
 Done by the agent on 2026-11-28 (Firebase MCP): projects `ourmoney-dev` and

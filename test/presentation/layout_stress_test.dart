@@ -8,6 +8,7 @@ import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -16,18 +17,22 @@ import 'package:our_money/presentation/splash/splash_screen.dart';
 import '../support/auth_harness.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
+import '../support/fake_home_screen_hint_service.dart';
 import '../support/long_text_localizations.dart';
 
-/// The narrowest phone of NFR-11.
-const Size _narrowPhone = Size(360, 800);
+/// The layouts every screen must hold, each with every string 40% longer.
+const List<({String name, Size size, double textScale})> _layouts = [
+  // The narrowest phone and the largest text size of NFR-11.
+  (name: '360×800, 200% text', size: Size(360, 800), textScale: 2),
+  // Web reflow down to 320 CSS px (Story 1.9, WCAG 1.4.10).
+  (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
+];
 
-/// The largest text size of NFR-11.
-const double _largestText = 2;
-
-/// Every screen of Epic 1, S36 included, at 360×800, at 200% text and with
-/// every string 40% longer, in both languages (NFR-11, DESIGN "Co giãn
-/// chữ"): nothing overflows. An overflow is a Flutter error, which fails
-/// the test.
+/// Every screen of Epic 1, S36 and S5 included, at 360×800 with 200% text
+/// and at 320×640 with 100% text, with every string 40% longer, in both
+/// languages (NFR-11, DESIGN "Co giãn chữ"): nothing overflows, so nothing
+/// needs a sideways scroll. An overflow is a Flutter error, which fails the
+/// test.
 void main() {
   test('long strings are 40% longer and keep their placeholders', () {
     expect(lengthened('Sổ'), 'Sổ ');
@@ -48,134 +53,153 @@ void main() {
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
-    group('$locale, 360×800, 200% text, strings +40%', () {
-      Future<void> pumpAt(
-        WidgetTester tester, {
-        required String location,
-        FakeAuthService? auth,
-        FakeConsentRepository? consent,
-        MemoryPendingChangesRepository? pendingChanges,
-        bool settle = true,
-      }) async {
-        await pumpAuthApp(
-          tester,
-          auth: auth ?? FakeAuthService.signedIn(),
-          consent: consent,
-          pendingChanges: pendingChanges,
-          location: location,
-          locale: locale,
-          // Explicit although it is the default: NFR-11 names this size.
-          // ignore: avoid_redundant_argument_values
-          size: _narrowPhone,
-          textScale: _largestText,
-          longText: true,
-          settle: settle,
-        );
-        if (!settle) await tester.pump(const Duration(milliseconds: 500));
-        expect(tester.takeException(), isNull);
-      }
+    for (final layout in _layouts) {
+      group('$locale, ${layout.name}, strings +40%', () {
+        Future<void> pumpAt(
+          WidgetTester tester, {
+          required String location,
+          FakeAuthService? auth,
+          FakeConsentRepository? consent,
+          MemoryPendingChangesRepository? pendingChanges,
+          FakeHomeScreenHintService? homeScreenHint,
+          bool settle = true,
+        }) async {
+          await pumpAuthApp(
+            tester,
+            auth: auth ?? FakeAuthService.signedIn(),
+            consent: consent,
+            pendingChanges: pendingChanges,
+            homeScreenHint: homeScreenHint,
+            location: location,
+            locale: locale,
+            size: layout.size,
+            textScale: layout.textScale,
+            longText: true,
+            settle: settle,
+          );
+          if (!settle) await tester.pump(const Duration(milliseconds: 500));
+          expect(tester.takeException(), isNull);
+        }
 
-      testWidgets('splash', (tester) async {
-        await pumpAt(
-          tester,
-          location: '/home',
-          auth: FakeAuthService.loading(),
-          settle: false,
-        );
-        expect(find.byType(SplashScreen), findsOneWidget);
-      });
-
-      for (final (path, screen) in [
-        ('/sign-in', SignInScreen),
-        ('/sign-in/email', EmailSignInScreen),
-        ('/sign-in/create', CreateAccountScreen),
-        ('/sign-in/reset', ResetPasswordScreen),
-      ]) {
-        testWidgets('$screen', (tester) async {
+        testWidgets('splash', (tester) async {
           await pumpAt(
             tester,
-            location: '/sign-in',
-            auth: FakeAuthService.signedOut(),
+            location: '/home',
+            auth: FakeAuthService.loading(),
+            settle: false,
           );
-          // Opened from S1, as the user does: a deep link to an email
-          // screen lands on S1.
-          routerOf(tester).go(path);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(find.byType(screen), findsOneWidget);
+          expect(find.byType(SplashScreen), findsOneWidget);
         });
-      }
 
-      testWidgets('ConsentScreen', (tester) async {
-        await pumpAt(
-          tester,
-          location: '/home',
-          consent: FakeConsentRepository.none(),
-        );
-        expect(find.byType(ConsentScreen), findsOneWidget);
-      });
-
-      for (final pending in [0, 3]) {
-        testWidgets('SignOutDialog, $pending pending', (tester) async {
-          await pumpAt(
-            tester,
-            location: '/household/settings',
-            pendingChanges: MemoryPendingChangesRepository(count: pending),
-          );
-          final strings = lookupAppLocalizations(locale);
-          final row = find.text(lengthened(strings.signOutAction));
-          await tester.ensureVisible(row);
-          await tester.pumpAndSettle();
-          await tester.tap(row);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(find.byType(SignOutDialog), findsOneWidget);
-          if (pending > 0) {
-            // Waiting for the sync: the longest content of S36.
-            await tester.tap(
-              find
-                  .descendant(
-                    of: find.byType(SignOutDialog),
-                    matching: find.byType(TextButton),
-                  )
-                  .last,
+        for (final (path, screen) in [
+          ('/sign-in', SignInScreen),
+          ('/sign-in/email', EmailSignInScreen),
+          ('/sign-in/create', CreateAccountScreen),
+          ('/sign-in/reset', ResetPasswordScreen),
+        ]) {
+          testWidgets('$screen', (tester) async {
+            await pumpAt(
+              tester,
+              location: '/sign-in',
+              auth: FakeAuthService.signedOut(),
             );
-            await tester.pump(const Duration(milliseconds: 500));
+            // Opened from S1, as the user does: a deep link to an email
+            // screen lands on S1.
+            routerOf(tester).go(path);
+            await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            expect(
-              find.text(lengthened(strings.signOutSyncing(pending))),
-              findsOneWidget,
-            );
-          }
-        });
-      }
+            expect(find.byType(screen), findsOneWidget);
+          });
+        }
 
-      for (final destination in AppDestination.values) {
-        testWidgets('${destination.name} (${destination.path})', (
-          tester,
-        ) async {
-          await pumpAt(tester, location: destination.path);
-          final page = tester.widget<DestinationPage>(
-            find.byType(DestinationPage),
+        testWidgets('ConsentScreen', (tester) async {
+          await pumpAt(
+            tester,
+            location: '/home',
+            consent: FakeConsentRepository.none(),
           );
-          expect(page.destination, destination);
-          if (destination == AppDestination.settings) {
-            expect(find.byType(SettingsScreen), findsOneWidget);
-            // The long strings and the large text are really in place.
-            final strings = lookupAppLocalizations(locale);
-            expect(
-              find.text(lengthened(strings.settingsLanguageHeading)),
-              findsOneWidget,
-            );
-            expect(
-              MediaQuery.textScalerOf(
-                tester.element(find.byType(SettingsScreen)),
-              ).scale(1),
-              _largestText,
-            );
-          }
+          expect(find.byType(ConsentScreen), findsOneWidget);
         });
-      }
-    });
+
+        testWidgets('HomeScreenHintSheet (S5)', (tester) async {
+          await pumpAt(
+            tester,
+            location: '/home',
+            homeScreenHint: FakeHomeScreenHintService(),
+          );
+          expect(find.byType(HomeScreenHintSheet), findsOneWidget);
+          final strings = lookupAppLocalizations(locale);
+          final last = find.text(
+            lengthened(strings.homeScreenHintWhyReminders),
+          );
+          await tester.ensureVisible(last);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(last.hitTestable(), findsOneWidget);
+        });
+
+        for (final pending in [0, 3]) {
+          testWidgets('SignOutDialog, $pending pending', (tester) async {
+            await pumpAt(
+              tester,
+              location: '/household/settings',
+              pendingChanges: MemoryPendingChangesRepository(count: pending),
+            );
+            final strings = lookupAppLocalizations(locale);
+            final row = find.text(lengthened(strings.signOutAction));
+            await tester.ensureVisible(row);
+            await tester.pumpAndSettle();
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(find.byType(SignOutDialog), findsOneWidget);
+            if (pending > 0) {
+              // Waiting for the sync: the longest content of S36.
+              await tester.tap(
+                find
+                    .descendant(
+                      of: find.byType(SignOutDialog),
+                      matching: find.byType(TextButton),
+                    )
+                    .last,
+              );
+              await tester.pump(const Duration(milliseconds: 500));
+              expect(tester.takeException(), isNull);
+              expect(
+                find.text(lengthened(strings.signOutSyncing(pending))),
+                findsOneWidget,
+              );
+            }
+          });
+        }
+
+        for (final destination in AppDestination.values) {
+          testWidgets('${destination.name} (${destination.path})', (
+            tester,
+          ) async {
+            await pumpAt(tester, location: destination.path);
+            final page = tester.widget<DestinationPage>(
+              find.byType(DestinationPage),
+            );
+            expect(page.destination, destination);
+            if (destination == AppDestination.settings) {
+              expect(find.byType(SettingsScreen), findsOneWidget);
+              // The long strings and the large text are really in place.
+              final strings = lookupAppLocalizations(locale);
+              expect(
+                find.text(lengthened(strings.settingsLanguageHeading)),
+                findsOneWidget,
+              );
+              expect(
+                MediaQuery.textScalerOf(
+                  tester.element(find.byType(SettingsScreen)),
+                ).scale(1),
+                layout.textScale,
+              );
+            }
+          });
+        }
+      });
+    }
   }
 }

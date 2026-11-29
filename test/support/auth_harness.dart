@@ -12,6 +12,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
 import 'fake_auth_service.dart';
@@ -29,8 +30,8 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// default a user who consented) and [settings] (by default settings that
 /// follow the device) on a view of [size] and a device in [locale], opening
 /// [location] like a deep link, and lets it settle. The sign-out ports
-/// ([localData], [pendingChanges], [push], [pageReloader]) default as in
-/// [appWithAuth].
+/// ([localData], [pendingChanges], [push], [pageReloader]) and
+/// [homeScreenHint] (S5 never shows) default as in [appWithAuth].
 ///
 /// With [longText], every string is 40% longer ([LongTextLocalizations]).
 /// Returns the app's [GoRouter].
@@ -46,6 +47,7 @@ Future<GoRouter> pumpAuthApp(
   PushService? push,
   PageReloader? pageReloader,
   LinkOpener? linkOpener,
+  HomeScreenHintService? homeScreenHint,
   bool isWeb = false,
   String? location,
   Locale locale = fallbackLocale,
@@ -78,6 +80,7 @@ Future<GoRouter> pumpAuthApp(
       push: push,
       pageReloader: pageReloader,
       linkOpener: linkOpener,
+      homeScreenHint: homeScreenHint,
       isWeb: isWeb,
       child: longText
           ? const OurMoneyApp(

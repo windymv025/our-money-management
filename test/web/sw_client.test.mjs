@@ -1,0 +1,324 @@
+// Tests of web/sw_client.js, which registers the service worker and tells
+// flutter_bootstrap.js when Flutter may start (Story 1.9).
+//
+// Run with `node --test test/web/sw_client.test.mjs` (no packages): the
+// script runs in a `node:vm` context with a fake `window`, `navigator`,
+// `sessionStorage`, `performance` and timers. test/web/web_shell_test.dart
+// runs it as part of `flutter test`.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../../web/sw_client.js', import.meta.url), 'utf8');
+
+const PENDING = Symbol('pending');
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Whether [promise] has resolved, after letting pending work run. */
+async function state(promise) {
+  await flush();
+  return Promise.race([promise.then(() => 'resolved'), flush().then(() => PENDING)]);
+}
+
+function fakeWorker(scriptURL) {
+  const messages = [];
+  return {
+    scriptURL,
+    messages,
+    postMessage(message) {
+      // Copied out of the script's realm, as postMessage would.
+      messages.push(JSON.parse(JSON.stringify(message)));
+    },
+  };
+}
+
+/**
+ * Runs web/sw_client.js. [register] is the registration the browser gives
+ * (`{waiting, active}`), an Error (register rejects), 'hang' (never
+ * answers) or a function returning one of those.
+ */
+function loadClient({
+  build = '"4242" /* note */',
+  serviceWorker = true,
+  register = {},
+  session = {},
+  sessionThrows = false,
+  resources = [],
+} = {}) {
+  const timers = [];
+  const windowListeners = {};
+  const containerListeners = {};
+  const registerCalls = [];
+  const reloads = [];
+  const store = new Map(Object.entries(session));
+  let resolveReady;
+  const ready = new Promise((resolve) => {
+    resolveReady = resolve;
+  });
+  const container = {
+    ready,
+    register(url, options) {
+      registerCalls.push({ url, options: JSON.parse(JSON.stringify(options)) });
+      const answer = typeof register === 'function' ? register() : register;
+      if (answer === 'hang') return new Promise(() => {});
+      if (answer instanceof Error) return Promise.reject(answer);
+      return Promise.resolve(answer);
+    },
+    addEventListener(type, listener) {
+      (containerListeners[type] ??= new Set()).add(listener);
+    },
+    removeEventListener(type, listener) {
+      containerListeners[type]?.delete(listener);
+    },
+  };
+  const context = {
+    Promise,
+    URL,
+    navigator: serviceWorker ? { serviceWorker: container } : {},
+    sessionStorage: {
+      getItem(key) {
+        if (sessionThrows) throw new Error('SecurityError');
+        return store.has(key) ? store.get(key) : null;
+      },
+      setItem(key, value) {
+        if (sessionThrows) throw new Error('SecurityError');
+        store.set(key, value);
+      },
+    },
+    performance: {
+      getEntriesByType(type) {
+        return type === 'resource' ? resources.map((name) => ({ name })) : [];
+      },
+    },
+    location: {
+      reload() {
+        reloads.push(true);
+      },
+    },
+    addEventListener(type, listener) {
+      windowListeners[type] = listener;
+    },
+    setTimeout(fn, ms) {
+      timers.push({ fn, ms, cleared: false });
+      return timers.length;
+    },
+    clearTimeout(id) {
+      if (id && timers[id - 1]) timers[id - 1].cleared = true;
+    },
+    encodeURIComponent,
+    String,
+  };
+  context.window = context;
+  vm.createContext(context);
+  // As index.html does after `flutter build web` puts the build id in.
+  vm.runInContext(`window.ourMoneyBuild = ${build};`, context);
+  vm.runInContext(source, context, { filename: 'sw_client.js' });
+  return {
+    ready: context.ourMoneyShellReady,
+    registerCalls,
+    reloads,
+    store,
+    timers,
+    resolveReady,
+    fireTimers(ms) {
+      for (const timer of timers) {
+        if (timer.ms === ms && !timer.cleared) {
+          timer.cleared = true;
+          timer.fn();
+        }
+      }
+    },
+    controllerChange() {
+      for (const listener of containerListeners.controllerchange ?? []) listener();
+    },
+    controllerListeners: () => containerListeners.controllerchange?.size ?? 0,
+    firstFrame() {
+      windowListeners['flutter-first-frame']?.();
+    },
+    hasFirstFrameListener: () => 'flutter-first-frame' in windowListeners,
+  };
+}
+
+test('without a build id (flutter run, flutter drive) nothing is registered '
+  + 'and Flutter starts at once', async () => {
+  const client = loadClient({ build: 'null /* note */' });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(client.registerCalls, []);
+  assert.equal(client.hasFirstFrameListener(), false);
+});
+
+test('without service worker support Flutter starts at once', async () => {
+  const client = loadClient({ serviceWorker: false });
+
+  assert.equal(await state(client.ready), 'resolved');
+});
+
+test('first visit: registers sw.js for this build and Flutter starts', async () => {
+  const client = loadClient({ register: { installing: fakeWorker() } });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(client.registerCalls, [
+    { url: 'sw.js?v=4242', options: { updateViaCache: 'none' } },
+  ]);
+  assert.deepEqual(client.reloads, []);
+});
+
+test('a build already active: Flutter starts without a reload', async () => {
+  const client = loadClient({ register: { active: fakeWorker() } });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(client.reloads, []);
+});
+
+test('a waiting new build takes over: the page reloads once and Flutter '
+  + 'does not start on the old build', async () => {
+  const waiting = fakeWorker();
+  const client = loadClient({ register: { waiting, active: fakeWorker() } });
+
+  await flush();
+  assert.deepEqual(waiting.messages, [{ type: 'activate-update' }]);
+  assert.equal(await state(client.ready), PENDING);
+
+  client.controllerChange();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.get('ourmoney.shell_reload.4242'), '1');
+  assert.equal(client.controllerListeners(), 0);
+  assert.equal(await state(client.ready), PENDING);
+  // A second controllerchange does not reload again.
+  client.controllerChange();
+  assert.deepEqual(client.reloads, [true]);
+});
+
+test('a waiting build older than the page (two deploys since the last '
+  + 'start): the reload guard names the waiting build, so the newest one '
+  + 'still takes over after the reload', async () => {
+  const older = fakeWorker('https://ourmoney.example/sw.js?v=4141');
+  const client = loadClient({ register: { waiting: older, active: fakeWorker() } });
+  await flush();
+
+  client.controllerChange();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.get('ourmoney.shell_reload.4141'), '1');
+  assert.equal(client.store.has('ourmoney.shell_reload.4242'), false);
+
+  // After the reload, this page's build is the one waiting: it takes over too.
+  const newest = fakeWorker('https://ourmoney.example/sw.js?v=4242');
+  loadClient({
+    register: { waiting: newest, active: fakeWorker() },
+    session: Object.fromEntries(client.store),
+  });
+  await flush();
+  assert.deepEqual(newest.messages, [{ type: 'activate-update' }]);
+});
+
+test('no takeover within 3 s (another window is open): the old build runs', async () => {
+  const waiting = fakeWorker();
+  const client = loadClient({ register: { waiting, active: fakeWorker() } });
+  await flush();
+
+  client.fireTimers(3000);
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(client.reloads, []);
+  assert.equal(client.controllerListeners(), 0);
+});
+
+test('after one reload for this build it never reloads again', async () => {
+  const waiting = fakeWorker();
+  const client = loadClient({
+    register: { waiting, active: fakeWorker() },
+    session: { 'ourmoney.shell_reload.4242': '1' },
+  });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(waiting.messages, []);
+  assert.deepEqual(client.reloads, []);
+});
+
+test('without sessionStorage (private mode) the takeover still works', async () => {
+  const client = loadClient({
+    register: { waiting: fakeWorker(), active: fakeWorker() },
+    sessionThrows: true,
+  });
+  await flush();
+
+  client.controllerChange();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(await state(client.ready), PENDING);
+});
+
+test('a waiting worker without an active one (first install) is not pushed', async () => {
+  const waiting = fakeWorker();
+  const client = loadClient({ register: { waiting } });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(waiting.messages, []);
+});
+
+test('when register fails, Flutter starts', async () => {
+  const client = loadClient({ register: new Error('SecurityError') });
+
+  assert.equal(await state(client.ready), 'resolved');
+});
+
+test('when register throws, Flutter starts', async () => {
+  const client = loadClient({
+    register: () => {
+      throw new Error('not allowed');
+    },
+  });
+
+  assert.equal(await state(client.ready), 'resolved');
+});
+
+test('when register takes more than 3 s, Flutter starts, and a late '
+  + 'waiting build is not activated under it', async () => {
+  let answer;
+  const late = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const waiting = fakeWorker();
+  const client = loadClient({ register: () => late });
+  assert.equal(await state(client.ready), PENDING);
+
+  client.fireTimers(3000);
+  assert.equal(await state(client.ready), 'resolved');
+
+  answer({ waiting, active: fakeWorker() });
+  await flush();
+  assert.deepEqual(waiting.messages, []);
+  assert.deepEqual(client.reloads, []);
+});
+
+test('after the first frame the loaded files go to the active worker', async () => {
+  const active = fakeWorker();
+  const resources = [
+    'https://ourmoney.example/canvaskit/canvaskit.wasm',
+    'https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js',
+  ];
+  const client = loadClient({ register: { active }, resources });
+  await state(client.ready);
+
+  client.firstFrame();
+  client.resolveReady({ active });
+  await flush();
+
+  assert.deepEqual(active.messages, [{ type: 'cache-urls', urls: resources }]);
+});
+
+test('the first frame before any active worker sends nothing', async () => {
+  const installing = fakeWorker();
+  const client = loadClient({ register: { installing } });
+  await state(client.ready);
+
+  client.firstFrame();
+  client.resolveReady({ installing, active: null });
+  await flush();
+
+  assert.deepEqual(installing.messages, []);
+});

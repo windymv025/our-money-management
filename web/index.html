@@ -32,11 +32,12 @@
   -->
   <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
 
-  <!-- iOS meta tags & icons -->
+  <!-- Installable web app (Story 1.9): iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="OurMoney">
-  <link rel="apple-touch-icon" href="icons/Icon-maskable-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
 
   <!-- Favicon -->
@@ -47,13 +48,19 @@
 </head>
 <body>
   <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
+    The build id: `flutter build web` puts a new random id here on every
+    build; `flutter run` and `flutter drive` put `null`, so no service worker
+    is registered while developing or testing.
   -->
+  <script>
+    window.ourMoneyBuild = {{flutter_service_worker_version}};
+  </script>
+  <!--
+    Registers the app shell service worker (sw.js) for this build and holds
+    Flutter until it knows which build runs (sw_client.js). It must run
+    before flutter_bootstrap.js, which waits for `window.ourMoneyShellReady`.
+  -->
+  <script src="sw_client.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

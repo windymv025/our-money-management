@@ -473,5 +473,41 @@
   "accountMenuLabel": "Menu tài khoản",
   "@accountMenuLabel": {
     "description": "Sidebar footer: tooltip and screen reader label of the button that opens the account menu."
+  },
+  "commonClose": "Đóng",
+  "@commonClose": {
+    "description": "Button that closes a sheet or panel."
+  },
+  "homeScreenHintTitle": "Thêm OurMoney vào màn hình chính",
+  "@homeScreenHintTitle": {
+    "description": "S5 title: asks Safari users on iPhone to add the web app to the Home Screen."
+  },
+  "homeScreenHintIntro": "Mở OurMoney như một app, ngay từ màn hình chính của iPhone.",
+  "@homeScreenHintIntro": {
+    "description": "S5: one line under the title saying what adding to the Home Screen gives."
+  },
+  "homeScreenHintStepShare": "Chạm nút Chia sẻ (ô vuông có mũi tên lên) của Safari. Từ iOS 26, nút này nằm trong menu \"•••\".",
+  "@homeScreenHintStepShare": {
+    "description": "S5 step 1: tap Safari's Share button; describes its icon and says it is in the \"•••\" menu from iOS 26."
+  },
+  "homeScreenHintStepAdd": "Chọn \"Thêm vào MH chính\". Không thấy thì cuộn xuống danh sách.",
+  "@homeScreenHintStepAdd": {
+    "description": "S5 step 2: choose the Add to Home Screen action; uses the exact label iOS shows in Vietnamese (\"Thêm vào MH chính\")."
+  },
+  "homeScreenHintStepConfirm": "Chạm \"Thêm\", rồi mở OurMoney từ biểu tượng mới.",
+  "@homeScreenHintStepConfirm": {
+    "description": "S5 step 3: confirm with Add, then open the app from the new icon."
+  },
+  "homeScreenHintWhyHeading": "Vì sao nên thêm",
+  "@homeScreenHintWhyHeading": {
+    "description": "S5: heading over the reasons to add the app to the Home Screen."
+  },
+  "homeScreenHintWhyData": "Nếu 7 ngày không mở OurMoney trên Safari, Safari có thể xoá các thay đổi chưa đồng bộ trên máy này. Mở từ màn hình chính thì không bị giới hạn này.",
+  "@homeScreenHintWhyData": {
+    "description": "S5 reason 1: Safari may delete unsynced changes after 7 days without a visit, unless the app is on the Home Screen."
+  },
+  "homeScreenHintWhyReminders": "Nhắc ghi sổ chỉ chạy khi OurMoney đã có trên màn hình chính.",
+  "@homeScreenHintWhyReminders": {
+    "description": "S5 reason 2: reminders to record only work once the app is on the Home Screen."
   }
 }
