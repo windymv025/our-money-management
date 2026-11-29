@@ -97,5 +97,18 @@
   "settingsTextSizeValue": "{percent}%",
   "settingsPreviewLabel": "Preview",
   "settingsPreviewSample": "Example: {amount} on {date}",
-  "settingsSaveFailed": "Your settings could not be saved. Please try again."
+  "settingsSaveFailed": "Your settings could not be saved. Please try again.",
+  "commonCancel": "Cancel",
+  "signOutAction": "Sign out",
+  "signOutTitle": "Sign out on this device?",
+  "signOutBody": "Your data on this device will be removed. Everything stays on the server and comes back when you sign in.",
+  "signOutPendingTitle": "{count, plural, one{1 change is not synced yet} other{{count} changes are not synced yet}}",
+  "signOutPendingBody": "These changes are not on the server yet. Signing out now would lose them, so the app syncs them first, then signs you out.",
+  "signOutSyncThenSignOut": "Sync, then sign out",
+  "signOutSyncing": "{count, plural, one{Syncing, 1 change left. You will be signed out when it is done.} other{Syncing, {count} changes left. You will be signed out when it is done.}}",
+  "signOutInProgress": "Signing out…",
+  "signOutFailed": "Could not sign out. Please try again.",
+  "settingsAccountHeading": "Account",
+  "settingsSignedInEmail": "Sign-in email",
+  "accountMenuLabel": "Account menu"
 }

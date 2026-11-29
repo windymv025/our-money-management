@@ -9,6 +9,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -39,8 +40,9 @@ int snapTextScalePercent(double scale) {
   );
 }
 
-/// S34, settings (FR-43, FR-44, NFR-11): the app language, and under
-/// "Hiển thị" light or dark and the text size, with a preview line.
+/// S34, settings (FR-1, FR-43, FR-44, NFR-11): the app language; under
+/// "Hiển thị" light or dark and the text size, with a preview line; and
+/// last, under "Tài khoản", the sign-in email and "Đăng xuất" (S36).
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The
@@ -66,6 +68,7 @@ class _SettingsContent extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
+    final email = ref.watch(authStateProvider.select((a) => a.value?.email));
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -111,6 +114,24 @@ class _SettingsContent extends ConsumerWidget {
               const _TextSizeSection(),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
+              _SectionHeading(l10n.settingsAccountHeading),
+              if (email != null && email.isNotEmpty) ...[
+                _GroupLabel(l10n.settingsSignedInEmail),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceSm,
+                  ),
+                  // As the user typed it, never translated or reformatted.
+                  child: Text(
+                    email,
+                    style: AppTypography.bodyLg.copyWith(
+                      color: context.appColors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.spaceSm),
+              ],
+              const _SignOutRow(),
             ],
           ),
         ),
@@ -317,6 +338,48 @@ class _TextSizeSectionState extends ConsumerState<_TextSizeSection> {
         ),
       ],
     );
+  }
+}
+
+/// "Đăng xuất": opens S36.
+class _SignOutRow extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final row = Material(
+      type: MaterialType.transparency,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          onTap: () => unawaited(showSignOutDialog(context)),
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: hubLinkRowMinHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceSm),
+              child: Row(
+                children: [
+                  Icon(Icons.logout, color: colors.onSurfaceVariant),
+                  const SizedBox(width: AppSpacing.spaceMd),
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context).signOutAction,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return MergeSemantics(child: Semantics(button: true, child: row));
   }
 }
 

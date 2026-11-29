@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -394,7 +396,8 @@ void main() {
             .color,
         Colors.transparent,
       );
-      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(8));
+      // The eight items and the account menu button of the footer.
+      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(9));
     });
 
     testWidgets('page has the destination heading and margin 32', (
@@ -433,13 +436,65 @@ void main() {
       );
     });
 
-    testWidgets('footer is empty in the frame', (tester) async {
-      await pumpShell(tester, size: expandedSize);
+    testWidgets('footer shows the signed-in user and the pending count', (
+      tester,
+    ) async {
+      final pending = MemoryPendingChangesRepository();
+      await pumpShell(tester, size: expandedSize, pendingChanges: pending);
 
       final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
       expect(footer.pendingCount, 0);
-      expect(footer.account, isNull);
+      expect(footer.account?.name, testUser.displayName);
+      expect(footer.account?.role, isNull);
+      expect(footer.onSignOut, isNotNull);
+      expect(_inSidebar(find.text('L')), findsOneWidget);
+      expect(_inSidebar(find.text('Lan')), findsOneWidget);
       expect(find.byIcon(Icons.sync), findsNothing);
+
+      pending.count = 2;
+      await tester.pumpAndSettle();
+      expect(_inSidebar(find.text(vi.pendingSyncCount(2))), findsOneWidget);
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+
+      pending.count = 0;
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.sync), findsNothing);
+    });
+
+    testWidgets('the account menu button is labelled, at least 48, and '
+        'offers Đăng xuất', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(tester, size: expandedSize);
+
+      final button = _inSidebar(find.byIcon(Icons.more_vert));
+      expect(button, findsOneWidget);
+      final size = tester.getSize(
+        find.ancestor(of: button, matching: find.byType(InkWell)).first,
+      );
+      expect(size.width, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      expect(size.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      expect(
+        tester
+            .widget<Tooltip>(
+              find.ancestor(of: button, matching: find.byType(Tooltip)),
+            )
+            .message,
+        vi.accountMenuLabel,
+      );
+      expect(
+        tester.getSemantics(button),
+        isSemantics(
+          label: vi.accountMenuLabel,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.signOutAction), findsOneWidget);
+      expect(find.byIcon(Icons.logout), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('tapping a household item opens it in the Hộ branch', (
@@ -529,6 +584,56 @@ void main() {
         findsNWidgets(2), // initial and name
       );
       expect(find.text('L'), findsOneWidget);
+    });
+  });
+
+  group('sidebar account', () {
+    test('the trimmed display name, or the email when it is empty', () {
+      expect(
+        sidebarAccountOf(displayName: '  Minh ', email: 'a@b.c').name,
+        'Minh',
+      );
+      for (final name in [null, '', '   ']) {
+        expect(
+          sidebarAccountOf(displayName: name, email: 'a@b.c').name,
+          'a@b.c',
+          reason: '$name',
+        );
+      }
+      expect(sidebarAccountOf().name, '');
+    });
+
+    testWidgets('the footer has no menu button without onSignOut, and '
+        'calls it from the menu', (tester) async {
+      var signOuts = 0;
+      Future<void> pumpFooter({VoidCallback? onSignOut}) => tester.pumpWidget(
+        themedApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomLeft,
+              child: SizedBox(
+                width: sidebarNavWidth,
+                child: SidebarFooter(
+                  pendingCount: 0,
+                  account: const SidebarAccount(name: 'Lan'),
+                  onSignOut: onSignOut,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await pumpFooter();
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+
+      await pumpFooter(onSignOut: () => signOuts++);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.signOutAction));
+      await tester.pumpAndSettle();
+      expect(signOuts, 1);
+      expect(find.text(vi.signOutAction), findsNothing);
     });
   });
 

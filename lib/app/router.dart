@@ -8,6 +8,7 @@ import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -151,6 +152,9 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 /// Where the router goes for the sign-in state [auth] and the consent state
 /// [consent] at [location], or `null` to stay.
 ///
+/// - While [signingOut] (sign-out is clearing the device): stay, whatever the
+///   states, so nobody reaches S1 and signs in again before the cache is
+///   cleared.
 /// - Sign-in state loading: the splash screen, keeping [location] in its
 ///   `from` parameter.
 /// - Signed out, or the state failed: S1 (or the sign-in screen already
@@ -169,7 +173,9 @@ String? authRedirect({
   required AsyncValue<AuthUser?> auth,
   required AsyncValue<ConsentState?> consent,
   required Uri location,
+  bool signingOut = false,
 }) {
+  if (signingOut) return null;
   final path = location.path;
   final onSplash = path == AppRoutes.splash;
   final onSignIn = _isSignInPath(path);
@@ -235,14 +241,17 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
 /// [authRedirect] sends it to the splash, sign-in or consent screen as the
 /// sign-in and consent states require.
 ///
-/// Both states are listened to, not watched, so the router is built once and
-/// only re-runs its redirect when one of them changes.
+/// Both states and the sign-out phase are listened to, not watched, so the
+/// router is built once and only re-runs its redirect when one of them
+/// changes. While sign-out clears the device ([SignOutPhase.signingOut]),
+/// the router stays where it is.
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final auth = ValueNotifier<AsyncValue<AuthUser?>>(const AsyncLoading());
   final consent = ValueNotifier<AsyncValue<ConsentState?>>(
     const AsyncLoading(),
   );
+  final signingOut = ValueNotifier<bool>(false);
   ref
     ..listen(
       authStateProvider,
@@ -253,22 +262,29 @@ GoRouter router(Ref ref) {
       consentStateProvider,
       (_, next) => consent.value = next,
       fireImmediately: true,
+    )
+    ..listen(
+      signOutControllerProvider,
+      (_, next) => signingOut.value = next == SignOutPhase.signingOut,
+      fireImmediately: true,
     );
   final router = GoRouter(
     initialLocation: AppRoutes.home,
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
-    refreshListenable: Listenable.merge([auth, consent]),
+    refreshListenable: Listenable.merge([auth, consent, signingOut]),
     redirect: (_, state) => authRedirect(
       auth: auth.value,
       consent: consent.value,
       location: state.uri,
+      signingOut: signingOut.value,
     ),
   );
   ref.onDispose(() {
     router.dispose();
     auth.dispose();
     consent.dispose();
+    signingOut.dispose();
   });
   return router;
 }

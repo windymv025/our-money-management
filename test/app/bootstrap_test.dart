@@ -10,7 +10,9 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -19,12 +21,14 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
+import 'package:our_money/services/push_service.dart';
 
 import '../support/auth_harness.dart' show setDeviceLocales;
 import '../support/fake_analytics_service.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
+import '../support/fake_local_data_repository.dart';
 import '../support/fake_user_settings_repository.dart';
 
 FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
@@ -81,6 +85,7 @@ void main() {
       final consent = FakeConsentRepository.accepted();
       final analytics = FakeAnalyticsService();
       final settings = FakeUserSettingsRepository();
+      final localData = FakeLocalDataRepository();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -90,6 +95,7 @@ void main() {
         consent: consent,
         analytics: analytics,
         settings: settings,
+        localData: localData,
       );
       await tester.pumpAndSettle();
 
@@ -105,6 +111,7 @@ void main() {
       expect(container.read(consentRepositoryProvider), same(consent));
       expect(container.read(analyticsServiceProvider), same(analytics));
       expect(container.read(userSettingsRepositoryProvider), same(settings));
+      expect(container.read(localDataRepositoryProvider), same(localData));
       addTearDown(LicenseRegistry.reset);
       final licenses = await tester.runAsync(
         () => LicenseRegistry.licenses.toList(),
@@ -170,6 +177,16 @@ void main() {
       consent as FirestoreConsentRepository;
       expect(consent.reporter, same(reporter));
       expect(consent.isWeb, kIsWeb);
+      final localData = container.read(localDataRepositoryProvider);
+      expect(localData, isA<FirestoreLocalDataRepository>());
+      localData as FirestoreLocalDataRepository;
+      expect(localData.reporter, same(reporter));
+      // Sign-out has no push notifications and no pending changes yet.
+      expect(container.read(pushServiceProvider), isA<NoopPushService>());
+      expect(
+        container.read(pendingChangesRepositoryProvider),
+        isA<MemoryPendingChangesRepository>(),
+      );
       // Tests run on the VM, as Android does; web gets the no-op service.
       expect(
         container.read(analyticsServiceProvider),

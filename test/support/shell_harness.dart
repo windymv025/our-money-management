@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import 'fake_auth_service.dart';
+import 'fake_local_data_repository.dart';
 import 'fake_user_settings_repository.dart';
 import 'theme_harness.dart';
 
@@ -28,7 +30,9 @@ const Size expandedSize = Size(1280, 800);
 
 /// Pumps the app's routes ([appRoutes]) plus [testEditPath] in a
 /// [GoRouter] that starts at [location], with the OurMoney themes and
-/// [locale], on a view of [size]. Returns the router.
+/// [locale], on a view of [size], signed in as [testUser] with
+/// [pendingChanges] (by default 0) changes waiting to sync. Returns the
+/// router.
 Future<GoRouter> pumpShell(
   WidgetTester tester, {
   String location = '/home',
@@ -37,6 +41,7 @@ Future<GoRouter> pumpShell(
   double textScale = 1,
   bool highContrast = false,
   Brightness brightness = Brightness.light,
+  MemoryPendingChangesRepository? pendingChanges,
 }) async {
   setUpTestView(
     tester,
@@ -67,6 +72,13 @@ Future<GoRouter> pumpShell(
         userSettingsRepositoryProvider.overrideWithValue(
           FakeUserSettingsRepository(),
         ),
+        localDataRepositoryProvider.overrideWithValue(
+          FakeLocalDataRepository(),
+        ),
+        pendingChangesRepositoryProvider.overrideWithValue(
+          pendingChanges ?? MemoryPendingChangesRepository(),
+        ),
+        pageReloaderProvider.overrideWithValue(FakePageReloader().call),
       ],
       child: MaterialApp.router(
         routerConfig: router,

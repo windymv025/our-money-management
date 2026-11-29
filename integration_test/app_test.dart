@@ -17,9 +17,11 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -61,8 +63,8 @@ void main() {
     await const FirebaseBackendInitializer().initialize(_emulator);
   });
 
-  testWidgets('sign-in and consent on the Emulator, then the navigation '
-      'frame', (tester) async {
+  testWidgets('sign-in and consent on the Emulator, the navigation frame, '
+      'settings, then sign-out', (tester) async {
     // Same flavor resolution as main(): `--flavor dev` on Android,
     // `--dart-define=FLAVOR=dev` on web.
     final flavor = currentFlavor();
@@ -88,6 +90,10 @@ void main() {
       sink: createPlatformErrorSink(flavor: flavor),
     );
 
+    // Sign-out reloads the page on web; here it only counts, so the test
+    // keeps running.
+    var reloads = 0;
+
     // Nothing reads Firestore before sign-in: the shared-computer choice
     // must reach the Firestore settings first.
     await tester.pumpWidget(
@@ -105,6 +111,10 @@ void main() {
           userSettingsRepositoryProvider.overrideWithValue(
             FirestoreUserSettingsRepository(reporter: reporter),
           ),
+          localDataRepositoryProvider.overrideWithValue(
+            FirestoreLocalDataRepository(reporter: reporter),
+          ),
+          pageReloaderProvider.overrideWithValue(() => reloads++),
           analyticsServiceProvider.overrideWithValue(
             kIsWeb ? const NoopAnalyticsService() : FirebaseAnalyticsService(),
           ),
@@ -389,7 +399,7 @@ void main() {
     // Own text size, slider to the end: 200% on every screen.
     await _tap(tester, find.text(l10nEn.settingsTextSizeSystem));
     final slider = find.byType(Slider);
-    await tester.ensureVisible(slider);
+    await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.drag(slider, const Offset(2000, 0));
     await tester.pumpAndSettle();
@@ -402,6 +412,57 @@ void main() {
     );
     await _expectServerSetting(uid, textScalePercentField, 200);
     await takeScreenshot(binding, tester, '13-text-200');
+
+    // Sign out from S34 › Account: S36 asks first (nothing waits to sync).
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.text(l10nEn.signOutAction),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(SignOutDialog));
+    expect(find.text(l10nEn.signOutTitle), findsOneWidget);
+    await takeScreenshot(binding, tester, '14-sign-out-dialog');
+
+    // Confirm: signed out, the Firestore cache cleared, S1 (in the device
+    // language again, since the settings were the user's).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SignOutDialog),
+        matching: find.widgetWithText(TextButton, l10nEn.signOutAction),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(SignInScreen));
+    expect(find.byType(SignOutDialog), findsNothing);
+    expect(FirebaseAuth.instance.currentUser, isNull);
+    expect(reloads, 1);
+    expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
+    await takeScreenshot(binding, tester, '15-signed-out');
+
+    // On web the terminated Firestore needs the page reload that the test
+    // skipped, so the rest runs on Android only.
+    if (kIsWeb) return;
+
+    // The cache is empty: users/{uid} is no longer on the device.
+    await expectLater(
+      FirebaseFirestore.instance
+          .collection(usersCollection)
+          .doc(uid)
+          .get(const GetOptions(source: Source.cache))
+          .timeout(const Duration(seconds: 20)),
+      throwsA(isA<FirebaseException>()),
+    );
+
+    // Firestore works again after terminate: signing in again opens the
+    // app with the settings read back from the server.
+    await _tap(tester, find.text(l10n.authSignInWithEmail));
+    await tester.enterText(_field(l10n.authEmailLabel), email);
+    await tester.enterText(_field(l10n.authPasswordLabel), password);
+    await _tap(tester, find.text(l10n.authSignIn).last);
+    await _pumpUntilFound(tester, find.byType(AppShell));
+    expect(FirebaseAuth.instance.currentUser?.email, email);
+    await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
   });
 }
 
@@ -544,9 +605,11 @@ Future<void> _deleteAppConfig() async {
 Finder _field(String label) =>
     find.ancestor(of: find.text(label), matching: find.byType(TextField));
 
-/// Scrolls [finder] into view, taps it and lets the app settle.
+/// Scrolls [finder] into the middle of the view (never under a
+/// translucent bar), taps it and lets the app settle.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }

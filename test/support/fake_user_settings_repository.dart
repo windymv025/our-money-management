@@ -50,6 +50,9 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
   /// The settings emitted last.
   UserSettings? get settings => _settings;
 
+  /// Called when the listener of a [watch] stream cancels it.
+  void Function()? onWatchCancel;
+
   /// The uids [watch] was called for, in order.
   final List<String> watchedUids = [];
 
@@ -74,8 +77,27 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
   }
 
   @override
-  Stream<UserSettings> watch(String uid) async* {
+  Stream<UserSettings> watch(String uid) {
     watchedUids.add(uid);
+    StreamSubscription<UserSettings>? source;
+    late final StreamController<UserSettings> controller;
+    controller = StreamController<UserSettings>(
+      onListen: () => source = _watch().listen(
+        controller.add,
+        onError: controller.addError,
+        onDone: controller.close,
+      ),
+      onPause: () => source?.pause(),
+      onResume: () => source?.resume(),
+      onCancel: () {
+        onWatchCancel?.call();
+        return source?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  Stream<UserSettings> _watch() async* {
     final error = _error;
     if (error != null) {
       yield* Stream<UserSettings>.error(error);

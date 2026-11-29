@@ -69,6 +69,13 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.pendingSyncCount(count));
 
   @override
+  String signOutPendingTitle(int count) =>
+      lengthened(_base.signOutPendingTitle(count));
+
+  @override
+  String signOutSyncing(int count) => lengthened(_base.signOutSyncing(count));
+
+  @override
   String settingsTextSizeValue(int percent) =>
       lengthened(_base.settingsTextSizeValue(percent));
 

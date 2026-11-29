@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -22,5 +24,16 @@ Future<void> takeScreenshot(
     _surfaceConverted = true;
     await tester.pumpAndSettle();
   }
-  await binding.takeScreenshot(name);
+  // On Android the plugin waits for a new Flutter frame and asks for one
+  // only once; when that frame is drawn before the plugin looks, it waits
+  // forever. Keep asking until the screenshot is taken.
+  final frames = Timer.periodic(
+    const Duration(milliseconds: 100),
+    (_) => binding.scheduleFrame(),
+  );
+  try {
+    await binding.takeScreenshot(name);
+  } finally {
+    frames.cancel();
+  }
 }

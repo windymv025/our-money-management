@@ -42,6 +42,13 @@ abstract interface class AuthService {
   /// (and [AuthError.unknown] when the backend could not start).
   Future<Result<void, AuthError>> sendPasswordReset(String email);
 
+  /// Signs the user out on this device.
+  ///
+  /// Only ends the session: removing the data kept on the device is the
+  /// caller's next step. On failure the user stays signed in
+  /// ([AuthError.networkRequired] or [AuthError.unknown]).
+  Future<Result<void, AuthError>> signOut();
+
   /// Writes the verification and password reset emails sent from now on in
   /// [languageCode] (`vi` or `en`), the language the app is shown in.
   void useLanguage(String languageCode);
