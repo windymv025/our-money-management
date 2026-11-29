@@ -80,7 +80,7 @@ void main() {
       );
 
       expect(_appLocale(tester, DestinationPage), const Locale('vi'));
-      expect(find.text(vi.emptyHomeTitle), findsOneWidget);
+      expect(find.text(vi.homePeriodHeading), findsOneWidget);
     });
 
     testWidgets('settings that cannot be read, or hold an unknown value, '

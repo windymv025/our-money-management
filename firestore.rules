@@ -13,6 +13,53 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Shared checks of the household paths (Story 2.1, AD-6, AD-23).
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function householdDoc(hid) {
+      return /databases/$(database)/documents/households/$(hid);
+    }
+
+    function memberDoc(hid, uid) {
+      return /databases/$(database)/documents/households/$(hid)/members/$(uid);
+    }
+
+    // The household exists and is not deleted (no `deleted_at`, or null).
+    function householdAlive(hid) {
+      return exists(householdDoc(hid))
+        && get(householdDoc(hid)).data.get('deleted_at', null) == null;
+    }
+
+    // "Is a member": `members/{auth.uid}` exists with `status == 'active'`
+    // and the household is alive. A membership that ended (`left`,
+    // `removed`) is refused every read and write of the household.
+    function isActiveMember(hid) {
+      return signedIn()
+        && exists(memberDoc(hid, request.auth.uid))
+        && get(memberDoc(hid, request.auth.uid)).data.status == 'active'
+        && householdAlive(hid);
+    }
+
+    // The role comes only from `members/{auth.uid}.role`, never from the
+    // household's `owner_uid` (a copy the Commands write).
+    function isHouseholdOwner(hid) {
+      return isActiveMember(hid)
+        && get(memberDoc(hid, request.auth.uid)).data.role == 'owner';
+    }
+
+    // Every client write of a household document carries
+    // `server_updated_at = serverTimestamp()` (AD-12).
+    function stampedNow() {
+      return request.resource.data.server_updated_at == request.time;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     // App-wide settings, for example `min_write_schema` (AD-12) and
     // `policy_version` / `privacy_policy_url` (Story 1.6). Only the server
     // writes it. Signed-in clients read it to tell why the server refused a
@@ -103,6 +150,103 @@ service cloud.firestore {
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
           request.resource.data, 'text_scale_percent');
+    }
+
+    // A household (Story 2.1, AD-6). Only Commands write it (`createHousehold`
+    // and the later member Commands); an active member reads it. Nobody
+    // lists households: the app finds its households through its own
+    // `members` documents (collection-group rule below).
+    match /households/{hid} {
+      allow get: if isActiveMember(hid);
+      allow write: if false;
+
+      // The members (AD-23). Active members read all of them. Only Commands
+      // write `uid`, `role`, `status`, `membership_id`, `write_locked`,
+      // `is_child` and `joined_at`; a member may change only their own
+      // public fields, each to a valid value, with `server_updated_at`:
+      // `display_name` (1 to 50 characters, or null),
+      // `accepts_private_transfers` (bool) and `private_receiving_currency`
+      // (an ISO 4217 code). No client creates or deletes a member.
+      match /members/{uid} {
+        function selfFields() {
+          return ['display_name', 'accepts_private_transfers',
+            'private_receiving_currency', 'server_updated_at'];
+        }
+
+        function validSelfValue(key, value) {
+          return (key == 'display_name'
+              && (value == null
+                || (value is string && value.size() >= 1 && value.size() <= 50)))
+            || (key == 'accepts_private_transfers' && value is bool)
+            || (key == 'private_receiving_currency' && value is string
+              && value.matches('^[A-Z]{3}$'));
+        }
+
+        // `key` is not changed, or is changed to a valid value (never removed).
+        function unchangedOrValid(key) {
+          return !(key in changedKeys())
+            || (key in request.resource.data
+              && validSelfValue(key, request.resource.data[key]));
+        }
+
+        allow get, list: if isActiveMember(hid);
+
+        allow update: if isActiveMember(hid)
+          && request.auth.uid == uid
+          && changedKeys().hasOnly(selfFields())
+          && stampedNow()
+          && unchangedOrValid('display_name')
+          && unchangedOrValid('accepts_private_transfers')
+          && unchangedOrValid('private_receiving_currency');
+      }
+
+      // One document per time a person joined (AD-3): `uid`, `status`. Only
+      // Commands write it. An active member reads only their own.
+      match /memberships/{membershipId} {
+        allow get, list: if isActiveMember(hid)
+          && resource.data.uid == request.auth.uid;
+        allow write: if false;
+      }
+
+      // Household settings, one small document each (AD-6): `period`
+      // (`start_day`, 1 to 28) and `currency` (`main_currency`). The
+      // `createHousehold` Command creates them; afterwards only the owner
+      // changes them, one known field at a time, with `server_updated_at`.
+      // No client creates or deletes a settings document.
+      match /settings/{settingId} {
+        allow get, list: if isActiveMember(hid);
+
+        allow update: if isHouseholdOwner(hid)
+          && stampedNow()
+          && ((settingId == 'period'
+              && changedKeys().hasOnly(['start_day', 'server_updated_at'])
+              && request.resource.data.start_day is int
+              && request.resource.data.start_day >= 1
+              && request.resource.data.start_day <= 28)
+            || (settingId == 'currency'
+              && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
+              && request.resource.data.main_currency is string
+              && request.resource.data.main_currency in ['VND', 'USD', 'EUR']));
+      }
+
+      // Categories (Story 2.1 creates the defaults through `createHousehold`).
+      // Active members read them; editing them arrives with Story 3.6, so no
+      // client writes them yet.
+      match /categories/{categoryId} {
+        allow get, list: if isActiveMember(hid);
+        allow write: if false;
+      }
+    }
+
+    // The collection-group query of the app (`members` where `uid` == me)
+    // that finds the households of the signed-in user. A user reads only
+    // their own member documents, whatever their `status`, so the app sees
+    // that a membership ended. This rule also matches
+    // `households/{hid}/members/{uid}`: it adds only the user's own document
+    // there, never another member's.
+    match /{path=**}/members/{memberUid} {
+      allow get, list: if signedIn()
+        && resource.data.uid == request.auth.uid;
     }
   }
 }

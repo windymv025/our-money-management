@@ -5,4 +5,5 @@
 // Deployed to `dev` and `prod` by hand (`--only functions`, an "Ask Vuong"
 // action); tests run on the Firebase Emulator only
 // (docs/firebase-environments.md).
+export { createHousehold } from './commands/create_household.ts';
 export { recordConsent } from './commands/record_consent.ts';

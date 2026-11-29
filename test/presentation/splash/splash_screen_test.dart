@@ -59,7 +59,8 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
     expect(page.destination, AppDestination.home);
-    expect(find.text('Chưa có Hộ'), findsOneWidget);
+    expect(find.text('Kỳ này'), findsOneWidget);
+    expect(find.text('Nhà Minh'), findsOneWidget);
   });
 
   testWidgets('the app shows the splash screen while the sign-in state '

@@ -10,6 +10,9 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/household/current_household.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
@@ -84,6 +87,55 @@ Stream<ConsentState?> consentState(Ref ref) {
   return ref.watch(consentRepositoryProvider).watch(uid);
 }
 
+/// The app's single [HouseholdRepository]. Overridden in `bootstrap` with
+/// the Firestore adapter.
+@Riverpod(keepAlive: true)
+HouseholdRepository householdRepository(Ref ref) =>
+    throw UnimplementedError('householdRepositoryProvider must be overridden.');
+
+/// Every household membership of the signed-in user, whatever its status:
+/// `null` while nobody is signed in, loading until the server answered,
+/// then every change.
+///
+/// Like the consent state, Firestore is read only after sign-in, and only
+/// the user's own member documents.
+@Riverpod(keepAlive: true)
+Stream<List<HouseholdMembership>?> householdMemberships(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(householdRepositoryProvider).watchMemberships(uid);
+}
+
+/// The ID of the household the app shows ([currentHouseholdIdOf]): loading
+/// while the memberships load (and while nobody is signed in), `null` when
+/// the user has no active membership, an error when they cannot be read.
+@Riverpod(keepAlive: true)
+AsyncValue<String?> currentHouseholdId(Ref ref) {
+  final memberships = ref.watch(householdMembershipsProvider);
+  if (memberships.hasError) {
+    return AsyncError(memberships.error!, memberships.stackTrace!);
+  }
+  final list = memberships.value;
+  if (memberships.isLoading || list == null) return const AsyncLoading();
+  return AsyncData(currentHouseholdIdOf(list));
+}
+
+/// The household the app shows, as the signed-in user sees it: `null`
+/// while there is none, its ID is not known yet or nobody is signed in,
+/// loading until it is read, then every change. Screens read it through
+/// `shownHouseholdOf`, which treats loading and errors as no household.
+@Riverpod(keepAlive: true)
+Stream<CurrentHousehold?> currentHousehold(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  final householdId = ref.watch(
+    currentHouseholdIdProvider.select((id) => id.value),
+  );
+  if (uid == null || householdId == null) return Stream.value(null);
+  return ref
+      .watch(householdRepositoryProvider)
+      .watchHousehold(householdId, uid);
+}
+
 /// Keeps error reports and usage statistics in line with the consent state
 /// (AD-17): each is on only while its consent is on; loading, a read error,
 /// no consent and signed out all turn both off.
@@ -119,6 +171,14 @@ void consentCollection(Ref ref) {
     });
   }, fireImmediately: true);
 }
+
+/// Returns the current local time.
+typedef AppClock = DateTime Function();
+
+/// The clock the screens read "today" from, such as the current period on
+/// Home. Tests override it.
+@Riverpod(keepAlive: true)
+AppClock appClock(Ref ref) => DateTime.now;
 
 /// Opens a link outside the app; returns whether it opened.
 typedef LinkOpener = Future<bool> Function(Uri uri);

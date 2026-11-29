@@ -13,8 +13,9 @@ const EdgeInsets emptyStatePadding = EdgeInsets.symmetric(
   horizontal: AppSpacing.spaceMd,
 );
 
-/// DESIGN `empty-state`: an icon, a one-sentence title and a one-sentence
-/// explanation, centred in the available space.
+/// DESIGN `empty-state`: an icon, a one-sentence title, a one-sentence
+/// explanation and at most one [action] button, centred in the available
+/// space.
 ///
 /// It scrolls when large text makes it taller than that space. [padding]
 /// lies inside the scroll view, so the content can scroll under translucent
@@ -27,6 +28,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.body,
     this.padding = EdgeInsets.zero,
+    this.action,
   });
 
   /// The icon, drawn in `on-surface-variant`.
@@ -40,6 +42,9 @@ class EmptyState extends StatelessWidget {
 
   /// Space around the empty state inside the scroll view.
   final EdgeInsets padding;
+
+  /// The one button under the explanation, or `null` for none.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +91,10 @@ class EmptyState extends StatelessWidget {
                       ),
                       textAlign: TextAlign.center,
                     ),
+                    if (action case final button?) ...[
+                      const SizedBox(height: AppSpacing.spaceMd),
+                      button,
+                    ],
                   ],
                 ),
               ),

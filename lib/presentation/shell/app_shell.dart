@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -20,8 +22,9 @@ import 'package:our_money/presentation/shell/window_class.dart';
 /// crossing the breakpoint keeps the selected tab, every branch's stack and
 /// the state of its screens.
 ///
-/// The sidebar footer shows the pending-change count and the signed-in
-/// user, whose account menu opens S36.
+/// The sidebar shows the household switcher and role chip at its head, and
+/// its footer the pending-change count and the signed-in user with their
+/// role, whose account menu opens S36.
 class AppShell extends ConsumerWidget {
   /// Creates the frame around [navigationShell].
   const new({super.key, required this.navigationShell});
@@ -56,6 +59,8 @@ class AppShell extends ConsumerWidget {
         }),
       );
       final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
+      final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+      final l10n = AppLocalizations.of(context);
       return Scaffold(
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -64,11 +69,17 @@ class AppShell extends ConsumerWidget {
               selected: sidebarDestinationFor(location),
               onSelected: (destination) => _goDestination(context, destination),
               pendingCount: pendingCount,
+              household: household == null
+                  ? null
+                  : HouseholdIdentity(household: household),
               account: account == null
                   ? null
                   : sidebarAccountOf(
                       displayName: account.name,
                       email: account.email,
+                      role: household == null
+                          ? null
+                          : roleLabel(l10n, household.role),
                     ),
               onSignOut: () => unawaited(showSignOutDialog(context)),
             ),
@@ -103,9 +114,16 @@ class AppShell extends ConsumerWidget {
 }
 
 /// The sidebar entry of the signed-in user: the [displayName], trimmed, or
-/// the [email] when the name is empty. No role until households exist
-/// (Epic 2).
-SidebarAccount sidebarAccountOf({String? displayName, String? email}) {
+/// the [email] when the name is empty, with their [role] label in the
+/// current household (`null` while it loads).
+SidebarAccount sidebarAccountOf({
+  String? displayName,
+  String? email,
+  String? role,
+}) {
   final name = displayName?.trim() ?? '';
-  return SidebarAccount(name: name.isNotEmpty ? name : (email ?? ''));
+  return SidebarAccount(
+    name: name.isNotEmpty ? name : (email ?? ''),
+    role: role,
+  );
 }

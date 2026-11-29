@@ -6,11 +6,13 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import 'fake_auth_service.dart';
+import 'fake_household_repository.dart';
 import 'fake_local_data_repository.dart';
 import 'fake_user_settings_repository.dart';
 import 'theme_harness.dart';
@@ -31,7 +33,10 @@ const Size expandedSize = Size(1280, 800);
 /// Pumps the app's routes ([appRoutes]) plus [testEditPath] in a
 /// [GoRouter] that starts at [location], with the OurMoney themes and
 /// [locale], on a view of [size], signed in as [testUser] with
-/// [pendingChanges] (by default 0) changes waiting to sync. Returns the
+/// [pendingChanges] (by default 0) changes waiting to sync, in the
+/// households of [households] (by default the owner of [testHousehold]),
+/// on [testNow]. Lets the frames settle unless [settle] is false (a
+/// progress ring never settles), then only pumps two frames. Returns the
 /// router.
 Future<GoRouter> pumpShell(
   WidgetTester tester, {
@@ -42,6 +47,8 @@ Future<GoRouter> pumpShell(
   bool highContrast = false,
   Brightness brightness = Brightness.light,
   MemoryPendingChangesRepository? pendingChanges,
+  HouseholdRepository? households,
+  bool settle = true,
 }) async {
   setUpTestView(
     tester,
@@ -79,6 +86,10 @@ Future<GoRouter> pumpShell(
           pendingChanges ?? MemoryPendingChangesRepository(),
         ),
         pageReloaderProvider.overrideWithValue(FakePageReloader().call),
+        householdRepositoryProvider.overrideWithValue(
+          households ?? FakeHouseholdRepository.owner(),
+        ),
+        appClockProvider.overrideWithValue(testClock),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -91,7 +102,12 @@ Future<GoRouter> pumpShell(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
   return router;
 }
 

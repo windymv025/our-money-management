@@ -14,15 +14,18 @@ import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_error_reporter.dart';
+import '../../support/fake_household_repository.dart';
 
-/// Expects Home's "Chưa có Hộ" inside the navigation frame of Story 1.4.
+/// Expects Home of the user's household inside the navigation frame of
+/// Story 1.4.
 Future<void> _expectHome(WidgetTester tester) async {
   final l10n = await vi();
   expect(pathOf(tester), AppRoutes.home);
   expect(find.byType(AppShell), findsOneWidget);
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.home);
-  expect(find.text(l10n.emptyHomeTitle), findsOneWidget);
+  expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  expect(find.text(testHouseholdName), findsOneWidget);
 }
 
 ButtonStyleButton _button(WidgetTester tester, String text) =>

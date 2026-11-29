@@ -10,7 +10,9 @@ import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
+import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -45,6 +47,10 @@ abstract final class AppRoutes {
   /// S2: consent to the processing of personal data, after sign-in and
   /// whenever the terms change.
   static const String consent = '/consent';
+
+  /// S3: create the first household, after consent when the user belongs
+  /// to no household.
+  static const String createHousehold = '/create-household';
 
   /// Path segment of [signInEmail] under [signIn].
   static const String signInEmailSegment = 'email';
@@ -84,10 +90,11 @@ abstract final class AppRoutes {
 }
 
 /// The app's routes: the splash screen, the sign-in screens, the consent
-/// screen, and the navigation shell with one branch per bottom-bar tab
-/// (Trang chủ, Sổ, Báo cáo, Hộ); the other destinations are child routes of
-/// Hộ. Settings (S34) has its screen; the other destinations show their
-/// empty state until their feature exists. The shell opens S5 once, in a
+/// screen, S3 (create a household), and the navigation shell with one
+/// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
+/// destinations are child routes of Hộ. Home and Settings (S34) have their
+/// screens; the other destinations show their empty state until their
+/// feature exists. The shell opens S5 once, in a
 /// Safari tab on an iPhone ([HomeScreenHintGate]).
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
@@ -119,6 +126,10 @@ List<RouteBase> appRoutes() => [
     ],
   ),
   GoRoute(path: AppRoutes.consent, builder: (_, _) => const ConsentScreen()),
+  GoRoute(
+    path: AppRoutes.createHousehold,
+    builder: (_, _) => const CreateHouseholdScreen(),
+  ),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) =>
         HomeScreenHintGate(child: AppShell(navigationShell: navigationShell)),
@@ -128,7 +139,10 @@ List<RouteBase> appRoutes() => [
           routes: [
             GoRoute(
               path: tab.path,
-              builder: (_, _) => DestinationPage(destination: tab),
+              builder: (_, _) => DestinationPage(
+                destination: tab,
+                body: tab == AppDestination.home ? homeBody : null,
+              ),
               routes: [
                 for (final child in AppDestination.values)
                   if (!child.isTabRoot && child.tab == tab)
@@ -151,8 +165,9 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
   _ => null,
 };
 
-/// Where the router goes for the sign-in state [auth] and the consent state
-/// [consent] at [location], or `null` to stay.
+/// Where the router goes for the sign-in state [auth], the consent state
+/// [consent] and the current household [household] (its ID, `null` for
+/// none) at [location], or `null` to stay.
 ///
 /// - While [signingOut] (sign-out is clearing the device): stay, whatever the
 ///   states, so nobody reaches S1 and signs in again before the cache is
@@ -165,15 +180,22 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   keeping [location] in `from`.
 /// - Signed in without core consent for the current terms ([requireConsent]
 ///   fails), or the consent state failed: S2, whatever was asked for.
-/// - Signed in with consent: away from the splash screen to its `from`
-///   location when it is a path of this app, otherwise Home; away from the
-///   sign-in and consent screens to Home.
+/// - Signed in with consent, households loading or failed to load: the
+///   splash screen, keeping [location] in `from`; S3 stays where it is. A
+///   read error never leads to S3, where an owner whose households cannot
+///   be read would create a second one.
+/// - Signed in with consent and no household (the server's empty answer):
+///   S3, whatever was asked for.
+/// - Signed in with consent and a household: away from the splash screen to
+///   its `from` location when it is a path of this app, otherwise Home; away
+///   from the sign-in, consent and S3 screens to Home.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
 String? authRedirect({
   required AsyncValue<AuthUser?> auth,
   required AsyncValue<ConsentState?> consent,
+  required AsyncValue<String?> household,
   required Uri location,
   bool signingOut = false,
 }) {
@@ -182,6 +204,7 @@ String? authRedirect({
   final onSplash = path == AppRoutes.splash;
   final onSignIn = _isSignInPath(path);
   final onConsent = path == AppRoutes.consent;
+  final onCreateHousehold = path == AppRoutes.createHousehold;
   if (!auth.hasValue && !auth.hasError) return _toSplash(location);
   // A failed state stream counts as signed out.
   final user = auth.hasValue ? auth.value : null;
@@ -193,11 +216,20 @@ String? authRedirect({
   }
   final state = consent.hasError ? null : consent.value;
   if (requireConsent(state).isErr) return onConsent ? null : AppRoutes.consent;
+  // A failed household stream waits like loading: only the server's empty
+  // answer means no household.
+  if (household.hasError || household.isLoading || !household.hasValue) {
+    return onCreateHousehold ? null : _toSplash(location);
+  }
+  final householdId = household.value;
+  if (householdId == null) {
+    return onCreateHousehold ? null : AppRoutes.createHousehold;
+  }
   if (onSplash) {
     return _safeFrom(location.queryParameters[AppRoutes.fromParameter]) ??
         AppRoutes.home;
   }
-  if (onSignIn || onConsent) return AppRoutes.home;
+  if (onSignIn || onConsent || onCreateHousehold) return AppRoutes.home;
   return null;
 }
 
@@ -215,7 +247,7 @@ bool _isSignInPath(String path) =>
     path == AppRoutes.signIn || path.startsWith('${AppRoutes.signIn}/');
 
 /// [from] when it is a path inside the app (one leading `/`, no scheme or
-/// host) other than the splash, sign-in or consent screens; otherwise
+/// host) other than the splash, sign-in, consent or S3 screens; otherwise
 /// `null`.
 String? _safeFrom(String? from) {
   if (from == null || !from.startsWith('/') || from.startsWith('//')) {
@@ -227,6 +259,7 @@ String? _safeFrom(String? from) {
   if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
   if (uri.path == AppRoutes.splash ||
       uri.path == AppRoutes.consent ||
+      uri.path == AppRoutes.createHousehold ||
       _isSignInPath(uri.path)) {
     return null;
   }
@@ -240,11 +273,11 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
 
 /// The app's single [GoRouter]. It opens on [AppRoutes.home] (a deep link,
 /// such as `/reports` on the web, opens its own route instead), and
-/// [authRedirect] sends it to the splash, sign-in or consent screen as the
-/// sign-in and consent states require.
+/// [authRedirect] sends it to the splash, sign-in, consent or S3 screen as
+/// the sign-in, consent and household states require.
 ///
-/// Both states and the sign-out phase are listened to, not watched, so the
-/// router is built once and only re-runs its redirect when one of them
+/// The three states and the sign-out phase are listened to, not watched, so
+/// the router is built once and only re-runs its redirect when one of them
 /// changes. While sign-out clears the device ([SignOutPhase.signingOut]),
 /// the router stays where it is.
 @Riverpod(keepAlive: true)
@@ -253,6 +286,7 @@ GoRouter router(Ref ref) {
   final consent = ValueNotifier<AsyncValue<ConsentState?>>(
     const AsyncLoading(),
   );
+  final household = ValueNotifier<AsyncValue<String?>>(const AsyncLoading());
   final signingOut = ValueNotifier<bool>(false);
   ref
     ..listen(
@@ -266,6 +300,11 @@ GoRouter router(Ref ref) {
       fireImmediately: true,
     )
     ..listen(
+      currentHouseholdIdProvider,
+      (_, next) => household.value = next,
+      fireImmediately: true,
+    )
+    ..listen(
       signOutControllerProvider,
       (_, next) => signingOut.value = next == SignOutPhase.signingOut,
       fireImmediately: true,
@@ -274,10 +313,11 @@ GoRouter router(Ref ref) {
     initialLocation: AppRoutes.home,
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
-    refreshListenable: Listenable.merge([auth, consent, signingOut]),
+    refreshListenable: Listenable.merge([auth, consent, household, signingOut]),
     redirect: (_, state) => authRedirect(
       auth: auth.value,
       consent: consent.value,
+      household: household.value,
       location: state.uri,
       signingOut: signingOut.value,
     ),
@@ -286,6 +326,7 @@ GoRouter router(Ref ref) {
     router.dispose();
     auth.dispose();
     consent.dispose();
+    household.dispose();
     signingOut.dispose();
   });
   return router;

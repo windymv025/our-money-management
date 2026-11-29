@@ -1,0 +1,127 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// The content of Home, for `DestinationPage(body:)`.
+Widget homeBody(BuildContext context, EdgeInsets padding) =>
+    HomeBody(padding: padding);
+
+/// Home of the current household: "Kỳ này" with the [PeriodCard], then
+/// "Số dư".
+///
+/// A new household has no money account yet (Epic 3 adds the book), so the
+/// Period card shows 0 and "Số dư" is the "Chưa có Tài khoản tiền" empty
+/// state: the owner gets "Tạo Tài khoản tiền" (to the money accounts
+/// screen), the other members "Chủ hộ chưa tạo Tài khoản tiền". While the
+/// household loads there is a progress ring; when there is none or it
+/// cannot be read ([shownHouseholdOf]), Home's own empty state.
+class HomeBody extends ConsumerWidget {
+  /// Creates Home's content, keeping [padding] clear of the bars.
+  const new({super.key, this.padding = EdgeInsets.zero});
+
+  /// Space kept clear of the bars and the window edges.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final household = ref.watch(currentHouseholdProvider);
+    if (household.isLoading) {
+      return Padding(
+        padding: padding,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final current = shownHouseholdOf(household);
+    if (current == null) {
+      return EmptyState(
+        icon: AppDestination.home.icon,
+        title: AppDestination.home.emptyTitle(l10n),
+        body: AppDestination.home.emptyBody(l10n),
+        padding: padding,
+      );
+    }
+    final language = ref.watch(appLanguageProvider);
+    final today = ref.watch(appClockProvider)();
+    final period = currentPeriod(
+      startDay: current.periodStartDay,
+      today: today,
+    );
+    return SingleChildScrollView(
+      padding: padding.copyWith(
+        top: padding.top + AppSpacing.spaceSmMd,
+        bottom: padding.bottom + AppSpacing.spaceXl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionHeading(l10n.homePeriodHeading),
+          const SizedBox(height: AppSpacing.spaceSm),
+          PeriodCard(
+            period: period,
+            currency: current.mainCurrency,
+            language: language,
+          ),
+          const SizedBox(height: AppSpacing.spaceLg),
+          _SectionHeading(l10n.homeBalancesHeading),
+          _NoMoneyAccounts(isOwner: current.role == HouseholdRole.owner),
+        ],
+      ),
+    );
+  }
+}
+
+/// A Home section heading (`headline-sm`).
+class _SectionHeading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: AppTypography.headlineSm.copyWith(
+        color: context.appColors.onSurface,
+      ),
+    ),
+  );
+}
+
+/// "Chưa có Tài khoản tiền", with the button to create one for the owner
+/// and a sentence for the other members.
+class _NoMoneyAccounts extends StatelessWidget {
+  const new({required this.isOwner});
+
+  final bool isOwner;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return EmptyState(
+      icon: AppDestination.moneyAccounts.icon,
+      title: l10n.emptyMoneyAccountsTitle,
+      body: isOwner
+          ? l10n.homeNoMoneyAccountsOwnerBody
+          : l10n.homeNoMoneyAccountsOthersBody,
+      action: isOwner
+          ? FilledButton(
+              onPressed: () => context.go(AppDestination.moneyAccounts.path),
+              child: Text(l10n.homeCreateMoneyAccount),
+            )
+          : null,
+    );
+  }
+}

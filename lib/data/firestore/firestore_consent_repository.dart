@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions;
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
+import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -31,26 +32,10 @@ const String unknownAppVersion = 'unknown';
 /// What the Command accepts as `app_version`.
 final RegExp _appVersionPattern = RegExp(r'^[0-9A-Za-z.+-]{1,32}$');
 
-/// Error codes that mean the device could not reach the Command.
-const Set<String> _networkCodes = {
-  'unavailable',
-  'deadline-exceeded',
-  'network-request-failed',
-};
-
-/// Whether a `recordConsent` error is the web SDK's answer to a request
-/// that never reached the server (offline): code `internal` with the message
-/// `internal`. The Command's own internal errors say `Internal error.`.
-bool isWebOfflineError({
-  required bool isWeb,
-  required String code,
-  required String? message,
-}) => isWeb && code == 'internal' && message == 'internal';
-
 /// The [Failure] for a `recordConsent` error [code]: no connection, terms
 /// changed in the meantime, or anything else.
 Failure consentFailureFromCode(String code) {
-  if (_networkCodes.contains(code)) return const NetworkRequiredFailure();
+  if (isCommandNetworkErrorCode(code)) return const NetworkRequiredFailure();
   if (code == 'failed-precondition') return const ConsentRequiredFailure();
   return const SyncRejectedFailure();
 }
