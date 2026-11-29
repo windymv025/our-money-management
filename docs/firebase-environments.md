@@ -269,6 +269,17 @@ households with a collection-group query on `members` (`uid ==` the user).
 - **Not deployed yet** to `dev` or `prod`: to do by Vuong, then check S3 and
   Home on the `dev` build; `prod` only on purpose later.
 
+## Invite links (Story 2.3)
+
+An invite carries a link `<origin>/join/<code>` and the code. On web the
+origin is the page's own, so preview and production builds each link to
+themselves. Builds that are not on the web (Android) take it from the
+`WEB_ORIGIN` dart-define, for example
+`--dart-define=WEB_ORIGIN=https://ourmoney.example`. Without it, `dev` links
+to `https://ourmoney-dev.minhvuongpham025.workers.dev` and `prod` has no
+origin, so `prod` Android invites carry only the code until the production
+domain (Q1) is chosen.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

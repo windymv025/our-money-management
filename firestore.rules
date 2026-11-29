@@ -22,6 +22,8 @@ service cloud.firestore {
     // - read the book (every active role): isActiveMember(hid);
     // - household settings writes (manage_accounts_and_categories, the owner
     //   only): isHouseholdOwner(hid);
+    // - invites (manage_members, the owner only; Story 2.3): reading,
+    //   creating and revoking them, isHouseholdOwner(hid);
     // - categories, money accounts, shared funds and members (except a
     //   member's own public fields) are written only by Commands for now; a
     //   later client rule for any of them must use isHouseholdOwner(hid);
@@ -254,6 +256,57 @@ service cloud.firestore {
       match /categories/{categoryId} {
         allow get, list: if isActiveMember(hid);
         allow write: if false;
+      }
+
+      // Invites (Story 2.3, FR-4; manage_members, so the owner only). The
+      // owner's app writes them directly: no Command makes them (AD-5).
+      // Only the owner reads, creates and revokes them; no client deletes
+      // one, and `used_at` / `used_by` are written only by `redeemInvite`.
+      // - create: exactly `id` (the document ID), `code` (28 Crockford
+      //   base32 characters in upper case, 140 random bits), `role`
+      //   (`editor` or `viewer`), `created_by` (the caller), `created_at`
+      //   and `server_updated_at` (both the server time).
+      // - revoke: an invite neither revoked nor used gets only `revoked_at`
+      //   and `server_updated_at`, both the server time.
+      // An invite expires 7 days after `created_at`; the end is computed,
+      // never stored.
+      // For Story 2.4: the client picks the code, so two households may hold
+      // the same one; `redeemInvite` must refuse a code that matches more
+      // than one invite. The app reads a time field that is present but
+      // `null` as a server time still on its way, so Commands never write
+      // `null` to `created_at`, `revoked_at` or `used_at`: they leave the
+      // field absent instead.
+      match /invites/{inviteId} {
+        function inviteFields() {
+          return ['id', 'code', 'role', 'created_by', 'created_at',
+            'server_updated_at'];
+        }
+
+        function validNewInvite() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(inviteFields())
+            && data.keys().hasAll(inviteFields())
+            && data.id == inviteId
+            && data.code is string
+            && data.code.matches('^[0-9A-HJKMNP-TV-Z]{28}$')
+            && data.role in ['editor', 'viewer']
+            && data.created_by == request.auth.uid
+            && data.created_at == request.time
+            && stampedNow();
+        }
+
+        allow get, list: if isHouseholdOwner(hid);
+
+        allow create: if isHouseholdOwner(hid) && validNewInvite();
+
+        allow update: if isHouseholdOwner(hid)
+          && resource.data.get('revoked_at', null) == null
+          && resource.data.get('used_at', null) == null
+          && changedKeys().hasOnly(['revoked_at', 'server_updated_at'])
+          && request.resource.data.revoked_at == request.time
+          && stampedNow();
+
+        allow delete: if false;
       }
     }
 

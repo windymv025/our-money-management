@@ -3,8 +3,8 @@
 // reads only their own) and `audit_log`; each user's own settings document
 // `users/{uid}`; and the household paths of Story 2.1 (`households`,
 // `members` and their collection group, `memberships`, `settings`,
-// `categories`); and the FR-5 role table on those paths through the
-// helper of roles.ts (Story 2.2).
+// `categories`); the invites of Story 2.3; and the FR-5 role table on
+// those paths through the helper of roles.ts (Story 2.2).
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -52,7 +52,6 @@ const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/devices/d1',
   'households/h1/transactions/t1',
-  'households/h1/invites/i1',
   'households/h1/server/plan',
   'households/h1/private/m1/accounts/a1',
   'config/other',
@@ -792,6 +791,170 @@ describe('households/{hid}/categories/{id} (Story 2.1)', () => {
   });
 });
 
+// Invites (Story 2.3). A code of 28 Crockford base32 characters.
+const INVITE_CODE = 'ABCDEFGHJKMNPQRSTVWXYZ012345';
+
+/** The invite every role-table household has (seedRoleInvite). */
+const ROLE_INVITE_ID = 'role-invite';
+
+/** The data the owner's app writes to create invite [id], by [uid]. */
+function newInviteData(id: string, uid: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    code: INVITE_CODE,
+    role: 'editor',
+    created_by: uid,
+    created_at: serverTimestamp(),
+    server_updated_at: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+/** The data the owner's app writes to revoke an invite. */
+function revokeData(): Record<string, unknown> {
+  return { revoked_at: serverTimestamp(), server_updated_at: serverTimestamp() };
+}
+
+/** An invite as the server holds it once created, plus [extra]. */
+function storedInvite(id: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    code: INVITE_CODE,
+    role: 'editor',
+    created_by: OWNER,
+    created_at: Timestamp.fromMillis(10),
+    server_updated_at: Timestamp.fromMillis(10),
+    ...extra,
+  };
+}
+
+/** Seeds the pending invite [ROLE_INVITE_ID] of a role-table household. */
+async function seedRoleInvite(admin: AdminDb, hid: string): Promise<void> {
+  await admin.doc(`households/${hid}/invites/${ROLE_INVITE_ID}`).set({
+    ...storedInvite(ROLE_INVITE_ID),
+    created_by: ROLE_UIDS.owner,
+  });
+}
+
+describe('households/{hid}/invites/{id} (Story 2.3)', () => {
+  before(seedHouseholds);
+
+  function invite(uid: string, id: string) {
+    return as(uid).doc(`households/${LIVE}/invites/${id}`);
+  }
+
+  async function seedInvite(id: string, extra: Record<string, unknown> = {}): Promise<void> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`households/${LIVE}/invites/${id}`).set(storedInvite(id, extra));
+    });
+  }
+
+  it('the owner creates an invite of each role, reads it, lists them and revokes it', async () => {
+    for (const role of ['editor', 'viewer']) {
+      const id = `inv-ok-${role}`;
+      await assertSucceeds(invite(OWNER, id).set(newInviteData(id, OWNER, { role })));
+      const stored = await assertSucceeds(invite(OWNER, id).get());
+      assert.equal(stored.get('role'), role);
+      assert.equal(stored.get('code'), INVITE_CODE);
+      await assertSucceeds(as(OWNER).collection(`households/${LIVE}/invites`).get());
+      await assertSucceeds(invite(OWNER, id).update(revokeData()));
+      assert.notEqual((await assertSucceeds(invite(OWNER, id).get())).get('revoked_at'), null);
+    }
+  });
+
+  it('refuses an invite whose shape is wrong', async () => {
+    const without = (key: string) => (data: Record<string, unknown>) => {
+      const copy = { ...data };
+      delete copy[key];
+      return copy;
+    };
+    const wrong: [string, (data: Record<string, unknown>) => Record<string, unknown>][] = [
+      ['role owner', (d) => ({ ...d, role: 'owner' })],
+      ['unknown role', (d) => ({ ...d, role: 'admin' })],
+      ['role not a string', (d) => ({ ...d, role: 1 })],
+      ['code of 27', (d) => ({ ...d, code: INVITE_CODE.slice(1) })],
+      ['code of 29', (d) => ({ ...d, code: `${INVITE_CODE}A` })],
+      ['code with I', (d) => ({ ...d, code: `I${INVITE_CODE.slice(1)}` })],
+      ['code with O', (d) => ({ ...d, code: `O${INVITE_CODE.slice(1)}` })],
+      ['code with L', (d) => ({ ...d, code: `L${INVITE_CODE.slice(1)}` })],
+      ['code with U', (d) => ({ ...d, code: `U${INVITE_CODE.slice(1)}` })],
+      ['code in lower case', (d) => ({ ...d, code: INVITE_CODE.toLowerCase() })],
+      ['code with dashes', (d) => ({ ...d, code: `ABCD-${INVITE_CODE.slice(5)}` })],
+      ['code not a string', (d) => ({ ...d, code: 42 })],
+      ['created_by another user', (d) => ({ ...d, created_by: EDITOR })],
+      ['used_at on create', (d) => ({ ...d, used_at: serverTimestamp() })],
+      ['used_by on create', (d) => ({ ...d, used_by: EDITOR })],
+      ['revoked_at on create', (d) => ({ ...d, revoked_at: serverTimestamp() })],
+      ['extra field', (d) => ({ ...d, expires_at: serverTimestamp() })],
+      ['created_at a client time', (d) => ({ ...d, created_at: Timestamp.fromMillis(5) })],
+      ['server_updated_at a client time', (d) => ({ ...d, server_updated_at: Timestamp.fromMillis(5) })],
+      ['id not the document ID', (d) => ({ ...d, id: 'inv-other' })],
+      ['no id', without('id')],
+      ['no code', without('code')],
+      ['no role', without('role')],
+      ['no created_by', without('created_by')],
+      ['no created_at', without('created_at')],
+      ['no server_updated_at', without('server_updated_at')],
+    ];
+    for (const [i, [name, change]] of wrong.entries()) {
+      const id = `inv-bad-${i}`;
+      await assert.doesNotReject(
+        assertFails(invite(OWNER, id).set(change(newInviteData(id, OWNER)))),
+        `expected refused: ${name}`,
+      );
+    }
+  });
+
+  it('refuses revoking twice, revoking a used invite, and any other change', async () => {
+    await seedInvite('inv-revoked', { revoked_at: Timestamp.fromMillis(20) });
+    await seedInvite('inv-used', { used_at: Timestamp.fromMillis(20), used_by: EDITOR });
+    await seedInvite('inv-live');
+    await assertFails(invite(OWNER, 'inv-revoked').update(revokeData()));
+    await assertFails(invite(OWNER, 'inv-used').update(revokeData()));
+    const live = invite(OWNER, 'inv-live');
+    const changes: Record<string, unknown>[] = [
+      { role: 'viewer', server_updated_at: serverTimestamp() },
+      { code: `B${INVITE_CODE.slice(1)}`, server_updated_at: serverTimestamp() },
+      { created_by: EDITOR, server_updated_at: serverTimestamp() },
+      { created_at: serverTimestamp(), server_updated_at: serverTimestamp() },
+      { used_at: serverTimestamp(), server_updated_at: serverTimestamp() },
+      { ...revokeData(), used_by: OWNER },
+      { revoked_at: Timestamp.fromMillis(30), server_updated_at: serverTimestamp() },
+      { revoked_at: null, server_updated_at: serverTimestamp() },
+      { revoked_at: serverTimestamp() },
+      { revoked_at: serverTimestamp(), server_updated_at: Timestamp.fromMillis(30) },
+    ];
+    for (const change of changes) await assertFails(live.update(change));
+    // A full set without merge would remove the other fields.
+    await assertFails(live.set(revokeData()));
+    await assertFails(live.delete());
+    await assertFails(invite(OWNER, 'inv-revoked').delete());
+    // The live invite is still as it was, and can still be revoked once.
+    await assertSucceeds(live.update(revokeData()));
+    await assertFails(live.update(revokeData()));
+  });
+
+  it('nobody but the owner reads, creates or revokes an invite', async () => {
+    await seedInvite('inv-others');
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(invite(uid, 'inv-others').get());
+      await assertFails(as(uid).collection(`households/${LIVE}/invites`).get());
+      await assertFails(invite(uid, `inv-by-${uid}`).set(newInviteData(`inv-by-${uid}`, uid)));
+      await assertFails(invite(uid, 'inv-others').update(revokeData()));
+      await assertFails(invite(uid, 'inv-others').delete());
+    }
+    const db = signedOut().firestore();
+    await assertFails(db.doc(`households/${LIVE}/invites/inv-others`).get());
+    await assertFails(db.doc(`households/${LIVE}/invites/inv-anon`).set(newInviteData('inv-anon', OWNER)));
+  });
+
+  it('the active owner of a deleted household cannot create or read invites', async () => {
+    const db = as(DELETED_OWNER);
+    await assertFails(db.doc(`households/${DELETED}/invites/inv-deleted`).set(newInviteData('inv-deleted', DELETED_OWNER)));
+    await assertFails(db.collection(`households/${DELETED}/invites`).get());
+  });
+});
+
 // The FR-5 table on the household paths that exist so far (Story 2.2),
 // each checked for every actor of roles.ts in one call. A user's own member
 // document (which `left`, `removed` and `deleted_owner` still read) and the
@@ -809,7 +972,12 @@ describe('role table (Story 2.2)', () => {
             : { main_currency: 'USD', server_updated_at: serverTimestamp() },
         );
 
-  const cases: [string, readonly RoleActor[], (attempt: RoleAttempt) => Promise<unknown>][] = [
+  const cases: [
+    string,
+    readonly RoleActor[],
+    (attempt: RoleAttempt) => Promise<unknown>,
+    ((admin: AdminDb, hid: string) => Promise<void>)?,
+  ][] = [
     // Reads.
     ['get-household', READERS, ({ db, hid }) => db.doc(`households/${hid}`).get()],
     ['get-member', READERS, ({ db, hid }) => db.doc(`households/${hid}/members/${OTHER_MEMBER_UID}`).get()],
@@ -922,11 +1090,38 @@ describe('role table (Story 2.2)', () => {
     // Household settings: those who manage accounts and categories.
     ['update-settings-period', ACCOUNT_MANAGERS, settingsUpdate('period')],
     ['update-settings-currency', ACCOUNT_MANAGERS, settingsUpdate('currency')],
+    // Invites (Story 2.3): those who manage members; nobody deletes one.
+    [
+      'get-invite',
+      OWNER_ONLY,
+      ({ db, hid }) => db.doc(`households/${hid}/invites/${ROLE_INVITE_ID}`).get(),
+      seedRoleInvite,
+    ],
+    ['list-invites', OWNER_ONLY, ({ db, hid }) => db.collection(`households/${hid}/invites`).get(), seedRoleInvite],
+    [
+      'create-invite',
+      OWNER_ONLY,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/invites/role-invite-new`).set(newInviteData('role-invite-new', uid)),
+      seedRoleInvite,
+    ],
+    [
+      'revoke-invite',
+      OWNER_ONLY,
+      ({ db, hid }) => db.doc(`households/${hid}/invites/${ROLE_INVITE_ID}`).update(revokeData()),
+      seedRoleInvite,
+    ],
+    [
+      'delete-invite',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/invites/${ROLE_INVITE_ID}`).delete(),
+      seedRoleInvite,
+    ],
   ];
 
-  for (const [prefix, allowed, attempt] of cases) {
+  for (const [prefix, allowed, attempt, seed] of cases) {
     it(`${prefix}: allowed for ${allowed.length === 0 ? 'nobody' : allowed.join(', ')}`, async () => {
-      await expectRoleAccess(testEnv, { prefix: `role-${prefix}`, allowed, attempt });
+      await expectRoleAccess(testEnv, { prefix: `role-${prefix}`, allowed, attempt, seed });
     });
   }
 

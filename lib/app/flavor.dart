@@ -67,3 +67,24 @@ Uri playStoreListing(Flavor flavor) => Uri.https(
   '/store/apps/details',
   {'id': applicationIdOf(flavor)},
 );
+
+/// The `--dart-define=WEB_ORIGIN=…` value: the address of the web app that
+/// invite links lead to, for builds that are not on the web.
+const String _webOriginDefine = String.fromEnvironment('WEB_ORIGIN');
+
+/// The web app of `dev` (Cloudflare Workers).
+const String devWebOrigin = 'https://ourmoney-dev.minhvuongpham025.workers.dev';
+
+/// The address of the web app of [flavor] that invite links lead to, for an
+/// app that does not run on the web: [define] (the `WEB_ORIGIN`
+/// dart-define) when given, otherwise [devWebOrigin] for `dev`, and `null`
+/// for `prod`, whose domain is not chosen yet (Q1): its invites then carry
+/// only the code.
+Uri? webOriginOf(Flavor flavor, {String define = _webOriginDefine}) {
+  final given = _normalize(define);
+  if (given != null) return Uri.parse(given);
+  return switch (flavor) {
+    Flavor.dev => Uri.parse(devWebOrigin),
+    Flavor.prod => null,
+  };
+}

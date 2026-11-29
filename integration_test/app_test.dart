@@ -20,19 +20,24 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -116,6 +121,9 @@ void main() {
     // keeps running.
     var reloads = 0;
 
+    // Every invite text the app shares.
+    final sharedTexts = <String>[];
+
     // As in a Safari tab on an iPhone, on every platform: S5 shows once,
     // after the first consent.
     final homeScreenHint = _SafariIphoneTab();
@@ -161,6 +169,15 @@ void main() {
           householdRepositoryProvider.overrideWithValue(
             FirestoreHouseholdRepository(reporter: reporter),
           ),
+          membersRepositoryProvider.overrideWithValue(
+            FirestoreMembersRepository(reporter: reporter),
+          ),
+          // The system share sheet would leave the app: the test keeps
+          // the text instead.
+          textSharerProvider.overrideWithValue((text) async {
+            sharedTexts.add(text);
+            return true;
+          }),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(reporter: reporter),
           ),
@@ -455,7 +472,11 @@ void main() {
     ]) {
       await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
       await tester.pumpAndSettle();
-      _expectEmptyState(tester, destination, l10n);
+      if (destination == AppDestination.household) {
+        _expectHub(tester, l10n);
+      } else {
+        _expectEmptyState(tester, destination, l10n);
+      }
       await takeScreenshot(binding, tester, shot);
     }
 
@@ -520,7 +541,86 @@ void main() {
       _inBottomNav(find.text(AppDestination.household.label(l10n))),
     );
     await tester.pumpAndSettle();
-    _expectEmptyState(tester, AppDestination.household, l10n);
+    _expectHub(tester, l10n);
+
+    // S21: the owner sees themself with "(Bạn)" and "Chủ hộ", and invites
+    // an editor. The link and code show once the Emulator confirmed the
+    // invite, and the share sheet got the text with the code.
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(l10n.membersAndInvitesTitle),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+    final you = find.textContaining(l10n.membersYou(''));
+    await _pumpUntilFound(tester, you);
+    expect(you, findsOneWidget);
+    expect(find.text(l10n.roleOwner), findsWidgets);
+    expect(find.text(l10n.pendingInvitesEmpty), findsOneWidget);
+    await _tap(tester, find.text(l10n.inviteCreateAction));
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(InviteSheet),
+        matching: find.text(l10n.roleEditor),
+      ),
+    );
+    await _pumpUntilFound(tester, find.text(l10n.inviteCodeLabel));
+    expect(find.text(l10n.inviteNetworkRequired), findsNothing);
+    await takeScreenshot(binding, tester, '09c-invite');
+    final invites = await _readInvites(householdId);
+    expect(invites, hasLength(1));
+    final (:inviteId, :fields) = invites.single;
+    final code = fields['code']!['stringValue']! as String;
+    expect(code, matches(RegExp(r'^[0-9A-HJKMNP-TV-Z]{28}$')));
+    expect(fields['role']!['stringValue'], 'editor');
+    expect(fields['created_by']!['stringValue'], uid);
+    expect(fields['id']!['stringValue'], inviteId);
+    expect(fields, contains('created_at'));
+    expect(fields, isNot(contains('revoked_at')));
+    expect(find.text(formatInviteCode(code)), findsOneWidget);
+    expect(sharedTexts, hasLength(1));
+    expect(sharedTexts.single, contains(formatInviteCode(code)));
+    // The link leads to this web app: the page itself on web, the dev web
+    // app on Android.
+    final link = inviteLink(
+      kIsWeb ? Uri.parse(Uri.base.origin) : Uri.parse(devWebOrigin),
+      code,
+    ).toString();
+    expect(find.text(link), findsOneWidget);
+    expect(sharedTexts.single, contains(link));
+    expect(sharedTexts.single, contains(_householdName));
+
+    // Done: the invite waits in the list, 7 days left.
+    await _tap(tester, find.text(l10n.inviteDoneAction));
+    await _pumpUntilFound(tester, find.text(l10n.inviteRemainingDays(7)));
+    await takeScreenshot(binding, tester, '09d-pending-invites');
+
+    // Revoke it: it leaves the list at once, and the Emulator has
+    // `revoked_at`.
+    await _tap(tester, find.text(l10n.inviteRevokeAction));
+    expect(find.byType(ConfirmDialog), findsOneWidget);
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(ConfirmDialog),
+        matching: find.text(l10n.inviteRevokeAction),
+      ),
+    );
+    await _pumpUntilFound(tester, find.text(l10n.pendingInvitesEmpty));
+    await _pumpUntilFound(tester, find.text(l10n.inviteRevoked));
+    final revoked = await _readInvites(householdId);
+    expect(revoked.single.fields, contains('revoked_at'));
+    expect(
+      revoked.single.fields['revoked_at']!['timestampValue'],
+      isA<String>(),
+    );
+
+    // Back to the hub.
+    await _tap(tester, find.byType(BackButton));
+    _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
@@ -561,7 +661,7 @@ void main() {
 
     // Back on the household tab, the "Cài đặt" row opens S34.
     await _tap(tester, find.byType(BackButton));
-    _expectEmptyState(tester, AppDestination.household, l10n);
+    _expectHub(tester, l10n);
     await _tap(
       tester,
       find.descendant(
@@ -1110,6 +1210,44 @@ void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
   );
   expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
   expect(find.text(l10n.homeCreateMoneyAccount), findsOneWidget);
+}
+
+/// Expects the household hub (S20): "Thành viên & Lời mời" then "Cài đặt".
+void _expectHub(WidgetTester tester, AppLocalizations l10n) {
+  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
+  expect(page.destination, AppDestination.household);
+  expect(find.byType(HouseholdHub), findsOneWidget);
+  expect(
+    [
+      for (final row in tester.widgetList<HubLinkRow>(find.byType(HubLinkRow)))
+        row.destination.compactLabel(l10n),
+    ],
+    [l10n.membersAndInvitesTitle, l10n.navSettings],
+  );
+}
+
+/// The invites of household [householdId] on the Emulator, read past the
+/// rules: each document's ID and its REST fields.
+Future<List<({String inviteId, Map<String, Map<String, Object?>> fields})>>
+_readInvites(String householdId) async {
+  final response = await http.get(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/$invitesCollection',
+    ),
+    headers: _ownerHeaders,
+  );
+  expect(response.statusCode, 200, reason: response.body);
+  final body = jsonDecode(response.body) as Map<String, Object?>;
+  final documents = (body['documents'] as List<Object?>?) ?? const [];
+  return [
+    for (final document in documents.cast<Map<String, Object?>>())
+      (
+        inviteId: (document['name']! as String).split('/').last,
+        fields: (document['fields']! as Map<String, Object?>).map(
+          (key, value) => MapEntry(key, value! as Map<String, Object?>),
+        ),
+      ),
+  ];
 }
 
 /// Expects the visible screen to be [destination] with its empty state.

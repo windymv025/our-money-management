@@ -727,5 +727,198 @@
   "homeNoMoneyAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền.",
   "@homeNoMoneyAccountsOthersBody": {
     "description": "Home, new household, members other than the owner: text under No money accounts yet."
+  },
+  "membersHeading": "Thành viên",
+  "@membersHeading": {
+    "description": "S21: heading of the list of the household's active members."
+  },
+  "membersYou": "{name} (Bạn)",
+  "@membersYou": {
+    "description": "S21: the signed-in user's own row in the members list, their name followed by (You).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Minh"
+      }
+    }
+  },
+  "membersUnnamed": "Thành viên chưa đặt tên",
+  "@membersUnnamed": {
+    "description": "S21: name shown for a member who has not set a display name."
+  },
+  "membersLoadFailed": "Không tải được danh sách Thành viên.",
+  "@membersLoadFailed": {
+    "description": "S21: shown instead of the members list when it cannot be read."
+  },
+  "inviteCreateAction": "Tạo Lời mời",
+  "@inviteCreateAction": {
+    "description": "S21, owner only: button that starts making an invite (link and code)."
+  },
+  "inviteRoleTitle": "Mời với Vai trò nào?",
+  "@inviteRoleTitle": {
+    "description": "Invite sheet: title of the choice of the role the invited person gets."
+  },
+  "inviteRoleEditorDescription": "Xem sổ và ghi Giao dịch",
+  "@inviteRoleEditorDescription": {
+    "description": "Invite sheet: what a Recorder (editor) can do, under the role name."
+  },
+  "inviteRoleViewerDescription": "Chỉ xem sổ",
+  "@inviteRoleViewerDescription": {
+    "description": "Invite sheet: what a Viewer can do, under the role name."
+  },
+  "inviteCreating": "Đang tạo Lời mời…",
+  "@inviteCreating": {
+    "description": "Invite sheet: shown with a progress ring while the server confirms the new invite."
+  },
+  "inviteNetworkRequired": "Cần mạng để tạo Lời mời",
+  "@inviteNetworkRequired": {
+    "description": "Invite sheet error when the server did not confirm the invite in time; followed by a Try again button."
+  },
+  "inviteCreatedTitle": "Lời mời cho {role}",
+  "@inviteCreatedTitle": {
+    "description": "Invite sheet: title once the invite is made, with the role the invited person gets.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Người ghi"
+      }
+    }
+  },
+  "inviteLinkLabel": "Link",
+  "@inviteLinkLabel": {
+    "description": "Invite sheet: label above the invite link."
+  },
+  "inviteCodeLabel": "Mã mời",
+  "@inviteCodeLabel": {
+    "description": "Invite sheet: label above the invite code."
+  },
+  "inviteSingleUse": "Dùng một lần, hết hạn sau {days} ngày.",
+  "@inviteSingleUse": {
+    "description": "Invite sheet: the invite works once and expires after a number of days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inviteShareAction": "Chia sẻ",
+  "@inviteShareAction": {
+    "description": "Invite sheet: button that opens the system share sheet with the invite message."
+  },
+  "inviteCopyAction": "Sao chép",
+  "@inviteCopyAction": {
+    "description": "Invite sheet: button that copies the invite message to the clipboard."
+  },
+  "inviteDoneAction": "Xong",
+  "@inviteDoneAction": {
+    "description": "Invite sheet: button that closes the sheet once the invite is made."
+  },
+  "inviteShareFailed": "Không mở được bảng chia sẻ. Hãy bấm \"Sao chép\" rồi dán vào ứng dụng bạn muốn gửi.",
+  "@inviteShareFailed": {
+    "description": "Snackbar when the system share sheet cannot open; the invite stays on screen and can be copied."
+  },
+  "inviteCopied": "Đã sao chép Lời mời",
+  "@inviteCopied": {
+    "description": "Snackbar after the invite message was copied to the clipboard."
+  },
+  "inviteShareMessage": "Mời bạn vào Hộ \"{household}\" trên OurMoney với Vai trò {role}.\nMở link: {link}\nHoặc nhập mã: {code}\nLời mời dùng một lần, hết hạn sau {days} ngày.",
+  "@inviteShareMessage": {
+    "description": "Text shared or copied for an invite with a link: household name, role, link, formatted code, days before it expires.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      },
+      "role": {
+        "type": "String",
+        "example": "Người ghi"
+      },
+      "link": {
+        "type": "String",
+        "example": "https://example.com/join/ABCD"
+      },
+      "code": {
+        "type": "String",
+        "example": "ABCD-EFGH"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inviteShareMessageNoLink": "Mời bạn vào Hộ \"{household}\" trên OurMoney với Vai trò {role}.\nNhập mã: {code}\nLời mời dùng một lần, hết hạn sau {days} ngày.",
+  "@inviteShareMessageNoLink": {
+    "description": "Text shared or copied for an invite without a link (no web address known): household name, role, formatted code, days before it expires.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      },
+      "role": {
+        "type": "String",
+        "example": "Người ghi"
+      },
+      "code": {
+        "type": "String",
+        "example": "ABCD-EFGH"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingInvitesHeading": "Lời mời đang chờ",
+  "@pendingInvitesHeading": {
+    "description": "S21, owner only: heading of the invites not used, revoked or expired yet."
+  },
+  "pendingInvitesLoadFailed": "Không tải được Lời mời đang chờ.",
+  "@pendingInvitesLoadFailed": {
+    "description": "S21, owner only: shown instead of the pending invites when they cannot be read."
+  },
+  "membersAndInvitesTitle": "Thành viên & Lời mời",
+  "@membersAndInvitesTitle": {
+    "description": "Name of S21 in the household hub row and in its phone top bar (the sidebar keeps Household & members)."
+  },
+  "pendingInvitesEmpty": "Chưa có Lời mời nào đang chờ.",
+  "@pendingInvitesEmpty": {
+    "description": "S21, owner only: shown when no invite is pending."
+  },
+  "inviteRemainingDays": "{days, plural, other{Còn {days} ngày}}",
+  "@inviteRemainingDays": {
+    "description": "S21: how many days a pending invite still works (rounded up).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inviteRemainingHours": "{hours, plural, other{Còn {hours} giờ}}",
+  "@inviteRemainingHours": {
+    "description": "S21: how many hours a pending invite still works, when less than a day is left (rounded up, at least 1).",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "inviteRevokeAction": "Thu hồi",
+  "@inviteRevokeAction": {
+    "description": "S21: button on a pending invite that revokes it, after a confirmation."
+  },
+  "inviteRevokeTitle": "Thu hồi Lời mời?",
+  "@inviteRevokeTitle": {
+    "description": "Title of the dialog that confirms revoking an invite."
+  },
+  "inviteRevokeBody": "Link và mã của Lời mời này sẽ không dùng được nữa. Người chưa vào Hộ sẽ cần Lời mời mới.",
+  "@inviteRevokeBody": {
+    "description": "Body of the dialog that confirms revoking an invite: what happens."
+  },
+  "inviteRevoked": "Đã thu hồi Lời mời",
+  "@inviteRevoked": {
+    "description": "Snackbar once the server confirmed the revoke."
+  },
+  "inviteRevokeQueued": "Lời mời sẽ bị thu hồi khi có mạng",
+  "@inviteRevokeQueued": {
+    "description": "Snackbar when the revoke did not reach the server in time; it goes up once there is a connection."
   }
 }

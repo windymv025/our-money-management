@@ -1,0 +1,727 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
+import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/household/invite_use_cases.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/members_providers.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/motion.dart';
+
+/// Minimum height of a member or invite row of S21 (DESIGN `picker-sheet`
+/// `rowMinHeight`); it grows with the text.
+const double membersRowMinHeight = 56;
+
+/// The content of S21, for `DestinationPage(body:)`.
+Widget membersBody(BuildContext context, EdgeInsets padding) =>
+    MembersScreenBody(padding: padding);
+
+/// The name of [member] in the list: their display name or "Thành viên
+/// chưa đặt tên", followed by "(Bạn)" when it is the signed-in user
+/// ([isYou]).
+String memberLabel(
+  AppLocalizations l10n,
+  HouseholdMember member, {
+  required bool isYou,
+}) {
+  final name = member.displayName ?? l10n.membersUnnamed;
+  return isYou ? l10n.membersYou(name) : name;
+}
+
+/// The time left on an invite as S21 shows it: "Còn {n} ngày" or "Còn {n}
+/// giờ".
+String inviteRemainingLabel(AppLocalizations l10n, InviteRemaining left) =>
+    switch (left) {
+      InviteRemainingDays(:final days) => l10n.inviteRemainingDays(days),
+      InviteRemainingHours(:final hours) => l10n.inviteRemainingHours(hours),
+    };
+
+/// The text shared or copied for [invite] of household [householdName]:
+/// the role, the link at [origin] when there is one, the code in groups,
+/// and that it works once and expires after [inviteLifetime].
+String inviteShareMessage(
+  AppLocalizations l10n, {
+  required String householdName,
+  required CreatedInvite invite,
+  required Uri? origin,
+}) {
+  final role = roleLabel(l10n, invite.role);
+  final code = formatInviteCode(invite.code);
+  final days = inviteLifetime.inDays;
+  if (origin == null) {
+    return l10n.inviteShareMessageNoLink(householdName, role, code, days);
+  }
+  final link = inviteLink(origin, invite.code).toString();
+  return l10n.inviteShareMessage(householdName, role, link, code, days);
+}
+
+/// S21 (FR-4, FR-5): the household's active members, and for the owner
+/// (`manage_members`) the invites.
+///
+/// - Every role sees the members ([householdMembersProvider]), the owner
+///   first, the user's own row with "(Bạn)".
+/// - The owner also gets "Tạo Lời mời" (the [InviteSheet]) and "Lời mời
+///   đang chờ": each pending invite with its role, the time left and
+///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
+///   are hidden, not greyed out, and the invites are not read
+///   ([pendingInvitesProvider]); they go as soon as the role changes.
+///
+/// "Rời Hộ", S22 and changing roles come with later stories.
+class MembersScreenBody extends ConsumerWidget {
+  /// Creates the content, keeping [padding] clear of the bars.
+  const new({super.key, this.padding = EdgeInsets.zero});
+
+  /// Space kept clear of the bars and the window edges.
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final canManage = ref.watch(managedHouseholdIdProvider) != null;
+    final members = ref.watch(householdMembersProvider);
+    final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
+    return SingleChildScrollView(
+      padding: padding.add(
+        const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (canManage)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceSm,
+                    vertical: AppSpacing.spaceSm,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton.icon(
+                      onPressed: () => unawaited(showInviteSheet(context)),
+                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      label: Text(l10n.inviteCreateAction),
+                    ),
+                  ),
+                ),
+              _SectionHeading(l10n.membersHeading),
+              ...switch (members) {
+                AsyncValue(hasError: true) => [
+                  _Sentence(l10n.membersLoadFailed),
+                ],
+                AsyncValue(:final value?) => [
+                  for (final member in value)
+                    _MemberRow(member: member, isYou: member.uid == uid),
+                ],
+                _ => [const _Progress()],
+              },
+              if (canManage) ...[
+                _SectionHeading(l10n.pendingInvitesHeading),
+                const _PendingInvites(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section heading of S21 (`headline-sm`).
+class _SectionHeading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppSpacing.spaceSm,
+      right: AppSpacing.spaceSm,
+      top: AppSpacing.spaceLg,
+      bottom: AppSpacing.spaceXs,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.headlineSm.copyWith(
+          color: context.appColors.onSurface,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A sentence in place of a list (`body-md`, `on-surface-variant`).
+class _Sentence extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.spaceSm),
+    child: Text(
+      text,
+      style: AppTypography.bodyMd.copyWith(
+        color: context.appColors.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
+class _Progress extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(AppSpacing.spaceMd),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+/// A row of two lines: [title] (`body-lg`) over [subtitle] (`body-md`),
+/// with [leading] in front and [trailing] at the end.
+class _TwoLineRow extends StatelessWidget {
+  const new({
+    required this.title,
+    required this.subtitle,
+    this.leading,
+    this.trailing,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final leading = this.leading;
+    final trailing = this.trailing;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: membersRowMinHeight),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceSm),
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading,
+              const SizedBox(width: AppSpacing.spaceMd),
+            ],
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: AppSpacing.spaceSm),
+              trailing,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One member: their name (with "(Bạn)" for the user) over their role.
+class _MemberRow extends StatelessWidget {
+  const new({required this.member, required this.isYou});
+
+  final HouseholdMember member;
+  final bool isYou;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _TwoLineRow(
+      leading: ExcludeSemantics(
+        child: Icon(
+          Icons.person_outline,
+          color: context.appColors.onSurfaceVariant,
+        ),
+      ),
+      title: memberLabel(l10n, member, isYou: isYou),
+      subtitle: roleLabel(l10n, member.role),
+    );
+  }
+}
+
+/// The owner's pending invites, or "Chưa có Lời mời nào đang chờ".
+class _PendingInvites extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final invites = ref.watch(pendingInvitesProvider);
+    final now = ref.watch(appClockProvider)();
+    return switch (invites) {
+      AsyncValue(hasError: true) => _Sentence(l10n.pendingInvitesLoadFailed),
+      AsyncValue(value: final list?) when list.isEmpty => _Sentence(
+        l10n.pendingInvitesEmpty,
+      ),
+      AsyncValue(value: final list?) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final invite in list)
+            if (invite.expiresAt case final expires?)
+              _InviteRow(
+                invite: invite,
+                remaining: InviteRemaining.of(expires, now),
+              ),
+        ],
+      ),
+      _ => const _Progress(),
+    };
+  }
+}
+
+/// One pending invite: its role over the time left, and "Thu hồi".
+class _InviteRow extends ConsumerWidget {
+  const new({required this.invite, required this.remaining});
+
+  final Invite invite;
+  final InviteRemaining remaining;
+
+  Future<void> _revoke(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final householdId = ref.read(managedHouseholdIdProvider);
+    final revoke = ref.read(revokeInviteProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ConfirmDialog(
+        title: l10n.inviteRevokeTitle,
+        body: l10n.inviteRevokeBody,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.inviteRevokeAction),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false) || householdId == null) return;
+    final result = await revoke(householdId: householdId, inviteId: invite.id);
+    if (!messenger.mounted) return;
+    // In the language shown by then; the messenger outlives S21.
+    final strings = AppLocalizations.of(messenger.context);
+    final message = switch (result) {
+      Ok(value: WriteAck.confirmed) => strings.inviteRevoked,
+      Ok(value: WriteAck.queued) => strings.inviteRevokeQueued,
+      Err(:final error) => failureMessage(strings, error),
+    };
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return _TwoLineRow(
+      leading: ExcludeSemantics(
+        child: Icon(
+          Icons.mail_outline,
+          color: context.appColors.onSurfaceVariant,
+        ),
+      ),
+      title: roleLabel(l10n, invite.role),
+      subtitle: inviteRemainingLabel(l10n, remaining),
+      trailing: TextButton(
+        onPressed: () => unawaited(_revoke(context, ref)),
+        child: Text(l10n.inviteRevokeAction),
+      ),
+    );
+  }
+}
+
+/// Opens the [InviteSheet] over the whole app as a DESIGN `bottom-sheet`.
+Future<void> showInviteSheet(BuildContext context) =>
+    showAppModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const InviteSheet(),
+    );
+
+/// The sheet that makes an invite (FR-4), in three steps:
+///
+/// 1. the role: Người ghi ("Xem sổ và ghi Giao dịch") or Người xem ("Chỉ
+///    xem sổ");
+/// 2. "Đang tạo Lời mời…" while the server confirms ([InviteController]);
+///    offline after [inviteAckTimeout], "Cần mạng để tạo Lời mời" and
+///    "Thử lại", other failures their message;
+/// 3. the invite: the link (when there is a web address,
+///    [inviteLinkOriginProvider]), the code in groups, "Dùng một lần, hết
+///    hạn sau 7 ngày", and "Chia sẻ", "Sao chép", "Xong". The system share
+///    sheet opens by itself once ([textSharerProvider]); when "Chia sẻ"
+///    cannot open it, a line says so and "Sao chép" puts the same text on
+///    the clipboard. A failed automatic share says nothing.
+///
+/// The sheet closes by itself when the user can no longer manage members.
+class InviteSheet extends ConsumerStatefulWidget {
+  /// Creates the sheet.
+  const new({super.key});
+
+  @override
+  ConsumerState<InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends ConsumerState<InviteSheet> {
+  /// The line under the buttons after sharing or copying, or `null`.
+  String? _notice;
+
+  String? _messageFor(CreatedInvite invite) {
+    final household = ref.read(currentHouseholdProvider).value;
+    if (household == null) return null;
+    return inviteShareMessage(
+      AppLocalizations.of(context),
+      householdName: household.name,
+      invite: invite,
+      origin: ref.read(inviteLinkOriginProvider),
+    );
+  }
+
+  /// Opens the share sheet with the invite text. Only a share the user
+  /// [tapped] that fails says so: on web the automatic share runs after
+  /// the server answered, outside the tap that allows Web Share, and
+  /// usually fails where "Chia sẻ" works.
+  Future<void> _share(CreatedInvite invite, {required bool tapped}) async {
+    final message = _messageFor(invite);
+    if (message == null) return;
+    final opened = await ref.read(textSharerProvider)(message);
+    if (!mounted || (!opened && !tapped)) return;
+    setState(
+      () => _notice = opened
+          ? null
+          : AppLocalizations.of(context).inviteShareFailed,
+    );
+  }
+
+  Future<void> _copy(CreatedInvite invite) async {
+    final message = _messageFor(invite);
+    if (message == null) return;
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    setState(() => _notice = AppLocalizations.of(context).inviteCopied);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final state = ref.watch(inviteControllerProvider);
+    final controller = ref.read(inviteControllerProvider.notifier);
+    ref
+      ..listen(inviteControllerProvider, (previous, next) {
+        final created = next.created;
+        if (previous?.created == null && created != null) {
+          unawaited(_share(created, tapped: false));
+        }
+      })
+      ..listen(managedHouseholdIdProvider, (_, householdId) {
+        if (householdId == null && mounted) Navigator.of(context).pop();
+      });
+    final created = state.created;
+    final title = created != null
+        ? l10n.inviteCreatedTitle(roleLabel(l10n, created.role))
+        : l10n.inviteRoleTitle;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.margin,
+          0,
+          AppSpacing.margin,
+          AppSpacing.spaceLg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: AppTypography.headlineSm.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                if (created == null)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(l10n.commonClose),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+            Flexible(
+              child: SingleChildScrollView(
+                child: switch (state) {
+                  InviteFlowState(created: final invite?) => _InviteResult(
+                    invite: invite,
+                    notice: _notice,
+                    onShare: () => unawaited(_share(invite, tapped: true)),
+                    onCopy: () => unawaited(_copy(invite)),
+                  ),
+                  InviteFlowState(busy: true) => _Creating(l10n.inviteCreating),
+                  InviteFlowState(failure: final error?) => _InviteFailure(
+                    failure: error,
+                    onRetry: () => unawaited(controller.retry()),
+                  ),
+                  _ => _RoleChoice(
+                    onChosen: (role) => unawaited(controller.create(role)),
+                  ),
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The two roles an invite can give, each with what it allows.
+class _RoleChoice extends StatelessWidget {
+  const new({required this.onChosen});
+
+  final ValueChanged<HouseholdRole> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (role, description) in [
+          (HouseholdRole.editor, l10n.inviteRoleEditorDescription),
+          (HouseholdRole.viewer, l10n.inviteRoleViewerDescription),
+        ])
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => onChosen(role),
+                  borderRadius: radius,
+                  child: _TwoLineRow(
+                    title: roleLabel(l10n, role),
+                    subtitle: description,
+                    trailing: Icon(
+                      Icons.chevron_right,
+                      color: context.appColors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A progress ring with [text].
+class _Creating extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceMd),
+    child: Row(
+      children: [
+        const SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(strokeWidth: 3),
+        ),
+        const SizedBox(width: AppSpacing.spaceMd),
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              text,
+              style: AppTypography.bodyMd.copyWith(
+                color: context.appColors.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Why the invite could not be made, as a DESIGN `field-error`, with
+/// "Thử lại" ([onRetry]) when the device is offline. Announced to screen
+/// readers when it appears.
+class _InviteFailure extends StatelessWidget {
+  const new({required this.failure, required this.onRetry});
+
+  final Failure failure;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final offline = failure is NetworkRequiredFailure;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: FieldError(
+            message: offline
+                ? l10n.inviteNetworkRequired
+                : failureMessage(l10n, failure),
+          ),
+        ),
+        if (offline) ...[
+          const SizedBox(height: AppSpacing.spaceXs),
+          Wrap(
+            children: [
+              TextButton(onPressed: onRetry, child: Text(l10n.authTryAgain)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The invite the server confirmed: link, code, its limits, and the three
+/// buttons; [notice] says how the last share or copy went.
+class _InviteResult extends ConsumerWidget {
+  const new({
+    required this.invite,
+    required this.notice,
+    required this.onShare,
+    required this.onCopy,
+  });
+
+  final CreatedInvite invite;
+  final String? notice;
+  final VoidCallback onShare;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final origin = ref.watch(inviteLinkOriginProvider);
+    final labelStyle = AppTypography.labelMd.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final notice = this.notice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (origin != null) ...[
+          Text(l10n.inviteLinkLabel, style: labelStyle),
+          const SizedBox(height: AppSpacing.spaceXs),
+          SelectableText(
+            inviteLink(origin, invite.code).toString(),
+            style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+        ],
+        Text(l10n.inviteCodeLabel, style: labelStyle),
+        const SizedBox(height: AppSpacing.spaceXs),
+        SelectableText(
+          formatInviteCode(invite.code),
+          style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        Text(
+          l10n.inviteSingleUse(inviteLifetime.inDays),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(height: AppSpacing.spaceLg),
+        OverflowBar(
+          alignment: MainAxisAlignment.end,
+          overflowAlignment: OverflowBarAlignment.end,
+          spacing: AppSpacing.spaceSm,
+          overflowSpacing: AppSpacing.spaceXs,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.inviteDoneAction),
+            ),
+            OutlinedButton.icon(
+              onPressed: onCopy,
+              icon: const Icon(Icons.copy),
+              label: Text(l10n.inviteCopyAction),
+            ),
+            FilledButton.icon(
+              onPressed: onShare,
+              icon: const Icon(Icons.share),
+              label: Text(l10n.inviteShareAction),
+            ),
+          ],
+        ),
+        if (notice != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              notice,
+              style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

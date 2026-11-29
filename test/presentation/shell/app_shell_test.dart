@@ -8,7 +8,9 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -785,40 +787,53 @@ void main() {
   group('every destination', () {
     for (final locale in AppLocalizations.supportedLocales) {
       for (final size in [compactSize, expandedSize]) {
-        testWidgets('shows its empty state in $locale at ${size.width}', (
-          tester,
-        ) async {
-          final l10n = locale.languageCode == 'en' ? en : vi;
-          for (final destination in AppDestination.values) {
-            await pumpShell(
-              tester,
-              location: destination.path,
-              size: size,
-              locale: locale,
-            );
-            expect(tester.takeException(), isNull);
-            expect(_shownDestination(tester), destination);
-            if (destination == AppDestination.settings) {
-              // S34 has its own screen since Story 1.7.
-              expect(find.byType(SettingsScreen), findsOneWidget);
-              expect(find.byType(EmptyState), findsNothing);
-              continue;
+        testWidgets(
+          'shows its screen or empty state in $locale at ${size.width}',
+          (tester) async {
+            final l10n = locale.languageCode == 'en' ? en : vi;
+            for (final destination in AppDestination.values) {
+              await pumpShell(
+                tester,
+                location: destination.path,
+                size: size,
+                locale: locale,
+              );
+              expect(tester.takeException(), isNull);
+              expect(_shownDestination(tester), destination);
+              if (destination == AppDestination.settings) {
+                // S34 has its own screen since Story 1.7.
+                expect(find.byType(SettingsScreen), findsOneWidget);
+                expect(find.byType(EmptyState), findsNothing);
+                continue;
+              }
+              if (destination == AppDestination.home) {
+                // Home of the household since Story 2.1.
+                expect(find.byType(HomeBody), findsOneWidget);
+                expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.household) {
+                // The hub since Story 2.3.
+                expect(find.byType(HouseholdHub), findsOneWidget);
+                expect(find.byType(EmptyState), findsNothing);
+                continue;
+              }
+              if (destination == AppDestination.householdMembers) {
+                // S21 since Story 2.3.
+                expect(find.byType(MembersScreenBody), findsOneWidget);
+                expect(find.text(l10n.membersHeading), findsOneWidget);
+                continue;
+              }
+              final emptyState = find.byType(EmptyState);
+              expect(emptyState, findsOneWidget);
+              final widget = tester.widget<EmptyState>(emptyState);
+              expect(widget.title, destination.emptyTitle(l10n));
+              expect(widget.body, destination.emptyBody(l10n));
+              expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
+              expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
             }
-            if (destination == AppDestination.home) {
-              // Home of the household since Story 2.1.
-              expect(find.byType(HomeBody), findsOneWidget);
-              expect(find.text(l10n.homePeriodHeading), findsOneWidget);
-              continue;
-            }
-            final emptyState = find.byType(EmptyState);
-            expect(emptyState, findsOneWidget);
-            final widget = tester.widget<EmptyState>(emptyState);
-            expect(widget.title, destination.emptyTitle(l10n));
-            expect(widget.body, destination.emptyBody(l10n));
-            expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
-            expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
-          }
-        });
+          },
+        );
       }
     }
   });

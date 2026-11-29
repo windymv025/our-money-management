@@ -24,18 +24,17 @@ typedef DestinationBodyBuilder = Widget Function(
 );
 
 /// The screen of one [AppDestination]: its [body], or its [EmptyState] until
-/// the feature exists. The household hub also has a "Cài đặt" row under its
-/// empty state, the way to settings on a phone.
+/// the feature exists.
 ///
 /// On compact and medium windows it has the [AppTopBar]: on a tab root the
 /// household switcher and role chip ([HouseholdIdentity]), or the app name
 /// while the household loads, when there is none and when it cannot be
 /// read ([shownHouseholdOf]); on a child screen a back button and the
-/// destination name. The content uses the window class margin and, on
-/// medium windows, is at most [mediumMaxContentWidth] wide and
-/// centred. On expanded windows there is no top bar (the sidebar
-/// navigates): the destination name is the page heading, without a back
-/// button.
+/// destination name ([AppDestination.compactLabel]). The content uses the
+/// window class margin and, on medium windows, is at most
+/// [mediumMaxContentWidth] wide and centred. On expanded windows there is
+/// no top bar (the sidebar navigates): the destination name
+/// ([AppDestination.label]) is the page heading, without a back button.
 class DestinationPage extends ConsumerWidget {
   /// Creates the screen of [destination], showing [body] when given.
   const new({super.key, required this.destination, this.body});
@@ -84,7 +83,9 @@ class DestinationPage extends ConsumerWidget {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
-        title: destination.isTabRoot ? l10n.appTitle : destination.label(l10n),
+        title: destination.isTabRoot
+            ? l10n.appTitle
+            : destination.compactLabel(l10n),
         titleWidget: household == null
             ? null
             : HouseholdIdentity(household: household),
@@ -120,37 +121,18 @@ class DestinationPage extends ConsumerWidget {
 
   Widget _emptyBody(BuildContext context, EdgeInsets padding) {
     final l10n = AppLocalizations.of(context);
-    if (destination != AppDestination.household) {
-      return _emptyState(l10n, padding);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: _emptyState(l10n, padding.copyWith(bottom: 0))),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            padding.left,
-            0,
-            padding.right,
-            padding.bottom,
-          ),
-          child: const HubLinkRow(destination: AppDestination.settings),
-        ),
-      ],
+    return EmptyState(
+      icon: destination.icon,
+      title: destination.emptyTitle(l10n),
+      body: destination.emptyBody(l10n),
+      padding: padding,
     );
   }
-
-  EmptyState _emptyState(AppLocalizations l10n, EdgeInsets padding) =>
-      EmptyState(
-        icon: destination.icon,
-        title: destination.emptyTitle(l10n),
-        body: destination.emptyBody(l10n),
-        padding: padding,
-      );
 }
 
-/// A row of the household hub that opens [destination]: its icon, its name
-/// and a chevron, at least [hubLinkRowMinHeight] tall.
+/// A row of the household hub (`householdHubBody`) that opens
+/// [destination]: its icon, its name ([AppDestination.compactLabel]) and a
+/// chevron, at least [hubLinkRowMinHeight] tall.
 class HubLinkRow extends StatelessWidget {
   /// Creates the row that opens [destination].
   const new({super.key, required this.destination});
@@ -181,7 +163,7 @@ class HubLinkRow extends StatelessWidget {
                   const SizedBox(width: AppSpacing.spaceMd),
                   Expanded(
                     child: Text(
-                      destination.label(AppLocalizations.of(context)),
+                      destination.compactLabel(AppLocalizations.of(context)),
                       style: AppTypography.bodyLg.copyWith(
                         color: colors.onSurface,
                       ),

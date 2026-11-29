@@ -13,6 +13,7 @@ import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
@@ -25,6 +26,7 @@ import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 part 'providers.g.dart';
@@ -134,6 +136,47 @@ Stream<CurrentHousehold?> currentHousehold(Ref ref) {
   return ref
       .watch(householdRepositoryProvider)
       .watchHousehold(householdId, uid);
+}
+
+/// The app's single [HouseholdMembersRepository] (members and invites of
+/// a household). Overridden in `bootstrap` with the Firestore adapter.
+@Riverpod(keepAlive: true)
+HouseholdMembersRepository membersRepository(Ref ref) =>
+    throw UnimplementedError('membersRepositoryProvider must be overridden.');
+
+/// Opens the system share sheet with [text]; returns whether it opened.
+typedef TextSharer = Future<bool> Function(String text);
+
+/// Shares through the system share sheet (Android) or the Web Share API
+/// (web). `false` when it cannot open, such as a browser without Web
+/// Share (no e-mail fallback); every answer of a sheet that opened
+/// (shared, dismissed, or `unavailable`, which the plugin gives when the
+/// platform cannot tell, as the web always does after a share) is `true`.
+/// Tests override it.
+@Riverpod(keepAlive: true)
+TextSharer textSharer(Ref ref) => (text) async {
+  try {
+    await SharePlus.instance.share(
+      ShareParams(text: text, mailToFallbackEnabled: false),
+    );
+    return true;
+  } on Object {
+    return false;
+  }
+};
+
+/// Where invite links lead: on web, the origin of the page itself (right
+/// for a preview build as for production); elsewhere the web app of the
+/// flavor ([webOriginOf]); `null` when there is none, so invites carry only
+/// their code. Tests override it.
+@Riverpod(keepAlive: true)
+Uri? inviteLinkOrigin(Ref ref) {
+  if (ref.watch(isWebProvider)) {
+    final page = Uri.base;
+    final http = page.isScheme('https') || page.isScheme('http');
+    return http ? Uri.parse(page.origin) : null;
+  }
+  return webOriginOf(ref.watch(flavorProvider));
 }
 
 /// Keeps error reports and usage statistics in line with the consent state

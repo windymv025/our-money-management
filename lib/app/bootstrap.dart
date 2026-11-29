@@ -12,9 +12,11 @@ import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -66,6 +68,11 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// backend is initialized; it reports failed creations to the same
 /// [ErrorReporter] with their error code only.
 ///
+/// A household's members and invites are read, and invites made and
+/// revoked, through [members], by default the Firestore adapter, created
+/// after the backend is initialized; it reports failures to the same
+/// [ErrorReporter] with their error code only.
+///
 /// Sign-out removes the data kept on the device through [localData], by
 /// default the Firestore adapter (`terminate` then `clearPersistence`),
 /// created after the backend is initialized; it reports a failure to the
@@ -96,6 +103,7 @@ void bootstrap(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   HouseholdRepository? households,
+  HouseholdMembersRepository? members,
   LocalDataRepository? localData,
   FeatureFlags? featureFlags,
   bool isWeb = kIsWeb,
@@ -132,6 +140,9 @@ void bootstrap(
             householdRepositoryProvider.overrideWithValue(
               households ??
                   FirestoreHouseholdRepository(reporter: errorReporter),
+            ),
+            membersRepositoryProvider.overrideWithValue(
+              members ?? FirestoreMembersRepository(reporter: errorReporter),
             ),
             localDataRepositoryProvider.overrideWithValue(
               localData ??

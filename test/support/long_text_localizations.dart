@@ -111,6 +111,41 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.homePeriodDay(day, count));
 
   @override
+  String membersYou(String name) => lengthened(_base.membersYou(name));
+
+  @override
+  String inviteCreatedTitle(String role) =>
+      lengthened(_base.inviteCreatedTitle(role));
+
+  @override
+  String inviteSingleUse(int days) => lengthened(_base.inviteSingleUse(days));
+
+  @override
+  String inviteShareMessage(
+    String household,
+    String role,
+    String link,
+    String code,
+    int days,
+  ) => lengthened(_base.inviteShareMessage(household, role, link, code, days));
+
+  @override
+  String inviteShareMessageNoLink(
+    String household,
+    String role,
+    String code,
+    int days,
+  ) => lengthened(_base.inviteShareMessageNoLink(household, role, code, days));
+
+  @override
+  String inviteRemainingDays(int days) =>
+      lengthened(_base.inviteRemainingDays(days));
+
+  @override
+  String inviteRemainingHours(int hours) =>
+      lengthened(_base.inviteRemainingHours(hours));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

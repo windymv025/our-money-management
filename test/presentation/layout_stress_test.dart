@@ -12,6 +12,7 @@ import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -34,11 +35,11 @@ const List<({String name, Size size, double textScale})> _layouts = [
   (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
 ];
 
-/// Every screen of Epic 1, S36, S5, S7 and S3 included, at 360×800 with
-/// 200% text and at 320×640 with 100% text, with every string 40% longer, in
-/// both languages (NFR-11, DESIGN "Co giãn chữ"): nothing overflows, so nothing
-/// needs a sideways scroll. An overflow is a Flutter error, which fails the
-/// test.
+/// Every screen of Epic 1, S36, S5, S7, S3, S20 and S21 included, at
+/// 360×800 with 200% text and at 320×640 with 100% text, with every string
+/// 40% longer, in both languages (NFR-11, DESIGN "Co giãn chữ"): nothing
+/// overflows, so nothing needs a sideways scroll. An overflow is a Flutter
+/// error, which fails the test.
 void main() {
   test('long strings are 40% longer and keep their placeholders', () {
     expect(lengthened('Sổ'), 'Sổ ');
@@ -146,6 +147,27 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(find.byType(CreateHouseholdErrorBanner), findsOneWidget);
+        });
+
+        testWidgets('InviteSheet (S21), with the invite made', (tester) async {
+          await pumpAt(tester, location: '/household/members');
+          final strings = lookupAppLocalizations(locale);
+          await tester.tap(find.text(lengthened(strings.inviteCreateAction)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tap(
+            find.descendant(
+              of: find.byType(InviteSheet),
+              matching: find.text(lengthened(strings.roleEditor)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final done = find.text(lengthened(strings.inviteDoneAction));
+          await tester.ensureVisible(done);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(done.hitTestable(), findsOneWidget);
         });
 
         testWidgets('HomeScreenHintSheet (S5)', (tester) async {
