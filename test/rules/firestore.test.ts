@@ -84,6 +84,8 @@ before(async () => {
     projectId: PROJECT_ID,
     firestore: { rules: rulesFile('firestore.rules'), ...firestoreEmulator() },
   });
+  // Start empty: a rerun on the same Emulator must not see the last run's documents.
+  await testEnv.clearFirestore();
   // Seed with the rules off, as a Command (Admin SDK) would.
   await testEnv.withSecurityRulesDisabled(async (admin) => {
     const db = admin.firestore();
