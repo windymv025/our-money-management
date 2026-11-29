@@ -4,6 +4,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/splash/splash_screen.dart';
 
 import '../support/auth_harness.dart';
 import '../support/fake_auth_service.dart';
@@ -83,8 +84,8 @@ void main() {
       expect(find.text(vi.homePeriodHeading), findsOneWidget);
     });
 
-    testWidgets('settings that cannot be read, or hold an unknown value, '
-        'follow the device', (tester) async {
+    testWidgets('settings that are loading, then cannot be read, follow '
+        'the device', (tester) async {
       final settings = FakeUserSettingsRepository.loading();
       await pumpAuthApp(
         tester,
@@ -92,11 +93,29 @@ void main() {
         settings: settings,
         locale: const Locale('en'),
       );
-      // Still loading: the device.
-      expect(_appLocale(tester, DestinationPage), const Locale('en'));
+      // Still loading: the device, on the splash screen (the household used
+      // last comes from the settings, so the household waits for them).
+      expect(_appLocale(tester, SplashScreen), const Locale('en'));
 
+      // Then they fail: the device, in the household.
       settings.emitError(StateError('permission-denied'));
       await tester.pumpAndSettle();
+      expect(_appLocale(tester, DestinationPage), const Locale('en'));
+      expect(
+        Theme.of(tester.element(find.byType(DestinationPage))).brightness,
+        Brightness.light,
+      );
+    });
+
+    testWidgets('settings that cannot be read from the start, or hold an '
+        'unknown value, follow the device', (tester) async {
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        settings: FakeUserSettingsRepository()
+          ..emitError(StateError('permission-denied')),
+        locale: const Locale('en'),
+      );
       expect(_appLocale(tester, DestinationPage), const Locale('en'));
       expect(
         Theme.of(tester.element(find.byType(DestinationPage))).brightness,

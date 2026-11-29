@@ -356,8 +356,16 @@ void main() {
       );
     });
 
-    test('with a household, S3 goes to Home', () {
-      expect(_redirect(signedIn, AppRoutes.createHousehold), AppRoutes.home);
+    test('with a household, S3 stays (opened from S9 to create another '
+        'household)', () {
+      expect(_redirect(signedIn, AppRoutes.createHousehold), isNull);
+    });
+
+    test('with a household, the sign-in and consent screens still go to '
+        'Home', () {
+      expect(_redirect(signedIn, AppRoutes.signIn), AppRoutes.home);
+      expect(_redirect(signedIn, AppRoutes.signInEmail), AppRoutes.home);
+      expect(_redirect(signedIn, AppRoutes.consent), AppRoutes.home);
     });
 
     test('with a household, the splash screen opens from, never S3', () {

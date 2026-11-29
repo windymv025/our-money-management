@@ -1,10 +1,11 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own) and `audit_log`; each user's own settings document
-// `users/{uid}`; and the household paths of Story 2.1 (`households`,
-// `members` and their collection group, `memberships`, `settings`,
-// `categories`); the invites of Story 2.3; and the FR-5 role table on
-// those paths through the helper of roles.ts (Story 2.2).
+// `users/{uid}` (with `last_household_id`, Story 2.5); and the household
+// paths of Story 2.1 (`households`, `members` and their collection group,
+// `memberships`, `settings`, `categories`); the invites of Story 2.3; and
+// the FR-5 role table on those paths through the helper of roles.ts
+// (Story 2.2).
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -17,7 +18,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 
-import { serverTimestamp, setLogLevel, Timestamp } from 'firebase/firestore';
+import { deleteField, serverTimestamp, setLogLevel, Timestamp } from 'firebase/firestore';
 
 import { firestoreEmulator, PROJECT_ID, rulesFile } from './emulator.ts';
 import {
@@ -83,6 +84,8 @@ before(async () => {
     projectId: PROJECT_ID,
     firestore: { rules: rulesFile('firestore.rules'), ...firestoreEmulator() },
   });
+  // Start empty: a rerun on the same Emulator must not see the last run's documents.
+  await testEnv.clearFirestore();
   // Seed with the rules off, as a Command (Admin SDK) would.
   await testEnv.withSecurityRulesDisabled(async (admin) => {
     const db = admin.firestore();
@@ -366,6 +369,94 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     await testEnv.withSecurityRulesDisabled(async (admin) => {
       await assertSucceeds(
         admin.firestore().doc('users/u-admin').set({ display_name: 'Lan', deleted_at: 1 }),
+      );
+    });
+  });
+
+  describe('last_household_id (Story 2.5)', () => {
+    const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
+    const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';
+
+    it('the owner can create it with a lowercase UUID v7', async () => {
+      await assertSucceeds(
+        userDoc('u-last-create').set({ last_household_id: HOUSEHOLD_A }, { merge: true }),
+      );
+      await assertSucceeds(userDoc('u-last-create-all').set({ ...VALID, last_household_id: HOUSEHOLD_B }));
+    });
+
+    it('the owner can change it to another UUID v7, keeping the other settings', async () => {
+      await seedUser('u-last-update', { ...VALID, last_household_id: HOUSEHOLD_A });
+      const ref = userDoc('u-last-update');
+      await assertSucceeds(ref.set({ last_household_id: HOUSEHOLD_B }, { merge: true }));
+      await assertSucceeds(ref.update({ last_household_id: HOUSEHOLD_A }));
+      // Changing another setting leaves it alone.
+      await assertSucceeds(ref.set({ locale: 'vi' }, { merge: true }));
+    });
+
+    it('a server field next to it stays allowed', async () => {
+      await seedUser('u-last-server', { display_name: 'Lan' });
+      await assertSucceeds(
+        userDoc('u-last-server').set({ last_household_id: HOUSEHOLD_A }, { merge: true }),
+      );
+    });
+
+    it('refuses a value that is not a lowercase UUID v7, on create and on update', async () => {
+      const invalid: unknown[] = [
+        1,
+        true,
+        null,
+        '',
+        'not-a-uuid',
+        HOUSEHOLD_A.toUpperCase(),
+        // UUID v4.
+        '019a0000-0000-4000-8000-000000000001',
+        // Wrong variant.
+        '019a0000-0000-7000-c000-000000000001',
+        // Too long, too short.
+        `${HOUSEHOLD_A}0`,
+        HOUSEHOLD_A.slice(1),
+        `x${HOUSEHOLD_A}`,
+        { id: HOUSEHOLD_A },
+      ];
+      await seedUser('u-last-invalid', { ...VALID, last_household_id: HOUSEHOLD_A });
+      for (const [i, value] of invalid.entries()) {
+        await assertFails(userDoc(`u-last-invalid-create-${i}`).set({ last_household_id: value }));
+        await assertFails(
+          userDoc('u-last-invalid').set({ last_household_id: value }, { merge: true }),
+        );
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-last-remove', { ...VALID, last_household_id: HOUSEHOLD_A });
+      // A full set without `last_household_id` removes it.
+      await assertFails(userDoc('u-last-remove').set(VALID));
+      await assertFails(userDoc('u-last-remove').update({ last_household_id: deleteField() }));
+    });
+
+    it("refuses writing it into another user's document, or signed out", async () => {
+      await seedUser('u-last-victim', { ...VALID, last_household_id: HOUSEHOLD_A });
+      await assertFails(
+        userDoc('u-last-victim', 'someone-else').set(
+          { last_household_id: HOUSEHOLD_B },
+          { merge: true },
+        ),
+      );
+      await assertFails(
+        userDoc('u-last-victim-new', 'someone-else').set({ last_household_id: HOUSEHOLD_B }),
+      );
+      await assertFails(
+        signedOut()
+          .firestore()
+          .doc('users/u-last-victim')
+          .set({ last_household_id: HOUSEHOLD_B }, { merge: true }),
+      );
+    });
+
+    it('refuses it once the account has the deleted_at tombstone', async () => {
+      await seedUser('u-last-deleted', { locale: 'vi', deleted_at: 1 });
+      await assertFails(
+        userDoc('u-last-deleted').set({ last_household_id: HOUSEHOLD_A }, { merge: true }),
       );
     });
   });

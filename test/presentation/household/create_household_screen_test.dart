@@ -187,16 +187,97 @@ void main() {
       expect(find.byType(CreateHouseholdScreen), findsOneWidget);
     });
 
-    testWidgets('with a household, /create-household goes Home', (
-      tester,
-    ) async {
+    testWidgets('with a household, /create-household stays on S3, with '
+        '"Huỷ" back to Home', (tester) async {
       await _pumpS3(tester, households: FakeHouseholdRepository.owner());
       expect(pathOf(tester), AppRoutes.home);
 
       routerOf(tester).go(AppRoutes.createHousehold);
       await tester.pumpAndSettle();
 
+      expect(pathOf(tester), AppRoutes.createHousehold);
+      expect(find.byType(CreateHouseholdScreen), findsOneWidget);
+      expect(find.text(l10n.commonCancel), findsOneWidget);
+
+      await tapText(tester, l10n.commonCancel);
+
       expect(pathOf(tester), AppRoutes.home);
+      expect(find.text(testHouseholdName), findsOneWidget);
+    });
+
+    testWidgets('without a household, S3 has no "Huỷ"', (tester) async {
+      await _pumpS3(tester);
+
+      expect(pathOf(tester), AppRoutes.createHousehold);
+      expect(find.text(l10n.commonCancel), findsNothing);
+    });
+
+    testWidgets('while the households load, S3 has no "Huỷ"', (tester) async {
+      await _pumpS3(tester, households: FakeHouseholdRepository.loading());
+      routerOf(tester).go(AppRoutes.createHousehold);
+      await tester.pumpAndSettle();
+
+      expect(pathOf(tester), AppRoutes.createHousehold);
+      expect(find.text(l10n.commonCancel), findsNothing);
+    });
+
+    testWidgets('with a household, creating another one opens Home of the '
+        'new household, never the one from before', (tester) async {
+      final households = FakeHouseholdRepository.owner(
+        testHousehold(role: HouseholdRole.viewer),
+      );
+      await _pumpS3(tester, households: households);
+      routerOf(tester).go(AppRoutes.createHousehold);
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), AppRoutes.createHousehold);
+
+      await tester.enterText(_nameField, 'Nhà 2');
+      await _create(tester, l10n);
+
+      expect(pathOf(tester), AppRoutes.home);
+      expect(
+        find.descendant(
+          of: find.byType(HouseholdSwitcher),
+          matching: find.text('Nhà 2'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(RoleChip),
+          matching: find.text(l10n.roleOwner),
+        ),
+        findsOneWidget,
+      );
+      expect(households.households, hasLength(2));
+    });
+
+    testWidgets('a household that arrives late still opens Home once it is '
+        'shown', (tester) async {
+      final households = FakeHouseholdRepository.owner();
+      await _pumpS3(tester, households: households);
+      routerOf(tester).go(AppRoutes.createHousehold);
+      await tester.pumpAndSettle();
+      final hold = Completer<void>();
+      households.hold = hold;
+
+      await tester.enterText(_nameField, 'Nhà 2');
+      await tester.tap(find.text(l10n.createHouseholdSubmit).last);
+      await tester.pump();
+      // Still S3 while creating: the old household never shows.
+      expect(pathOf(tester), AppRoutes.createHousehold);
+
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(pathOf(tester), AppRoutes.home);
+      expect(
+        find.descendant(
+          of: find.byType(HouseholdSwitcher),
+          matching: find.text('Nhà 2'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

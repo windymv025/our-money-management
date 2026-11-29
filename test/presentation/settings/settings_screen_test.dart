@@ -49,6 +49,12 @@ class _RefusingRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveTextScale(String uid, int? percent) =>
       saver.saveTextScale(uid, percent);
+
+  @override
+  Future<Result<void, Failure>> saveLastHousehold(
+    String uid,
+    String householdId,
+  ) => saver.saveLastHousehold(uid, householdId);
 }
 
 /// Pumps the app signed in on S34 (or [location]) with [settings].

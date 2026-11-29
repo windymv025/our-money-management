@@ -38,6 +38,7 @@ import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.d
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -70,6 +71,9 @@ const String _emulatorHostDefine = String.fromEnvironment('EMULATOR_HOST');
 
 /// The name of the household the flow creates on S3.
 const String _householdName = 'Nhà E2E';
+
+/// The second household the invited person creates from S9 (Story 2.5).
+const String _secondHouseholdName = 'Nhà E2E 2';
 
 /// The period start day the flow picks on S3.
 const int _periodStartDay = 5;
@@ -993,6 +997,18 @@ Future<void> _createHousehold(
     'display_name': {'nullValue': null},
     'joined_at': now,
   });
+  // S3 goes Home by itself only after its own "Tạo Hộ" (Story 2.5): here
+  // the Command's writes came over REST, so go Home as S3 would, once the
+  // app shows the household.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  await _pumpUntil(
+    tester,
+    () => container.read(currentHouseholdIdProvider).value == householdId,
+  );
+  container.read(routerProvider).go(AppRoutes.home);
+  await tester.pumpAndSettle();
 }
 
 /// Expects the household the flow created on the Emulator server, read as
@@ -1272,8 +1288,14 @@ _readInvites(String householdId) async {
 /// creates an account on S1, agrees on S2, sees on S4 the household and the
 /// role, and joins: Home of "Nhà E2E" with "Người ghi", and on the server
 /// the member, the membership and the used invite. The link opened again
-/// says they are in the household already; a wrong code is refused. Then
-/// the owner signs in again and S21 lists the new member as "Người ghi".
+/// says they are in the household already; a wrong code is refused.
+///
+/// Story 2.5: the second person opens S9 ("Nhà E2E" as "Người ghi"),
+/// creates "Nhà E2E 2" from it (Home as its owner), switches back to "Nhà
+/// E2E" (as "Người ghi" again), and the server keeps "Nhà E2E" as the
+/// household they used last; signed out and in again, they are back on
+/// "Nhà E2E". Then the owner signs in again and S21 lists the new member as
+/// "Người ghi".
 Future<void> _joinWithInviteLink(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -1376,6 +1398,44 @@ Future<void> _joinWithInviteLink(
   await _tap(tester, find.text(l10n.commonCancel));
   await _pumpUntilFound(tester, find.byType(AppShell));
 
+  await _switchHouseholds(
+    tester,
+    binding,
+    l10n,
+    householdId: householdId,
+    uid: uid,
+  );
+
+  // Signed out and in again: Home of "Nhà E2E", the household used last,
+  // not the newer "Nhà E2E 2".
+  await FirebaseAuth.instance.signOut();
+  await _pumpUntilFound(tester, find.byType(SignInScreen));
+  await FirebaseAuth.instance.signInWithEmailAndPassword(
+    email: email,
+    password: password,
+  );
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byType(HouseholdSwitcher),
+      matching: find.text(_householdName),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byType(HouseholdSwitcher),
+      matching: find.text(_secondHouseholdName),
+    ),
+    findsNothing,
+  );
+  expect(
+    find.descendant(
+      of: find.byType(RoleChip),
+      matching: find.text(l10n.roleEditor),
+    ),
+    findsOneWidget,
+  );
+
   // The owner signs in again, back on S21.
   await FirebaseAuth.instance.signOut();
   await _pumpUntilFound(tester, find.byType(SignInScreen));
@@ -1412,6 +1472,75 @@ Future<void> _joinWithInviteLink(
     ),
     findsOneWidget,
   );
+}
+
+/// Story 2.5 for the second person [uid], an editor of "Nhà E2E"
+/// ([householdId]) on its Home: S9 lists "Nhà E2E" as "Người ghi"; "Tạo Hộ
+/// mới" opens S3 (with "Huỷ"), and "Nhà E2E 2" opens Home as its owner; S9
+/// then lists both, and "Nhà E2E" opens Home as "Người ghi" again. On the
+/// server, `users/{uid}.last_household_id` is "Nhà E2E".
+Future<void> _switchHouseholds(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required String uid,
+}) async {
+  final sheet = find.byType(HouseholdSwitcherSheet);
+  Finder inSheet(Finder matching) =>
+      find.descendant(of: sheet, matching: matching);
+  Finder chip(String role) =>
+      find.descendant(of: find.byType(RoleChip), matching: find.text(role));
+  Finder switcherWith(String name) => find.descendant(
+    of: find.byType(HouseholdSwitcher),
+    matching: find.text(name),
+  );
+
+  // S9: "Nhà E2E" as "Người ghi", then the two ways.
+  await _tap(tester, find.byType(HouseholdSwitcher));
+  await _pumpUntilFound(tester, inSheet(find.text(_householdName)));
+  expect(inSheet(find.text(l10n.roleEditor)), findsOneWidget);
+  expect(inSheet(find.byIcon(Icons.check)), findsOneWidget);
+  expect(inSheet(find.text(l10n.householdSwitcherCreate)), findsOneWidget);
+  expect(inSheet(find.text(l10n.householdSwitcherJoin)), findsOneWidget);
+  await takeScreenshot(binding, tester, '09g-switcher');
+
+  // "Tạo Hộ mới": S3 with "Huỷ"; "Nhà E2E 2" opens Home as its owner.
+  await _tap(tester, inSheet(find.text(l10n.householdSwitcherCreate)));
+  await _pumpUntilFound(tester, find.byType(CreateHouseholdScreen));
+  expect(find.text(l10n.commonCancel), findsOneWidget);
+  await tester.enterText(find.byType(TextFormField), _secondHouseholdName);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.text(l10n.createHouseholdSubmit).last);
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_secondHouseholdName),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  expect(find.byType(CreateHouseholdScreen), findsNothing);
+
+  // S9 lists both; "Nhà E2E" opens Home as "Người ghi" again.
+  await _tap(tester, find.byType(HouseholdSwitcher));
+  await _pumpUntilFound(tester, inSheet(find.text(_householdName)));
+  expect(inSheet(find.text(_secondHouseholdName)), findsOneWidget);
+  await _tap(tester, inSheet(find.text(_householdName)));
+  await _pumpUntilFound(tester, chip(l10n.roleEditor));
+  expect(sheet, findsNothing);
+  expect(switcherWith(_householdName), findsOneWidget);
+  expect(find.byType(FabRecord), findsOneWidget);
+  await takeScreenshot(binding, tester, '09h-switched');
+
+  // On the server: "Nhà E2E" is the household used last.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Object? lastUsed;
+  while (true) {
+    final user = await _readDocument('$usersCollection/$uid');
+    lastUsed = user[lastHouseholdIdField]?['stringValue'];
+    if (lastUsed == householdId || DateTime.now().isAfter(deadline)) break;
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+  expect(lastUsed, householdId);
 }
 
 /// The REST fields of the document at [path] on the Emulator, read past

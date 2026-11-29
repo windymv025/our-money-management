@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
 
 /// Minimum height of the [HouseholdSwitcher] (DESIGN `household-switcher`
 /// `minHeight`).
@@ -12,6 +14,9 @@ const double householdSwitcherMinHeight = 48;
 
 /// Size of the house icon of the [HouseholdSwitcher].
 const double householdSwitcherIconSize = 18;
+
+/// Size of the chevron of the [HouseholdSwitcher].
+const double householdSwitcherChevronSize = 20;
 
 /// The household the shell and Home show for the [state] of
 /// `currentHouseholdProvider`: its value, or `null` while it loads (even
@@ -30,66 +35,91 @@ String roleLabel(AppLocalizations l10n, HouseholdRole role) => switch (role) {
 };
 
 /// DESIGN `household-switcher`: a `surface-container-low` capsule with a
-/// `primary` house icon and the household [name] in `label-lg`, at least
-/// [householdSwitcherMinHeight] tall. Screen readers hear "Hộ: {name}".
+/// `primary` house icon, the household [name] in `label-lg` and, when it
+/// can be tapped ([onTap]), an `expand_more` chevron; at least
+/// [householdSwitcherMinHeight] tall. Screen readers hear "Hộ: {name}", as
+/// a button with the hint "Đổi Hộ" when it can be tapped.
 ///
-/// The app has only one. Until the household list (S9, Story 2.5) exists it
-/// cannot be tapped and has no chevron.
+/// The app has only one; tapping it opens the household list (S9) through
+/// [HouseholdIdentity].
 class HouseholdSwitcher extends StatelessWidget {
   /// Creates the switcher of the household [name].
-  const new({super.key, required this.name});
+  const new({super.key, required this.name, this.onTap});
 
   /// The household name, user data.
   final String name;
+
+  /// Opens the household list; `null` for a switcher that cannot be
+  /// tapped (no chevron).
+  final VoidCallback? onTap;
+
+  static const BorderRadius _radius = BorderRadius.all(
+    Radius.circular(AppRadius.full),
+  );
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final l10n = AppLocalizations.of(context);
-    return Semantics(
-      container: true,
-      label: l10n.householdSwitcherLabel(name),
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLow,
-            borderRadius: const BorderRadius.all(
-              Radius.circular(AppRadius.full),
-            ),
+    final onTap = this.onTap;
+    final capsule = Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: _radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: _radius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: householdSwitcherMinHeight,
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: householdSwitcherMinHeight,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.spaceMd,
+              end: AppSpacing.spaceMd,
+              top: AppSpacing.spaceXs,
+              bottom: AppSpacing.spaceXs,
             ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.spaceMd,
-                end: AppSpacing.spaceMd,
-                top: AppSpacing.spaceXs,
-                bottom: AppSpacing.spaceXs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.house_outlined,
-                    size: householdSwitcherIconSize,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.spaceSm),
-                  Flexible(
-                    child: Text(
-                      name,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
-                      ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.house_outlined,
+                  size: householdSwitcherIconSize,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                Flexible(
+                  child: Text(
+                    name,
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
                     ),
                   ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: AppSpacing.spaceXs),
+                  Icon(
+                    Icons.expand_more,
+                    size: householdSwitcherChevronSize,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: l10n.householdSwitcherLabel(name),
+      hint: onTap == null ? null : l10n.householdSwitcherHint,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: onTap == null
+            ? capsule
+            : FocusRing(borderRadius: _radius, child: capsule),
       ),
     );
   }
@@ -140,7 +170,9 @@ class RoleChip extends StatelessWidget {
 }
 
 /// The [HouseholdSwitcher] and [RoleChip] of [household] side by side, the
-/// chip moving under the switcher when large text leaves no room.
+/// chip moving under the switcher when large text leaves no room. Tapping
+/// the switcher opens the household list (S9, [showHouseholdSwitcherSheet]),
+/// on the top bar and in the sidebar alike.
 class HouseholdIdentity extends StatelessWidget {
   /// Creates the pair for [household].
   const new({super.key, required this.household});
@@ -154,7 +186,10 @@ class HouseholdIdentity extends StatelessWidget {
     runSpacing: AppSpacing.spaceXs,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      HouseholdSwitcher(name: household.name),
+      HouseholdSwitcher(
+        name: household.name,
+        onTap: () => showHouseholdSwitcherSheet(context),
+      ),
       RoleChip(role: household.role),
     ],
   );

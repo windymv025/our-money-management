@@ -145,6 +145,9 @@ class FakeHouseholdRepository implements HouseholdRepository {
   /// household loading, missing or failing while its membership is active.
   Stream<CurrentHousehold?> Function()? householdAnswer;
 
+  /// Like [householdAnswer], for one household ID only; checked first.
+  final Map<String, Stream<CurrentHousehold?> Function()> householdAnswers = {};
+
   /// Sets the households of the user and tells the listeners.
   void emit(List<CurrentHousehold> households) {
     _households = List.unmodifiable(households);
@@ -184,6 +187,7 @@ class FakeHouseholdRepository implements HouseholdRepository {
 
   @override
   Stream<CurrentHousehold?> watchHousehold(String householdId, String uid) =>
+      householdAnswers[householdId]?.call() ??
       householdAnswer?.call() ??
       _watch().map((households) {
         for (final household in households) {

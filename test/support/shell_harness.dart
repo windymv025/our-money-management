@@ -40,10 +40,10 @@ const Size expandedSize = Size(1280, 800);
 /// on [testNow], with the household's members and invites in [members] (by
 /// default a [FakeMembersRepository]), sharing through [sharer] (by default
 /// one that opens) and invite links at [inviteOrigin] (by default
-/// [testInviteOrigin]; none unless [withInviteOrigin]). Lets the frames
-/// settle unless [settle] is false (a
-/// progress ring never settles), then only pumps two frames. Returns the
-/// router.
+/// [testInviteOrigin]; none unless [withInviteOrigin]), with the user
+/// settings of [settings] (by default a [FakeUserSettingsRepository]). Lets
+/// the frames settle unless [settle] is false (a progress ring never
+/// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
   WidgetTester tester, {
   String location = '/home',
@@ -55,6 +55,7 @@ Future<GoRouter> pumpShell(
   MemoryPendingChangesRepository? pendingChanges,
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
+  FakeUserSettingsRepository? settings,
   TextSharer? sharer,
   Uri? inviteOrigin,
   bool withInviteOrigin = true,
@@ -87,7 +88,7 @@ Future<GoRouter> pumpShell(
       overrides: [
         authServiceProvider.overrideWithValue(FakeAuthService.signedIn()),
         userSettingsRepositoryProvider.overrideWithValue(
-          FakeUserSettingsRepository(),
+          settings ?? FakeUserSettingsRepository(),
         ),
         localDataRepositoryProvider.overrideWithValue(
           FakeLocalDataRepository(),
