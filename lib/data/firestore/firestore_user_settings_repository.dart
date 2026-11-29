@@ -21,6 +21,10 @@ const String themeModeField = 'theme_mode';
 /// to follow the system text size.
 const String textScalePercentField = 'text_scale_percent';
 
+/// Field of `users/{uid}`: the lowercase UUID v7 of the household the user
+/// used last (Story 2.5).
+const String lastHouseholdIdField = 'last_household_id';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -43,12 +47,19 @@ final class SaveSettingsFailedError implements Exception {
 
 /// The [UserSettings] in the data of `users/{uid}` (`null` when the document
 /// does not exist). A missing or unknown value follows the device for that
-/// field only.
-UserSettings userSettingsFrom(Map<String, Object?>? data) => UserSettings(
-  language: AppLanguage.fromCode(data?[localeField]),
-  theme: ThemePreference.fromWire(data?[themeModeField]),
-  textScalePercent: textScalePercentFrom(data?[textScalePercentField]),
-);
+/// field only. The household used last is a non-empty string, otherwise
+/// `null`.
+UserSettings userSettingsFrom(Map<String, Object?>? data) {
+  final lastHouseholdId = data?[lastHouseholdIdField];
+  return UserSettings(
+    language: AppLanguage.fromCode(data?[localeField]),
+    theme: ThemePreference.fromWire(data?[themeModeField]),
+    textScalePercent: textScalePercentFrom(data?[textScalePercentField]),
+    lastHouseholdId: lastHouseholdId is String && lastHouseholdId.isNotEmpty
+        ? lastHouseholdId
+        : null,
+  );
+}
 
 /// [UserSettingsRepository] on the `users/{uid}` document.
 ///
@@ -104,6 +115,12 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveTextScale(String uid, int? percent) =>
       _save(uid, textScalePercentField, percent);
+
+  @override
+  Future<Result<void, Failure>> saveLastHousehold(
+    String uid,
+    String householdId,
+  ) => _save(uid, lastHouseholdIdField, householdId);
 
   Future<Result<void, Failure>> _save(
     String uid,

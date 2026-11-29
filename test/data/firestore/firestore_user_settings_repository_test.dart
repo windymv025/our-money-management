@@ -63,6 +63,37 @@ void main() {
       );
     });
 
+    test('reads the household used last', () {
+      expect(
+        userSettingsFrom(const {
+          'locale': 'vi',
+          'last_household_id': '019a0000-0000-7000-8000-000000000001',
+        }),
+        const UserSettings(
+          language: AppLanguage.vi,
+          lastHouseholdId: '019a0000-0000-7000-8000-000000000001',
+        ),
+      );
+    });
+
+    test('a household used last that is missing, empty or not a string is '
+        'none', () {
+      for (final value in <Object?>[
+        null,
+        '',
+        12,
+        true,
+        const ['a'],
+      ]) {
+        expect(
+          userSettingsFrom({'last_household_id': value}).lastHouseholdId,
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(userSettingsFrom(const {'locale': 'en'}).lastHouseholdId, isNull);
+    });
+
     test('an unknown value falls back for that field only', () {
       expect(
         userSettingsFrom(const {
@@ -88,6 +119,7 @@ void main() {
     expect(localeField, 'locale');
     expect(themeModeField, 'theme_mode');
     expect(textScalePercentField, 'text_scale_percent');
+    expect(lastHouseholdIdField, 'last_household_id');
   });
 
   group('saving', () {
@@ -101,6 +133,10 @@ void main() {
       await repository.saveTheme('u1', ThemePreference.dark);
       await repository.saveTextScale('u1', 150);
       await repository.saveTextScale('u1', null);
+      await repository.saveLastHousehold(
+        'u1',
+        '019a0000-0000-7000-8000-000000000001',
+      );
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -109,6 +145,7 @@ void main() {
         {'theme_mode': 'dark'},
         {'text_scale_percent': 150},
         {'text_scale_percent': null},
+        {'last_household_id': '019a0000-0000-7000-8000-000000000001'},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);
@@ -136,6 +173,29 @@ void main() {
       expect('${report.error}', 'SaveSettingsFailedError(permission-denied)');
       expect(report.reason, saveSettingsFailedReason);
       expect(report.fatal, isFalse);
+    });
+
+    test('a refused save of the household used last reports only the '
+        'code, never the household', () async {
+      final (:repository, doc: _, firestore: _, :reporter) = _setUp(
+        error: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'permission-denied',
+          message: '019a0000-0000-7000-8000-000000000001',
+        ),
+      );
+
+      final result = await repository.saveLastHousehold(
+        'u1',
+        '019a0000-0000-7000-8000-000000000001',
+      );
+      await pumpEventQueue();
+
+      expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+      final report = reporter.recorded.single;
+      expect('${report.error}', 'SaveSettingsFailedError(permission-denied)');
+      expect(report.reason, saveSettingsFailedReason);
+      expect('${report.error} ${report.reason}', isNot(contains('019a')));
     });
 
     test('any other error is reported as unexpected', () async {

@@ -736,6 +736,22 @@
       }
     }
   },
+  "householdSwitcherHint": "Đổi Hộ",
+  "@householdSwitcherHint": {
+    "description": "Screen reader hint of the household switcher: tapping it opens the household list (S9)."
+  },
+  "householdSwitcherTitle": "Chọn Hộ",
+  "@householdSwitcherTitle": {
+    "description": "S9: title of the household list sheet."
+  },
+  "householdSwitcherCreate": "Tạo Hộ mới",
+  "@householdSwitcherCreate": {
+    "description": "S9: row after the household list; opens S3 to create another household."
+  },
+  "householdSwitcherJoin": "Tham gia bằng mã",
+  "@householdSwitcherJoin": {
+    "description": "S9: row after the household list; opens S4 with an empty invite code field."
+  },
   "roleChipLabel": "Vai trò của bạn: {role}",
   "@roleChipLabel": {
     "description": "Screen reader label of the read-only role chip next to the household switcher.",

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/household/create_household.dart';
@@ -44,15 +45,20 @@ String createHouseholdFailureMessage(AppLocalizations l10n, Failure failure) =>
       _ => l10n.createHouseholdFailed,
     };
 
-/// S3: create the user's first household (FR-3), after consent when the
-/// user belongs to no household.
+/// S3: create a household (FR-3): the user's first one, after consent when
+/// the user belongs to no household, or another one from S9 ("Tạo Hộ mới").
 ///
 /// The household name (checked when "Tạo Hộ" is tapped, the error under the
 /// field), the day each period starts on (1 to 28, day 1 by default) and the
 /// main currency (VND by default); the creator becomes the owner, and the
 /// default categories come in the language the app is shown in. Needs a
 /// connection: offline it says so, with "Thử lại". "Tôi có mã mời" opens S4
-/// with an empty code field. No top bar and no way back.
+/// with an empty code field.
+///
+/// Once created, the household becomes the household of the session, and
+/// Home opens once the app shows it (never the household from before while
+/// it arrives). No top bar; "Huỷ" (to Home) shows only for a user who has a
+/// household already (the current household is known and not `null`).
 class CreateHouseholdScreen extends ConsumerStatefulWidget {
   /// Creates S3.
   const new({super.key});
@@ -65,9 +71,11 @@ class CreateHouseholdScreen extends ConsumerStatefulWidget {
 class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _name = TextEditingController();
+  ProviderSubscription<AsyncValue<String?>>? _opening;
 
   @override
   void dispose() {
+    _opening?.close();
     _name.dispose();
     super.dispose();
   }
@@ -81,7 +89,30 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
     final language =
         AppLanguage.fromCode(Localizations.localeOf(context).languageCode) ??
         AppLanguage.vi;
-    await _controller.submit(name: _name.text, language: language);
+    final householdId = ref.read(createHouseholdControllerProvider).householdId;
+    final created = await _controller.submit(
+      name: _name.text,
+      language: language,
+    );
+    if (created && mounted) _open(householdId);
+  }
+
+  /// Goes Home once the app shows [householdId], the household just created
+  /// (the controller made it the household of the session).
+  void _open(String householdId) {
+    _opening?.close();
+    _opening = ref.listenManual(currentHouseholdIdProvider, (_, next) {
+      if (next.value == householdId) _goHome();
+    }, fireImmediately: true);
+  }
+
+  void _goHome() {
+    _opening?.close();
+    _opening = null;
+    // After every listener of this change, the router's included, has run.
+    scheduleMicrotask(() {
+      if (mounted) context.go(AppRoutes.home);
+    });
   }
 
   @override
@@ -91,6 +122,11 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
     final state = ref.watch(createHouseholdControllerProvider);
     final busy = state.busy;
     final failure = state.failure;
+    final hasHousehold = ref.watch(
+      currentHouseholdIdProvider.select(
+        (id) => id is AsyncData<String?> && id.value != null,
+      ),
+    );
     final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
 
     return AuthPage(
@@ -196,6 +232,11 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
           onPressed: busy ? null : () => context.go(AppRoutes.join),
           child: Text(l10n.createHouseholdHaveInvite),
         ),
+        if (hasHousehold)
+          TextButton(
+            onPressed: busy ? null : () => context.go(AppRoutes.home),
+            child: Text(l10n.commonCancel),
+          ),
       ],
     );
   }

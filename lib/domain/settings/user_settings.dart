@@ -83,7 +83,7 @@ int? textScalePercentFrom(Object? value) {
 }
 
 /// The settings of one user, kept in `users/{uid}` and shared by all their
-/// devices (FR-43, FR-44, NFR-11).
+/// devices (FR-43, FR-44, NFR-11), with the household they used last.
 @immutable
 final class UserSettings {
   /// Creates settings; by default everything follows the device.
@@ -91,6 +91,7 @@ final class UserSettings {
     this.language,
     this.theme = ThemePreference.system,
     this.textScalePercent,
+    this.lastHouseholdId,
   });
 
   /// Settings that follow the device in everything.
@@ -105,17 +106,25 @@ final class UserSettings {
   /// The text size in percent, or `null` to follow the system text size.
   final int? textScalePercent;
 
+  /// The household the user used last (`last_household_id`), or `null` when
+  /// none was saved. Read once when a session starts to choose the household
+  /// the app opens; not checked against the user's memberships.
+  final String? lastHouseholdId;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
       other.language == language &&
       other.theme == theme &&
-      other.textScalePercent == textScalePercent;
+      other.textScalePercent == textScalePercent &&
+      other.lastHouseholdId == lastHouseholdId;
 
   @override
-  int get hashCode => Object.hash(language, theme, textScalePercent);
+  int get hashCode =>
+      Object.hash(language, theme, textScalePercent, lastHouseholdId);
 
   @override
   String toString() =>
-      'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent)';
+      'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent'
+      '${lastHouseholdId == null ? '' : ', $lastHouseholdId'})';
 }

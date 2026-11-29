@@ -111,5 +111,17 @@ void main() {
     expect(UserSettings.defaults.theme, ThemePreference.system);
     expect(UserSettings.defaults.textScalePercent, isNull);
     expect('$a', 'UserSettings(en, dark, 200)');
+    const withHousehold = UserSettings(
+      language: AppLanguage.en,
+      theme: ThemePreference.dark,
+      textScalePercent: 200,
+      lastHouseholdId: '019a0000-0000-7000-8000-000000000001',
+    );
+    expect(withHousehold, isNot(a));
+    expect(UserSettings.defaults.lastHouseholdId, isNull);
+    expect(
+      '$withHousehold',
+      'UserSettings(en, dark, 200, 019a0000-0000-7000-8000-000000000001)',
+    );
   });
 }

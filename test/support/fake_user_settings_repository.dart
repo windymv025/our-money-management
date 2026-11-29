@@ -15,6 +15,9 @@ enum FakeSettingsMethod {
 
   /// [UserSettingsRepository.saveTextScale].
   textScale,
+
+  /// [UserSettingsRepository.saveLastHousehold].
+  lastHousehold,
 }
 
 /// One save on a [FakeUserSettingsRepository].
@@ -23,6 +26,15 @@ typedef FakeSettingsCall = ({
   String uid,
   Object? value,
 });
+
+/// An error of the settings stream, carried as an event so it reaches the
+/// listeners whatever zone they listen in: an error added in the test body
+/// does not cross into the zone of a provider built during a pump.
+final class _SettingsError {
+  const new(this.error);
+
+  final Object error;
+}
 
 /// A [UserSettingsRepository] for tests, shared by every user.
 ///
@@ -42,8 +54,8 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
   /// [emit].
   new loading();
 
-  final StreamController<UserSettings> _changes =
-      StreamController<UserSettings>.broadcast();
+  final StreamController<Object> _changes =
+      StreamController<Object>.broadcast();
   UserSettings? _settings;
   Object? _error;
 
@@ -73,18 +85,21 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
   /// Fails the settings stream with [error].
   void emitError(Object error) {
     _error = error;
-    _changes.addError(error);
+    _changes.add(_SettingsError(error));
   }
 
   @override
   Stream<UserSettings> watch(String uid) {
     watchedUids.add(uid);
-    StreamSubscription<UserSettings>? source;
+    StreamSubscription<Object>? source;
     late final StreamController<UserSettings> controller;
     controller = StreamController<UserSettings>(
       onListen: () => source = _watch().listen(
-        controller.add,
-        onError: controller.addError,
+        (event) => switch (event) {
+          _SettingsError(:final error) => controller.addError(error),
+          final UserSettings settings => controller.add(settings),
+          _ => null,
+        },
         onDone: controller.close,
       ),
       onPause: () => source?.pause(),
@@ -97,10 +112,10 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
     return controller.stream;
   }
 
-  Stream<UserSettings> _watch() async* {
+  Stream<Object> _watch() async* {
     final error = _error;
     if (error != null) {
-      yield* Stream<UserSettings>.error(error);
+      yield _SettingsError(error);
       return;
     }
     final settings = _settings;
@@ -118,6 +133,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       language: language,
       theme: s.theme,
       textScalePercent: s.textScalePercent,
+      lastHouseholdId: s.lastHouseholdId,
     ),
   );
 
@@ -129,6 +145,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           language: s.language,
           theme: theme,
           textScalePercent: s.textScalePercent,
+          lastHouseholdId: s.lastHouseholdId,
         ),
       );
 
@@ -140,8 +157,23 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           language: s.language,
           theme: s.theme,
           textScalePercent: percent,
+          lastHouseholdId: s.lastHouseholdId,
         ),
       );
+
+  @override
+  Future<Result<void, Failure>> saveLastHousehold(
+    String uid,
+    String householdId,
+  ) => _save(
+    (method: FakeSettingsMethod.lastHousehold, uid: uid, value: householdId),
+    (s) => UserSettings(
+      language: s.language,
+      theme: s.theme,
+      textScalePercent: s.textScalePercent,
+      lastHouseholdId: householdId,
+    ),
+  );
 
   Future<Result<void, Failure>> _save(
     FakeSettingsCall call,

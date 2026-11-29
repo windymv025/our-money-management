@@ -27,4 +27,12 @@ abstract interface class UserSettingsRepository {
   /// Saves the text size of [uid] in percent, `null` to follow the system.
   /// Same contract as [saveLanguage].
   Future<Result<void, Failure>> saveTextScale(String uid, int? percent);
+
+  /// Saves [householdId] as the household [uid] used last
+  /// (`last_household_id`), read when a session starts. Same contract as
+  /// [saveLanguage].
+  Future<Result<void, Failure>> saveLastHousehold(
+    String uid,
+    String householdId,
+  );
 }

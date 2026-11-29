@@ -54,8 +54,8 @@ abstract final class AppRoutes {
   /// whenever the terms change.
   static const String consent = '/consent';
 
-  /// S3: create the first household, after consent when the user belongs
-  /// to no household.
+  /// S3: create a household: the first one, after consent when the user
+  /// belongs to no household, or another one from S9.
   static const String createHousehold = '/create-household';
 
   /// S4: join a household with an invite, by code (`/join`) or by the
@@ -233,7 +233,9 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   S3, whatever was asked for.
 /// - Signed in with consent and a household: away from the splash screen to
 ///   its `from` location when it is a path of this app, otherwise Home; away
-///   from the sign-in, consent and S3 screens to Home.
+///   from the sign-in and consent screens to Home. S3 stays where it is: it
+///   opens from S9 to create another household, and goes Home by itself
+///   once the household it created is shown.
 ///
 /// Idempotent: the location it returns needs no further redirect, so
 /// redirects never loop.
@@ -283,7 +285,7 @@ String? authRedirect({
     return _safeFrom(location.queryParameters[AppRoutes.fromParameter]) ??
         AppRoutes.home;
   }
-  if (onSignIn || onConsent || onCreateHousehold) return AppRoutes.home;
+  if (onSignIn || onConsent) return AppRoutes.home;
   return null;
 }
 

@@ -87,4 +87,57 @@ void main() {
       );
     });
   });
+
+  group('lastUsed', () {
+    const oldest = '019a0000-0000-7000-8000-000000000001';
+    const middle = '019b0000-0000-7000-8000-000000000001';
+    const newest = '019c0000-0000-7000-8000-000000000001';
+    final all = [_membership(oldest), _membership(middle), _membership(newest)];
+
+    test('an active household used last wins over the newest one', () {
+      expect(currentHouseholdIdOf(all, lastUsed: oldest), oldest);
+      expect(currentHouseholdIdOf(all.reversed, lastUsed: middle), middle);
+    });
+
+    test('the preferred household wins over the one used last', () {
+      expect(
+        currentHouseholdIdOf(all, preferred: middle, lastUsed: oldest),
+        middle,
+      );
+      expect(
+        currentHouseholdIdOf(all.reversed, preferred: middle, lastUsed: oldest),
+        middle,
+      );
+    });
+
+    test('the one used last wins when the preferred one is not active', () {
+      expect(
+        currentHouseholdIdOf(
+          [
+            _membership(oldest),
+            _membership(middle, status: MemberStatus.removed),
+            _membership(newest),
+          ],
+          preferred: middle,
+          lastUsed: oldest,
+        ),
+        oldest,
+      );
+    });
+
+    test('a household used last whose membership ended gives the newest', () {
+      expect(
+        currentHouseholdIdOf([
+          _membership(oldest, status: MemberStatus.left),
+          _membership(middle),
+        ], lastUsed: oldest),
+        middle,
+      );
+    });
+
+    test('an unknown household used last gives the newest', () {
+      expect(currentHouseholdIdOf(all, lastUsed: 'not-a-household'), newest);
+      expect(currentHouseholdIdOf(const [], lastUsed: oldest), isNull);
+    });
+  });
 }

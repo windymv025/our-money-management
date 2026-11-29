@@ -114,14 +114,18 @@ service cloud.firestore {
 
     // The settings of one user (Story 1.7; spine AD-3: data of one user
     // lives in users/{uid}): `locale` ('vi' or 'en'), `theme_mode`
-    // ('system', 'light' or 'dark') and `text_scale_percent` (a whole number
-    // from 100 to 200, or null to follow the system text size). The client
-    // writes them directly, one field at a time with a merge, offline-first;
-    // no Command, because they are not ledger data. The rules check only
-    // ownership and shape (AD-6).
+    // ('system', 'light' or 'dark'), `text_scale_percent` (a whole number
+    // from 100 to 200, or null to follow the system text size) and
+    // `last_household_id` (Story 2.5: the lowercase UUID v7 of the household
+    // the user used last, never null and never removed). The client writes
+    // them directly, one field at a time with a merge, offline-first; no
+    // Command, because they are not ledger data. The rules check only
+    // ownership and shape (AD-6): `last_household_id` is not checked against
+    // the user's memberships, and the app ignores a value that is not one of
+    // its active households.
     //
     // Only that user reads the document; nobody lists users. A client may
-    // change only these three fields, each to a valid value. Other fields
+    // change only these four fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
     // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
     // client write to this document is refused (spine AD-5). Nobody deletes
@@ -133,7 +137,8 @@ service cloud.firestore {
       }
 
       function settingKeys() {
-        return ['locale', 'theme_mode', 'text_scale_percent'];
+        return ['locale', 'theme_mode', 'text_scale_percent',
+          'last_household_id'];
       }
 
       function validValue(key, value) {
@@ -142,7 +147,10 @@ service cloud.firestore {
             && value in ['system', 'light', 'dark'])
           || (key == 'text_scale_percent'
             && (value == null
-              || (value is int && value >= 100 && value <= 200)));
+              || (value is int && value >= 100 && value <= 200)))
+          || (key == 'last_household_id' && value is string
+            && value.matches(
+              '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'));
       }
 
       // `key` is absent from `data`, or holds a valid value.
@@ -161,7 +169,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(settingKeys())
         && absentOrValid(request.resource.data, 'locale')
         && absentOrValid(request.resource.data, 'theme_mode')
-        && absentOrValid(request.resource.data, 'text_scale_percent');
+        && absentOrValid(request.resource.data, 'text_scale_percent')
+        && absentOrValid(request.resource.data, 'last_household_id');
 
       allow update: if isOwner()
         && !('deleted_at' in resource.data)
@@ -175,7 +184,10 @@ service cloud.firestore {
           request.resource.data, 'theme_mode')
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
-          request.resource.data, 'text_scale_percent');
+          request.resource.data, 'text_scale_percent')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'last_household_id');
     }
 
     // A household (Story 2.1, AD-6). Only Commands write it (`createHousehold`

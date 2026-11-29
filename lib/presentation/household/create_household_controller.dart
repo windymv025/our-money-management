@@ -58,9 +58,10 @@ final class CreateHouseholdFormState {
 /// Runs S3: makes the household ID once when the screen opens, keeps the
 /// choices, and creates the household through the `HouseholdRepository`.
 ///
-/// A successful creation needs no navigation here: the router opens Home
-/// once the new membership arrives. Unexpected failures are reported by the
-/// repository adapter, with their error code, not here.
+/// A successful creation makes the new household the household of the
+/// session ([PreferredHouseholdId.set]); S3 then goes Home once the app
+/// shows it. Unexpected failures are reported by the repository adapter,
+/// with their error code, not here.
 @riverpod
 class CreateHouseholdController extends _$CreateHouseholdController {
   @override
@@ -85,7 +86,8 @@ class CreateHouseholdController extends _$CreateHouseholdController {
   /// not valid ([validateHouseholdName]) or a call is running.
   ///
   /// Every call uses the same household ID. After a successful creation the
-  /// form stays off: the router leaves S3 once the household arrives.
+  /// new household becomes the household of the session and the form stays
+  /// off: S3 leaves once the household arrives.
   Future<bool> submit({
     required String name,
     required AppLanguage language,
@@ -103,6 +105,9 @@ class CreateHouseholdController extends _$CreateHouseholdController {
     if (!ref.mounted) return result.isOk;
     switch (result) {
       case Ok():
+        ref
+            .read(preferredHouseholdIdProvider.notifier)
+            .set(request.householdId);
         return true;
       case Err(:final error):
         state = state.copyWith(busy: false, failure: error);

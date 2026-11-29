@@ -1,3 +1,5 @@
+import 'dart:async' show Completer, StreamSubscription, unawaited;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
     show Locale, WidgetsBinding, WidgetsBindingObserver;
@@ -12,6 +14,7 @@ import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -130,10 +133,10 @@ class PendingInviteCode extends _$PendingInviteCode {
   }
 }
 
-/// The household the app should open when the user is an active member of
-/// it ([currentHouseholdIdOf]), set by S4 after joining a household or
-/// opening one the user is in already; `null` otherwise. Starts again from
-/// `null` whenever the signed-in user changes.
+/// The household of this session ([currentHouseholdIdOf]): the one the user
+/// chose in S9, created in S3, or joined or opened in S4; `null` until then.
+/// Kept in memory only, and starts again from `null` whenever the signed-in
+/// user changes.
 @Riverpod(keepAlive: true)
 class PreferredHouseholdId extends _$PreferredHouseholdId {
   @override
@@ -142,28 +145,87 @@ class PreferredHouseholdId extends _$PreferredHouseholdId {
     return null;
   }
 
-  /// Opens [householdId] from now on.
+  /// Opens [householdId] from now on and, when it changed, saves it as the
+  /// household the user used last (`users/{uid}.last_household_id`) without
+  /// waiting. A refused save is reported by the repository with its error
+  /// code only; the session keeps [householdId] all the same.
   void set(String householdId) {
-    if (state != householdId) state = householdId;
+    if (state == householdId) return;
+    state = householdId;
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    unawaited(
+      ref
+          .read(userSettingsRepositoryProvider)
+          .saveLastHousehold(uid, householdId),
+    );
   }
 }
 
+/// The household the signed-in user used last
+/// (`users/{uid}.last_household_id`), read **once** per signed-in user: the
+/// first settings the repository gives, so a household chosen on another
+/// device during the session never moves this one. Read again when the
+/// signed-in user changes.
+///
+/// `null` while nobody is signed in, when none was saved and when the
+/// settings cannot be read; loading while they are read.
+@Riverpod(keepAlive: true)
+Future<String?> lastUsedHouseholdId(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Future.value();
+  final Stream<UserSettings> settings;
+  try {
+    settings = ref.watch(userSettingsRepositoryProvider).watch(uid);
+  } on Object {
+    // Not readable: the newest household opens instead.
+    return Future.value();
+  }
+  // Answers with the first event, without waiting for the listener to stop
+  // (no `cancelOnError`, which would hold the error back until then).
+  final first = Completer<String?>();
+  void answer(String? householdId) {
+    if (!first.isCompleted) first.complete(householdId);
+  }
+
+  late final StreamSubscription<UserSettings> subscription;
+  subscription = settings.listen(
+    (value) {
+      answer(value.lastHouseholdId);
+      unawaited(subscription.cancel());
+    },
+    // Not readable: the newest household opens instead.
+    onError: (Object _) {
+      answer(null);
+      unawaited(subscription.cancel());
+    },
+    onDone: () => answer(null),
+  );
+  ref.onDispose(() => unawaited(subscription.cancel()));
+  return first.future;
+}
+
 /// The ID of the household the app shows ([currentHouseholdIdOf], with the
-/// [preferredHouseholdIdProvider]): loading while the memberships load (and
+/// [preferredHouseholdIdProvider] and the [lastUsedHouseholdIdProvider]):
+/// loading while the memberships or the household used last load (and
 /// while nobody is signed in), `null` when the user has no active
-/// membership, an error when they cannot be read.
+/// membership, an error when the memberships cannot be read.
 @Riverpod(keepAlive: true)
 AsyncValue<String?> currentHouseholdId(Ref ref) {
   final memberships = ref.watch(householdMembershipsProvider);
+  final lastUsed = ref.watch(lastUsedHouseholdIdProvider);
   if (memberships.hasError) {
     return AsyncError(memberships.error!, memberships.stackTrace!);
   }
   final list = memberships.value;
-  if (memberships.isLoading || list == null) return const AsyncLoading();
+  if (memberships.isLoading || list == null || lastUsed.isLoading) {
+    return const AsyncLoading();
+  }
   return AsyncData(
     currentHouseholdIdOf(
       list,
       preferred: ref.watch(preferredHouseholdIdProvider),
+      lastUsed: lastUsed.hasError ? null : lastUsed.value,
     ),
   );
 }
@@ -182,6 +244,54 @@ Stream<CurrentHousehold?> currentHousehold(Ref ref) {
   return ref
       .watch(householdRepositoryProvider)
       .watchHousehold(householdId, uid);
+}
+
+/// The household [householdId] as the signed-in user sees it, for the
+/// household list (S9): `null` while nobody is signed in or when it cannot
+/// be shown, loading until it is read, then every change.
+@riverpod
+Stream<CurrentHousehold?> householdById(Ref ref, String householdId) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref
+      .watch(householdRepositoryProvider)
+      .watchHousehold(householdId, uid);
+}
+
+/// The households S9 lists ([householdChoicesOf]), the current one marked:
+/// loading while the memberships load or while any household of an
+/// `active` membership has not been read yet; an error when the
+/// memberships cannot be read. A household that cannot be read or shown is
+/// left out.
+@riverpod
+AsyncValue<List<HouseholdChoice>> householdChoices(Ref ref) {
+  final memberships = ref.watch(householdMembershipsProvider);
+  if (memberships.hasError) {
+    return AsyncError(memberships.error!, memberships.stackTrace!);
+  }
+  final list = memberships.value;
+  if (memberships.isLoading || list == null) return const AsyncLoading();
+  final currentId = ref.watch(
+    currentHouseholdIdProvider.select((id) => id.value),
+  );
+  final households = <String, CurrentHousehold?>{};
+  var loading = false;
+  for (final membership in list) {
+    if (!membership.isActive) continue;
+    final household = ref.watch(householdByIdProvider(membership.householdId));
+    if (!household.hasValue && !household.hasError) loading = true;
+    households[membership.householdId] = household.hasError
+        ? null
+        : household.value;
+  }
+  if (loading) return const AsyncLoading();
+  return AsyncData(
+    householdChoicesOf(
+      memberships: list,
+      households: households,
+      currentId: currentId,
+    ),
+  );
 }
 
 /// The app's single [HouseholdMembersRepository] (members and invites of

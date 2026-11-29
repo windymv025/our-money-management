@@ -15,6 +15,7 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
@@ -204,12 +205,13 @@ void main() {
         find.bySemanticsLabel('Vai trò của bạn: ${vi.roleOwner}'),
         findsOneWidget,
       );
-      // Not a button until S9 (Story 2.5).
+      // A button that opens S9 (Story 2.5), with a chevron.
       final node = tester.getSemantics(switcher);
-      expect(node.flagsCollection.isButton, isFalse);
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.hint, vi.householdSwitcherHint);
       expect(
-        find.descendant(of: switcher, matching: find.byType(InkWell)),
-        findsNothing,
+        find.descendant(of: switcher, matching: find.byIcon(Icons.expand_more)),
+        findsOneWidget,
       );
       semantics.dispose();
     });
@@ -253,21 +255,22 @@ void main() {
       final icon = tester.widget<Icon>(
         find.descendant(
           of: find.byType(HouseholdSwitcher),
-          matching: find.byType(Icon),
+          matching: find.byIcon(Icons.house_outlined),
         ),
       );
       expect(icon.color, colors.primary);
-      final capsule = tester.widget<DecoratedBox>(
+      final capsule = tester.widget<Material>(
         find
             .descendant(
               of: find.byType(HouseholdSwitcher),
-              matching: find.byType(DecoratedBox),
+              matching: find.byType(Material),
             )
             .first,
       );
+      expect(capsule.color, colors.surfaceContainerLow);
       expect(
-        (capsule.decoration as BoxDecoration).color,
-        colors.surfaceContainerLow,
+        capsule.borderRadius,
+        const BorderRadius.all(Radius.circular(AppRadius.full)),
       );
 
       final chipText = tester.widget<Text>(
