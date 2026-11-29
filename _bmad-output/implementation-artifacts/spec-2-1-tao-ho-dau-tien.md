@@ -4,8 +4,8 @@ type: 'feature'
 created: '2026-11-29'
 status: 'done'
 baseline_revision: 'a196f98f82237aa9ea3723ddc324f886d66d5664'
-review_loop_iteration: 1
-followup_review_recommended: true
+review_loop_iteration: 0
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-2-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -38,6 +38,13 @@ deferred:
       Adapter chỉ coi unavailable, deadline-exceeded, network-request-failed (và internal/internal trên web) là mất mạng. Nếu SDK Android báo internal khi offline, S3 hiện lỗi chung không có "Thử lại" và gửi báo lỗi. Cần tắt mạng trên Android thật/emulator ở S3 và bấm "Tạo Hộ" để xem mã.
     location: >-
       lib/data/firestore/command_errors.dart
+    severity: medium (unverified)
+  - summary: >-
+      Bộ Danh mục mặc định khác tám Danh mục có màu biểu đồ trong DESIGN (UX-DR19/20 có "Chăm sóc cá nhân", "Giải trí"; bộ hiện tại không có, lại có Xã giao, Thú cưng, Văn hoá, Quần áo, Làm đẹp, Quà tặng).
+    evidence: |-
+      Theo thứ tự ưu tiên của AGENTS.md, PRD (D-7: bộ của Money Manager + "Phí") thắng DESIGN, nên chưa chắc đây là lỗi. Cần Vuong đối chiếu Money Manager 4.13.3 (cùng việc của mục Danh mục ở trên) rồi quyết định cách gán chart-1…chart-8 cho bộ thật trước story Báo cáo.
+    location: >-
+      functions/src/commands/default_categories.ts
     severity: medium (unverified)
 ---
 
@@ -242,6 +249,43 @@ deferred:
   - `[low]` `[reject]` (Intent) Switcher medium/expanded chỉ có widget test — widget test phủ cả ba cỡ; automation chỉ cần cỡ điện thoại.
   - `[low]` `[patch]` (Intent) `docs/firebase-environments.md` chưa ghi việc deploy của Story 2.1 — thêm ghi chú deploy `firestore:rules`, `firestore:indexes`, `createHousehold`.
 
+### 2026-11-29 — Review pass (vòng 3, follow-up)
+- verdicts: 33 findings — high 0, medium 7, low 22, false 2, maybe-false 2
+- findings:
+  - `[medium]` `[defer]` (Blind) Merge vào `main` mà chưa deploy rules + index + `createHousehold` lên `dev` → app `dev` kẹt splash — carried: deploy ngoài repo, đã có trong `deferred`.
+  - `[low]` `[reject]` (Blind) Một lỗi đọc danh sách Hộ → kẹt splash tới khi mở lại app; S3 bận mãi nếu stream đã chết — carried: đánh đổi có chủ ý để tránh Hộ trùng. Thêm: Riverpod 3 mặc định tự thử lại provider lỗi (tới 10 lần, giãn dần), nên lỗi thoáng qua vẫn tự phục hồi.
+  - `[low]` `[reject]` (Blind) S3 không thoát được `ConflictFailure` vì giữ cùng `hid` — carried.
+  - `[low]` `[reject]` (Blind) Rules cho Chủ hộ đổi `main_currency` bất cứ lúc nào — carried.
+  - `[low]` `[reject]` (Blind) Danh mục mặc định không có khoá ổn định (`default_key`) để tìm "Phí" / "Khác" — AD-7 không đòi; chưa story nào trong 2.1 cần tìm; story phí chuyển khoản (Epic 3) có thể thêm dấu (trường hoặc `settings`) và bù cho Hộ cũ khi `prod` chưa có dữ liệu thật; sửa bây giờ là thêm trường lược đồ. Ghi vào rủi ro còn lại.
+  - `[maybe-false]` `[defer]` (Blind) Bộ Danh mục khác tám Danh mục có màu trong DESIGN (UX-DR19/20) — PRD (D-7) đứng trên DESIGN; cần Vuong đối chiếu Money Manager rồi chốt cách gán màu; đã thêm vào `deferred` (medium, unverified).
+  - `[low]` `[reject]` (Blind) Kỳ trên Home không đổi qua nửa đêm — carried.
+  - `[low]` `[reject]` (Blind) Home hiện "Chưa có Hộ" khi đọc Hộ lỗi / `null` — carried.
+  - `[low]` `[reject]` (Blind) Callable `createHousehold` không đặt timeout phía client — mất mạng hẳn thì SDK báo lỗi ngay; chỉ mạng rất yếu mới quay tới timeout mặc định rồi vẫn ra "Cần mạng để tạo Hộ"; việc làm một lần, giống `recordConsent`; chọn mức timeout là quyết định thiết kế thêm.
+  - `[false]` `[reject]` (Blind) Command không kiểm đồng ý — carried: AD-24 chặn ở use case/router.
+  - `[low]` `[reject]` (Blind) Không giới hạn số Hộ mỗi người tạo — carried.
+  - `[low]` `[reject]` (Blind) Gọi lặp bỏ qua `deleted_at` — carried.
+  - `[medium]` `[defer]` (Blind) Thiếu test: hai lần gọi song song, CI web không bấm "Tạo Hộ", stream lỗi rồi phục hồi — carried: CI web đã trong `deferred`; gọi song song do transaction bảo đảm (vòng 2).
+  - `[low]` `[reject]` (Blind) Nút "Tạo Tài khoản tiền" chỉ mở màn tạm của Tài khoản tiền — AC của story yêu cầu nút này đi tới `moneyAccounts`; S25 thuộc Story 3.4 và sẽ nằm ở đích đó; app chưa phát hành cho gia đình; ẩn rồi thêm lại là thêm nhánh.
+  - `[low]` `[reject]` (Edge) Riverpod thử lại 10 lần, lỗi đọc bị báo tới 11 lần — chỉ xảy ra khi deploy thiếu index/rules; báo lỗi chỉ mang mã; bỏ trùng cần thêm trạng thái theo phiên.
+  - `[low]` `[reject]` (Edge) Command Ok khi stream membership đang lỗi → S3 bận mãi — carried.
+  - `[low]` `[reject]` (Edge) `ConflictFailure` lặp với cùng `hid` — carried.
+  - `[low]` `[reject]` (Edge) Membership active ở Hộ đã xoá → Home rỗng, không về S3 — carried: chưa có xoá Hộ ở 2.1.
+  - `[false]` `[reject]` (Edge) Member doc không parse được → danh sách rỗng → S3 — carried: chỉ Command ghi `members` đủ trường.
+  - `[low]` `[reject]` (Edge) `permission-denied` khi rời Hộ bị báo lỗi như nhiễu — carried: 2.7.
+  - `[low]` `[reject]` (Edge) Period card cũ qua nửa đêm — carried.
+  - `[low]` `[reject]` (Edge) Tên Hộ có ký tự điều khiển — carried.
+  - `[low]` `[patch]` (Edge) Gọi lặp vẫn ghi dòng audit, trái câu "không ghi gì" — carried: comment đã sửa ở vòng 2; không vá lại.
+  - `[medium]` `[patch]` (VG) Không có kiểm tra nào thấy Home (qua adapter thật) hiện Kỳ theo ngày bắt đầu đã chọn — `integration_test/app_test.dart`: thêm hằng `_periodStartDay = 5` dùng ở S3, REST và kiểm server; `_expectNewHome` kiểm trong `PeriodCard` đúng khoảng ngày và "Ngày N/M" của `currentPeriod(startDay: 5, today: appClock)`. Android pass.
+  - `[medium]` `[patch]` (VG) Quy tắc "membership đã kết thúc không phải Hộ hiện tại" chỉ được test trong hàm thuần — `FakeHouseholdRepository` có `statuses` (trạng thái membership theo Hộ); `create_household_screen_test.dart` thêm hai test định tuyến qua provider thật: chỉ có membership `left` → S3; Hộ mới hơn `removed` + Hộ cũ hơn active → Home của Hộ cũ (switcher đúng tên).
+  - `[low]` `[reject]` (Intent) Cache chỉ có membership đã kết thúc → thoáng qua S3 trước khi server trả lời (cách đọc C1) — carried.
+  - `[medium]` `[defer]` (Intent) Luồng S3 → Command thật chỉ chạy trên Android; CI web ghi qua REST — carried.
+  - `[maybe-false]` `[defer]` (Intent) Không test SDK thật khi offline — carried: mục mã lỗi offline Android trong `deferred`.
+  - `[low]` `[reject]` (Intent) Không có test ghép "server đã tạo, client thấy lỗi mạng rồi thử lại" — carried: widget test cùng `hid` + test Command idempotent.
+  - `[medium]` `[patch]` (Intent) Membership đã kết thúc → S3 không có test đầu-cuối qua provider — cùng gốc, cùng bản vá với dòng VG tương ứng.
+  - `[medium]` `[defer]` (Intent) Index collection-group không test được trên Emulator — carried.
+  - `[low]` `[reject]` (Intent) Rules ghi `settings` / `members` tự ghi đã có mà chưa có client dùng — carried.
+  - `[low]` `[reject]` (Intent) `period.dart` làm sớm hơn Epic 3 và nút "Tạo Tài khoản tiền" mở màn tạm — `currentPeriod` cần cho Period card mà AC đòi; nút: cùng lý do với dòng Blind tương ứng.
+
 ## Design Notes
 
 **Document do Command tạo** (mọi document được `defineCommand` thêm `server_updated_at`; `ts` = `FieldValue.serverTimestamp()`):
@@ -297,30 +341,33 @@ Status: done
 - `lib/presentation/household/*`, `lib/presentation/home/*`, `lib/presentation/shell/*`, `lib/presentation/common/empty_state.dart` -- S3, switcher/chip, Home Hộ mới, shell.
 - `lib/l10n/app_vi.arb`, `app_en.arb` -- chuỗi mới.
 - `test/**` -- test domain/adapter/router/S3/Home/shell, fake và harness, golden (S3 mới; shell và S5 vẽ lại, windows + linux).
-- `integration_test/app_test.dart` -- luồng S1 → S2 → S3 → Home; trên CI web ghi Hộ qua REST.
+- `integration_test/app_test.dart` -- luồng S1 → S2 → S3 → Home, kiểm Period card đúng Kỳ bắt đầu ngày 5; trên CI web ghi Hộ qua REST.
 - `docs/firebase-environments.md` -- ghi chú deploy của Story 2.1.
 
 **Kết quả review:**
 - Vòng 1: 38 phát hiện. Lỗi bad_spec chính: đọc lỗi → S3 có thể tạo Hộ trùng. Đã sửa spec, hoàn tác code, cài lại (review_loop_iteration = 1).
 - Vòng 2: 31 phát hiện. 4 bản vá đã áp: test lỗi-sau-dữ-liệu → splash (medium), tách và test `membershipsFromSnapshots` (medium), sửa comment về audit row ở lần gọi lặp (low), ghi chú deploy trong docs (low).
-- Deferred (4, xem frontmatter): đối chiếu bộ Danh mục với Money Manager 4.13.3; deploy rules + index + `createHousehold` lên `dev`; CI web chưa gọi Command thật; mã lỗi offline thật của Android ở S3.
+- Vòng 3 (follow-up): 33 phát hiện, không có high. 2 bản vá medium (chỉ test): automation test kiểm khoảng ngày và "Ngày N/M" của Kỳ từ ngày 5 qua adapter thật; fake Hộ có `statuses` và hai test định tuyến với membership đã kết thúc (`left` → S3; Hộ mới hơn `removed` → Home của Hộ cũ còn active). Thêm 1 mục deferred: bộ Danh mục khác tám Danh mục có màu trong DESIGN. Các dòng còn lại là `carried` hoặc bị loại có lý do (khoá ổn định cho Danh mục mặc định, timeout callable, nút "Tạo Tài khoản tiền" mở màn tạm, báo lỗi đọc lặp khi Riverpod tự thử lại).
+- Deferred (5, xem frontmatter): đối chiếu bộ Danh mục với Money Manager 4.13.3; deploy rules + index + `createHousehold` lên `dev`; CI web chưa gọi Command thật; mã lỗi offline thật của Android ở S3.
 - Bị loại: mọi dòng `reject` trong Review Triage Log, mỗi dòng có lý do. Chủ yếu là tình huống chưa thể xảy ra ở 2.1 (chưa có rời/xoá Hộ), lỗi thẩm mỹ, hoặc đã là đánh đổi có chủ ý.
 
-**Đề xuất review tiếp:** `true`. Vòng 2 đã vá 2 lỗi medium, 2 low; không có high. Rủi ro chưa được review lại: hàm `membershipsFromSnapshots` vừa tách khỏi listener `watchMemberships` (chặn danh sách rỗng chỉ từ cache) và test định tuyến lỗi-sau-dữ-liệu chỉ được kiểm bằng test của chính lần vá, chưa qua một vòng review độc lập.
+**Đề xuất review tiếp:** `false`. Vòng 3 là vòng follow-up, chỉ vá 2 mục medium (đều là thêm test), không vá high nên đã hội tụ. Số bản vá theo mức: high 0, medium 2, low 0.
 
 **Kiểm tra đã chạy (trên cây cuối):**
 - `dart run build_runner build`: OK.
 - `dart format` (lib, test, integration_test, tool, test_driver): 0 file đổi.
 - `flutter analyze`: không có issue.
 - `check_imports`: OK.
-- `flutter test`: 1031 pass.
+- `flutter test`: 1033 pass.
 - `npm --prefix functions run lint` và `build`: OK.
 - Trên Emulator: functions 112/112, rules 110/110.
-- Automation Android (`flutter test integration_test --flavor dev` trên emulator-5554 với Firebase Emulator): pass.
+- Automation Android (`flutter test integration_test --flavor dev` trên emulator-5554 với Firebase Emulator, `createHousehold` đã nạp): pass, gồm kiểm Kỳ mới.
+- Vòng 3 chạy lại toàn bộ danh sách trên cây cuối; `dart format` chạy theo thư mục vì danh sách `git ls-files` quá dài cho dòng lệnh Windows.
 
 **Rủi ro còn lại:**
 - Trên `dev`, Hộ chưa dùng được cho tới khi deploy tay `firestore:rules`, `firestore:indexes` và function `createHousehold`. Trước khi deploy, người dùng chờ ở splash (không bị đưa tới S3); lỗi được báo với mã `failed-precondition`.
 - Bộ Danh mục mặc định là giả định, Vuong cần đối chiếu.
 - Lỗi đọc danh sách Hộ khiến người dùng kẹt ở splash, không có nút thử lại. Mở app lần đầu khi offline với cache rỗng cũng vậy.
 - Từ 2.4/2.7 (khi có rời/vào Hộ): cache chỉ có membership đã kết thúc có thể thoáng qua S3; `permission-denied` sau khi rời Hộ sẽ bị báo lỗi như nhiễu. Hai story này cần xử lý.
+- Danh mục mặc định chưa có khoá ổn định: story phí chuyển khoản (Epic 3) phải tự chọn cách tìm "Phí" (ví dụ thêm trường hoặc `settings`) thay vì so theo tên, vì tên đổi được và khác theo ngôn ngữ.
 - `/security-review` chưa chạy trong phiên này; đây là bước gate trước PR của script.

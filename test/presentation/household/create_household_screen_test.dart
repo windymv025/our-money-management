@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/auth_page.dart';
@@ -91,6 +92,36 @@ void main() {
       expect(find.byType(AuthPage), findsOneWidget);
       expect(find.byType(BackButton), findsNothing);
       expect(find.byType(AppShell), findsNothing);
+    });
+
+    testWidgets('a user whose only membership ended goes to S3', (
+      tester,
+    ) async {
+      final households = FakeHouseholdRepository.owner()
+        ..statuses[testHouseholdId] = MemberStatus.left;
+      await _pumpS3(tester, households: households, location: '/reports');
+
+      expect(pathOf(tester), AppRoutes.createHousehold);
+      expect(find.byType(CreateHouseholdScreen), findsOneWidget);
+    });
+
+    testWidgets('an ended newer membership is skipped for the active older '
+        'one', (tester) async {
+      const newerId = '019a0000-0000-7000-8000-000000000002';
+      final households = FakeHouseholdRepository.loading()
+        ..emit([testHousehold(), testHousehold(id: newerId, name: 'Nhà cũ')])
+        ..statuses[newerId] = MemberStatus.removed;
+      await _pumpS3(tester, households: households);
+
+      expect(pathOf(tester), AppRoutes.home);
+      expect(
+        find.descendant(
+          of: find.byType(HouseholdSwitcher),
+          matching: find.text(testHouseholdName),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Nhà cũ'), findsNothing);
     });
 
     testWidgets('a deep link goes to S3 while there is no household', (

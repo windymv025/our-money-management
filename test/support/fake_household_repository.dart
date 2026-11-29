@@ -28,15 +28,19 @@ CurrentHousehold testHousehold({
   mainCurrency: mainCurrency,
 );
 
-/// The active membership of [uid] in [household].
-HouseholdMembership membershipOf(CurrentHousehold household, String uid) =>
-    HouseholdMembership(
-      householdId: household.id,
-      uid: uid,
-      role: household.role,
-      status: MemberStatus.active,
-      membershipId: 'm-${household.id}',
-    );
+/// The membership of [uid] in [household], active unless [status] says
+/// otherwise.
+HouseholdMembership membershipOf(
+  CurrentHousehold household,
+  String uid, {
+  MemberStatus status = MemberStatus.active,
+}) => HouseholdMembership(
+  householdId: household.id,
+  uid: uid,
+  role: household.role,
+  status: status,
+  membershipId: 'm-${household.id}',
+);
 
 /// A [HouseholdRepository] for tests: the households are set by hand
 /// ([emit], [emitError]) and shared by every user, the current household
@@ -79,6 +83,10 @@ class FakeHouseholdRepository implements HouseholdRepository {
   /// When set, every [create] call waits for it before answering.
   Completer<void>? hold;
 
+  /// The status of the user's membership per household ID, active when not
+  /// set, so a test can end a membership (`left`, `removed`).
+  final Map<String, MemberStatus> statuses = {};
+
   /// When set, [watchHousehold] answers with the stream it returns instead
   /// of the household of the memberships, so a test can keep the current
   /// household loading, missing or failing while its membership is active.
@@ -112,7 +120,12 @@ class FakeHouseholdRepository implements HouseholdRepository {
   Stream<List<HouseholdMembership>> watchMemberships(String uid) =>
       _watch().map(
         (households) => [
-          for (final household in households) membershipOf(household, uid),
+          for (final household in households)
+            membershipOf(
+              household,
+              uid,
+              status: statuses[household.id] ?? MemberStatus.active,
+            ),
         ],
       );
 

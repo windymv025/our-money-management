@@ -22,11 +22,14 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/period/day_format.dart';
+import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -60,6 +63,9 @@ const String _emulatorHostDefine = String.fromEnvironment('EMULATOR_HOST');
 
 /// The name of the household the flow creates on S3.
 const String _householdName = 'Nhà E2E';
+
+/// The period start day the flow picks on S3.
+const int _periodStartDay = 5;
 
 /// Automation tests always run on the Emulator Suite (project
 /// `demo-ourmoney`), never on `dev` or `prod`. The target is set here, not
@@ -242,9 +248,14 @@ void main() {
     await tester.enterText(find.byType(TextFormField), _householdName);
     await tester.pumpAndSettle();
     await _tap(tester, find.byKey(const ValueKey('create-household-period')));
-    await tester.tap(find.text(l10n.createHouseholdPeriodDay(5)).last);
+    await tester.tap(
+      find.text(l10n.createHouseholdPeriodDay(_periodStartDay)).last,
+    );
     await tester.pumpAndSettle();
-    expect(find.text(l10n.createHouseholdPeriodDay(5)), findsOneWidget);
+    expect(
+      find.text(l10n.createHouseholdPeriodDay(_periodStartDay)),
+      findsOneWidget,
+    );
     await _createHousehold(
       tester,
       l10n,
@@ -782,7 +793,7 @@ Future<void> _createHousehold(
     'schema_version': {'integerValue': '1'},
   });
   await write('$household/$settingsCollection/$periodSettingsId', {
-    'start_day': {'integerValue': '5'},
+    'start_day': {'integerValue': '$_periodStartDay'},
   });
   await write('$household/$settingsCollection/$currencySettingsId', {
     'main_currency': {'stringValue': 'VND'},
@@ -846,7 +857,7 @@ Future<void> _expectHouseholdOnServer(
       .doc(periodSettingsId)
       .get(server)
       .timeout(timeout);
-  expect(period.get('start_day'), 5);
+  expect(period.get('start_day'), _periodStartDay);
   final currency = await settings
       .doc(currencySettingsId)
       .get(server)
@@ -965,7 +976,8 @@ Finder _inBottomNav(Finder matching) =>
     find.descendant(of: find.byType(AppBottomNav), matching: matching);
 
 /// Expects Home of the household the flow created: the switcher with its
-/// name and the "Chủ hộ" chip in the top bar, the Period card, and "Chưa có
+/// name and the "Chủ hộ" chip in the top bar, the Period card of a period
+/// starting on [_periodStartDay] (read from `settings/period`), and "Chưa có
 /// Tài khoản tiền" with "Tạo Tài khoản tiền".
 void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
@@ -986,6 +998,35 @@ void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
     findsOneWidget,
   );
   expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(PeriodCard)),
+  );
+  final language = container.read(appLanguageProvider);
+  final period = currentPeriod(
+    startDay: _periodStartDay,
+    today: container.read(appClockProvider)(),
+  );
+  String day(DateTime date) =>
+      formatDay(date.year, date.month, date.day, language);
+  final card = find.byType(PeriodCard);
+  expect(
+    find.descendant(
+      of: card,
+      matching: find.text(
+        l10n.homePeriodRange(day(period.start), day(period.end)),
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: card,
+      matching: find.text(
+        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+      ),
+    ),
+    findsOneWidget,
+  );
   expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
   expect(find.text(l10n.homeCreateMoneyAccount), findsOneWidget);
 }
