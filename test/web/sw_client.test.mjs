@@ -21,15 +21,29 @@ async function state(promise) {
   return Promise.race([promise.then(() => 'resolved'), flush().then(() => PENDING)]);
 }
 
-function fakeWorker(scriptURL) {
+function fakeWorker(scriptURL, state = 'activated') {
   const messages = [];
+  const listeners = new Set();
   return {
     scriptURL,
+    state,
     messages,
     postMessage(message) {
       // Copied out of the script's realm, as postMessage would.
       messages.push(JSON.parse(JSON.stringify(message)));
     },
+    addEventListener(type, listener) {
+      if (type === 'statechange') listeners.add(listener);
+    },
+    removeEventListener(type, listener) {
+      if (type === 'statechange') listeners.delete(listener);
+    },
+    /** Moves the worker to [next] and fires `statechange`. */
+    setState(next) {
+      this.state = next;
+      for (const listener of [...listeners]) listener();
+    },
+    stateListeners: () => listeners.size,
   };
 }
 
@@ -85,6 +99,10 @@ function loadClient({
         if (sessionThrows) throw new Error('SecurityError');
         store.set(key, value);
       },
+      removeItem(key) {
+        if (sessionThrows) throw new Error('SecurityError');
+        store.delete(key);
+      },
     },
     performance: {
       getEntriesByType(type) {
@@ -116,6 +134,8 @@ function loadClient({
   vm.runInContext(source, context, { filename: 'sw_client.js' });
   return {
     ready: context.ourMoneyShellReady,
+    update: () => context.ourMoneyUpdate(),
+    hasUpdate: () => typeof context.ourMoneyUpdate === 'function',
     registerCalls,
     reloads,
     store,
@@ -321,4 +341,160 @@ test('the first frame before any active worker sends nothing', async () => {
   await flush();
 
   assert.deepEqual(installing.messages, []);
+});
+
+// The S7 button on web (Story 1.10): window.ourMoneyUpdate() and the next
+// page load it asks for.
+
+const UPDATE_KEY = 'ourmoney.update_requested';
+
+test('ourMoneyUpdate exists without a build id: it marks the next load and '
+  + 'reloads', async () => {
+  const client = loadClient({ build: 'null /* note */' });
+
+  assert.equal(client.hasUpdate(), true);
+  client.update();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.get(UPDATE_KEY), '1');
+});
+
+test('ourMoneyUpdate exists without service worker support', async () => {
+  const client = loadClient({ serviceWorker: false });
+
+  client.update();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.get(UPDATE_KEY), '1');
+});
+
+test('ourMoneyUpdate without sessionStorage (private mode) still reloads', async () => {
+  const client = loadClient({ sessionThrows: true });
+
+  client.update();
+
+  assert.deepEqual(client.reloads, [true]);
+});
+
+test('the update mark is removed as soon as it is read, so it counts for one '
+  + 'load only', async () => {
+  for (const options of [
+    { build: 'null /* note */' },
+    { register: { active: fakeWorker() } },
+  ]) {
+    const client = loadClient({ ...options, session: { [UPDATE_KEY]: '1' } });
+
+    assert.equal(await state(client.ready), 'resolved');
+    assert.equal(client.store.has(UPDATE_KEY), false);
+  }
+});
+
+test('asked for an update with a waiting build: it takes over even after an '
+  + 'earlier reload for that build', async () => {
+  const waiting = fakeWorker();
+  const client = loadClient({
+    register: { waiting, active: fakeWorker() },
+    session: { [UPDATE_KEY]: '1', 'ourmoney.shell_reload.4242': '1' },
+  });
+  await flush();
+
+  assert.deepEqual(waiting.messages, [{ type: 'activate-update' }]);
+  assert.equal(await state(client.ready), PENDING);
+  client.controllerChange();
+
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(client.store.has(UPDATE_KEY), false);
+  assert.equal(await state(client.ready), PENDING);
+});
+
+test('asked for an update while the new build installs: waits for it, then '
+  + 'it takes over', async () => {
+  const installing = fakeWorker('https://ourmoney.example/sw.js?v=4242', 'installing');
+  const registration = { installing, active: fakeWorker() };
+  const client = loadClient({ register: registration, session: { [UPDATE_KEY]: '1' } });
+  await flush();
+
+  // Flutter does not start on the old build while the new one installs,
+  // and the 3 s register timer no longer applies.
+  client.fireTimers(3000);
+  assert.equal(await state(client.ready), PENDING);
+  assert.equal(client.timers.some((t) => t.ms === 15000 && !t.cleared), true);
+
+  registration.waiting = installing;
+  registration.installing = null;
+  installing.setState('installed');
+  await flush();
+
+  assert.deepEqual(installing.messages, [{ type: 'activate-update' }]);
+  assert.equal(installing.stateListeners(), 0);
+  client.controllerChange();
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(await state(client.ready), PENDING);
+});
+
+test('asked for an update, the new build installs past 15 s: the old build '
+  + 'runs', async () => {
+  const installing = fakeWorker(undefined, 'installing');
+  const client = loadClient({
+    register: { installing, active: fakeWorker() },
+    session: { [UPDATE_KEY]: '1' },
+  });
+  await flush();
+  assert.equal(await state(client.ready), PENDING);
+
+  client.fireTimers(15000);
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(installing.messages, []);
+  assert.deepEqual(client.reloads, []);
+  assert.equal(installing.stateListeners(), 0);
+});
+
+test('asked for an update, the new build fails to install: the old build runs', async () => {
+  const installing = fakeWorker(undefined, 'installing');
+  const client = loadClient({
+    register: { installing, active: fakeWorker() },
+    session: { [UPDATE_KEY]: '1' },
+  });
+  await flush();
+
+  installing.setState('redundant');
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.deepEqual(installing.messages, []);
+  assert.deepEqual(client.reloads, []);
+});
+
+test('without the update mark, a build installing in the background does not '
+  + 'hold up the start', async () => {
+  const installing = fakeWorker(undefined, 'installing');
+  const client = loadClient({ register: { installing, active: fakeWorker() } });
+
+  assert.equal(await state(client.ready), 'resolved');
+  assert.equal(installing.stateListeners(), 0);
+  assert.deepEqual(client.reloads, []);
+});
+
+test('asked for an update, register answers after 3 s but within 15 s: the '
+  + 'start still waits for it and the new build takes over', async () => {
+  let answer;
+  const late = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const client = loadClient({ register: () => late, session: { [UPDATE_KEY]: '1' } });
+  await flush();
+
+  // No 3 s register timer: only the 15 s one.
+  assert.equal(client.timers.some((t) => t.ms === 3000), false);
+  client.fireTimers(3000);
+  assert.equal(await state(client.ready), PENDING);
+
+  const waiting = fakeWorker();
+  answer({ waiting, active: fakeWorker() });
+  await flush();
+
+  assert.deepEqual(waiting.messages, [{ type: 'activate-update' }]);
+  client.controllerChange();
+  assert.deepEqual(client.reloads, [true]);
+  assert.equal(await state(client.ready), PENDING);
 });

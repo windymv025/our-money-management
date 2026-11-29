@@ -18,12 +18,15 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
+import 'package:our_money/presentation/update/update_required_screen.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
+import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
 import 'package:our_money/services/push_service.dart';
 
 import '../support/auth_harness.dart' show setDeviceLocales;
@@ -31,6 +34,7 @@ import '../support/fake_analytics_service.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
+import '../support/fake_feature_flags.dart';
 import '../support/fake_local_data_repository.dart';
 import '../support/fake_user_settings_repository.dart';
 
@@ -115,6 +119,8 @@ void main() {
       expect(container.read(analyticsServiceProvider), same(analytics));
       expect(container.read(userSettingsRepositoryProvider), same(settings));
       expect(container.read(localDataRepositoryProvider), same(localData));
+      // On the Emulator, Remote Config is never read: the bundled defaults.
+      expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
       final licenses = await tester.runAsync(
         () => LicenseRegistry.licenses.toList(),
@@ -231,12 +237,84 @@ void main() {
         auth: FakeAuthService.signedIn(),
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
+        featureFlags: const BundledFeatureFlags(),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(AppShell), findsOneWidget);
       expect(reporter.recorded.single.error, same(failure));
       expect(reporter.recorded.single.fatal, isFalse);
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
+  testWidgets('on a real project, bootstrap reads Remote Config through the '
+      'Firebase adapter without waiting for it', (tester) async {
+    final reporter = RecordingErrorReporter();
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      bootstrap(
+        Flavor.prod,
+        target: const BackendTarget.project(Flavor.prod),
+        backend: _FakeBackend(),
+        reporter: reporter,
+        auth: FakeAuthService.signedIn(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppShell), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppShell)),
+      );
+      final flags = container.read(featureFlagsProvider);
+      expect(flags, isA<FirebaseFeatureFlags>());
+      flags as FirebaseFeatureFlags;
+      expect(flags.reporter, same(reporter));
+      expect(flags.flavor, Flavor.prod);
+      // No Firebase app exists in widget tests: the start failure is
+      // reported and the app runs on the bundled defaults.
+      expect(reporter.recorded.map((r) => r.reason), [
+        remoteConfigFailedReason,
+      ]);
+      expect(
+        container.read(currentFeatureFlagsProvider),
+        FeatureFlagValues.defaults,
+      );
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
+  testWidgets('bootstrap uses the FeatureFlags it is given, and S7 replaces '
+      'the app when this build is too old', (tester) async {
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      final flags = FakeFeatureFlags.withMinVersion('99.0.0');
+      bootstrap(
+        Flavor.dev,
+        target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+        backend: _FakeBackend(),
+        reporter: RecordingErrorReporter(),
+        auth: FakeAuthService.signedIn(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
+        featureFlags: flags,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UpdateRequiredScreen), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateRequiredScreen)),
+      );
+      expect(container.read(featureFlagsProvider), same(flags));
     } finally {
       FlutterError.onError = flutterOnError;
       PlatformDispatcher.instance.onError = platformOnError;

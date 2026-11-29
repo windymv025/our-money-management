@@ -509,5 +509,43 @@
   "homeScreenHintWhyReminders": "Nhắc ghi sổ chỉ chạy khi OurMoney đã có trên màn hình chính.",
   "@homeScreenHintWhyReminders": {
     "description": "S5 reason 2: reminders to record only work once the app is on the Home Screen."
+  },
+  "updateRequiredTitle": "Cần cập nhật OurMoney",
+  "@updateRequiredTitle": {
+    "description": "S7 title: this app version is below the minimum and must be updated."
+  },
+  "updateRequiredBody": "Bản OurMoney này đã cũ và không dùng được nữa. Cập nhật lên bản mới để tiếp tục.",
+  "@updateRequiredBody": {
+    "description": "S7: says this version can no longer be used and must be updated to continue."
+  },
+  "updateRequiredVersions": "Bản đang dùng: {current} · Bản tối thiểu: {minimum}",
+  "@updateRequiredVersions": {
+    "description": "S7: the running app version and the lowest version allowed.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "0.1.0"
+      },
+      "minimum": {
+        "type": "String",
+        "example": "0.2.0"
+      }
+    }
+  },
+  "updateRequiredActionAndroid": "Cập nhật trên Google Play",
+  "@updateRequiredActionAndroid": {
+    "description": "S7 main button on Android: opens the app's Google Play page."
+  },
+  "updateRequiredActionWeb": "Tải lại để cập nhật",
+  "@updateRequiredActionWeb": {
+    "description": "S7 main button on web: reloads the page into the newest version."
+  },
+  "updateRequiredWebTabsHint": "Nếu OurMoney đang mở ở tab hoặc cửa sổ khác, hãy đóng chúng rồi tải lại.",
+  "@updateRequiredWebTabsHint": {
+    "description": "S7 on web: other open tabs or windows of the app keep the old version; close them, then reload."
+  },
+  "updateRequiredOpenFailed": "Không mở được Google Play. Hãy mở Google Play và tìm OurMoney.",
+  "@updateRequiredOpenFailed": {
+    "description": "S7 on Android: shown under the button when Google Play could not be opened."
   }
 }

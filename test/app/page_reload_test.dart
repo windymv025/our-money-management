@@ -12,4 +12,8 @@ void main() {
     expect(container.read(pageReloaderProvider), same(reloadPage));
     expect(reloadPage, returnsNormally);
   });
+
+  test('updateWebApp does nothing outside the web', () {
+    expect(updateWebApp, returnsNormally);
+  });
 }

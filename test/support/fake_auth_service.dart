@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
@@ -14,6 +15,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
@@ -227,6 +229,12 @@ class FakeAuthService implements AuthService {
 /// nothing).
 ///
 /// [homeScreenHint] decides whether S5 shows; by default it never does.
+///
+/// For S7: [featureFlags] (by default the bundled defaults, which never
+/// block), [runningVersion] (by default the build's `appVersion`),
+/// [appUpdateLauncher] (by default the app's, which opens the Play page of
+/// [flavor] through the link opener, or updates the web page) and [flavor]
+/// (`dev` by default).
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
@@ -239,6 +247,10 @@ Widget appWithAuth(
   PageReloader? pageReloader,
   LinkOpener? linkOpener,
   HomeScreenHintService? homeScreenHint,
+  FeatureFlags? featureFlags,
+  AppVersion? runningVersion,
+  AppUpdateLauncher? appUpdateLauncher,
+  Flavor flavor = Flavor.dev,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
@@ -271,6 +283,13 @@ Widget appWithAuth(
       homeScreenHint ?? const NoHomeScreenHintService(),
     ),
     isWebProvider.overrideWithValue(isWeb),
+    flavorProvider.overrideWithValue(flavor),
+    if (featureFlags != null)
+      featureFlagsProvider.overrideWithValue(featureFlags),
+    if (runningVersion != null)
+      runningAppVersionProvider.overrideWithValue(runningVersion),
+    if (appUpdateLauncher != null)
+      appUpdateLauncherProvider.overrideWithValue(appUpdateLauncher),
   ],
   child: child,
 );

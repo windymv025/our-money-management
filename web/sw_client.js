@@ -17,12 +17,28 @@
 //
 // After Flutter's first frame, the files the page loaded (CanvasKit, fonts,
 // Firebase JS SDK) are sent to the active worker to be cached.
+//
+// `window.ourMoneyUpdate()` (Story 1.10, the S7 button on web) always
+// exists, with or without a build id or service worker support: it marks
+// the next page load as asked for by the user (`sessionStorage`
+// `ourmoney.update_requested`) and reloads the page. That load reads the
+// mark and removes it at once, then waits up to 15 seconds (not 3) for
+// the registration, so a slow connection does not use up the mark on the
+// old build, and:
+// - a waiting new build takes over as above, even if this tab reloaded for
+//   that build before;
+// - a new build still installing (the reload is what registered it, as
+//   `sw.js?v=<new build id>`) is waited for, up to 15 seconds, then takes
+//   over the same way; if it fails or takes longer, the old build runs;
+// - otherwise the start goes on as above.
 (function () {
   'use strict';
 
   var REGISTER_TIMEOUT_MS = 3000;
   var ACTIVATE_TIMEOUT_MS = 3000;
+  var INSTALL_TIMEOUT_MS = 15000;
   var RELOAD_KEY_PREFIX = 'ourmoney.shell_reload.';
+  var UPDATE_KEY = 'ourmoney.update_requested';
 
   function readSession(key) {
     try {
@@ -38,6 +54,17 @@
     } catch (_) {
       // Private mode: the reload still happens, only without the guard.
     }
+  }
+
+  // Reads [key] and removes it, so it counts for one page load only.
+  function takeSession(key) {
+    var value = readSession(key);
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch (_) {
+      // Private mode: nothing was stored either.
+    }
+    return value;
   }
 
   function loadedUrls() {
@@ -75,12 +102,15 @@
   }
 
   // Resolves with true when the page is reloading into the new build.
-  function activateWaiting(container, registration, build) {
+  // [requested]: the user asked for the update (S7), so the reload guard
+  // below does not apply.
+  function activateWaiting(container, registration, build, requested) {
+    if (!registration.waiting) return Promise.resolve(false);
     // Keyed on the waiting build, which can be older than this page's build
     // (two deploys since the last start): the next one still gets its turn.
     var key = RELOAD_KEY_PREFIX + buildOf(registration.waiting, build);
     // Already reloaded once for this build: never loop.
-    if (readSession(key)) return Promise.resolve(false);
+    if (!requested && readSession(key)) return Promise.resolve(false);
     return new Promise(function (resolve) {
       var done = false;
       var timer;
@@ -114,7 +144,42 @@
     });
   }
 
+  // Resolves with true once [worker] is installed (waiting), false when it
+  // fails (redundant) or takes longer than INSTALL_TIMEOUT_MS.
+  function whenInstalled(worker) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer;
+      function finish(installed) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try {
+          worker.removeEventListener('statechange', onStateChange);
+        } catch (_) {
+          // Nothing to remove.
+        }
+        resolve(installed);
+      }
+      function onStateChange() {
+        if (worker.state === 'installed') finish(true);
+        else if (worker.state === 'redundant') finish(false);
+      }
+      timer = setTimeout(function () {
+        finish(false);
+      }, INSTALL_TIMEOUT_MS);
+      try {
+        worker.addEventListener('statechange', onStateChange);
+      } catch (_) {
+        finish(false);
+        return;
+      }
+      onStateChange();
+    });
+  }
+
   function shellReady() {
+    var requested = takeSession(UPDATE_KEY) !== null;
     var build = window.ourMoneyBuild;
     var container = window.navigator && window.navigator.serviceWorker;
     if (build === null || build === undefined || !container) {
@@ -131,7 +196,10 @@
         settled = true;
         resolve();
       }
-      var timer = setTimeout(start, REGISTER_TIMEOUT_MS);
+      var timer = setTimeout(
+        start,
+        requested ? INSTALL_TIMEOUT_MS : REGISTER_TIMEOUT_MS,
+      );
       var registering;
       try {
         registering = container.register(
@@ -148,12 +216,29 @@
           // Too late: Flutter runs already, never switch builds under it.
           if (settled) return;
           clearTimeout(timer);
+          function startUnlessReloading(reloading) {
+            if (!reloading) start();
+          }
           if (registration && registration.waiting && registration.active) {
-            activateWaiting(container, registration, build).then(
-              function (reloading) {
-                if (!reloading) start();
-              },
+            activateWaiting(container, registration, build, requested).then(
+              startUnlessReloading,
             );
+          } else if (
+            requested &&
+            registration &&
+            registration.installing &&
+            registration.active
+          ) {
+            // The reload asked for by S7 registered the new build: wait for
+            // it to install, then switch to it.
+            whenInstalled(registration.installing)
+              .then(function (installed) {
+                if (!installed) return false;
+                return activateWaiting(container, registration, build, true);
+              })
+              .then(startUnlessReloading, function () {
+                start();
+              });
           } else {
             start();
           }
@@ -165,6 +250,12 @@
       );
     });
   }
+
+  // S7 on web: reload into the newest build (see the top of this file).
+  window.ourMoneyUpdate = function () {
+    writeSession(UPDATE_KEY);
+    window.location.reload();
+  };
 
   var ready;
   try {

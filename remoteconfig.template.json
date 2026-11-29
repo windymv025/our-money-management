@@ -1,0 +1,123 @@
+{
+  "parameters": {
+    "min_app_version": {
+      "defaultValue": {
+        "value": "0.0.0"
+      },
+      "description": "Lowest app version (x.y.z) that may run; a lower build shows the update screen (S7). Compared with the pubspec version.",
+      "valueType": "STRING"
+    },
+    "backend_provider": {
+      "defaultValue": {
+        "value": "firestore"
+      },
+      "description": "Data backend: a provider name for every household, or JSON {\"default\": name, \"households\": {household_id: name}}. Only firestore exists.",
+      "valueType": "STRING"
+    },
+    "ai_assistant_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether the AI assistant is offered. Read only, not applied before P3.",
+      "valueType": "BOOLEAN"
+    },
+    "ads_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Whether ads are shown. Read only, not applied before P3.",
+      "valueType": "BOOLEAN"
+    },
+    "ad_interstitial_min_interval_minutes": {
+      "defaultValue": {
+        "value": "10"
+      },
+      "description": "Minutes between two interstitial ads, at least. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_free_max_members": {
+      "defaultValue": {
+        "value": "3"
+      },
+      "description": "Free plan: members in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_free_max_shared_funds": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "Free plan: shared funds in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_free_photo_storage_mb": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "Free plan: receipt photo storage in MB; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_free_ai_turns_per_day": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Free plan: AI assistant turns per day; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_premium_max_members": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "Premium plan: members in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_premium_max_shared_funds": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "Premium plan: shared funds in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_premium_photo_storage_mb": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "Premium plan: receipt photo storage in MB; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_premium_ai_turns_per_day": {
+      "defaultValue": {
+        "value": "50"
+      },
+      "description": "Premium plan: AI assistant turns per day; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_ai_ultra_plus_max_members": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "AI Ultra Plus plan: members in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_ai_ultra_plus_max_shared_funds": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "AI Ultra Plus plan: shared funds in one household; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_ai_ultra_plus_photo_storage_mb": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "AI Ultra Plus plan: receipt photo storage in MB; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    },
+    "plan_ai_ultra_plus_ai_turns_per_day": {
+      "defaultValue": {
+        "value": "-1"
+      },
+      "description": "AI Ultra Plus plan: AI assistant turns per day; -1 is no limit. Read only, not applied before P3.",
+      "valueType": "NUMBER"
+    }
+  }
+}

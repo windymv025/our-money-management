@@ -84,6 +84,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.settingsPreviewSample(amount, date));
 
   @override
+  String updateRequiredVersions(String current, String minimum) =>
+      lengthened(_base.updateRequiredVersions(current, minimum));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())
