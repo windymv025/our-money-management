@@ -107,6 +107,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // `invite_attempts/{uid}`: the wrong invite codes of one user, counted
+    // by `redeemInvite` (Story 2.4) to block guessing. Server only, so no
+    // rule matches it and every client read and write is refused, the
+    // user's own included.
+
     // The settings of one user (Story 1.7; spine AD-3: data of one user
     // lives in users/{uid}): `locale` ('vi' or 'en'), `theme_mode`
     // ('system', 'light' or 'dark') and `text_scale_percent` (a whole number
@@ -270,12 +275,15 @@ service cloud.firestore {
       //   and `server_updated_at`, both the server time.
       // An invite expires 7 days after `created_at`; the end is computed,
       // never stored.
-      // For Story 2.4: the client picks the code, so two households may hold
-      // the same one; `redeemInvite` must refuse a code that matches more
-      // than one invite. The app reads a time field that is present but
-      // `null` as a server time still on its way, so Commands never write
-      // `null` to `created_at`, `revoked_at` or `used_at`: they leave the
-      // field absent instead.
+      // The invited person never reads an invite: the `redeemInvite`
+      // Command (Story 2.4) finds it by `code` with a collection-group query
+      // (the `invites.code` field override in firestore.indexes.json),
+      // checks it and joins the household. The client picks the code, so
+      // two households may hold the same one; `redeemInvite` refuses a code
+      // that matches more than one invite. The app reads a time field that
+      // is present but `null` as a server time still on its way, so
+      // Commands never write `null` to `created_at`, `revoked_at` or
+      // `used_at`: they leave the field absent instead.
       match /invites/{inviteId} {
         function inviteFields() {
           return ['id', 'code', 'role', 'created_by', 'created_at',

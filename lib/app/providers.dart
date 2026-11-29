@@ -108,9 +108,50 @@ Stream<List<HouseholdMembership>?> householdMemberships(Ref ref) {
   return ref.watch(householdRepositoryProvider).watchMemberships(uid);
 }
 
-/// The ID of the household the app shows ([currentHouseholdIdOf]): loading
-/// while the memberships load (and while nobody is signed in), `null` when
-/// the user has no active membership, an error when they cannot be read.
+/// The invite code of an invite link (`/join/<code>`) the user opened,
+/// kept in memory only (never on disk or in `localStorage`) through sign-in
+/// and consent, so S4 opens with it afterwards.
+///
+/// The router keeps the code of every `/join/<code>` location it sees. Only
+/// S4 clears it: after joining, on "Mở Hộ" and on its ways out.
+@Riverpod(keepAlive: true)
+class PendingInviteCode extends _$PendingInviteCode {
+  @override
+  String? build() => null;
+
+  /// Keeps [code].
+  void set(String code) {
+    if (state != code) state = code;
+  }
+
+  /// Forgets the code.
+  void clear() {
+    if (state != null) state = null;
+  }
+}
+
+/// The household the app should open when the user is an active member of
+/// it ([currentHouseholdIdOf]), set by S4 after joining a household or
+/// opening one the user is in already; `null` otherwise. Starts again from
+/// `null` whenever the signed-in user changes.
+@Riverpod(keepAlive: true)
+class PreferredHouseholdId extends _$PreferredHouseholdId {
+  @override
+  String? build() {
+    ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+    return null;
+  }
+
+  /// Opens [householdId] from now on.
+  void set(String householdId) {
+    if (state != householdId) state = householdId;
+  }
+}
+
+/// The ID of the household the app shows ([currentHouseholdIdOf], with the
+/// [preferredHouseholdIdProvider]): loading while the memberships load (and
+/// while nobody is signed in), `null` when the user has no active
+/// membership, an error when they cannot be read.
 @Riverpod(keepAlive: true)
 AsyncValue<String?> currentHouseholdId(Ref ref) {
   final memberships = ref.watch(householdMembershipsProvider);
@@ -119,7 +160,12 @@ AsyncValue<String?> currentHouseholdId(Ref ref) {
   }
   final list = memberships.value;
   if (memberships.isLoading || list == null) return const AsyncLoading();
-  return AsyncData(currentHouseholdIdOf(list));
+  return AsyncData(
+    currentHouseholdIdOf(
+      list,
+      preferred: ref.watch(preferredHouseholdIdProvider),
+    ),
+  );
 }
 
 /// The household the app shows, as the signed-in user sees it: `null`

@@ -12,6 +12,10 @@ const _allFailures = <Failure>[
   SyncRejectedFailure(),
   InvalidDataFailure(),
   ConsentRequiredFailure(),
+  InviteExpiredFailure(),
+  InviteUsedFailure(),
+  InviteRevokedFailure(),
+  TooManyAttemptsFailure(),
 ];
 
 void main() {
@@ -27,6 +31,10 @@ void main() {
         l10n.failureSyncRejected,
         l10n.failureInvalidData,
         l10n.failureConsentRequired,
+        l10n.failureInviteExpired,
+        l10n.failureInviteUsed,
+        l10n.failureInviteRevoked,
+        l10n.failureTooManyAttempts,
       ]);
       expect(
         failureMessage(l10n, const NetworkRequiredFailure()),
@@ -49,6 +57,10 @@ void main() {
         l10n.failureSyncRejected,
         l10n.failureInvalidData,
         l10n.failureConsentRequired,
+        l10n.failureInviteExpired,
+        l10n.failureInviteUsed,
+        l10n.failureInviteRevoked,
+        l10n.failureTooManyAttempts,
       ]);
     });
 
@@ -58,7 +70,11 @@ void main() {
         final messages = _allFailures.map((f) => failureMessage(l10n, f));
 
         expect(messages.every((m) => m.isNotEmpty), isTrue, reason: '$locale');
-        expect(messages.toSet(), hasLength(7), reason: '$locale');
+        expect(
+          messages.toSet(),
+          hasLength(_allFailures.length),
+          reason: '$locale',
+        );
       }
     });
 

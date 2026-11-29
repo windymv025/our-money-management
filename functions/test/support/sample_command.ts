@@ -3,7 +3,7 @@
 // note, the data that must never reach `audit_log` or the logs.
 import { HttpsError } from 'firebase-functions/https';
 
-import { defineCommand } from '../../src/command/define_command.ts';
+import { defineCommand, refuse } from '../../src/command/define_command.ts';
 
 export const SAMPLE_COLLECTION = 'test_samples';
 
@@ -98,5 +98,34 @@ export const failWithBadHouseholdId = defineCommand({
   handler({ setHouseholdId }) {
     setHouseholdId('Nguyen family budget');
     return Promise.reject(new HttpsError('failed-precondition', 'Not now.'));
+  },
+});
+
+/**
+ * Test-only Command that reads with `query` the sample documents whose
+ * `prefix` field is the request's prefix, and answers how many it found.
+ */
+export const querySamples = defineCommand({
+  name: 'querySamples',
+  parse: parsePrefix,
+  async handler({ data: prefix, db, writes }) {
+    const found = await writes.query(db.collection(SAMPLE_COLLECTION).where('prefix', '==', prefix));
+    return { count: found.size };
+  },
+});
+
+/**
+ * Test-only Command that counts the sample documents of its prefix with
+ * `query`, writes `{prefix}-refused` with that count, then refuses with
+ * `failed-precondition` (details `{reason: 'test'}`), keeping the write.
+ */
+export const refuseAfterWrite = defineCommand({
+  name: 'refuseAfterWrite',
+  parse: parsePrefix,
+  async handler({ data: prefix, db, writes, setHouseholdId }) {
+    setHouseholdId(`household-${prefix}`);
+    const found = await writes.query(db.collection(SAMPLE_COLLECTION).where('prefix', '==', prefix));
+    writes.set(db.collection(SAMPLE_COLLECTION).doc(`${prefix}-refused`), { seen: found.size });
+    return refuse(new HttpsError('failed-precondition', 'Refused on purpose.', { reason: 'test' }));
   },
 });

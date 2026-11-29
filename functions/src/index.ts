@@ -7,3 +7,4 @@
 // (docs/firebase-environments.md).
 export { createHousehold } from './commands/create_household.ts';
 export { recordConsent } from './commands/record_consent.ts';
+export { redeemInvite } from './commands/redeem_invite.ts';

@@ -280,6 +280,29 @@ to `https://ourmoney-dev.minhvuongpham025.workers.dev` and `prod` has no
 origin, so `prod` Android invites carry only the code until the production
 domain (Q1) is chosen.
 
+## Joining with an invite (Story 2.4)
+
+S4 (`/join`, or the invite link `/join/<code>`) calls the Command
+`redeemInvite` (`functions/src/commands/redeem_invite.ts`), first with
+`join: false` to show the household and role, then with `join: true` to
+join. The Command finds the invite by its code with a collection-group query
+on `invites`.
+
+- **Deploy together:** `firestore:indexes` (the collection-group field
+  override on `invites.code` in `firestore.indexes.json`), `firestore:rules`
+  and the `redeemInvite` function, for example
+  `--only firestore:rules,firestore:indexes,functions --project dev`. The
+  Emulator does not check indexes, so no test catches a missing one; until
+  the index is deployed, every code is refused with an internal error.
+- **`invite_attempts/{uid}`:** the wrong codes of each user
+  (`failed_count`, `window_started_at`, `blocked_until`), written only by
+  `redeemInvite`; no rule matches it, so clients can neither read nor write
+  it. Five wrong codes within 15 minutes block the user for 15 minutes.
+- **Automation tests:** the Android run makes a second account join through
+  the invite link; it needs `redeemInvite` built, like the other Commands.
+  The CI web run skips that part while it does not build `functions/`.
+- **Not deployed yet** to `dev` or `prod`.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

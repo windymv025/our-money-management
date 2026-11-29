@@ -20,7 +20,9 @@ import { appCheckEnforced, COMMAND_REGION, defineCommand } from '../src/command/
 import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import {
   failWithBadHouseholdId,
+  querySamples,
   recordSample,
+  refuseAfterWrite,
   SAMPLE_COLLECTION,
   sampleCalls,
   WRITE_KINDS,
@@ -31,6 +33,8 @@ const testEnv = functionsTest({ projectId: PROJECT_ID });
 const callRecordSample = testEnv.wrap(recordSample);
 const callWriteSamples = testEnv.wrap(writeSamples);
 const callFailWithBadHouseholdId = testEnv.wrap(failWithBadHouseholdId);
+const callQuerySamples = testEnv.wrap(querySamples);
+const callRefuseAfterWrite = testEnv.wrap(refuseAfterWrite);
 
 // Values that must never reach audit_log, the logs or the caller's error.
 const AMOUNT_MINOR = 987_654_321;
@@ -43,6 +47,11 @@ let logs: CommandLogEntry[] = [];
 function request(data: unknown, uid?: string): CallableRequest {
   const auth = uid === undefined ? undefined : { uid, token: { uid }, rawToken: 'test-token' };
   return { data, auth, rawRequest: {}, acceptsStreaming: false } as unknown as CallableRequest;
+}
+
+/** The request of the prefix test Commands. */
+function prefixRequest(prefix: string): Record<string, unknown> {
+  return { prefix };
 }
 
 function samplePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -364,6 +373,66 @@ describe('defineCommand', () => {
         [...(rows[0]!.target_ids as string[])].sort(),
         WRITE_KINDS.map((kind) => `${prefix}-${kind}`).sort(),
       );
+    });
+  });
+
+  describe('query', () => {
+    it('reads inside the transaction and adds nothing to the audit row', async () => {
+      const uid = `user-${uuidv7()}`;
+      const prefix = uuidv7();
+      const db = getFirestore();
+      for (const name of ['a', 'b']) {
+        await db.collection(SAMPLE_COLLECTION).doc(`${prefix}-${name}`).set({ prefix });
+      }
+
+      const response: unknown = await callQuerySamples(request(prefixRequest(prefix), uid));
+
+      assert.deepEqual(response, { count: 2 });
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'succeeded');
+      assert.deepEqual(rows[0]!.target_ids, []);
+    });
+  });
+
+  describe('refuse', () => {
+    it('commits the writes with a failed audit row, logs a warning and throws the error', async () => {
+      const uid = `user-${uuidv7()}`;
+      const prefix = uuidv7();
+      const db = getFirestore();
+      await db.collection(SAMPLE_COLLECTION).doc(`${prefix}-a`).set({ prefix });
+
+      await assert.rejects(callRefuseAfterWrite(request(prefixRequest(prefix), uid)), (error: Error & { code?: string; details?: unknown }) => {
+        assert.equal(error.code, 'failed-precondition');
+        assert.equal(error.message, 'Refused on purpose.');
+        assert.deepEqual(error.details, { reason: 'test' });
+        return true;
+      });
+
+      // The write was committed, stamped like any other.
+      const refused = await db.collection(SAMPLE_COLLECTION).doc(`${prefix}-refused`).get();
+      assert.equal(refused.get('seen'), 1);
+      assert.ok(refused.get('server_updated_at') instanceof Timestamp);
+
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      const row = rows[0]!;
+      assert.deepEqual(Object.keys(row).sort(), [...AUDIT_FIELDS].sort());
+      assert.equal(row.command, 'refuseAfterWrite');
+      assert.equal(row.result, 'failed');
+      assert.equal(row.failure_code, 'failed-precondition');
+      assert.equal(row.household_id, `household-${prefix}`);
+      assert.deepEqual(row.target_ids, [`${prefix}-refused`]);
+
+      assert.equal(logs.length, 1);
+      const entry = logs[0]!;
+      assert.equal(entry.severity, 'WARNING');
+      assert.equal(entry.message, 'command_failed');
+      assert.equal(entry.command, 'refuseAfterWrite');
+      assert.equal(entry.uid, uid);
+      assert.equal(entry.failure_code, 'failed-precondition');
+      assert.equal(entry.stack, undefined);
+      assert.equal(entry.error_type, undefined);
     });
   });
 

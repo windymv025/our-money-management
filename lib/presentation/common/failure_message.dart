@@ -14,5 +14,9 @@ String failureMessage(AppLocalizations l10n, Failure failure) {
     SyncRejectedFailure() => l10n.failureSyncRejected,
     InvalidDataFailure() => l10n.failureInvalidData,
     ConsentRequiredFailure() => l10n.failureConsentRequired,
+    InviteExpiredFailure() => l10n.failureInviteExpired,
+    InviteUsedFailure() => l10n.failureInviteUsed,
+    InviteRevokedFailure() => l10n.failureInviteRevoked,
+    TooManyAttemptsFailure() => l10n.failureTooManyAttempts,
   };
 }

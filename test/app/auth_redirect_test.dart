@@ -20,6 +20,7 @@ String? _redirect(
   String location, {
   AsyncValue<ConsentState?> consent = _accepted,
   AsyncValue<String?> household = _inHousehold,
+  String? pending,
   bool? signingOut,
 }) => signingOut == null
     ? authRedirect(
@@ -27,14 +28,18 @@ String? _redirect(
         consent: consent,
         household: household,
         location: Uri.parse(location),
+        pendingInviteCode: pending,
       )
     : authRedirect(
         auth: auth,
         consent: consent,
         household: household,
         location: Uri.parse(location),
+        pendingInviteCode: pending,
         signingOut: signingOut,
       );
+
+const String _code = 'ABCDEFGH23456789JKMNPQRSTVWX';
 
 void main() {
   group('while the sign-in state loads', () {
@@ -373,6 +378,174 @@ void main() {
     });
   });
 
+  group('invite links (S4)', () {
+    const signedIn = AsyncData<AuthUser?>(_user);
+    const signedOut = AsyncData<AuthUser?>(null);
+    const none = AsyncData<String?>(null);
+    final failed = AsyncError<String?>(StateError('x'), StackTrace.empty);
+    final householdStates = <AsyncValue<String?>>[
+      const AsyncLoading(),
+      none,
+      _inHousehold,
+      failed,
+    ];
+
+    test('joinCodeOf reads the code of /join/<code> only', () {
+      expect(joinCodeOf(Uri.parse('/join/$_code')), _code);
+      expect(joinCodeOf(Uri.parse('/join/a%20b')), 'a b');
+      expect(joinCodeOf(Uri.parse('/join/$_code?x=1')), _code);
+      for (final location in [
+        '/join',
+        '/join/',
+        '/join/$_code/x',
+        '/joins/$_code',
+        '/x/join/$_code',
+        '/home',
+        '/',
+      ]) {
+        expect(joinCodeOf(Uri.parse(location)), isNull, reason: location);
+      }
+    });
+
+    test('joinCodeOf keeps at most 64 characters', () {
+      final long = 'A' * 100;
+      expect(joinCodeOf(Uri.parse('/join/$long')), 'A' * joinCodeMaxLength);
+    });
+
+    test('joinWith encodes the code', () {
+      expect(AppRoutes.joinWith(_code), '/join/$_code');
+      expect(AppRoutes.joinWith('a/b c'), '/join/a%2Fb%20c');
+    });
+
+    test('signed out, an invite link goes to S1', () {
+      expect(_redirect(signedOut, '/join/$_code'), AppRoutes.signIn);
+      expect(
+        _redirect(signedOut, '/join/$_code', pending: _code),
+        AppRoutes.signIn,
+      );
+      expect(_redirect(signedOut, AppRoutes.join), AppRoutes.signIn);
+      expect(_redirect(signedOut, AppRoutes.signIn, pending: _code), isNull);
+    });
+
+    test('while the sign-in state loads, the splash screen keeps the link', () {
+      final target = _redirect(const AsyncLoading(), '/join/$_code');
+      final uri = Uri.parse(target!);
+      expect(uri.path, AppRoutes.splash);
+      expect(uri.queryParameters[AppRoutes.fromParameter], '/join/$_code');
+    });
+
+    test('signed in without consent, S2 comes first', () {
+      const noConsent = AsyncData<ConsentState?>(
+        ConsentState(policy: PolicyInfo()),
+      );
+      expect(
+        _redirect(signedIn, '/join/$_code', consent: noConsent),
+        AppRoutes.consent,
+      );
+      expect(
+        _redirect(
+          signedIn,
+          AppRoutes.consent,
+          consent: noConsent,
+          pending: _code,
+        ),
+        isNull,
+      );
+      expect(
+        _redirect(
+          signedIn,
+          '/join/$_code',
+          consent: const AsyncLoading(),
+          pending: _code,
+        ),
+        startsWith(AppRoutes.splash),
+      );
+    });
+
+    test('signed in with consent, S4 stays whatever the households', () {
+      for (final household in householdStates) {
+        for (final location in [AppRoutes.join, '/join/$_code', '/join/x']) {
+          expect(
+            _redirect(signedIn, location, household: household),
+            isNull,
+            reason: '$household at $location',
+          );
+          expect(
+            _redirect(signedIn, location, household: household, pending: _code),
+            isNull,
+            reason: '$household at $location with a pending code',
+          );
+        }
+      }
+    });
+
+    test('with a pending code, every other screen goes to S4 with it, '
+        'whatever the households', () {
+      for (final household in householdStates) {
+        for (final location in [
+          '/',
+          '/?from=/join/$_code',
+          '/?from=/reports',
+          '/home',
+          '/reports',
+          AppRoutes.signIn,
+          AppRoutes.signInEmail,
+          AppRoutes.consent,
+          AppRoutes.createHousehold,
+        ]) {
+          expect(
+            _redirect(signedIn, location, household: household, pending: _code),
+            '/join/$_code',
+            reason: '$household at $location',
+          );
+        }
+      }
+    });
+
+    test('on S3 with a pending code: S4', () {
+      expect(
+        _redirect(
+          signedIn,
+          AppRoutes.createHousehold,
+          household: none,
+          pending: _code,
+        ),
+        '/join/$_code',
+      );
+    });
+
+    test('without a pending code, the usual rules', () {
+      expect(_redirect(signedIn, '/home'), isNull);
+      expect(
+        _redirect(signedIn, '/home', household: none),
+        AppRoutes.createHousehold,
+      );
+    });
+
+    test('the splash screen opens S4 kept in from, whatever the '
+        'households', () {
+      for (final household in householdStates) {
+        expect(
+          _redirect(signedIn, '/?from=/join/$_code', household: household),
+          '/join/$_code',
+          reason: '$household',
+        );
+        expect(
+          _redirect(signedIn, '/?from=/join', household: household),
+          AppRoutes.join,
+          reason: '$household',
+        );
+      }
+    });
+
+    test('while sign-out clears the device, the router stays', () {
+      expect(
+        _redirect(signedIn, '/home', pending: _code, signingOut: true),
+        isNull,
+      );
+    });
+  });
+
   test('every target needs no further redirect', () {
     const states = <AsyncValue<AuthUser?>>[
       AsyncLoading(),
@@ -405,19 +578,32 @@ void main() {
             AppRoutes.signInEmail,
             AppRoutes.consent,
             AppRoutes.createHousehold,
+            AppRoutes.join,
+            '/join/$_code',
           ]) {
-            final target = _redirect(
-              auth,
-              location,
-              consent: consent,
-              household: household,
-            );
-            if (target == null) continue;
-            expect(
-              _redirect(auth, target, consent: consent, household: household),
-              isNull,
-              reason: '$auth, $consent, $household: $location -> $target',
-            );
+            for (final pending in [null, _code]) {
+              final target = _redirect(
+                auth,
+                location,
+                consent: consent,
+                household: household,
+                pending: pending,
+              );
+              if (target == null) continue;
+              expect(
+                _redirect(
+                  auth,
+                  target,
+                  consent: consent,
+                  household: household,
+                  pending: pending,
+                ),
+                isNull,
+                reason:
+                    '$auth, $consent, $household, $pending: '
+                    '$location -> $target',
+              );
+            }
           }
         }
       }

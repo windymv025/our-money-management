@@ -9,6 +9,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/join_household.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 
 import '../../support/fake_error_reporter.dart';
@@ -30,6 +31,26 @@ class _FakeCallable extends Fake implements HttpsCallable {
 }
 
 class _FakeResult<T> extends Fake implements HttpsCallableResult<T>;
+
+/// A callable that answers [data] and keeps every payload.
+class _AnsweringCallable extends _FakeCallable {
+  new(this.data) : super(null);
+
+  final Object? data;
+
+  @override
+  Future<HttpsCallableResult<T>> call<T>([Object? parameters]) {
+    payloads.add(parameters);
+    return Future.value(_DataResult<T>(data as T));
+  }
+}
+
+class _DataResult<T> extends Fake implements HttpsCallableResult<T> {
+  new(this.data);
+
+  @override
+  final T data;
+}
 
 /// [FirebaseFunctions] whose every callable is [callable].
 class _FakeFunctions extends Fake implements FirebaseFunctions {
@@ -56,8 +77,24 @@ class _ThrowingReporter extends RecordingErrorReporter {
   }) => Future.error(StateError('reporter down'));
 }
 
-FirebaseFunctionsException _functionsError(String code, String message) =>
-    FirebaseFunctionsException(code: code, message: message);
+FirebaseFunctionsException _functionsError(
+  String code,
+  String message, {
+  Object? details,
+}) =>
+    FirebaseFunctionsException(code: code, message: message, details: details);
+
+const String _code = 'ABCDEFGH23456789JKMNPQRSTVWX';
+
+Map<String, Object?> _answer({
+  String status = 'invited',
+  String role = 'editor',
+}) => {
+  'status': status,
+  'household_id': 'h1',
+  'household_name': 'Nhà Minh',
+  'role': role,
+};
 
 final CreateHouseholdRequest _request = CreateHouseholdRequest(
   householdId: '019a0000-0000-7000-8000-000000000001',
@@ -310,6 +347,304 @@ void main() {
 
       expect(result, const Err<void, Failure>(SyncRejectedFailure()));
     });
+  });
+
+  group('redeemInvite', () {
+    test('the payload is exactly the code and join', () {
+      expect(redeemInvitePayload(_code, join: false), {
+        'code': _code,
+        'join': false,
+      });
+      expect(redeemInvitePayload(_code, join: true), {
+        'code': _code,
+        'join': true,
+      });
+    });
+
+    group('joinAnswerFrom', () {
+      test('reads the three statuses and the roles', () {
+        expect(
+          joinAnswerFrom(_answer()),
+          const JoinAnswer(
+            status: JoinStatus.invited,
+            householdId: 'h1',
+            householdName: 'Nhà Minh',
+            role: HouseholdRole.editor,
+          ),
+        );
+        expect(
+          joinAnswerFrom(_answer(status: 'joined', role: 'viewer'))?.status,
+          JoinStatus.joined,
+        );
+        expect(
+          joinAnswerFrom(_answer(status: 'already_member', role: 'owner'))
+              ?.role,
+          HouseholdRole.owner,
+        );
+        // As the Android SDK gives it.
+        expect(
+          joinAnswerFrom(Map<Object?, Object?>.of(_answer()))?.householdId,
+          'h1',
+        );
+      });
+
+      test('anything else is null', () {
+        for (final data in <Object?>[
+          null,
+          'invited',
+          const <String, Object?>{},
+          {..._answer(), 'extra': 1},
+          {..._answer()}..remove('role'),
+          _answer(status: 'unknown'),
+          _answer(role: 'admin'),
+          {..._answer(), 'household_id': ''},
+          {..._answer(), 'household_name': ''},
+          {..._answer(), 'household_name': 7},
+          {..._answer(), 'household_id': null},
+        ]) {
+          expect(joinAnswerFrom(data), isNull, reason: '$data');
+        }
+      });
+    });
+
+    group('redeemFailureFrom', () {
+      test('a missing connection needs the network', () {
+        for (final code in commandNetworkErrorCodes) {
+          expect(
+            redeemFailureFrom(code, null),
+            const NetworkRequiredFailure(),
+            reason: code,
+          );
+        }
+      });
+
+      test('not-found and invalid-argument are a wrong code', () {
+        expect(redeemFailureFrom('not-found', null), const NotFoundFailure());
+        expect(
+          redeemFailureFrom('invalid-argument', null),
+          const NotFoundFailure(),
+        );
+      });
+
+      test('failed-precondition tells the reason', () {
+        expect(
+          redeemFailureFrom('failed-precondition', {'reason': 'expired'}),
+          const InviteExpiredFailure(),
+        );
+        expect(
+          redeemFailureFrom('failed-precondition', {'reason': 'used'}),
+          const InviteUsedFailure(),
+        );
+        expect(
+          redeemFailureFrom(
+            'failed-precondition',
+            Map<Object?, Object?>.of({'reason': 'revoked'}),
+          ),
+          const InviteRevokedFailure(),
+        );
+        for (final details in <Object?>[
+          null,
+          'used',
+          {'reason': 'other'},
+          {'why': 'used'},
+        ]) {
+          expect(
+            redeemFailureFrom('failed-precondition', details),
+            const SyncRejectedFailure(),
+            reason: '$details',
+          );
+        }
+      });
+
+      test('resource-exhausted is too many attempts', () {
+        expect(
+          redeemFailureFrom('resource-exhausted', null),
+          const TooManyAttemptsFailure(),
+        );
+      });
+
+      test('anything else is rejected', () {
+        for (final code in [
+          'internal',
+          'unauthenticated',
+          'permission-denied',
+          'already-exists',
+          'unknown',
+        ]) {
+          expect(
+            redeemFailureFrom(code, null),
+            const SyncRejectedFailure(),
+            reason: code,
+          );
+        }
+      });
+    });
+
+    Future<
+      (Result<JoinAnswer, Failure>, RecordingErrorReporter, _FakeFunctions)
+    >
+    redeemWith(
+      _FakeCallable callable, {
+      required bool join,
+      bool isWeb = false,
+    }) async {
+      final reporter = RecordingErrorReporter();
+      final functions = _FakeFunctions(callable);
+      final repository = FirestoreHouseholdRepository(
+        reporter: reporter,
+        functions: functions,
+        isWeb: isWeb,
+      );
+      final result = join
+          ? await repository.redeemInvite(_code)
+          : await repository.checkInvite(_code);
+      await pumpEventQueue();
+      return (result, reporter, functions);
+    }
+
+    test('checkInvite calls redeemInvite with join false', () async {
+      final (result, reporter, functions) = await redeemWith(
+        _AnsweringCallable(_answer()),
+        join: false,
+      );
+
+      expect(result, Ok<JoinAnswer, Failure>(joinAnswerFrom(_answer())!));
+      expect(functions.names, [redeemInviteCommand]);
+      expect(functions.callable.payloads.single, {
+        'code': _code,
+        'join': false,
+      });
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('redeemInvite calls it with join true', () async {
+      final (result, _, functions) = await redeemWith(
+        _AnsweringCallable(_answer(status: 'joined')),
+        join: true,
+      );
+
+      expect(
+        result,
+        isA<Ok<JoinAnswer, Failure>>().having(
+          (ok) => ok.value.status,
+          'status',
+          JoinStatus.joined,
+        ),
+      );
+      expect(functions.callable.payloads.single, {'code': _code, 'join': true});
+    });
+
+    test('an answer of the wrong shape is rejected and reported', () async {
+      final (result, reporter, _) = await redeemWith(
+        _AnsweringCallable({..._answer(), 'extra': true}),
+        join: true,
+      );
+
+      expect(result, const Err<JoinAnswer, Failure>(SyncRejectedFailure()));
+      final report = reporter.recorded.single;
+      expect(
+        '${report.error}',
+        'RedeemInviteFailedError(${RedeemInviteFailedError.badAnswerCode})',
+      );
+      expect(report.reason, redeemInviteFailedReason);
+    });
+
+    test('a refused invite gives its failure and is not reported', () async {
+      for (final (error, failure) in <(Object, Failure)>[
+        (
+          _functionsError('unavailable', 'UNAVAILABLE'),
+          const NetworkRequiredFailure(),
+        ),
+        (
+          _functionsError('not-found', 'Invite not found.'),
+          const NotFoundFailure(),
+        ),
+        (
+          _functionsError(
+            'failed-precondition',
+            'The invite cannot be used.',
+            details: {'reason': 'revoked'},
+          ),
+          const InviteRevokedFailure(),
+        ),
+        (
+          _functionsError('resource-exhausted', 'Too many wrong invite codes.'),
+          const TooManyAttemptsFailure(),
+        ),
+      ]) {
+        final (result, reporter, _) = await redeemWith(
+          _FakeCallable(error),
+          join: true,
+        );
+        expect(result, Err<JoinAnswer, Failure>(failure), reason: '$error');
+        expect(reporter.recorded, isEmpty, reason: '$error');
+      }
+    });
+
+    test('invalid-argument shows as a wrong code but is reported with its '
+        'code only', () async {
+      final (result, reporter, _) = await redeemWith(
+        _FakeCallable(
+          _functionsError('invalid-argument', 'Invalid invite request.'),
+        ),
+        join: false,
+      );
+
+      expect(result, const Err<JoinAnswer, Failure>(NotFoundFailure()));
+      final report = reporter.recorded.single;
+      expect('${report.error}', 'RedeemInviteFailedError(invalid-argument)');
+      expect(report.reason, redeemInviteFailedReason);
+      expect('${report.error} ${report.reason}', isNot(contains(_code)));
+    });
+
+    test('on web, internal/internal is the SDK being offline', () async {
+      final (result, reporter, _) = await redeemWith(
+        _FakeCallable(_functionsError('internal', 'internal')),
+        join: false,
+        isWeb: true,
+      );
+
+      expect(result, const Err<JoinAnswer, Failure>(NetworkRequiredFailure()));
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test(
+      'an unexpected code is rejected and reported with the code only',
+      () async {
+        final (result, reporter, _) = await redeemWith(
+          _FakeCallable(
+            _functionsError(
+              'internal',
+              'Internal error $_code Nhà Minh',
+              details: {'code': _code},
+            ),
+          ),
+          join: true,
+        );
+
+        expect(result, const Err<JoinAnswer, Failure>(SyncRejectedFailure()));
+        final report = reporter.recorded.single;
+        expect('${report.error}', 'RedeemInviteFailedError(internal)');
+        expect('${report.error} ${report.reason}', isNot(contains(_code)));
+        expect('${report.error} ${report.reason}', isNot(contains('Minh')));
+      },
+    );
+
+    test(
+      'an error that is not from Firebase is reported as unexpected',
+      () async {
+        final (result, reporter, _) = await redeemWith(
+          _FakeCallable(StateError('boom')),
+          join: false,
+        );
+
+        expect(result, const Err<JoinAnswer, Failure>(SyncRejectedFailure()));
+        expect(
+          (reporter.recorded.single.error as RedeemInviteFailedError).code,
+          RedeemInviteFailedError.unexpectedCode,
+        );
+      },
+    );
   });
 
   group('membershipsFromSnapshots', () {

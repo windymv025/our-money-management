@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -37,6 +38,7 @@ import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.d
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -617,6 +619,20 @@ void main() {
       revoked.single.fields['revoked_at']!['timestampValue'],
       isA<String>(),
     );
+
+    // Story 2.4: a second person joins through an invite link, when the
+    // Functions Emulator runs `redeemInvite` (always on Android; CI web does
+    // not build functions/ yet).
+    if (await _commandIsLoaded(redeemInviteCommand)) {
+      await _joinWithInviteLink(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        ownerEmail: email,
+        password: password,
+      );
+    }
 
     // Back to the hub.
     await _tap(tester, find.byType(BackButton));
@@ -1248,6 +1264,168 @@ _readInvites(String householdId) async {
         ),
       ),
   ];
+}
+
+/// Story 2.4 on the Emulator, from S21 of the owner signed in as
+/// [ownerEmail]: the owner makes an editor invite through the app (its code
+/// read over REST), signs out, and a second person opens the invite link,
+/// creates an account on S1, agrees on S2, sees on S4 the household and the
+/// role, and joins: Home of "Nhà E2E" with "Người ghi", and on the server
+/// the member, the membership and the used invite. The link opened again
+/// says they are in the household already; a wrong code is refused. Then
+/// the owner signs in again and S21 lists the new member as "Người ghi".
+Future<void> _joinWithInviteLink(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required String ownerEmail,
+  required String password,
+}) async {
+  // The owner makes a new editor invite.
+  await _tap(tester, find.text(l10n.inviteCreateAction));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(InviteSheet),
+      matching: find.text(l10n.roleEditor),
+    ),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.inviteCodeLabel));
+  await _tap(tester, find.text(l10n.inviteDoneAction));
+  final pending = [
+    for (final invite in await _readInvites(householdId))
+      if (!invite.fields.containsKey('revoked_at')) invite,
+  ];
+  expect(pending, hasLength(1));
+  final inviteId = pending.single.inviteId;
+  final code = pending.single.fields['code']!['stringValue']! as String;
+
+  // Signed out elsewhere, then the invite link opens: S1 keeps it.
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  await FirebaseAuth.instance.signOut();
+  await _pumpUntilFound(tester, find.byType(SignInScreen));
+  router.go(AppRoutes.joinWith(code));
+  await tester.pumpAndSettle();
+  expect(find.byType(SignInScreen), findsOneWidget);
+
+  // A second person creates an account and agrees: S4 with that code.
+  final email = 'e2e-join-${DateTime.now().millisecondsSinceEpoch}@example.com';
+  await _tap(tester, find.text(l10n.authCreateAccountWithEmail));
+  await tester.enterText(_field(l10n.authEmailLabel), email);
+  await tester.enterText(_field(l10n.authPasswordLabel), password);
+  await _tap(tester, find.text(l10n.authCreateAccount).last);
+  await _pumpUntilFound(tester, find.byType(ConsentScreen));
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  await _tap(tester, find.text(l10n.consentAgree));
+  await _pumpUntilFound(tester, find.byType(JoinHouseholdScreen));
+  final invited = find.text(l10n.joinInvited(_householdName, l10n.roleEditor));
+  await _pumpUntilFound(tester, invited);
+  expect(find.byType(CreateHouseholdScreen), findsNothing);
+  await takeScreenshot(binding, tester, '09e-join-invite');
+
+  // "Vào Hộ": Home of the household, as an editor.
+  await _tap(tester, find.text(l10n.joinAction));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byType(RoleChip),
+      matching: find.text(l10n.roleEditor),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byType(HouseholdSwitcher),
+      matching: find.text(_householdName),
+    ),
+    findsOneWidget,
+  );
+  expect(find.byType(JoinHouseholdScreen), findsNothing);
+  await takeScreenshot(binding, tester, '09f-joined');
+
+  // On the server: the member, the membership and the used invite.
+  final household = '$householdsCollection/$householdId';
+  final member = await _readDocument('$household/$membersCollection/$uid');
+  expect(member['role']!['stringValue'], 'editor');
+  expect(member['status']!['stringValue'], 'active');
+  expect(member['uid']!['stringValue'], uid);
+  final membershipId = member['membership_id']!['stringValue']! as String;
+  final membership = await _readDocument(
+    '$household/memberships/$membershipId',
+  );
+  expect(membership['uid']!['stringValue'], uid);
+  expect(membership['status']!['stringValue'], 'active');
+  final invite = await _readDocument('$household/$invitesCollection/$inviteId');
+  expect(invite['used_by']!['stringValue'], uid);
+  expect(invite['used_at']!['timestampValue'], isA<String>());
+
+  // The link again: already in the household; "Mở Hộ" opens it.
+  router.go(AppRoutes.joinWith(code));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.joinAlreadyMember(_householdName)),
+  );
+  await _tap(tester, find.text(l10n.joinOpenHousehold));
+  await _pumpUntilFound(tester, find.byType(AppShell));
+
+  // A wrong code is refused.
+  router.go(AppRoutes.joinWith('0000000000000000000000000000'));
+  await _pumpUntilFound(tester, find.text(l10n.joinCodeWrong));
+  await _tap(tester, find.text(l10n.commonCancel));
+  await _pumpUntilFound(tester, find.byType(AppShell));
+
+  // The owner signs in again, back on S21.
+  await FirebaseAuth.instance.signOut();
+  await _pumpUntilFound(tester, find.byType(SignInScreen));
+  await FirebaseAuth.instance.signInWithEmailAndPassword(
+    email: ownerEmail,
+    password: password,
+  );
+  await _pumpUntilFound(tester, find.byType(AppShell));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byType(RoleChip),
+      matching: find.text(l10n.roleOwner),
+    ),
+  );
+  router.go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+
+  // S21 lists the new member: no display name, "Người ghi".
+  final newMember = find.text(l10n.membersUnnamed);
+  await _pumpUntilFound(tester, newMember);
+  expect(newMember, findsOneWidget);
+  expect(
+    find.descendant(
+      of: find
+          .ancestor(
+            of: newMember,
+            matching: find.byWidgetPredicate(
+              (widget) => widget.runtimeType.toString() == '_TwoLineRow',
+            ),
+          )
+          .first,
+      matching: find.text(l10n.roleEditor),
+    ),
+    findsOneWidget,
+  );
+}
+
+/// The REST fields of the document at [path] on the Emulator, read past
+/// the rules.
+Future<Map<String, Map<String, Object?>>> _readDocument(String path) async {
+  final response = await http.get(
+    Uri.parse('$_firestoreRest/$path'),
+    headers: _ownerHeaders,
+  );
+  expect(response.statusCode, 200, reason: response.body);
+  final body = jsonDecode(response.body) as Map<String, Object?>;
+  return (body['fields']! as Map<String, Object?>).map(
+    (key, value) => MapEntry(key, value! as Map<String, Object?>),
+  );
 }
 
 /// Expects the visible screen to be [destination] with its empty state.

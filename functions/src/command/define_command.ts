@@ -8,10 +8,12 @@
 // - runs the Command inside one Firestore transaction whose writes all get
 //   `server_updated_at = serverTimestamp()` (AD-12);
 // - writes one `audit_log` row per call, in the same transaction when the
-//   Command succeeds, and on its own when it fails (AD-24);
+//   Command succeeds or refuses ([refuse]), and on its own when it fails
+//   (AD-24);
 // - logs structured entries without the request data (AD-17):
-//   `command_succeeded` (INFO), `command_failed` (ERROR), `command_rejected`
-//   (WARNING, caller not signed in) and `audit_log_failed` (ERROR);
+//   `command_succeeded` (INFO), `command_failed` (ERROR, or WARNING for a
+//   refusal), `command_rejected` (WARNING, caller not signed in) and
+//   `audit_log_failed` (ERROR);
 // - turns any error that is not an `HttpsError` into `internal`, so internal
 //   messages never reach the caller.
 //
@@ -25,6 +27,8 @@ import {
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
+  type Query,
+  type QuerySnapshot,
   type SetOptions,
   type Transaction,
   type UpdateData,
@@ -74,12 +78,17 @@ export type CommandAuth = NonNullable<CallableRequest['auth']>;
 
 /**
  * Reads and writes of a Command, inside its transaction. Firestore
- * transactions need every read before the first write. Each write records the
- * document ID in the audit row, and `create`, `set` and `update` add
- * `server_updated_at`.
+ * transactions need every read (`get`, `query`) before the first write.
+ * Each write records the document ID in the audit row, and `create`, `set`
+ * and `update` add `server_updated_at`.
  */
 export interface CommandWrites {
   readonly get: <T extends DocumentData>(ref: DocumentReference<T>) => Promise<DocumentSnapshot<T>>;
+  /**
+   * Runs [query] inside the transaction, which locks the documents it
+   * finds. A read: nothing goes into the audit row.
+   */
+  readonly query: <T extends DocumentData>(query: Query<T>) => Promise<QuerySnapshot<T>>;
   /** Fails the Command when the document already exists. */
   readonly create: (ref: DocumentReference, data: DocumentData) => void;
   readonly set: (ref: DocumentReference, data: DocumentData, options?: SetOptions) => void;
@@ -105,6 +114,30 @@ export interface CommandContext<Req> {
   readonly setHouseholdId: (householdId: string) => void;
 }
 
+/**
+ * What a handler returns to refuse the call while keeping its writes, for
+ * example a failed attempt that must be counted. Made by [refuse].
+ */
+export class CommandRefusal {
+  /** The error the caller gets. */
+  readonly error: HttpsError;
+
+  constructor(error: HttpsError) {
+    this.error = error;
+  }
+}
+
+/**
+ * Refuses the call with [error] after committing the writes made so far:
+ * the template commits them with a `failed` audit row (the code of [error]
+ * and the written IDs), logs `command_failed` as a WARNING without a stack,
+ * then throws [error] to the caller. Throwing instead rolls every write
+ * back.
+ */
+export function refuse(error: HttpsError): CommandRefusal {
+  return new CommandRefusal(error);
+}
+
 /** Definition of one Command. */
 export interface CommandDefinition<Req, Res> {
   /** camelCase verb, also used in the audit row and the logs. */
@@ -114,8 +147,11 @@ export interface CommandDefinition<Req, Res> {
    * `HttpsError('invalid-argument', ...)` when the data is wrong.
    */
   readonly parse: (data: unknown) => Req;
-  /** The Command itself. May run more than once if the transaction retries. */
-  readonly handler: (context: CommandContext<Req>) => Promise<Res>;
+  /**
+   * The Command itself. May run more than once if the transaction retries.
+   * Returns the response, or [refuse] to fail while keeping its writes.
+   */
+  readonly handler: (context: CommandContext<Req>) => Promise<Res | CommandRefusal>;
 }
 
 function firestore(): Firestore {
@@ -142,6 +178,7 @@ class AuditState {
 function transactionWrites(transaction: Transaction, audit: AuditState): CommandWrites {
   return {
     get: (ref) => transaction.get(ref),
+    query: (query) => transaction.get(query),
     create: (ref, data) => {
       audit.targetIds.add(ref.id);
       transaction.create(ref, stamped(data));
@@ -220,9 +257,10 @@ export function defineCommand<Req, Res>(
         failureCode,
       });
 
+    let outcome: Res | CommandRefusal;
     try {
       const data = parse(request.data);
-      const response = await db.runTransaction(async (transaction) => {
+      outcome = await db.runTransaction(async (transaction) => {
         audit.reset();
         const result = await handler({
           auth,
@@ -234,17 +272,14 @@ export function defineCommand<Req, Res>(
             audit.householdId = householdId;
           },
         });
-        transaction.create(auditRef, auditRow('succeeded'));
+        if (result instanceof CommandRefusal) {
+          // Committed with the writes made so far.
+          transaction.create(auditRef, auditRow('failed', result.error.code));
+        } else {
+          transaction.create(auditRef, auditRow('succeeded'));
+        }
         return result;
       });
-      commandLog.write({
-        severity: 'INFO',
-        message: 'command_succeeded',
-        command: name,
-        uid,
-        duration_ms: Date.now() - started,
-      });
-      return response;
     } catch (error) {
       const failure = publicError(error);
       // Nothing of the failed transaction was written, so the row lists no
@@ -273,6 +308,26 @@ export function defineCommand<Req, Res>(
       });
       throw failure;
     }
+
+    if (outcome instanceof CommandRefusal) {
+      commandLog.write({
+        severity: 'WARNING',
+        message: 'command_failed',
+        command: name,
+        uid,
+        failure_code: outcome.error.code,
+        duration_ms: Date.now() - started,
+      });
+      throw outcome.error;
+    }
+    commandLog.write({
+      severity: 'INFO',
+      message: 'command_succeeded',
+      command: name,
+      uid,
+      duration_ms: Date.now() - started,
+    });
+    return outcome;
   });
 }
 

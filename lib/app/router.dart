@@ -1,9 +1,12 @@
+import 'dart:async' show scheduleMicrotask;
+
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
+import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
@@ -14,6 +17,7 @@ import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -54,6 +58,16 @@ abstract final class AppRoutes {
   /// to no household.
   static const String createHousehold = '/create-household';
 
+  /// S4: join a household with an invite, by code (`/join`) or by the
+  /// invite link `/join/<code>`.
+  static const String join = '/$inviteLinkSegment';
+
+  /// Path parameter of the invite code under [join].
+  static const String joinCodeParameter = 'code';
+
+  /// The location of S4 for the invite [code]: `/join/<code>`.
+  static String joinWith(String code) => '$join/${Uri.encodeComponent(code)}';
+
   /// Path segment of [signInEmail] under [signIn].
   static const String signInEmailSegment = 'email';
 
@@ -92,7 +106,9 @@ abstract final class AppRoutes {
 }
 
 /// The app's routes: the splash screen, the sign-in screens, the consent
-/// screen, S3 (create a household), and the navigation shell with one
+/// screen, S3 (create a household), S4 (join with an invite, empty at
+/// `/join`, with the code of an invite link at `/join/<code>`), and the
+/// navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
 /// destinations are child routes of Hộ. Home, the household hub (S20),
 /// Household & members (S21) and Settings (S34) have their screens; the
@@ -132,6 +148,18 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.createHousehold,
     builder: (_, _) => const CreateHouseholdScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.join,
+    builder: (_, _) => const JoinHouseholdScreen(),
+    routes: [
+      GoRoute(
+        path: ':${AppRoutes.joinCodeParameter}',
+        builder: (_, state) => JoinHouseholdScreen(
+          initialCode: state.pathParameters[AppRoutes.joinCodeParameter],
+        ),
+      ),
+    ],
   ),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) =>
@@ -192,6 +220,11 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 ///   keeping [location] in `from`.
 /// - Signed in without core consent for the current terms ([requireConsent]
 ///   fails), or the consent state failed: S2, whatever was asked for.
+/// - Signed in with consent, on S4 (`/join`, `/join/<code>`): stay,
+///   whatever the households.
+/// - Signed in with consent elsewhere, with a [pendingInviteCode] (an invite
+///   link opened before sign-in): S4 with that code; the splash screen
+///   whose `from` location is S4 opens it too.
 /// - Signed in with consent, households loading or failed to load: the
 ///   splash screen, keeping [location] in `from`; S3 stays where it is. A
 ///   read error never leads to S3, where an owner whose households cannot
@@ -209,10 +242,12 @@ String? authRedirect({
   required AsyncValue<ConsentState?> consent,
   required AsyncValue<String?> household,
   required Uri location,
+  String? pendingInviteCode,
   bool signingOut = false,
 }) {
   if (signingOut) return null;
   final path = location.path;
+  final onJoin = isJoinPath(path);
   final onSplash = path == AppRoutes.splash;
   final onSignIn = _isSignInPath(path);
   final onConsent = path == AppRoutes.consent;
@@ -228,6 +263,13 @@ String? authRedirect({
   }
   final state = consent.hasError ? null : consent.value;
   if (requireConsent(state).isErr) return onConsent ? null : AppRoutes.consent;
+  if (onJoin) return null;
+  if (pendingInviteCode != null) return AppRoutes.joinWith(pendingInviteCode);
+  if (onSplash) {
+    // S4 asked for before the states were known (a reload of `/join`).
+    final from = _safeFrom(location.queryParameters[AppRoutes.fromParameter]);
+    if (from != null && isJoinPath(Uri.parse(from).path)) return from;
+  }
   // A failed household stream waits like loading: only the server's empty
   // answer means no household.
   if (household.hasError || household.isLoading || !household.hasValue) {
@@ -258,6 +300,28 @@ String? _toSplash(Uri location) {
 bool _isSignInPath(String path) =>
     path == AppRoutes.signIn || path.startsWith('${AppRoutes.signIn}/');
 
+/// Whether [path] is S4: `/join` or below it.
+bool isJoinPath(String path) =>
+    path == AppRoutes.join || path.startsWith('${AppRoutes.join}/');
+
+/// Longest invite code segment the router keeps from a link.
+const int joinCodeMaxLength = 64;
+
+/// The invite code of an invite link [location] (`/join/<code>`), at most
+/// [joinCodeMaxLength] characters, or `null` for any other location.
+String? joinCodeOf(Uri location) {
+  final segments = location.pathSegments;
+  if (segments.length != 2 ||
+      segments[0] != inviteLinkSegment ||
+      segments[1].isEmpty) {
+    return null;
+  }
+  final code = segments[1];
+  return code.length > joinCodeMaxLength
+      ? code.substring(0, joinCodeMaxLength)
+      : code;
+}
+
 /// [from] when it is a path inside the app (one leading `/`, no scheme or
 /// host) other than the splash, sign-in, consent or S3 screens; otherwise
 /// `null`.
@@ -285,8 +349,15 @@ void goHomeOnUnknownRoute(BuildContext _, GoRouterState _, GoRouter router) =>
 
 /// The app's single [GoRouter]. It opens on [AppRoutes.home] (a deep link,
 /// such as `/reports` on the web, opens its own route instead), and
-/// [authRedirect] sends it to the splash, sign-in, consent or S3 screen as
-/// the sign-in, consent and household states require.
+/// [authRedirect] sends it to the splash, sign-in, consent, S3 or S4 screen
+/// as the sign-in, consent and household states and the invite code
+/// require.
+///
+/// Every redirect that arrives at an invite link (`/join/<code>`,
+/// [joinCodeOf]) keeps its code in [pendingInviteCodeProvider], so the link
+/// survives sign-in and consent; a refresh of the same location does not,
+/// so a code S4 cleared stays cleared. The router reads that code, never
+/// watches it.
 ///
 /// The three states and the sign-out phase are listened to, not watched, so
 /// the router is built once and only re-runs its redirect when one of them
@@ -300,6 +371,8 @@ GoRouter router(Ref ref) {
   );
   final household = ValueNotifier<AsyncValue<String?>>(const AsyncLoading());
   final signingOut = ValueNotifier<bool>(false);
+  // The location of the last redirect.
+  Uri? lastLocation;
   ref
     ..listen(
       authStateProvider,
@@ -326,13 +399,32 @@ GoRouter router(Ref ref) {
     routes: appRoutes(),
     onException: goHomeOnUnknownRoute,
     refreshListenable: Listenable.merge([auth, consent, household, signingOut]),
-    redirect: (_, state) => authRedirect(
-      auth: auth.value,
-      consent: consent.value,
-      household: household.value,
-      location: state.uri,
-      signingOut: signingOut.value,
-    ),
+    redirect: (_, state) {
+      final location = state.uri;
+      final pending = ref.read(pendingInviteCodeProvider);
+      final code = joinCodeOf(location);
+      // Only a redirect to a new location keeps the code: a refresh on S4
+      // after S4 cleared it must not bring it back.
+      final arrived = location != lastLocation;
+      lastLocation = location;
+      if (code != null && arrived && code != pending) {
+        // Kept after this redirect: the first one can run while the widget
+        // tree builds, where no provider may change.
+        scheduleMicrotask(() {
+          if (ref.mounted) {
+            ref.read(pendingInviteCodeProvider.notifier).set(code);
+          }
+        });
+      }
+      return authRedirect(
+        auth: auth.value,
+        consent: consent.value,
+        household: household.value,
+        location: location,
+        pendingInviteCode: code ?? pending,
+        signingOut: signingOut.value,
+      );
+    },
   );
   ref.onDispose(() {
     router.dispose();
