@@ -104,6 +104,13 @@ enum AppDestination {
     settings => l10n.navSettings,
   };
 
+  /// The name in the household hub and in the top bar of a child screen
+  /// (compact and medium windows): "Thành viên & Lời mời" for
+  /// [householdMembers] (EXPERIENCE S21), [label] for the others. The
+  /// sidebar and the expanded page heading keep [label].
+  String compactLabel(AppLocalizations l10n) =>
+      this == householdMembers ? l10n.membersAndInvitesTitle : label(l10n);
+
   /// Title of the empty state shown until the feature exists.
   String emptyTitle(AppLocalizations l10n) => switch (this) {
     home => l10n.emptyHomeTitle,

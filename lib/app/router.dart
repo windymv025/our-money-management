@@ -13,6 +13,8 @@ import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -92,10 +94,11 @@ abstract final class AppRoutes {
 /// The app's routes: the splash screen, the sign-in screens, the consent
 /// screen, S3 (create a household), and the navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
-/// destinations are child routes of Hộ. Home and Settings (S34) have their
-/// screens; the other destinations show their empty state until their
-/// feature exists. The shell opens S5 once, in a
-/// Safari tab on an iPhone ([HomeScreenHintGate]).
+/// destinations are child routes of Hộ. Home, the household hub (S20),
+/// Household & members (S21) and Settings (S34) have their screens; the
+/// other destinations show their empty state until their feature exists.
+/// The shell opens S5 once, in a Safari tab on an iPhone
+/// ([HomeScreenHintGate]).
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -141,16 +144,25 @@ List<RouteBase> appRoutes() => [
               path: tab.path,
               builder: (_, _) => DestinationPage(
                 destination: tab,
-                body: tab == AppDestination.home ? homeBody : null,
+                body: switch (tab) {
+                  AppDestination.home => homeBody,
+                  AppDestination.household => householdHubBody,
+                  _ => null,
+                },
               ),
               routes: [
                 for (final child in AppDestination.values)
                   if (!child.isTabRoot && child.tab == tab)
                     GoRoute(
                       path: child.childSegment,
-                      builder: (_, _) => child == AppDestination.settings
-                          ? const SettingsScreen()
-                          : DestinationPage(destination: child),
+                      builder: (_, _) => switch (child) {
+                        AppDestination.settings => const SettingsScreen(),
+                        AppDestination.householdMembers => DestinationPage(
+                          destination: child,
+                          body: membersBody,
+                        ),
+                        _ => DestinationPage(destination: child),
+                      },
                     ),
               ],
             ),

@@ -1,0 +1,552 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+
+import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
+import '../../support/shell_harness.dart';
+
+/// Operating systems with their own goldens: run `flutter test
+/// --update-goldens` on both (Linux in WSL on Windows) after an intended UI
+/// change.
+const Set<String> _goldenPlatforms = {'linux', 'windows'};
+
+const String _membersPath = '/household/members';
+
+void main() {
+  late AppLocalizations vi;
+  late AppLocalizations en;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(fallbackLocale);
+    en = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  Future<void> pumpMembers(
+    WidgetTester tester, {
+    FakeMembersRepository? members,
+    FakeHouseholdRepository? households,
+    FakeTextSharer? sharer,
+    bool withInviteOrigin = true,
+    Size size = compactSize,
+    Locale locale = fallbackLocale,
+    double textScale = 1,
+  }) async {
+    await pumpShell(
+      tester,
+      location: _membersPath,
+      members: members,
+      households: households,
+      sharer: sharer?.call,
+      withInviteOrigin: withInviteOrigin,
+      size: size,
+      locale: locale,
+      textScale: textScale,
+    );
+  }
+
+  /// Opens the invite sheet and picks [role].
+  Future<void> createInvite(
+    WidgetTester tester,
+    AppLocalizations l10n, {
+    HouseholdRole role = HouseholdRole.editor,
+  }) async {
+    await tester.tap(find.text(l10n.inviteCreateAction));
+    await tester.pumpAndSettle();
+    expect(find.byType(InviteSheet), findsOneWidget);
+    expect(find.text(l10n.inviteRoleTitle), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(InviteSheet),
+        matching: find.text(
+          role == HouseholdRole.editor ? l10n.roleEditor : l10n.roleViewer,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder inSheet(Finder finder) =>
+      find.descendant(of: find.byType(InviteSheet), matching: finder);
+
+  group('members', () {
+    testWidgets('lists active members: owner first, "(Bạn)", unnamed', (
+      tester,
+    ) async {
+      await pumpMembers(tester);
+
+      expect(find.text(vi.membersHeading), findsOneWidget);
+      final you = find.text('Minh (Bạn)');
+      final lan = find.text('Lan');
+      final unnamed = find.text(vi.membersUnnamed);
+      expect(you, findsOneWidget);
+      expect(lan, findsOneWidget);
+      expect(unnamed, findsOneWidget);
+      // A member who left is not listed.
+      expect(find.text('Hùng'), findsNothing);
+      expect(tester.getTopLeft(you).dy, lessThan(tester.getTopLeft(lan).dy));
+      expect(
+        tester.getTopLeft(lan).dy,
+        lessThan(tester.getTopLeft(unnamed).dy),
+      );
+      expect(find.text(vi.roleOwner), findsWidgets);
+      expect(find.text(vi.roleEditor), findsWidgets);
+      expect(find.text(vi.roleViewer), findsWidgets);
+    });
+
+    testWidgets('says so when the members cannot be read', (tester) async {
+      final members = FakeMembersRepository()
+        ..membersError = StateError('down');
+      await pumpMembers(tester, members: members);
+      expect(find.text(vi.membersLoadFailed), findsOneWidget);
+      expect(find.text('Lan'), findsNothing);
+    });
+
+    testWidgets('in English', (tester) async {
+      await pumpMembers(tester, locale: const Locale('en'));
+      expect(find.text('Minh (You)'), findsOneWidget);
+      expect(find.text(en.membersUnnamed), findsOneWidget);
+      expect(find.text(en.inviteCreateAction), findsOneWidget);
+      expect(find.text(en.pendingInvitesHeading), findsOneWidget);
+    });
+  });
+
+  group('by role', () {
+    testWidgets('the owner sees "Tạo Lời mời" and the pending invites', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository();
+      await pumpMembers(tester, members: members);
+
+      expect(find.text(vi.inviteCreateAction), findsOneWidget);
+      expect(find.text(vi.pendingInvitesHeading), findsOneWidget);
+      expect(find.text(vi.pendingInvitesEmpty), findsOneWidget);
+      expect(members.inviteListens, [testHouseholdId]);
+    });
+
+    for (final (name, household) in [
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+      (
+        'a locked editor',
+        testHousehold(role: HouseholdRole.editor, writeLocked: true),
+      ),
+    ]) {
+      testWidgets('$name sees the members only, and no invite is read', (
+        tester,
+      ) async {
+        final members = FakeMembersRepository(invites: [testInvite()]);
+        await pumpMembers(
+          tester,
+          members: members,
+          households: FakeHouseholdRepository.owner(household),
+        );
+
+        expect(find.text('Lan'), findsOneWidget);
+        expect(find.text(vi.inviteCreateAction), findsNothing);
+        expect(find.text(vi.pendingInvitesHeading), findsNothing);
+        expect(find.text(vi.inviteRevokeAction), findsNothing);
+        expect(members.inviteListens, isEmpty);
+      });
+    }
+
+    testWidgets('owner to viewer while open: the invite parts go at once', (
+      tester,
+    ) async {
+      final households = FakeHouseholdRepository.owner();
+      final members = FakeMembersRepository(invites: [testInvite()]);
+      await pumpMembers(tester, members: members, households: households);
+      expect(find.text(vi.inviteRevokeAction), findsOneWidget);
+      expect(members.activeInviteListeners, 1);
+
+      households.emit([testHousehold(role: HouseholdRole.viewer)]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.inviteCreateAction), findsNothing);
+      expect(find.text(vi.pendingInvitesHeading), findsNothing);
+      expect(find.text(vi.inviteRevokeAction), findsNothing);
+      expect(find.text('Lan'), findsOneWidget);
+      expect(members.activeInviteListeners, 0);
+    });
+
+    testWidgets('losing the owner role closes an open invite sheet', (
+      tester,
+    ) async {
+      final households = FakeHouseholdRepository.owner();
+      await pumpMembers(tester, households: households);
+      await tester.tap(find.text(vi.inviteCreateAction));
+      await tester.pumpAndSettle();
+      expect(find.byType(InviteSheet), findsOneWidget);
+
+      households.emit([testHousehold(role: HouseholdRole.editor)]);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InviteSheet), findsNothing);
+    });
+  });
+
+  group('create an invite', () {
+    testWidgets('online: link and code show, the share sheet opens once', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository();
+      final sharer = FakeTextSharer();
+      await pumpMembers(tester, members: members, sharer: sharer);
+
+      await tester.tap(find.text(vi.inviteCreateAction));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.inviteRoleEditorDescription), findsOneWidget);
+      expect(find.text(vi.inviteRoleViewerDescription), findsOneWidget);
+      await tester.tap(inSheet(find.text(vi.roleEditor)));
+      await tester.pumpAndSettle();
+
+      final invite = members.created.single;
+      expect(invite.role, HouseholdRole.editor);
+      expect(invite.householdId, testHouseholdId);
+      expect(invite.createdBy, 'test-uid');
+      expect(invite.code, matches(RegExp(r'^[0-9A-HJKMNP-TV-Z]{28}$')));
+
+      final link = 'https://ourmoney.test/join/${invite.code}';
+      final code = formatInviteCode(invite.code);
+      expect(find.text(vi.inviteCreatedTitle(vi.roleEditor)), findsOneWidget);
+      expect(find.text(link), findsOneWidget);
+      expect(find.text(code), findsOneWidget);
+      expect(find.text(vi.inviteSingleUse(7)), findsOneWidget);
+
+      expect(sharer.texts, hasLength(1));
+      expect(
+        sharer.texts.single,
+        vi.inviteShareMessage(testHouseholdName, vi.roleEditor, link, code, 7),
+      );
+      expect(sharer.texts.single, contains('hết hạn sau 7 ngày'));
+
+      // "Chia sẻ" opens it again on demand.
+      await tester.tap(inSheet(find.text(vi.inviteShareAction)));
+      await tester.pumpAndSettle();
+      expect(sharer.texts, hasLength(2));
+
+      // "Xong": the new invite is pending, with 7 days left.
+      await tester.tap(inSheet(find.text(vi.inviteDoneAction)));
+      await tester.pumpAndSettle();
+      expect(find.byType(InviteSheet), findsNothing);
+      expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
+      expect(find.text(vi.inviteRevokeAction), findsOneWidget);
+    });
+
+    testWidgets('a viewer invite', (tester) async {
+      final members = FakeMembersRepository();
+      await pumpMembers(tester, members: members);
+      await createInvite(tester, vi, role: HouseholdRole.viewer);
+      expect(members.created.single.role, HouseholdRole.viewer);
+      expect(find.text(vi.inviteCreatedTitle(vi.roleViewer)), findsOneWidget);
+    });
+
+    testWidgets('waiting for the server: "Đang tạo Lời mời…"', (tester) async {
+      final members = FakeMembersRepository()..hold = Completer<void>();
+      await pumpMembers(tester, members: members);
+      await tester.tap(find.text(vi.inviteCreateAction));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text(vi.roleEditor)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(vi.inviteCreating), findsOneWidget);
+      expect(find.text(vi.inviteCodeLabel), findsNothing);
+
+      members.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(vi.inviteCodeLabel), findsOneWidget);
+    });
+
+    testWidgets('offline: no link or code, "Thử lại" makes a new invite', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository()
+        ..createResult = (_) => const Err(NetworkRequiredFailure());
+      final sharer = FakeTextSharer();
+      await pumpMembers(tester, members: members, sharer: sharer);
+      await createInvite(tester, vi);
+
+      expect(find.text(vi.inviteNetworkRequired), findsOneWidget);
+      expect(find.text(vi.inviteCodeLabel), findsNothing);
+      expect(find.text(vi.inviteLinkLabel), findsNothing);
+      expect(sharer.texts, isEmpty);
+
+      members.createResult = (_) => const Ok(null);
+      await tester.tap(inSheet(find.text(vi.authTryAgain)));
+      await tester.pumpAndSettle();
+
+      expect(members.created, hasLength(2));
+      expect(members.created.last.role, HouseholdRole.editor);
+      expect(members.created.last.id, isNot(members.created.first.id));
+      expect(members.created.last.code, isNot(members.created.first.code));
+      expect(
+        find.text(formatInviteCode(members.created.last.code)),
+        findsOneWidget,
+      );
+      expect(sharer.texts, hasLength(1));
+    });
+
+    testWidgets('refused by the rules: the failure message, no retry', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository()
+        ..createResult = (_) => const Err(PermissionDeniedFailure());
+      await pumpMembers(tester, members: members);
+      await createInvite(tester, vi);
+
+      expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+      expect(find.text(vi.authTryAgain), findsNothing);
+      expect(find.text(vi.inviteCodeLabel), findsNothing);
+    });
+
+    testWidgets('share sheet fails: code stays, "Sao chép" copies the text', (
+      tester,
+    ) async {
+      final clipboard = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final members = FakeMembersRepository();
+      final sharer = FakeTextSharer()..opens = false;
+      await pumpMembers(tester, members: members, sharer: sharer);
+      await createInvite(tester, vi);
+
+      final code = formatInviteCode(members.created.single.code);
+      expect(find.text(code), findsOneWidget);
+      // The automatic share failed (on web it runs outside the tap that
+      // allows Web Share): nothing is said.
+      expect(sharer.texts, hasLength(1));
+      expect(find.text(vi.inviteShareFailed), findsNothing);
+
+      // "Chia sẻ" tapped and failing: now it says so.
+      await tester.tap(inSheet(find.text(vi.inviteShareAction)));
+      await tester.pumpAndSettle();
+      expect(sharer.texts, hasLength(2));
+      expect(find.text(vi.inviteShareFailed), findsOneWidget);
+
+      await tester.tap(inSheet(find.text(vi.inviteCopyAction)));
+      await tester.pumpAndSettle();
+      expect(clipboard, [sharer.texts.last]);
+      expect(clipboard.single, contains(code));
+      expect(find.text(vi.inviteCopied), findsOneWidget);
+    });
+
+    testWidgets('no web address: only the code, in the message too', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository();
+      final sharer = FakeTextSharer();
+      await pumpMembers(
+        tester,
+        members: members,
+        sharer: sharer,
+        withInviteOrigin: false,
+      );
+      await createInvite(tester, vi);
+
+      final code = formatInviteCode(members.created.single.code);
+      expect(find.text(vi.inviteLinkLabel), findsNothing);
+      expect(find.text(code), findsOneWidget);
+      expect(
+        sharer.texts.single,
+        vi.inviteShareMessageNoLink(testHouseholdName, vi.roleEditor, code, 7),
+      );
+      expect(sharer.texts.single, isNot(contains('http')));
+    });
+  });
+
+  group('pending invites', () {
+    testWidgets('show their role and the time left, newest first', (
+      tester,
+    ) async {
+      await pumpMembers(
+        tester,
+        members: FakeMembersRepository(
+          invites: [
+            testInvite(id: 'old', age: const Duration(days: 6, hours: 20)),
+            testInvite(
+              id: 'new',
+              role: HouseholdRole.viewer,
+              age: const Duration(days: 2),
+            ),
+            testInvite(id: 'expired', age: const Duration(days: 7)),
+            Invite(
+              id: 'revoked',
+              role: HouseholdRole.editor,
+              createdAt: testNow,
+              revokedAt: testNow,
+            ),
+          ],
+        ),
+      );
+
+      final days = find.text(vi.inviteRemainingDays(5));
+      final hours = find.text(vi.inviteRemainingHours(4));
+      expect(days, findsOneWidget);
+      expect(hours, findsOneWidget);
+      expect(find.text(vi.inviteRevokeAction), findsNWidgets(2));
+      expect(tester.getTopLeft(days).dy, lessThan(tester.getTopLeft(hours).dy));
+      expect(find.text(vi.pendingInvitesEmpty), findsNothing);
+    });
+
+    testWidgets('a failed read says so, with no endless progress ring', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository()
+        ..invitesError = StateError('down');
+      await pumpMembers(tester, members: members);
+
+      expect(find.text(vi.pendingInvitesHeading), findsOneWidget);
+      expect(find.text(vi.pendingInvitesLoadFailed), findsOneWidget);
+      expect(find.text(vi.membersLoadFailed), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      // The members still show.
+      expect(find.text('Lan'), findsOneWidget);
+    });
+
+    for (final (ack, message) in [
+      (WriteAck.confirmed, 'Đã thu hồi Lời mời'),
+      (WriteAck.queued, 'Lời mời sẽ bị thu hồi khi có mạng'),
+    ]) {
+      testWidgets('"Thu hồi" asks first, then revokes (${ack.name})', (
+        tester,
+      ) async {
+        final members = FakeMembersRepository(invites: [testInvite()])
+          ..revokeResult = Ok(ack);
+        await pumpMembers(tester, members: members);
+
+        await tester.tap(find.text(vi.inviteRevokeAction));
+        await tester.pumpAndSettle();
+        expect(find.byType(ConfirmDialog), findsOneWidget);
+        expect(find.text(vi.inviteRevokeTitle), findsOneWidget);
+        expect(find.text(vi.inviteRevokeBody), findsOneWidget);
+
+        // "Huỷ" changes nothing.
+        await tester.tap(find.text(vi.commonCancel));
+        await tester.pumpAndSettle();
+        expect(members.revoked, isEmpty);
+        expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
+
+        await tester.tap(find.text(vi.inviteRevokeAction));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ConfirmDialog),
+            matching: find.text(vi.inviteRevokeAction),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(members.revoked, [
+          (householdId: testHouseholdId, inviteId: 'invite-1'),
+        ]);
+        expect(find.text(vi.inviteRemainingDays(7)), findsNothing);
+        expect(find.text(vi.pendingInvitesEmpty), findsOneWidget);
+        expect(find.text(message), findsOneWidget);
+      });
+    }
+
+    testWidgets('a refused revoke says why and keeps the invite', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository(invites: [testInvite()])
+        ..revokeResult = const Err(PermissionDeniedFailure());
+      await pumpMembers(tester, members: members);
+
+      await tester.tap(find.text(vi.inviteRevokeAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.inviteRevokeAction).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+      expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
+    });
+  });
+
+  testWidgets('expanded: S21 next to the sidebar', (tester) async {
+    await pumpMembers(
+      tester,
+      size: expandedSize,
+      members: FakeMembersRepository(invites: [testInvite()]),
+    );
+    expect(find.byType(AppSidebarNav), findsOneWidget);
+    expect(find.text('Minh (Bạn)'), findsOneWidget);
+    expect(find.text(vi.inviteCreateAction), findsOneWidget);
+    expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('200% text at 360 in $locale: no overflow, sheet included', (
+      tester,
+    ) async {
+      final l10n = locale.languageCode == 'en' ? en : vi;
+      await pumpMembers(
+        tester,
+        locale: locale,
+        textScale: 2,
+        members: FakeMembersRepository(
+          invites: [
+            testInvite(),
+            testInvite(id: 'i2', role: HouseholdRole.viewer),
+          ],
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text(l10n.inviteCreateAction));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(inSheet(find.text(l10n.roleEditor)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final done = inSheet(find.text(l10n.inviteDoneAction));
+      await tester.ensureVisible(done);
+      await tester.pumpAndSettle();
+      expect(done.hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('S21 compact light golden: owner, one pending invite', (
+    tester,
+  ) async {
+    await pumpMembers(
+      tester,
+      members: FakeMembersRepository(
+        invites: [testInvite(age: const Duration(days: 1))],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/members_compact.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+}

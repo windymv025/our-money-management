@@ -1,0 +1,212 @@
+import 'dart:async';
+
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
+import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/household/members_repository.dart';
+
+import 'fake_household_repository.dart';
+
+/// The signed-in test user (`testUser`, uid `test-uid`) as the owner, named
+/// "Minh".
+const HouseholdMember testOwnerMember = HouseholdMember(
+  uid: 'test-uid',
+  displayName: 'Minh',
+  role: HouseholdRole.owner,
+  status: MemberStatus.active,
+);
+
+/// The members of a test household: the user as the owner ("Minh"), an
+/// editor "Lan", a viewer without a name and a member who left.
+const List<HouseholdMember> testMembers = [
+  testOwnerMember,
+  HouseholdMember(
+    uid: 'uid-lan',
+    displayName: 'Lan',
+    role: HouseholdRole.editor,
+    status: MemberStatus.active,
+  ),
+  HouseholdMember(
+    uid: 'uid-viewer',
+    role: HouseholdRole.viewer,
+    status: MemberStatus.active,
+  ),
+  HouseholdMember(
+    uid: 'uid-left',
+    displayName: 'Hùng',
+    role: HouseholdRole.editor,
+    status: MemberStatus.left,
+  ),
+];
+
+/// A pending invite for an editor made at [testNow] minus [age].
+Invite testInvite({
+  String id = 'invite-1',
+  HouseholdRole role = HouseholdRole.editor,
+  Duration age = Duration.zero,
+}) => Invite(id: id, role: role, createdAt: testNow.subtract(age));
+
+/// One [HouseholdMembersRepository.revokeInvite] call.
+typedef RevokeCall = ({String householdId, String inviteId});
+
+/// A [HouseholdMembersRepository] for tests: members and invites are set
+/// by hand ([emitMembers], [emitInvites], [membersError], [invitesError]);
+/// every call is kept ([created], [revoked], [inviteListens]); writes answer
+/// with [createResult] and [revokeResult] (success by default), after
+/// [hold] when set. A successful create adds the invite at [testNow], and a
+/// confirmed or queued revoke marks it revoked, as the device cache would.
+class FakeMembersRepository implements HouseholdMembersRepository {
+  /// A repository with `members` (by default [testMembers]) and
+  /// `invites` (by default none).
+  new({this._members = testMembers, this._invites = const []});
+
+  List<HouseholdMember> _members;
+  List<Invite> _invites;
+
+  final StreamController<List<HouseholdMember>> _memberChanges =
+      StreamController.broadcast();
+  final StreamController<List<Invite>> _inviteChanges =
+      StreamController.broadcast();
+
+  /// When set, [watchMembers] fails with it.
+  Object? membersError;
+
+  /// When set, [watchInvites] fails with it.
+  Object? invitesError;
+
+  /// Every [createInvite] call, in order.
+  final List<NewInvite> created = [];
+
+  /// Every [revokeInvite] call, in order.
+  final List<RevokeCall> revoked = [];
+
+  /// The household ID of every [watchInvites] listen, in order.
+  final List<String> inviteListens = [];
+
+  /// How many [watchInvites] listeners are active now.
+  int activeInviteListeners = 0;
+
+  /// The answer of [createInvite].
+  Result<void, Failure> Function(NewInvite invite) createResult = (_) =>
+      const Ok(null);
+
+  /// The answer of [revokeInvite].
+  Result<WriteAck, Failure> revokeResult = const Ok(WriteAck.confirmed);
+
+  /// When set, every write waits for it before answering.
+  Completer<void>? hold;
+
+  /// The invites now.
+  List<Invite> get invites => _invites;
+
+  /// Sets the members and tells the listeners.
+  void emitMembers(List<HouseholdMember> members) {
+    _members = members;
+    _memberChanges.add(members);
+  }
+
+  /// Sets the invites and tells the listeners.
+  void emitInvites(List<Invite> invites) {
+    _invites = invites;
+    _inviteChanges.add(invites);
+  }
+
+  @override
+  Stream<List<HouseholdMember>> watchMembers(String householdId) async* {
+    final error = membersError;
+    if (error != null) {
+      yield* Stream.error(error);
+      return;
+    }
+    yield _members;
+    yield* _memberChanges.stream;
+  }
+
+  @override
+  Stream<List<Invite>> watchInvites(String householdId) {
+    late final StreamController<List<Invite>> controller;
+    StreamSubscription<List<Invite>>? subscription;
+    controller = StreamController<List<Invite>>(
+      onListen: () {
+        inviteListens.add(householdId);
+        activeInviteListeners++;
+        final error = invitesError;
+        if (error != null) {
+          controller.addError(error);
+          return;
+        }
+        controller.add(_invites);
+        subscription = _inviteChanges.stream.listen(controller.add);
+      },
+      onCancel: () async {
+        activeInviteListeners--;
+        await subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<Result<void, Failure>> createInvite(NewInvite invite) async {
+    created.add(invite);
+    await hold?.future;
+    final result = createResult(invite);
+    if (result.isOk) {
+      emitInvites([
+        ..._invites,
+        Invite(id: invite.id, role: invite.role, createdAt: testNow),
+      ]);
+    }
+    return result;
+  }
+
+  @override
+  Future<Result<WriteAck, Failure>> revokeInvite({
+    required String householdId,
+    required String inviteId,
+  }) async {
+    revoked.add((householdId: householdId, inviteId: inviteId));
+    if (revokeResult.isOk) {
+      emitInvites([
+        for (final invite in _invites)
+          if (invite.id == inviteId)
+            Invite(
+              id: invite.id,
+              role: invite.role,
+              createdAt: invite.createdAt,
+              revokedAt: testNow,
+            )
+          else
+            invite,
+      ]);
+    }
+    await hold?.future;
+    return revokeResult;
+  }
+
+  /// Closes the streams.
+  Future<void> dispose() async {
+    await _memberChanges.close();
+    await _inviteChanges.close();
+  }
+}
+
+/// Shares nothing: keeps every text in [texts] and answers [opens].
+class FakeTextSharer {
+  /// Whether the share sheet "opens".
+  bool opens = true;
+
+  /// Every text shared, in order.
+  final List<String> texts = [];
+
+  /// The `TextSharer` function.
+  Future<bool> call(String text) async {
+    texts.add(text);
+    return opens;
+  }
+}
+
+/// The web address invite links lead to in tests.
+final Uri testInviteOrigin = Uri.parse('https://ourmoney.test');

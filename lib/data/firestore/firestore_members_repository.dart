@@ -1,0 +1,368 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show immutable;
+import 'package:our_money/data/firestore/command_errors.dart';
+import 'package:our_money/data/firestore/firestore_household_repository.dart'
+    show householdsCollection, membersCollection;
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
+import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/services/error_reporter.dart';
+
+/// Sub-collection of a household holding its invites (FR-4).
+const String invitesCollection = 'invites';
+
+/// Fixed `reason` of a [MembersReadFailedError] report about the members.
+const String readMembersFailedReason = 'read members failed';
+
+/// Fixed `reason` of a [MembersReadFailedError] report about the invites.
+const String readInvitesFailedReason = 'read invites failed';
+
+/// Fixed `reason` of an [InviteWriteFailedError] report.
+const String inviteWriteFailedReason = 'invite write failed';
+
+/// Reported to the `ErrorReporter` when the members or the invites cannot
+/// be read. Holds only the error [code], never a path, an ID or any data
+/// (AD-15).
+@immutable
+final class MembersReadFailedError implements Exception {
+  /// Creates the report for [code].
+  const new(this.code);
+
+  /// The report of [error]: its code when it is a `FirebaseException`,
+  /// otherwise [unexpectedCode].
+  factory of(Object error) => MembersReadFailedError(
+    error is FirebaseException ? error.code : unexpectedCode,
+  );
+
+  /// The `FirebaseException.code`, or [unexpectedCode].
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  @override
+  String toString() => 'MembersReadFailedError($code)';
+}
+
+/// Reported to the `ErrorReporter` when making or revoking an invite fails
+/// for a reason other than the network. Holds only the error
+/// [code], never the invite code, the link, a path or a name (AD-15).
+@immutable
+final class InviteWriteFailedError implements Exception {
+  /// Creates the report for [code].
+  const new(this.code);
+
+  /// The `FirebaseException.code`, or [unexpectedCode].
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  @override
+  String toString() => 'InviteWriteFailedError($code)';
+}
+
+/// The data of a new invite document: exactly `id`, `code`, `role`,
+/// `created_by`, and `created_at` and `server_updated_at` set by the server
+/// (AD-12). `revoked_at`, `used_at` and `used_by` are absent.
+Map<String, Object> newInviteData(NewInvite invite) => {
+  'id': invite.id,
+  'code': invite.code,
+  'role': invite.role.wireName,
+  'created_by': invite.createdBy,
+  'created_at': FieldValue.serverTimestamp(),
+  'server_updated_at': FieldValue.serverTimestamp(),
+};
+
+/// The data that revokes an invite: `revoked_at` and `server_updated_at`
+/// set by the server.
+Map<String, Object> revokeInviteData() => {
+  'revoked_at': FieldValue.serverTimestamp(),
+  'server_updated_at': FieldValue.serverTimestamp(),
+};
+
+/// The time in [data] under [key]:
+/// - absent: `(valid: true, time: null)`;
+/// - a `Timestamp` (or a `DateTime`): that time;
+/// - `null` while present: a server timestamp still on its way from this
+///   device, read as [now], as `ServerTimestampBehavior.estimate` would
+///   (the listeners of `cloud_firestore` give pending server timestamps as
+///   `null`, with no way to ask for the estimate);
+/// - anything else: `(valid: false, time: null)`.
+({bool valid, DateTime? time}) _timeOf(
+  Map<String, Object?> data,
+  String key,
+  DateTime now,
+) {
+  if (!data.containsKey(key)) return (valid: true, time: null);
+  return switch (data[key]) {
+    null => (valid: true, time: now),
+    final Timestamp value => (valid: true, time: value.toDate()),
+    final DateTime value => (valid: true, time: value),
+    _ => (valid: false, time: null),
+  };
+}
+
+/// The [Invite] of the document [id] holding [data], or `null` when it does
+/// not look like an invite: a role other than `editor` or `viewer`, or a
+/// time field that is not a time. A server timestamp this device is still
+/// sending counts as [now] (see `ServerTimestampBehavior.estimate`), so a
+/// revoke shows at once, before the server confirms it.
+Invite? inviteFromData(
+  String id,
+  Map<String, Object?> data, {
+  required DateTime now,
+}) {
+  final role = HouseholdRole.fromWire(data['role']);
+  if (id.isEmpty || role == null || role == HouseholdRole.owner) return null;
+  final created = _timeOf(data, 'created_at', now);
+  final revoked = _timeOf(data, 'revoked_at', now);
+  final used = _timeOf(data, 'used_at', now);
+  if (!created.valid || !revoked.valid || !used.valid) return null;
+  return Invite(
+    id: id,
+    role: role,
+    createdAt: created.time,
+    revokedAt: revoked.time,
+    usedAt: used.time,
+  );
+}
+
+/// The [HouseholdMember] of the member document [uid] holding [data], or
+/// `null` when its role or status is not a known value. A `display_name`
+/// that is not a non-empty string counts as no name.
+HouseholdMember? memberFromData(String uid, Map<String, Object?> data) {
+  final role = HouseholdRole.fromWire(data['role']);
+  final status = MemberStatus.fromWire(data['status']);
+  if (uid.isEmpty || role == null || status == null) return null;
+  final name = data['display_name'];
+  return HouseholdMember(
+    uid: uid,
+    displayName: name is String && name.trim().isNotEmpty ? name : null,
+    role: role,
+    status: status,
+  );
+}
+
+/// Waits for [write] to be confirmed by the server, for at most [timeout]:
+///
+/// - confirmed: `Ok(WriteAck.confirmed)`;
+/// - not confirmed in time: `Ok(WriteAck.queued)`; the write stays in the
+///   device queue and goes up once there is a connection;
+/// - `permission-denied`: [PermissionDeniedFailure], and [report] gets the
+///   code (the app let the user try, the server said no);
+/// - a network code ([commandNetworkErrorCodes]): [NetworkRequiredFailure];
+/// - anything else: [SyncRejectedFailure], and [report] gets the error code
+///   only ([InviteWriteFailedError.unexpectedCode] for an error that is not
+///   a `FirebaseException`).
+///
+/// Pure: it knows nothing of Firestore but its exception, so it is tested
+/// with plain futures.
+Future<Result<WriteAck, Failure>> awaitServerAck(
+  Future<void> write,
+  Duration timeout, {
+  void Function(String code)? report,
+}) async {
+  try {
+    await write.timeout(timeout);
+    return const Ok(WriteAck.confirmed);
+  } on TimeoutException {
+    return const Ok(WriteAck.queued);
+  } on FirebaseException catch (error) {
+    if (error.code == 'permission-denied') {
+      report?.call(error.code);
+      return const Err(PermissionDeniedFailure());
+    }
+    if (isCommandNetworkErrorCode(error.code)) {
+      return const Err(NetworkRequiredFailure());
+    }
+    report?.call(error.code);
+    return const Err(SyncRejectedFailure());
+  } on Object {
+    report?.call(InviteWriteFailedError.unexpectedCode);
+    return const Err(SyncRejectedFailure());
+  }
+}
+
+/// [HouseholdMembersRepository] on Firestore.
+///
+/// - [watchMembers] listens to `households/{hid}/members`.
+/// - [watchInvites] listens to `households/{hid}/invites` (the rules let
+///   only the owner read it).
+/// - [createInvite] sets `invites/{id}` ([newInviteData]) and waits for the
+///   server ([awaitServerAck], [ackTimeout]). When it does not confirm in
+///   time, it queues the revoke of that same invite, without waiting, and
+///   fails with [NetworkRequiredFailure]: once the connection is back both
+///   writes go up and the invite exists but never works.
+/// - [revokeInvite] updates `revoked_at` and `server_updated_at` and waits
+///   the same way; a revoke not confirmed in time stays queued.
+///
+/// Never throws. Read errors go on as stream errors, and to [reporter] as
+/// a [MembersReadFailedError] with the code only; write failures other
+/// than the network go to [reporter] as an
+/// [InviteWriteFailedError] with the code only.
+class FirestoreMembersRepository implements HouseholdMembersRepository {
+  /// Creates the repository. [firestore] defaults to the instance of the
+  /// default Firebase app, read only when needed; [clock] (the estimate of
+  /// a pending server timestamp) to the device clock.
+  new({
+    this.reporter,
+    FirebaseFirestore? firestore,
+    this.ackTimeout = inviteAckTimeout,
+    DateTime Function()? clock,
+  }) : _firestoreOverride = firestore,
+       _clock = clock ?? DateTime.now;
+
+  final FirebaseFirestore? _firestoreOverride;
+  final DateTime Function() _clock;
+
+  /// Receives read and write failures, with their error code only.
+  final ErrorReporter? reporter;
+
+  /// How long a write waits for the server to confirm it.
+  final Duration ackTimeout;
+
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> _collection(
+    String householdId,
+    String name,
+  ) => _firestore
+      .collection(householdsCollection)
+      .doc(householdId)
+      .collection(name);
+
+  @override
+  Stream<List<HouseholdMember>> watchMembers(String householdId) => _watch(
+    () => _collection(householdId, membersCollection).snapshots().map(
+      (snapshot) => [
+        for (final doc in snapshot.docs) ?memberFromData(doc.id, doc.data()),
+      ],
+    ),
+    readMembersFailedReason,
+  );
+
+  @override
+  Stream<List<Invite>> watchInvites(String householdId) => _watch(
+    () =>
+        _collection(householdId, invitesCollection).snapshots().map((snapshot) {
+          final now = _clock();
+          return [
+            for (final doc in snapshot.docs)
+              ?inviteFromData(doc.id, doc.data(), now: now),
+          ];
+        }),
+    readInvitesFailedReason,
+  );
+
+  Stream<T> _watch<T>(Stream<T> Function() open, String reason) {
+    final Stream<T> source;
+    try {
+      source = open();
+    } on Object catch (error, stack) {
+      // Firebase did not start: nothing can be read.
+      _report(MembersReadFailedError.of(error), reason);
+      return Stream.error(error, stack);
+    }
+    return source.transform(
+      StreamTransformer.fromHandlers(
+        handleError: (error, stack, sink) {
+          // A permission error is expected when the role changes while
+          // the list is open: the screen stops listening right after.
+          if (!(error is FirebaseException &&
+              error.code == 'permission-denied')) {
+            _report(MembersReadFailedError.of(error), reason);
+          }
+          sink.addError(error, stack);
+        },
+      ),
+    );
+  }
+
+  @override
+  Future<Result<void, Failure>> createInvite(NewInvite invite) async {
+    final DocumentReference<Map<String, dynamic>> ref;
+    final Future<void> write;
+    try {
+      ref = _collection(invite.householdId, invitesCollection).doc(invite.id);
+      write = ref.set(newInviteData(invite));
+    } on Object {
+      _reportWrite(InviteWriteFailedError.unexpectedCode);
+      return const Err(SyncRejectedFailure());
+    }
+    final ack = await awaitServerAck(write, ackTimeout, report: _reportWrite);
+    switch (ack) {
+      case Ok(value: WriteAck.confirmed):
+        return const Ok(null);
+      case Ok(value: WriteAck.queued):
+        // Never let an invite the owner was told failed work later.
+        _queue(ref.update(revokeInviteData()));
+        return const Err(NetworkRequiredFailure());
+      case Err(:final error):
+        return Err(error);
+    }
+  }
+
+  @override
+  Future<Result<WriteAck, Failure>> revokeInvite({
+    required String householdId,
+    required String inviteId,
+  }) {
+    final Future<void> write;
+    try {
+      write = _collection(
+        householdId,
+        invitesCollection,
+      ).doc(inviteId).update(revokeInviteData());
+    } on Object {
+      _reportWrite(InviteWriteFailedError.unexpectedCode);
+      return Future.value(const Err(SyncRejectedFailure()));
+    }
+    return awaitServerAck(write, ackTimeout, report: _reportWrite);
+  }
+
+  /// Lets [write] go up whenever it can; a failure other than the network,
+  /// the rules or `not-found` (the revoke of an invite whose create the
+  /// server refused later) is reported with its code only.
+  void _queue(Future<void> write) {
+    unawaited(
+      write.then<void>(
+        (_) {},
+        onError: (Object error) {
+          final code = error is FirebaseException
+              ? error.code
+              : InviteWriteFailedError.unexpectedCode;
+          if (code == 'permission-denied' ||
+              code == 'not-found' ||
+              isCommandNetworkErrorCode(code)) {
+            return;
+          }
+          _reportWrite(code);
+        },
+      ),
+    );
+  }
+
+  void _reportWrite(String code) =>
+      _report(InviteWriteFailedError(code), inviteWriteFailedReason);
+
+  void _report(Exception report, String reason) {
+    final sink = reporter;
+    if (sink == null) return;
+    try {
+      unawaited(
+        sink
+            .recordError(report, StackTrace.current, reason: reason)
+            .catchError((Object _) {}),
+      );
+    } on Object {
+      // Reporting must never break S21.
+    }
+  }
+}

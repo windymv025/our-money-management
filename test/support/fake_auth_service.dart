@@ -10,6 +10,7 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -25,6 +26,7 @@ import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
 import 'fake_household_repository.dart';
 import 'fake_local_data_repository.dart';
+import 'fake_members_repository.dart';
 import 'fake_push_service.dart';
 import 'fake_user_settings_repository.dart';
 
@@ -223,7 +225,10 @@ class FakeAuthService implements AuthService {
 /// [ConsentRepository], [analytics] (by default a [FakeAnalyticsService])
 /// as the [AnalyticsService], [settings] (by default settings that follow
 /// the device) as the [UserSettingsRepository], [households] (by default
-/// the owner of [testHousehold]) as the [HouseholdRepository], and [isWeb]
+/// the owner of [testHousehold]) as the [HouseholdRepository], [members]
+/// (by default a [FakeMembersRepository]) as the
+/// [HouseholdMembersRepository], [sharer] (by default one that opens) as
+/// the [TextSharer] with invite links at [testInviteOrigin], and [isWeb]
 /// for the web-only parts. The clock is at [testNow] unless [clock] is
 /// given.
 ///
@@ -246,6 +251,8 @@ Widget appWithAuth(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   HouseholdRepository? households,
+  HouseholdMembersRepository? members,
+  TextSharer? sharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   PushService? push,
@@ -278,6 +285,11 @@ Widget appWithAuth(
       households ?? FakeHouseholdRepository.owner(),
     ),
     appClockProvider.overrideWithValue(clock ?? testClock),
+    membersRepositoryProvider.overrideWithValue(
+      members ?? FakeMembersRepository(),
+    ),
+    textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
+    inviteLinkOriginProvider.overrideWithValue(testInviteOrigin),
     localDataRepositoryProvider.overrideWithValue(
       localData ?? FakeLocalDataRepository(),
     ),

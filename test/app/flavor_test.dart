@@ -73,4 +73,27 @@ void main() {
       'https://play.google.com/store/apps/details?id=com.ourmoney.app.dev',
     );
   });
+
+  group('webOriginOf', () {
+    test('dev: the dev web app on workers.dev', () {
+      expect(
+        webOriginOf(Flavor.dev),
+        Uri.parse('https://ourmoney-dev.minhvuongpham025.workers.dev'),
+      );
+    });
+
+    test('prod: none until its domain is chosen', () {
+      expect(webOriginOf(Flavor.prod), isNull);
+      expect(webOriginOf(Flavor.prod, define: '  '), isNull);
+    });
+
+    test('WEB_ORIGIN wins for both flavors', () {
+      for (final flavor in Flavor.values) {
+        expect(
+          webOriginOf(flavor, define: ' https://ourmoney.example '),
+          Uri.parse('https://ourmoney.example'),
+        );
+      }
+    });
+  });
 }

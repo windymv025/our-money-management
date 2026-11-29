@@ -14,6 +14,7 @@ import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -38,6 +39,7 @@ import '../support/fake_error_reporter.dart';
 import '../support/fake_feature_flags.dart';
 import '../support/fake_household_repository.dart';
 import '../support/fake_local_data_repository.dart';
+import '../support/fake_members_repository.dart';
 import '../support/fake_user_settings_repository.dart';
 
 FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
@@ -96,6 +98,7 @@ void main() {
       final settings = FakeUserSettingsRepository();
       final localData = FakeLocalDataRepository();
       final households = FakeHouseholdRepository.owner();
+      final members = FakeMembersRepository();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -103,6 +106,7 @@ void main() {
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
         households: households,
+        members: members,
         consent: consent,
         analytics: analytics,
         settings: settings,
@@ -124,6 +128,7 @@ void main() {
       expect(container.read(userSettingsRepositoryProvider), same(settings));
       expect(container.read(localDataRepositoryProvider), same(localData));
       expect(container.read(householdRepositoryProvider), same(households));
+      expect(container.read(membersRepositoryProvider), same(members));
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
@@ -200,6 +205,10 @@ void main() {
       households as FirestoreHouseholdRepository;
       expect(households.reporter, same(reporter));
       expect(households.isWeb, kIsWeb);
+      final members = container.read(membersRepositoryProvider);
+      expect(members, isA<FirestoreMembersRepository>());
+      members as FirestoreMembersRepository;
+      expect(members.reporter, same(reporter));
       // S5 never shows outside the web.
       expect(
         container.read(homeScreenHintServiceProvider),

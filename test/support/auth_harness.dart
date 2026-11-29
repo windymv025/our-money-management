@@ -8,6 +8,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -32,7 +33,8 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// Pumps [OurMoneyApp] with [auth] (by default signed out), [consent] (by
 /// default a user who consented), [settings] (by default settings that
 /// follow the device) and [households] (by default the owner of one
-/// household) on a view of [size] and a device in [locale], opening
+/// household; its members and invites in [members], sharing through
+/// [sharer]) on a view of [size] and a device in [locale], opening
 /// [location] like a deep link, and lets it settle. The sign-out ports
 /// ([localData], [pendingChanges], [push], [pageReloader]) and
 /// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
@@ -49,6 +51,8 @@ Future<GoRouter> pumpAuthApp(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   HouseholdRepository? households,
+  HouseholdMembersRepository? members,
+  TextSharer? sharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   PushService? push,
@@ -87,6 +91,8 @@ Future<GoRouter> pumpAuthApp(
       analytics: analytics,
       settings: settings,
       households: households,
+      members: members,
+      sharer: sharer,
       localData: localData,
       pendingChanges: pendingChanges,
       push: push,
