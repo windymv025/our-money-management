@@ -83,8 +83,8 @@ void main() {
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
-      // The top bar title on Home.
-      final title = tester.renderObject<RenderParagraph>(find.text('OurMoney'));
+      // The heading of the Period card on Home.
+      final title = tester.renderObject<RenderParagraph>(find.text('Kỳ này'));
       expect(title.text.style!.fontFamily, appFontFamily);
       expect(
         title.text.style!.fontSize,

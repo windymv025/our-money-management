@@ -547,5 +547,185 @@
   "updateRequiredOpenFailed": "Không mở được Google Play. Hãy mở Google Play và tìm OurMoney.",
   "@updateRequiredOpenFailed": {
     "description": "S7 on Android: shown under the button when Google Play could not be opened."
+  },
+  "createHouseholdTitle": "Tạo Hộ",
+  "@createHouseholdTitle": {
+    "description": "S3 title: create the user's first household."
+  },
+  "createHouseholdIntro": "Hộ là sổ tiền chung của cả nhà. Bạn sẽ là Chủ hộ và mời Thành viên sau.",
+  "@createHouseholdIntro": {
+    "description": "S3: one line under the title saying what a household is and that the user becomes its owner."
+  },
+  "createHouseholdNameLabel": "Tên Hộ",
+  "@createHouseholdNameLabel": {
+    "description": "S3: label of the household name field."
+  },
+  "createHouseholdNameHelper": "Ví dụ: Nhà Minh",
+  "@createHouseholdNameHelper": {
+    "description": "S3: helper text under the household name field, an example name."
+  },
+  "createHouseholdNameEmpty": "Hãy nhập tên Hộ",
+  "@createHouseholdNameEmpty": {
+    "description": "S3: error under the name field when it is empty or only spaces."
+  },
+  "createHouseholdNameTooLong": "Tên Hộ tối đa {max} ký tự",
+  "@createHouseholdNameTooLong": {
+    "description": "S3: error under the name field when the name is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "createHouseholdPeriodLabel": "Ngày bắt đầu Kỳ",
+  "@createHouseholdPeriodLabel": {
+    "description": "S3: label of the choice of the day of the month each period starts on (1 to 28)."
+  },
+  "createHouseholdPeriodHelper": "Mỗi Kỳ dài một tháng, tính từ ngày này, ví dụ ngày nhận lương.",
+  "@createHouseholdPeriodHelper": {
+    "description": "S3: helper text under the period start day choice."
+  },
+  "createHouseholdPeriodDay": "Ngày {day}",
+  "@createHouseholdPeriodDay": {
+    "description": "S3: one choice of the period start day.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "createHouseholdCurrencyLabel": "Tiền chính",
+  "@createHouseholdCurrencyLabel": {
+    "description": "S3: label of the choice of the household's main currency."
+  },
+  "currencyNameVnd": "Đồng Việt Nam (₫)",
+  "@currencyNameVnd": {
+    "description": "Name of the Vietnamese dong with its symbol, in a currency choice."
+  },
+  "currencyNameUsd": "Đô la Mỹ (US$)",
+  "@currencyNameUsd": {
+    "description": "Name of the US dollar with its symbol, in a currency choice."
+  },
+  "currencyNameEur": "Euro (€)",
+  "@currencyNameEur": {
+    "description": "Name of the euro with its symbol, in a currency choice."
+  },
+  "createHouseholdSubmit": "Tạo Hộ",
+  "@createHouseholdSubmit": {
+    "description": "S3: the main button; creates the household and opens its Home."
+  },
+  "createHouseholdNetworkRequired": "Cần mạng để tạo Hộ",
+  "@createHouseholdNetworkRequired": {
+    "description": "S3 error when creating the household fails because the device is offline; followed by a Try again button."
+  },
+  "createHouseholdFailed": "Không tạo được Hộ. Hãy thử lại.",
+  "@createHouseholdFailed": {
+    "description": "S3 error when creating the household fails for any other reason."
+  },
+  "createHouseholdHaveInvite": "Tôi có mã mời",
+  "@createHouseholdHaveInvite": {
+    "description": "S3: text button for users who were invited to an existing household."
+  },
+  "createHouseholdInviteLater": "Nhập mã mời sẽ có ở bản cập nhật sau.",
+  "@createHouseholdInviteLater": {
+    "description": "S3: snackbar after tapping the invite code button, until joining with a code exists."
+  },
+  "roleOwner": "Chủ hộ",
+  "@roleOwner": {
+    "description": "Role of the member who owns and manages the household."
+  },
+  "roleEditor": "Người ghi",
+  "@roleEditor": {
+    "description": "Role of a member who records transactions."
+  },
+  "roleViewer": "Người xem",
+  "@roleViewer": {
+    "description": "Role of a member who can only read."
+  },
+  "householdSwitcherLabel": "Hộ: {name}",
+  "@householdSwitcherLabel": {
+    "description": "Screen reader label of the household switcher; name is the household name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "roleChipLabel": "Vai trò của bạn: {role}",
+  "@roleChipLabel": {
+    "description": "Screen reader label of the read-only role chip next to the household switcher.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Chủ hộ"
+      }
+    }
+  },
+  "homePeriodHeading": "Kỳ này",
+  "@homePeriodHeading": {
+    "description": "Home: heading of the Period card."
+  },
+  "homePeriodRange": "{start} – {end}",
+  "@homePeriodRange": {
+    "description": "Home Period card: first and last day of the current period.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/11/2026"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/12/2026"
+      }
+    }
+  },
+  "homePeriodDay": "Ngày {day}/{count}",
+  "@homePeriodDay": {
+    "description": "Home Period card: which day of the period today is, out of how many.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homePeriodRemaining": "Còn lại trong Kỳ",
+  "@homePeriodRemaining": {
+    "description": "Home Period card: label of the large figure, income minus expense of the period."
+  },
+  "homePeriodIncome": "Thu",
+  "@homePeriodIncome": {
+    "description": "Home Period card: label of the income of the period."
+  },
+  "homePeriodExpense": "Chi",
+  "@homePeriodExpense": {
+    "description": "Home Period card: label of the expense of the period."
+  },
+  "homePeriodScopeTransfers": "Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi",
+  "@homePeriodScopeTransfers": {
+    "description": "Home Period card: note that internal transfers are not counted, except transfers counted as expense."
+  },
+  "homePeriodScopePrivateFunds": "Không gồm Quỹ riêng của người khác",
+  "@homePeriodScopePrivateFunds": {
+    "description": "Home Period card: note that other members' private funds are not counted. Always shown."
+  },
+  "homeBalancesHeading": "Số dư",
+  "@homeBalancesHeading": {
+    "description": "Home: heading of the balances of the money accounts."
+  },
+  "homeCreateMoneyAccount": "Tạo Tài khoản tiền",
+  "@homeCreateMoneyAccount": {
+    "description": "Home, new household, owner only: button that opens the money accounts screen to create the first one."
+  },
+  "homeNoMoneyAccountsOwnerBody": "Thêm tiền mặt, tài khoản ngân hàng, ví điện tử hoặc thẻ của Hộ để bắt đầu ghi sổ.",
+  "@homeNoMoneyAccountsOwnerBody": {
+    "description": "Home, new household, owner: text under No money accounts yet, above the create button."
+  },
+  "homeNoMoneyAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền.",
+  "@homeNoMoneyAccountsOthersBody": {
+    "description": "Home, new household, members other than the owner: text under No money accounts yet."
   }
 }

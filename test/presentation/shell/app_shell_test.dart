@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -22,6 +24,7 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
@@ -43,6 +46,31 @@ AppDestination _shownDestination(WidgetTester tester) =>
 String _topBarTitle(WidgetTester tester) => tester
     .widget<Text>(find.descendant(of: _topBar, matching: find.byType(Text)))
     .data!;
+
+/// Expects the household switcher ("Nhà Minh") and the role chip ("Chủ
+/// hộ") of a tab root in the top bar, instead of the app name.
+void _expectHouseholdInTopBar() {
+  expect(
+    find.descendant(of: _topBar, matching: find.byType(HouseholdSwitcher)),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: _topBar, matching: find.text(testHouseholdName)),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: _topBar, matching: find.byType(RoleChip)),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: _topBar, matching: find.text('Chủ hộ')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: _topBar, matching: find.text('OurMoney')),
+    findsNothing,
+  );
+}
 
 /// Expects the semantics node labelled [label] inside [container] to be a
 /// button that is [selected] or not.
@@ -84,7 +112,7 @@ void main() {
       await pumpShell(tester);
 
       expect(_topBar, findsOneWidget);
-      expect(_topBarTitle(tester), 'OurMoney');
+      _expectHouseholdInTopBar();
       expect(find.byType(BackButton), findsNothing);
       expect(_bottomNav, findsOneWidget);
       expect(_sidebar, findsNothing);
@@ -158,7 +186,7 @@ void main() {
     });
 
     testWidgets('content uses the 16 margin', (tester) async {
-      await pumpShell(tester);
+      await pumpShell(tester, location: '/book');
 
       final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(emptyState.padding.left, AppSpacing.margin);
@@ -278,7 +306,7 @@ void main() {
     });
 
     testWidgets('medium centres 680 between the system insets', (tester) async {
-      await pumpShell(tester, size: const Size(800, 800));
+      await pumpShell(tester, location: '/book', size: const Size(800, 800));
       tester.view
         ..padding = const FakeViewPadding(left: 48)
         ..viewPadding = const FakeViewPadding(left: 48);
@@ -296,7 +324,7 @@ void main() {
     testWidgets('medium limits the content to 680, centred, margin 24', (
       tester,
     ) async {
-      await pumpShell(tester, size: const Size(700, 800));
+      await pumpShell(tester, location: '/book', size: const Size(700, 800));
 
       expect(_topBar, findsOneWidget);
       expect(_bottomNav, findsOneWidget);
@@ -445,7 +473,7 @@ void main() {
       final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
       expect(footer.pendingCount, 0);
       expect(footer.account?.name, testUser.displayName);
-      expect(footer.account?.role, isNull);
+      expect(footer.account?.role, 'Chủ hộ');
       expect(footer.onSignOut, isNotNull);
       expect(_inSidebar(find.text('L')), findsOneWidget);
       expect(_inSidebar(find.text('Lan')), findsOneWidget);
@@ -678,7 +706,7 @@ void main() {
 
       expect(currentPath(router), '/household');
       expect(_shownDestination(tester), AppDestination.household);
-      expect(_topBarTitle(tester), 'OurMoney');
+      _expectHouseholdInTopBar();
       expect(find.byType(BackButton), findsNothing);
       semantics.dispose();
     });
@@ -773,6 +801,12 @@ void main() {
               // S34 has its own screen since Story 1.7.
               expect(find.byType(SettingsScreen), findsOneWidget);
               expect(find.byType(EmptyState), findsNothing);
+              continue;
+            }
+            if (destination == AppDestination.home) {
+              // Home of the household since Story 2.1.
+              expect(find.byType(HomeBody), findsOneWidget);
+              expect(find.text(l10n.homePeriodHeading), findsOneWidget);
               continue;
             }
             final emptyState = find.byType(EmptyState);

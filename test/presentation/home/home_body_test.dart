@@ -1,0 +1,533 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+
+import '../../support/fake_household_repository.dart';
+import '../../support/shell_harness.dart';
+
+final Finder _topBar = find.byType(AppTopBar);
+final Finder _sidebar = find.byType(AppSidebarNav);
+
+/// 0 of [currency] as Home shows it in [language].
+String _zero(String currency, AppLanguage language) =>
+    formatMoney(Money(0, currency), language);
+
+Finder _inPeriodCard(Finder matching) =>
+    find.descendant(of: find.byType(PeriodCard), matching: matching);
+
+/// Pumps Home of [household] (by default [testHousehold], as its owner).
+Future<void> _pumpHome(
+  WidgetTester tester, {
+  CurrentHousehold? household,
+  Size size = compactSize,
+  Locale locale = const Locale('vi'),
+  double textScale = 1,
+}) => pumpShell(
+  tester,
+  size: size,
+  locale: locale,
+  textScale: textScale,
+  households: FakeHouseholdRepository.owner(household),
+);
+
+void main() {
+  late AppLocalizations vi;
+  late AppLocalizations en;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(const Locale('vi'));
+    en = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  group('Home of a new household', () {
+    testWidgets('the Period card: this period, its day, and 0 everywhere', (
+      tester,
+    ) async {
+      await _pumpHome(tester);
+
+      expect(find.byType(HomeBody), findsOneWidget);
+      expect(find.text(vi.homePeriodHeading), findsOneWidget);
+      // Periods from day 1; today is 24 Nov 2026 (testNow).
+      expect(
+        _inPeriodCard(find.text('01/11/2026 – 30/11/2026')),
+        findsOneWidget,
+      );
+      expect(_inPeriodCard(find.text('Ngày 24/30')), findsOneWidget);
+      expect(_inPeriodCard(find.text(vi.homePeriodRemaining)), findsOneWidget);
+      expect(_inPeriodCard(find.text(vi.homePeriodIncome)), findsOneWidget);
+      expect(_inPeriodCard(find.text(vi.homePeriodExpense)), findsOneWidget);
+      expect(
+        _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))),
+        findsNWidgets(3),
+      );
+      expect(
+        _inPeriodCard(find.text(vi.homePeriodScopeTransfers)),
+        findsOneWidget,
+      );
+      expect(
+        _inPeriodCard(find.text(vi.homePeriodScopePrivateFunds)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the period follows the start day and the main currency', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        household: testHousehold(periodStartDay: 5, mainCurrency: 'USD'),
+      );
+
+      expect(
+        _inPeriodCard(find.text('05/11/2026 – 04/12/2026')),
+        findsOneWidget,
+      );
+      expect(_inPeriodCard(find.text('Ngày 20/30')), findsOneWidget);
+      expect(
+        _inPeriodCard(find.text(_zero('USD', AppLanguage.vi))),
+        findsNWidgets(3),
+      );
+    });
+
+    testWidgets('in English', (tester) async {
+      await _pumpHome(
+        tester,
+        household: testHousehold(periodStartDay: 5),
+        locale: const Locale('en'),
+      );
+
+      expect(find.text(en.homePeriodHeading), findsOneWidget);
+      expect(
+        _inPeriodCard(find.text('Nov 5, 2026 – Dec 4, 2026')),
+        findsOneWidget,
+      );
+      expect(_inPeriodCard(find.text('Day 20 of 30')), findsOneWidget);
+      expect(
+        _inPeriodCard(find.text(_zero('VND', AppLanguage.en))),
+        findsNWidgets(3),
+      );
+      expect(find.text(en.emptyMoneyAccountsTitle), findsOneWidget);
+      expect(find.text(en.homeCreateMoneyAccount), findsOneWidget);
+    });
+
+    testWidgets('the remaining figure is primary, in currency-display', (
+      tester,
+    ) async {
+      await _pumpHome(tester);
+
+      final figure = tester.widget<Text>(
+        _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
+      );
+      expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
+      expect(figure.style!.color, AppColors.light.primary);
+    });
+
+    testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '
+        'tiền", which opens the money accounts', (tester) async {
+      final router = await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+      );
+
+      expect(find.text(vi.homeBalancesHeading), findsOneWidget);
+      final empty = tester.widget<EmptyState>(find.byType(EmptyState));
+      expect(empty.title, vi.emptyMoneyAccountsTitle);
+      expect(empty.body, vi.homeNoMoneyAccountsOwnerBody);
+      expect(find.text(vi.homeNoMoneyAccountsOthersBody), findsNothing);
+
+      await tester.ensureVisible(find.text(vi.homeCreateMoneyAccount));
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(router), '/household/accounts');
+    });
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('a ${role.wireName} sees "Chủ hộ chưa tạo Tài khoản tiền", '
+          'without the button', (tester) async {
+        await _pumpHome(tester, household: testHousehold(role: role));
+
+        final empty = tester.widget<EmptyState>(find.byType(EmptyState));
+        expect(empty.title, vi.emptyMoneyAccountsTitle);
+        expect(empty.body, vi.homeNoMoneyAccountsOthersBody);
+        expect(empty.action, isNull);
+        expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+        expect(find.byType(FilledButton), findsNothing);
+        expect(find.byType(PeriodCard), findsOneWidget);
+      });
+    }
+
+    testWidgets('200% text at 360: nothing overflows', (tester) async {
+      await _pumpHome(tester, textScale: 2);
+      expect(tester.takeException(), isNull);
+      await _pumpHome(tester, textScale: 2, locale: const Locale('en'));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('household switcher and role chip', () {
+    testWidgets('compact: in the top bar, with the name and the role', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpHome(tester);
+
+      final switcher = find.descendant(
+        of: _topBar,
+        matching: find.byType(HouseholdSwitcher),
+      );
+      expect(switcher, findsOneWidget);
+      expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
+      expect(find.bySemanticsLabel('Hộ: $testHouseholdName'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Vai trò của bạn: ${vi.roleOwner}'),
+        findsOneWidget,
+      );
+      // Not a button until S9 (Story 2.5).
+      final node = tester.getSemantics(switcher);
+      expect(node.flagsCollection.isButton, isFalse);
+      expect(
+        find.descendant(of: switcher, matching: find.byType(InkWell)),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the chip names each role', (tester) async {
+      for (final (role, label) in [
+        (HouseholdRole.owner, vi.roleOwner),
+        (HouseholdRole.editor, vi.roleEditor),
+        (HouseholdRole.viewer, vi.roleViewer),
+      ]) {
+        await _pumpHome(tester, household: testHousehold(role: role));
+        expect(
+          find.descendant(
+            of: find.byType(RoleChip),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+          reason: role.wireName,
+        );
+      }
+      expect(vi.roleOwner, 'Chủ hộ');
+      expect(vi.roleEditor, 'Người ghi');
+      expect(vi.roleViewer, 'Người xem');
+      expect(en.roleOwner, 'Owner');
+      expect(en.roleEditor, 'Recorder');
+      expect(en.roleViewer, 'Viewer');
+    });
+
+    testWidgets('styles follow DESIGN.md', (tester) async {
+      await _pumpHome(tester);
+      final colors = AppColors.light;
+
+      final name = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(HouseholdSwitcher),
+          matching: find.text(testHouseholdName),
+        ),
+      );
+      expect(name.style!.fontSize, AppTypography.labelLg.fontSize);
+      expect(name.style!.color, colors.onSurface);
+      final icon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(HouseholdSwitcher),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(icon.color, colors.primary);
+      final capsule = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(HouseholdSwitcher),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        (capsule.decoration as BoxDecoration).color,
+        colors.surfaceContainerLow,
+      );
+
+      final chipText = tester.widget<Text>(
+        find.descendant(of: find.byType(RoleChip), matching: find.byType(Text)),
+      );
+      expect(chipText.style!.fontSize, AppTypography.labelMd.fontSize);
+      expect(chipText.style!.color, colors.onSurfaceVariant);
+      final chip = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(RoleChip),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        (chip.decoration as BoxDecoration).color,
+        colors.surfaceContainerHigh,
+      );
+    });
+
+    testWidgets('with large text, the chip moves under the switcher', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        household: testHousehold(name: 'Nhà ông bà nội Minh'),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+
+      final switcher = tester.getRect(
+        find.descendant(of: _topBar, matching: find.byType(HouseholdSwitcher)),
+      );
+      final chip = tester.getRect(
+        find.descendant(of: _topBar, matching: find.byType(RoleChip)),
+      );
+      expect(chip.top, greaterThanOrEqualTo(switcher.bottom));
+    });
+
+    testWidgets('medium: in the top bar too', (tester) async {
+      await _pumpHome(tester, size: const Size(800, 900));
+
+      expect(_sidebar, findsNothing);
+      expect(
+        find.descendant(of: _topBar, matching: find.byType(HouseholdSwitcher)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _topBar, matching: find.text(testHouseholdName)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _topBar, matching: find.text(vi.roleOwner)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _topBar, matching: find.text('OurMoney')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the switcher and chip stay the page heading', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpHome(tester);
+
+      final heading = tester.getSemantics(
+        find.descendant(of: _topBar, matching: find.byType(HouseholdIdentity)),
+      );
+      expect(heading.flagsCollection.isHeader, isTrue);
+      final labels = <String>[];
+      heading.visitChildren((child) {
+        labels.add(child.label);
+        return true;
+      });
+      expect(labels, [
+        'Hộ: $testHouseholdName',
+        'Vai trò của bạn: ${vi.roleOwner}',
+      ]);
+      semantics.dispose();
+    });
+
+    testWidgets('a child screen has the back button and its title instead', (
+      tester,
+    ) async {
+      await pumpShell(tester, location: '/household/funds');
+
+      expect(
+        find.descendant(of: _topBar, matching: find.byType(HouseholdSwitcher)),
+        findsNothing,
+      );
+      expect(find.byType(BackButton), findsOneWidget);
+    });
+
+    testWidgets('expanded: at the head of the sidebar, under the app name; '
+        'the footer shows the role', (tester) async {
+      await _pumpHome(
+        tester,
+        size: expandedSize,
+        household: testHousehold(role: HouseholdRole.editor),
+      );
+
+      expect(_topBar, findsNothing);
+      final switcher = find.descendant(
+        of: _sidebar,
+        matching: find.byType(HouseholdSwitcher),
+      );
+      expect(switcher, findsOneWidget);
+      final appName = find.descendant(
+        of: _sidebar,
+        matching: find.text('OurMoney'),
+      );
+      expect(
+        tester.getTopLeft(switcher).dy,
+        greaterThan(tester.getBottomLeft(appName).dy),
+      );
+      final firstItem = find.descendant(
+        of: _sidebar,
+        matching: find.text(vi.navHome),
+      );
+      expect(
+        tester.getBottomLeft(switcher).dy,
+        lessThan(tester.getTopLeft(firstItem).dy),
+      );
+      expect(
+        find.descendant(of: _sidebar, matching: find.byType(RoleChip)),
+        findsOneWidget,
+      );
+      final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
+      expect(footer.account?.role, vi.roleEditor);
+    });
+  });
+
+  group('the membership is active but the household is not shown', () {
+    /// A repository whose user has an active membership, with
+    /// [watchHousehold] answered by [answer].
+    FakeHouseholdRepository withAnswer(
+      Stream<CurrentHousehold?> Function() answer,
+    ) => FakeHouseholdRepository.owner()..householdAnswer = answer;
+
+    void expectAppNameInTopBar() {
+      expect(
+        find.descendant(of: _topBar, matching: find.text('OurMoney')),
+        findsOneWidget,
+      );
+      expect(find.byType(HouseholdSwitcher), findsNothing);
+      expect(find.byType(RoleChip), findsNothing);
+    }
+
+    testWidgets('while it loads: the app name and a progress ring', (
+      tester,
+    ) async {
+      // Never answers.
+      final pending = StreamController<CurrentHousehold?>();
+      addTearDown(pending.close);
+      await pumpShell(
+        tester,
+        households: withAnswer(() => pending.stream),
+        settle: false,
+      );
+
+      expectAppNameInTopBar();
+      expect(
+        find.descendant(
+          of: find.byType(HomeBody),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(PeriodCard), findsNothing);
+      expect(find.byType(EmptyState), findsNothing);
+    });
+
+    for (final (name, answer) in [
+      (
+        'when it is missing (null)',
+        () => Stream<CurrentHousehold?>.value(null),
+      ),
+      (
+        'when it cannot be read',
+        () => Stream<CurrentHousehold?>.error(StateError('permission-denied')),
+      ),
+    ]) {
+      testWidgets("$name: the app name and Home's empty state", (tester) async {
+        await pumpShell(tester, households: withAnswer(answer));
+
+        expectAppNameInTopBar();
+        expect(find.byType(EmptyState), findsOneWidget);
+        expect(find.text(vi.emptyHomeTitle), findsOneWidget);
+        expect(find.byType(PeriodCard), findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      });
+
+      testWidgets('$name, expanded: no switcher, chip or role in the sidebar', (
+        tester,
+      ) async {
+        await pumpShell(
+          tester,
+          size: expandedSize,
+          households: withAnswer(answer),
+        );
+
+        expect(
+          find.descendant(of: _sidebar, matching: find.text('OurMoney')),
+          findsOneWidget,
+        );
+        expect(find.byType(HouseholdSwitcher), findsNothing);
+        expect(find.byType(RoleChip), findsNothing);
+        final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
+        expect(footer.account?.role, isNull);
+        expect(find.text(vi.emptyHomeTitle), findsOneWidget);
+      });
+    }
+
+    testWidgets('while it loads, expanded: no switcher, chip or role', (
+      tester,
+    ) async {
+      final pending = StreamController<CurrentHousehold?>();
+      addTearDown(pending.close);
+      await pumpShell(
+        tester,
+        size: expandedSize,
+        households: withAnswer(() => pending.stream),
+        settle: false,
+      );
+
+      expect(find.byType(HouseholdSwitcher), findsNothing);
+      expect(find.byType(RoleChip), findsNothing);
+      final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
+      expect(footer.account?.role, isNull);
+    });
+
+    for (final size in [compactSize, expandedSize]) {
+      testWidgets('an error after the household was shown removes it '
+          '(${size.width})', (tester) async {
+        final answers = StreamController<CurrentHousehold?>();
+        addTearDown(answers.close);
+        await pumpShell(
+          tester,
+          size: size,
+          households: withAnswer(() => answers.stream),
+          settle: false,
+        );
+        answers.add(testHousehold());
+        await tester.pumpAndSettle();
+        expect(find.byType(HouseholdSwitcher), findsOneWidget);
+        expect(find.byType(PeriodCard), findsOneWidget);
+
+        answers.addError(StateError('permission-denied'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HouseholdSwitcher), findsNothing);
+        expect(find.byType(RoleChip), findsNothing);
+        expect(find.byType(PeriodCard), findsNothing);
+        expect(find.text(vi.emptyHomeTitle), findsOneWidget);
+        if (size == expandedSize) {
+          final footer = tester.widget<SidebarFooter>(
+            find.byType(SidebarFooter),
+          );
+          expect(footer.account?.role, isNull);
+        } else {
+          expect(
+            find.descendant(of: _topBar, matching: find.text('OurMoney')),
+            findsOneWidget,
+          );
+        }
+      });
+    }
+  });
+}

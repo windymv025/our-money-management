@@ -9,6 +9,7 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -22,6 +23,7 @@ import 'package:our_money/services/push_service.dart';
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
+import 'fake_household_repository.dart';
 import 'fake_local_data_repository.dart';
 import 'fake_push_service.dart';
 import 'fake_user_settings_repository.dart';
@@ -220,8 +222,10 @@ class FakeAuthService implements AuthService {
 /// [ErrorReporter], [consent] (by default a user who consented) as the
 /// [ConsentRepository], [analytics] (by default a [FakeAnalyticsService])
 /// as the [AnalyticsService], [settings] (by default settings that follow
-/// the device) as the [UserSettingsRepository], and [isWeb] for the web-only
-/// parts.
+/// the device) as the [UserSettingsRepository], [households] (by default
+/// the owner of [testHousehold]) as the [HouseholdRepository], and [isWeb]
+/// for the web-only parts. The clock is at [testNow] unless [clock] is
+/// given.
 ///
 /// For sign-out: [localData] (by default a [FakeLocalDataRepository]),
 /// [pendingChanges] (by default a count of 0), [push] (by default a
@@ -241,6 +245,7 @@ Widget appWithAuth(
   ConsentRepository? consent,
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
+  HouseholdRepository? households,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   PushService? push,
@@ -250,6 +255,7 @@ Widget appWithAuth(
   FeatureFlags? featureFlags,
   AppVersion? runningVersion,
   AppUpdateLauncher? appUpdateLauncher,
+  AppClock? clock,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -268,6 +274,10 @@ Widget appWithAuth(
     analyticsServiceProvider.overrideWithValue(
       analytics ?? FakeAnalyticsService(),
     ),
+    householdRepositoryProvider.overrideWithValue(
+      households ?? FakeHouseholdRepository.owner(),
+    ),
+    appClockProvider.overrideWithValue(clock ?? testClock),
     localDataRepositoryProvider.overrideWithValue(
       localData ?? FakeLocalDataRepository(),
     ),

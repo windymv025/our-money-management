@@ -1,7 +1,9 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
 // the paths only the server writes: `config/app`, `consents` (each user
-// reads only their own) and `audit_log`, and each user's own settings
-// document `users/{uid}`.
+// reads only their own) and `audit_log`; each user's own settings document
+// `users/{uid}`; and the household paths of Story 2.1 (`households`,
+// `members` and their collection group, `memberships`, `settings`,
+// `categories`).
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import { after, before, describe, it } from 'node:test';
 
@@ -13,7 +15,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 
-import { setLogLevel } from 'firebase/firestore';
+import { serverTimestamp, setLogLevel, Timestamp } from 'firebase/firestore';
 
 import { firestoreEmulator, PROJECT_ID, rulesFile } from './emulator.ts';
 
@@ -32,9 +34,9 @@ const AUDIT_ROW = 'audit-row-1';
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/devices/d1',
-  'households/h1',
-  'households/h1/members/alice',
   'households/h1/transactions/t1',
+  'households/h1/invites/i1',
+  'households/h1/server/plan',
   'households/h1/private/m1/accounts/a1',
   'config/other',
   'some_collection/some_doc',
@@ -346,5 +348,429 @@ describe('users/{uid} (settings, Story 1.7)', () => {
         admin.firestore().doc('users/u-admin').set({ display_name: 'Lan', deleted_at: 1 }),
       );
     });
+  });
+});
+
+// Household paths (Story 2.1). One live household with an owner, an editor,
+// a viewer and a member who left; one deleted household whose owner is
+// still `active`; and an outsider who belongs to neither.
+const LIVE = 'hh-live';
+const DELETED = 'hh-deleted';
+const OWNER = 'hh-owner';
+const EDITOR = 'hh-editor';
+const VIEWER = 'hh-viewer';
+const LEFT = 'hh-left';
+const OUTSIDER = 'hh-outsider';
+const DELETED_OWNER = 'hh-deleted-owner';
+const ACTIVE_MEMBERS = [OWNER, EDITOR, VIEWER] as const;
+/** Signed-in users who must not read the live household. */
+const NOT_MEMBERS = [LEFT, OUTSIDER, DELETED_OWNER] as const;
+
+function as(uid: string) {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+function memberData(uid: string, role: string, status = 'active'): Record<string, unknown> {
+  return {
+    uid,
+    role,
+    status,
+    membership_id: `m-${uid}`,
+    write_locked: false,
+    is_child: false,
+    display_name: null,
+    joined_at: Timestamp.fromMillis(1),
+    server_updated_at: Timestamp.fromMillis(1),
+  };
+}
+
+/** Seeds both households, as `createHousehold` (Admin SDK) would. */
+async function seedHouseholds(): Promise<void> {
+  await testEnv.withSecurityRulesDisabled(async (admin) => {
+    const db = admin.firestore();
+    const seedHousehold = async (
+      hid: string,
+      deletedAt: Timestamp | null,
+      members: [string, string, string][],
+    ) => {
+      await db.doc(`households/${hid}`).set({
+        id: hid,
+        name: 'Nhà Minh',
+        owner_uid: members[0]![0],
+        deleted_at: deletedAt,
+      });
+      for (const [uid, role, status] of members) {
+        await db.doc(`households/${hid}/members/${uid}`).set(memberData(uid, role, status));
+        await db.doc(`households/${hid}/memberships/m-${uid}`).set({ id: `m-${uid}`, uid, status });
+      }
+      await db.doc(`households/${hid}/settings/period`).set({ start_day: 1 });
+      await db.doc(`households/${hid}/settings/currency`).set({ main_currency: 'VND' });
+      await db.doc(`households/${hid}/settings/display`).set({ seeded: true });
+      await db
+        .doc(`households/${hid}/categories/c1`)
+        .set({ id: 'c1', name: 'Ăn uống', kind: 'expense', deleted_at: null });
+    };
+    await seedHousehold(LIVE, null, [
+      [OWNER, 'owner', 'active'],
+      [EDITOR, 'editor', 'active'],
+      [VIEWER, 'viewer', 'active'],
+      [LEFT, 'editor', 'left'],
+    ]);
+    await seedHousehold(DELETED, Timestamp.fromMillis(2), [[DELETED_OWNER, 'owner', 'active']]);
+  });
+}
+
+describe('households/{hid} (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) can get the household`, async () => {
+      await assertSucceeds(as(uid).doc(`households/${LIVE}`).get());
+    });
+  }
+
+  for (const uid of NOT_MEMBERS) {
+    it(`${uid} cannot get the household`, async () => {
+      await assertFails(as(uid).doc(`households/${LIVE}`).get());
+    });
+  }
+
+  it('a signed-out client cannot get it', async () => {
+    await assertFails(signedOut().firestore().doc(`households/${LIVE}`).get());
+  });
+
+  it('nobody can get a deleted household, not even its active owner', async () => {
+    await assertFails(as(DELETED_OWNER).doc(`households/${DELETED}`).get());
+  });
+
+  it('nobody can list households', async () => {
+    await assertFails(as(OWNER).collection('households').get());
+    await assertFails(as(OWNER).collection('households').where('owner_uid', '==', OWNER).get());
+  });
+
+  it('no client can create, change or delete a household, not even its owner', async () => {
+    for (const uid of [...ACTIVE_MEMBERS, OUTSIDER]) {
+      const db = as(uid);
+      await assertFails(
+        db.doc('households/hh-new').set({ id: 'hh-new', name: 'Nhà', owner_uid: uid, deleted_at: null }),
+      );
+      await assertFails(db.doc(`households/${LIVE}`).update({ name: 'Nhà khác' }));
+      await assertFails(db.doc(`households/${LIVE}`).update({ deleted_at: serverTimestamp() }));
+      await assertFails(db.doc(`households/${LIVE}`).delete());
+    }
+    await assertFails(signedOut().firestore().doc('households/hh-new2').set({ name: 'Nhà' }));
+  });
+});
+
+describe('households/{hid}/members/{uid} (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) can get and list every member`, async () => {
+      const db = as(uid);
+      await assertSucceeds(db.doc(`households/${LIVE}/members/${OWNER}`).get());
+      await assertSucceeds(db.doc(`households/${LIVE}/members/${LEFT}`).get());
+      await assertSucceeds(db.collection(`households/${LIVE}/members`).get());
+    });
+  }
+
+  for (const uid of NOT_MEMBERS) {
+    it(`${uid} cannot get another member or list the members`, async () => {
+      const db = as(uid);
+      await assertFails(db.doc(`households/${LIVE}/members/${OWNER}`).get());
+      await assertFails(db.collection(`households/${LIVE}/members`).get());
+    });
+  }
+
+  it('a signed-out client cannot read members', async () => {
+    const db = signedOut().firestore();
+    await assertFails(db.doc(`households/${LIVE}/members/${OWNER}`).get());
+    await assertFails(db.collection(`households/${LIVE}/members`).get());
+  });
+
+  it('the active owner of a deleted household cannot list its members', async () => {
+    await assertFails(as(DELETED_OWNER).collection(`households/${DELETED}/members`).get());
+  });
+
+  it('a member who left can still get their own member document, and nobody else’s', async () => {
+    await assertSucceeds(as(LEFT).doc(`households/${LIVE}/members/${LEFT}`).get());
+    await assertFails(as(LEFT).doc(`households/${LIVE}/members/${EDITOR}`).get());
+  });
+
+  it('an active member can change their own public fields with server_updated_at', async () => {
+    const ref = as(EDITOR).doc(`households/${LIVE}/members/${EDITOR}`);
+    await assertSucceeds(ref.update({ display_name: 'Lan', server_updated_at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ display_name: 'Ạ'.repeat(50), server_updated_at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ display_name: null, server_updated_at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ accepts_private_transfers: true, server_updated_at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ private_receiving_currency: 'USD', server_updated_at: serverTimestamp() }));
+    await assertSucceeds(
+      ref.set(
+        {
+          display_name: 'Lan',
+          accepts_private_transfers: false,
+          private_receiving_currency: 'VND',
+          server_updated_at: serverTimestamp(),
+        },
+        { merge: true },
+      ),
+    );
+    await assertSucceeds(
+      as(OWNER)
+        .doc(`households/${LIVE}/members/${OWNER}`)
+        .update({ display_name: 'Minh', server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('refuses a self change without server_updated_at, or with a client time', async () => {
+    const ref = as(VIEWER).doc(`households/${LIVE}/members/${VIEWER}`);
+    await assertFails(ref.update({ display_name: 'Mai' }));
+    await assertFails(ref.update({ display_name: 'Mai', server_updated_at: Timestamp.fromMillis(5) }));
+  });
+
+  it('refuses invalid values of the public fields', async () => {
+    const ref = as(VIEWER).doc(`households/${LIVE}/members/${VIEWER}`);
+    const invalid: Record<string, unknown>[] = [
+      { display_name: '' },
+      { display_name: 'a'.repeat(51) },
+      { display_name: 42 },
+      { accepts_private_transfers: 'yes' },
+      { accepts_private_transfers: null },
+      { private_receiving_currency: 'usd' },
+      { private_receiving_currency: 'USDT' },
+      { private_receiving_currency: null },
+    ];
+    for (const data of invalid) {
+      await assertFails(ref.update({ ...data, server_updated_at: serverTimestamp() }));
+    }
+  });
+
+  it('refuses changing a field only Commands write, even on one’s own document', async () => {
+    const ref = as(EDITOR).doc(`households/${LIVE}/members/${EDITOR}`);
+    const serverFields: Record<string, unknown>[] = [
+      { role: 'owner' },
+      { status: 'left' },
+      { membership_id: 'm-other' },
+      { write_locked: true },
+      { is_child: true },
+      { uid: OWNER },
+      { joined_at: serverTimestamp() },
+      { extra: 1 },
+    ];
+    for (const data of serverFields) {
+      await assertFails(ref.update({ ...data, server_updated_at: serverTimestamp() }));
+    }
+    // A full set without merge would remove the server fields.
+    await assertFails(ref.set({ display_name: 'Lan', server_updated_at: serverTimestamp() }));
+  });
+
+  it("refuses changing another member's document, even as owner", async () => {
+    for (const uid of [OWNER, OUTSIDER]) {
+      await assertFails(
+        as(uid)
+          .doc(`households/${LIVE}/members/${EDITOR}`)
+          .update({ display_name: 'X', server_updated_at: serverTimestamp() }),
+      );
+    }
+  });
+
+  it('refuses a self change by a member who left, or in a deleted household', async () => {
+    await assertFails(
+      as(LEFT)
+        .doc(`households/${LIVE}/members/${LEFT}`)
+        .update({ display_name: 'X', server_updated_at: serverTimestamp() }),
+    );
+    await assertFails(
+      as(DELETED_OWNER)
+        .doc(`households/${DELETED}/members/${DELETED_OWNER}`)
+        .update({ display_name: 'X', server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('no client creates or deletes a member, not even for itself', async () => {
+    await assertFails(as(OUTSIDER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'owner')));
+    await assertFails(as(OWNER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'viewer')));
+    await assertFails(as(EDITOR).doc(`households/${LIVE}/members/${EDITOR}`).delete());
+    await assertFails(as(OWNER).doc(`households/${LIVE}/members/${EDITOR}`).delete());
+  });
+});
+
+describe('collection group members (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  it('a user can query their own member documents across households', async () => {
+    await assertSucceeds(as(OWNER).collectionGroup('members').where('uid', '==', OWNER).get());
+    await assertSucceeds(as(OUTSIDER).collectionGroup('members').where('uid', '==', OUTSIDER).get());
+  });
+
+  it('includes documents whose membership ended or whose household was deleted', async () => {
+    const left = await assertSucceeds(as(LEFT).collectionGroup('members').where('uid', '==', LEFT).get());
+    if (left.size !== 1 || left.docs[0]!.get('status') !== 'left') {
+      throw new Error('the member who left should see their own document');
+    }
+    await assertSucceeds(as(DELETED_OWNER).collectionGroup('members').where('uid', '==', DELETED_OWNER).get());
+  });
+
+  it("refuses a query for another user's documents, or without the uid filter", async () => {
+    await assertFails(as(OUTSIDER).collectionGroup('members').where('uid', '==', OWNER).get());
+    await assertFails(as(OWNER).collectionGroup('members').where('uid', '==', EDITOR).get());
+    await assertFails(as(OWNER).collectionGroup('members').get());
+    await assertFails(as(OWNER).collectionGroup('members').where('role', '==', 'owner').get());
+  });
+
+  it('refuses a signed-out query', async () => {
+    await assertFails(signedOut().firestore().collectionGroup('members').where('uid', '==', OWNER).get());
+  });
+});
+
+describe('households/{hid}/memberships/{id} (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) reads only their own membership`, async () => {
+      const db = as(uid);
+      const memberships = db.collection(`households/${LIVE}/memberships`);
+      await assertSucceeds(db.doc(`households/${LIVE}/memberships/m-${uid}`).get());
+      await assertSucceeds(memberships.where('uid', '==', uid).get());
+      const other = uid === OWNER ? EDITOR : OWNER;
+      await assertFails(db.doc(`households/${LIVE}/memberships/m-${other}`).get());
+      await assertFails(memberships.get());
+      await assertFails(memberships.where('uid', '==', other).get());
+    });
+  }
+
+  it('a member who left, an outsider, a signed-out client and a deleted household read nothing', async () => {
+    await assertFails(as(LEFT).doc(`households/${LIVE}/memberships/m-${LEFT}`).get());
+    await assertFails(as(OUTSIDER).doc(`households/${LIVE}/memberships/m-${OWNER}`).get());
+    await assertFails(signedOut().firestore().doc(`households/${LIVE}/memberships/m-${OWNER}`).get());
+    await assertFails(as(DELETED_OWNER).doc(`households/${DELETED}/memberships/m-${DELETED_OWNER}`).get());
+  });
+
+  it('no client writes a membership, not even the owner', async () => {
+    for (const uid of [OWNER, EDITOR, OUTSIDER]) {
+      const db = as(uid);
+      await assertFails(
+        db.doc(`households/${LIVE}/memberships/m-new-${uid}`).set({ id: `m-new-${uid}`, uid, status: 'active' }),
+      );
+      await assertFails(db.doc(`households/${LIVE}/memberships/m-${uid}`).update({ status: 'left' }));
+      await assertFails(db.doc(`households/${LIVE}/memberships/m-${OWNER}`).delete());
+    }
+  });
+});
+
+describe('households/{hid}/settings/{id} (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  function settings(uid: string, id: string) {
+    return as(uid).doc(`households/${LIVE}/settings/${id}`);
+  }
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) can get and list the settings`, async () => {
+      await assertSucceeds(settings(uid, 'period').get());
+      await assertSucceeds(settings(uid, 'currency').get());
+      await assertSucceeds(as(uid).collection(`households/${LIVE}/settings`).get());
+    });
+  }
+
+  it('a member who left, an outsider, a signed-out client and a deleted household read nothing', async () => {
+    for (const uid of NOT_MEMBERS) {
+      await assertFails(settings(uid, 'period').get());
+      await assertFails(as(uid).collection(`households/${LIVE}/settings`).get());
+    }
+    await assertFails(signedOut().firestore().doc(`households/${LIVE}/settings/period`).get());
+    await assertFails(as(DELETED_OWNER).doc(`households/${DELETED}/settings/period`).get());
+  });
+
+  it('the owner can change the period start day and the main currency', async () => {
+    for (const day of [1, 15, 28]) {
+      await assertSucceeds(settings(OWNER, 'period').update({ start_day: day, server_updated_at: serverTimestamp() }));
+    }
+    for (const code of ['USD', 'EUR', 'VND']) {
+      await assertSucceeds(
+        settings(OWNER, 'currency').update({ main_currency: code, server_updated_at: serverTimestamp() }),
+      );
+    }
+    await assertSucceeds(
+      settings(OWNER, 'period').set({ start_day: 1, server_updated_at: serverTimestamp() }, { merge: true }),
+    );
+  });
+
+  it('an editor, a viewer, a member who left or an outsider cannot change the settings', async () => {
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(settings(uid, 'period').update({ start_day: 2, server_updated_at: serverTimestamp() }));
+      await assertFails(
+        settings(uid, 'currency').update({ main_currency: 'USD', server_updated_at: serverTimestamp() }),
+      );
+    }
+  });
+
+  it('the owner of a deleted household cannot change its settings', async () => {
+    await assertFails(
+      as(DELETED_OWNER)
+        .doc(`households/${DELETED}/settings/period`)
+        .update({ start_day: 2, server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('refuses invalid values, other keys and a missing server_updated_at', async () => {
+    const period = settings(OWNER, 'period');
+    for (const day of [0, 29, 1.5, '5', null]) {
+      await assertFails(period.update({ start_day: day, server_updated_at: serverTimestamp() }));
+    }
+    await assertFails(period.update({ start_day: 3 }));
+    await assertFails(period.update({ start_day: 3, server_updated_at: Timestamp.fromMillis(5) }));
+    await assertFails(period.update({ start_day: 3, extra: 1, server_updated_at: serverTimestamp() }));
+    await assertFails(period.update({ main_currency: 'USD', server_updated_at: serverTimestamp() }));
+    const currency = settings(OWNER, 'currency');
+    for (const code of ['JPY', 'usd', 1, null]) {
+      await assertFails(currency.update({ main_currency: code, server_updated_at: serverTimestamp() }));
+    }
+    await assertFails(currency.update({ start_day: 3, server_updated_at: serverTimestamp() }));
+    // A full set without merge removes `main_currency`.
+    await assertFails(currency.set({ server_updated_at: serverTimestamp() }));
+  });
+
+  it('refuses creating or deleting settings, and writing another settings document', async () => {
+    await assertFails(
+      as(OWNER).doc(`households/${LIVE}/settings/other`).set({ value: 1, server_updated_at: serverTimestamp() }),
+    );
+    await assertFails(settings(OWNER, 'display').update({ seeded: false, server_updated_at: serverTimestamp() }));
+    await assertFails(settings(OWNER, 'period').delete());
+    await assertFails(settings(OWNER, 'currency').delete());
+    await assertFails(
+      as(OWNER).doc('households/hh-unseeded/settings/period').set({ start_day: 1, server_updated_at: serverTimestamp() }),
+    );
+  });
+});
+
+describe('households/{hid}/categories/{id} (Story 2.1)', () => {
+  before(seedHouseholds);
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) can get and list the categories`, async () => {
+      await assertSucceeds(as(uid).doc(`households/${LIVE}/categories/c1`).get());
+      await assertSucceeds(as(uid).collection(`households/${LIVE}/categories`).get());
+    });
+  }
+
+  it('a member who left, an outsider, a signed-out client and a deleted household read nothing', async () => {
+    for (const uid of NOT_MEMBERS) {
+      await assertFails(as(uid).doc(`households/${LIVE}/categories/c1`).get());
+      await assertFails(as(uid).collection(`households/${LIVE}/categories`).get());
+    }
+    await assertFails(signedOut().firestore().collection(`households/${LIVE}/categories`).get());
+    await assertFails(as(DELETED_OWNER).collection(`households/${DELETED}/categories`).get());
+  });
+
+  it('no client writes a category yet, not even the owner', async () => {
+    for (const uid of [OWNER, EDITOR, OUTSIDER]) {
+      const db = as(uid);
+      await assertFails(
+        db.doc(`households/${LIVE}/categories/c-new`).set({ id: 'c-new', name: 'Xăng', kind: 'expense' }),
+      );
+      await assertFails(db.doc(`households/${LIVE}/categories/c1`).update({ name: 'Ăn' }));
+      await assertFails(db.doc(`households/${LIVE}/categories/c1`).delete());
+    }
   });
 });

@@ -1,0 +1,129 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/period/period.dart';
+
+DateTime _day(int year, int month, int day) => DateTime.utc(year, month, day);
+
+void main() {
+  group('currentPeriod', () {
+    test('periods from day 1 are calendar months', () {
+      final period = currentPeriod(
+        startDay: 1,
+        today: DateTime(2026, 11, 24, 10, 16),
+      );
+      expect(period.start, _day(2026, 11, 1));
+      expect(period.end, _day(2026, 11, 30));
+      expect(period.dayNumber, 24);
+      expect(period.dayCount, 30);
+    });
+
+    test('on the start day, a new period begins', () {
+      final period = currentPeriod(startDay: 5, today: DateTime(2026, 11, 5));
+      expect(period.start, _day(2026, 11, 5));
+      expect(period.end, _day(2026, 12, 4));
+      expect(period.dayNumber, 1);
+      expect(period.dayCount, 30);
+    });
+
+    test('after the start day, the period began this month', () {
+      final period = currentPeriod(startDay: 5, today: DateTime(2026, 11, 24));
+      expect(period.start, _day(2026, 11, 5));
+      expect(period.end, _day(2026, 12, 4));
+      expect(period.dayNumber, 20);
+      expect(period.dayCount, 30);
+    });
+
+    test('before the start day, the period began last month', () {
+      final period = currentPeriod(startDay: 5, today: DateTime(2026, 11, 4));
+      expect(period.start, _day(2026, 10, 5));
+      expect(period.end, _day(2026, 11, 4));
+      expect(period.dayNumber, 31);
+      expect(period.dayCount, 31);
+    });
+
+    test('a period across the new year, from either side', () {
+      final inDecember = currentPeriod(
+        startDay: 25,
+        today: DateTime(2026, 12, 31),
+      );
+      expect(inDecember.start, _day(2026, 12, 25));
+      expect(inDecember.end, _day(2027, 1, 24));
+      expect(inDecember.dayNumber, 7);
+      expect(inDecember.dayCount, 31);
+
+      final inJanuary = currentPeriod(
+        startDay: 25,
+        today: DateTime(2027, 1, 3),
+      );
+      expect(inJanuary, inDecember.copyWithDay(10));
+    });
+
+    test('a January day before the start day goes back to December', () {
+      final period = currentPeriod(startDay: 10, today: DateTime(2027, 1, 9));
+      expect(period.start, _day(2026, 12, 10));
+      expect(period.end, _day(2027, 1, 9));
+      expect(period.dayNumber, 31);
+    });
+
+    test('February has 28 days, 29 in a leap year', () {
+      final common = currentPeriod(startDay: 1, today: DateTime(2027, 2, 28));
+      expect(common.end, _day(2027, 2, 28));
+      expect(common.dayCount, 28);
+      expect(common.dayNumber, 28);
+
+      final leap = currentPeriod(startDay: 1, today: DateTime(2028, 2, 29));
+      expect(leap.end, _day(2028, 2, 29));
+      expect(leap.dayCount, 29);
+      expect(leap.dayNumber, 29);
+    });
+
+    test('a period from day 28 through February', () {
+      final period = currentPeriod(startDay: 28, today: DateTime(2027, 3, 2));
+      expect(period.start, _day(2027, 2, 28));
+      expect(period.end, _day(2027, 3, 27));
+      expect(period.dayNumber, 3);
+      expect(period.dayCount, 28);
+    });
+
+    test('only the calendar date of today counts, not its time', () {
+      final morning = currentPeriod(startDay: 5, today: DateTime(2026, 11, 5));
+      final night = currentPeriod(
+        startDay: 5,
+        today: DateTime(2026, 11, 5, 23, 59, 59),
+      );
+      final utc = currentPeriod(
+        startDay: 5,
+        today: DateTime.utc(2026, 11, 5, 23, 59),
+      );
+      expect(night, morning);
+      expect(utc, morning);
+    });
+
+    test('every start day gives a period that holds today', () {
+      final today = DateTime(2026, 3, 15);
+      for (var startDay = 1; startDay <= 28; startDay++) {
+        final period = currentPeriod(startDay: startDay, today: today);
+        final day = _day(2026, 3, 15);
+        expect(period.start.day, startDay, reason: '$startDay');
+        expect(period.start.isAfter(day), isFalse, reason: '$startDay');
+        expect(period.end.isBefore(day), isFalse, reason: '$startDay');
+        expect(
+          period.end.difference(period.start).inDays + 1,
+          period.dayCount,
+          reason: '$startDay',
+        );
+        expect(period.dayNumber, inInclusiveRange(1, period.dayCount));
+      }
+    });
+  });
+
+  test('a period reads as its days in logs', () {
+    final period = currentPeriod(startDay: 5, today: DateTime(2026, 11, 24));
+    expect(period.toString(), 'Period(2026-11-05 – 2026-12-04, day 20/30)');
+  });
+}
+
+extension on Period {
+  /// The same period with [dayNumber] as today.
+  Period copyWithDay(int dayNumber) =>
+      Period(start: start, end: end, dayNumber: dayNumber, dayCount: dayCount);
+}

@@ -12,6 +12,7 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
@@ -35,6 +36,7 @@ import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
 import '../support/fake_feature_flags.dart';
+import '../support/fake_household_repository.dart';
 import '../support/fake_local_data_repository.dart';
 import '../support/fake_user_settings_repository.dart';
 
@@ -93,12 +95,14 @@ void main() {
       final analytics = FakeAnalyticsService();
       final settings = FakeUserSettingsRepository();
       final localData = FakeLocalDataRepository();
+      final households = FakeHouseholdRepository.owner();
       bootstrap(
         Flavor.dev,
         target: target,
         backend: backend,
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
+        households: households,
         consent: consent,
         analytics: analytics,
         settings: settings,
@@ -119,6 +123,7 @@ void main() {
       expect(container.read(analyticsServiceProvider), same(analytics));
       expect(container.read(userSettingsRepositoryProvider), same(settings));
       expect(container.read(localDataRepositoryProvider), same(localData));
+      expect(container.read(householdRepositoryProvider), same(households));
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
@@ -190,6 +195,11 @@ void main() {
       expect(localData, isA<FirestoreLocalDataRepository>());
       localData as FirestoreLocalDataRepository;
       expect(localData.reporter, same(reporter));
+      final households = container.read(householdRepositoryProvider);
+      expect(households, isA<FirestoreHouseholdRepository>());
+      households as FirestoreHouseholdRepository;
+      expect(households.reporter, same(reporter));
+      expect(households.isWeb, kIsWeb);
       // S5 never shows outside the web.
       expect(
         container.read(homeScreenHintServiceProvider),
@@ -235,6 +245,7 @@ void main() {
         backend: _FakeBackend(error: failure),
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
         featureFlags: const BundledFeatureFlags(),
@@ -262,6 +273,7 @@ void main() {
         backend: _FakeBackend(),
         reporter: reporter,
         auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
       );
@@ -303,6 +315,7 @@ void main() {
         backend: _FakeBackend(),
         reporter: RecordingErrorReporter(),
         auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
         featureFlags: flags,
@@ -338,6 +351,7 @@ void main() {
             backend: _FakeBackend(),
             reporter: RecordingErrorReporter(),
             auth: FakeAuthService.signedIn(),
+            households: FakeHouseholdRepository.owner(),
             consent: FakeConsentRepository.accepted(),
             analytics: FakeAnalyticsService(),
             isWeb: isWeb,

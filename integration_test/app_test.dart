@@ -18,13 +18,18 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
+import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -52,6 +57,9 @@ import 'support/screenshots.dart';
 import 'support/web_update_stub.dart';
 
 const String _emulatorHostDefine = String.fromEnvironment('EMULATOR_HOST');
+
+/// The name of the household the flow creates on S3.
+const String _householdName = 'Nhà E2E';
 
 /// Automation tests always run on the Emulator Suite (project
 /// `demo-ourmoney`), never on `dev` or `prod`. The target is set here, not
@@ -144,6 +152,9 @@ void main() {
           userSettingsRepositoryProvider.overrideWithValue(
             FirestoreUserSettingsRepository(reporter: reporter),
           ),
+          householdRepositoryProvider.overrideWithValue(
+            FirestoreHouseholdRepository(reporter: reporter),
+          ),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(reporter: reporter),
           ),
@@ -210,32 +221,43 @@ void main() {
     // The Command runs on the Functions Emulator when functions/ is built.
     // CI web does not build it yet: there the records are written over REST
     // instead, as the Command would (docs/firebase-environments.md).
-    final viaCommand = await _recordConsentIsLoaded();
-    if (!viaCommand) {
-      if (!kIsWeb) {
-        fail(
-          'recordConsent is not loaded on the Functions Emulator. Build it '
-          'first (npm ci --prefix functions && npm --prefix functions run '
-          'build), then start the Emulator again.',
-        );
-      }
-      debugPrint(
-        'recordConsent is not loaded on the Functions Emulator: writing the '
-        'consent records over REST instead of calling the Command.',
-      );
-    }
+    final viaCommand = await _commandIsLoaded(recordConsentCommand);
 
     // Turn on error reports only, then agree.
     await _tap(tester, find.text(l10n.consentErrorReportsTitle));
     expect(_switchOf(tester, l10n.consentErrorReportsTitle).value, isTrue);
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 1);
 
+    // No household yet: S3 replaces the old "Chưa có Hộ" Home, with day 1
+    // and VND suggested.
+    await _pumpUntilFound(tester, find.byType(CreateHouseholdScreen));
+    expect(find.byType(AppShell), findsNothing);
+    expect(find.text(l10n.createHouseholdPeriodDay(1)), findsOneWidget);
+    expect(find.text(l10n.currencyNameVnd), findsOneWidget);
+    expect(find.text(l10n.createHouseholdHaveInvite), findsOneWidget);
+    await takeScreenshot(binding, tester, '02c-create-household');
+
+    // "Nhà E2E", periods from day 5, VND kept.
+    final householdViaCommand = await _commandIsLoaded(createHouseholdCommand);
+    await tester.enterText(find.byType(TextFormField), _householdName);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('create-household-period')));
+    await tester.tap(find.text(l10n.createHouseholdPeriodDay(5)).last);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.createHouseholdPeriodDay(5)), findsOneWidget);
+    await _createHousehold(
+      tester,
+      l10n,
+      viaCommand: householdViaCommand,
+      uid: uid,
+    );
+
     // S5 opens once over the app ("Thêm vào màn hình chính"); "Đóng"
     // closes it.
     await _pumpUntilFound(tester, find.byType(HomeScreenHintSheet));
     expect(homeScreenHint.marks, 1);
     expect(find.text(l10n.homeScreenHintTitle), findsOneWidget);
-    await takeScreenshot(binding, tester, '02b-home-screen-hint');
+    await takeScreenshot(binding, tester, '02d-home-screen-hint');
     await _tap(
       tester,
       find.descendant(
@@ -244,8 +266,18 @@ void main() {
       ),
     );
     expect(find.byType(HomeScreenHintSheet), findsNothing);
-    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
+
+    // The Command wrote the household, the owner, the membership, both
+    // settings and the default categories; the user reads them, and no
+    // client may write them.
+    await _expectHouseholdOnServer(
+      tester,
+      uid: uid,
+      withCategories: householdViaCommand,
+    );
 
     // min_app_version is raised above this build while the app is open: S7
     // replaces the whole app; its button starts the update.
@@ -269,7 +301,7 @@ void main() {
 
     // Lowered again: back on Home, where the user was.
     remoteConfig.setMinAppVersion('0.0.0');
-    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
     expect(find.byType(UpdateRequiredScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
 
@@ -350,8 +382,9 @@ void main() {
     await tester.enterText(_field(l10n.authEmailLabel), email);
     await tester.enterText(_field(l10n.authPasswordLabel), password);
     await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
     expect(find.byType(ConsentScreen), findsNothing);
+    expect(find.byType(CreateHouseholdScreen), findsNothing);
     expect(FirebaseAuth.instance.currentUser?.email, email);
     // S5 showed already: not again after signing in again.
     expect(find.byType(HomeScreenHintSheet), findsNothing);
@@ -365,20 +398,20 @@ void main() {
     await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
     await takeScreenshot(binding, tester, '06-reconsent');
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
-    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
     // Nor after consenting again.
     expect(find.byType(HomeScreenHintSheet), findsNothing);
     expect(homeScreenHint.marks, 1);
 
-    // A phone (and the 390-wide CI browser) is compact: top bar, bottom bar
-    // and Home's empty state.
+    // A phone (and the 390-wide CI browser) is compact: top bar with the
+    // household, bottom bar and Home of the new household.
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.byType(AppTopBar), findsOneWidget);
     expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.byType(AppSidebarNav), findsNothing);
     expect(find.byType(FabRecord), findsOneWidget);
-    _expectEmptyState(tester, AppDestination.home, l10n);
+    _expectNewHome(tester, l10n);
 
     // The theme follows the system brightness, and text uses the bundled
     // Plus Jakarta Sans.
@@ -398,7 +431,7 @@ void main() {
           .first,
     );
     expect(pageMaterial.color, expectedColors.surface);
-    for (final text in [l10n.appTitle, l10n.emptyHomeTitle]) {
+    for (final text in [_householdName, l10n.homePeriodHeading]) {
       final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }
@@ -671,24 +704,175 @@ Future<void> _agree(
   }
 }
 
-/// Whether `recordConsent` is loaded on the Functions Emulator: a call with
-/// no data reaches the Command, which refuses it as `invalid-argument`. Any
-/// other answer (`not-found` on Android, `internal` on web) means it is not;
-/// the answer is printed.
-Future<bool> _recordConsentIsLoaded() async {
+/// Whether the Command [name] is loaded on the Functions Emulator: a call
+/// with no data reaches the Command, which refuses it as
+/// `invalid-argument`. Any other answer (`not-found` on Android, `internal`
+/// on web) means it is not; the answer is printed.
+///
+/// On Android the Command must be loaded, so the test fails when it is not.
+/// CI web does not build functions/ yet: there the test writes what the
+/// Command would write over REST instead (docs/firebase-environments.md).
+Future<bool> _commandIsLoaded(String name) async {
+  var loaded = false;
   try {
     await FirebaseFunctions.instanceFor(region: functionsRegion)
-        .httpsCallable(recordConsentCommand)
+        .httpsCallable(name)
         .call<Object?>(<String, Object?>{})
         .timeout(const Duration(seconds: 20));
-    return true;
+    loaded = true;
   } on FirebaseFunctionsException catch (error) {
-    debugPrint('recordConsent probe: ${error.code} ${error.message}');
-    return error.code == 'invalid-argument';
+    debugPrint('$name probe: ${error.code} ${error.message}');
+    loaded = error.code == 'invalid-argument';
   } on Object catch (error) {
-    debugPrint('recordConsent probe: ${error.runtimeType}');
-    return false;
+    debugPrint('$name probe: ${error.runtimeType}');
   }
+  if (!loaded) {
+    if (!kIsWeb) {
+      fail(
+        '$name is not loaded on the Functions Emulator. Build it first '
+        '(npm ci --prefix functions && npm --prefix functions run build), '
+        'then start the Emulator again.',
+      );
+    }
+    debugPrint(
+      '$name is not loaded on the Functions Emulator: writing its documents '
+      'over REST instead of calling the Command.',
+    );
+  }
+  return loaded;
+}
+
+/// Taps "Tạo Hộ" on S3 (the Command), or, when [viaCommand] is false (CI
+/// web without Functions), writes over REST what the Command would write
+/// for the owner [uid]: the household, the membership, both settings and,
+/// last, the member with its `uid`, which the collection-group query of
+/// the app reads. The default categories are left to the Command.
+Future<void> _createHousehold(
+  WidgetTester tester,
+  AppLocalizations l10n, {
+  required bool viaCommand,
+  required String uid,
+}) async {
+  if (viaCommand) {
+    await _tap(tester, find.text(l10n.createHouseholdSubmit).last);
+    return;
+  }
+  final now = {'timestampValue': DateTime.now().toUtc().toIso8601String()};
+  final householdId = newId();
+  final membershipId = newId();
+  final household = '$householdsCollection/$householdId';
+  Future<void> write(String path, Map<String, Object?> fields) async {
+    final response = await http.patch(
+      Uri.parse('$_firestoreRest/$path'),
+      headers: _ownerHeaders,
+      body: jsonEncode({
+        'fields': {...fields, 'server_updated_at': now},
+      }),
+    );
+    expect(response.statusCode, 200, reason: response.body);
+  }
+
+  await write(household, {
+    'id': {'stringValue': householdId},
+    'name': {'stringValue': _householdName},
+    'owner_uid': {'stringValue': uid},
+    'created_by': {'stringValue': uid},
+    'created_at': now,
+    'deleted_at': {'nullValue': null},
+    'schema_version': {'integerValue': '1'},
+  });
+  await write('$household/$settingsCollection/$periodSettingsId', {
+    'start_day': {'integerValue': '5'},
+  });
+  await write('$household/$settingsCollection/$currencySettingsId', {
+    'main_currency': {'stringValue': 'VND'},
+  });
+  await write('$household/memberships/$membershipId', {
+    'id': {'stringValue': membershipId},
+    'uid': {'stringValue': uid},
+    'status': {'stringValue': 'active'},
+    'created_at': now,
+  });
+  await write('$household/$membersCollection/$uid', {
+    'uid': {'stringValue': uid},
+    'role': {'stringValue': 'owner'},
+    'status': {'stringValue': 'active'},
+    'membership_id': {'stringValue': membershipId},
+    'write_locked': {'booleanValue': false},
+    'is_child': {'booleanValue': false},
+    'display_name': {'nullValue': null},
+    'joined_at': now,
+  });
+}
+
+/// Expects the household the flow created on the Emulator server, read as
+/// the user [uid]: its name, the user as active owner with a membership,
+/// periods from day 5 and VND, and (when [withCategories], written by the
+/// Command) the 18 default categories in Vietnamese, "Phí" included. A
+/// client write to the household is refused.
+Future<void> _expectHouseholdOnServer(
+  WidgetTester tester, {
+  required String uid,
+  required bool withCategories,
+}) async {
+  const server = GetOptions(source: Source.server);
+  const timeout = Duration(seconds: 20);
+  final householdId = ProviderScope.containerOf(
+    tester.element(find.byType(HomeBody)),
+  ).read(currentHouseholdIdProvider).value!;
+  final household = FirebaseFirestore.instance
+      .collection(householdsCollection)
+      .doc(householdId);
+  final data = (await household.get(server).timeout(timeout)).data()!;
+  expect(data['name'], _householdName);
+  expect(data['owner_uid'], uid);
+  final member =
+      (await household
+              .collection(membersCollection)
+              .doc(uid)
+              .get(server)
+              .timeout(timeout))
+          .data()!;
+  expect(member['role'], 'owner');
+  expect(member['status'], 'active');
+  final membership = await household
+      .collection('memberships')
+      .doc(member['membership_id'] as String)
+      .get(server)
+      .timeout(timeout);
+  expect(membership.get('uid'), uid);
+  final settings = household.collection(settingsCollection);
+  final period = await settings
+      .doc(periodSettingsId)
+      .get(server)
+      .timeout(timeout);
+  expect(period.get('start_day'), 5);
+  final currency = await settings
+      .doc(currencySettingsId)
+      .get(server)
+      .timeout(timeout);
+  expect(currency.get('main_currency'), 'VND');
+  if (withCategories) {
+    final categories = await household
+        .collection('categories')
+        .get(server)
+        .timeout(timeout);
+    expect(categories.docs, hasLength(18));
+    expect(
+      categories.docs.map((doc) => doc.get('name')),
+      containsAll(<String>['Ăn uống', 'Lương', 'Phí']),
+    );
+  }
+  await expectLater(
+    household.update({'name': 'Forged'}).timeout(timeout),
+    throwsA(
+      isA<FirebaseException>().having(
+        (e) => e.code,
+        'code',
+        'permission-denied',
+      ),
+    ),
+  );
 }
 
 /// REST base of the Firestore Emulator documents of `demo-ourmoney`.
@@ -779,6 +963,32 @@ Future<void> _pumpUntil(
 
 Finder _inBottomNav(Finder matching) =>
     find.descendant(of: find.byType(AppBottomNav), matching: matching);
+
+/// Expects Home of the household the flow created: the switcher with its
+/// name and the "Chủ hộ" chip in the top bar, the Period card, and "Chưa có
+/// Tài khoản tiền" with "Tạo Tài khoản tiền".
+void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
+  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
+  expect(page.destination, AppDestination.home);
+  final topBar = find.byType(AppTopBar);
+  expect(
+    find.descendant(
+      of: find.descendant(of: topBar, matching: find.byType(HouseholdSwitcher)),
+      matching: find.text(_householdName),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.descendant(of: topBar, matching: find.byType(RoleChip)),
+      matching: find.text(l10n.roleOwner),
+    ),
+    findsOneWidget,
+  );
+  expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
+  expect(find.text(l10n.homeCreateMoneyAccount), findsOneWidget);
+}
 
 /// Expects the visible screen to be [destination] with its empty state.
 void _expectEmptyState(

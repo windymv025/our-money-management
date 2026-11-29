@@ -34,12 +34,12 @@ const double pendingPillIconSize = 12;
 /// mockup).
 const double sidebarAvatarSize = 36;
 
-/// DESIGN `sidebar-nav` on expanded windows: the app name, the eight
+/// DESIGN `sidebar-nav` on expanded windows: the app name, the [household]
+/// switcher and role chip under it, the eight
 /// [AppDestination.sidebarItems] and the [SidebarFooter].
 ///
 /// The [selected] item has the `primary-container` background, an
-/// `on-primary-container` filled icon and label. The household switcher and
-/// role chip (Story 2.1) go under the app name.
+/// `on-primary-container` filled icon and label.
 class AppSidebarNav extends StatelessWidget {
   /// Creates the sidebar.
   const new({
@@ -49,7 +49,12 @@ class AppSidebarNav extends StatelessWidget {
     this.pendingCount = 0,
     this.account,
     this.onSignOut,
+    this.household,
   });
+
+  /// The household switcher and role chip shown under the app name, or
+  /// `null` for none (while the household loads).
+  final Widget? household;
 
   /// The selected item, or `null` for none.
   final AppDestination? selected;
@@ -117,6 +122,16 @@ class AppSidebarNav extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (household case final identity?)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.spaceXs,
+                                  0,
+                                  AppSpacing.spaceXs,
+                                  AppSpacing.spaceMd,
+                                ),
+                                child: identity,
+                              ),
                             for (final destination
                                 in AppDestination.sidebarItems)
                               Padding(

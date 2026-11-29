@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -24,13 +27,16 @@ typedef DestinationBodyBuilder = Widget Function(
 /// the feature exists. The household hub also has a "Cài đặt" row under its
 /// empty state, the way to settings on a phone.
 ///
-/// On compact and medium windows it has the [AppTopBar]: the app name on a
-/// tab root, a back button and the destination name on a child screen. The
-/// content uses the window class margin and, on medium windows, is at most
-/// [mediumMaxContentWidth] wide and centred. On expanded windows there is no
-/// top bar (the sidebar navigates): the destination name is the page
-/// heading, without a back button.
-class DestinationPage extends StatelessWidget {
+/// On compact and medium windows it has the [AppTopBar]: on a tab root the
+/// household switcher and role chip ([HouseholdIdentity]), or the app name
+/// while the household loads, when there is none and when it cannot be
+/// read ([shownHouseholdOf]); on a child screen a back button and the
+/// destination name. The content uses the window class margin and, on
+/// medium windows, is at most [mediumMaxContentWidth] wide and
+/// centred. On expanded windows there is no top bar (the sidebar
+/// navigates): the destination name is the page heading, without a back
+/// button.
+class DestinationPage extends ConsumerWidget {
   /// Creates the screen of [destination], showing [body] when given.
   const new({super.key, required this.destination, this.body});
 
@@ -41,7 +47,7 @@ class DestinationPage extends StatelessWidget {
   final DestinationBodyBuilder? body;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final windowClass = windowClassOf(context);
     final content = body ?? _emptyBody;
@@ -72,10 +78,16 @@ class DestinationPage extends StatelessWidget {
         ),
       );
     }
+    final household = destination.isTabRoot
+        ? shownHouseholdOf(ref.watch(currentHouseholdProvider))
+        : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
         title: destination.isTabRoot ? l10n.appTitle : destination.label(l10n),
+        titleWidget: household == null
+            ? null
+            : HouseholdIdentity(household: household),
         leading: destination.isTabRoot
             ? AppTopBarLeading.none
             : AppTopBarLeading.back,

@@ -13,16 +13,25 @@ const ConsentState _consented = ConsentState(
 
 const AsyncValue<ConsentState?> _accepted = AsyncData(_consented);
 
+const AsyncValue<String?> _inHousehold = AsyncData('h1');
+
 String? _redirect(
   AsyncValue<AuthUser?> auth,
   String location, {
   AsyncValue<ConsentState?> consent = _accepted,
+  AsyncValue<String?> household = _inHousehold,
   bool? signingOut,
 }) => signingOut == null
-    ? authRedirect(auth: auth, consent: consent, location: Uri.parse(location))
+    ? authRedirect(
+        auth: auth,
+        consent: consent,
+        household: household,
+        location: Uri.parse(location),
+      )
     : authRedirect(
         auth: auth,
         consent: consent,
+        household: household,
         location: Uri.parse(location),
         signingOut: signingOut,
       );
@@ -56,7 +65,13 @@ void main() {
     const signedOut = AsyncData<AuthUser?>(null);
 
     test('every app screen goes to S1', () {
-      for (final location in ['/', '/home', '/reports', '/?from=/reports']) {
+      for (final location in [
+        '/',
+        '/home',
+        '/reports',
+        '/?from=/reports',
+        AppRoutes.createHousehold,
+      ]) {
         expect(
           _redirect(signedOut, location),
           AppRoutes.signIn,
@@ -122,6 +137,7 @@ void main() {
         '/sign-in',
         '/sign-in/email',
         '/consent',
+        '/create-household',
       ]) {
         final location = from == null
             ? '/'
@@ -236,6 +252,127 @@ void main() {
     });
   });
 
+  group('signed in with consent, households', () {
+    const signedIn = AsyncData<AuthUser?>(_user);
+    const none = AsyncData<String?>(null);
+    final failed = AsyncError<String?>(StateError('x'), StackTrace.empty);
+
+    for (final (name, state) in [
+      ('while they load', const AsyncLoading<String?>()),
+      ('when they fail to load', failed),
+    ]) {
+      test('$name, the splash screen keeps the location', () {
+        for (final location in [
+          '/home',
+          '/reports',
+          '/household/accounts',
+          AppRoutes.signIn,
+          AppRoutes.consent,
+        ]) {
+          final target = _redirect(signedIn, location, household: state);
+          final uri = Uri.parse(target!);
+          expect(uri.path, AppRoutes.splash, reason: location);
+          expect(
+            uri.queryParameters[AppRoutes.fromParameter],
+            location,
+            reason: location,
+          );
+        }
+        expect(
+          _redirect(signedIn, '/?from=/reports', household: state),
+          isNull,
+        );
+        expect(_redirect(signedIn, '/', household: state), isNull);
+      });
+
+      test('$name, S3 stays where it is', () {
+        expect(
+          _redirect(signedIn, AppRoutes.createHousehold, household: state),
+          isNull,
+        );
+      });
+    }
+
+    test('without a household, every screen goes to S3', () {
+      for (final location in [
+        '/',
+        '/?from=/reports',
+        '/home',
+        '/reports',
+        '/household/accounts',
+        '/abc',
+        AppRoutes.signIn,
+        AppRoutes.signInEmail,
+        AppRoutes.consent,
+      ]) {
+        expect(
+          _redirect(signedIn, location, household: none),
+          AppRoutes.createHousehold,
+          reason: location,
+        );
+      }
+      expect(
+        _redirect(signedIn, AppRoutes.createHousehold, household: none),
+        isNull,
+      );
+    });
+
+    test('a failed household stream never leads to S3', () {
+      for (final location in ['/', '/home', '/reports', AppRoutes.consent]) {
+        expect(
+          _redirect(signedIn, location, household: failed),
+          isNot(AppRoutes.createHousehold),
+          reason: location,
+        );
+      }
+    });
+
+    test('consent comes before the household', () {
+      const noConsent = AsyncData<ConsentState?>(
+        ConsentState(policy: PolicyInfo()),
+      );
+      expect(
+        _redirect(
+          signedIn,
+          AppRoutes.createHousehold,
+          consent: noConsent,
+          household: none,
+        ),
+        AppRoutes.consent,
+      );
+      expect(
+        _redirect(
+          signedIn,
+          AppRoutes.createHousehold,
+          consent: const AsyncLoading(),
+          household: none,
+        ),
+        startsWith(AppRoutes.splash),
+      );
+    });
+
+    test('with a household, S3 goes to Home', () {
+      expect(_redirect(signedIn, AppRoutes.createHousehold), AppRoutes.home);
+    });
+
+    test('with a household, the splash screen opens from, never S3', () {
+      expect(_redirect(signedIn, '/?from=/reports'), '/reports');
+      expect(
+        _redirect(
+          signedIn,
+          '/?from=${Uri.encodeQueryComponent(AppRoutes.createHousehold)}',
+        ),
+        AppRoutes.home,
+      );
+    });
+
+    test('with a household, app screens stay', () {
+      for (final location in ['/home', '/reports', '/household/funds']) {
+        expect(_redirect(signedIn, location), isNull, reason: location);
+      }
+    });
+  });
+
   test('every target needs no further redirect', () {
     const states = <AsyncValue<AuthUser?>>[
       AsyncLoading(),
@@ -249,25 +386,39 @@ void main() {
       _accepted,
       AsyncError(StateError('x'), StackTrace.empty),
     ];
+    final households = <AsyncValue<String?>>[
+      const AsyncLoading(),
+      const AsyncData(null),
+      _inHousehold,
+      AsyncError(StateError('x'), StackTrace.empty),
+    ];
     for (final auth in states) {
       for (final consent in consents) {
-        for (final location in [
-          '/',
-          '/?from=/reports',
-          '/home',
-          '/reports',
-          '/abc',
-          AppRoutes.signIn,
-          AppRoutes.signInEmail,
-          AppRoutes.consent,
-        ]) {
-          final target = _redirect(auth, location, consent: consent);
-          if (target == null) continue;
-          expect(
-            _redirect(auth, target, consent: consent),
-            isNull,
-            reason: '$auth, $consent: $location -> $target',
-          );
+        for (final household in households) {
+          for (final location in [
+            '/',
+            '/?from=/reports',
+            '/home',
+            '/reports',
+            '/abc',
+            AppRoutes.signIn,
+            AppRoutes.signInEmail,
+            AppRoutes.consent,
+            AppRoutes.createHousehold,
+          ]) {
+            final target = _redirect(
+              auth,
+              location,
+              consent: consent,
+              household: household,
+            );
+            if (target == null) continue;
+            expect(
+              _redirect(auth, target, consent: consent, household: household),
+              isNull,
+              reason: '$auth, $consent, $household: $location -> $target',
+            );
+          }
         }
       }
     }

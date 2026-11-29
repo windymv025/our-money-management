@@ -15,6 +15,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
 import { defineCommand } from '../command/define_command.ts';
+import { hasExactKeys, isOneOf, isPlainObject } from './request_checks.ts';
 
 /** Root collection of the consent records. */
 export const CONSENTS_COLLECTION = 'consents';
@@ -57,21 +58,8 @@ function invalid(): HttpsError {
   return new HttpsError('invalid-argument', 'Invalid consent request.');
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  const actual = Object.keys(value).sort();
-  return actual.length === keys.length && actual.every((key, index) => key === keys[index]);
-}
-
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (values as readonly string[]).includes(value);
 }
 
 /**

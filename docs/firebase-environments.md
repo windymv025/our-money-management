@@ -250,6 +250,25 @@ the current terms; nothing else in the app opens before that.
   on the `dev` build with an App Check debug token; `prod` only on purpose
   later.
 
+## Households (Story 2.1)
+
+After consent, a user with no active membership sees S3 (`/create-household`),
+which calls the Command `createHousehold`
+(`functions/src/commands/create_household.ts`). The app finds the user's
+households with a collection-group query on `members` (`uid ==` the user).
+
+- **Deploy together:** `firestore:rules`, `firestore:indexes` (the
+  collection-group field override on `members.uid` in
+  `firestore.indexes.json`) and the `createHousehold` function, for example
+  `--only firestore:rules,firestore:indexes,functions --project dev`. The
+  Emulator does not check indexes, so no test catches a missing one.
+- **Until the index is deployed,** the household lookup fails with
+  `failed-precondition` (reported to the error reporter with that code only)
+  and signed-in users wait on the splash screen; a read error never opens
+  S3.
+- **Not deployed yet** to `dev` or `prod`: to do by Vuong, then check S3 and
+  Home on the `dev` build; `prod` only on purpose later.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

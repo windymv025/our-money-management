@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
@@ -9,6 +11,7 @@ import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
+import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -20,6 +23,7 @@ import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_feature_flags.dart';
 import '../support/fake_home_screen_hint_service.dart';
+import '../support/fake_household_repository.dart';
 import '../support/long_text_localizations.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
@@ -30,9 +34,9 @@ const List<({String name, Size size, double textScale})> _layouts = [
   (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
 ];
 
-/// Every screen of Epic 1, S36, S5 and S7 included, at 360×800 with 200% text
-/// and at 320×640 with 100% text, with every string 40% longer, in both
-/// languages (NFR-11, DESIGN "Co giãn chữ"): nothing overflows, so nothing
+/// Every screen of Epic 1, S36, S5, S7 and S3 included, at 360×800 with
+/// 200% text and at 320×640 with 100% text, with every string 40% longer, in
+/// both languages (NFR-11, DESIGN "Co giãn chữ"): nothing overflows, so nothing
 /// needs a sideways scroll. An overflow is a Flutter error, which fails the
 /// test.
 void main() {
@@ -66,6 +70,7 @@ void main() {
           required String location,
           FakeAuthService? auth,
           FakeConsentRepository? consent,
+          FakeHouseholdRepository? households,
           MemoryPendingChangesRepository? pendingChanges,
           FakeHomeScreenHintService? homeScreenHint,
           bool settle = true,
@@ -74,6 +79,7 @@ void main() {
             tester,
             auth: auth ?? FakeAuthService.signedIn(),
             consent: consent,
+            households: households,
             pendingChanges: pendingChanges,
             homeScreenHint: homeScreenHint,
             location: location,
@@ -125,6 +131,21 @@ void main() {
             consent: FakeConsentRepository.none(),
           );
           expect(find.byType(ConsentScreen), findsOneWidget);
+        });
+
+        testWidgets('CreateHouseholdScreen (S3), with its offline error', (
+          tester,
+        ) async {
+          final households = FakeHouseholdRepository.none()
+            ..resultFor = (_) => const Err(NetworkRequiredFailure());
+          await pumpAt(tester, location: '/home', households: households);
+          expect(find.byType(CreateHouseholdScreen), findsOneWidget);
+          await tester.enterText(find.byType(TextFormField), 'Nhà Minh');
+          await tester.ensureVisible(find.byType(FilledButton));
+          await tester.tap(find.byType(FilledButton));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(CreateHouseholdErrorBanner), findsOneWidget);
         });
 
         testWidgets('HomeScreenHintSheet (S5)', (tester) async {

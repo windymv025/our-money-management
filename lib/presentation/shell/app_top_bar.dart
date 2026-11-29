@@ -22,7 +22,9 @@ enum AppTopBarLeading {
 }
 
 /// DESIGN `top-app-bar`: [title] in `headline-sm`, after a back or close
-/// button when [leading] asks for one.
+/// button when [leading] asks for one. A tab root shows [titleWidget] (the
+/// household switcher and role chip) instead of the [title] text when
+/// given.
 ///
 /// The background is `surface` at [topAppBarOpacity] with a
 /// [barBackdropBlur] blur, solid and unblurred under high contrast, with the
@@ -36,10 +38,14 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.title,
     this.leading = AppTopBarLeading.none,
+    this.titleWidget,
   });
 
   /// The title.
   final String title;
+
+  /// Shown instead of the [title] text when not `null`.
+  final Widget? titleWidget;
 
   /// The button before the title.
   final AppTopBarLeading leading;
@@ -77,14 +83,19 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 const SizedBox(width: AppSpacing.spaceXs),
               ],
               Expanded(
+                // The title widget stays the page heading for screen
+                // readers, like the title text.
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    style: AppTypography.headlineSm.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
+                  container: titleWidget != null,
+                  child:
+                      titleWidget ??
+                      Text(
+                        title,
+                        style: AppTypography.headlineSm.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
                 ),
               ),
             ],

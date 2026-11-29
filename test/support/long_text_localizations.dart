@@ -88,6 +88,29 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.updateRequiredVersions(current, minimum));
 
   @override
+  String createHouseholdNameTooLong(int max) =>
+      lengthened(_base.createHouseholdNameTooLong(max));
+
+  @override
+  String createHouseholdPeriodDay(int day) =>
+      lengthened(_base.createHouseholdPeriodDay(day));
+
+  @override
+  String householdSwitcherLabel(String name) =>
+      lengthened(_base.householdSwitcherLabel(name));
+
+  @override
+  String roleChipLabel(String role) => lengthened(_base.roleChipLabel(role));
+
+  @override
+  String homePeriodRange(String start, String end) =>
+      lengthened(_base.homePeriodRange(start, end));
+
+  @override
+  String homePeriodDay(int day, int count) =>
+      lengthened(_base.homePeriodDay(day, count));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

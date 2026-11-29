@@ -338,7 +338,7 @@ void main() {
       expect(call.email, _email);
       expect(call.password, '12345678');
       expect(pathOf(tester), AppRoutes.home);
-      expect(find.text((await vi()).emptyHomeTitle), findsOneWidget);
+      expect(find.text((await vi()).homePeriodHeading), findsOneWidget);
     });
 
     testWidgets('a 7-character password is refused on the device', (
