@@ -1,0 +1,115 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+
+void main() {
+  group('appLanguageFor', () {
+    test('an English device shows English', () {
+      expect(appLanguageFor(deviceLanguageCodes: ['en']), AppLanguage.en);
+    });
+
+    test('a Vietnamese device shows Vietnamese', () {
+      expect(appLanguageFor(deviceLanguageCodes: ['vi']), AppLanguage.vi);
+    });
+
+    test('a device with no language the app has shows Vietnamese', () {
+      expect(appLanguageFor(deviceLanguageCodes: ['fr', 'de']), AppLanguage.vi);
+      expect(appLanguageFor(deviceLanguageCodes: []), AppLanguage.vi);
+    });
+
+    test('the first device language the app has wins', () {
+      expect(appLanguageFor(deviceLanguageCodes: ['fr', 'en']), AppLanguage.en);
+      expect(
+        appLanguageFor(deviceLanguageCodes: ['fr', 'vi', 'en']),
+        AppLanguage.vi,
+      );
+    });
+
+    test("the user's choice wins over the device", () {
+      expect(
+        appLanguageFor(
+          chosen: AppLanguage.vi,
+          deviceLanguageCodes: ['en', 'vi'],
+        ),
+        AppLanguage.vi,
+      );
+      expect(
+        appLanguageFor(chosen: AppLanguage.en, deviceLanguageCodes: ['vi']),
+        AppLanguage.en,
+      );
+    });
+  });
+
+  test('AppLanguage reads only its own codes', () {
+    expect(AppLanguage.fromCode('vi'), AppLanguage.vi);
+    expect(AppLanguage.fromCode('en'), AppLanguage.en);
+    for (final code in <Object?>['fr', 'EN', 'en_US', '', null, 1]) {
+      expect(AppLanguage.fromCode(code), isNull, reason: '$code');
+    }
+    expect(AppLanguage.vi.code, 'vi');
+    expect(AppLanguage.en.code, 'en');
+  });
+
+  test('ThemePreference reads its wire names, anything else is system', () {
+    for (final preference in ThemePreference.values) {
+      expect(ThemePreference.fromWire(preference.wireName), preference);
+    }
+    expect(ThemePreference.light.wireName, 'light');
+    for (final value in <Object?>['blue', 'Dark', null, 1]) {
+      expect(
+        ThemePreference.fromWire(value),
+        ThemePreference.system,
+        reason: '$value',
+      );
+    }
+  });
+
+  group('textScalePercentFrom', () {
+    test('keeps whole numbers from 100 to 200', () {
+      expect(minTextScalePercent, 100);
+      expect(maxTextScalePercent, 200);
+      expect(textScalePercentStep, 10);
+      for (final value in [100, 110, 150, 155, 200, 150.0]) {
+        expect(textScalePercentFrom(value), value.toInt(), reason: '$value');
+      }
+    });
+
+    test('anything else follows the system', () {
+      for (final value in <Object?>[
+        null,
+        99,
+        201,
+        250,
+        0,
+        -150,
+        1.5,
+        150.5,
+        '150',
+        true,
+        double.nan,
+        double.infinity,
+      ]) {
+        expect(textScalePercentFrom(value), isNull, reason: '$value');
+      }
+    });
+  });
+
+  test('UserSettings compares by value; the defaults follow the device', () {
+    const a = UserSettings(
+      language: AppLanguage.en,
+      theme: ThemePreference.dark,
+      textScalePercent: 200,
+    );
+    const b = UserSettings(
+      language: AppLanguage.en,
+      theme: ThemePreference.dark,
+      textScalePercent: 200,
+    );
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+    expect(a, isNot(UserSettings.defaults));
+    expect(UserSettings.defaults.language, isNull);
+    expect(UserSettings.defaults.theme, ThemePreference.system);
+    expect(UserSettings.defaults.textScalePercent, isNull);
+    expect('$a', 'UserSettings(en, dark, 200)');
+  });
+}

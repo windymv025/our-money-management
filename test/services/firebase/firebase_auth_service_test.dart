@@ -155,7 +155,6 @@ void main() {
     late RecordingErrorReporter reporter;
 
     FirebaseAuthService service({required bool isWeb}) => FirebaseAuthService(
-      languageCode: 'vi',
       reporter: reporter,
       auth: auth,
       firestore: firestore,
@@ -342,6 +341,17 @@ void main() {
       expect(auth.lastLanguageCode, 'vi');
     });
 
+    test('after useLanguage, emails follow the new language', () async {
+      final sut = service(isWeb: false);
+      expect(sut.languageCode, FirebaseAuthService.defaultLanguageCode);
+
+      sut.useLanguage('en');
+      await sut.sendPasswordReset('a@b.c');
+
+      expect(sut.languageCode, 'en');
+      expect(auth.lastLanguageCode, 'en');
+    });
+
     test('a failure to set the language still sends the reset email', () async {
       auth.failLanguageCode = true;
 
@@ -458,7 +468,6 @@ void main() {
       test('a reporter that throws does not break sign-in', () async {
         auth.error = FirebaseAuthException(code: 'internal-error');
         final sut = FirebaseAuthService(
-          languageCode: 'vi',
           reporter: _ThrowingErrorReporter(),
           auth: auth,
           isWeb: false,
@@ -531,18 +540,14 @@ void main() {
 
   group('without a Firebase app', () {
     test('the state stream gives null', () async {
-      final service = FirebaseAuthService(languageCode: 'vi', isWeb: false);
+      final service = FirebaseAuthService(isWeb: false);
 
       expect(await service.authStateChanges().first, isNull);
     });
 
     test('every action is unknown and nothing throws', () async {
       final reporter = RecordingErrorReporter();
-      final service = FirebaseAuthService(
-        languageCode: 'vi',
-        reporter: reporter,
-        isWeb: true,
-      );
+      final service = FirebaseAuthService(reporter: reporter, isWeb: true);
 
       expect(
         await service.signInWithGoogle(sharedDevice: true),

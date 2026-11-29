@@ -9,6 +9,7 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -83,7 +84,8 @@ abstract final class AppRoutes {
 /// The app's routes: the splash screen, the sign-in screens, the consent
 /// screen, and the navigation shell with one branch per bottom-bar tab
 /// (Trang chủ, Sổ, Báo cáo, Hộ); the other destinations are child routes of
-/// Hộ.
+/// Hộ. Settings (S34) has its screen; the other destinations show their
+/// empty state until their feature exists.
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -129,7 +131,9 @@ List<RouteBase> appRoutes() => [
                   if (!child.isTabRoot && child.tab == tab)
                     GoRoute(
                       path: child.childSegment,
-                      builder: (_, _) => DestinationPage(destination: child),
+                      builder: (_, _) => child == AppDestination.settings
+                          ? const SettingsScreen()
+                          : DestinationPage(destination: child),
                     ),
               ],
             ),

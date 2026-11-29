@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:our_money/app/app.dart';
 import 'package:our_money/app/bootstrap.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -19,10 +20,12 @@ import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 
+import '../support/auth_harness.dart' show setDeviceLocales;
 import '../support/fake_analytics_service.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
+import '../support/fake_user_settings_repository.dart';
 
 FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
   exception: error,
@@ -77,6 +80,7 @@ void main() {
     try {
       final consent = FakeConsentRepository.accepted();
       final analytics = FakeAnalyticsService();
+      final settings = FakeUserSettingsRepository();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -85,6 +89,7 @@ void main() {
         auth: FakeAuthService.signedIn(),
         consent: consent,
         analytics: analytics,
+        settings: settings,
       );
       await tester.pumpAndSettle();
 
@@ -99,6 +104,7 @@ void main() {
       expect(container.read(errorReporterProvider), same(reporter));
       expect(container.read(consentRepositoryProvider), same(consent));
       expect(container.read(analyticsServiceProvider), same(analytics));
+      expect(container.read(userSettingsRepositoryProvider), same(settings));
       addTearDown(LicenseRegistry.reset);
       final licenses = await tester.runAsync(
         () => LicenseRegistry.licenses.toList(),
@@ -133,6 +139,9 @@ void main() {
     final flutterOnError = FlutterError.onError;
     final platformOnError = PlatformDispatcher.instance.onError;
     try {
+      // An English device: S1 in English, and the Auth emails follow it
+      // (not the Vietnamese default of the adapter).
+      setDeviceLocales(tester, const [Locale('en', 'US')]);
       // No Firebase app exists in widget tests: the adapter sees `no-app`,
       // so nobody is signed in and S1 shows.
       bootstrap(
@@ -151,7 +160,11 @@ void main() {
       expect(auth, isA<FirebaseAuthService>());
       auth as FirebaseAuthService;
       expect(auth.reporter, same(reporter));
-      expect(auth.languageCode, appLocale.languageCode);
+      expect(auth.languageCode, 'en');
+      final settings = container.read(userSettingsRepositoryProvider);
+      expect(settings, isA<FirestoreUserSettingsRepository>());
+      settings as FirestoreUserSettingsRepository;
+      expect(settings.reporter, same(reporter));
       final consent = container.read(consentRepositoryProvider);
       expect(consent, isA<FirestoreConsentRepository>());
       consent as FirestoreConsentRepository;
@@ -165,7 +178,7 @@ void main() {
       // Nobody is signed in, so nothing turned collection on.
       expect(reporter.isCollectionEnabled, isFalse);
 
-      final l10n = await AppLocalizations.delegate.load(appLocale);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       await tester.tap(find.text(l10n.authContinueWithGoogle));
       await tester.pumpAndSettle();
 

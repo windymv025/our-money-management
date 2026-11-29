@@ -1,0 +1,351 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/day_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
+import 'package:our_money/presentation/settings/settings_controller.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+
+/// The sample amount of the preview line: 20.000 ₫.
+const Money settingsPreviewAmount = Money(20000, 'VND');
+
+/// The sample day of the preview line: 24 November 2026.
+const ({int year, int month, int day}) settingsPreviewDay = (
+  year: 2026,
+  month: 11,
+  day: 24,
+);
+
+/// The text size in percent nearest to [scale] (the system text scale) on
+/// the slider's steps, from [minTextScalePercent] to [maxTextScalePercent].
+int snapTextScalePercent(double scale) {
+  final steps = (scale * 100 / textScalePercentStep).round();
+  return (steps * textScalePercentStep).clamp(
+    minTextScalePercent,
+    maxTextScalePercent,
+  );
+}
+
+/// S34, settings (FR-43, FR-44, NFR-11): the app language, and under
+/// "Hiển thị" light or dark and the text size, with a preview line.
+///
+/// A choice applies at once and is saved to the user's settings, shared by
+/// all their devices. When the server refuses it, a snackbar says so. The
+/// other parts of S34 come with later stories.
+class SettingsScreen extends StatelessWidget {
+  /// Creates S34.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => DestinationPage(
+    destination: AppDestination.settings,
+    body: (context, padding) => _SettingsContent(padding: padding),
+  );
+}
+
+class _SettingsContent extends ConsumerWidget {
+  const new({required this.padding});
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final language = ref.watch(appLanguageProvider);
+    final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
+    // Watched so the controller lives as long as S34 is open.
+    ref.watch(settingsControllerProvider);
+    final controller = ref.read(settingsControllerProvider.notifier);
+
+    return SingleChildScrollView(
+      padding: padding.add(
+        const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionHeading(l10n.settingsLanguageHeading),
+              for (final (option, name) in [
+                (AppLanguage.vi, l10n.languageVietnamese),
+                (AppLanguage.en, l10n.languageEnglish),
+              ])
+                SettingsChoiceRow(
+                  label: name,
+                  labelLocale: Locale(option.code),
+                  selected: option == language,
+                  onSelected: () => unawaited(
+                    showSaveFailure(context, controller.setLanguage(option)),
+                  ),
+                ),
+              _SectionHeading(l10n.settingsDisplayHeading),
+              _GroupLabel(l10n.settingsThemeLabel),
+              for (final (option, name) in [
+                (ThemePreference.system, l10n.settingsThemeSystem),
+                (ThemePreference.light, l10n.settingsThemeLight),
+                (ThemePreference.dark, l10n.settingsThemeDark),
+              ])
+                SettingsChoiceRow(
+                  label: name,
+                  selected: option == theme,
+                  onSelected: () => unawaited(
+                    showSaveFailure(context, controller.setTheme(option)),
+                  ),
+                ),
+              const _TextSizeSection(),
+              _GroupLabel(l10n.settingsPreviewLabel),
+              _Preview(language: language),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Waits for [save] and, when the server refused the change, shows
+/// "Không lưu được cài đặt" in the language shown by then.
+Future<void> showSaveFailure(
+  BuildContext context,
+  Future<Failure?> save,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final failure = await save;
+  if (failure == null || !messenger.mounted) return;
+  // The messenger outlives S34: the user still hears why the choice snapped
+  // back after leaving the screen.
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(AppLocalizations.of(messenger.context).settingsSaveFailed),
+    ),
+  );
+}
+
+/// A section heading of S34 (`headline-sm`).
+class _SectionHeading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppSpacing.spaceSm,
+      right: AppSpacing.spaceSm,
+      top: AppSpacing.spaceLg,
+      bottom: AppSpacing.spaceXs,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.headlineSm.copyWith(
+          color: context.appColors.onSurface,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A group label inside a section (DESIGN `picker-sheet` group header:
+/// `label-md`, `on-surface-variant`).
+class _GroupLabel extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppSpacing.spaceSm,
+      right: AppSpacing.spaceSm,
+      top: AppSpacing.spaceMd,
+      bottom: AppSpacing.spaceXs,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.labelMd.copyWith(
+          color: context.appColors.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Cỡ chữ": a switch to follow the system text size and, when it is off, a
+/// slider from 100% to 200% in steps of 10, saved when the finger lifts.
+class _TextSizeSection extends ConsumerStatefulWidget {
+  const new();
+
+  @override
+  ConsumerState<_TextSizeSection> createState() => _TextSizeSectionState();
+}
+
+class _TextSizeSectionState extends ConsumerState<_TextSizeSection> {
+  /// The value under the finger while dragging.
+  double? _dragging;
+
+  /// The value saved last, shown until the settings answer with it.
+  int? _saved;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final controller = ref.read(settingsControllerProvider.notifier);
+    ref.listen(
+      currentUserSettingsProvider.select((s) => s.textScalePercent),
+      (_, _) => setState(() => _saved = null),
+    );
+    final percent = ref.watch(
+      currentUserSettingsProvider.select((s) => s.textScalePercent),
+    );
+    final followSystem = percent == null;
+    // While following the system, the root leaves the system text size in
+    // place, so this is the system's own.
+    final bodySize = AppTypography.bodyLg.fontSize ?? 16;
+    // Measured at the body text size: Android 14+ scales large text less
+    // (nonlinear), so a scale measured at 100 would understate it.
+    final systemPercent = snapTextScalePercent(
+      MediaQuery.textScalerOf(context).scale(bodySize) / bodySize,
+    );
+    final shown =
+        _dragging ??
+        (_saved ?? (followSystem ? systemPercent : percent)).toDouble();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.spaceSm,
+            right: AppSpacing.spaceSm,
+            top: AppSpacing.spaceMd,
+            bottom: AppSpacing.spaceXs,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.settingsTextSizeLabel,
+                    style: AppTypography.labelMd.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              ExcludeSemantics(
+                child: Text(
+                  l10n.settingsTextSizeValue(shown.round()),
+                  style: AppTypography.labelMd.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        FocusRing(
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
+          child: SwitchListTile(
+            value: followSystem,
+            onChanged: (on) {
+              setState(() => _saved = on ? null : systemPercent);
+              unawaited(
+                showSaveFailure(
+                  context,
+                  controller.setTextScale(on ? null : systemPercent),
+                ),
+              );
+            },
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.spaceSm,
+            ),
+            title: Text(
+              l10n.settingsTextSizeSystem,
+              style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+            ),
+          ),
+        ),
+        Slider(
+          value: shown,
+          min: minTextScalePercent.toDouble(),
+          max: maxTextScalePercent.toDouble(),
+          divisions:
+              (maxTextScalePercent - minTextScalePercent) ~/
+              textScalePercentStep,
+          label: l10n.settingsTextSizeValue(shown.round()),
+          semanticFormatterCallback: (value) =>
+              l10n.settingsTextSizeValue(value.round()),
+          onChanged: followSystem
+              ? null
+              : (value) => setState(() => _dragging = value),
+          onChangeEnd: followSystem
+              ? null
+              : (value) {
+                  final chosen = value.round();
+                  setState(() {
+                    _dragging = null;
+                    _saved = chosen;
+                  });
+                  if (chosen == percent) return;
+                  unawaited(
+                    showSaveFailure(context, controller.setTextScale(chosen)),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+}
+
+/// A sample amount and day in [language], as the rest of the app shows
+/// them.
+class _Preview extends StatelessWidget {
+  const new({required this.language});
+
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    const day = settingsPreviewDay;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        child: Text(
+          AppLocalizations.of(context).settingsPreviewSample(
+            formatMoney(settingsPreviewAmount, language),
+            formatDay(day.year, day.month, day.day, language),
+          ),
+          style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+        ),
+      ),
+    );
+  }
+}

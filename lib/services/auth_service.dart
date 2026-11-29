@@ -41,4 +41,8 @@ abstract interface class AuthService {
   /// [AuthError.networkRequired] and [AuthError.tooManyRequests] are errors
   /// (and [AuthError.unknown] when the backend could not start).
   Future<Result<void, AuthError>> sendPasswordReset(String email);
+
+  /// Writes the verification and password reset emails sent from now on in
+  /// [languageCode] (`vi` or `en`), the language the app is shown in.
+  void useLanguage(String languageCode);
 }

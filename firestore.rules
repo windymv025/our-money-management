@@ -38,5 +38,71 @@ service cloud.firestore {
     match /audit_log/{entryId} {
       allow read, write: if false;
     }
+
+    // The settings of one user (Story 1.7; spine AD-3: data of one user
+    // lives in users/{uid}): `locale` ('vi' or 'en'), `theme_mode`
+    // ('system', 'light' or 'dark') and `text_scale_percent` (a whole number
+    // from 100 to 200, or null to follow the system text size). The client
+    // writes them directly, one field at a time with a merge, offline-first;
+    // no Command, because they are not ledger data. The rules check only
+    // ownership and shape (AD-6).
+    //
+    // Only that user reads the document; nobody lists users. A client may
+    // change only these three fields, each to a valid value. Other fields
+    // (for example a profile field, or the `deleted_at` tombstone that
+    // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
+    // client write to this document is refused (spine AD-5). Nobody deletes
+    // it from a client.
+    // Sub-collections have their own rules (none yet, so they are denied).
+    match /users/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function settingKeys() {
+        return ['locale', 'theme_mode', 'text_scale_percent'];
+      }
+
+      function validValue(key, value) {
+        return (key == 'locale' && value is string && value in ['vi', 'en'])
+          || (key == 'theme_mode' && value is string
+            && value in ['system', 'light', 'dark'])
+          || (key == 'text_scale_percent'
+            && (value == null
+              || (value is int && value >= 100 && value <= 200)));
+      }
+
+      // `key` is absent from `data`, or holds a valid value.
+      function absentOrValid(data, key) {
+        return !(key in data) || validValue(key, data[key]);
+      }
+
+      // `key` is not changed, or is changed to a valid value (never removed).
+      function unchangedOrValid(affected, data, key) {
+        return !(key in affected) || (key in data && validValue(key, data[key]));
+      }
+
+      allow get: if isOwner();
+
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(settingKeys())
+        && absentOrValid(request.resource.data, 'locale')
+        && absentOrValid(request.resource.data, 'theme_mode')
+        && absentOrValid(request.resource.data, 'text_scale_percent');
+
+      allow update: if isOwner()
+        && !('deleted_at' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(settingKeys())
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'locale')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'theme_mode')
+        && unchangedOrValid(
+          request.resource.data.diff(resource.data).affectedKeys(),
+          request.resource.data, 'text_scale_percent');
+    }
   }
 }

@@ -1,0 +1,528 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart';
+import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/settings/settings_choice_row.dart';
+import 'package:our_money/presentation/settings/settings_screen.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
+
+import '../../support/auth_harness.dart';
+import '../../support/fake_auth_service.dart';
+import '../../support/fake_error_reporter.dart';
+import '../../support/fake_settings_firestore.dart';
+import '../../support/fake_user_settings_repository.dart';
+import '../../support/theme_harness.dart';
+
+/// Reads through [watcher] and saves through the real Firestore adapter on
+/// a fake document that refuses every write, as the server would.
+class _RefusingRepository implements UserSettingsRepository {
+  new(this.watcher, this.saver);
+
+  final FakeUserSettingsRepository watcher;
+  final FirestoreUserSettingsRepository saver;
+
+  @override
+  Stream<UserSettings> watch(String uid) => watcher.watch(uid);
+
+  @override
+  Future<Result<void, Failure>> saveLanguage(
+    String uid,
+    AppLanguage language,
+  ) => saver.saveLanguage(uid, language);
+
+  @override
+  Future<Result<void, Failure>> saveTheme(String uid, ThemePreference theme) =>
+      saver.saveTheme(uid, theme);
+
+  @override
+  Future<Result<void, Failure>> saveTextScale(String uid, int? percent) =>
+      saver.saveTextScale(uid, percent);
+}
+
+/// Pumps the app signed in on S34 (or [location]) with [settings].
+Future<void> _pumpSettings(
+  WidgetTester tester, {
+  required UserSettingsRepository settings,
+  String location = '/household/settings',
+  Size size = const Size(360, 800),
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+  Locale locale = const Locale('vi'),
+  RecordingErrorReporter? reporter,
+}) => pumpAuthApp(
+  tester,
+  auth: FakeAuthService.signedIn(),
+  settings: settings,
+  location: location,
+  size: size,
+  brightness: brightness,
+  textScale: textScale,
+  locale: locale,
+  reporter: reporter,
+);
+
+/// The [SettingsChoiceRow] showing [label].
+Finder _row(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byType(SettingsChoiceRow),
+);
+
+/// The one semantics node of the row showing [label].
+Finder _rowNode(String label) =>
+    find.descendant(of: _row(label), matching: find.byType(MergeSemantics));
+
+Future<void> _tapRow(WidgetTester tester, String label) async {
+  await tester.ensureVisible(_row(label));
+  await tester.pumpAndSettle();
+  await tester.tap(_row(label));
+  await tester.pumpAndSettle();
+}
+
+Brightness _brightness(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(SettingsScreen))).brightness;
+
+double _textScale(WidgetTester tester, Finder finder) =>
+    MediaQuery.textScalerOf(tester.element(finder)).scale(1);
+
+void main() {
+  late AppLocalizations vi;
+  late AppLocalizations en;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(const Locale('vi'));
+    en = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  group('the way to S34', () {
+    testWidgets('on a phone, the "Cài đặt" row under the household tab', (
+      tester,
+    ) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        location: '/household',
+      );
+      final row = find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(vi.navSettings),
+      );
+      expect(row, findsOneWidget);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(pathOf(tester), '/household/settings');
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text(vi.settingsLanguageHeading), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), '/household');
+    });
+
+    testWidgets('on a wide window, the sidebar item, with the page heading', (
+      tester,
+    ) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        location: '/home',
+        size: const Size(1280, 800),
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppSidebarNav),
+          matching: find.text(vi.navSettings),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pathOf(tester), '/household/settings');
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DestinationPage),
+          matching: find.text(vi.navSettings),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('language', () {
+    testWidgets('choosing English turns the whole app English at once and '
+        'saves it', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+      expect(find.text(vi.settingsDisplayHeading), findsOneWidget);
+
+      await _tapRow(tester, vi.languageEnglish);
+
+      expect(find.text(en.settingsDisplayHeading), findsOneWidget);
+      expect(find.text(en.navHousehold), findsOneWidget);
+      expect(find.text(vi.settingsDisplayHeading), findsNothing);
+      expect(pathOf(tester), '/household/settings');
+      expect(settings.calls, [
+        (
+          method: FakeSettingsMethod.language,
+          uid: testUser.uid,
+          value: AppLanguage.en,
+        ),
+      ]);
+      // The preview follows the language, whatever the currency.
+      expect(
+        find.text(en.settingsPreviewSample('₫20,000', 'Nov 24, 2026')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the preview shows Vietnamese numbers and dates', (
+      tester,
+    ) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+      expect(
+        find.text(vi.settingsPreviewSample('20.000 ₫', '24/11/2026')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a change made on another device arrives through the '
+        'listener', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+
+      settings.emit(const UserSettings(language: AppLanguage.en));
+      await tester.pumpAndSettle();
+      expect(find.text(en.settingsLanguageHeading), findsOneWidget);
+
+      settings.emit(
+        const UserSettings(
+          language: AppLanguage.en,
+          theme: ThemePreference.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_brightness(tester), Brightness.dark);
+    });
+
+    testWidgets('each row is a checked or unchecked item of one group, read '
+        'in its own language', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(
+          const UserSettings(language: AppLanguage.vi),
+        ),
+      );
+
+      final vietnamese = tester.getSemantics(_rowNode(vi.languageVietnamese));
+      expect(
+        vietnamese,
+        isSemantics(
+          label: vi.languageVietnamese,
+          isInMutuallyExclusiveGroup: true,
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(vietnamese.getSemanticsData().locale, const Locale('vi'));
+      final english = tester.getSemantics(_rowNode(vi.languageEnglish));
+      expect(
+        english,
+        isSemantics(
+          label: vi.languageEnglish,
+          isInMutuallyExclusiveGroup: true,
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+        ),
+      );
+      expect(english.getSemanticsData().locale, const Locale('en'));
+      // The selection is shown by a check mark too, not by colour alone.
+      expect(
+        find.descendant(
+          of: _row(vi.languageVietnamese),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _row(vi.languageEnglish),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+  });
+
+  group('appearance', () {
+    testWidgets('Sáng, Tối and Theo hệ thống change the theme', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings);
+      expect(_brightness(tester), Brightness.light);
+
+      await _tapRow(tester, vi.settingsThemeDark);
+      expect(_brightness(tester), Brightness.dark);
+
+      await _tapRow(tester, vi.settingsThemeLight);
+      expect(_brightness(tester), Brightness.light);
+
+      await _tapRow(tester, vi.settingsThemeSystem);
+      expect(_brightness(tester), Brightness.light);
+      expect(settings.calls.map((c) => c.value), [
+        ThemePreference.dark,
+        ThemePreference.light,
+        ThemePreference.system,
+      ]);
+    });
+
+    testWidgets('Sáng wins over a dark system', (tester) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        brightness: Brightness.dark,
+      );
+      expect(_brightness(tester), Brightness.dark);
+
+      await _tapRow(tester, vi.settingsThemeLight);
+
+      expect(_brightness(tester), Brightness.light);
+    });
+  });
+
+  group('text size', () {
+    testWidgets('the switch and the slider set the text size of every '
+        'screen; the switch goes back to the system size', (tester) async {
+      final settings = FakeUserSettingsRepository();
+      await _pumpSettings(tester, settings: settings, textScale: 1.3);
+      final slider = find.byType(Slider);
+      expect(tester.widget<Slider>(slider).onChanged, isNull);
+      expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
+
+      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      await tester.tap(find.text(vi.settingsTextSizeSystem));
+      await tester.pumpAndSettle();
+      // Off: the system size, on the slider's steps, becomes the user's.
+      expect(settings.calls.last.value, 130);
+      expect(tester.widget<Slider>(slider).onChanged, isNotNull);
+      expect(tester.widget<Slider>(slider).value, 130);
+
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      await tester.drag(slider, const Offset(1000, 0));
+      await tester.pumpAndSettle();
+
+      expect(settings.calls.last, (
+        method: FakeSettingsMethod.textScale,
+        uid: testUser.uid,
+        value: 200,
+      ));
+      expect(_textScale(tester, find.byType(SettingsScreen)), 2);
+      expect(tester.takeException(), isNull);
+
+      // Another screen: Home.
+      routerOf(tester).go('/home');
+      await tester.pumpAndSettle();
+      expect(_textScale(tester, find.byType(DestinationPage)), 2);
+
+      routerOf(tester).go('/household/settings');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      await tester.tap(find.text(vi.settingsTextSizeSystem));
+      await tester.pumpAndSettle();
+
+      expect(settings.calls.last.value, isNull);
+      expect(settings.settings?.textScalePercent, isNull);
+      expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
+    });
+
+    testWidgets('a nonlinear system text size is measured at the body size', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository();
+      setUpTestView(tester, size: const Size(360, 800));
+      tester.platformDispatcher.defaultRouteNameTestValue =
+          '/household/settings';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await tester.pumpWidget(
+        appWithAuth(
+          FakeAuthService.signedIn(),
+          settings: settings,
+          // The system scaler, as Android 14+ gives it at 200%.
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const _NonlinearScaler()),
+              child: const OurMoneyApp(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.settingsTextSizeValue(200)), findsOneWidget);
+
+      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      await tester.tap(find.text(vi.settingsTextSizeSystem));
+      await tester.pumpAndSettle();
+
+      expect(settings.calls.last.value, 200);
+    });
+
+    testWidgets('a refused slider save goes back to the saved size', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository(
+        const UserSettings(textScalePercent: 150),
+      )..resultFor = (_) => const Err(SyncRejectedFailure());
+      await _pumpSettings(tester, settings: settings);
+      final slider = find.byType(Slider);
+
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      await tester.drag(slider, const Offset(1000, 0));
+      await tester.pumpAndSettle();
+
+      expect(settings.calls.last.value, 200);
+      expect(find.text(vi.settingsSaveFailed), findsOneWidget);
+      expect(tester.widget<Slider>(slider).value, 150);
+      expect(find.text(vi.settingsTextSizeValue(150)), findsOneWidget);
+    });
+
+    testWidgets('a size changed on another device moves the slider', (
+      tester,
+    ) async {
+      final settings = FakeUserSettingsRepository(
+        const UserSettings(textScalePercent: 150),
+      );
+      await _pumpSettings(tester, settings: settings);
+
+      settings.emit(const UserSettings(textScalePercent: 120));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 120);
+      expect(find.text(vi.settingsTextSizeValue(120)), findsOneWidget);
+    });
+
+    testWidgets('the slider reads its value as a percentage', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(
+          const UserSettings(textScalePercent: 150),
+        ),
+      );
+
+      final node = find.semantics.byValue('150%').evaluate().single;
+      expect(node.getSemanticsData().increasedValue, '160%');
+      expect(node.getSemanticsData().decreasedValue, '140%');
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('a refused save shows a snackbar and is reported once, with '
+      'the code only', (tester) async {
+    final reporter = RecordingErrorReporter();
+    final watcher = FakeUserSettingsRepository();
+    final doc = FakeSettingsDoc(
+      FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+    );
+    await _pumpSettings(
+      tester,
+      reporter: reporter,
+      settings: _RefusingRepository(
+        watcher,
+        FirestoreUserSettingsRepository(
+          reporter: reporter,
+          firestore: FakeSettingsFirestore(FakeSettingsCollection(doc)),
+        ),
+      ),
+    );
+
+    await _tapRow(tester, vi.settingsThemeDark);
+
+    expect(find.text(vi.settingsSaveFailed), findsOneWidget);
+    expect(doc.writes.single.$1, {'theme_mode': 'dark'});
+    expect(reporter.recorded.map((r) => '${r.error}'), [
+      'SaveSettingsFailedError(permission-denied)',
+    ]);
+    expect(reporter.recorded.single.reason, saveSettingsFailedReason);
+  });
+
+  testWidgets('a refused save on the fake rolls the choice back', (
+    tester,
+  ) async {
+    final settings = FakeUserSettingsRepository()
+      ..resultFor = (_) => const Err(SyncRejectedFailure());
+    await _pumpSettings(tester, settings: settings);
+
+    await _tapRow(tester, vi.settingsThemeDark);
+
+    expect(find.text(vi.settingsSaveFailed), findsOneWidget);
+    expect(_brightness(tester), Brightness.light);
+  });
+
+  testWidgets('touch targets meet the guidelines', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    for (final label in [
+      vi.languageVietnamese,
+      vi.settingsThemeSystem,
+      vi.settingsThemeDark,
+    ]) {
+      expect(
+        tester.getSize(_row(label)).height,
+        greaterThanOrEqualTo(settingsChoiceRowMinHeight),
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('the selected row is bold', (tester) async {
+    await _pumpSettings(
+      tester,
+      settings: FakeUserSettingsRepository(
+        const UserSettings(theme: ThemePreference.dark),
+      ),
+    );
+
+    FontWeight? weightOf(String label) => tester
+        .renderObject<RenderParagraph>(find.text(label))
+        .text
+        .style
+        ?.fontWeight;
+    expect(weightOf(vi.settingsThemeDark), FontWeight.w700);
+    expect(weightOf(vi.settingsThemeLight), isNot(FontWeight.w700));
+  });
+}
+
+/// A system text scaler that, like Android 14+, grows small text more than
+/// large text: body text (16) doubles, 100 grows only to 110.
+class _NonlinearScaler extends TextScaler {
+  const new();
+
+  @override
+  double scale(double fontSize) =>
+      fontSize <= 16 ? fontSize * 2 : fontSize + 10;
+
+  @override
+  double get textScaleFactor => 2;
+}

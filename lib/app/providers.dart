@@ -1,10 +1,14 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart'
+    show Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -115,3 +119,83 @@ typedef LinkOpener = Future<bool> Function(Uri uri);
 @Riverpod(keepAlive: true)
 LinkOpener linkOpener(Ref ref) =>
     (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+
+/// The app's single [UserSettingsRepository]. Overridden in `bootstrap`
+/// with the Firestore adapter.
+@Riverpod(keepAlive: true)
+UserSettingsRepository userSettingsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'userSettingsRepositoryProvider must be overridden.',
+    );
+
+/// The signed-in user's [UserSettings]: `null` while nobody is signed in,
+/// loading until the repository answers, then every change, including
+/// changes made on another device.
+///
+/// Like the consent state, Firestore is read only after sign-in.
+@Riverpod(keepAlive: true)
+Stream<UserSettings?> userSettings(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(userSettingsRepositoryProvider).watch(uid);
+}
+
+/// The settings the app applies now: the signed-in user's, or
+/// [UserSettings.defaults] (follow the device) while nobody is signed in,
+/// while they load and when they cannot be read.
+@Riverpod(keepAlive: true)
+UserSettings currentUserSettings(Ref ref) {
+  final settings = ref.watch(userSettingsProvider);
+  if (settings.isLoading || settings.hasError) return UserSettings.defaults;
+  return settings.value ?? UserSettings.defaults;
+}
+
+/// The device's language codes, in the user's order (`['vi']`, `['fr',
+/// 'en']`), updated as soon as they change while the app is open.
+@Riverpod(keepAlive: true)
+class DeviceLanguages extends _$DeviceLanguages {
+  @override
+  List<String> build() {
+    final binding = WidgetsBinding.instance;
+    final observer = _LocalesObserver((locales) => state = _codesOf(locales));
+    binding.addObserver(observer);
+    ref.onDispose(() => binding.removeObserver(observer));
+    return _codesOf(binding.platformDispatcher.locales);
+  }
+
+  static List<String> _codesOf(List<Locale>? locales) => [
+    for (final locale in locales ?? const <Locale>[]) locale.languageCode,
+  ];
+}
+
+class _LocalesObserver with WidgetsBindingObserver {
+  new(this.onChange);
+
+  final void Function(List<Locale>? locales) onChange;
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => onChange(locales);
+}
+
+/// The language the app is shown in: the user's choice when signed in and
+/// read, otherwise the first device language the app has, otherwise
+/// Vietnamese (FR-43).
+@Riverpod(keepAlive: true)
+AppLanguage appLanguage(Ref ref) => appLanguageFor(
+  chosen: ref.watch(currentUserSettingsProvider.select((s) => s.language)),
+  deviceLanguageCodes: ref.watch(deviceLanguagesProvider),
+);
+
+/// Keeps the language of the Firebase Auth emails (verification, password
+/// reset) in line with the language the app is shown in.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+void authEmailLanguage(Ref ref) {
+  final auth = ref.watch(authServiceProvider);
+  ref.listen(
+    appLanguageProvider,
+    (_, language) => auth.useLanguage(language.code),
+    fireImmediately: true,
+  );
+}

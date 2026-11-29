@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
+import 'fake_auth_service.dart';
+import 'fake_user_settings_repository.dart';
 import 'theme_harness.dart';
 
 /// Path of a root route outside the shell that shows a [FullScreenPage],
@@ -30,7 +33,7 @@ Future<GoRouter> pumpShell(
   WidgetTester tester, {
   String location = '/home',
   Size size = compactSize,
-  Locale locale = appLocale,
+  Locale locale = fallbackLocale,
   double textScale = 1,
   bool highContrast = false,
   Brightness brightness = Brightness.light,
@@ -41,6 +44,7 @@ Future<GoRouter> pumpShell(
     textScale: textScale,
     highContrast: highContrast,
     brightness: brightness,
+    locales: [locale],
   );
   final router = GoRouter(
     initialLocation: location,
@@ -58,6 +62,12 @@ Future<GoRouter> pumpShell(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        authServiceProvider.overrideWithValue(FakeAuthService.signedIn()),
+        userSettingsRepositoryProvider.overrideWithValue(
+          FakeUserSettingsRepository(),
+        ),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         theme: buildAppTheme(Brightness.light),

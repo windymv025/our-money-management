@@ -253,11 +253,7 @@ void main() {
       final reporter = RecordingErrorReporter();
       await pumpAuthApp(
         tester,
-        auth: FirebaseAuthService(
-          languageCode: 'vi',
-          reporter: reporter,
-          isWeb: false,
-        ),
+        auth: FirebaseAuthService(reporter: reporter, isWeb: false),
         reporter: reporter,
       );
 
