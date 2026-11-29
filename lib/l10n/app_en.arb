@@ -119,5 +119,12 @@
   "homeScreenHintStepConfirm": "Tap \"Add\", then open OurMoney from the new icon.",
   "homeScreenHintWhyHeading": "Why add it",
   "homeScreenHintWhyData": "If you do not open OurMoney in Safari for 7 days, Safari may delete changes on this phone that are not synced yet. Opened from the Home Screen, it does not have this limit.",
-  "homeScreenHintWhyReminders": "Reminders to record only work once OurMoney is on your Home Screen."
+  "homeScreenHintWhyReminders": "Reminders to record only work once OurMoney is on your Home Screen.",
+  "updateRequiredTitle": "Update OurMoney",
+  "updateRequiredBody": "This version of OurMoney is out of date and can no longer be used. Update to the new version to continue.",
+  "updateRequiredVersions": "This version: {current} · Required: {minimum}",
+  "updateRequiredActionAndroid": "Update on Google Play",
+  "updateRequiredActionWeb": "Reload to update",
+  "updateRequiredWebTabsHint": "If OurMoney is open in another tab or window, close it, then reload.",
+  "updateRequiredOpenFailed": "Could not open Google Play. Open Google Play and search for OurMoney."
 }

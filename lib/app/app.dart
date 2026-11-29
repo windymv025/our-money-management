@@ -5,6 +5,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/update/update_required_gate.dart';
 
 /// The language shown when neither the user nor the device names one the
 /// app has (FR-43).
@@ -48,6 +49,9 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// in line with the app's ([authEmailLanguageProvider]) for as long as the
 /// app runs. The language ([appLanguageProvider]), light or dark, and the
 /// text size follow the user's settings ([currentUserSettingsProvider]).
+/// While this build is below the Remote Config `min_app_version`,
+/// [UpdateRequiredGate] shows S7 ("Cần cập nhật OurMoney") instead of
+/// everything else, sign-in and consent included.
 class OurMoneyApp extends ConsumerWidget {
   /// Creates the root widget. Tests may pass other [localizationsDelegates],
   /// such as longer strings for the layout tests.
@@ -80,7 +84,7 @@ class OurMoneyApp extends ConsumerWidget {
       themeMode: themeModeOf(theme),
       builder: (context, child) => applyTextScale(
         context,
-        child ?? const SizedBox.shrink(),
+        UpdateRequiredGate(child: child ?? const SizedBox.shrink()),
         textScalePercent,
       ),
       debugShowCheckedModeBanner: false,

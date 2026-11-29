@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart'
     show Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
+import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
@@ -17,6 +18,7 @@ import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -246,3 +248,56 @@ PageReloader pageReloader(Ref ref) => reloadPage;
 @Riverpod(keepAlive: true)
 HomeScreenHintService homeScreenHintService(Ref ref) =>
     const NoHomeScreenHintService();
+
+/// The app's single [FeatureFlags]: [BundledFeatureFlags] (the bundled
+/// defaults) unless `bootstrap` overrides it with Remote Config. Tests
+/// override it.
+@Riverpod(keepAlive: true)
+FeatureFlags featureFlags(Ref ref) => const BundledFeatureFlags();
+
+/// The Remote Config values: loading until [FeatureFlags] answers (at once),
+/// then every change.
+@Riverpod(keepAlive: true)
+Stream<FeatureFlagValues> featureFlagValues(Ref ref) =>
+    ref.watch(featureFlagsProvider).watch();
+
+/// The Remote Config values the app applies now: the latest, or
+/// [FeatureFlagValues.defaults] while they load and if they fail.
+@Riverpod(keepAlive: true)
+FeatureFlagValues currentFeatureFlags(Ref ref) {
+  final values = ref.watch(featureFlagValuesProvider);
+  if (values.isLoading || values.hasError) return FeatureFlagValues.defaults;
+  return values.value ?? FeatureFlagValues.defaults;
+}
+
+/// The version of the running build ([appVersion]). Tests override it.
+@Riverpod(keepAlive: true)
+AppVersion runningAppVersion(Ref ref) => AppVersion.tryParse(appVersion)!;
+
+/// Whether this build is below `min_app_version`, so S7 replaces the whole
+/// app. Never while the values load or fail (fail open).
+@Riverpod(keepAlive: true)
+bool updateRequired(Ref ref) => isUpdateRequired(
+  ref.watch(currentFeatureFlagsProvider.select((v) => v.minAppVersion)),
+  ref.watch(runningAppVersionProvider),
+);
+
+/// Starts updating the app; returns whether it could start.
+typedef AppUpdateLauncher = Future<bool> Function();
+
+/// What the S7 button does: on Android, opens the app's Google Play page
+/// ([playStoreListing] of the flavor) through [linkOpenerProvider]; on web,
+/// reloads the page into the newest build ([updateWebApp]). Tests override
+/// it.
+@Riverpod(keepAlive: true)
+AppUpdateLauncher appUpdateLauncher(Ref ref) {
+  if (ref.watch(isWebProvider)) {
+    return () async {
+      updateWebApp();
+      return true;
+    };
+  }
+  final listing = playStoreListing(ref.watch(flavorProvider));
+  final open = ref.watch(linkOpenerProvider);
+  return () => open(listing);
+}

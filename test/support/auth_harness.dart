@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -12,6 +13,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
@@ -31,7 +33,9 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// follow the device) on a view of [size] and a device in [locale], opening
 /// [location] like a deep link, and lets it settle. The sign-out ports
 /// ([localData], [pendingChanges], [push], [pageReloader]) and
-/// [homeScreenHint] (S5 never shows) default as in [appWithAuth].
+/// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
+/// the S7 ports ([featureFlags], [runningVersion], [appUpdateLauncher],
+/// [flavor]).
 ///
 /// With [longText], every string is 40% longer ([LongTextLocalizations]).
 /// Returns the app's [GoRouter].
@@ -48,6 +52,10 @@ Future<GoRouter> pumpAuthApp(
   PageReloader? pageReloader,
   LinkOpener? linkOpener,
   HomeScreenHintService? homeScreenHint,
+  FeatureFlags? featureFlags,
+  AppVersion? runningVersion,
+  AppUpdateLauncher? appUpdateLauncher,
+  Flavor flavor = Flavor.dev,
   bool isWeb = false,
   String? location,
   Locale locale = fallbackLocale,
@@ -81,6 +89,10 @@ Future<GoRouter> pumpAuthApp(
       pageReloader: pageReloader,
       linkOpener: linkOpener,
       homeScreenHint: homeScreenHint,
+      featureFlags: featureFlags,
+      runningVersion: runningVersion,
+      appUpdateLauncher: appUpdateLauncher,
+      flavor: flavor,
       isWeb: isWeb,
       child: longText
           ? const OurMoneyApp(
@@ -93,9 +105,9 @@ Future<GoRouter> pumpAuthApp(
   return routerOf(tester);
 }
 
-/// The app's [GoRouter].
+/// The app's [GoRouter], also while S7 hides the navigator.
 GoRouter routerOf(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(Navigator).first))
+    ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
         .read(routerProvider);
 
 /// The current path of the app's router.

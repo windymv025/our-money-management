@@ -13,10 +13,12 @@ import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
+import '../support/fake_feature_flags.dart';
 import '../support/fake_home_screen_hint_service.dart';
 import '../support/long_text_localizations.dart';
 
@@ -28,7 +30,7 @@ const List<({String name, Size size, double textScale})> _layouts = [
   (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
 ];
 
-/// Every screen of Epic 1, S36 and S5 included, at 360×800 with 200% text
+/// Every screen of Epic 1, S36, S5 and S7 included, at 360×800 with 200% text
 /// and at 320×640 with 100% text, with every string 40% longer, in both
 /// languages (NFR-11, DESIGN "Co giãn chữ"): nothing overflows, so nothing
 /// needs a sideways scroll. An overflow is a Flutter error, which fails the
@@ -46,6 +48,10 @@ void main() {
     expect(long.settingsTextSizeValue(150), startsWith('150%'));
     expect(long.pendingSyncCount(3), startsWith(base.pendingSyncCount(3)));
     expect(long.signOutSyncing(3), startsWith(base.signOutSyncing(3)));
+    expect(
+      long.updateRequiredVersions('0.1.0', '0.2.0'),
+      startsWith(base.updateRequiredVersions('0.1.0', '0.2.0')),
+    );
     expect(
       long.signOutPendingTitle(3),
       startsWith(base.signOutPendingTitle(3)),
@@ -137,6 +143,53 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(last.hitTestable(), findsOneWidget);
         });
+
+        for (final isWeb in [false, true]) {
+          testWidgets(
+            'UpdateRequiredScreen (S7, ${isWeb ? 'web' : 'Android'})',
+            (tester) async {
+              await pumpAuthApp(
+                tester,
+                auth: FakeAuthService.signedIn(),
+                featureFlags: FakeFeatureFlags.withMinVersion('99.0.0'),
+                linkOpener: (_) async => false,
+                isWeb: isWeb,
+                location: '/home',
+                locale: locale,
+                size: layout.size,
+                textScale: layout.textScale,
+                longText: true,
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.byType(UpdateRequiredScreen), findsOneWidget);
+              final strings = lookupAppLocalizations(locale);
+              final action = find.text(
+                lengthened(
+                  isWeb
+                      ? strings.updateRequiredActionWeb
+                      : strings.updateRequiredActionAndroid,
+                ),
+              );
+              await tester.ensureVisible(action);
+              await tester.pumpAndSettle();
+              await tester.tap(action);
+              await tester.pumpAndSettle();
+              // The longest content: the error line on Android, the tabs
+              // reminder on web.
+              final last = find.text(
+                lengthened(
+                  isWeb
+                      ? strings.updateRequiredWebTabsHint
+                      : strings.updateRequiredOpenFailed,
+                ),
+              );
+              await tester.ensureVisible(last);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              expect(last.hitTestable(), findsOneWidget);
+            },
+          );
+        }
 
         for (final pending in [0, 3]) {
           testWidgets('SignOutDialog, $pending pending', (tester) async {

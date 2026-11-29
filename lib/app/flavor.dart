@@ -52,3 +52,18 @@ String? _normalize(String? value) {
   final trimmed = value.trim();
   return trimmed.isEmpty ? null : trimmed;
 }
+
+/// The Android application ID of [flavor] (`android/app/build.gradle.kts`:
+/// `com.ourmoney.app`, plus `.dev` for `dev`).
+String applicationIdOf(Flavor flavor) => switch (flavor) {
+  Flavor.dev => 'com.ourmoney.app.dev',
+  Flavor.prod => 'com.ourmoney.app',
+};
+
+/// The Google Play page of the app of [flavor], where S7 sends Android users
+/// to update.
+Uri playStoreListing(Flavor flavor) => Uri.https(
+  'play.google.com',
+  '/store/apps/details',
+  {'id': applicationIdOf(flavor)},
+);

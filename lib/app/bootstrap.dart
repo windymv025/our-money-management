@@ -20,10 +20,12 @@ import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
+import 'package:our_money/services/impl/firebase/firebase_feature_flags.dart';
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
@@ -69,6 +71,14 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// S5 ("Thêm vào màn hình chính") uses `createHomeScreenHintService()`,
 /// chosen when compiling (not by [isWeb]): in a browser it asks whether it
 /// runs in a Safari tab on an iPhone; elsewhere S5 never shows.
+///
+/// Remote Config values (`min_app_version`, switches, plan limits) come from
+/// [featureFlags], by default Firebase Remote Config on a real project and
+/// the bundled defaults alone on the Emulator, created after the backend is
+/// initialized; it reports start failures and unreadable values to the same
+/// [ErrorReporter]. The app starts with the values activated at an earlier
+/// start, never waiting for a fetch; S7 replaces the app while this build is
+/// below `min_app_version`.
 void bootstrap(
   Flavor flavor, {
   BackendTarget? target,
@@ -79,6 +89,7 @@ void bootstrap(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   LocalDataRepository? localData,
+  FeatureFlags? featureFlags,
   bool isWeb = kIsWeb,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
@@ -113,6 +124,15 @@ void bootstrap(
             localDataRepositoryProvider.overrideWithValue(
               localData ??
                   FirestoreLocalDataRepository(reporter: errorReporter),
+            ),
+            featureFlagsProvider.overrideWithValue(
+              featureFlags ??
+                  (backendTarget.usesEmulator
+                      ? const BundledFeatureFlags()
+                      : FirebaseFeatureFlags(
+                          reporter: errorReporter,
+                          flavor: flavor,
+                        )),
             ),
             homeScreenHintServiceProvider.overrideWithValue(
               createHomeScreenHintService(),

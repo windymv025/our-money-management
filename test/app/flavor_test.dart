@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/flavor.dart';
 
@@ -48,5 +50,27 @@ void main() {
         throwsStateError,
       );
     });
+  });
+
+  test('the Android application ID of each flavor, as in build.gradle.kts', () {
+    expect(applicationIdOf(Flavor.prod), 'com.ourmoney.app');
+    expect(applicationIdOf(Flavor.dev), 'com.ourmoney.app.dev');
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    final id = RegExp('applicationId = "([^"]+)"').firstMatch(gradle)!;
+    final suffix = RegExp('applicationIdSuffix = "([^"]+)"')
+        .firstMatch(gradle)!;
+    expect(applicationIdOf(Flavor.prod), id.group(1));
+    expect(applicationIdOf(Flavor.dev), '${id.group(1)}${suffix.group(1)}');
+  });
+
+  test('the Google Play page of each flavor', () {
+    expect(
+      playStoreListing(Flavor.prod).toString(),
+      'https://play.google.com/store/apps/details?id=com.ourmoney.app',
+    );
+    expect(
+      playStoreListing(Flavor.dev).toString(),
+      'https://play.google.com/store/apps/details?id=com.ourmoney.app.dev',
+    );
   });
 }

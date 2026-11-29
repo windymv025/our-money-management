@@ -461,6 +461,139 @@ Manual checks after a deploy to `dev` (Vuong):
 - [ ] Offline (DevTools > Network > Offline) and reload: the app opens.
   Deploy again, reload twice: the second reload runs the new build.
 
+## Remote config and forced update (Story 1.10)
+
+The app reads its remote settings from Firebase Remote Config through the
+`FeatureFlags` port (`lib/services/feature_flags.dart`; the Firebase adapter
+is `lib/services/impl/firebase/firebase_feature_flags.dart`). Binding
+decisions: AD-12, AD-14, AD-18.
+
+- **Keys** (`snake_case`; the bundled default in brackets, the same map
+  `featureFlagDefaults` in the app and `defaultValue` in
+  `remoteconfig.template.json`, kept equal by a test):
+  - `min_app_version` STRING [`0.0.0`]: the lowest app version that may run.
+    A build below it shows S7 ("Cần cập nhật OurMoney") instead of the whole
+    app, S1 and S2 included.
+  - `backend_provider` STRING [`firestore`]: where a household's data lives,
+    either one provider name for every household or JSON
+    `{"default": "firestore", "households": {"<household_id>": "firestore"}}`.
+    Only `firestore` exists.
+  - `ai_assistant_enabled`, `ads_enabled` BOOLEAN [`false`],
+    `ad_interstitial_min_interval_minutes` NUMBER [`10`].
+  - `plan_<plan>_<limit>` NUMBER, plans `free`, `premium`, `ai_ultra_plus`,
+    limits `max_members`, `max_shared_funds`, `photo_storage_mb`,
+    `ai_turns_per_day`; `-1` is no limit. Defaults: `free` 3 / -1 / -1 / 5,
+    `premium` -1 / -1 / -1 / 50, `ai_ultra_plus` all -1 (PRD §5, FR-40).
+
+  Only `min_app_version` changes what the app does in P1; the switches, the
+  plan limits and `backend_provider` are read but not applied (P3).
+- **Wrong values:** a value of the wrong type or form (`"abc"` as a version,
+  `"x"` as a number, `"yes"` as a boolean, an unknown provider, broken JSON)
+  is replaced by the bundled default of that key alone, and the key names
+  (never the values) go to the `ErrorReporter` as
+  `InvalidRemoteConfigError(keys)`, once per set of keys. An unreadable
+  `min_app_version` never blocks.
+- **When values arrive:** at start the app uses the values activated at an
+  earlier start (the bundled defaults the very first time, also offline),
+  never waiting for the network. It then fetches in the background (timeout
+  10 s; at most every 5 minutes on `dev`, every hour on `prod`) and listens
+  for real-time updates, which apply while the app is open. A failed fetch
+  or real-time connection (offline) is not an error and is not reported; a
+  failure to start Remote Config is reported (reason `while reading remote
+  config`) and the app runs on the bundled defaults.
+- **Emulator:** there is no Remote Config Emulator. With
+  `USE_EMULATOR=true` the app uses `BundledFeatureFlags` (the bundled
+  defaults, Remote Config never called); the automation tests play Remote
+  Config with a fake.
+- **Before consent:** Remote Config runs from the start, before S2, since
+  the app needs it to run (S7). A fetch sends the Firebase Installation ID
+  and basic app and device facts (app ID and version, language, time zone,
+  platform); it sends no account or ledger data, and nothing to Analytics.
+
+### Forcing an update
+
+A release that may ever need to be forced must raise `x.y.z` in
+`pubspec.yaml` (a `+build`-only bump cannot be forced, since the app
+ignores `+build`), and `appVersion` in `lib/app/app_version.dart` changes
+with it (a test fails when they differ).
+
+1. Ship the new build first, and wait until it is live for everyone:
+   Play review passed and the rollout at 100%, the web deploy done.
+   Raised earlier, users outside the rollout are stuck on S7 with no build
+   to update to.
+2. In the console (Remote Config of `dev` first, then `prod`), set
+   `min_app_version` to the new build's version as `x.y.z`, the `version` of
+   `pubspec.yaml` without `+build` (the app compares it with the constant
+   `appVersion`, `lib/app/app_version.dart`, which a test keeps equal to
+   `pubspec.yaml`). Versions compare number by number: `0.10.0` is above
+   `0.9.0`, and `0.1` equals `0.1.0`.
+3. Publish. Open apps show S7 within seconds (real-time updates) or at the
+   next fetch; lowering the value again takes S7 away and the app is back
+   on the same screen (dialogs that were open, and input not saved yet,
+   are lost).
+
+On S7, Android opens the Play page of the flavor
+(`https://play.google.com/store/apps/details?id=com.ourmoney.app`, `.dev`
+for `dev`). Web calls `window.ourMoneyUpdate()` (`web/sw_client.js`): it
+marks the next page load in `sessionStorage` (`ourmoney.update_requested`)
+and reloads. That load registers the new build's service worker, waits up
+to 15 seconds for it to install, and switches to it at once, so one tap is
+enough. With another tab or window of the app open, the old build keeps
+running until they are closed (S7 says so); on a build without
+`ourMoneyUpdate` the button simply reloads.
+
+`dev` builds are not on Google Play yet (the Play upload comes with Epic
+5): on a `dev` build the S7 button opens a Play page that may say the item
+is not found, and the app cannot tell. A `dev` tester installs the new
+build by hand.
+
+### Deploying the template
+
+`remoteconfig.template.json` (referenced from `firebase.json`) holds every
+key with its type, default and description. Deploy it with
+`npx firebase-tools@15.37.0 deploy --only remoteconfig --project dev` (then
+`prod`, an "Ask Vuong" action). A template deploy **replaces** the whole
+Remote Config of the project, values set in the console included (a
+raised `min_app_version`, conditions): read the current values in the
+console first and put them in the template, or set them again after the
+deploy.
+
+### `config/app.min_write_schema`
+
+Security Rules read `config/app.min_write_schema` (AD-12; the ledger rules
+of Epic 3 use it). `functions/scripts/init_app_config.ts` creates it: a
+positive integer already there is kept, a missing or wrong value becomes
+`1` (merged, so `policy_version` and `privacy_policy_url` stay as they
+are), and it prints `created`, `updated` or `unchanged`. Running it again
+changes nothing. The script only ever sets `1`; it never raises the value.
+
+A breaking change of the ledger schema raises `min_write_schema` by hand
+in the console (a field of type **number**, as for `policy_version`) and
+`min_app_version` (Remote Config) together, before the release (AD-12):
+writes of older builds are then refused by the Rules (once the ledger
+rules of Epic 3 check it) and the builds are blocked by S7, instead of
+writing the old shape.
+
+```sh
+# Emulator (needs FIRESTORE_EMULATOR_HOST, which emulators:exec sets)
+npx firebase-tools@15.37.0 emulators:exec --only firestore --project demo-ourmoney "npm --prefix functions run init-app-config -- --project demo-ourmoney"
+
+# Real projects: Application Default Credentials of an account with
+# Firestore access (gcloud auth application-default login), and no
+# FIRESTORE_EMULATOR_HOST
+npm --prefix functions run init-app-config -- --project ourmoney-dev
+npm --prefix functions run init-app-config -- --project ourmoney-prod --confirm-prod
+```
+
+Only `demo-ourmoney`, `ourmoney-dev` and `ourmoney-prod` are accepted;
+`ourmoney-prod` needs `--confirm-prod` and is an "Ask Vuong" action. The
+script lives outside `src/`, so it is never deployed with the Commands.
+
+Still to do by Vuong after the merge: deploy the template to `dev`, run
+`init-app-config --project ourmoney-dev`, then on the `dev` build raise
+`min_app_version` and check S7 and its button on Android and web, and
+lower it again; `prod` later, on purpose.
+
 ## Console checklist (Vuong)
 
 Done by the agent on 2026-11-28 (Firebase MCP): projects `ourmoney-dev` and
@@ -525,6 +658,9 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
 - `prod` holds the family's real data from the first P1 release. Never write
   test data to it, never run tests or scripts against it, and deploy to it
   only on purpose (an "Ask Vuong" action) after the same change is on `dev`.
+  The one exception is environment setup that goes with such a deliberate
+  deploy (for example `init-app-config --project ourmoney-prod
+  --confirm-prod`): also an "Ask Vuong" action, and never test data.
 - Every deploy names its targets (`--only firestore:rules`, `--only storage`,
   `--only functions`), never a plain `firebase deploy`, and names the project
   (`--project dev` or `--project prod`).

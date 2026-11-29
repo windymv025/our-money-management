@@ -1,5 +1,6 @@
 {
-  // Type-checks src/ and test/ (lint, editor). The build uses tsconfig.build.json.
+  // Type-checks src/, test/ and scripts/ (lint, editor). The build uses
+  // tsconfig.build.json, which compiles src/ only, so scripts/ is never deployed.
   // Sources import each other with `.ts` extensions so Node runs the tests
   // straight from TypeScript (type stripping); the build rewrites them to `.js`.
   "compilerOptions": {
@@ -21,5 +22,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "scripts"]
 }

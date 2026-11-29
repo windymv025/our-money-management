@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -35,7 +36,9 @@ import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/update/update_required_screen.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
@@ -46,6 +49,7 @@ import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_servic
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
 import 'support/screenshots.dart';
+import 'support/web_update_stub.dart';
 
 const String _emulatorHostDefine = String.fromEnvironment('EMULATOR_HOST');
 
@@ -102,6 +106,14 @@ void main() {
     // after the first consent.
     final homeScreenHint = _SafariIphoneTab();
 
+    // Remote Config has no Emulator: the test plays it, starting from the
+    // bundled defaults. The S7 button never opens Google Play (Android: a
+    // counting launcher) or reloads the page (web: a stubbed
+    // window.ourMoneyUpdate).
+    final remoteConfig = _RemoteConfig();
+    addTearDown(remoteConfig.close);
+    var updateLaunches = 0;
+
     // The real browser service runs here: headless Chrome is not Safari on
     // an iPhone.
     if (kIsWeb) {
@@ -137,6 +149,15 @@ void main() {
           ),
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
+          featureFlagsProvider.overrideWithValue(remoteConfig),
+          // On web the real launcher runs (updateWebApp, then
+          // window.ourMoneyUpdate, stubbed below); on Android it would open
+          // Google Play, so it only counts.
+          if (!kIsWeb)
+            appUpdateLauncherProvider.overrideWithValue(() async {
+              updateLaunches++;
+              return true;
+            }),
           analyticsServiceProvider.overrideWithValue(
             kIsWeb ? const NoopAnalyticsService() : FirebaseAnalyticsService(),
           ),
@@ -225,6 +246,32 @@ void main() {
     expect(find.byType(HomeScreenHintSheet), findsNothing);
     await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
     await takeScreenshot(binding, tester, '03-home');
+
+    // min_app_version is raised above this build while the app is open: S7
+    // replaces the whole app; its button starts the update.
+    remoteConfig.setMinAppVersion('999.0.0');
+    await _pumpUntilFound(tester, find.byType(UpdateRequiredScreen));
+    expect(find.byType(AppShell), findsNothing);
+    expect(find.text(l10n.updateRequiredTitle), findsOneWidget);
+    final updateAction = kIsWeb
+        ? l10n.updateRequiredActionWeb
+        : l10n.updateRequiredActionAndroid;
+    await takeScreenshot(binding, tester, '03b-update-required');
+    // On web: the page script's update function, without the reload.
+    installWebUpdateStub();
+    await _tap(tester, find.text(updateAction));
+    if (kIsWeb) {
+      expect(webUpdateStubCalls, 1);
+      expect(updateLaunches, 0);
+    } else {
+      expect(updateLaunches, 1);
+    }
+
+    // Lowered again: back on Home, where the user was.
+    remoteConfig.setMinAppVersion('0.0.0');
+    await _pumpUntilFound(tester, find.text(l10n.emptyHomeTitle));
+    expect(find.byType(UpdateRequiredScreen), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
 
     // Error reports are on now; Analytics was not chosen.
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
@@ -521,6 +568,30 @@ class _SafariIphoneTab implements HomeScreenHintService {
 
   @override
   void markShown() => marks++;
+}
+
+/// Remote Config as the test sets it: the bundled defaults, then every
+/// value given to [setMinAppVersion].
+class _RemoteConfig implements FeatureFlags {
+  final StreamController<FeatureFlagValues> _changes =
+      StreamController.broadcast();
+  FeatureFlagValues _current = FeatureFlagValues.defaults;
+
+  @override
+  Stream<FeatureFlagValues> watch() async* {
+    yield _current;
+    yield* _changes.stream;
+  }
+
+  /// Publishes `min_app_version` [version], as Vuong does in the console.
+  void setMinAppVersion(String version) {
+    _current = FeatureFlagValues.fromRaw({
+      FeatureFlagKeys.minAppVersion: version,
+    });
+    _changes.add(_current);
+  }
+
+  Future<void> close() => _changes.close();
 }
 
 /// Waits until `users/{uid}.[field]` on the Emulator server is [expected]:
