@@ -1,0 +1,28 @@
+{
+  "permissions": [
+    "read_book",
+    "record_transactions",
+    "manage_accounts_and_categories",
+    "manage_own_private_funds",
+    "manage_members",
+    "buy_plan"
+  ],
+  "access": {
+    "owner": [
+      "read_book",
+      "record_transactions",
+      "manage_accounts_and_categories",
+      "manage_own_private_funds",
+      "manage_members",
+      "buy_plan"
+    ],
+    "editor": [
+      "read_book",
+      "record_transactions",
+      "manage_own_private_funds",
+      "buy_plan"
+    ],
+    "locked_editor": ["read_book", "buy_plan"],
+    "viewer": ["read_book"]
+  }
+}

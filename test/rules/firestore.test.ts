@@ -3,8 +3,10 @@
 // reads only their own) and `audit_log`; each user's own settings document
 // `users/{uid}`; and the household paths of Story 2.1 (`households`,
 // `members` and their collection group, `memberships`, `settings`,
-// `categories`).
+// `categories`); and the FR-5 role table on those paths through the
+// helper of roles.ts (Story 2.2).
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
+import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import {
@@ -18,6 +20,21 @@ import {
 import { serverTimestamp, setLogLevel, Timestamp } from 'firebase/firestore';
 
 import { firestoreEmulator, PROJECT_ID, rulesFile } from './emulator.ts';
+import {
+  ACCOUNT_MANAGERS,
+  expectRoleAccess,
+  membershipIdOf,
+  NOBODY,
+  OTHER_MEMBER_UID,
+  OWNER_ONLY,
+  READERS,
+  RECORDERS,
+  ROLE_CATEGORY_ID,
+  ROLE_UIDS,
+  type AdminDb,
+  type RoleActor,
+  type RoleAttempt,
+} from './roles.ts';
 
 // Refused writes are the point of these tests; keep the SDK from logging each one.
 setLogLevel('error');
@@ -772,5 +789,197 @@ describe('households/{hid}/categories/{id} (Story 2.1)', () => {
       await assertFails(db.doc(`households/${LIVE}/categories/c1`).update({ name: 'Ăn' }));
       await assertFails(db.doc(`households/${LIVE}/categories/c1`).delete());
     }
+  });
+});
+
+// The FR-5 table on the household paths that exist so far (Story 2.2),
+// each checked for every actor of roles.ts in one call. A user's own member
+// document (which `left`, `removed` and `deleted_owner` still read) and the
+// collection-group query on `members` cannot be expressed with the role sets;
+// the Story 2.1 tests above keep covering them.
+describe('role table (Story 2.2)', () => {
+  const settingsUpdate =
+    (setting: 'period' | 'currency') =>
+    ({ db, hid }: RoleAttempt) =>
+      db
+        .doc(`households/${hid}/settings/${setting}`)
+        .update(
+          setting === 'period'
+            ? { start_day: 2, server_updated_at: serverTimestamp() }
+            : { main_currency: 'USD', server_updated_at: serverTimestamp() },
+        );
+
+  const cases: [string, readonly RoleActor[], (attempt: RoleAttempt) => Promise<unknown>][] = [
+    // Reads.
+    ['get-household', READERS, ({ db, hid }) => db.doc(`households/${hid}`).get()],
+    ['get-member', READERS, ({ db, hid }) => db.doc(`households/${hid}/members/${OTHER_MEMBER_UID}`).get()],
+    ['list-members', READERS, ({ db, hid }) => db.collection(`households/${hid}/members`).get()],
+    [
+      'get-own-membership',
+      READERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/memberships/${membershipIdOf(uid)}`).get(),
+    ],
+    [
+      'list-own-memberships',
+      READERS,
+      ({ db, hid, uid }) => db.collection(`households/${hid}/memberships`).where('uid', '==', uid).get(),
+    ],
+    ['get-settings', READERS, ({ db, hid }) => db.doc(`households/${hid}/settings/period`).get()],
+    ['list-settings', READERS, ({ db, hid }) => db.collection(`households/${hid}/settings`).get()],
+    ['get-category', READERS, ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).get()],
+    ['list-categories', READERS, ({ db, hid }) => db.collection(`households/${hid}/categories`).get()],
+    // Writes only Commands make.
+    ['update-household', NOBODY, ({ db, hid }) => db.doc(`households/${hid}`).update({ name: 'Nhà khác' })],
+    ['delete-household', NOBODY, ({ db, hid }) => db.doc(`households/${hid}`).delete()],
+    [
+      'update-own-membership',
+      NOBODY,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/memberships/${membershipIdOf(uid)}`).update({ status: 'active' }),
+    ],
+    [
+      'create-membership',
+      NOBODY,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/memberships/m-new-${uid}`).set({ id: `m-new-${uid}`, uid, status: 'active' }),
+    ],
+    [
+      'create-category',
+      NOBODY,
+      ({ db, hid }) =>
+        db.doc(`households/${hid}/categories/c-new`).set({ id: 'c-new', name: 'Xăng', kind: 'expense' }),
+    ],
+    [
+      'update-category',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).update({ name: 'Ăn' }),
+    ],
+    [
+      'delete-category',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).delete(),
+    ],
+    [
+      'create-member',
+      NOBODY,
+      ({ db, hid }) =>
+        db.doc(`households/${hid}/members/role-new`).set({
+          uid: 'role-new',
+          role: 'viewer',
+          status: 'active',
+          membership_id: 'm-role-new',
+          server_updated_at: serverTimestamp(),
+        }),
+    ],
+    ['delete-member', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/members/${OTHER_MEMBER_UID}`).delete()],
+    // A member's own public fields.
+    [
+      'update-own-display-name',
+      READERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/members/${uid}`)
+          .update({ display_name: 'Lan', server_updated_at: serverTimestamp() }),
+    ],
+    [
+      'update-own-role',
+      NOBODY,
+      // A real change: the owner steps down, everyone else steps up.
+      ({ db, hid, uid, actor }) =>
+        db
+          .doc(`households/${hid}/members/${uid}`)
+          .update({ role: actor === 'owner' ? 'viewer' : 'owner', server_updated_at: serverTimestamp() }),
+    ],
+    // The fields only Commands write, on one's own member document (what a
+    // locked editor would try). `write_locked` is flipped so the update is a
+    // real change for every actor: an unchanged value would not be a change.
+    [
+      'update-own-server-fields',
+      NOBODY,
+      ({ db, hid, uid, actor }) =>
+        db.doc(`households/${hid}/members/${uid}`).update({
+          write_locked: actor !== 'locked_editor',
+          status: 'active',
+          server_updated_at: serverTimestamp(),
+        }),
+    ],
+    [
+      'update-other-display-name',
+      NOBODY,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/members/${OTHER_MEMBER_UID}`)
+          .update({ display_name: 'Lan', server_updated_at: serverTimestamp() }),
+    ],
+    [
+      'update-other-role',
+      NOBODY,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/members/${OTHER_MEMBER_UID}`)
+          .update({ role: 'viewer', server_updated_at: serverTimestamp() }),
+    ],
+    // Household settings: those who manage accounts and categories.
+    ['update-settings-period', ACCOUNT_MANAGERS, settingsUpdate('period')],
+    ['update-settings-currency', ACCOUNT_MANAGERS, settingsUpdate('currency')],
+  ];
+
+  for (const [prefix, allowed, attempt] of cases) {
+    it(`${prefix}: allowed for ${allowed.length === 0 ? 'nobody' : allowed.join(', ')}`, async () => {
+      await expectRoleAccess(testEnv, { prefix: `role-${prefix}`, allowed, attempt });
+    });
+  }
+
+  it('owner_uid naming the viewer gives the viewer no right to write settings', async () => {
+    const seed = async (admin: AdminDb, hid: string) => {
+      await admin.doc(`households/${hid}`).update({ owner_uid: ROLE_UIDS.viewer });
+    };
+    await expectRoleAccess(testEnv, {
+      prefix: 'role-forged-owner-period',
+      allowed: ACCOUNT_MANAGERS,
+      attempt: settingsUpdate('period'),
+      seed,
+    });
+    await expectRoleAccess(testEnv, {
+      prefix: 'role-forged-owner-currency',
+      allowed: ACCOUNT_MANAGERS,
+      attempt: settingsUpdate('currency'),
+      seed,
+    });
+  });
+
+  it('the role sets hold the current fixture values', () => {
+    assert.deepEqual([...READERS], ['owner', 'editor', 'locked_editor', 'viewer']);
+    assert.deepEqual([...RECORDERS], ['owner', 'editor']);
+    assert.deepEqual([...OWNER_ONLY], ['owner']);
+    assert.deepEqual([...ACCOUNT_MANAGERS], ['owner']);
+    assert.deepEqual([...NOBODY], []);
+  });
+
+  it('the helper names every actor whose outcome is wrong', async () => {
+    await assert.rejects(
+      expectRoleAccess(testEnv, {
+        prefix: 'role-helper-too-strict',
+        allowed: NOBODY,
+        attempt: ({ db, hid }) => db.doc(`households/${hid}`).get(),
+      }),
+      (error: Error) => {
+        for (const actor of READERS) {
+          assert.match(error.message, new RegExp(`^${actor}: expected denied, got allowed$`, 'm'));
+        }
+        for (const actor of ['left', 'removed', 'outsider', 'deleted_owner', 'signed_out']) {
+          assert.doesNotMatch(error.message, new RegExp(`^${actor}:`, 'm'));
+        }
+        return true;
+      },
+    );
+    await assert.rejects(
+      expectRoleAccess(testEnv, {
+        prefix: 'role-helper-too-loose',
+        allowed: READERS,
+        attempt: ({ db, hid }) => db.doc(`households/${hid}`).update({ name: 'Nhà khác' }),
+      }),
+      /^viewer: expected allowed, got denied$/m,
+    );
   });
 });

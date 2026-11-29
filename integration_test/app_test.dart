@@ -459,6 +459,69 @@ void main() {
       await takeScreenshot(binding, tester, shot);
     }
 
+    // The owner makes the user a viewer on the server (as `changeRole`
+    // will, Story 2.6): [+] goes at once, the chip says "Người xem", the
+    // bar keeps its four tabs and Home has no "Tạo Tài khoản tiền".
+    final householdId = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    ).read(currentHouseholdIdProvider).value!;
+    await _setRole(householdId, uid, 'viewer');
+    await _pumpUntil(tester, () => find.byType(FabRecord).evaluate().isEmpty);
+    await _pumpUntilFound(
+      tester,
+      find.descendant(
+        of: find.byType(RoleChip),
+        matching: find.text(l10n.roleViewer),
+      ),
+    );
+    for (final tab in AppDestination.bottomTabs) {
+      expect(_inBottomNav(find.text(tab.label(l10n))), findsOneWidget);
+    }
+    await tester.tap(_inBottomNav(find.text(AppDestination.home.label(l10n))));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.homeNoMoneyAccountsOthersBody), findsOneWidget);
+    expect(find.text(l10n.homeCreateMoneyAccount), findsNothing);
+    expect(find.byType(FabRecord), findsNothing);
+    await takeScreenshot(binding, tester, '09b-viewer');
+
+    // The server refuses the viewer's write to the household settings,
+    // whatever the app shows.
+    await expectLater(
+      FirebaseFirestore.instance
+          .collection(householdsCollection)
+          .doc(householdId)
+          .collection(settingsCollection)
+          .doc(periodSettingsId)
+          .update({
+            'start_day': _periodStartDay + 1,
+            'server_updated_at': FieldValue.serverTimestamp(),
+          })
+          .timeout(const Duration(seconds: 20)),
+      throwsA(
+        isA<FirebaseException>().having(
+          (e) => e.code,
+          'code',
+          'permission-denied',
+        ),
+      ),
+    );
+
+    // Owner again: [+] comes back; on to the household tab as before.
+    await _setRole(householdId, uid, 'owner');
+    await _pumpUntilFound(tester, find.byType(FabRecord));
+    await _pumpUntilFound(
+      tester,
+      find.descendant(
+        of: find.byType(RoleChip),
+        matching: find.text(l10n.roleOwner),
+      ),
+    );
+    await tester.tap(
+      _inBottomNav(find.text(AppDestination.household.label(l10n))),
+    );
+    await tester.pumpAndSettle();
+    _expectEmptyState(tester, AppDestination.household, l10n);
+
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = const Size(1280, 800) * ratio;
@@ -897,6 +960,24 @@ const Map<String, String> _ownerHeaders = {
   'Authorization': 'Bearer owner',
   'Content-Type': 'application/json',
 };
+
+/// Sets the [role] of member [uid] in household [householdId] on the
+/// Emulator, skipping the rules as a Command does.
+Future<void> _setRole(String householdId, String uid, String role) async {
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/$membersCollection/'
+      '$uid?updateMask.fieldPaths=role',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'role': {'stringValue': role},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
 
 /// Sets `config/app.policy_version` to [version], as Vuong does in the
 /// console when the terms change.

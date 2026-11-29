@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -24,7 +25,8 @@ import 'package:our_money/presentation/shell/window_class.dart';
 ///
 /// The sidebar shows the household switcher and role chip at its head, and
 /// its footer the pending-change count and the signed-in user with their
-/// role, whose account menu opens S36.
+/// role, whose account menu opens S36. The bottom bar has the record button
+/// only for a member who may record transactions (FR-5).
 class AppShell extends ConsumerWidget {
   /// Creates the frame around [navigationShell].
   const new({super.key, required this.navigationShell});
@@ -99,6 +101,17 @@ class AppShell extends ConsumerWidget {
         ),
       );
     }
+    // [+] only once the household is shown and the user may record
+    // transactions (FR-5): never while it loads or cannot be read, so a
+    // viewer never sees it flash by.
+    final canRecord = ref.watch(
+      currentHouseholdProvider.select(
+        (state) =>
+            shownHouseholdOf(state)
+                ?.can(HouseholdPermission.recordTransactions) ??
+            false,
+      ),
+    );
     return Scaffold(
       extendBody: true,
       body: navigationShell,
@@ -107,7 +120,7 @@ class AppShell extends ConsumerWidget {
         onTabSelected: _goTab,
         // The record form (S11) arrives in Epic 3; until then [+] does
         // nothing.
-        onRecord: () {},
+        onRecord: canRecord ? () {} : null,
       ),
     );
   }

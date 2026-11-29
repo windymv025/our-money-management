@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -986,6 +987,225 @@ void main() {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         semantics.dispose();
+      });
+    }
+  });
+
+  group('record button by role (Story 2.2)', () {
+    const tabLabels = ['Trang chủ', 'Sổ', 'Báo cáo', 'Hộ'];
+
+    /// Expects the four-item bar of a member who may not record: every
+    /// tab, no [+], nothing greyed out in its place.
+    void expectFourItems() {
+      expect(_bottomNav, findsOneWidget);
+      expect(find.byType(FabRecord), findsNothing);
+      for (final label in tabLabels) {
+        expect(_inBottomNav(find.text(label)), findsOneWidget);
+      }
+      expect(_inBottomNav(find.byType(FocusRing)), findsNWidgets(4));
+    }
+
+    for (final (name, household) in [
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+      (
+        'a locked editor',
+        testHousehold(role: HouseholdRole.editor, writeLocked: true),
+      ),
+    ]) {
+      for (final size in [compactSize, const Size(700, 800)]) {
+        testWidgets('$name at ${size.width}: four items, no [+] on any tab', (
+          tester,
+        ) async {
+          await pumpShell(
+            tester,
+            size: size,
+            households: FakeHouseholdRepository.owner(household),
+          );
+
+          for (final label in tabLabels) {
+            await tester.tap(_inBottomNav(find.text(label)));
+            await tester.pumpAndSettle();
+            expectFourItems();
+          }
+          await tester.tap(_inBottomNav(find.text('Trang chủ')));
+          await tester.pumpAndSettle();
+          expect(find.text(vi.homeNoMoneyAccountsOthersBody), findsOneWidget);
+          expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+        });
+      }
+
+      testWidgets('$name: screen readers go Trang chủ, Sổ, Báo cáo, Hộ', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(household),
+        );
+
+        final order = [
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            if (tabLabels.contains(node.label) &&
+                node.getSemanticsData().hasAction(SemanticsAction.tap))
+              node.label,
+        ];
+        expect(order, tabLabels);
+        expect(find.bySemanticsLabel('Ghi Giao dịch'), findsNothing);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('a locked editor keeps the "Người ghi" chip', (tester) async {
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor, writeLocked: true),
+        ),
+      );
+
+      expect(
+        find.descendant(of: _topBar, matching: find.text(vi.roleEditor)),
+        findsOneWidget,
+      );
+    });
+
+    for (final role in [HouseholdRole.owner, HouseholdRole.editor]) {
+      for (final size in [compactSize, const Size(700, 800)]) {
+        testWidgets('an ${role.wireName} at ${size.width}: five slots with '
+            '[+]', (tester) async {
+          await pumpShell(
+            tester,
+            size: size,
+            households: FakeHouseholdRepository.owner(
+              testHousehold(role: role),
+            ),
+          );
+
+          expect(find.byType(FabRecord), findsOneWidget);
+          expect(_inBottomNav(find.byType(FocusRing)), findsNWidgets(5));
+        });
+      }
+    }
+
+    testWidgets('while the household loads: no [+]', (tester) async {
+      // Never answers.
+      final pending = StreamController<CurrentHousehold?>();
+      addTearDown(pending.close);
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner()
+          ..householdAnswer = () => pending.stream,
+        settle: false,
+      );
+
+      expectFourItems();
+    });
+
+    testWidgets('while the memberships load: no [+]', (tester) async {
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.loading(),
+        settle: false,
+      );
+
+      expectFourItems();
+    });
+
+    for (final (name, answer) in [
+      (
+        'when the household cannot be read',
+        () => Stream<CurrentHousehold?>.error(StateError('permission-denied')),
+      ),
+      (
+        'when there is no household',
+        () => Stream<CurrentHousehold?>.value(null),
+      ),
+    ]) {
+      testWidgets('$name: no [+]', (tester) async {
+        await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner()..householdAnswer = answer,
+        );
+
+        expectFourItems();
+      });
+    }
+
+    for (final size in [compactSize, const Size(700, 800)]) {
+      testWidgets('at ${size.width}, the role changes while the app is open: '
+          '[+] and the chip follow at once', (tester) async {
+        final households = FakeHouseholdRepository.owner();
+        final router = await pumpShell(
+          tester,
+          size: size,
+          location: '/reports',
+          households: households,
+        );
+        expect(find.byType(FabRecord), findsOneWidget);
+
+        households.emit([testHousehold(role: HouseholdRole.viewer)]);
+        await tester.pumpAndSettle();
+
+        expectFourItems();
+        expect(
+          find.descendant(of: _topBar, matching: find.text(vi.roleViewer)),
+          findsOneWidget,
+        );
+        expect(currentPath(router), '/reports');
+        expect(_shownDestination(tester), AppDestination.reports);
+
+        households.emit([testHousehold()]);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FabRecord), findsOneWidget);
+        expect(
+          find.descendant(of: _topBar, matching: find.text(vi.roleOwner)),
+          findsOneWidget,
+        );
+        expect(currentPath(router), '/reports');
+      });
+    }
+
+    testWidgets('a viewer meets the tap target guidelines', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(
+        tester,
+        location: '/household/funds',
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.viewer),
+        ),
+      );
+
+      expectFourItems();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('a viewer, 200% text at 360 in $locale: no overflow', (
+        tester,
+      ) async {
+        final l10n = locale.languageCode == 'en' ? en : vi;
+        for (final destination in AppDestination.bottomTabs) {
+          await pumpShell(
+            tester,
+            location: destination.path,
+            locale: locale,
+            textScale: 2,
+            households: FakeHouseholdRepository.owner(
+              testHousehold(role: HouseholdRole.viewer),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(FabRecord), findsNothing);
+        }
+        for (final tab in AppDestination.bottomTabs) {
+          final label = _inBottomNav(find.text(tab.label(l10n)));
+          expect(label, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(label);
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
       });
     }
   });

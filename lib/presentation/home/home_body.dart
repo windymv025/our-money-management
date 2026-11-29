@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
-import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -75,7 +75,11 @@ class HomeBody extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.spaceLg),
           _SectionHeading(l10n.homeBalancesHeading),
-          _NoMoneyAccounts(isOwner: current.role == HouseholdRole.owner),
+          _NoMoneyAccounts(
+            canCreate: current.can(
+              HouseholdPermission.manageAccountsAndCategories,
+            ),
+          ),
         ],
       ),
     );
@@ -100,12 +104,12 @@ class _SectionHeading extends StatelessWidget {
   );
 }
 
-/// "Chưa có Tài khoản tiền", with the button to create one for the owner
-/// and a sentence for the other members.
+/// "Chưa có Tài khoản tiền", with the button to create one for a member who
+/// manages money accounts (the owner, FR-5) and a sentence for the others.
 class _NoMoneyAccounts extends StatelessWidget {
-  const new({required this.isOwner});
+  const new({required this.canCreate});
 
-  final bool isOwner;
+  final bool canCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -113,10 +117,10 @@ class _NoMoneyAccounts extends StatelessWidget {
     return EmptyState(
       icon: AppDestination.moneyAccounts.icon,
       title: l10n.emptyMoneyAccountsTitle,
-      body: isOwner
+      body: canCreate
           ? l10n.homeNoMoneyAccountsOwnerBody
           : l10n.homeNoMoneyAccountsOthersBody,
-      action: isOwner
+      action: canCreate
           ? FilledButton(
               onPressed: () => context.go(AppDestination.moneyAccounts.path),
               child: Text(l10n.homeCreateMoneyAccount),

@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/household/create_household.dart';
+import 'package:our_money/domain/household/permissions.dart';
 
 /// The role of a member in a household, read only from
 /// `members/{uid}.role` (AD-6), never from `owner_uid`.
@@ -129,8 +130,8 @@ HouseholdMembership? householdMembershipFrom({
   );
 }
 
-/// The household the app shows: its name, the signed-in user's role in it,
-/// and the settings the screens need.
+/// The household the app shows: its name, the signed-in user's role in it
+/// (with `write_locked`), and the settings the screens need.
 @immutable
 final class CurrentHousehold {
   /// Creates the household.
@@ -138,6 +139,7 @@ final class CurrentHousehold {
     required this.id,
     required this.name,
     required this.role,
+    this.writeLocked = false,
     this.periodStartDay = defaultPeriodStartDay,
     this.mainCurrency = defaultMainCurrency,
   });
@@ -151,6 +153,18 @@ final class CurrentHousehold {
   /// The signed-in user's role.
   final HouseholdRole role;
 
+  /// Whether the user's writes are locked (`members/{uid}.write_locked`);
+  /// only means something for an editor ([HouseholdAccess.lockedEditor]).
+  final bool writeLocked;
+
+  /// The user's effective role.
+  HouseholdAccess get access =>
+      householdAccessOf(role, writeLocked: writeLocked);
+
+  /// Whether the user has [permission] in this household (FR-5).
+  bool can(HouseholdPermission permission) =>
+      householdCan(role, permission, writeLocked: writeLocked);
+
   /// The day of the month each period starts on, 1 to 28.
   final int periodStartDay;
 
@@ -163,21 +177,29 @@ final class CurrentHousehold {
       other.id == id &&
       other.name == name &&
       other.role == role &&
+      other.writeLocked == writeLocked &&
       other.periodStartDay == periodStartDay &&
       other.mainCurrency == mainCurrency;
 
   @override
-  int get hashCode => Object.hash(id, name, role, periodStartDay, mainCurrency);
+  int get hashCode =>
+      Object.hash(id, name, role, writeLocked, periodStartDay, mainCurrency);
 
   // The name is user data: kept out of logs.
   @override
-  String toString() => 'CurrentHousehold($id, ${role.wireName})';
+  String toString() =>
+      'CurrentHousehold($id, ${role.wireName}'
+      '${writeLocked ? ', write_locked' : ''})';
 }
 
 /// The [CurrentHousehold] [householdId] for the signed-in user from the data
 /// of `households/{hid}` ([household]), the user's own `members/{uid}`
 /// ([member]), `settings/period` ([period]) and `settings/currency`
 /// ([currency]); a missing document is `null`.
+///
+/// The role and `write_locked` come only from [member], never from the
+/// household's `owner_uid` (AD-6); `write_locked` is on only when it is
+/// `true`.
 ///
 /// `null` when the household or the member does not look right: no name, a
 /// `deleted_at` set, a member that is not `active`, or an unknown role. A
@@ -205,6 +227,7 @@ CurrentHousehold? currentHouseholdFrom({
     id: householdId,
     name: name,
     role: role,
+    writeLocked: member['write_locked'] == true,
     periodStartDay: startDay is int && isPeriodStartDay(startDay)
         ? startDay
         : defaultPeriodStartDay,

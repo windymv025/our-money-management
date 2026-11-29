@@ -156,10 +156,17 @@ void main() {
       expect(currentPath(router), '/household/accounts');
     });
 
-    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
-      testWidgets('a ${role.wireName} sees "Chủ hộ chưa tạo Tài khoản tiền", '
+    for (final (name, household) in [
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+      (
+        'a locked editor',
+        testHousehold(role: HouseholdRole.editor, writeLocked: true),
+      ),
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+    ]) {
+      testWidgets('$name sees "Chủ hộ chưa tạo Tài khoản tiền", '
           'without the button', (tester) async {
-        await _pumpHome(tester, household: testHousehold(role: role));
+        await _pumpHome(tester, household: household);
 
         final empty = tester.widget<EmptyState>(find.byType(EmptyState));
         expect(empty.title, vi.emptyMoneyAccountsTitle);
