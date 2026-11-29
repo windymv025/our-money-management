@@ -373,6 +373,94 @@ void main() {
     });
   });
 
+  group('watchMembers and watchInvites on a fake Firestore', () {
+    test('map each snapshot and leave out documents they cannot read', () {
+      fakeAsync((async) {
+        final firestore = _FakeFirestore();
+        final repository = FirestoreMembersRepository(
+          firestore: firestore,
+          clock: () => _now,
+        );
+        final members = <List<HouseholdMember>>[];
+        final invites = <List<Invite>>[];
+        repository.watchMembers('h1').listen(members.add);
+        repository.watchInvites('h1').listen(invites.add);
+        async.flushMicrotasks();
+
+        firestore.listeners['households/h1/members']!.add(
+          _FakeQuerySnapshot({
+            'u1': {'role': 'owner', 'status': 'active', 'display_name': 'A'},
+            'u2': {'role': 'boss', 'status': 'active'},
+          }),
+        );
+        firestore.listeners['households/h1/invites']!.add(
+          _FakeQuerySnapshot({
+            'i1': _invite(),
+            'i2': _invite({'role': 'owner'}),
+            // A server time still on its way reads as the clock's now.
+            'i3': _invite({'id': 'i3', 'created_at': null}),
+          }),
+        );
+        async.flushMicrotasks();
+
+        expect(members.single.map((m) => m.uid), ['u1']);
+        expect(invites.single.map((i) => i.id), ['i1', 'i3']);
+        expect(invites.single.last.createdAt, _now);
+      });
+    });
+
+    test('a read error goes on to the listener and is reported by code '
+        'only; permission-denied is not reported', () {
+      fakeAsync((async) {
+        final reporter = RecordingErrorReporter();
+        final firestore = _FakeFirestore();
+        final repository = FirestoreMembersRepository(
+          firestore: firestore,
+          reporter: reporter,
+        );
+        final memberErrors = <Object>[];
+        final inviteErrors = <Object>[];
+        repository.watchMembers('h1').listen((_) {}, onError: memberErrors.add);
+        repository.watchInvites('h1').listen((_) {}, onError: inviteErrors.add);
+        async.flushMicrotasks();
+
+        firestore.listeners['households/h1/invites']!.addError(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        async.flushMicrotasks();
+        expect(inviteErrors, hasLength(1));
+        expect(reporter.recorded, isEmpty);
+
+        firestore.listeners['households/h1/members']!.addError(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        );
+        firestore.listeners['households/h1/invites']!.addError(
+          StateError('h1'),
+        );
+        async.flushMicrotasks();
+        expect(memberErrors, hasLength(1));
+        expect(inviteErrors, hasLength(2));
+        expect(reporter.recorded.map((r) => r.reason), [
+          readMembersFailedReason,
+          readInvitesFailedReason,
+        ]);
+        expect(
+          [
+            for (final report in reporter.recorded)
+              (report.error as MembersReadFailedError).code,
+          ],
+          ['unavailable', MembersReadFailedError.unexpectedCode],
+        );
+        for (final report in reporter.recorded) {
+          expect(report.error.toString(), isNot(contains('h1')));
+        }
+      });
+    });
+  });
+
   group('FirestoreMembersRepository without Firebase', () {
     test('the streams fail as stream errors, reported by code only', () async {
       final reporter = RecordingErrorReporter();
@@ -489,11 +577,49 @@ class _FakeCollection extends Fake
   @override
   DocumentReference<Map<String, dynamic>> doc([String? id]) =>
       store.doc('$path/$id');
+
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => store.listeners
+      .putIfAbsent(
+        path,
+        StreamController<QuerySnapshot<Map<String, dynamic>>>.new,
+      )
+      .stream;
 }
 
-/// A [FirebaseFirestore] that hands out [_FakeDoc]s, one per path.
+class _FakeQuerySnapshot extends Fake
+    implements QuerySnapshot<Map<String, dynamic>> {
+  new(Map<String, Map<String, dynamic>> data)
+    : docs = [for (final entry in data.entries) _FakeQueryDoc(entry)];
+
+  @override
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs;
+}
+
+// Sealed too, see above.
+// ignore: subtype_of_sealed_class
+class _FakeQueryDoc extends Fake
+    implements QueryDocumentSnapshot<Map<String, dynamic>> {
+  new(this._entry);
+
+  final MapEntry<String, Map<String, dynamic>> _entry;
+
+  @override
+  String get id => _entry.key;
+
+  @override
+  Map<String, dynamic> data() => _entry.value;
+}
+
+/// A [FirebaseFirestore] that hands out [_FakeDoc]s, one per path, and one
+/// snapshot stream per collection path ([listeners]).
 class _FakeFirestore extends Fake implements FirebaseFirestore {
   final Map<String, _FakeDoc> docs = {};
+  final Map<String, StreamController<QuerySnapshot<Map<String, dynamic>>>>
+  listeners = {};
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>

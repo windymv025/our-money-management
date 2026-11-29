@@ -5,7 +5,7 @@ created: '2026-11-29'
 baseline_revision: '1c1f8e622d085119bbe0ee5cb74bb490ce475bbf'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-2-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -161,6 +161,45 @@ deferred:
   - `[false]` `[reject]` (Intent) Thu hồi khi mất mạng không tức thời ở máy chủ — đúng thiết kế trong spec; giao diện báo "Lời mời sẽ bị thu hồi khi có mạng".
   - `[false]` `[reject]` (Intent) AC "không có nút quản lý Thành viên" đạt một cách rỗng — chưa có nút quản lý Thành viên cho Vai trò nào (S22 thuộc 2.6); nút tạo và thu hồi đã được kiểm là ẩn.
 
+### 2026-11-30 — Review pass (follow-up)
+- verdicts: 35 findings — high 0, medium 0, low 25, false 10, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (Blind) Thu hồi đang xếp hàng (bấm "Thu hồi" khi offline, hoặc thu hồi tự động của `createInvite`) mất khi đăng xuất vì `clearPersistence` xoá hàng đợi, mà sign-out không đếm lần ghi Lời mời — `pendingChangeCount` hiện là stub luôn 0 tới khi outbox của Epic 3 nối vào, nên mọi lần ghi Firestore chờ đều chịu chung; chỉ gặp khi thu hồi offline rồi đăng xuất ngay; sửa cần đếm lần ghi chờ của Firestore. Ghi ở Rủi ro còn lại.
+  - `[false]` `[reject]` (Blind) Thu hồi đã trả `queued` mà máy chủ từ chối sau đó thì không ai biết, Lời mời hiện lại — Rules chỉ từ chối khi Lời mời đã dùng (có `used_at`, không còn "đang chờ" nên không hiện) hoặc người thu hồi mất quyền Chủ hộ (phần Lời mời bị ẩn); lỗi muộn không thành unhandled (`Future.timeout` vẫn giữ listener, có test "a late error is not unhandled").
+  - `[low]` `[reject]` (Blind) Mã lưu dạng rõ trong `code`, nên đề xuất chỉ lưu hash — intent chốt hình dạng document có `code`; chỉ Chủ hộ đọc được (Rules) và chính họ đã thấy mã; tra mã bằng hash là quyết định của 2.4.
+  - `[low]` `[reject]` (Blind) Listener `invites` đọc toàn bộ collection, ngày càng lớn vì không xoá được — một gia đình chỉ tạo vài Lời mời; sửa cần thêm bộ lọc truy vấn và test.
+  - `[low]` `[reject]` (Blind) Hạn chờ cứng 10 giây coi mạng chậm như mất mạng — 10 giây (`inviteAckTimeout`) do intent chốt; "Thử lại" tạo Lời mời mới, Lời mời cũ đã xếp hàng thu hồi.
+  - `[low]` `[reject]` (Blind) Lỗi tải Thành viên/Lời mời không có nút "Thử lại" — rời và vào lại S21 là tải lại (provider autoDispose); intent chỉ đòi câu "Không tải được…"; sửa là thêm UI.
+  - `[false]` `[reject]` (Blind) Báo lỗi `permission-denied` không nhất quán — tạo bị từ chối phải báo chỉ mã theo bảng I/O; đọc `members` bị từ chối là kỳ vọng khi Thành viên bị gỡ hoặc rời (cùng lý do với `invites`), không phải Rules hỏng.
+  - `[false]` `[reject]` (Blind) Thiếu hàm chuẩn hoá mã (alias Crockford, bỏ gạch) cạnh `formatInviteCode` — story này không đọc mã người dùng gõ; "Tham gia bằng mã" thuộc 2.4 theo intent.
+  - `[low]` `[patch]` (Blind) Đường stream của adapter (ánh xạ snapshot, bỏ document lạ, báo lỗi trong `_watch`) không có test — nhóm với dòng VG tương ứng; đã vá.
+  - `[low]` `[reject]` (Blind) Nhánh web của `inviteLinkOriginProvider` chưa có unit test — `Uri.base` không inject được; automation test web trên CI kiểm link với origin của trang.
+  - `[false]` `[reject]` (Blind) `sprint-status.yaml` ghi `done` trong khi spec đang `in-review` — `in-review` là trạng thái tạm của chính lượt review này; kết thúc lượt, spec trở lại `done`.
+  - `[false]` `[reject]` (Blind) Chuỗi en "{days} days" không có plural nên có thể ra "1 days" — `inviteLifetime` là hằng 7 ngày nên không xảy ra.
+  - `[low]` `[reject]` (Blind) Thứ tự Thành viên dựa vào thứ tự khai báo enum `HouseholdRole` — enum khai báo đúng owner → editor → viewer; thêm Vai trò mới (P2) vốn phải quyết định chỗ đứng.
+  - `[low]` `[patch]` (Blind) carried — host `ourmoney-dev…workers.dev` viết cứng trong mã (dòng "`WEB_ORIGIN` không được ghi tài liệu…" của lượt trước; code vẫn như vậy, không vá lại).
+  - `[low]` `[reject]` (Edge) carried — danh sách chờ không lọc lại khi Lời mời hết hạn lúc màn đang mở.
+  - `[low]` `[reject]` (Edge) carried — `pendingInvites` chỉ lọc khi có snapshot (cùng gốc với dòng trên).
+  - `[false]` `[reject]` (Edge) Thu hồi tự động bị từ chối sau khi lần tạo lên máy chủ thì Lời mời "đã báo là thất bại" vẫn dùng được — mã chỉ hiện sau khi máy chủ xác nhận, nên không ai biết mã của Lời mời đó; Rules chỉ từ chối khi người tạo mất quyền Chủ hộ.
+  - `[false]` `[reject]` (Edge) Thu hồi `queued` bị từ chối muộn mà không báo — cùng gốc, cùng phản bác với dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) carried — `WEB_ORIGIN` không có scheme tạo link hỏng.
+  - `[false]` `[reject]` (Edge) carried — đổi Hộ khi sheet đang mở.
+  - `[low]` `[reject]` (Edge) carried — `Clipboard.setData` ném lỗi.
+  - `[false]` `[reject]` (Edge) Hộ đang tải hoặc lỗi thì S21 hiện danh sách Thành viên rỗng như đã tải — `authRedirect` (`lib/app/router.dart:233`) chuyển hướng khỏi mọi màn trong shell khi Hộ đang tải hoặc lỗi, nên S21 không dựng ở trạng thái đó.
+  - `[low]` `[reject]` (Edge) carried — sắp tên có dấu (Đ, Á) sau Z.
+  - `[low]` `[reject]` (Edge) carried — claim `textSharer` trả `true` cho `unavailable`.
+  - `[low]` `[reject]` (Edge) carried — claim không dùng `ServerTimestampBehavior.estimate`.
+  - `[low]` `[reject]` (Edge) Claim: hàng hub ghi "Thành viên & Lời mời" chứ không phải "Hộ & Thành viên" như AC — lượt trước đã chủ ý theo EXPERIENCE/UX-DR121 (nguồn ưu tiên hơn chữ của spec); sửa là sửa spec.
+  - `[low]` `[patch]` (VG) `handleError` của `_watch` (chuyển lỗi tiếp cho listener, không báo `permission-denied`, báo mã khác) không test nào chạy — test "without Firebase" thoát ở `catch` đồng bộ trước khi có transformer. Đã thêm `snapshots()` cho `_FakeCollection` và nhóm "watchMembers and watchInvites on a fake Firestore": ánh xạ snapshot (bỏ document lạ, `created_at` đang chờ đọc là giờ của clock); lỗi đi tới listener; `permission-denied` không báo; mã khác và lỗi không phải Firebase báo chỉ mã, không chứa `h1`.
+  - `[low]` `[reject]` (VG) carried — `textSharer` thật (share_plus) chưa có test.
+  - `[low]` `[reject]` (Intent) carried — tự chia sẻ trên web thất bại thì im lặng, thông báo nằm trong sheet chứ không phải snackbar, bảng chia sẻ thật chưa được test (các dòng tương ứng của lượt trước).
+  - `[low]` `[reject]` (Intent) carried — `created_at` có giá trị `null` ở tầng Firestore được đọc là "now".
+  - `[low]` `[reject]` (Intent) Đường tạo/thu hồi offline chỉ được kiểm qua fake (`_FakeFirestore`, `FakeMembersRepository`), không trên Firestore thật — automation test cần tắt mạng thiết bị giữa chừng; hàng đợi offline là hành vi của SDK.
+  - `[low]` `[reject]` (Intent) carried — Lời mời hết hạn khi màn đang mở vẫn hiện "Còn 1 giờ".
+  - `[low]` `[patch]` (Intent) carried — origin `dev` viết cứng (cùng dòng Blind "host workers.dev" của lượt trước).
+  - `[low]` `[patch]` (Intent) carried — tên S21 khác nhau giữa điện thoại ("Thành viên & Lời mời") và desktop ("Hộ & Thành viên").
+  - `[false]` `[reject]` (Intent) `sprint-status.yaml` ghi `done` — cùng phản bác với dòng Blind tương ứng.
+
 ## Design Notes
 
 **Vì sao client ghi mà không qua Command:** AD-5 liệt kê Command P1 không có tạo Lời mời; epic chốt "`invites`: chỉ Chủ hộ tạo, đọc, thu hồi" ở Rules. Mã do client sinh chỉ ảnh hưởng Hộ của chính Chủ hộ; Rules kiểm định dạng. Story 2.4 sẽ tìm Lời mời theo `code` (collection-group trên `invites`, Admin SDK) và tự thêm field override nếu cần.
@@ -280,3 +319,32 @@ Người ghi, Người xem và Người ghi tạm khoá không thấy các phầ
 - Link `/join/<mã>` mở Home cho tới khi Story 2.4 thêm route và S4. Story 2.4 phải từ chối mã trùng giữa các Hộ, kiểm hạn `created_at + 7 ngày` và giới hạn số lần thử.
 - Danh sách chờ chỉ lọc lại khi có snapshot hoặc khi vào lại màn.
 - `/security-review` chưa chạy trong phiên này; đây là bước gate trước PR của script.
+
+### Lượt review tiếp theo (2026-11-30)
+
+**Kết quả:** 35 phát hiện: high 0, medium 0, low 25, false 10. Không có intent_gap hay bad_spec. Nhiều dòng trùng với lượt trước nên giữ nguyên verdict (`carried`).
+- Đã vá (1 nhóm low): test cho đường stream của adapter. `_FakeCollection` có thêm `snapshots()`. Nhóm test mới "watchMembers and watchInvites on a fake Firestore" kiểm ánh xạ snapshot, việc chuyển lỗi tiếp cho listener, việc không báo `permission-denied` và báo lỗi chỉ kèm mã.
+- File đổi: `test/data/firestore/firestore_members_repository_test.dart`. Không đổi mã trong `lib/`.
+- Deferred mới: không có.
+- Bị loại (lý do từng dòng ở Review Triage Log):
+  - mất thu hồi offline khi đăng xuất;
+  - lưu mã dạng rõ;
+  - listener đọc toàn collection;
+  - hạn chờ 10 giây;
+  - không có "Thử lại" khi tải lỗi;
+  - nhánh web của origin;
+  - thứ tự enum;
+  - chữ của AC về hàng hub;
+  - offline chỉ test qua fake;
+  - các dòng false: thu hồi bị từ chối muộn, báo `permission-denied`, hàm chuẩn hoá mã (2.4), `sprint-status`, "1 days", Hộ đang tải.
+
+**Đề xuất review tiếp:** `false`. Đây là lượt follow-up và không vá mục high nào (đã vá: high 0, medium 0, low 1).
+
+**Kiểm tra đã chạy (cây sau khi vá):**
+- `dart format` (lib, test, integration_test, tool, test_driver): 0 file đổi.
+- `flutter analyze`: không có issue.
+- `check_imports`: OK.
+- `flutter test`: 1193 pass, 1 skip.
+- Rules, Functions và automation Android không chạy lại vì bản vá chỉ thêm unit test, không đổi mã hay Rules.
+
+**Rủi ro còn lại (thêm):** Sign-out chưa chờ các lần ghi Firestore đang xếp hàng, vì `pendingChangeCount` là stub tới Epic 3. Một lần thu hồi Lời mời bấm khi offline sẽ mất nếu đăng xuất trước khi có mạng. Outbox của Epic 3 nên đếm cả các lần ghi này.
