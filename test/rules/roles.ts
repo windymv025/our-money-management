@@ -101,6 +101,12 @@ export const RECORDERS = holdersOf('record_transactions');
  */
 export const ACCOUNT_MANAGERS = holdersOf('manage_accounts_and_categories');
 
+/**
+ * Roles that manage their own private funds (`manage_own_private_funds`),
+ * which is also who writes their own private zone (Story 3.2).
+ */
+export const PRIVATE_FUND_MANAGERS = holdersOf('manage_own_private_funds');
+
 /** Roles that manage members (`manage_members`): the owner only. */
 export const OWNER_ONLY = holdersOf('manage_members');
 

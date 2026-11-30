@@ -5,7 +5,7 @@
 // paths of Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
 // the FR-5 role table on those paths through the helper of roles.ts
-// (Story 2.2).
+// (Story 2.2). The ledger collections (Story 3.2) are in ledger.test.ts.
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -52,9 +52,11 @@ const AUDIT_ROW = 'audit-row-1';
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/devices/d1',
-  'households/h1/transactions/t1',
+  'households/h1/budgets/b1',
   'households/h1/server/plan',
-  'households/h1/private/m1/accounts/a1',
+  // The private zone document itself; its ledger collections have rules
+  // (ledger.test.ts).
+  'households/h1/private/m1',
   'config/other',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the

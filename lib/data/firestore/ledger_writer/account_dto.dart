@@ -1,0 +1,200 @@
+import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+
+/// Field names of an `accounts` document.
+abstract final class AccountFields {
+  /// `name`: see [AccountDto.name].
+  static const String name = 'name';
+
+  /// `type`: see [AccountDto.type].
+  static const String type = 'type';
+
+  /// `initial_balance`: see [AccountDto.initialBalance].
+  static const String initialBalance = 'initial_balance';
+
+  /// `currency`: see [AccountDto.currency].
+  static const String currency = 'currency';
+
+  /// `group_id`: see [AccountDto.groupId].
+  static const String groupId = 'group_id';
+
+  /// `linked_account_id`: see [AccountDto.linkedAccountId].
+  static const String linkedAccountId = 'linked_account_id';
+
+  /// `include_in_total`: see [AccountDto.includeInTotal].
+  static const String includeInTotal = 'include_in_total';
+
+  /// `hidden`: see [AccountDto.hidden].
+  static const String hidden = 'hidden';
+
+  /// Every field this DTO knows, protocol fields included.
+  static const List<String> all = [
+    LedgerFields.id,
+    name,
+    type,
+    initialBalance,
+    currency,
+    groupId,
+    linkedAccountId,
+    includeInTotal,
+    hidden,
+    LedgerFields.deletedAt,
+    LedgerFields.createdBy,
+    LedgerFields.createdAt,
+    ...LedgerFields.protocol,
+  ];
+}
+
+/// The one DTO of the `accounts` collection, in the shared book and in a
+/// private zone (AD-20).
+///
+/// Who sees the account is not stored: it follows from the path. The
+/// entity has no creator, so [createdBy] and [createdAt] are set only when
+/// the writer creates the document, and left out of the map otherwise.
+/// Unknown fields read from a document stay in [extra] and are written
+/// back as they are.
+@immutable
+final class AccountDto {
+  /// Creates the DTO.
+  const new({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.initialBalance,
+    required this.currency,
+    required this.includeInTotal,
+    required this.hidden,
+    required this.stamp,
+    this.groupId,
+    this.linkedAccountId,
+    this.deletedAt,
+    this.createdBy,
+    this.createdAt,
+    this.extra = const {},
+  });
+
+  /// The DTO of [account] with the protocol [stamp]; [createdBy] and
+  /// [createdAt] only when the document is created.
+  factory fromAccount(
+    Account account, {
+    required WriteStamp stamp,
+    String? createdBy,
+    DateTime? createdAt,
+  }) => AccountDto(
+    id: account.id,
+    name: account.name,
+    type: account.type,
+    initialBalance: account.initialBalance.minor,
+    currency: account.currency,
+    groupId: account.groupId,
+    linkedAccountId: account.linkedAccountId,
+    includeInTotal: account.includeInTotal,
+    hidden: account.hidden,
+    deletedAt: account.deletedAt?.toUtc(),
+    createdBy: createdBy,
+    createdAt: createdAt?.toUtc(),
+    stamp: stamp,
+  );
+
+  /// Reads a stored document, or returns [InvalidDataFailure] when a known
+  /// field is missing or has the wrong type. Moments must already be
+  /// `DateTime`.
+  static Result<AccountDto, Failure> fromMap(Map<String, Object?> map) {
+    final stamp = WriteStamp.fromMap(map);
+    final type = AccountType.fromWire(map[AccountFields.type]);
+    final reader = FieldReader(map);
+    final dto = AccountDto(
+      id: reader.string(LedgerFields.id),
+      name: reader.string(AccountFields.name),
+      type: type ?? AccountType.cash,
+      initialBalance: reader.integer(AccountFields.initialBalance),
+      currency: reader.string(AccountFields.currency),
+      groupId: reader.optionalString(AccountFields.groupId),
+      linkedAccountId: reader.optionalString(AccountFields.linkedAccountId),
+      includeInTotal: reader.boolean(AccountFields.includeInTotal),
+      hidden: reader.boolean(AccountFields.hidden),
+      deletedAt: reader.optionalTime(LedgerFields.deletedAt),
+      createdBy: reader.optionalString(LedgerFields.createdBy),
+      createdAt: reader.optionalTime(LedgerFields.createdAt),
+      stamp: switch (stamp) {
+        Ok(:final value) => value,
+        Err() => _emptyStamp,
+      },
+      extra: reader.extra(AccountFields.all),
+    );
+    final valid = reader.ok && stamp.isOk && type != null;
+    return valid ? Ok(dto) : const Err(InvalidDataFailure());
+  }
+
+  static final WriteStamp _emptyStamp = WriteStamp(
+    writeOp: WriteOp.create,
+    writeId: '',
+    editedAt: DateTime.utc(1970),
+    updatedBy: '',
+  );
+
+  /// The document ID.
+  final String id;
+
+  /// The name.
+  final String name;
+
+  /// The type.
+  final AccountType type;
+
+  /// The balance before any transaction, in minor units of [currency].
+  final int initialBalance;
+
+  /// The ISO 4217 code of the account.
+  final String currency;
+
+  /// The account group, or `null`.
+  final String? groupId;
+
+  /// The bank account of a debit card, or `null`.
+  final String? linkedAccountId;
+
+  /// Whether the balance counts in the total assets.
+  final bool includeInTotal;
+
+  /// Whether the account is hidden from the pickers.
+  final bool hidden;
+
+  /// When the account was soft-deleted, or `null`.
+  final DateTime? deletedAt;
+
+  /// The uid of the creator, when known.
+  final String? createdBy;
+
+  /// When the account was created, when known.
+  final DateTime? createdAt;
+
+  /// The protocol fields.
+  final WriteStamp stamp;
+
+  /// Fields this DTO does not know, kept as read.
+  final Map<String, Object?> extra;
+
+  /// The whole document. `created_by` and `created_at` are left out when
+  /// unknown, so a merge keeps the stored ones.
+  Map<String, Object?> toMap() => {
+    ...extra,
+    LedgerFields.id: id,
+    AccountFields.name: name,
+    AccountFields.type: type.wireName,
+    AccountFields.initialBalance: initialBalance,
+    AccountFields.currency: currency,
+    AccountFields.groupId: groupId,
+    AccountFields.linkedAccountId: linkedAccountId,
+    AccountFields.includeInTotal: includeInTotal,
+    AccountFields.hidden: hidden,
+    LedgerFields.deletedAt: deletedAt?.toUtc(),
+    LedgerFields.createdBy: ?createdBy,
+    LedgerFields.createdAt: ?createdAt?.toUtc(),
+    ...stamp.toMap(),
+  };
+}

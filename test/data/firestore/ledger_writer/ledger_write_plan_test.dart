@@ -1,0 +1,646 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../../../support/ledger_fixtures.dart';
+
+const String _me = 'm1';
+const String _other = 'm2';
+const String _book = 'households/h1';
+const String _zone = 'households/h1/private/m1';
+
+final DateTime _now = DateTime.utc(2026, 11, 30, 5, 6, 7, 8, 9);
+final DateTime _nowMs = DateTime.utc(2026, 11, 30, 5, 6, 7, 8);
+
+final LedgerSnapshot _accounts = LedgerSnapshot(
+  accounts: [
+    account('A'),
+    account('B'),
+    account(
+      'F',
+      type: AccountType.fund,
+      visibility: const AccountVisibility.private(_me),
+    ),
+    account(
+      'F2',
+      type: AccountType.fund,
+      visibility: const AccountVisibility.private(_me),
+    ),
+    account(
+      'G',
+      type: AccountType.fund,
+      visibility: const AccountVisibility.private(_other),
+    ),
+  ],
+);
+
+LedgerWritePlanner _planner() {
+  var count = 0;
+  return LedgerWritePlanner(
+    householdId: 'h1',
+    uid: 'u1',
+    membershipId: _me,
+    accountLookup: _accounts.account,
+    clock: () => _now,
+    newWriteId: () => 'w${++count}',
+  );
+}
+
+List<PlannedBatch> _plan(List<LedgerOperation> operations) =>
+    switch (_planner().plan(operations)) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('expected a plan, got $error'),
+    };
+
+Failure? _failureOf(List<LedgerOperation> operations) =>
+    switch (_planner().plan(operations)) {
+      Ok() => null,
+      Err(:final error) => error,
+    };
+
+LedgerOperation _create(Transaction transaction) =>
+    LedgerOperation(TransactionChange.create(transaction));
+
+LedgerOperation _update(Transaction before, Transaction after) =>
+    LedgerOperation(TransactionChange.update(before: before, after: after));
+
+/// A transfer A → B with its fee from A.
+LedgerOperation _transferWithFee(String id) => LedgerOperation(
+  TransactionChange.create(transfer(id, amount: vnd(1000))),
+  companions: [
+    TransactionChange.create(
+      fee('$id-fee', transferId: id, amount: vnd(10), account: owned('A')),
+    ),
+  ],
+);
+
+PlannedWrite _writeAt(PlannedBatch batch, String path) =>
+    batch.writes.singleWhere((write) => write.path == path);
+
+void main() {
+  group('input errors write nothing', () {
+    test('an account the lookup does not have is not found', () {
+      expect(
+        _failureOf([
+          _create(expense('t1', amount: vnd(5), account: owned('X'))),
+        ]),
+        const NotFoundFailure(),
+      );
+      expect(
+        _failureOf([_create(transfer('t1', amount: vnd(5), to: owned('X')))]),
+        const NotFoundFailure(),
+      );
+    });
+
+    test("another member's private fund is not the writer's to use", () {
+      expect(
+        _failureOf([
+          _create(expense('t1', amount: vnd(5), account: owned('G'))),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.create(
+              account('H', visibility: const AccountVisibility.private(_other)),
+            ),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          _create(
+            transfer(
+              't1',
+              amount: vnd(5),
+              from: const AccountRef.privateFundOf(_other),
+            ),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+    });
+
+    test("the writer's own fund named by its alias is not valid", () {
+      expect(
+        _failureOf([
+          _create(
+            transfer(
+              't1',
+              amount: vnd(5),
+              to: const AccountRef.privateFundOf(_me),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('an update may not move zones or change the fund behind pf:', () {
+      final shared = expense('t1', amount: vnd(5)) as Expense;
+      final mixed =
+          transfer('t2', amount: vnd(5), from: owned('F')) as Transfer;
+      for (final (before, after) in [
+        (shared, shared.copyWith(account: owned('F'))),
+        (mixed, mixed.copyWith(from: owned('F2'))),
+        (mixed, mixed.copyWith(from: owned('A'), to: owned('F'))),
+        (mixed, mixed.copyWith(to: owned('F2'))),
+        (
+          transfer(
+            't3',
+            amount: vnd(5),
+            to: const AccountRef.privateFundOf(_other),
+          ),
+          transfer(
+            't3',
+            amount: vnd(5),
+            to: const AccountRef.privateFundOf('m3'),
+          ),
+        ),
+      ]) {
+        expect(
+          _failureOf([_update(before, after)]),
+          const InvalidDataFailure(),
+          reason: '$before → $after',
+        );
+      }
+      final fund = account(
+        'F',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(_me),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.update(
+              before: fund,
+              after: fund.copyWith(
+                visibility: const AccountVisibility.shared(),
+              ),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('repin, move_out and move_in wait for Epic 6', () {
+      for (final op in [WriteOp.repin, WriteOp.moveOut, WriteOp.moveIn]) {
+        expect(
+          _failureOf([
+            LedgerOperation(
+              TransactionChange(op, after: expense('t1', amount: vnd(5))),
+            ),
+          ]),
+          const InvalidDataFailure(),
+        );
+        expect(
+          _failureOf([LedgerOperation(AccountChange(op, after: account('A')))]),
+          const InvalidDataFailure(),
+        );
+      }
+    });
+
+    test('a transaction validateTransaction refuses', () {
+      expect(
+        _failureOf([_create(expense('t1', amount: vnd(5), categoryId: ' '))]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([_create(transfer('t1', amount: vnd(5), to: owned('A')))]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('a companion that is not the fee of its transfer', () {
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(transfer('t1', amount: vnd(5))),
+            companions: [
+              TransactionChange.create(
+                fee('f1', transferId: 'other', amount: vnd(1)),
+              ),
+            ],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(expense('t1', amount: vnd(5))),
+            companions: [
+              TransactionChange.create(
+                fee('f1', transferId: 't1', amount: vnd(1)),
+              ),
+            ],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(transfer('t1', amount: vnd(5))),
+            companions: [AccountChange.create(account('C'))],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('an operation that costs more than 20 lookups', () {
+      // 5 for the transfer, 4 for each fee.
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(transfer('t1', amount: vnd(5))),
+            companions: [
+              for (var i = 0; i < 4; i++)
+                TransactionChange.create(
+                  fee('f$i', transferId: 't1', amount: vnd(1)),
+                ),
+            ],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('mismatched IDs or the same document twice', () {
+      expect(
+        _failureOf([
+          _update(expense('t1', amount: vnd(5)), expense('t2', amount: vnd(5))),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          _update(expense('t1', amount: vnd(5)), income('t1', amount: vnd(5))),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          _create(expense('t1', amount: vnd(5))),
+          _create(expense('t1', amount: vnd(6))),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('the memory writer writes nothing when one operation fails', () async {
+      final server = MemoryLedgerServer();
+      final writer = MemoryLedgerWriter(
+        server: server,
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: _me,
+        accountLookup: _accounts.account,
+      );
+      final result = await writer.write([
+        _create(expense('t1', amount: vnd(5))),
+        _create(expense('t2', amount: vnd(5), account: owned('X'))),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(server.paths, isEmpty);
+    });
+  });
+
+  group('zone and alias', () {
+    test(
+      'income and expense: shared account in the book, own fund private',
+      () {
+        final batch = _plan([
+          _create(income('t1', amount: vnd(5))),
+          _create(expense('t2', amount: vnd(5), account: owned('F'))),
+        ]).single;
+        expect(batch.writes.map((w) => w.path), [
+          '$_book/transactions/t1',
+          '$_zone/transactions/t2',
+        ]);
+        expect(batch.writes[0].data['account_id'], 'A');
+        expect(batch.writes[1].data['account_id'], 'F');
+      },
+    );
+
+    test('a transfer between the book and an own fund aliases the fund and '
+        'adds the transfer side', () {
+      final batch = _plan([
+        _create(transfer('t1', amount: vnd(5), from: owned('F'))),
+        _create(transfer('t2', amount: vnd(5), to: owned('F'))),
+      ]).single;
+      final out = _writeAt(batch, '$_book/transactions/t1');
+      expect(out.data['account_id'], 'pf:$_me');
+      expect(out.data['to_account_id'], 'B');
+      final into = _writeAt(batch, '$_book/transactions/t2');
+      expect(into.data['account_id'], 'A');
+      expect(into.data['to_account_id'], 'pf:$_me');
+      final outSide = _writeAt(batch, '$_zone/transfer_sides/t1');
+      expect(outSide.data['side'], 'source');
+      expect(outSide.data['fund_id'], 'F');
+      expect(outSide.creates, isTrue);
+      expect(_writeAt(batch, '$_zone/transfer_sides/t2').data['side'], 'dest');
+    });
+
+    test('a transfer between two own funds stays private with real IDs', () {
+      final batch = _plan([
+        _create(
+          transfer('t1', amount: vnd(5), from: owned('F'), to: owned('F2')),
+        ),
+      ]).single;
+      expect(batch.writes.single.path, '$_zone/transactions/t1');
+      expect(batch.writes.single.data['account_id'], 'F');
+      expect(batch.writes.single.data['to_account_id'], 'F2');
+    });
+
+    test("a transfer into another member's fund uses their alias", () {
+      final batch = _plan([
+        _create(
+          transfer(
+            't1',
+            amount: vnd(5),
+            from: owned('F'),
+            to: const AccountRef.privateFundOf(_other),
+          ),
+        ),
+      ]).single;
+      final doc = _writeAt(batch, '$_book/transactions/t1');
+      expect(doc.data['account_id'], 'pf:$_me');
+      expect(doc.data['to_account_id'], 'pf:$_other');
+      expect(_writeAt(batch, '$_zone/transfer_sides/t1').data['fund_id'], 'F');
+    });
+
+    test('a fee goes to the zone of its own account', () {
+      final batch = _plan([
+        LedgerOperation(
+          TransactionChange.create(
+            transfer('t1', amount: vnd(5), from: owned('F')),
+          ),
+          companions: [
+            TransactionChange.create(
+              fee('f1', transferId: 't1', amount: vnd(1), account: owned('F')),
+            ),
+          ],
+        ),
+      ]).single;
+      expect(batch.writes.map((w) => w.path), [
+        '$_book/transactions/t1',
+        '$_zone/transfer_sides/t1',
+        '$_zone/transactions/f1',
+      ]);
+    });
+
+    test('accounts: shared in the book, own funds private', () {
+      final batch = _plan([
+        LedgerOperation(AccountChange.create(account('C'))),
+        LedgerOperation(
+          AccountChange.create(
+            account('F3', visibility: const AccountVisibility.private(_me)),
+          ),
+        ),
+      ]).single;
+      expect(batch.writes.map((w) => w.path), [
+        '$_book/accounts/C',
+        '$_zone/accounts/F3',
+      ]);
+      expect(batch.writes[0].data['created_by'], 'u1');
+      expect(batch.writes[0].data['created_at'], _nowMs);
+    });
+  });
+
+  group('protocol and companions', () {
+    test('every write of a batch has the same write_id and edited_at', () {
+      final batch = _plan([
+        _transferWithFee('t1'),
+        _create(income('t2', amount: vnd(5))),
+      ]).single;
+      expect(batch.writeId, 'w1');
+      expect(batch.editedAt, _nowMs);
+      for (final write in batch.writes) {
+        expect(write.data['write_id'], 'w1');
+        expect(write.data['edited_at'], _nowMs);
+        expect(write.data['updated_by'], 'u1');
+        expect(write.data['schema_version'], ledgerSchemaVersion);
+        expect(write.data['server_updated_at'], serverTime);
+        expect(write.data['write_op'], 'create');
+        expect(write.merge, isFalse);
+      }
+    });
+
+    test('the writer stamps edited_at, updated_by, deleted_at and, on create, '
+        'created_by and created_at itself', () {
+      final passed =
+          expense('t1', amount: vnd(5), deletedAt: DateTime.utc(2020)).copyWith(
+            editedAt: DateTime.utc(2020),
+            updatedBy: 'someone',
+            createdBy: 'someone',
+            createdAt: DateTime.utc(2020, 1, 1, 0, 0, 0, 0, 1),
+          );
+      final batches = _plan([
+        _create(passed),
+        LedgerOperation(
+          TransactionChange.delete(expense('t2', amount: vnd(5))),
+        ),
+      ]);
+      final created = batches.single.changes[0] as TransactionChange;
+      expect(created.after.editedAt, _nowMs);
+      expect(created.after.updatedBy, 'u1');
+      expect(created.after.deletedAt, isNull);
+      expect(created.after.createdBy, 'u1');
+      expect(created.after.createdAt, _nowMs);
+      final data = _writeAt(batches.single, '$_book/transactions/t1').data;
+      expect(data['deleted_at'], isNull);
+      expect(data['created_by'], 'u1');
+      expect(data['created_at'], _nowMs);
+      final deleted = batches.single.changes[1] as TransactionChange;
+      expect(deleted.after.deletedAt, _nowMs);
+    });
+
+    test('an update merges the whole DTO and adds one history entry', () {
+      final before = expense('t1', amount: vnd(5));
+      final batch = _plan([_update(before, before.copyWith(note: 'lunch'))])
+          .single;
+      final doc = _writeAt(batch, '$_book/transactions/t1');
+      expect(doc.merge, isTrue);
+      expect(doc.data['note'], 'lunch');
+      expect(doc.data['write_op'], 'update');
+      // The server keeps the stored creator and creation time.
+      expect(doc.data.containsKey('created_by'), isFalse);
+      expect(doc.data.containsKey('created_at'), isFalse);
+      final historyId = companionId('t1', 'history:${batch.writeId}');
+      final entry = _writeAt(batch, '$_book/history/$historyId');
+      expect(entry.creates, isTrue);
+      expect(entry.data['id'], historyId);
+      expect(entry.data['transaction_id'], 't1');
+      expect(entry.data['write_op'], 'update');
+      expect((entry.data['before']! as Map)['note'], '');
+      expect((entry.data['after']! as Map)['note'], 'lunch');
+      expect((entry.data['after']! as Map).containsKey('write_id'), isFalse);
+      expect(batch.createsOnly, isFalse);
+    });
+
+    test('history before and after carry the alias', () {
+      final before = transfer('t1', amount: vnd(5), from: owned('F'));
+      final batch = _plan([_update(before, before.copyWith(note: 'x'))]).single;
+      final historyId = companionId('t1', 'history:${batch.writeId}');
+      final entry = _writeAt(batch, '$_book/history/$historyId');
+      expect((entry.data['before']! as Map)['account_id'], 'pf:$_me');
+      expect((entry.data['after']! as Map)['account_id'], 'pf:$_me');
+      expect(
+        batch.writes.where((w) => w.path.contains('transfer_sides')),
+        isEmpty,
+      );
+    });
+
+    test('a private transaction keeps its history in the private zone', () {
+      final stored = expense('t1', amount: vnd(5), account: owned('F'));
+      final batch = _plan([LedgerOperation(TransactionChange.delete(stored))])
+          .single;
+      final historyId = companionId('t1', 'history:${batch.writeId}');
+      expect(batch.writes.map((w) => w.path), [
+        '$_zone/transactions/t1',
+        '$_zone/history/$historyId',
+      ]);
+    });
+
+    test('delete and restore merge only deleted_at and the protocol', () {
+      final stored = expense('t1', amount: vnd(5));
+      final deleted = _plan([LedgerOperation(TransactionChange.delete(stored))])
+          .single;
+      final deleteWrite = _writeAt(deleted, '$_book/transactions/t1');
+      expect(deleteWrite.merge, isTrue);
+      expect(deleteWrite.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(deleteWrite.data['deleted_at'], _nowMs);
+      expect(deleteWrite.data['write_op'], 'delete');
+
+      final restored = _plan([
+        LedgerOperation(
+          TransactionChange.restore(stored.copyWith(deletedAt: _nowMs)),
+        ),
+        LedgerOperation(AccountChange.restore(account('A'))),
+      ]).single;
+      final restoreWrite = _writeAt(restored, '$_book/transactions/t1');
+      expect(restoreWrite.data['deleted_at'], isNull);
+      expect(restoreWrite.data['write_op'], 'restore');
+      final accountWrite = _writeAt(restored, '$_book/accounts/A');
+      expect(accountWrite.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      // Accounts have no history entries.
+      expect(restored.writes, hasLength(3));
+    });
+
+    test('an account update leaves created_by and created_at out', () {
+      final a = account('A');
+      final batch = _plan([
+        LedgerOperation(
+          AccountChange.update(
+            before: a,
+            after: a.copyWith(name: 'Ví'),
+          ),
+        ),
+      ]).single;
+      final write = batch.writes.single;
+      expect(write.merge, isTrue);
+      expect(write.data['name'], 'Ví');
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data.containsKey('created_at'), isFalse);
+    });
+  });
+
+  group('lookup cost and batches', () {
+    int lookupsOf(List<LedgerOperation> operations) =>
+        _plan(operations).single.lookups;
+
+    test('counts 3 per document plus each account check of the book', () {
+      expect(lookupsOf([_create(income('t1', amount: vnd(5)))]), 4);
+      expect(
+        lookupsOf([
+          _create(expense('t1', amount: vnd(5), account: owned('F'))),
+        ]),
+        3,
+      );
+      expect(lookupsOf([_transferWithFee('t1')]), 9);
+      // The writer's own alias costs nothing; the transfer side costs 3.
+      expect(
+        lookupsOf([_create(transfer('t1', amount: vnd(5), from: owned('F')))]),
+        7,
+      );
+      expect(
+        lookupsOf([
+          _create(
+            transfer(
+              't1',
+              amount: vnd(5),
+              to: const AccountRef.privateFundOf(_other),
+            ),
+          ),
+        ]),
+        5,
+      );
+      expect(
+        lookupsOf([LedgerOperation(AccountChange.create(account('C')))]),
+        3,
+      );
+    });
+
+    test('an update always counts its account checks; delete does not', () {
+      // The rules compare with the stored document, which `before` may not
+      // match, so the planner cannot know whether the accounts change.
+      final before = expense('t1', amount: vnd(5)) as Expense;
+      expect(lookupsOf([_update(before, before.copyWith(note: 'x'))]), 7);
+      expect(
+        lookupsOf([_update(before, before.copyWith(account: owned('B')))]),
+        7,
+      );
+      expect(lookupsOf([LedgerOperation(TransactionChange.delete(before))]), 6);
+    });
+
+    test('splits in order at 20, never inside an operation', () {
+      final batches = _plan([
+        for (var i = 0; i < 5; i++) _transferWithFee('t$i'),
+      ]);
+      expect(batches.map((b) => b.lookups), [18, 18, 9]);
+      expect(batches.map((b) => b.writeId), ['w1', 'w2', 'w3']);
+      for (final batch in batches) {
+        expect(batch.lookups, lessThanOrEqualTo(maxBatchLookups));
+        for (final change in batch.changes) {
+          final id = change.id.replaceAll('-fee', '');
+          expect(
+            batch.changes.map((c) => c.id),
+            containsAll(<String>[id, '$id-fee']),
+          );
+        }
+      }
+    });
+
+    test('fills a batch up to exactly 20', () {
+      final batches = _plan([
+        for (var i = 0; i < 5; i++) _create(income('t$i', amount: vnd(5))),
+        for (var i = 0; i < 2; i++) _create(income('u$i', amount: vnd(5))),
+      ]);
+      expect(batches.map((b) => b.lookups), [20, 8]);
+    });
+
+    test('an empty list plans no batch', () {
+      expect(_plan(const []), isEmpty);
+    });
+  });
+}

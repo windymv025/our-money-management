@@ -1,0 +1,341 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../../../support/ledger_fixtures.dart';
+
+final DateTime _edited = DateTime.utc(2026, 11, 30, 4, 5, 6, 7);
+final DateTime _server = DateTime.utc(2026, 11, 30, 4, 5, 7);
+
+WriteStamp _stamp({WriteOp op = WriteOp.create, DateTime? serverUpdatedAt}) =>
+    WriteStamp(
+      writeOp: op,
+      writeId: 'w1',
+      editedAt: _edited,
+      updatedBy: 'u1',
+      serverUpdatedAt: serverUpdatedAt,
+    );
+
+/// The value of [result], failing the test on an [Err].
+T _ok<T>(Result<T, Failure> result) => switch (result) {
+  Ok(:final value) => value,
+  Err(:final error) => fail('expected Ok, got $error'),
+};
+
+void main() {
+  group('WriteStamp', () {
+    test('writes every protocol field, the server time as a placeholder', () {
+      expect(_stamp().toMap(), {
+        'write_op': 'create',
+        'write_id': 'w1',
+        'edited_at': _edited,
+        'updated_by': 'u1',
+        'schema_version': ledgerSchemaVersion,
+        'server_updated_at': serverTime,
+      });
+      expect(ledgerSchemaVersion, 1);
+    });
+
+    test('reads a stored stamp, a pending server time as null', () {
+      final stored = _ok(
+        WriteStamp.fromMap(
+          _stamp(op: WriteOp.update, serverUpdatedAt: _server).toMap(),
+        ),
+      );
+      expect(stored.writeOp, WriteOp.update);
+      expect(stored.serverUpdatedAt, _server);
+      final pending = _ok(
+        WriteStamp.fromMap({..._stamp().toMap(), 'server_updated_at': null}),
+      );
+      expect(pending.serverUpdatedAt, isNull);
+    });
+
+    test('refuses an unknown write_op or a missing field', () {
+      expect(
+        WriteStamp.fromMap({..._stamp().toMap(), 'write_op': 'merge'}),
+        const Err<WriteStamp, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        WriteStamp.fromMap(_stamp().toMap()..remove('edited_at')),
+        const Err<WriteStamp, Failure>(InvalidDataFailure()),
+      );
+    });
+  });
+
+  group('WriteOp', () {
+    test('reads back every wire name', () {
+      for (final op in WriteOp.values) {
+        expect(WriteOp.fromWire(op.wireName), op);
+      }
+      expect(WriteOp.moveOut.wireName, 'move_out');
+      expect(WriteOp.moveIn.wireName, 'move_in');
+      expect(WriteOp.fromWire('merge'), isNull);
+    });
+  });
+
+  group('TransactionDto', () {
+    final expenseDto = TransactionDto.fromTransaction(
+      expense('t1', amount: vnd(-50000), tags: const ['lunch']),
+      accountId: 'A',
+      toAccountId: null,
+      stamp: _stamp(),
+    );
+
+    test('writes the fields of an expense, unused ones as null', () {
+      expect(expenseDto.toMap(), {
+        'id': 't1',
+        'kind': 'expense',
+        'amount': -50000,
+        'currency': 'VND',
+        'occurred_on': '2026-11-30',
+        'occurred_at': fixedMoment,
+        'account_id': 'A',
+        'to_account_id': null,
+        'category_id': 'food',
+        'note': '',
+        'tags': ['lunch'],
+        'origin': 'normal',
+        'fx_to_main': null,
+        'fee_of': null,
+        'to_amount': null,
+        'to_currency': null,
+        'to_fx_to_main': null,
+        'deleted_at': null,
+        'created_by': 'u1',
+        'created_at': fixedMoment,
+        ..._stamp().toMap(),
+      });
+    });
+
+    test('writes a transfer with the stored (aliased) sides', () {
+      final dto = TransactionDto.fromTransaction(
+        transfer('t2', amount: vnd(100), toAmount: usd(4), toFxToMain: '25000'),
+        accountId: 'pf:m1',
+        toAccountId: 'B',
+        stamp: _stamp(),
+      );
+      final map = dto.toMap();
+      expect(map['kind'], 'transfer');
+      expect(map['account_id'], 'pf:m1');
+      expect(map['to_account_id'], 'B');
+      expect(map['category_id'], isNull);
+      expect(map['to_amount'], 4);
+      expect(map['to_currency'], 'USD');
+      expect(map['to_fx_to_main'], '25000');
+    });
+
+    test('the content has no protocol field', () {
+      final content = expenseDto.content();
+      for (final key in LedgerFields.protocol) {
+        expect(content.containsKey(key), isFalse, reason: key);
+      }
+      expect(content['created_by'], 'u1');
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {
+        ...expenseDto.toMap(),
+        'server_updated_at': _server,
+        'future_field': {'a': 1},
+      };
+      final read = _ok(TransactionDto.fromMap(map));
+      expect(read.extra, {
+        'future_field': {'a': 1},
+      });
+      expect(read.toMap(), map);
+      expect(read.stamp.serverUpdatedAt, _server);
+      expect(
+        _ok(TransactionDto.fromMap(expenseDto.toMap())).toMap(),
+        expenseDto.toMap(),
+      );
+    });
+
+    test('refuses a missing or wrong field', () {
+      final map = expenseDto.toMap();
+      for (final broken in [
+        {...map, 'kind': 'gift'},
+        {...map, 'amount': '5'},
+        {...map, 'occurred_on': '2026-02-30'},
+        {
+          ...map,
+          'tags': [1],
+        },
+        {...map, 'origin': 'magic'},
+        {...map, 'occurred_at': '2026-11-30'},
+        {...map}..remove('account_id'),
+        {...map}..remove('write_id'),
+      ]) {
+        expect(
+          TransactionDto.fromMap(broken),
+          const Err<TransactionDto, Failure>(InvalidDataFailure()),
+        );
+      }
+    });
+  });
+
+  group('AccountDto', () {
+    final fund = account(
+      'F',
+      type: AccountType.fund,
+      initialBalance: usd(150),
+      visibility: const AccountVisibility.private('m1'),
+      hidden: true,
+    );
+
+    test('writes created_by and created_at only when known', () {
+      final created = AccountDto.fromAccount(
+        fund,
+        stamp: _stamp(),
+        createdBy: 'u1',
+        createdAt: _edited,
+      ).toMap();
+      expect(created, {
+        'id': 'F',
+        'name': 'Account F',
+        'type': 'fund',
+        'initial_balance': 150,
+        'currency': 'USD',
+        'group_id': null,
+        'linked_account_id': null,
+        'include_in_total': true,
+        'hidden': true,
+        'deleted_at': null,
+        'created_by': 'u1',
+        'created_at': _edited,
+        ..._stamp().toMap(),
+      });
+      final updated = AccountDto.fromAccount(
+        fund,
+        stamp: _stamp(op: WriteOp.update),
+      ).toMap();
+      expect(updated.containsKey('created_by'), isFalse);
+      expect(updated.containsKey('created_at'), isFalse);
+      expect(updated.containsKey('visibility'), isFalse);
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {
+        ...AccountDto.fromAccount(
+          fund,
+          stamp: _stamp(),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+        'color': 'teal',
+      };
+      final read = _ok(AccountDto.fromMap(map));
+      expect(read.extra, {'color': 'teal'});
+      expect(read.toMap(), map);
+    });
+
+    test('refuses a missing or wrong field', () {
+      final map = AccountDto.fromAccount(fund, stamp: _stamp()).toMap();
+      for (final broken in [
+        {...map, 'type': 'gold'},
+        {...map, 'hidden': 'no'},
+        {...map}..remove('name'),
+      ]) {
+        expect(
+          AccountDto.fromMap(broken),
+          const Err<AccountDto, Failure>(InvalidDataFailure()),
+        );
+      }
+    });
+  });
+
+  group('HistoryDto', () {
+    final entry = HistoryDto(
+      id: 'h1',
+      transactionId: 't1',
+      before: const {'note': 'a'},
+      after: const {'note': 'b'},
+      createdBy: 'u1',
+      createdAt: _edited,
+      stamp: _stamp(op: WriteOp.update),
+    );
+
+    test('writes the entry; write_op is the operation on the transaction', () {
+      expect(entry.toMap(), {
+        'id': 'h1',
+        'transaction_id': 't1',
+        'before': {'note': 'a'},
+        'after': {'note': 'b'},
+        'created_by': 'u1',
+        'created_at': _edited,
+        ..._stamp(op: WriteOp.update).toMap(),
+      });
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {...entry.toMap(), 'rejected_version': true};
+      final read = _ok(HistoryDto.fromMap(map));
+      expect(read.extra, {'rejected_version': true});
+      expect(read.toMap(), map);
+    });
+
+    test('refuses a missing or wrong field', () {
+      expect(
+        HistoryDto.fromMap({...entry.toMap(), 'after': 'b'}),
+        const Err<HistoryDto, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        HistoryDto.fromMap(entry.toMap()..remove('transaction_id')),
+        const Err<HistoryDto, Failure>(InvalidDataFailure()),
+      );
+    });
+  });
+
+  group('TransferSideDto', () {
+    final side = TransferSideDto(
+      id: 't1',
+      side: TransferSide.dest,
+      fundId: 'F',
+      createdBy: 'u1',
+      createdAt: _edited,
+      stamp: _stamp(),
+    );
+
+    test('writes the side', () {
+      expect(side.toMap(), {
+        'id': 't1',
+        'side': 'dest',
+        'fund_id': 'F',
+        'created_by': 'u1',
+        'created_at': _edited,
+        ..._stamp().toMap(),
+      });
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {...side.toMap(), 'to_amount': 400};
+      final read = _ok(TransferSideDto.fromMap(map));
+      expect(read.extra, {'to_amount': 400});
+      expect(read.toMap(), map);
+    });
+
+    test('refuses a missing or wrong field', () {
+      expect(
+        TransferSideDto.fromMap({...side.toMap(), 'side': 'middle'}),
+        const Err<TransferSideDto, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        TransferSideDto.fromMap(side.toMap()..remove('fund_id')),
+        const Err<TransferSideDto, Failure>(InvalidDataFailure()),
+      );
+    });
+  });
+
+  test('every transaction kind maps to a DTO kind', () {
+    for (final kind in TransactionKind.values) {
+      expect(TransactionKind.fromWire(kind.wireName), kind);
+    }
+  });
+}

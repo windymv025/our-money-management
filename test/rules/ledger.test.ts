@@ -1,0 +1,661 @@
+// Tests of the ledger rules of firestore.rules (Story 3.2; AD-3, AD-4,
+// AD-6, AD-12) on the Firestore Emulator: who reads and writes the shared
+// book (`transactions`, `history`, `accounts`) and the private zones
+// (`private/{membershipId}/…`), every check of the write protocol with a
+// case it takes and a case it refuses, and the account references of the
+// shared book.
+// "Admin" seeds run with the rules disabled, as the Commands do.
+import { after, before, describe, it } from 'node:test';
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+
+import { serverTimestamp, setLogLevel, Timestamp } from 'firebase/firestore';
+
+import { firestoreEmulator, PROJECT_ID, rulesFile } from './emulator.ts';
+import {
+  ACCOUNT_MANAGERS,
+  expectRoleAccess,
+  membershipIdOf,
+  NOBODY,
+  OTHER_MEMBER_UID,
+  PRIVATE_FUND_MANAGERS,
+  READERS,
+  RECORDERS,
+  ROLE_CATEGORY_ID,
+  ROLE_UIDS,
+  seedRoleHousehold,
+  type AdminDb,
+  type RoleDb,
+} from './roles.ts';
+
+// Refused writes are the point of these tests; keep the SDK from logging each one.
+setLogLevel('error');
+
+let testEnv: RulesTestEnvironment;
+
+/** Makes the household IDs of this run unique on a reused Emulator. */
+const RUN_ID = Date.now().toString(36);
+
+const OWNER = ROLE_UIDS.owner;
+const EDITOR = ROLE_UIDS.editor;
+
+/** A shared account every test household has. */
+const ACCOUNT_A = 'acc-a';
+const ACCOUNT_B = 'acc-b';
+
+/** A transaction, an entry and a fund seeded where a test needs them. */
+const TX = 'tx-1';
+const FUND = 'fund-1';
+
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+
+function ago(ms: number): Timestamp {
+  return Timestamp.fromMillis(Date.now() - ms);
+}
+
+let writeCount = 0;
+
+/** The protocol fields of a client write (AD-12), with a new `write_id` unless given. */
+function stamp(
+  op: string,
+  uid: string,
+  { writeId = `w-${op}-${++writeCount}`, editedAt = ago(0) }: { writeId?: string; editedAt?: Timestamp } = {},
+): Record<string, unknown> {
+  return {
+    write_op: op,
+    write_id: writeId,
+    edited_at: editedAt,
+    updated_by: uid,
+    schema_version: 1,
+    server_updated_at: serverTimestamp(),
+  };
+}
+
+/** The content of an expense on [account], created by [createdBy]. */
+function expenseContent(id: string, createdBy: string, account = ACCOUNT_A): Record<string, unknown> {
+  return {
+    id,
+    kind: 'expense',
+    amount: 50000,
+    currency: 'VND',
+    occurred_on: '2026-11-30',
+    occurred_at: Timestamp.fromMillis(Date.UTC(2026, 10, 30, 3)),
+    account_id: account,
+    to_account_id: null,
+    category_id: ROLE_CATEGORY_ID,
+    note: '',
+    tags: [],
+    origin: 'normal',
+    fx_to_main: null,
+    fee_of: null,
+    to_amount: null,
+    to_currency: null,
+    to_fx_to_main: null,
+    deleted_at: null,
+    created_by: createdBy,
+    created_at: Timestamp.fromMillis(Date.UTC(2026, 10, 30, 3)),
+  };
+}
+
+/** The content of a transfer [from] → [to], created by [createdBy]. */
+function transferContent(id: string, createdBy: string, from: string, to: string): Record<string, unknown> {
+  return { ...expenseContent(id, createdBy, from), kind: 'transfer', to_account_id: to, category_id: null };
+}
+
+/** A new expense as the app creates it. */
+function newExpense(id: string, uid: string, account = ACCOUNT_A): Record<string, unknown> {
+  return { ...expenseContent(id, uid, account), ...stamp('create', uid) };
+}
+
+/** A new account as the app creates it. */
+function newAccount(id: string, uid: string): Record<string, unknown> {
+  return {
+    id,
+    name: 'Ví',
+    type: 'cash',
+    initial_balance: 0,
+    currency: 'VND',
+    group_id: null,
+    linked_account_id: null,
+    include_in_total: true,
+    hidden: false,
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+  };
+}
+
+/** A new history entry of [transactionId] as the app creates it. */
+function newHistory(id: string, uid: string, transactionId = TX, op = 'update'): Record<string, unknown> {
+  return {
+    id,
+    transaction_id: transactionId,
+    before: expenseContent(transactionId, uid),
+    after: expenseContent(transactionId, uid),
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp(op, uid),
+  };
+}
+
+/** The stored protocol fields of a seeded document. */
+function stored(
+  op: string,
+  uid: string,
+  { writeId = 'w-stored', editedAt = ago(10 * MINUTE), serverAt = ago(10 * MINUTE), schema = 1 } = {},
+): Record<string, unknown> {
+  return {
+    write_op: op,
+    write_id: writeId,
+    edited_at: editedAt,
+    updated_by: uid,
+    schema_version: schema,
+    server_updated_at: serverAt,
+  };
+}
+
+/** Seeds the two shared accounts of every test household. */
+async function seedAccounts(admin: AdminDb, hid: string): Promise<void> {
+  for (const id of [ACCOUNT_A, ACCOUNT_B]) {
+    await admin.doc(`households/${hid}/accounts/${id}`).set({
+      ...newAccount(id, OWNER),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  }
+}
+
+/** The household of one test, seeded with the shared accounts and [seed]. */
+async function household(name: string, seed?: (admin: AdminDb, hid: string) => Promise<void>): Promise<string> {
+  const hid = `ledger-${name}-${RUN_ID}`;
+  await seedRoleHousehold(testEnv, hid, {
+    seed: async (admin, id) => {
+      await seedAccounts(admin, id);
+      if (seed !== undefined) await seed(admin, id);
+    },
+  });
+  return hid;
+}
+
+function dbOf(uid: string): RoleDb {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+/** Seeds expense [TX] created by [createdBy] in the shared book. */
+function seedExpense(
+  createdBy = OWNER,
+  extra: Record<string, unknown> = {},
+): (admin: AdminDb, hid: string) => Promise<void> {
+  return (admin, hid) =>
+    admin.doc(`households/${hid}/transactions/${TX}`).set({
+      ...expenseContent(TX, createdBy),
+      ...stored('create', createdBy),
+      ...extra,
+    });
+}
+
+async function setMinWriteSchema(value: number): Promise<void> {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('config/app').set({ min_write_schema: value }, { merge: true });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: rulesFile('firestore.rules'), ...firestoreEmulator() },
+  });
+  await testEnv.clearFirestore();
+  await setMinWriteSchema(1);
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+describe('ledger role table (Story 3.2)', () => {
+  const seed = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seedAccounts(admin, hid);
+    await seedExpense(OTHER_MEMBER_UID)(admin, hid);
+    await admin.doc(`households/${hid}/history/h-1`).set({ ...newHistory('h-1', OTHER_MEMBER_UID), ...stored('update', OTHER_MEMBER_UID) });
+  };
+  /** Seeds a fund, a transaction and a history entry in every member's private zone. */
+  const seedZones = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seed(admin, hid);
+    for (const uid of Object.values(ROLE_UIDS)) {
+      const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+      await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
+    }
+  };
+  const zoneOf = (hid: string, uid: string): string => `households/${hid}/private/${membershipIdOf(uid)}`;
+
+  const cases: [string, readonly ('owner' | 'editor' | 'locked_editor' | 'viewer')[], Parameters<typeof expectRoleAccess>[1]['attempt'], ((admin: AdminDb, hid: string) => Promise<void>)?][] = [
+    // The shared book.
+    ['get-transaction', READERS, ({ db, hid }) => db.doc(`households/${hid}/transactions/${TX}`).get(), seed],
+    ['list-transactions', READERS, ({ db, hid }) => db.collection(`households/${hid}/transactions`).get(), seed],
+    [
+      'create-transaction',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/transactions/tx-new`).set(newExpense('tx-new', uid)),
+      seed,
+    ],
+    [
+      'update-transaction',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/transactions/${TX}`)
+          .set({ note: 'Cơm trưa', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-transaction-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/transactions/${TX}`).delete(),
+      seed,
+    ],
+    ['get-history', READERS, ({ db, hid }) => db.doc(`households/${hid}/history/h-1`).get(), seed],
+    [
+      'create-history',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/history/h-new`).set(newHistory('h-new', uid)),
+      seed,
+    ],
+    ['get-account', READERS, ({ db, hid }) => db.doc(`households/${hid}/accounts/${ACCOUNT_A}`).get(), seed],
+    [
+      'create-account',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/accounts/acc-new`).set(newAccount('acc-new', uid)),
+      seed,
+    ],
+    [
+      'update-account',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/accounts/${ACCOUNT_A}`)
+          .set({ name: 'Ví mới', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    // Each actor's own private zone.
+    ['get-own-private-transaction', READERS, ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/transactions/${TX}`).get(), seedZones],
+    ['list-own-private-accounts', READERS, ({ db, hid, uid }) => db.collection(`${zoneOf(hid, uid)}/accounts`).get(), seedZones],
+    [
+      'create-own-private-transaction',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/transactions/tx-new`).set(newExpense('tx-new', uid, FUND)),
+      seedZones,
+    ],
+    [
+      'update-own-private-transaction',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/transactions/${TX}`).set({ note: 'Riêng', ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'create-own-private-fund',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/accounts/fund-new`).set(newAccount('fund-new', uid)),
+      seedZones,
+    ],
+    [
+      'create-own-private-history',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/history/h-new`).set(newHistory('h-new', uid)),
+      seedZones,
+    ],
+    [
+      'create-own-transfer-side',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/transfer_sides/tx-new`).set({
+          id: 'tx-new',
+          side: 'source',
+          fund_id: FUND,
+          created_by: uid,
+          created_at: ago(0),
+          ...stamp('create', uid),
+        }),
+      seedZones,
+    ],
+    [
+      'delete-own-private-transaction-for-real',
+      NOBODY,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/transactions/${TX}`).delete(),
+      seedZones,
+    ],
+    [
+      'write-own-zone-document',
+      NOBODY,
+      ({ db, hid, uid }) => db.doc(zoneOf(hid, uid)).set({ default_receiving_fund_id: FUND }),
+      seedZones,
+    ],
+  ];
+
+  for (const [prefix, allowed, attempt, seedCase] of cases) {
+    it(`${prefix}: ${allowed.length === 0 ? 'nobody' : allowed.join(', ')}`, async () => {
+      await expectRoleAccess(testEnv, { prefix: `ledger-${prefix}`, allowed, attempt, seed: seedCase });
+    });
+  }
+});
+
+describe('private zone of another member (AD-3)', () => {
+  it('refuses the owner reading or writing an editor zone; the editor may', async () => {
+    const hid = await household('other-zone', async (admin, id) => {
+      const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+    });
+    const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
+    const owner = dbOf(OWNER);
+    await assertFails(owner.doc(`${zone}/accounts/${FUND}`).get());
+    await assertFails(owner.collection(`${zone}/accounts`).get());
+    await assertFails(owner.doc(`${zone}/accounts/fund-x`).set(newAccount('fund-x', OWNER)));
+    await assertFails(owner.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', OWNER, FUND)));
+    const editor = dbOf(EDITOR);
+    await assertSucceeds(editor.doc(`${zone}/accounts/${FUND}`).get());
+    await assertSucceeds(editor.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', EDITOR, FUND)));
+  });
+
+  it('refuses a member whose membership ended in their old zone', async () => {
+    for (const actor of ['left', 'removed'] as const) {
+      const uid = ROLE_UIDS[actor];
+      const hid = await household(`ended-zone-${actor}`, async (admin, id) => {
+        const zone = `households/${id}/private/${membershipIdOf(uid)}`;
+        await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+      });
+      const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
+      const db = dbOf(uid);
+      await assertFails(db.doc(`${zone}/accounts/${FUND}`).get());
+      await assertFails(db.doc(`${zone}/accounts/fund-x`).set(newAccount('fund-x', uid)));
+    }
+  });
+
+  it('refuses private transactions with a fund alias', async () => {
+    const hid = await household('zone-alias');
+    const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
+    await assertFails(
+      dbOf(OWNER)
+        .doc(`${zone}/transactions/tx-x`)
+        .set({ ...newExpense('tx-x', OWNER), kind: 'transfer', to_account_id: 'pf:m-x', category_id: null }),
+    );
+  });
+});
+
+describe('write protocol (AD-12)', () => {
+  const txPath = (hid: string, id = TX): string => `households/${hid}/transactions/${id}`;
+
+  it('server_updated_at must be the request time', async () => {
+    const hid = await household('stamped');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), server_updated_at: ago(0) }));
+    await assertSucceeds(db.doc(txPath(hid, 'a')).set(newExpense('a', OWNER)));
+  });
+
+  it('create only on a missing document; every other operation only on an existing one', async () => {
+    const hid = await household('exists', seedExpense());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid)).set(newExpense(TX, OWNER)));
+    await assertFails(db.doc(txPath(hid, 'missing')).set({ ...expenseContent('missing', OWNER), ...stamp('update', OWNER) }));
+    await assertFails(
+      db.doc(txPath(hid, 'missing')).set({ ...expenseContent('missing', OWNER), ...stamp('delete', OWNER), deleted_at: ago(0) }),
+    );
+    await assertFails(db.doc(txPath(hid, 'missing')).set({ ...expenseContent('missing', OWNER), ...stamp('restore', OWNER) }));
+    await assertFails(db.doc(txPath(hid, 'missing')).set({ ...expenseContent('missing', OWNER), ...stamp('repin', OWNER) }));
+    await assertSucceeds(db.doc(txPath(hid)).set({ note: 'x', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(db.doc(txPath(hid)).set({ note: 'y', ...stamp('move_out', OWNER) }, { merge: true }));
+  });
+
+  it('id, created_by, created_at and kind never change', async () => {
+    const hid = await household('immutable', seedExpense());
+    const db = dbOf(OWNER);
+    for (const change of [
+      { id: 'other' },
+      { created_by: EDITOR },
+      { created_at: ago(0) },
+      { kind: 'income' },
+    ]) {
+      await assertFails(db.doc(txPath(hid)).set({ ...change, ...stamp('update', OWNER) }, { merge: true }));
+    }
+    await assertSucceeds(db.doc(txPath(hid)).set({ amount: 1, ...stamp('update', OWNER) }, { merge: true }));
+  });
+
+  it('keeps the identity of a deleted document too', async () => {
+    const hid = await household('immutable-deleted', seedExpense(OWNER, { deleted_at: ago(MINUTE), ...stored('delete', OWNER, { serverAt: ago(MINUTE) }) }));
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid)).set({ deleted_at: null, kind: 'income', ...stamp('restore', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(txPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+  });
+
+  it('schema_version never goes back and is at least config/app.min_write_schema', async () => {
+    const hid = await household('schema', seedExpense(OWNER, stored('create', OWNER, { schema: 2 })));
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid)).set({ note: 'x', ...stamp('update', OWNER) }, { merge: true }));
+    await assertSucceeds(
+      db.doc(txPath(hid)).set({ note: 'x', ...stamp('update', OWNER), schema_version: 2 }, { merge: true }),
+    );
+    await assertFails(db.doc(txPath(hid, 'zero')).set({ ...newExpense('zero', OWNER), schema_version: 0 }));
+    await setMinWriteSchema(2);
+    try {
+      await assertFails(db.doc(txPath(hid, 'old')).set(newExpense('old', OWNER)));
+      await assertSucceeds(db.doc(txPath(hid, 'new')).set({ ...newExpense('new', OWNER), schema_version: 2 }));
+    } finally {
+      await setMinWriteSchema(1);
+    }
+  });
+
+  it('update needs a later edited_at, at most 5 minutes ahead of the server', async () => {
+    const editedAt = ago(10 * MINUTE);
+    const hid = await household('edited-at', seedExpense(OWNER, stored('create', OWNER, { editedAt })));
+    const db = dbOf(OWNER);
+    const update = (at: Timestamp): Promise<void> =>
+      db.doc(txPath(hid)).set({ note: `at ${at.toMillis()}`, ...stamp('update', OWNER, { editedAt: at }) }, { merge: true });
+    await assertFails(update(editedAt));
+    await assertFails(update(ago(20 * MINUTE)));
+    await assertFails(update(ago(-10 * MINUTE)));
+    await assertSucceeds(update(ago(-2 * MINUTE)));
+  });
+
+  it('create refuses an edited_at more than 5 minutes ahead', async () => {
+    const hid = await household('edited-at-create');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), edited_at: ago(-10 * MINUTE) }));
+    await assertSucceeds(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), edited_at: ago(-2 * MINUTE) }));
+  });
+
+  it('nobody deletes for real', async () => {
+    const hid = await household('real-delete', seedExpense());
+    await assertFails(dbOf(OWNER).doc(txPath(hid)).delete());
+    await assertFails(dbOf(OWNER).doc(`households/${hid}/accounts/${ACCOUNT_A}`).delete());
+  });
+
+  it('delete changes only deleted_at and the protocol fields; a deleted document refuses update', async () => {
+    const hid = await household('soft-delete', seedExpense());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid)).set({ deleted_at: ago(0), note: 'x', ...stamp('delete', OWNER) }, { merge: true }));
+    await assertFails(db.doc(txPath(hid)).set({ deleted_at: null, ...stamp('delete', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(txPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }));
+    await assertFails(db.doc(txPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }));
+    await assertFails(
+      db.doc(txPath(hid)).set({ note: 'x', ...stamp('update', OWNER, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid)).set({ deleted_at: null, note: 'x', ...stamp('update', OWNER, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+  });
+
+  it('restore within 30 days of the deletion, not after; accounts any time', async () => {
+    const deleted = (serverAt: Timestamp): Record<string, unknown> => ({
+      deleted_at: serverAt,
+      ...stored('delete', OWNER, { serverAt, editedAt: serverAt }),
+    });
+    const hid = await household('restore', async (admin, id) => {
+      await seedExpense(OWNER, deleted(ago(29 * DAY)))(admin, id);
+      await admin.doc(txPath(id, 'old')).set({ ...expenseContent('old', OWNER), ...deleted(ago(31 * DAY)) });
+      await admin.doc(`households/${id}/accounts/acc-old`).set({ ...newAccount('acc-old', OWNER), ...deleted(ago(400 * DAY)) });
+    });
+    const db = dbOf(OWNER);
+    const restore = { deleted_at: null, ...stamp('restore', OWNER) };
+    await assertFails(db.doc(txPath(hid, 'old')).set(restore, { merge: true }));
+    await assertFails(db.doc(txPath(hid)).set({ ...restore, note: 'x' }, { merge: true }));
+    await assertSucceeds(db.doc(txPath(hid)).set(restore, { merge: true }));
+    await assertFails(db.doc(txPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(`households/${hid}/accounts/acc-old`).set(restore, { merge: true }));
+  });
+
+  it('created_by and updated_by are the caller', async () => {
+    const hid = await household('caller', seedExpense());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), created_by: EDITOR }));
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), updated_by: EDITOR }));
+    await assertFails(db.doc(txPath(hid)).set({ note: 'x', ...stamp('update', OWNER), updated_by: EDITOR }, { merge: true }));
+    await assertFails(
+      db.doc(`households/${hid}/accounts/acc-x`).set({ ...newAccount('acc-x', OWNER), created_by: EDITOR }),
+    );
+    await assertSucceeds(db.doc(txPath(hid, 'a')).set(newExpense('a', OWNER)));
+  });
+
+  it('takes the same update, delete or restore sent again', async () => {
+    const editedAt = ago(MINUTE);
+    const historyEntry = { ...newHistory('h-1', OWNER), created_at: editedAt };
+    const hid = await household('resend', async (admin, id) => {
+      await seedExpense(OWNER, { note: 'sent', ...stored('update', OWNER, { writeId: 'w-u', editedAt }) })(admin, id);
+      await admin.doc(txPath(id, 'del')).set({
+        ...expenseContent('del', OWNER),
+        deleted_at: editedAt,
+        ...stored('delete', OWNER, { writeId: 'w-d', editedAt }),
+      });
+      await admin.doc(txPath(id, 'res')).set({
+        ...expenseContent('res', OWNER),
+        ...stored('restore', OWNER, { writeId: 'w-r', editedAt }),
+      });
+      await admin
+        .doc(`households/${id}/history/h-1`)
+        .set({ ...historyEntry, ...stored('update', OWNER, { writeId: 'w-u', editedAt }) });
+    });
+    const db = dbOf(OWNER);
+    // Not later than the stored edit, so only taken as the same write sent again.
+    await assertSucceeds(
+      db.doc(txPath(hid)).set({ note: 'sent', ...stamp('update', OWNER, { writeId: 'w-u', editedAt }) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid)).set({ note: 'sent', ...stamp('update', OWNER, { writeId: 'w-other', editedAt }) }, { merge: true }),
+    );
+    await assertSucceeds(
+      db.doc(txPath(hid, 'del')).set({ deleted_at: editedAt, ...stamp('delete', OWNER, { writeId: 'w-d', editedAt }) }, { merge: true }),
+    );
+    await assertSucceeds(
+      db.doc(txPath(hid, 'res')).set({ deleted_at: null, ...stamp('restore', OWNER, { writeId: 'w-r', editedAt }) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid, 'res')).set({ deleted_at: null, ...stamp('restore', OWNER, { writeId: 'w-x', editedAt }) }, { merge: true }),
+    );
+    // A write shaped as a resend must not change anything else.
+    await assertFails(
+      db.doc(txPath(hid)).set({ note: 'changed', ...stamp('update', OWNER, { writeId: 'w-u', editedAt }) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid, 'res')).set({ amount: 1, ...stamp('restore', OWNER, { writeId: 'w-r', editedAt }) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(txPath(hid, 'del')).set({ deleted_at: null, ...stamp('delete', OWNER, { writeId: 'w-d', editedAt }) }, { merge: true }),
+    );
+    // A history entry is taken again only unchanged.
+    const entry = { ...historyEntry, ...stamp('update', OWNER, { writeId: 'w-u', editedAt }) };
+    await assertSucceeds(db.doc(`households/${hid}/history/h-1`).set(entry));
+    await assertFails(db.doc(`households/${hid}/history/h-1`).set({ ...entry, transaction_id: 'other' }));
+    await assertFails(
+      db.doc(`households/${hid}/history/h-1`).set({ ...entry, ...stamp('update', OWNER, { writeId: 'w-x', editedAt }) }),
+    );
+  });
+
+  it('a history entry records an update, delete or restore only', async () => {
+    const hid = await household('history-op');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(`households/${hid}/history/h-c`).set(newHistory('h-c', OWNER, TX, 'create')));
+    await assertFails(db.doc(`households/${hid}/history/h-d`).set({ ...newHistory('h-d', OWNER), id: 'other' }));
+    await assertFails(db.doc(`households/${hid}/history/h-x`).set({ ...newHistory('h-x', OWNER), transaction_id: null }));
+    await assertSucceeds(db.doc(`households/${hid}/history/h-r`).set(newHistory('h-r', OWNER, TX, 'restore')));
+  });
+
+  it('a transfer side is create only', async () => {
+    const hid = await household('transfer-side');
+    const db = dbOf(OWNER);
+    const path = `households/${hid}/private/${membershipIdOf(OWNER)}/transfer_sides/tx-s`;
+    const side = { id: 'tx-s', side: 'source', fund_id: FUND, created_by: OWNER, created_at: ago(0), ...stamp('create', OWNER) };
+    await assertFails(db.doc(path).set({ ...side, side: 'middle' }));
+    await assertSucceeds(db.doc(path).set(side));
+    await assertFails(db.doc(path).set({ fund_id: 'fund-2', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(db.doc(path).set(side));
+  });
+});
+
+describe('account references of the shared book (AD-4)', () => {
+  const txPath = (hid: string, id: string): string => `households/${hid}/transactions/${id}`;
+  const OWN_ALIAS = `pf:${membershipIdOf(OWNER)}`;
+  const OTHER_ALIAS = `pf:${membershipIdOf(OTHER_MEMBER_UID)}`;
+  const ENDED_ALIAS = `pf:${membershipIdOf(ROLE_UIDS.left)}`;
+
+  it('income and expense take a real account only', async () => {
+    const hid = await household('refs-entry');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set(newExpense('a', OWNER, 'acc-missing')));
+    await assertFails(db.doc(txPath(hid, 'b')).set(newExpense('b', OWNER, OWN_ALIAS)));
+    await assertFails(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), to_account_id: ACCOUNT_B }));
+    await assertSucceeds(db.doc(txPath(hid, 'd')).set(newExpense('d', OWNER)));
+  });
+
+  it('a transfer takes real accounts and valid pf: aliases', async () => {
+    const hid = await household('refs-transfer');
+    const db = dbOf(OWNER);
+    const create = (id: string, from: string, to: string): Promise<void> =>
+      db.doc(txPath(hid, id)).set({ ...transferContent(id, OWNER, from, to), ...stamp('create', OWNER) });
+    await assertFails(create('t1', ACCOUNT_A, 'acc-missing'));
+    await assertFails(create('t2', 'acc-missing', ACCOUNT_B));
+    await assertFails(create('t3', OTHER_ALIAS, ACCOUNT_A));
+    await assertFails(create('t4', ACCOUNT_A, ENDED_ALIAS));
+    await assertFails(create('t5', ACCOUNT_A, 'pf:m-nobody'));
+    await assertFails(create('t6', ACCOUNT_A, 'pf:a/b'));
+    await assertSucceeds(create('t7', ACCOUNT_A, ACCOUNT_B));
+    await assertSucceeds(create('t8', OWN_ALIAS, ACCOUNT_A));
+    await assertSucceeds(create('t9', ACCOUNT_A, OTHER_ALIAS));
+    await assertSucceeds(create('t10', OWN_ALIAS, OTHER_ALIAS));
+  });
+
+  it('an account created in the same batch counts', async () => {
+    const hid = await household('refs-same-batch');
+    const db = dbOf(OWNER);
+    const batch = db.batch();
+    batch.set(db.doc(`households/${hid}/accounts/acc-new`), newAccount('acc-new', OWNER));
+    batch.set(db.doc(txPath(hid, 'on-new')), newExpense('on-new', OWNER, 'acc-new'));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('an update is checked only when it changes an account field', async () => {
+    const hid = await household('refs-update', seedExpense());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, TX)).set({ account_id: 'acc-missing', ...stamp('update', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(txPath(hid, TX)).set({ account_id: ACCOUNT_B, ...stamp('update', OWNER) }, { merge: true }));
+  });
+
+  it('only the creator updates, deletes or restores a transfer with a pf: side', async () => {
+    const hid = await household('refs-creator', async (admin, id) => {
+      await admin.doc(txPath(id, 'pf')).set({ ...transferContent('pf', OWNER, ACCOUNT_A, OTHER_ALIAS), ...stored('create', OWNER) });
+      await admin.doc(txPath(id, 'plain')).set({ ...transferContent('plain', OWNER, ACCOUNT_A, ACCOUNT_B), ...stored('create', OWNER) });
+    });
+    const editor = dbOf(EDITOR);
+    await assertFails(editor.doc(txPath(hid, 'pf')).set({ note: 'x', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(editor.doc(txPath(hid, 'pf')).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    await assertFails(editor.doc(txPath(hid, 'plain')).set({ to_account_id: OTHER_ALIAS, ...stamp('update', EDITOR) }, { merge: true }));
+    await assertSucceeds(editor.doc(txPath(hid, 'plain')).set({ note: 'x', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertSucceeds(dbOf(OWNER).doc(txPath(hid, 'pf')).set({ note: 'x', ...stamp('update', OWNER) }, { merge: true }));
+  });
+});

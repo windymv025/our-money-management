@@ -7,7 +7,7 @@
     "node": "24"
   },
   "scripts": {
-    "test": "tsc --noEmit && node --test \"*.test.ts\"",
+    "test": "tsc --noEmit && node --test --test-concurrency=1 \"*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

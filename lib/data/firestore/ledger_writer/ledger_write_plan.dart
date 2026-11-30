@@ -1,0 +1,628 @@
+import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+/// The most `get` / `exists` lookups the rules may make for one batch.
+const int maxBatchLookups = 20;
+
+/// The most lookups the rules may make for one document of a batch.
+const int maxDocumentLookups = 10;
+
+/// The lookups the rules make for every ledger document: the household,
+/// the caller's member document and `config/app`.
+const int baseDocumentLookups = 3;
+
+/// One document write of a planned batch.
+@immutable
+final class PlannedWrite {
+  /// Creates a write of [data] to [path].
+  const new({required this.path, required this.data, required this.merge});
+
+  /// The document path from the database root, for example
+  /// `households/{hid}/transactions/{id}`.
+  final String path;
+
+  /// The fields to write. Moments are UTC `DateTime`s and the server time
+  /// is [serverTime]; nested maps hold only these values, strings, numbers,
+  /// bools, lists and `null`.
+  final Map<String, Object?> data;
+
+  /// Whether the write merges into an existing document (update, delete,
+  /// restore) instead of setting the whole document (create).
+  final bool merge;
+
+  /// Whether this write creates its document.
+  bool get creates => !merge;
+
+  @override
+  String toString() => 'PlannedWrite($path, merge: $merge)';
+}
+
+/// One batch of planned writes: one `write_id`, one `edited_at`.
+@immutable
+final class PlannedBatch {
+  /// Creates a batch.
+  const new({
+    required this.writeId,
+    required this.editedAt,
+    required this.writes,
+    required this.changes,
+    required this.lookups,
+  });
+
+  /// The UUID v7 of the batch.
+  final String writeId;
+
+  /// The device time of the batch, UTC, to the millisecond.
+  final DateTime editedAt;
+
+  /// The document writes, the companion records included.
+  final List<PlannedWrite> writes;
+
+  /// The changes of the batch with the writer's stamps.
+  final List<LedgerChange> changes;
+
+  /// The rules lookups the batch costs, at most [maxBatchLookups].
+  final int lookups;
+
+  /// Whether every write of the batch creates its document.
+  bool get createsOnly => writes.every((write) => write.creates);
+}
+
+/// Turns ledger operations into batches of document writes (AD-4, AD-8,
+/// AD-12, AD-20). Pure Dart, shared by the Firestore and memory writers.
+final class LedgerWritePlanner {
+  /// Creates the planner of the writer with [uid] and [membershipId] in
+  /// household [householdId].
+  new({
+    required this.householdId,
+    required this.uid,
+    required this.membershipId,
+    required this.accountLookup,
+    required this.clock,
+    required this.newWriteId,
+  });
+
+  /// The household written to.
+  final String householdId;
+
+  /// The uid of the writer.
+  final String uid;
+
+  /// The membership of the writer: its private zone and its `pf:` alias.
+  final String membershipId;
+
+  /// Finds the accounts the transactions refer to.
+  final AccountLookup accountLookup;
+
+  /// The device clock.
+  final DateTime Function() clock;
+
+  /// Makes the `write_id` of each batch (a UUID v7).
+  final String Function() newWriteId;
+
+  /// Plans [operations], in order.
+  ///
+  /// Returns [NotFoundFailure] when an account cannot be found,
+  /// [PermissionDeniedFailure] for an account in another member's private
+  /// zone or a transfer out of another member's fund, and
+  /// [InvalidDataFailure] for anything else that is not valid. On a failure
+  /// nothing is planned.
+  Result<List<PlannedBatch>, Failure> plan(List<LedgerOperation> operations) {
+    final resolved = <_ResolvedOperation>[];
+    final seen = <String>{};
+    for (final operation in operations) {
+      final result = _resolveOperation(operation);
+      switch (result) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          for (final change in value.changes) {
+            if (!seen.add(change.key)) return const Err(InvalidDataFailure());
+          }
+          resolved.add(value);
+      }
+    }
+
+    final groups = <List<_ResolvedOperation>>[];
+    var groupCost = 0;
+    for (final operation in resolved) {
+      if (groups.isEmpty || groupCost + operation.lookups > maxBatchLookups) {
+        groups.add([]);
+        groupCost = 0;
+      }
+      groups.last.add(operation);
+      groupCost += operation.lookups;
+    }
+    return Ok([for (final group in groups) _materialize(group)]);
+  }
+
+  Result<_ResolvedOperation, Failure> _resolveOperation(
+    LedgerOperation operation,
+  ) {
+    final primary = operation.primary;
+    if (operation.companions.isNotEmpty) {
+      if (primary is! TransactionChange || primary.after is! Transfer) {
+        return const Err(InvalidDataFailure());
+      }
+      for (final companion in operation.companions) {
+        final isFee =
+            companion is TransactionChange &&
+            companion.after is Expense &&
+            (companion.after as Expense).feeOf == primary.id;
+        if (!isFee) return const Err(InvalidDataFailure());
+      }
+    }
+    final changes = <_ResolvedChange>[];
+    for (final change in operation.changes) {
+      final result = _resolveChange(change);
+      switch (result) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          if (value.documentLookups.any((n) => n > maxDocumentLookups)) {
+            return const Err(InvalidDataFailure());
+          }
+          changes.add(value);
+      }
+    }
+    final operationCost = changes.fold<int>(
+      0,
+      (sum, change) => sum + change.lookups,
+    );
+    if (operationCost > maxBatchLookups) {
+      return const Err(InvalidDataFailure());
+    }
+    return Ok(_ResolvedOperation(changes, operationCost));
+  }
+
+  Result<_ResolvedChange, Failure> _resolveChange(LedgerChange change) {
+    if (!_supported.contains(change.op)) {
+      return const Err(InvalidDataFailure());
+    }
+    return switch (change) {
+      TransactionChange() => _resolveTransactionChange(change),
+      AccountChange() => _resolveAccountChange(change),
+    };
+  }
+
+  static const Set<WriteOp> _supported = {
+    WriteOp.create,
+    WriteOp.update,
+    WriteOp.delete,
+    WriteOp.restore,
+  };
+
+  Result<_ResolvedChange, Failure> _resolveTransactionChange(
+    TransactionChange change,
+  ) {
+    final after = change.after;
+    if (validateTransaction(after) case Err(:final error)) return Err(error);
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    final placed = _place(after);
+    if (placed case Err(:final error)) return Err(error);
+    final placement = (placed as Ok<_Placement, Failure>).value;
+    _Placement? beforePlacement;
+    if (before != null) {
+      if (before.id != after.id || before.kind != after.kind) {
+        return const Err(InvalidDataFailure());
+      }
+      final placedBefore = _place(before);
+      if (placedBefore case Err(:final error)) return Err(error);
+      beforePlacement = (placedBefore as Ok<_Placement, Failure>).value;
+      if (!placement.keepsZoneOf(beforePlacement)) {
+        return const Err(InvalidDataFailure());
+      }
+    }
+    // The rules compare an update with the stored document, which may
+    // differ from `before`, so every update counts the account checks.
+    final checksRefs = switch (change.op) {
+      WriteOp.create || WriteOp.update => true,
+      _ => false,
+    };
+    final mainLookups =
+        baseDocumentLookups +
+        (placement.zone == null && checksRefs ? placement.refLookups : 0);
+    final hasHistory = change.op != WriteOp.create;
+    final hasTransferSide =
+        change.op == WriteOp.create && placement.privateSide != null;
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$transactionsCollection/${after.id}',
+        documentLookups: [
+          mainLookups,
+          if (hasHistory) baseDocumentLookups,
+          if (hasTransferSide) baseDocumentLookups,
+        ],
+        placement: placement,
+        beforePlacement: beforePlacement,
+      ),
+    );
+  }
+
+  Result<_ResolvedChange, Failure> _resolveAccountChange(AccountChange change) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null &&
+        (before.id != after.id || before.visibility != after.visibility)) {
+      return const Err(InvalidDataFailure());
+    }
+    final String? zone;
+    switch (after.visibility) {
+      case SharedVisibility():
+        zone = null;
+      case PrivateVisibility(:final membershipId):
+        if (membershipId != this.membershipId) {
+          return const Err(PermissionDeniedFailure());
+        }
+        zone = membershipId;
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$accountsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: zone, accountId: after.id),
+      ),
+    );
+  }
+
+  /// Where [transaction] is stored and how its sides are written.
+  Result<_Placement, Failure> _place(Transaction transaction) {
+    switch (transaction) {
+      case Income(:final account) || Expense(:final account):
+        final side = _resolveSide(account);
+        switch (side) {
+          case Err(:final error):
+            return Err(error);
+          case Ok(value: _MySide(:final accountId)):
+            return Ok(_Placement(zone: membershipId, accountId: accountId));
+          case Ok(value: _SharedSide(:final accountId)):
+            return Ok(
+              _Placement(zone: null, accountId: accountId, refLookups: 1),
+            );
+          case Ok(value: _OtherFundSide()):
+            // validateTransaction refuses a fund alias on income or expense.
+            return const Err(InvalidDataFailure());
+        }
+      case Transfer(:final from, :final to):
+        final source = _resolveSide(from);
+        if (source case Err(:final error)) return Err(error);
+        final dest = _resolveSide(to);
+        if (dest case Err(:final error)) return Err(error);
+        final sourceSide = (source as Ok<_Side, Failure>).value;
+        final destSide = (dest as Ok<_Side, Failure>).value;
+        // Only the fund's owner moves money out of a private fund.
+        if (sourceSide is _OtherFundSide) {
+          return const Err(PermissionDeniedFailure());
+        }
+        if (sourceSide is _MySide && destSide is _MySide) {
+          return Ok(
+            _Placement(
+              zone: membershipId,
+              accountId: sourceSide.accountId,
+              toAccountId: destSide.accountId,
+            ),
+          );
+        }
+        final privateSide = switch ((sourceSide, destSide)) {
+          (_MySide(:final accountId), _) => (TransferSide.source, accountId),
+          (_, _MySide(:final accountId)) => (TransferSide.dest, accountId),
+          _ => null,
+        };
+        return Ok(
+          _Placement(
+            zone: null,
+            accountId: _storedInSharedBook(sourceSide),
+            toAccountId: _storedInSharedBook(destSide),
+            refLookups: _lookupsOf(sourceSide) + _lookupsOf(destSide),
+            privateSide: privateSide,
+          ),
+        );
+    }
+  }
+
+  String _storedInSharedBook(_Side side) => switch (side) {
+    _SharedSide(:final accountId) => accountId,
+    _MySide() => privateFundAlias(membershipId),
+    _OtherFundSide(:final membershipId) => privateFundAlias(membershipId),
+  };
+
+  /// The rules check a real account with `exists()` and another member's
+  /// fund with a `memberships` read; the writer's own alias costs nothing.
+  static int _lookupsOf(_Side side) => switch (side) {
+    _SharedSide() || _OtherFundSide() => 1,
+    _MySide() => 0,
+  };
+
+  Result<_Side, Failure> _resolveSide(AccountRef ref) {
+    switch (ref) {
+      case Owned(:final accountId):
+        final account = accountLookup(accountId);
+        if (account == null) return const Err(NotFoundFailure());
+        return switch (account.visibility) {
+          SharedVisibility() => Ok(_SharedSide(accountId)),
+          PrivateVisibility(:final membershipId)
+              when membershipId == this.membershipId =>
+            Ok(_MySide(accountId)),
+          PrivateVisibility() => const Err(PermissionDeniedFailure()),
+        };
+      case PrivateFundOf(:final membershipId):
+        // The writer's own funds are always named by their account ID.
+        if (membershipId == this.membershipId) {
+          return const Err(InvalidDataFailure());
+        }
+        return Ok(_OtherFundSide(membershipId));
+    }
+  }
+
+  PlannedBatch _materialize(List<_ResolvedOperation> operations) {
+    final writeId = newWriteId();
+    final now = clock().toUtc();
+    final editedAt = DateTime.fromMillisecondsSinceEpoch(
+      now.millisecondsSinceEpoch,
+      isUtc: true,
+    );
+    final writes = <PlannedWrite>[];
+    final changes = <LedgerChange>[];
+    var lookups = 0;
+    for (final operation in operations) {
+      lookups += operation.lookups;
+      for (final resolved in operation.changes) {
+        final stamp = WriteStamp(
+          writeOp: resolved.change.op,
+          writeId: writeId,
+          editedAt: editedAt,
+          updatedBy: uid,
+        );
+        switch (resolved.change) {
+          case final TransactionChange change:
+            changes.add(_writeTransaction(change, resolved, stamp, writes));
+          case final AccountChange change:
+            changes.add(_writeAccount(change, resolved, stamp, writes));
+        }
+      }
+    }
+    return PlannedBatch(
+      writeId: writeId,
+      editedAt: editedAt,
+      writes: List.unmodifiable(writes),
+      changes: List.unmodifiable(changes),
+      lookups: lookups,
+    );
+  }
+
+  String _path(String? zone, String collection, String id) =>
+      '${ledgerZonePath(householdId, zone)}/$collection/$id';
+
+  TransactionChange _writeTransaction(
+    TransactionChange change,
+    _ResolvedChange resolved,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final placement = resolved.placement;
+    final editedAt = stamp.editedAt;
+    final creates = change.op == WriteOp.create;
+    // The rules take only the caller as creator, and the server keeps the
+    // stored `created_at`; a create stamps both, an update leaves them out.
+    final stamped = change.after.copyWith(
+      editedAt: editedAt,
+      updatedBy: uid,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+      createdBy: creates ? uid : change.after.createdBy,
+      createdAt: creates ? editedAt : change.after.createdAt,
+    );
+    final path = _path(placement.zone, transactionsCollection, stamped.id);
+    TransactionDto dtoOf(Transaction transaction, _Placement placement) =>
+        TransactionDto.fromTransaction(
+          transaction,
+          accountId: placement.accountId,
+          toAccountId: placement.toAccountId,
+          stamp: stamp,
+        );
+    final dto = dtoOf(stamped, placement);
+    switch (change.op) {
+      case WriteOp.create:
+        writes.add(PlannedWrite(path: path, data: dto.toMap(), merge: false));
+        final privateSide = placement.privateSide;
+        if (privateSide != null) {
+          final (side, fundId) = privateSide;
+          writes.add(
+            PlannedWrite(
+              path: _path(membershipId, transferSidesCollection, stamped.id),
+              data: TransferSideDto(
+                id: stamped.id,
+                side: side,
+                fundId: fundId,
+                createdBy: uid,
+                createdAt: editedAt,
+                stamp: stamp,
+              ).toMap(),
+              merge: false,
+            ),
+          );
+        }
+      case WriteOp.update:
+        writes.add(
+          PlannedWrite(
+            path: path,
+            data: dto.toMap()
+              ..remove(LedgerFields.createdBy)
+              ..remove(LedgerFields.createdAt),
+            merge: true,
+          ),
+        );
+      case _:
+        writes.add(
+          PlannedWrite(
+            path: path,
+            data: {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+            merge: true,
+          ),
+        );
+    }
+    if (change.op != WriteOp.create) {
+      final before = change.before ?? change.after;
+      final historyId = companionId(stamped.id, 'history:${stamp.writeId}');
+      writes.add(
+        PlannedWrite(
+          path: _path(placement.zone, historyCollection, historyId),
+          data: HistoryDto(
+            id: historyId,
+            transactionId: stamped.id,
+            before: dtoOf(
+              before,
+              resolved.beforePlacement ?? placement,
+            ).content(),
+            after: dto.content(),
+            createdBy: uid,
+            createdAt: editedAt,
+            stamp: stamp,
+          ).toMap(),
+          merge: false,
+        ),
+      );
+    }
+    return TransactionChange(change.op, before: change.before, after: stamped);
+  }
+
+  AccountChange _writeAccount(
+    AccountChange change,
+    _ResolvedChange resolved,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.copyWith(
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(resolved.placement.zone, accountsCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => AccountDto.fromAccount(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => AccountDto.fromAccount(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return AccountChange(change.op, before: change.before, after: stamped);
+  }
+}
+
+/// A side of a transaction once its account is known.
+sealed class _Side {
+  const new();
+}
+
+/// An account of the shared book.
+final class _SharedSide extends _Side {
+  const new(this.accountId);
+  final String accountId;
+}
+
+/// A private fund of the writer.
+final class _MySide extends _Side {
+  const new(this.accountId);
+  final String accountId;
+}
+
+/// The private fund of another member, known only by its membership.
+final class _OtherFundSide extends _Side {
+  const new(this.membershipId);
+  final String membershipId;
+}
+
+/// Where a document is stored and, for a transaction, what its account
+/// fields hold.
+@immutable
+final class _Placement {
+  const new({
+    required this.zone,
+    required this.accountId,
+    this.toAccountId,
+    this.refLookups = 0,
+    this.privateSide,
+  });
+
+  /// The membership of the private zone, or `null` for the shared book.
+  final String? zone;
+
+  /// The stored `account_id` (or the account's own ID).
+  final String accountId;
+
+  /// The stored `to_account_id`.
+  final String? toAccountId;
+
+  /// The lookups the rules make to check the account fields in the shared
+  /// book.
+  final int refLookups;
+
+  /// For a transfer between the shared book and one of the writer's funds:
+  /// the side the fund is on and its real ID.
+  final (TransferSide, String)? privateSide;
+
+  /// Whether an update from [before] keeps the zone, the writer's fund
+  /// behind its `pf:` side, and every `pf:` side as it was. Changing any of
+  /// them is a repin or a move (Epic 6).
+  bool keepsZoneOf(_Placement before) {
+    if (zone != before.zone || privateSide != before.privateSide) return false;
+    bool keepsAlias(String? now, String? was) =>
+        now == was ||
+        !((now?.startsWith(privateFundPrefix) ?? false) ||
+            (was?.startsWith(privateFundPrefix) ?? false));
+    return keepsAlias(accountId, before.accountId) &&
+        keepsAlias(toAccountId, before.toAccountId);
+  }
+}
+
+/// One change with its zone and the lookups of each document it writes.
+final class _ResolvedChange {
+  new({
+    required this.change,
+    required this.key,
+    required this.documentLookups,
+    required this.placement,
+    this.beforePlacement,
+  });
+
+  final LedgerChange change;
+
+  /// `{collection}/{id}`: the same document may appear once per write.
+  final String key;
+  final List<int> documentLookups;
+  final _Placement placement;
+  final _Placement? beforePlacement;
+
+  int get lookups => documentLookups.fold(0, (sum, n) => sum + n);
+}
+
+/// One operation, resolved, with its total lookups.
+final class _ResolvedOperation {
+  new(this.changes, this.lookups);
+
+  final List<_ResolvedChange> changes;
+  final int lookups;
+}

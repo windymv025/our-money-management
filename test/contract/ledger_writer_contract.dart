@@ -1,0 +1,636 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../support/ledger_fixtures.dart';
+
+/// One backend under the `LedgerWriter` contract (AD-14): a writer signed
+/// in as [uid] with membership [membershipId] as the owner of a fresh
+/// household, and a way to read the server around it.
+abstract interface class LedgerWriterHarness {
+  /// The writer under test.
+  LedgerWriter get writer;
+
+  /// The uid of the writer.
+  String get uid;
+
+  /// The membership of the writer.
+  String get membershipId;
+
+  /// Another active membership of the same household.
+  String get otherMembershipId;
+
+  /// Makes [account] known to the writer's account lookup.
+  void registerAccount(Account account);
+
+  /// The document at [path] (relative to the household, for example
+  /// `transactions/t1`) as the server has it, moments as UTC `DateTime`s;
+  /// `null` when there is none.
+  Future<Map<String, Object?>?> serverDoc(String path);
+
+  /// Merges [fields] into the server document at [path] (relative to the
+  /// household), skipping every check, as a Command or a newer app would.
+  Future<void> patchServerDoc(String path, Map<String, Object?> fields);
+
+  /// Sets the writer's device clock.
+  void setClock(DateTime now);
+}
+
+/// Defines one test of the contract; `test` on `memory/`, `testWidgets` on
+/// the Emulator.
+typedef ContractTest = void Function(
+  String description,
+  Future<void> Function() body,
+);
+
+void _defaultTest(String description, Future<void> Function() body) =>
+    test(description, body);
+
+/// The `LedgerWriter` contract: the cases of the I/O matrix of Story 3.2
+/// that reach the server. Each case gets a fresh harness from [create].
+void ledgerWriterContract(
+  Future<LedgerWriterHarness> Function() create, {
+  ContractTest define = _defaultTest,
+}) {
+  group('LedgerWriter contract', () {
+    define('records an income in the shared book', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final batches = await _write(h, clock, [
+        // The writer, not the use case, is the creator.
+        _create(income(id, amount: vnd(250000), createdBy: 'someone-else')),
+      ]);
+      final batch = batches.single;
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['kind'], 'income');
+      expect(doc['account_id'], 'A');
+      expect(doc['to_account_id'], isNull);
+      expect(doc['amount'], 250000);
+      expect(doc['currency'], 'VND');
+      expect(doc['occurred_on'], fixedDay.iso);
+      expect(doc['id'], id);
+      expect(doc['created_by'], h.uid);
+      expect(doc['created_at'], batch.editedAt);
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, batch, WriteOp.create);
+      expect(
+        await h.serverDoc('private/${h.membershipId}/transactions/$id'),
+        isNull,
+      );
+      final written = (batch.changes.single as TransactionChange).after;
+      expect(written.editedAt, batch.editedAt);
+      expect(written.updatedBy, h.uid);
+    });
+
+    define('writes a transfer and its fee in one batch', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final transferId = newId();
+      final feeId = newId();
+      final batches = await _write(h, clock, [
+        LedgerOperation(
+          _change(transfer(transferId, amount: vnd(1000000), createdBy: h.uid)),
+          companions: [
+            _change(
+              fee(
+                feeId,
+                transferId: transferId,
+                amount: vnd(3300),
+                createdBy: h.uid,
+              ),
+            ),
+          ],
+        ),
+      ]);
+      final batch = batches.single;
+      final transferDoc = await _doc(h, 'transactions/$transferId');
+      final feeDoc = await _doc(h, 'transactions/$feeId');
+      expect(transferDoc['kind'], 'transfer');
+      expect(transferDoc['account_id'], 'A');
+      expect(transferDoc['to_account_id'], 'B');
+      expect(feeDoc['kind'], 'expense');
+      expect(feeDoc['fee_of'], transferId);
+      expect(feeDoc['origin'], 'fee');
+      _expectStamped(transferDoc, h, batch, WriteOp.create);
+      _expectStamped(feeDoc, h, batch, WriteOp.create);
+    });
+
+    define('an update writes one history entry in the same batch', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final created = await _write(h, clock, [
+        _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+      ]);
+      final stored = _written(created);
+      final updated = await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'lunch'),
+          ),
+        ),
+      ]);
+      final batch = updated.single;
+      expect(batch.writeId, isNot(created.single.writeId));
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['note'], 'lunch');
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, batch, WriteOp.update);
+      final historyId = companionId(id, 'history:${batch.writeId}');
+      final entry = await _doc(h, 'history/$historyId');
+      expect(entry['id'], historyId);
+      expect(entry['transaction_id'], id);
+      _expectStamped(entry, h, batch, WriteOp.update);
+      final before = entry['before']! as Map<String, Object?>;
+      final after = entry['after']! as Map<String, Object?>;
+      expect(before['note'], '');
+      expect(after['note'], 'lunch');
+      expect(after['account_id'], 'A');
+      expect(after.containsKey('write_id'), isFalse);
+      expect(after.containsKey('edited_at'), isFalse);
+    });
+
+    define('an edit older than the stored one is refused', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final stored = _written(
+        await _write(h, clock, [
+          _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+        ]),
+      );
+      final start = clock.now;
+      clock.now = start.add(const Duration(seconds: 2));
+      await _write(h, clock, [
+        _update(stored, stored.copyWith(note: 'newer')),
+      ], tick: false);
+      clock.now = start.add(const Duration(seconds: 1));
+      final result = await h.writer.write([
+        _update(stored, stored.copyWith(note: 'older')),
+      ]);
+      final batch = _batches(result).single;
+      expect(
+        await batch.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, 'transactions/$id'))['note'], 'newer');
+      final history = companionId(id, 'history:${batch.writeId}');
+      expect(await h.serverDoc('history/$history'), isNull);
+    });
+
+    define(
+      'a second create of the same ID keeps the first and is confirmed',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, account('A'));
+        final id = newId();
+        await _write(h, clock, [
+          _create(
+            expense(id, amount: vnd(50000), createdBy: h.uid, note: 'first'),
+          ),
+        ]);
+        await _write(h, clock, [
+          _create(
+            expense(id, amount: vnd(70000), createdBy: h.uid, note: 'second'),
+          ),
+        ]);
+        final doc = await _doc(h, 'transactions/$id');
+        expect(doc['note'], 'first');
+        expect(doc['amount'], 50000);
+      },
+    );
+
+    define(
+      'delete and restore change only deleted_at and the protocol',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, account('A'));
+        final id = newId();
+        final stored = _written(
+          await _write(h, clock, [
+            _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+          ]),
+        );
+        final original = await _doc(h, 'transactions/$id');
+
+        final deleted = await _write(h, clock, [
+          LedgerOperation(TransactionChange.delete(stored)),
+        ]);
+        final deleteBatch = deleted.single;
+        final deletedDoc = await _doc(h, 'transactions/$id');
+        expect(deletedDoc['deleted_at'], deleteBatch.editedAt);
+        _expectStamped(deletedDoc, h, deleteBatch, WriteOp.delete);
+        expect(_withoutProtocol(deletedDoc), _withoutProtocol(original));
+        final deleteEntry = await _doc(
+          h,
+          'history/${companionId(id, 'history:${deleteBatch.writeId}')}',
+        );
+        expect(deleteEntry['write_op'], 'delete');
+        expect(
+          (deleteEntry['after']! as Map<String, Object?>)['deleted_at'],
+          deleteBatch.editedAt,
+        );
+        final deletedTransaction = _written(deleted);
+        expect(deletedTransaction.deletedAt, deleteBatch.editedAt);
+
+        clock.tick();
+        final refused = _batches(
+          await h.writer.write([
+            _update(deletedTransaction, deletedTransaction.copyWith(note: 'x')),
+          ]),
+        );
+        expect(
+          await refused.single.confirmed,
+          const Err<void, Failure>(SyncRejectedFailure()),
+        );
+
+        final restored = await _write(h, clock, [
+          LedgerOperation(TransactionChange.restore(deletedTransaction)),
+        ]);
+        final restoredDoc = await _doc(h, 'transactions/$id');
+        expect(restoredDoc['deleted_at'], isNull);
+        _expectStamped(restoredDoc, h, restored.single, WriteOp.restore);
+        expect(_withoutProtocol(restoredDoc), _withoutProtocol(original));
+        expect(_written(restored).deletedAt, isNull);
+      },
+    );
+
+    define(
+      'an expense on an own private fund stays in the private zone',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, _privateFund(h, 'F'));
+        final id = newId();
+        final batch = (await _write(h, clock, [
+          _create(
+            expense(
+              id,
+              amount: vnd(50000),
+              account: owned('F'),
+              createdBy: h.uid,
+            ),
+          ),
+        ])).single;
+        final doc = await _doc(h, 'private/${h.membershipId}/transactions/$id');
+        expect(doc['account_id'], 'F');
+        _expectStamped(doc, h, batch, WriteOp.create);
+        expect(await h.serverDoc('transactions/$id'), isNull);
+      },
+    );
+
+    define(
+      'a transfer from an own fund to a shared account uses the alias',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, _privateFund(h, 'F'));
+        await _addAccount(h, clock, account('A'));
+        final id = newId();
+        final batch = (await _write(h, clock, [
+          _create(
+            transfer(
+              id,
+              amount: vnd(200000),
+              from: owned('F'),
+              to: owned('A'),
+              createdBy: h.uid,
+            ),
+          ),
+        ])).single;
+        final doc = await _doc(h, 'transactions/$id');
+        expect(doc['account_id'], 'pf:${h.membershipId}');
+        expect(doc['to_account_id'], 'A');
+        _expectStamped(doc, h, batch, WriteOp.create);
+        final side = await _doc(
+          h,
+          'private/${h.membershipId}/transfer_sides/$id',
+        );
+        expect(side['id'], id);
+        expect(side['side'], 'source');
+        expect(side['fund_id'], 'F');
+        _expectStamped(side, h, batch, WriteOp.create);
+        expect(
+          await h.serverDoc('private/${h.membershipId}/transactions/$id'),
+          isNull,
+        );
+      },
+    );
+
+    define(
+      'a transfer between two own funds stays private with real IDs',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, _privateFund(h, 'F1'));
+        await _addAccount(h, clock, _privateFund(h, 'F2'));
+        final id = newId();
+        final batch = (await _write(h, clock, [
+          _create(
+            transfer(
+              id,
+              amount: vnd(200000),
+              from: owned('F1'),
+              to: owned('F2'),
+              createdBy: h.uid,
+            ),
+          ),
+        ])).single;
+        final doc = await _doc(h, 'private/${h.membershipId}/transactions/$id');
+        expect(doc['account_id'], 'F1');
+        expect(doc['to_account_id'], 'F2');
+        _expectStamped(doc, h, batch, WriteOp.create);
+        expect(await h.serverDoc('transactions/$id'), isNull);
+        expect(
+          await h.serverDoc('private/${h.membershipId}/transfer_sides/$id'),
+          isNull,
+        );
+      },
+    );
+
+    define("a transfer into another member's fund uses their alias", () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final batch = (await _write(h, clock, [
+        _create(
+          transfer(
+            id,
+            amount: vnd(200000),
+            from: owned('A'),
+            to: AccountRef.privateFundOf(h.otherMembershipId),
+            createdBy: h.uid,
+          ),
+        ),
+      ])).single;
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['account_id'], 'A');
+      expect(doc['to_account_id'], 'pf:${h.otherMembershipId}');
+      _expectStamped(doc, h, batch, WriteOp.create);
+      expect(
+        await h.serverDoc('private/${h.membershipId}/transfer_sides/$id'),
+        isNull,
+      );
+    });
+
+    define('accounts go to the shared book or the own private zone', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final shared = await _addAccount(h, clock, account('A'));
+      final private = await _addAccount(h, clock, _privateFund(h, 'F'));
+      final sharedDoc = await _doc(h, 'accounts/A');
+      expect(sharedDoc['name'], 'Account A');
+      expect(sharedDoc['created_by'], h.uid);
+      expect(sharedDoc['created_at'], shared.editedAt);
+      _expectStamped(sharedDoc, h, shared, WriteOp.create);
+      final privateDoc = await _doc(h, 'private/${h.membershipId}/accounts/F');
+      expect(privateDoc['type'], 'fund');
+      _expectStamped(privateDoc, h, private, WriteOp.create);
+      expect(await h.serverDoc('accounts/F'), isNull);
+    });
+
+    define(
+      'an older account edit is refused, not taken as already there',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        final a = account('A');
+        await _addAccount(h, clock, a);
+        clock.now = clock.now.subtract(const Duration(seconds: 1));
+        final batch = _batches(
+          await h.writer.write([
+            LedgerOperation(
+              AccountChange.update(
+                before: a,
+                after: a.copyWith(name: 'Older'),
+              ),
+            ),
+          ]),
+        ).single;
+        expect(
+          await batch.confirmed,
+          const Err<void, Failure>(SyncRejectedFailure()),
+        );
+        expect((await _doc(h, 'accounts/A'))['name'], 'Account A');
+      },
+    );
+
+    define('a create batch with one new document is refused when another is '
+        'already there', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final transferId = newId();
+      final created = transfer(transferId, amount: vnd(1000), createdBy: h.uid);
+      await _write(h, clock, [_create(created)]);
+      final feeId = newId();
+      clock.tick();
+      final batch = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            _change(created),
+            companions: [
+              _change(
+                fee(
+                  feeId,
+                  transferId: transferId,
+                  amount: vnd(10),
+                  createdBy: h.uid,
+                ),
+              ),
+            ],
+          ),
+        ]),
+      ).single;
+      expect(
+        await batch.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect(await h.serverDoc('transactions/$feeId'), isNull);
+    });
+
+    define('an update keeps the fields it does not know', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final id = newId();
+      final stored = _written(
+        await _write(h, clock, [
+          _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+        ]),
+      );
+      await h.patchServerDoc('transactions/$id', {'future_field': 'kept'});
+      await _write(h, clock, [_update(stored, stored.copyWith(note: 'x'))]);
+      final doc = await _doc(h, 'transactions/$id');
+      expect(doc['future_field'], 'kept');
+      expect(doc['note'], 'x');
+    });
+
+    define('splits many operations into batches that fit the rules', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final ids = [for (var i = 0; i < 3; i++) (newId(), newId())];
+      final batches = await _write(h, clock, [
+        for (final (transferId, feeId) in ids)
+          LedgerOperation(
+            _change(transfer(transferId, amount: vnd(1000), createdBy: h.uid)),
+            companions: [
+              _change(
+                fee(
+                  feeId,
+                  transferId: transferId,
+                  amount: vnd(10),
+                  createdBy: h.uid,
+                ),
+              ),
+            ],
+          ),
+      ]);
+      expect(batches.length, greaterThanOrEqualTo(2));
+      expect(batches.map((b) => b.writeId).toSet(), hasLength(batches.length));
+      for (final (transferId, feeId) in ids) {
+        final transferDoc = await _doc(h, 'transactions/$transferId');
+        final feeDoc = await _doc(h, 'transactions/$feeId');
+        expect(feeDoc['write_id'], transferDoc['write_id']);
+        final batch = batches.singleWhere(
+          (b) => b.writeId == transferDoc['write_id'],
+        );
+        _expectStamped(transferDoc, h, batch, WriteOp.create);
+        _expectStamped(feeDoc, h, batch, WriteOp.create);
+      }
+      // Five shared incomes cost 4 lookups each: exactly 20, one batch the
+      // server still takes.
+      final full = await _write(h, clock, [
+        for (var i = 0; i < 5; i++)
+          _create(income(newId(), amount: vnd(1), createdBy: h.uid)),
+      ]);
+      expect(full, hasLength(1));
+    });
+  });
+}
+
+/// The device clock of one case, moved one second forward before each
+/// write so every write is newer than the one before.
+final class _Clock {
+  new(this._harness) : _now = DateTime.now().toUtc() {
+    _harness.setClock(_now);
+  }
+
+  final LedgerWriterHarness _harness;
+  DateTime _now;
+
+  DateTime get now => _now;
+
+  set now(DateTime value) {
+    _now = value;
+    _harness.setClock(value);
+  }
+
+  void tick() => now = _now.add(const Duration(seconds: 1));
+}
+
+TransactionChange _change(Transaction transaction) =>
+    TransactionChange.create(transaction);
+
+LedgerOperation _create(Transaction transaction) =>
+    LedgerOperation(TransactionChange.create(transaction));
+
+LedgerOperation _update(Transaction before, Transaction after) =>
+    LedgerOperation(TransactionChange.update(before: before, after: after));
+
+Account _privateFund(LedgerWriterHarness h, String id) => account(
+  id,
+  type: AccountType.fund,
+  visibility: AccountVisibility.private(h.membershipId),
+);
+
+List<LedgerBatch> _batches(Result<List<LedgerBatch>, Failure> result) =>
+    switch (result) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('expected the write to be planned: $error'),
+    };
+
+/// Writes [operations], after a clock tick unless [tick] is false, and
+/// expects every batch to be confirmed.
+Future<List<LedgerBatch>> _write(
+  LedgerWriterHarness h,
+  _Clock clock,
+  List<LedgerOperation> operations, {
+  bool tick = true,
+}) async {
+  if (tick) clock.tick();
+  final batches = _batches(await h.writer.write(operations));
+  for (final batch in batches) {
+    expect(await batch.confirmed, const Ok<void, Failure>(null));
+  }
+  return batches;
+}
+
+Future<LedgerBatch> _addAccount(
+  LedgerWriterHarness h,
+  _Clock clock,
+  Account account,
+) async {
+  final batches = await _write(h, clock, [
+    LedgerOperation(AccountChange.create(account)),
+  ]);
+  h.registerAccount(account);
+  return batches.single;
+}
+
+/// The transaction the single change of [batches] wrote.
+Transaction _written(List<LedgerBatch> batches) =>
+    (batches.single.changes.single as TransactionChange).after;
+
+Future<Map<String, Object?>> _doc(LedgerWriterHarness h, String path) async {
+  final doc = await h.serverDoc(path);
+  expect(doc, isNotNull, reason: 'no document at $path');
+  return doc!;
+}
+
+void _expectStamped(
+  Map<String, Object?> doc,
+  LedgerWriterHarness h,
+  LedgerBatch batch,
+  WriteOp op,
+) {
+  expect(doc['write_op'], op.wireName);
+  expect(doc['write_id'], batch.writeId);
+  expect(doc['edited_at'], batch.editedAt);
+  expect(doc['updated_by'], h.uid);
+  expect(doc['schema_version'], 1);
+  expect(doc['server_updated_at'], isA<DateTime>());
+}
+
+const Set<String> _protocolAndDeletion = {
+  'write_op',
+  'write_id',
+  'edited_at',
+  'updated_by',
+  'schema_version',
+  'server_updated_at',
+  'deleted_at',
+};
+
+Map<String, Object?> _withoutProtocol(Map<String, Object?> doc) => {
+  for (final entry in doc.entries)
+    if (!_protocolAndDeletion.contains(entry.key)) entry.key: entry.value,
+};
