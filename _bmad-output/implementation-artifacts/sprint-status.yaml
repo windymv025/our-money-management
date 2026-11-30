@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 11-30-2026 13:14
+last_updated: 11-30-2026 16:47
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -58,7 +58,7 @@ development_status:
   2-6-đổi-vai-trò-và-chuyển-quyền-chủ-hộ: done
   2-7-xoá-thành-viên-và-rời-hộ: done
   2-8-dữ-liệu-hộ-đồng-bộ-nhanh-và-xem-được-khi-mất-mạng: done
-  epic-2-retrospective: optional
+  epic-2-retrospective: done
 
   epic-3: backlog
   3-1-lõi-domain-tiền-ngày-và-giao-dịch: backlog
@@ -162,3 +162,90 @@ development_status:
   13-3-độ-trong-suốt-widget: backlog
   13-4-xoá-lịch-sử-gợi-ý-ghi-chú: backlog
   epic-13-retrospective: optional
+action_items:
+  - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
+    epic: 2
+    action: "CI GitHub chạy lint/build/test Functions và test Rules trên Emulator;
+      job e2e-web build functions để Command chạy thật trên web, probe web fail như
+      Android; kiểm firestore.indexes.json phủ mọi truy vấn collection-group"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-2-merge-chore-local-ci-vào-main-run_epic-s"
+    epic: 2
+    action: "Merge chore/local-ci vào main; run_epic.sh build functions trước Emulator,
+      ghi test Functions/Rules vào gate, xoá hoặc khởi động lại Emulator giữa Android
+      và Rules"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-3-sau-mỗi-merge-đổi-functions-rules-indexe"
+    epic: 2
+    action: "Sau mỗi merge đổi functions/rules/indexes: deploy lên dev và smoke test
+      gọi một Command thật trên dev"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-4-sửa-lệnh-dart-format-trong-agents-md-để"
+    epic: 2
+    action: "Sửa lệnh dart format trong AGENTS.md để chạy theo lô trên Windows"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-5-đo-nfr-2-5-giây-95-trên-dev-bằng-hai-thi"
+    epic: 2
+    action: "Đo NFR-2 (≤ 5 giây, 95%) trên dev bằng hai thiết bị và kiểm lỗi offline
+      của callable trên máy Android thật"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-6-rời-hộ-bị-xoá-chờ-lần-ghi-firestore-đang"
+    epic: 2
+    action: "Rời Hộ/bị xoá: chờ lần ghi Firestore đang chờ thật (waitForPendingWrites
+      có timeout hoặc outbox) trước khi clear, không đọc bản đếm tạm luôn bằng 0"
+    owner: "dev loop (Story 3.3b)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-7-lời-mời-khi-chủ-hộ-đổi-thu-hồi-trong-tra"
+    epic: 2
+    action: "Lời mời khi Chủ hộ đổi: thu hồi trong transferOwnership/endMembership
+      hoặc redeemInvite kiểm created_by; báo lỗi thu hồi bù; mã trùng không tính là
+      thử sai"
+    owner: "Vuong chốt ý định, dev loop làm"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-8-chốt-write_locked-khi-đổi-vai-trò-chuyển"
+    epic: 2
+    action: "Chốt write_locked khi đổi Vai trò, chuyển quyền và vào lại Hộ, thêm test
+      Command"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-9-xoá-vùng-riêng-ngoài-transaction-recursi"
+    epic: 2
+    action: "Xoá vùng riêng ngoài transaction (recursiveDelete), xoá cả prefix Storage,
+      audit_log chỉ ghi số lượng"
+    owner: "dev loop (Story 6.6)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-10-pendinginvitecode-đặt-lại-khi-uid-đổi-te"
+    epic: 2
+    action: "PendingInviteCode đặt lại khi uid đổi; test endedHouseholdIdsOf khi membership_id
+      đổi mà vẫn active"
+    owner: "dev loop"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-11-đối-chiếu-epics-md-story-2-4-ac1-android"
+    epic: 2
+    action: "Đối chiếu epics.md: Story 2.4 AC1 Android App Links, Story 2.8 AC2 Danh
+      mục/Cài đặt Hộ offline; chốt Danh mục mặc định so với Money Manager 4.13.3 trước
+      Epic 4"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-2-retro-item-12-đồng-bộ-trạng-thái-epic-1-epic-2-trong-s"
+    epic: 2
+    action: "Đồng bộ trạng thái epic-1, epic-2 trong sprint-status.yaml bằng bmad-sprint-planning"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
