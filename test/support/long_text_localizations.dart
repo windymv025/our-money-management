@@ -150,6 +150,54 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.inviteRemainingHours(hours));
 
   @override
+  String accountSectionHidden(int count) =>
+      lengthened(_base.accountSectionHidden(count));
+
+  @override
+  String accountDebitCardLine(String account) =>
+      lengthened(_base.accountDebitCardLine(account));
+
+  @override
+  String accountGroupActions(String group) =>
+      lengthened(_base.accountGroupActions(group));
+
+  @override
+  String accountGroupNameTooLong(int max) =>
+      lengthened(_base.accountGroupNameTooLong(max));
+
+  @override
+  String accountGroupDeleteTitle(String group) =>
+      lengthened(_base.accountGroupDeleteTitle(group));
+
+  @override
+  String reorderMoveUpLabel(String item) =>
+      lengthened(_base.reorderMoveUpLabel(item));
+
+  @override
+  String reorderMoveDownLabel(String item) =>
+      lengthened(_base.reorderMoveDownLabel(item));
+
+  @override
+  String reorderDragHandle(String item) =>
+      lengthened(_base.reorderDragHandle(item));
+
+  @override
+  String accountMoveToGroupTitle(String account) =>
+      lengthened(_base.accountMoveToGroupTitle(account));
+
+  @override
+  String accountUnhideLabel(String account) =>
+      lengthened(_base.accountUnhideLabel(account));
+
+  @override
+  String accountFormNameTooLong(int max) =>
+      lengthened(_base.accountFormNameTooLong(max));
+
+  @override
+  String accountFormNewGroup(String group) =>
+      lengthened(_base.accountFormNewGroup(group));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

@@ -27,7 +27,8 @@ service cloud.firestore {
     // - categories and members (except a member's own public fields) are
     //   written only by Commands for now; a later client rule for categories
     //   must use isHouseholdOwner(hid);
-    // - money accounts and shared funds (Story 3.2): isHouseholdOwner(hid);
+    // - money accounts, shared funds (Story 3.2) and account groups
+    //   (Story 3.4): isHouseholdOwner(hid);
     // - record transactions (owner, editor; Story 3.2): canRecord(), which
     //   also refuses an editor whose `write_locked` is true (Người ghi tạm
     //   khoá);
@@ -494,6 +495,19 @@ service cloud.firestore {
           && validCreate(accountId, ['create']);
         allow update: if isHouseholdOwner(hid) && stampedWrite()
           && validChange(true);
+        allow delete: if false;
+      }
+
+      // Account groups (Story 3.4; manage_accounts_and_categories, the
+      // owner only), shared book only. A group holds no money; deleting is
+      // soft, and a deleted group may be restored within 30 days like other
+      // ledger documents (the app has no restore screen for it).
+      match /account_groups/{groupId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(groupId, ['create']);
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validChange(false);
         allow delete: if false;
       }
 

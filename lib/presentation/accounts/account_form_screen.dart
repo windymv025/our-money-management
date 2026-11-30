@@ -1,0 +1,620 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/auth/password_field.dart'
+    show fieldErrorBuilder;
+import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/common/write_access_gate.dart';
+import 'package:our_money/presentation/household/create_household_screen.dart'
+    show currencyChoiceLabel;
+import 'package:our_money/presentation/shell/full_screen_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// The value of the group choice that creates the type's default group.
+const String newDefaultGroupValue = '_new_default_group';
+
+/// The message under the account name field for [error].
+String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
+    switch (error) {
+      NameError.empty => l10n.accountFormNameEmpty,
+      NameError.tooLong => l10n.accountFormNameTooLong(accountNameMaxLength),
+    };
+
+/// The message under an amount field for [error], or `null` for an empty
+/// field (which means 0 in the account form).
+String? amountErrorMessage(AppLocalizations l10n, AmountInputError error) =>
+    switch (error) {
+      AmountInputError.empty => null,
+      AmountInputError.invalid => l10n.accountFormAmountInvalid,
+      AmountInputError.tooManyFractionDigits =>
+        l10n.accountFormAmountTooManyDigits,
+      AmountInputError.tooLarge => l10n.accountFormAmountTooLarge,
+    };
+
+/// S25, the form of a shared money account (FR-7): create when [accountId]
+/// is `null`, otherwise edit that account. A root route outside the
+/// navigation shell ([FullScreenPage], ✕, no bottom bar or sidebar), with a
+/// "Lưu" bar stuck to the bottom, behind a [WriteAccessGate] of
+/// manage_accounts_and_categories.
+///
+/// The fields, in order: type (chosen first, fixed once the account
+/// exists), name, currency (the household's main currency, read only; a
+/// debit card takes its linked account's), opening balance (empty is 0,
+/// may be negative), group (the type's default group, or "Nhóm mới: …"
+/// when it has none yet), "Tính vào tổng" (on) and "Ẩn" (off). A debit card
+/// instead has "Tài khoản liên kết" (a live, shared, not hidden bank
+/// account; the one linked now stays even when hidden), no opening balance
+/// and no "Tính vào tổng"; with no bank account, a sentence replaces the
+/// choice and "Lưu" is off.
+///
+/// Saving writes on the device and goes back to S24, online or not; a
+/// failure shows its message. Closing with unsaved changes asks "Bỏ thay
+/// đổi?" first.
+class AccountFormScreen extends ConsumerStatefulWidget {
+  /// Creates S25 for a new account, or for account [accountId].
+  const new({super.key, this.accountId});
+
+  /// The account edited, or `null` to create one.
+  final String? accountId;
+
+  @override
+  ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
+}
+
+/// The values of the form, compared to tell whether something changed.
+typedef _Values = ({
+  AccountType type,
+  String name,
+  String balance,
+  String? group,
+  String? linked,
+  bool includeInTotal,
+  bool hidden,
+});
+
+class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
+  final GlobalKey<FormState> _form = GlobalKey<FormState>();
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _balance = TextEditingController();
+  AccountType _type = AccountType.cash;
+  String? _group;
+  bool _groupPicked = false;
+  String? _linked;
+  bool _includeInTotal = true;
+  bool _hidden = false;
+  bool _busy = false;
+  Failure? _failure;
+  _Values? _initial;
+  bool _closing = false;
+
+  bool get _editing => widget.accountId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _name.addListener(_changed);
+    _balance.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _balance.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  _Values get _values => (
+    type: _type,
+    name: _name.text,
+    balance: _balance.text,
+    // A group the form chose by itself is no change of the user's.
+    group: _groupPicked ? _group : null,
+    linked: _linked,
+    includeInTotal: _includeInTotal,
+    hidden: _hidden,
+  );
+
+  bool get _dirty => _initial != null && _values != _initial;
+
+  /// Fills the form from [account] once, when editing.
+  void _load(Account account, LedgerSnapshot snapshot, AppLanguage language) {
+    _type = account.type;
+    _name.text = account.name;
+    _balance.text = account.type == AccountType.debitCard
+        ? ''
+        : _formatPlain(account.initialBalance, language);
+    final groupId = account.groupId;
+    final group = groupId == null ? null : snapshot.accountGroup(groupId);
+    _group = group != null && group.deletedAt == null ? groupId : null;
+    _groupPicked = _group != null;
+    _linked = account.linkedAccountId;
+    _includeInTotal = account.includeInTotal;
+    _hidden = account.hidden;
+  }
+
+  /// [money] as the user would type it: digits and the decimal mark, no
+  /// symbol and no grouping; empty for 0.
+  static String _formatPlain(Money money, AppLanguage language) {
+    if (money.minor == 0) return '';
+    final digits = minorDigitsOf(money.currency);
+    final negative = money.minor < 0;
+    final amount = money.minor.abs().toString().padLeft(digits + 1, '0');
+    final whole = amount.substring(0, amount.length - digits);
+    final fraction = amount.substring(amount.length - digits);
+    final mark = language == AppLanguage.vi ? ',' : '.';
+    final text = digits == 0 ? whole : '$whole$mark$fraction';
+    return negative ? '-$text' : text;
+  }
+
+  /// The group the type goes to when the user has not picked one: its
+  /// default group, or a new one.
+  String _defaultGroupValue(LedgerSnapshot snapshot) =>
+      defaultGroupFor(_type, snapshot)?.id ?? newDefaultGroupValue;
+
+  Future<void> _close() async {
+    if (_closing) return;
+    if (_dirty) {
+      final l10n = AppLocalizations.of(context);
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => ConfirmDialog(
+          title: l10n.discardChangesTitle,
+          body: l10n.discardChangesBody,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.discardChangesKeepEditing),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.discardChangesDiscard),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    _leave();
+  }
+
+  void _leave() {
+    _closing = true;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.moneyAccounts);
+    }
+  }
+
+  Future<void> _save(LedgerSnapshot snapshot, String mainCurrency) async {
+    if (_busy) return;
+    setState(() => _failure = null);
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final l10n = AppLocalizations.of(context);
+    final language = ref.read(appLanguageProvider);
+    final isCard = _type == AccountType.debitCard;
+    final currency = _currencyOf(snapshot, mainCurrency);
+    var balance = 0;
+    if (!isCard) {
+      switch (parseMoneyInput(_balance.text, currency, language)) {
+        case Ok(:final value):
+          balance = value.minor;
+        case Err(error: AmountInputError.empty):
+          balance = 0;
+        case Err():
+          return;
+      }
+    }
+    final group = _group ?? _defaultGroupValue(snapshot);
+    final draft = AccountDraft(
+      type: _type,
+      name: _name.text,
+      initialBalance: balance,
+      group: group == newDefaultGroupValue
+          ? NewDefaultGroup(defaultGroupName(l10n, _type))
+          : ExistingGroup(group),
+      linkedAccountId: isCard ? _linked : null,
+      includeInTotal: isCard || _includeInTotal,
+      hidden: _hidden,
+    );
+    final useCases = ref.read(accountUseCasesProvider);
+    if (useCases == null) {
+      setState(() => _failure = const NotFoundFailure());
+      return;
+    }
+    setState(() => _busy = true);
+    final result = await useCases.saveAccount(
+      snapshot: snapshot,
+      draft: draft,
+      mainCurrency: mainCurrency,
+      accountId: widget.accountId,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (result) {
+      case Ok():
+        _leave();
+      case Err(:final error):
+        setState(() => _failure = error);
+    }
+  }
+
+  /// The currency of the account: the stored one when editing; for a new
+  /// debit card its linked account's; otherwise the main currency.
+  String _currencyOf(LedgerSnapshot snapshot, String mainCurrency) {
+    final id = widget.accountId;
+    final stored = id == null ? null : snapshot.account(id);
+    if (stored != null) return stored.currency;
+    if (_type == AccountType.debitCard) {
+      final linkedId = _linked;
+      final linked = linkedId == null ? null : snapshot.account(linkedId);
+      if (linked != null) return linked.currency;
+    }
+    return mainCurrency;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final title = _editing
+        ? l10n.accountFormEditTitle
+        : l10n.homeCreateMoneyAccount;
+    final household = ref.watch(currentHouseholdProvider).value;
+    final ledger = ref.watch(ledgerStateProvider).value;
+    final language = ref.watch(appLanguageProvider);
+    final id = widget.accountId;
+    final account = id == null ? null : ledger?.snapshot.account(id);
+    Widget body;
+    if (household == null || ledger == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (id != null && (account == null || account.deletedAt != null)) {
+      body = ledger.loaded
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
+                child: Text(
+                  l10n.failureNotFound,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyLg.copyWith(
+                    color: context.appColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          : const Center(child: CircularProgressIndicator());
+    } else {
+      if (_initial == null) {
+        if (account != null) _load(account, ledger.snapshot, language);
+        _initial = _values;
+      }
+      body = WriteAccessGate(
+        permission: HouseholdPermission.manageAccountsAndCategories,
+        builder: (context, canWrite) => _buildForm(
+          context,
+          snapshot: ledger.snapshot,
+          mainCurrency: household.mainCurrency,
+          language: language,
+          canWrite: canWrite,
+        ),
+      );
+    }
+    return PopScope(
+      canPop: !_dirty || _closing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_close());
+      },
+      child: FullScreenPage(
+        title: title,
+        onClose: () => unawaited(_close()),
+        child: body,
+      ),
+    );
+  }
+
+  Widget _buildForm(
+    BuildContext context, {
+    required LedgerSnapshot snapshot,
+    required String mainCurrency,
+    required AppLanguage language,
+    required bool canWrite,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final isCard = _type == AccountType.debitCard;
+    final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
+    final groups = liveGroupsInOrder(snapshot);
+    final defaultGroup = defaultGroupFor(_type, snapshot);
+    final fallbackGroup = defaultGroup?.id ?? newDefaultGroupValue;
+    // A group deleted meanwhile is no longer a choice.
+    final groupChoices = {
+      if (defaultGroup == null) newDefaultGroupValue,
+      for (final group in groups) group.id,
+    };
+    if (!_groupPicked || !groupChoices.contains(_group)) {
+      _group = fallbackGroup;
+    }
+    final groupValue = _group ?? fallbackGroup;
+    final stored = widget.accountId == null
+        ? null
+        : snapshot.account(widget.accountId!);
+    final banks = isCard
+        ? linkableBankAccounts(snapshot, keepId: stored?.linkedAccountId)
+        : const <Account>[];
+    final noBank = isCard && banks.isEmpty;
+    final currency = _currencyOf(snapshot, mainCurrency);
+    final failure = _failure;
+    final margin = windowClassOf(context).margin;
+
+    final fields = <Widget>[
+      DropdownButtonFormField<AccountType>(
+        key: const ValueKey('account-form-type'),
+        initialValue: _type,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: l10n.accountFormTypeLabel,
+          helperText: _editing ? l10n.accountFormTypeFixed : null,
+          helperMaxLines: 3,
+        ),
+        items: [
+          for (final type in _editing ? [_type] : creatableAccountTypes)
+            DropdownMenuItem(
+              value: type,
+              child: Text(accountTypeLabel(l10n, type), style: choiceStyle),
+            ),
+        ],
+        onChanged: _editing || _busy
+            ? null
+            : (type) {
+                if (type == null || type == _type) return;
+                setState(() {
+                  _type = type;
+                  if (!_groupPicked) {
+                    _group =
+                        defaultGroupFor(type, snapshot)?.id ??
+                        newDefaultGroupValue;
+                  } else if (_group == newDefaultGroupValue) {
+                    // The "new group" choice belongs to the old type.
+                    _groupPicked = false;
+                    _group =
+                        defaultGroupFor(type, snapshot)?.id ??
+                        newDefaultGroupValue;
+                  }
+                });
+              },
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      TextFormField(
+        key: const ValueKey('account-form-name'),
+        controller: _name,
+        enabled: !_busy,
+        decoration: InputDecoration(labelText: l10n.accountFormNameLabel),
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
+        validator: (value) {
+          final error = validateName(value ?? '', accountNameMaxLength);
+          return error == null ? null : accountNameErrorMessage(l10n, error);
+        },
+        errorBuilder: fieldErrorBuilder,
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      InputDecorator(
+        key: const ValueKey('account-form-currency'),
+        decoration: InputDecoration(
+          labelText: l10n.accountFormCurrencyLabel,
+          helperText: _editing
+              ? l10n.accountFormCurrencyFixed
+              : isCard
+              ? l10n.accountFormCurrencyLinked
+              : l10n.accountFormCurrencyMain,
+          helperMaxLines: 3,
+          enabled: false,
+        ),
+        child: Text(currencyChoiceLabel(l10n, currency), style: choiceStyle),
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      if (isCard) ...[
+        if (noBank)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.accountFormNoBankAccount,
+              key: const ValueKey('account-form-no-bank'),
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          DropdownButtonFormField<String>(
+            key: const ValueKey('account-form-linked'),
+            initialValue: banks.any((bank) => bank.id == _linked)
+                ? _linked
+                : null,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.accountFormLinkedLabel,
+              helperText: l10n.accountFormLinkedHelper,
+              helperMaxLines: 3,
+            ),
+            items: [
+              for (final bank in banks)
+                DropdownMenuItem(
+                  value: bank.id,
+                  child: Text(bank.name, style: choiceStyle),
+                ),
+            ],
+            validator: (value) =>
+                value == null ? l10n.accountFormLinkedEmpty : null,
+            errorBuilder: fieldErrorBuilder,
+            onChanged: _busy ? null : (id) => setState(() => _linked = id),
+          ),
+        const SizedBox(height: AppSpacing.spaceMd),
+      ] else ...[
+        TextFormField(
+          key: const ValueKey('account-form-balance'),
+          controller: _balance,
+          enabled: !_busy,
+          keyboardType: const TextInputType.numberWithOptions(
+            signed: true,
+            decimal: true,
+          ),
+          decoration: InputDecoration(
+            labelText: l10n.accountFormInitialBalanceLabel,
+            helperText: l10n.accountFormInitialBalanceHelper,
+            helperMaxLines: 3,
+            suffixText: currencySymbolOf(currency),
+          ),
+          textInputAction: TextInputAction.next,
+          validator: (value) =>
+              switch (parseMoneyInput(value ?? '', currency, language)) {
+                Ok() => null,
+                Err(:final error) => amountErrorMessage(l10n, error),
+              },
+          errorBuilder: fieldErrorBuilder,
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+      ],
+      DropdownButtonFormField<String>(
+        key: ValueKey('account-form-group-$_type'),
+        initialValue: groupValue,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: l10n.accountFormGroupLabel),
+        items: [
+          if (defaultGroup == null)
+            DropdownMenuItem(
+              value: newDefaultGroupValue,
+              child: Text(
+                l10n.accountFormNewGroup(defaultGroupName(l10n, _type)),
+                style: choiceStyle,
+              ),
+            ),
+          for (final group in groups)
+            DropdownMenuItem(
+              value: group.id,
+              child: Text(group.name, style: choiceStyle),
+            ),
+        ],
+        onChanged: _busy
+            ? null
+            : (value) => setState(() {
+                _group = value;
+                _groupPicked = true;
+              }),
+      ),
+      const SizedBox(height: AppSpacing.spaceSm),
+      if (!isCard)
+        SwitchListTile(
+          key: const ValueKey('account-form-include-in-total'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.accountFormIncludeInTotal),
+          subtitle: Text(l10n.accountFormIncludeInTotalHelper),
+          value: _includeInTotal,
+          onChanged: _busy
+              ? null
+              : (value) => setState(() => _includeInTotal = value),
+        ),
+      SwitchListTile(
+        key: const ValueKey('account-form-hidden'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.accountFormHidden),
+        subtitle: Text(l10n.accountFormHiddenHelper),
+        value: _hidden,
+        onChanged: _busy ? null : (value) => setState(() => _hidden = value),
+      ),
+      if (failure != null) ...[
+        const SizedBox(height: AppSpacing.spaceMd),
+        Semantics(
+          liveRegion: true,
+          child: FieldError(message: failureMessage(l10n, failure)),
+        ),
+      ],
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: margin,
+              vertical: AppSpacing.spaceMd,
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: mediumMaxContentWidth,
+                ),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: fields,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: margin,
+                vertical: AppSpacing.spaceSm,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: mediumMaxContentWidth,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('account-form-save'),
+                      onPressed: !canWrite || _busy || noBank
+                          ? null
+                          : () => unawaited(_save(snapshot, mainCurrency)),
+                      child: Text(l10n.commonSave),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

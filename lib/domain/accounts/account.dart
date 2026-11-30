@@ -74,6 +74,10 @@ abstract class Account with _$Account {
     /// Its transactions still show and still count.
     @Default(false) bool hidden,
 
+    /// Where the account shows in its group: accounts sort by
+    /// (`sortOrder`, name, id). Every member sees the same order.
+    @Default(0) int sortOrder,
+
     /// When the account was deleted (soft delete), or `null`.
     DateTime? deletedAt,
   }) = _Account;

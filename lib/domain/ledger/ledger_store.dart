@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -24,11 +25,14 @@ enum LedgerChannel {
   privateTransactions,
 
   /// `households/{hid}/private/{membershipId}/transfer_sides`.
-  privateTransferSides;
+  privateTransferSides,
+
+  /// `households/{hid}/account_groups` (Story 3.4).
+  sharedAccountGroups;
 
   /// Whether the channel is in the private zone.
   bool get isPrivate => switch (this) {
-    sharedAccounts || sharedTransactions => false,
+    sharedAccounts || sharedTransactions || sharedAccountGroups => false,
     privateAccounts || privateTransactions || privateTransferSides => true,
   };
 }
@@ -70,12 +74,16 @@ final class LedgerSourceState {
     Map<String, Transaction> transactions = const {},
     Map<String, EntryStamp> accountStamps = const {},
     Map<String, EntryStamp> transactionStamps = const {},
+    Map<String, AccountGroup> accountGroups = const {},
+    Map<String, EntryStamp> accountGroupStamps = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
        transactions = Map.unmodifiable(transactions),
        accountStamps = Map.unmodifiable(accountStamps),
        transactionStamps = Map.unmodifiable(transactionStamps),
+       accountGroups = Map.unmodifiable(accountGroups),
+       accountGroupStamps = Map.unmodifiable(accountGroupStamps),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -93,6 +101,12 @@ final class LedgerSourceState {
 
   /// The stamp of each transaction in [transactions], by ID.
   final Map<String, EntryStamp> transactionStamps;
+
+  /// Every account group, deleted ones included, by ID.
+  final Map<String, AccountGroup> accountGroups;
+
+  /// The stamp of each group in [accountGroups], by ID.
+  final Map<String, EntryStamp> accountGroupStamps;
 
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
@@ -120,7 +134,7 @@ final class LedgerState {
   /// Creates a state.
   const new({required this.snapshot, required this.loaded});
 
-  /// Every account and transaction, deleted ones included.
+  /// Every account, account group and transaction, deleted ones included.
   final LedgerSnapshot snapshot;
 
   /// Whether every channel delivered its first load. Before that the
@@ -154,6 +168,7 @@ final class LedgerStore {
       StreamController<LedgerState>.broadcast();
   final Map<String, _Overlay<Account>> _accountOverlays = {};
   final Map<String, _Overlay<Transaction>> _transactionOverlays = {};
+  final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
   bool _disposed = false;
@@ -202,6 +217,13 @@ final class LedgerStore {
             );
           case AccountChange(:final after):
             _accountOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case AccountGroupChange(:final after):
+            _groupOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -283,6 +305,7 @@ final class LedgerStore {
       final overlays = switch (change) {
         TransactionChange() => _transactionOverlays,
         AccountChange() => _accountOverlays,
+        AccountGroupChange() => _groupOverlays,
       };
       final overlay = overlays[change.id];
       if (overlay == null || overlay.writeId != batch.writeId) continue;
@@ -306,7 +329,11 @@ final class LedgerStore {
                 stamp.editedAt.isAfter(overlay.editedAt))) ||
         (overlay.confirmedOk && overlay.op == WriteOp.create && present);
 
-    final before = _accountOverlays.length + _transactionOverlays.length;
+    int count() =>
+        _accountOverlays.length +
+        _transactionOverlays.length +
+        _groupOverlays.length;
+    final before = count();
     _accountOverlays.removeWhere(
       (id, overlay) => settled(
         overlay,
@@ -321,7 +348,14 @@ final class LedgerStore {
         _synced.transactions.containsKey(id),
       ),
     );
-    return _accountOverlays.length + _transactionOverlays.length != before;
+    _groupOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.accountGroupStamps[id],
+        _synced.accountGroups.containsKey(id),
+      ),
+    );
+    return count() != before;
   }
 
   void _publish() {
@@ -336,10 +370,16 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _transactionOverlays.entries)
         key: value.value,
     };
+    final groups = <String, AccountGroup>{
+      ..._synced.accountGroups,
+      for (final MapEntry(:key, :value) in _groupOverlays.entries)
+        key: value.value,
+    };
     _current = LedgerState(
       snapshot: LedgerSnapshot(
         accounts: accounts.values,
         transactions: transactions.values,
+        accountGroups: groups.values,
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );

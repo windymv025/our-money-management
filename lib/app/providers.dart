@@ -8,7 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
+import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -771,6 +774,70 @@ LedgerWriter? ledgerWriter(Ref ref) {
     backend.writer(scope, (id) => store.current.snapshot.account(id)),
     store,
   );
+}
+
+/// The account use cases (Story 3.4) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+AccountUseCases? accountUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : AccountUseCases(writer);
+}
+
+/// Where the collapsed account sections are kept on this device: in memory
+/// by default; `bootstrap` overrides it with `shared_preferences` (memory
+/// only on a shared computer). Tests override it.
+@Riverpod(keepAlive: true)
+CollapsedGroupsRepository collapsedGroupsRepository(Ref ref) =>
+    MemoryCollapsedGroupsRepository();
+
+/// The account sections whose collapsed state differs from the default
+/// ([isSectionCollapsed]) for the signed-in user in the open household,
+/// shared by S24 and Home: empty until the device answers, and while nobody
+/// is signed in or no household is open. [toggle] keeps the change on this
+/// device only (FR-7).
+@Riverpod(keepAlive: true)
+class CollapsedGroups extends _$CollapsedGroups {
+  String? _uid;
+  String? _householdId;
+  bool _changed = false;
+
+  @override
+  Set<String> build() {
+    final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+    final householdId = ref.watch(
+      currentHouseholdIdProvider.select((id) => id.value),
+    );
+    _uid = uid;
+    _householdId = householdId;
+    _changed = false;
+    if (uid != null && householdId != null) {
+      unawaited(
+        ref.read(collapsedGroupsRepositoryProvider).read(uid, householdId).then(
+          (keys) {
+            // A toggle before the device answered wins.
+            if (!ref.mounted || _changed) return;
+            if (_uid == uid && _householdId == householdId) state = keys;
+          },
+        ),
+      );
+    }
+    return const {};
+  }
+
+  /// Collapses section [key] when it is open, opens it when collapsed.
+  void toggle(String key) {
+    final uid = _uid;
+    final householdId = _householdId;
+    if (uid == null || householdId == null) return;
+    _changed = true;
+    final next = {...state};
+    if (!next.remove(key)) next.add(key);
+    state = next;
+    unawaited(
+      ref.read(collapsedGroupsRepositoryProvider).save(uid, householdId, next),
+    );
+  }
 }
 
 /// Runs the open household's background tasks after the server snapshots

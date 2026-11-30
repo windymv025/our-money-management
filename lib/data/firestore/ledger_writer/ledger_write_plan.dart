@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
@@ -193,6 +194,7 @@ final class LedgerWritePlanner {
     return switch (change) {
       TransactionChange() => _resolveTransactionChange(change),
       AccountChange() => _resolveAccountChange(change),
+      AccountGroupChange() => _resolveGroupChange(change),
     };
   }
 
@@ -280,6 +282,28 @@ final class LedgerWritePlanner {
         key: '$accountsCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: zone, accountId: after.id),
+      ),
+    );
+  }
+
+  Result<_ResolvedChange, Failure> _resolveGroupChange(
+    AccountGroupChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    // Groups live in the shared book only.
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$accountGroupsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
       ),
     );
   }
@@ -397,6 +421,8 @@ final class LedgerWritePlanner {
             changes.add(_writeTransaction(change, resolved, stamp, writes));
           case final AccountChange change:
             changes.add(_writeAccount(change, resolved, stamp, writes));
+          case final AccountGroupChange change:
+            changes.add(_writeGroup(change, stamp, writes));
         }
       }
     }
@@ -531,6 +557,42 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return AccountChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `account_groups` write of [change]: as for an account, a create
+  /// sets the whole document, an update merges the whole DTO, and delete
+  /// and restore change only `deleted_at` and the protocol fields. Groups
+  /// have no edit history.
+  AccountGroupChange _writeGroup(
+    AccountGroupChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.copyWith(
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, accountGroupsCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => AccountGroupDto.fromGroup(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      // A type this app does not know reads as `null`: leave the stored
+      // one alone rather than clear it.
+      WriteOp.update =>
+        AccountGroupDto.fromGroup(stamped, stamp: stamp).toMap()..removeWhere(
+          (key, value) =>
+              key == AccountGroupFields.defaultForType && value == null,
+        ),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return AccountGroupChange(change.op, before: change.before, after: stamped);
   }
 }
 

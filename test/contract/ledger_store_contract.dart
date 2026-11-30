@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -375,6 +376,72 @@ void ledgerStoreContract(
             state.snapshot.transaction(id)?.deletedAt == deleted.editedAt,
       );
       expect(state.snapshot.transaction(id)!.amount, vnd(50000));
+    });
+
+    define('a group and its account made offline show at once, then reach '
+        'the server (Story 3.4)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      await h.goOffline();
+      final groupId = newId();
+      final group = accountGroup(
+        groupId,
+        name: 'Ngân hàng',
+        defaultForType: AccountType.bank,
+      );
+      final batch = _batches(
+        await h.writer.write([
+          LedgerOperation(AccountGroupChange.create(group)),
+          LedgerOperation(AccountChange.create(account('A', groupId: groupId))),
+        ]),
+      ).single;
+
+      // At once, without waiting for anything.
+      final snapshot = h.store.current.snapshot;
+      expect(snapshot.accountGroup(groupId), group);
+      expect(snapshot.account('A')?.groupId, groupId);
+
+      await h.goOnline();
+      expect(await batch.confirmed, const Ok<void, Failure>(null));
+      final stored = await h.serverDoc('account_groups/$groupId');
+      expect(stored?['name'], 'Ngân hàng');
+      expect(stored?['default_for_type'], 'bank');
+      final state = await h.waitFor(
+        (state) =>
+            state.snapshot.accountGroup(groupId) != null &&
+            state.snapshot.accountGroups.length == 1,
+      );
+      expect(state.snapshot.accountGroup(groupId), group);
+    });
+
+    define('a group order from another device shows within 5 seconds '
+        '(Story 3.4)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final groupId = newId();
+      final stamp = WriteStamp(
+        writeOp: WriteOp.create,
+        writeId: newId(),
+        editedAt: DateTime.now().toUtc(),
+        updatedBy: 'other-device',
+      );
+      await h.serverWrite(
+        'account_groups/$groupId',
+        AccountGroupDto.fromGroup(
+          accountGroup(groupId, name: 'Tiền mặt', sortOrder: 4),
+          stamp: stamp,
+          createdBy: 'other-device',
+          createdAt: stamp.editedAt,
+        ).toMap()..remove(LedgerFields.serverUpdatedAt),
+      );
+      final state = await h.waitFor(
+        (state) => state.snapshot.accountGroup(groupId) != null,
+        timeout: const Duration(seconds: 5),
+      );
+      final shown = state.snapshot.accountGroup(groupId)!;
+      expect(shown.name, 'Tiền mặt');
+      expect(shown.sortOrder, 4);
+      expect(shown.defaultForType, isNull);
     });
 
     define('serverSynced waits offline and completes once online', () async {

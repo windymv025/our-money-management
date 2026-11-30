@@ -131,7 +131,7 @@ Future<RecordingErrorReporter> _listenFailing(String code) async {
   addTearDown(subscription.cancel);
   await pumpEventQueue();
   // One collection per channel, each listened to.
-  expect(firestore.paths, hasLength(5));
+  expect(firestore.paths, hasLength(6));
   return reporter;
 }
 
@@ -146,7 +146,7 @@ void main() {
     final reporter = await _listenFailing('unavailable');
 
     // One report per channel: each listener stops once.
-    expect(reporter.recorded, hasLength(5));
+    expect(reporter.recorded, hasLength(6));
     for (final report in reporter.recorded) {
       expect(report.reason, ledgerSyncErrorReason);
       expect(report.fatal, isFalse);
@@ -165,6 +165,7 @@ void main() {
         'accounts',
         'transactions',
         'transfer_sides',
+        'account_groups',
       ]),
     );
   });

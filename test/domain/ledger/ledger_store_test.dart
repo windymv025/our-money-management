@@ -329,4 +329,61 @@ void main() {
       const AccountVisibility.shared(),
     );
   });
+
+  group('account groups (Story 3.4)', () {
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [
+          AccountGroupChange.create(accountGroup('G', name: 'mine')),
+        ]),
+      ]);
+      expect(store.current.snapshot.accountGroup('G')!.name, 'mine');
+      source.emit(
+        LedgerSourceState(
+          accountGroups: {'G': accountGroup('G', name: 'synced')},
+          accountGroupStamps: {'G': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.accountGroup('G')!.name, 'synced');
+    });
+
+    test('an older synced version keeps the overlay; a refused batch drops '
+        'it', () async {
+      final refused = Completer<Result<void, Failure>>();
+      source.emit(
+        LedgerSourceState(
+          accountGroups: {'G': accountGroup('G', name: 'old')},
+          accountGroupStamps: {'G': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          AccountGroupChange.update(
+            before: accountGroup('G', name: 'old'),
+            after: accountGroup('G', name: 'new', sortOrder: 1),
+          ),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.accountGroup('G')!.sortOrder, 1);
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.accountGroup('G')!.name, 'old');
+    });
+
+    test('loaded waits for the group channel too', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedAccountGroups) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedAccountGroups.isPrivate, isFalse);
+    });
+  });
 }

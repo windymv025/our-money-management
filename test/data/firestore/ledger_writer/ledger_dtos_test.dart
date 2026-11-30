@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
@@ -208,6 +209,7 @@ void main() {
         'linked_account_id': null,
         'include_in_total': true,
         'hidden': true,
+        'sort_order': 0,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': _edited,
@@ -242,11 +244,106 @@ void main() {
       for (final broken in [
         {...map, 'type': 'gold'},
         {...map, 'hidden': 'no'},
+        {...map, 'sort_order': 'first'},
         {...map}..remove('name'),
       ]) {
         expect(
           AccountDto.fromMap(broken),
           const Err<AccountDto, Failure>(InvalidDataFailure()),
+        );
+      }
+    });
+
+    test('writes sort_order and reads a missing one as 0 (Story 3.4)', () {
+      final ordered = fund.copyWith(sortOrder: 7, groupId: 'g1');
+      final map = AccountDto.fromAccount(ordered, stamp: _stamp()).toMap();
+      expect(map['sort_order'], 7);
+      expect(map['group_id'], 'g1');
+      expect(_ok(AccountDto.fromMap(map)).toAccount(fund.visibility), ordered);
+      final old = {...map}..remove('sort_order');
+      expect(_ok(AccountDto.fromMap(old)).sortOrder, 0);
+    });
+  });
+
+  group('AccountGroupDto (Story 3.4)', () {
+    final group = accountGroup(
+      'G',
+      name: 'Ngân hàng',
+      sortOrder: 2,
+      defaultForType: AccountType.bank,
+    );
+
+    test('writes created_by and created_at only when known', () {
+      final created = AccountGroupDto.fromGroup(
+        group,
+        stamp: _stamp(),
+        createdBy: 'u1',
+        createdAt: _edited,
+      ).toMap();
+      expect(created, {
+        'id': 'G',
+        'name': 'Ngân hàng',
+        'sort_order': 2,
+        'default_for_type': 'bank',
+        'deleted_at': null,
+        'created_by': 'u1',
+        'created_at': _edited,
+        ..._stamp().toMap(),
+      });
+      final updated = AccountGroupDto.fromGroup(
+        group,
+        stamp: _stamp(op: WriteOp.update),
+      ).toMap();
+      expect(updated.containsKey('created_by'), isFalse);
+      expect(updated.containsKey('created_at'), isFalse);
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {
+        ...AccountGroupDto.fromGroup(
+          group,
+          stamp: _stamp(),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+        'icon': 'bank',
+      };
+      final read = _ok(AccountGroupDto.fromMap(map));
+      expect(read.extra, {'icon': 'bank'});
+      expect(read.toMap(), map);
+      expect(read.toGroup(), group);
+    });
+
+    test(
+      'a missing sort_order reads as 0, a missing or unknown type as none',
+      () {
+        final map = AccountGroupDto.fromGroup(group, stamp: _stamp()).toMap();
+        final old = {...map}
+          ..remove('sort_order')
+          ..remove('default_for_type');
+        final read = _ok(AccountGroupDto.fromMap(old));
+        expect(read.sortOrder, 0);
+        expect(read.toGroup().defaultForType, isNull);
+        final unknown = _ok(
+          AccountGroupDto.fromMap({...map, 'default_for_type': 'credit_card'}),
+        );
+        expect(unknown.toGroup().defaultForType, isNull);
+        // Written back as stored.
+        expect(unknown.toMap()['default_for_type'], 'credit_card');
+      },
+    );
+
+    test('refuses a missing or wrong field', () {
+      final map = AccountGroupDto.fromGroup(group, stamp: _stamp()).toMap();
+      for (final broken in [
+        {...map, 'sort_order': 'first'},
+        {...map, 'name': 3},
+        {...map}..remove('name'),
+        {...map}..remove('write_id'),
+      ]) {
+        expect(
+          AccountGroupDto.fromMap(broken),
+          const Err<AccountGroupDto, Failure>(InvalidDataFailure()),
         );
       }
     });

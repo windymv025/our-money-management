@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
@@ -821,6 +822,13 @@ void main() {
                 // The hub since Story 2.3.
                 expect(find.byType(HouseholdHub), findsOneWidget);
                 expect(find.byType(EmptyState), findsNothing);
+                continue;
+              }
+              if (destination == AppDestination.moneyAccounts) {
+                // S24 since Story 3.4: no ledger here, so its own empty
+                // state, with the owner's button.
+                expect(find.byType(MoneyAccountsBody), findsOneWidget);
+                expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.householdMembers) {

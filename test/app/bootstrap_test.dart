@@ -11,6 +11,7 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -357,6 +358,12 @@ void main() {
       expect(
         (outbox as LedgerOutbox).storage,
         isA<SessionAwareOutboxStorage>(),
+      );
+      // The collapsed account groups stay on this device, in memory only
+      // on a shared computer (Story 3.4).
+      expect(
+        container.read(collapsedGroupsRepositoryProvider),
+        isA<SessionAwareCollapsedGroupsRepository>(),
       );
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());

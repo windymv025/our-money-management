@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -308,6 +309,62 @@ void main() {
         _server([RawLedgerDoc('other', doc.data, serverMicros: 100)]),
       );
       expect(feed.state.transactions, isEmpty);
+    });
+  });
+
+  group('account groups (Story 3.4)', () {
+    const channel = LedgerChannel.sharedAccountGroups;
+
+    RawLedgerDoc groupDoc(
+      String id, {
+      required int micros,
+      int sortOrder = 0,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        AccountGroupDto.fromGroup(
+          accountGroup(id, sortOrder: sortOrder),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads groups with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([groupDoc('G', micros: 100)]));
+      expect(feed.state.accountGroups['G'], accountGroup('G'));
+      expect(feed.state.accountGroupStamps['G'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([groupDoc('G', micros: 200, sortOrder: 3, writeId: 'w2')]),
+      );
+      expect(feed.state.accountGroups['G']!.sortOrder, 3);
+      expect(feed.state.accountGroupStamps['G'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable group is left out and reported with the collection '
+        'only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('G', {'id': 'G', 'name': 'Vàng'}, serverMicros: 1),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.accountGroups, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(account_groups)',
+      );
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/account_groups');
+      expect(channelCollection(channel), 'account_groups');
     });
   });
 

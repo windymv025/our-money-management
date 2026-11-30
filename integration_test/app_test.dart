@@ -20,6 +20,7 @@ import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -38,12 +39,17 @@ import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -274,6 +280,12 @@ void main() {
             ),
           ),
           pendingChangesRepositoryProvider.overrideWithValue(outbox),
+          collapsedGroupsRepositoryProvider.overrideWithValue(
+            SessionAwareCollapsedGroupsRepository(
+              SharedPreferencesCollapsedGroupsRepository(),
+              keepOnDevice: firestoreKeepsDataOnDevice,
+            ),
+          ),
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
@@ -750,6 +762,9 @@ void main() {
       householdId: householdId,
       connectivity: connectivity,
     );
+
+    // Story 3.4: money accounts and their groups, through S24 and S25.
+    await _moneyAccounts(tester, binding, l10n, householdId: householdId);
 
     // Back to the hub.
     await _tap(tester, find.byType(BackButton));
@@ -1392,7 +1407,8 @@ void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
   expect(find.text(l10n.homeCreateMoneyAccount), findsOneWidget);
 }
 
-/// Expects the household hub (S20): "Thành viên & Lời mời" then "Cài đặt".
+/// Expects the household hub (S20): "Thành viên & Lời mời", "Tài khoản
+/// tiền", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.household);
@@ -1402,7 +1418,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       for (final row in tester.widgetList<HubLinkRow>(find.byType(HubLinkRow)))
         row.destination.compactLabel(l10n),
     ],
-    [l10n.membersAndInvitesTitle, l10n.navSettings],
+    [l10n.membersAndInvitesTitle, l10n.navMoneyAccounts, l10n.navSettings],
   );
 }
 
@@ -2239,6 +2255,173 @@ Future<void> _liveSyncAndOffline(
   await _pumpUntil(tester, () => memberRow.evaluate().isEmpty);
   await _pumpUntilFound(tester, find.text(l10n.pendingInvitesEmpty));
   expect(await _readInvites(householdId), hasLength(invitesBefore));
+}
+
+/// Story 3.4 from S21 of the owner of "Nhà E2E" ([householdId]), which
+/// has "Ví E2E" (no group, 250.000 ₫) from Story 3.3b:
+///
+/// 1. Hộ › Tài khoản tiền (S24): "Ví E2E" under "Chưa xếp nhóm".
+/// 2. "Tạo Tài khoản tiền" opens S25: a bank account "Techcombank" with
+///    1.000.000 ₫; saved, S24 shows the new group "Ngân hàng" and the total.
+/// 3. A debit card "Thẻ TCB" linked to Techcombank, in its own group, its
+///    line naming the bank, with no amount.
+/// 4. Home's "Số dư": the total and the groups.
+/// 5. The server (REST, past the rules) has the groups and the accounts
+///    with the right `group_id`, `sort_order` and `default_for_type`.
+///
+/// Ends on S21, as it started.
+Future<void> _moneyAccounts(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // 1. S24 from the hub.
+  await _tap(tester, find.byType(BackButton));
+  _expectHub(tester, l10n);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navMoneyAccounts),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, find.text('Ví E2E'));
+  expect(find.text(l10n.accountSectionUngrouped), findsOneWidget);
+
+  // 2. A bank account through S25.
+  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  expect(find.byType(AppBottomNav), findsNothing);
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await tester.tap(find.text(l10n.accountTypeBank).last);
+  await tester.pumpAndSettle();
+  expect(
+    find.text(l10n.accountFormNewGroup(l10n.accountGroupDefaultBank)),
+    findsOneWidget,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    'Techcombank',
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-balance')),
+    '1000000',
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '17a-account-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
+  expect(find.text('Techcombank'), findsOneWidget);
+  // The total: Ví E2E 250.000 + Techcombank 1.000.000.
+  expect(find.text(money(1250000)), findsOneWidget);
+  await takeScreenshot(binding, tester, '17b-money-accounts');
+
+  // 3. A debit card on Techcombank.
+  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await tester.tap(find.text(l10n.accountTypeDebitCard).last);
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('account-form-balance')), findsNothing);
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    'Thẻ TCB',
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-linked')));
+  await tester.tap(find.text('Techcombank').last);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.accountDebitCardLine('Techcombank')),
+  );
+  expect(find.text(l10n.accountGroupDefaultDebitCard), findsOneWidget);
+  expect(find.text(money(1250000)), findsOneWidget);
+
+  // 4. Home's "Số dư".
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(AccountSections));
+  await Scrollable.ensureVisible(
+    tester.element(find.text(l10n.moneyAccountsTotal)),
+    alignment: 0.2,
+  );
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.accountGroupDefaultBank), findsOneWidget);
+  expect(find.text(money(1250000)), findsOneWidget);
+  await takeScreenshot(binding, tester, '17c-home-balances');
+
+  // 5. The server.
+  final groups = await _readLedgerDocs(householdId, 'account_groups', 2);
+  final accounts = await _readLedgerDocs(householdId, 'accounts', 3);
+  Map<String, Map<String, Object?>> named(
+    List<Map<String, Map<String, Object?>>> docs,
+    String name,
+  ) => docs.singleWhere((doc) => doc['name']!['stringValue'] == name);
+  final bankGroup = named(groups, l10n.accountGroupDefaultBank);
+  final cardGroup = named(groups, l10n.accountGroupDefaultDebitCard);
+  expect(bankGroup['default_for_type']!['stringValue'], 'bank');
+  expect(bankGroup['sort_order']!['integerValue'], '0');
+  expect(cardGroup['default_for_type']!['stringValue'], 'debit_card');
+  expect(cardGroup['sort_order']!['integerValue'], '1');
+  expect(bankGroup['write_op']!['stringValue'], 'create');
+  expect(bankGroup['server_updated_at']!['timestampValue'], isA<String>());
+  final bank = named(accounts, 'Techcombank');
+  final card = named(accounts, 'Thẻ TCB');
+  final wallet = named(accounts, 'Ví E2E');
+  expect(bank['group_id']!['stringValue'], bankGroup['id']!['stringValue']);
+  expect(bank['sort_order']!['integerValue'], '0');
+  expect(bank['initial_balance']!['integerValue'], '1000000');
+  expect(card['group_id']!['stringValue'], cardGroup['id']!['stringValue']);
+  expect(card['sort_order']!['integerValue'], '0');
+  expect(card['linked_account_id']!['stringValue'], bank['id']!['stringValue']);
+  expect(card['initial_balance']!['integerValue'], '0');
+  expect(wallet['group_id'], {'nullValue': null});
+
+  // Back to S21 for the rest of the flow.
+  container.read(routerProvider).go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+}
+
+/// The REST fields of every document of [collection] in the shared book of
+/// [householdId] on the Emulator, read past the rules, once there are at
+/// least [count] (or after 20 seconds): a write the app just made may still
+/// be on its way.
+Future<List<Map<String, Map<String, Object?>>>> _readLedgerDocs(
+  String householdId,
+  String collection,
+  int count,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    final response = await http.get(
+      Uri.parse(
+        '$_firestoreRest/$householdsCollection/$householdId/$collection',
+      ),
+      headers: _ownerHeaders,
+    );
+    expect(response.statusCode, 200, reason: response.body);
+    final body = jsonDecode(response.body) as Map<String, Object?>;
+    final documents = (body['documents'] as List<Object?>?) ?? const [];
+    if (documents.length >= count || DateTime.now().isAfter(deadline)) {
+      return [
+        for (final document in documents.cast<Map<String, Object?>>())
+          (document['fields']! as Map<String, Object?>).map(
+            (key, value) => MapEntry(key, value! as Map<String, Object?>),
+          ),
+      ];
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
 }
 
 /// Writes a money account and an income on it through [writer], as two

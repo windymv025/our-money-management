@@ -444,10 +444,11 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** five delta listeners, `households/{hid}/accounts` and
-  `/transactions` (shared book), and `households/{hid}/private/{membershipId}/`
-  `accounts`, `transactions` and `transfer_sides` (the signed-in member's
-  private zone). No `limit`. `history` is not read yet (Story 3.12).
+- **Channels:** six delta listeners, `households/{hid}/accounts`,
+  `/transactions` and `/account_groups` (shared book; groups since Story
+  3.4), and `households/{hid}/private/{membershipId}/` `accounts`,
+  `transactions` and `transfer_sides` (the signed-in member's private
+  zone). No `limit`. `history` is not read yet (Story 3.12).
 - **Per channel:** first the whole collection from the cache
   (`Source.cache`, no server read), then a listener with metadata changes
   on `server_updated_at >= mark` (the whole collection at mark 0). A
@@ -564,6 +565,51 @@ device.
   on `memory/` (`test/data/memory/memory_outbox_test.dart`) and on the
   Emulator (`integration_test/outbox_contract_test.dart`, where losing the
   cache is `terminate()` + `clearPersistence()` and a new epoch).
+
+## Money accounts and groups (Story 3.4)
+
+Binding decisions: spine AD-2, AD-11, AD-12, AD-20. Groups are ledger
+documents like accounts: written only through `LedgerWriter` (a
+`AccountGroupChange`, in the outbox, shown at once by the optimistic layer),
+read through the sixth sync channel, and never queried by a screen.
+
+- **`households/{hid}/account_groups/{id}`** (shared book only): `id`,
+  `name`, `sort_order` (int), `default_for_type` (`cash`, `bank`,
+  `debit_card`, `e_wallet`, `fund`, or `null` for a group the owner
+  made), `deleted_at`, `created_by`, `created_at` and the write protocol
+  fields. No edit history. The DTO keeps fields it does not know; a type it
+  does not know reads as `null` and an update leaves the stored one alone.
+- **Rules:** every active member reads; the owner creates
+  (`validCreate(groupId, ['create'])`) and updates (`validChange(false)`:
+  a later `edited_at`, soft delete, restore within 30 days); a real delete
+  is refused. Tests: `test/rules/ledger.test.ts` (each role, and the write
+  protocol). The `accounts` rules are unchanged.
+- **`accounts.sort_order`** (int) is new; a document written before it
+  reads as 0. Accounts and groups sort by (`sort_order`, name, id), so
+  every member sees the same order. A new account, or one moved to another
+  group, takes the highest `sort_order` of that group (hidden accounts
+  included) plus 1; a reorder numbers the section 0..n−1 and writes only the
+  documents whose number changed.
+- **Default groups:** the default group of a type is the first live group
+  (in display order) whose `default_for_type` is that type. Saving the
+  first account of a type with none creates the group, named in the app's
+  language at that moment (Tiền mặt / Ngân hàng / Thẻ ghi nợ / Ví điện tử /
+  Quỹ), in the same `write` call, before the account. Two devices offline
+  may each make one; the owner moves the accounts and deletes the empty
+  group. A group is deleted (softly) only when no live account, hidden ones
+  included, is in it.
+- **Collapsed groups:** kept on the device only, per user and household,
+  in `shared_preferences` under `ourmoney.collapsed_groups.{uid}.{hid}`
+  (a list of group IDs, or the fixed keys `_hidden` / `_ungrouped`, of
+  the sections whose state differs from the default: groups open, "Đã ẩn"
+  collapsed). No name, no amount. On a shared computer
+  (`firestoreKeepsDataOnDevice() == false`) it is kept in memory only. A
+  storage error reads as the defaults.
+- **Totals:** computed on the device (`accountLayout`), never stored: a
+  section adds the balances of its accounts that count in the total and are
+  in the main currency; a debit card adds nothing (its spending is on its
+  linked bank account); the total adds every section, hidden accounts
+  included.
 
 ## User settings (Story 1.7)
 

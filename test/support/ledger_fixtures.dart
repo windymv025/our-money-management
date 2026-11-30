@@ -1,4 +1,5 @@
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -17,22 +18,41 @@ AccountRef owned(String accountId) => AccountRef.owned(accountId);
 
 Account account(
   String id, {
+  String? name,
   Money? initialBalance,
   AccountType type = AccountType.bank,
   String? linkedAccountId,
+  String? groupId,
+  int sortOrder = 0,
   bool hidden = false,
   bool includeInTotal = true,
   DateTime? deletedAt,
   AccountVisibility visibility = const AccountVisibility.shared(),
 }) => Account(
   id: id,
-  name: 'Account $id',
+  name: name ?? 'Account $id',
   type: type,
   initialBalance: initialBalance ?? vnd(0),
   visibility: visibility,
+  groupId: groupId,
   linkedAccountId: linkedAccountId,
+  sortOrder: sortOrder,
   hidden: hidden,
   includeInTotal: includeInTotal,
+  deletedAt: deletedAt,
+);
+
+AccountGroup accountGroup(
+  String id, {
+  String? name,
+  int sortOrder = 0,
+  AccountType? defaultForType,
+  DateTime? deletedAt,
+}) => AccountGroup(
+  id: id,
+  name: name ?? 'Group $id',
+  sortOrder: sortOrder,
+  defaultForType: defaultForType,
   deletedAt: deletedAt,
 );
 

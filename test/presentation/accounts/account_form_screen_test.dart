@@ -1,0 +1,536 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/common/write_access_gate.dart';
+import 'package:our_money/presentation/shell/app_bottom_nav.dart';
+
+import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
+import '../../support/shell_harness.dart';
+
+/// The platforms whose golden files are kept: Windows (local) and Linux
+/// (CI).
+const Set<String> goldenPlatforms = {'linux', 'windows'};
+
+const ValueKey<String> _type = ValueKey('account-form-type');
+const ValueKey<String> _name = ValueKey('account-form-name');
+const ValueKey<String> _currency = ValueKey('account-form-currency');
+const ValueKey<String> _balance = ValueKey('account-form-balance');
+const ValueKey<String> _linked = ValueKey('account-form-linked');
+const ValueKey<String> _include = ValueKey('account-form-include-in-total');
+const ValueKey<String> _hidden = ValueKey('account-form-hidden');
+const ValueKey<String> _save = ValueKey('account-form-save');
+
+Finder _group(AccountType type) =>
+    find.byKey(ValueKey('account-form-group-$type'));
+
+Map<String, Object?>? _doc(MemoryLedgerServer server, String path) =>
+    server.document('households/$testHouseholdId/$path');
+
+/// The stored documents of [collection].
+List<Map<String, Object?>> _docs(
+  MemoryLedgerServer server,
+  String collection,
+) => [
+  for (final path in server.paths)
+    if (path.startsWith('households/$testHouseholdId/$collection/'))
+      server.document(path)!,
+];
+
+/// S24, with the ledger on [server], for the owner unless [role] says.
+Future<GoRouter> _pumpAccounts(
+  WidgetTester tester,
+  MemoryLedgerServer server, {
+  HouseholdRole role = HouseholdRole.owner,
+  String location = '/household/accounts',
+  Size size = compactSize,
+  double textScale = 1,
+  Locale locale = fallbackLocale,
+  String mainCurrency = 'VND',
+}) => pumpShell(
+  tester,
+  location: location,
+  size: size,
+  textScale: textScale,
+  locale: locale,
+  households: FakeHouseholdRepository.owner(
+    testHousehold(role: role, mainCurrency: mainCurrency),
+  ),
+  ledger: MemoryLedgerBackend(server),
+);
+
+Future<void> _chooseType(
+  WidgetTester tester,
+  AppLocalizations l10n,
+  String label,
+) async {
+  await tester.tap(find.byKey(_type));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late AppLocalizations vi;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(fallbackLocale);
+  });
+
+  testWidgets('a root screen: ✕, no bottom bar; the fields in order', (
+    tester,
+  ) async {
+    await _pumpAccounts(tester, MemoryLedgerServer());
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountFormScreen), findsOneWidget);
+    expect(find.byType(CloseButton), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsNothing);
+    expect(find.byType(WriteAccessGate), findsOneWidget);
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final order = [
+      find.byKey(_type),
+      find.byKey(_name),
+      find.byKey(_currency),
+      find.byKey(_balance),
+      _group(AccountType.cash),
+      find.byKey(_include),
+      find.byKey(_hidden),
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i]), greaterThan(top(order[i - 1])));
+    }
+    // Defaults: cash, the main currency read only, a new default group,
+    // counted in the total, not hidden.
+    expect(find.text(vi.accountTypeCash), findsOneWidget);
+    expect(find.text(vi.currencyNameVnd), findsOneWidget);
+    expect(find.text(vi.accountFormCurrencyMain), findsOneWidget);
+    expect(
+      find.text(vi.accountFormNewGroup(vi.accountGroupDefaultCash)),
+      findsOneWidget,
+    );
+    expect(tester.widget<SwitchListTile>(find.byKey(_include)).value, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(_hidden)).value, isFalse);
+    // The save bar sits at the bottom.
+    expect(top(find.byKey(_save)), greaterThan(top(find.byKey(_hidden))));
+  });
+
+  testWidgets('the first bank account: its group "Ngân hàng" first, then the '
+      'account; back to S24, which shows both', (tester) async {
+    final server = MemoryLedgerServer();
+    final router = await _pumpAccounts(tester, server);
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await _chooseType(tester, vi, vi.accountTypeBank);
+    expect(
+      find.text(vi.accountFormNewGroup(vi.accountGroupDefaultBank)),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(_name), ' Techcombank ');
+    await tester.enterText(find.byKey(_balance), '1.000.000');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    expect(currentPath(router), '/household/accounts');
+    expect(find.byType(MoneyAccountsBody), findsOneWidget);
+    final groups = _docs(server, 'account_groups');
+    expect(groups.single['name'], 'Ngân hàng');
+    expect(groups.single['default_for_type'], 'bank');
+    expect(groups.single['sort_order'], 0);
+    final account = _docs(server, 'accounts').single;
+    expect(account['name'], 'Techcombank');
+    expect(account['type'], 'bank');
+    expect(account['initial_balance'], 1000000);
+    expect(account['currency'], 'VND');
+    expect(account['group_id'], groups.single['id']);
+    expect(account['sort_order'], 0);
+    expect(find.text('Ngân hàng'), findsOneWidget);
+    expect(find.text('Techcombank'), findsOneWidget);
+  });
+
+  testWidgets('a second bank account goes to the existing group, last', (
+    tester,
+  ) async {
+    final server = MemoryLedgerServer();
+    seedGroup(
+      server,
+      accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+    );
+    seedAccount(server, account('T', name: 'Techcombank', groupId: 'G'));
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await _chooseType(tester, vi, vi.accountTypeBank);
+    expect(
+      find.descendant(
+        of: _group(AccountType.bank),
+        matching: find.text('Ngân hàng'),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(_name), 'Vietcombank');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(_docs(server, 'account_groups'), hasLength(1));
+    final created = _docs(
+      server,
+      'accounts',
+    ).singleWhere((doc) => doc['name'] == 'Vietcombank');
+    expect(created['group_id'], 'G');
+    expect(created['sort_order'], 1);
+  });
+
+  testWidgets('a debit card: no bank yet explains why "Lưu" is off', (
+    tester,
+  ) async {
+    await _pumpAccounts(tester, MemoryLedgerServer());
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await _chooseType(tester, vi, vi.accountTypeDebitCard);
+    expect(find.text(vi.accountFormNoBankAccount), findsOneWidget);
+    expect(find.byKey(_linked), findsNothing);
+    expect(find.byKey(_balance), findsNothing);
+    expect(find.byKey(_include), findsNothing);
+    expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
+  });
+
+  testWidgets('a debit card linked to Techcombank: no balance, no "Tính vào '
+      'tổng", in its own group; spending lowers the bank', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(
+      server,
+      accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+    );
+    seedAccount(
+      server,
+      account(
+        'T',
+        name: 'Techcombank',
+        groupId: 'G',
+        initialBalance: vnd(1000000),
+      ),
+    );
+    seedAccount(
+      server,
+      account('H', name: 'Sacombank cũ', groupId: 'G', hidden: true),
+    );
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await _chooseType(tester, vi, vi.accountTypeDebitCard);
+    expect(find.byKey(_balance), findsNothing);
+    expect(find.byKey(_include), findsNothing);
+    expect(find.text(vi.accountFormCurrencyLinked), findsOneWidget);
+    await tester.enterText(find.byKey(_name), 'Thẻ TCB');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountFormLinkedEmpty), findsOneWidget);
+
+    await tester.tap(find.byKey(_linked));
+    await tester.pumpAndSettle();
+    // A hidden bank account is not offered.
+    expect(find.text('Sacombank cũ'), findsNothing);
+    await tester.tap(find.text('Techcombank').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    final card = _docs(
+      server,
+      'accounts',
+    ).singleWhere((doc) => doc['type'] == 'debit_card');
+    expect(card['linked_account_id'], 'T');
+    expect(card['initial_balance'], 0);
+    expect(card['include_in_total'], isTrue);
+    final group = _doc(server, 'account_groups/${card['group_id']}')!;
+    expect(group['name'], vi.accountGroupDefaultDebitCard);
+    expect(group['default_for_type'], 'debit_card');
+    expect(find.text(vi.accountDebitCardLine('Techcombank')), findsOneWidget);
+
+    // An expense of 200.000 with the card lowers Techcombank.
+    seedTransaction(
+      server,
+      expense('x1', amount: vnd(200000), account: owned('${card['id']}')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(formatMoney(vnd(800000), AppLanguage.vi)), findsWidgets);
+  });
+
+  testWidgets('checks the name and the amount; a negative opening balance '
+      'is fine', (tester) async {
+    final server = MemoryLedgerServer();
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountFormNameEmpty), findsOneWidget);
+    await tester.enterText(find.byKey(_name), 'x' * (accountNameMaxLength + 1));
+    await tester.enterText(find.byKey(_balance), '12abc');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(vi.accountFormNameTooLong(accountNameMaxLength)),
+      findsOneWidget,
+    );
+    expect(find.text(vi.accountFormAmountInvalid), findsOneWidget);
+    expect(_docs(server, 'accounts'), isEmpty);
+
+    await tester.enterText(find.byKey(_name), 'Ví');
+    await tester.enterText(find.byKey(_balance), '-50.000');
+    await tester.tap(find.byKey(_include));
+    await tester.tap(find.byKey(_hidden));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    final created = _docs(server, 'accounts').single;
+    expect(created['initial_balance'], -50000);
+    expect(created['include_in_total'], isFalse);
+    expect(created['hidden'], isTrue);
+  });
+
+  testWidgets('an empty opening balance is 0', (tester) async {
+    final server = MemoryLedgerServer();
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_name), 'Ví');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(_docs(server, 'accounts').single['initial_balance'], 0);
+  });
+
+  group('closing', () {
+    testWidgets('with no change, ✕ goes back at once', (tester) async {
+      final router = await _pumpAccounts(tester, MemoryLedgerServer());
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.discardChangesTitle), findsNothing);
+      expect(currentPath(router), '/household/accounts');
+    });
+
+    testWidgets('with a change, ✕ asks "Bỏ thay đổi?"', (tester) async {
+      final server = MemoryLedgerServer();
+      final router = await _pumpAccounts(tester, server);
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_name), 'Ví');
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.discardChangesTitle), findsOneWidget);
+
+      await tester.tap(find.text(vi.discardChangesKeepEditing));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+      expect(find.text('Ví'), findsOneWidget);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.discardChangesDiscard));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/accounts');
+      expect(_docs(server, 'accounts'), isEmpty);
+    });
+
+    testWidgets('the system back asks too', (tester) async {
+      await _pumpAccounts(tester, MemoryLedgerServer());
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(_name), 'Ví');
+      await tester.pumpAndSettle();
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).last,
+      );
+      await navigator.maybePop();
+      await tester.pumpAndSettle();
+      expect(find.text(vi.discardChangesTitle), findsOneWidget);
+    });
+
+    testWidgets('opened by its link, ✕ goes to S24', (tester) async {
+      final router = await _pumpAccounts(
+        tester,
+        MemoryLedgerServer(),
+        location: '/money-account/new',
+      );
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/accounts');
+    });
+  });
+
+  testWidgets('an edit: filled from the account, the type and currency '
+      'fixed; saving writes the change', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Ngân hàng'));
+    seedGroup(server, accountGroup('C', name: 'Tiền mặt', sortOrder: 1));
+    seedAccount(
+      server,
+      account(
+        'T',
+        name: 'Techcombank',
+        groupId: 'G',
+        initialBalance: vnd(1000000),
+      ),
+    );
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text('Techcombank'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.accountFormEditTitle), findsOneWidget);
+    expect(find.text(vi.accountFormTypeFixed), findsOneWidget);
+    expect(find.text(vi.accountFormCurrencyFixed), findsOneWidget);
+    expect(
+      tester
+          .widget<DropdownButtonFormField<AccountType>>(find.byKey(_type))
+          .onChanged,
+      isNull,
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(_name)).controller!.text,
+      'Techcombank',
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(_balance)).controller!.text,
+      '1000000',
+    );
+    await tester.enterText(find.byKey(_name), 'TCB');
+    await tester.tap(_group(AccountType.bank));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tiền mặt').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    final stored = _doc(server, 'accounts/T')!;
+    expect(stored['name'], 'TCB');
+    expect(stored['group_id'], 'C');
+    expect(stored['type'], 'bank');
+    expect(stored['initial_balance'], 1000000);
+    expect(stored['write_op'], 'update');
+  });
+
+  group('an edit in a USD household keeps the opening balance', () {
+    for (final (locale, positive, negative) in [
+      (const Locale('vi'), '1500,50', '-25,00'),
+      (const Locale('en'), '1500.50', '-25.00'),
+    ]) {
+      for (final (balance, text) in [
+        (usd(150050), positive),
+        (usd(-2500), negative),
+      ]) {
+        testWidgets('${locale.languageCode}: ${balance.minor} shows as '
+            '"$text" and saves back unchanged', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account('U', name: 'Chase', initialBalance: balance),
+          );
+          await _pumpAccounts(
+            tester,
+            server,
+            location: '/money-account/edit/U',
+            locale: locale,
+            mainCurrency: 'USD',
+          );
+          expect(
+            tester.widget<TextFormField>(find.byKey(_balance)).controller!.text,
+            text,
+          );
+          await tester.enterText(find.byKey(_name), 'Chase Bank');
+          await tester.tap(find.byKey(_save));
+          await tester.pumpAndSettle();
+          final stored = _doc(server, 'accounts/U')!;
+          expect(stored['name'], 'Chase Bank');
+          expect(stored['initial_balance'], balance.minor);
+          expect(stored['currency'], 'USD');
+          expect(stored['write_op'], 'update');
+        });
+      }
+    }
+  });
+
+  testWidgets('saves offline: back to S24 with the account shown', (
+    tester,
+  ) async {
+    final server = MemoryLedgerServer();
+    await _pumpAccounts(tester, server);
+    server.reachable = false;
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_name), 'Ví');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(find.byType(MoneyAccountsBody), findsOneWidget);
+    expect(find.text('Ví'), findsOneWidget);
+    expect(_docs(server, 'accounts'), isEmpty);
+    server.reachable = true;
+    await tester.pumpAndSettle();
+    expect(_docs(server, 'accounts'), hasLength(1));
+  });
+
+  testWidgets('a viewer who opens it by link cannot save', (tester) async {
+    await _pumpAccounts(
+      tester,
+      MemoryLedgerServer(),
+      role: HouseholdRole.viewer,
+      location: '/money-account/new',
+    );
+    expect(find.byType(WriteAccessLostBand), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
+  });
+
+  testWidgets('an account that does not exist says so', (tester) async {
+    await _pumpAccounts(
+      tester,
+      MemoryLedgerServer(),
+      location: '/money-account/edit/missing',
+    );
+    expect(find.text(vi.failureNotFound), findsOneWidget);
+  });
+
+  testWidgets('200% text at 360, in both languages: no overflow', (
+    tester,
+  ) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      await _pumpAccounts(
+        tester,
+        MemoryLedgerServer(),
+        location: '/money-account/new',
+        textScale: 2,
+        locale: locale,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('S25 compact light golden', (tester) async {
+    await _pumpAccounts(
+      tester,
+      MemoryLedgerServer(),
+      location: '/money-account/new',
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/account_form_compact.png',
+      ),
+    );
+  }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+}

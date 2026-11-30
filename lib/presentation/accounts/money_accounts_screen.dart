@@ -1,0 +1,683 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/auth/password_field.dart'
+    show fieldErrorBuilder;
+import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// The content of S24, for `DestinationPage(body:)`.
+Widget moneyAccountsBody(BuildContext context, EdgeInsets padding) =>
+    MoneyAccountsBody(padding: padding);
+
+/// The message under the group name field for [error].
+String accountGroupNameErrorMessage(AppLocalizations l10n, NameError error) =>
+    switch (error) {
+      NameError.empty => l10n.accountGroupNameEmpty,
+      NameError.tooLong => l10n.accountGroupNameTooLong(
+        accountGroupNameMaxLength,
+      ),
+    };
+
+/// S24, the money accounts of the household (FR-7): the "Tổng" line, the
+/// groups with their totals and accounts ([AccountSections]), the accounts
+/// with no group, and the collapsed "Đã ẩn (N)" section at the end.
+///
+/// The owner (manage_accounts_and_categories) also gets "Tạo Tài khoản
+/// tiền" (S25), "Tạo nhóm", "Sắp xếp" (a mode with drag handles and Lên /
+/// Xuống buttons), a menu on each group ("Đổi tên nhóm", "Xoá nhóm" when
+/// empty), cards that open S25 to edit, and "Bỏ ẩn" on hidden cards; empty
+/// groups show for the owner only. Editors and viewers only read: no
+/// button, and a tap on a card does nothing (S26 comes with Story 3.13).
+///
+/// A progress ring shows until the ledger has loaded; with no live
+/// account, the "Chưa có Tài khoản tiền" empty state, as on Home.
+class MoneyAccountsBody extends ConsumerStatefulWidget {
+  /// Creates S24's content, keeping [padding] clear of the bars.
+  const new({super.key, this.padding = EdgeInsets.zero});
+
+  /// Space kept clear of the bars and the window edges.
+  final EdgeInsets padding;
+
+  @override
+  ConsumerState<MoneyAccountsBody> createState() => _MoneyAccountsBodyState();
+}
+
+class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
+  bool _reordering = false;
+
+  LedgerSnapshot? get _snapshot =>
+      ref.read(ledgerStateProvider).value?.snapshot;
+
+  /// Runs [action] with the account use cases and the ledger now, and shows
+  /// the failure in a snackbar.
+  Future<void> _run(
+    Future<Result<void, Failure>> Function(
+      AccountUseCases useCases,
+      LedgerSnapshot snapshot,
+    )
+    action,
+  ) async {
+    final useCases = ref.read(accountUseCasesProvider);
+    final snapshot = _snapshot;
+    final Result<void, Failure> result;
+    if (useCases == null || snapshot == null) {
+      result = const Err(NotFoundFailure());
+    } else {
+      result = await action(useCases, snapshot);
+    }
+    if (!mounted) return;
+    if (result case Err(:final error)) {
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, error))));
+    }
+  }
+
+  Future<void> _createGroup() async {
+    final l10n = AppLocalizations.of(context);
+    final name = await showAccountGroupNameDialog(
+      context,
+      title: l10n.accountGroupCreate,
+    );
+    if (name == null) return;
+    await _run((useCases, snapshot) => useCases.createGroup(snapshot, name));
+  }
+
+  Future<void> _renameGroup(AccountGroup group) async {
+    final l10n = AppLocalizations.of(context);
+    final name = await showAccountGroupNameDialog(
+      context,
+      title: l10n.accountGroupRename,
+      initialName: group.name,
+    );
+    if (name == null) return;
+    await _run(
+      (useCases, snapshot) => useCases.renameGroup(snapshot, group.id, name),
+    );
+  }
+
+  Future<void> _deleteGroup(AccountGroup group) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.accountGroupDeleteTitle(group.name),
+        body: l10n.accountGroupDeleteBody,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _run(
+      (useCases, snapshot) => useCases.deleteGroup(snapshot, group.id),
+    );
+  }
+
+  void _openNew() => unawaited(context.push(AppRoutes.newMoneyAccount));
+
+  void _openEdit(AccountEntry entry) =>
+      unawaited(context.push(AppRoutes.editMoneyAccount(entry.account.id)));
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final padding = widget.padding;
+    final household = ref.watch(currentHouseholdProvider);
+    final ledger = ref.watch(ledgerStateProvider);
+    final state = ledger.value;
+    if (household.isLoading ||
+        ledger.isLoading ||
+        (state != null && !state.loaded)) {
+      return Padding(
+        padding: padding,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final current = shownHouseholdOf(household);
+    final canManage =
+        current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
+    final layout = current == null || state == null
+        ? null
+        : accountLayout(state.snapshot, current.mainCurrency);
+    if (layout == null || layout.isEmpty) {
+      return EmptyState(
+        icon: AppDestination.moneyAccounts.icon,
+        title: l10n.emptyMoneyAccountsTitle,
+        body: canManage
+            ? l10n.homeNoMoneyAccountsOwnerBody
+            : l10n.homeNoMoneyAccountsOthersBody,
+        action: canManage
+            ? FilledButton(
+                onPressed: _openNew,
+                child: Text(l10n.homeCreateMoneyAccount),
+              )
+            : null,
+        padding: padding,
+      );
+    }
+    final language = ref.watch(appLanguageProvider);
+    if (_reordering && canManage) {
+      return _ReorderView(
+        layout: layout,
+        language: language,
+        padding: padding,
+        onDone: () => setState(() => _reordering = false),
+        run: _run,
+      );
+    }
+    return SingleChildScrollView(
+      padding: padding.copyWith(
+        top: padding.top + AppSpacing.spaceSmMd,
+        bottom: padding.bottom + AppSpacing.spaceXl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (canManage) ...[
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceSm,
+              children: [
+                FilledButton.icon(
+                  onPressed: _openNew,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.homeCreateMoneyAccount),
+                ),
+                OutlinedButton(
+                  onPressed: () => unawaited(_createGroup()),
+                  child: Text(l10n.accountGroupCreate),
+                ),
+                OutlinedButton(
+                  onPressed: () => setState(() => _reordering = true),
+                  child: Text(l10n.moneyAccountsReorder),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+          ],
+          AccountSections(
+            layout: layout,
+            language: language,
+            showEmptyGroups: canManage,
+            showHidden: true,
+            onTapAccount: canManage ? _openEdit : null,
+            sectionTrailing: canManage
+                ? (section) => switch (section.group) {
+                    final AccountGroup group => _GroupMenu(
+                      group: group,
+                      // Hidden accounts are not in the section but still
+                      // keep the group from being deleted.
+                      canDelete: !state!.snapshot.accounts.any(
+                        (account) =>
+                            account.deletedAt == null &&
+                            account.groupId == group.id,
+                      ),
+                      onRename: () => unawaited(_renameGroup(group)),
+                      onDelete: () => unawaited(_deleteGroup(group)),
+                    ),
+                    null => null,
+                  }
+                : null,
+            hiddenAction: canManage
+                ? (entry) => TextButton(
+                    onPressed: () => unawaited(
+                      _run(
+                        (useCases, snapshot) => useCases.setHidden(
+                          snapshot,
+                          entry.account.id,
+                          hidden: false,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.accountUnhide,
+                      semanticsLabel: l10n.accountUnhideLabel(
+                        entry.account.name,
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The owner's menu of a group header: rename, and delete when the group
+/// has no live account.
+class _GroupMenu extends StatelessWidget {
+  const new({
+    required this.group,
+    required this.canDelete,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final AccountGroup group;
+  final bool canDelete;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<VoidCallback>(
+      key: ValueKey('account-group-menu-${group.id}'),
+      tooltip: l10n.accountGroupActions(group.name),
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) => action(),
+      itemBuilder: (context) => [
+        PopupMenuItem(value: onRename, child: Text(l10n.accountGroupRename)),
+        if (canDelete)
+          PopupMenuItem(value: onDelete, child: Text(l10n.accountGroupDelete)),
+      ],
+    );
+  }
+}
+
+/// Asks for a group name (1 to [accountGroupNameMaxLength] characters after
+/// trimming) under [title], starting from [initialName]; completes with the
+/// name, or `null` when cancelled.
+Future<String?> showAccountGroupNameDialog(
+  BuildContext context, {
+  required String title,
+  String initialName = '',
+}) => showDialog<String>(
+  context: context,
+  builder: (context) =>
+      _GroupNameDialog(title: title, initialName: initialName),
+);
+
+class _GroupNameDialog extends StatefulWidget {
+  const new({required this.title, required this.initialName});
+
+  final String title;
+  final String initialName;
+
+  @override
+  State<_GroupNameDialog> createState() => _GroupNameDialogState();
+}
+
+class _GroupNameDialogState extends State<_GroupNameDialog> {
+  final GlobalKey<FormState> _form = GlobalKey<FormState>();
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop(_name.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Form(
+        key: _form,
+        child: TextFormField(
+          key: const ValueKey('account-group-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: l10n.accountGroupNameLabel),
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          validator: (value) {
+            final error = validateName(value ?? '', accountGroupNameMaxLength);
+            return error == null
+                ? null
+                : accountGroupNameErrorMessage(l10n, error);
+          },
+          errorBuilder: fieldErrorBuilder,
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(onPressed: _submit, child: Text(l10n.commonSave)),
+      ],
+    );
+  }
+}
+
+/// The reorder mode of S24: every live group with a drag handle and Lên /
+/// Xuống buttons, each with its accounts (handle, Lên / Xuống, "Chuyển tới
+/// nhóm…"), then the accounts with no group; that section and the hidden
+/// accounts cannot move. "Xong" leaves the mode. Each move writes only the
+/// items whose `sort_order` changes.
+class _ReorderView extends StatelessWidget {
+  const new({
+    required this.layout,
+    required this.language,
+    required this.padding,
+    required this.onDone,
+    required this.run,
+  });
+
+  final AccountLayout layout;
+  final AppLanguage language;
+  final EdgeInsets padding;
+  final VoidCallback onDone;
+  final Future<void> Function(
+    Future<Result<void, Failure>> Function(AccountUseCases, LedgerSnapshot),
+  )
+  run;
+
+  List<AccountSection> get _groups => [
+    for (final section in layout.sections)
+      if (section.kind == AccountSectionKind.group) section,
+  ];
+
+  void _moveGroup(int from, int to) {
+    final ids = [for (final section in _groups) section.key];
+    if (to < 0 || to >= ids.length || from == to) return;
+    ids.insert(to, ids.removeAt(from));
+    unawaited(
+      run((useCases, snapshot) => useCases.reorderGroups(snapshot, ids)),
+    );
+  }
+
+  void _moveAccount(AccountSection section, int from, int to) {
+    final ids = [for (final entry in section.entries) entry.account.id];
+    if (to < 0 || to >= ids.length || from == to) return;
+    ids.insert(to, ids.removeAt(from));
+    unawaited(
+      run(
+        (useCases, snapshot) =>
+            useCases.reorderAccounts(snapshot, section.key, ids),
+      ),
+    );
+  }
+
+  Future<void> _moveToGroup(BuildContext context, AccountEntry entry) async {
+    final l10n = AppLocalizations.of(context);
+    final targets = [
+      for (final section in _groups)
+        if (section.key != entry.account.groupId) section.group!,
+    ];
+    final target = await showDialog<AccountGroup>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.accountMoveToGroupTitle(entry.account.name)),
+        children: [
+          for (final group in targets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(group),
+              child: Text(group.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.commonCancel),
+          ),
+        ],
+      ),
+    );
+    if (target == null) return;
+    await run(
+      (useCases, snapshot) =>
+          useCases.moveToGroup(snapshot, entry.account.id, target.id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final groups = _groups;
+    final ungrouped = [
+      for (final section in layout.sections)
+        if (section.kind == AccountSectionKind.ungrouped) section,
+    ];
+    Widget accounts(AccountSection section) {
+      // An account in a group needs another group to go to.
+      final hasTarget = section.kind == AccountSectionKind.group
+          ? groups.length > 1
+          : groups.isNotEmpty;
+      return _AccountReorderList(
+        section: section,
+        onMove: (from, to) => _moveAccount(section, from, to),
+        onMoveToGroup: hasTarget
+            ? (entry) => unawaited(_moveToGroup(context, entry))
+            : null,
+      );
+    }
+
+    return ReorderableListView(
+      buildDefaultDragHandles: false,
+      padding: padding.copyWith(
+        top: padding.top + AppSpacing.spaceSmMd,
+        bottom: padding.bottom + AppSpacing.spaceXl,
+      ),
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l10n.moneyAccountsReorder,
+                  style: AppTypography.labelLg.copyWith(
+                    color: context.appColors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            FilledButton(
+              onPressed: onDone,
+              child: Text(l10n.moneyAccountsReorderDone),
+            ),
+          ],
+        ),
+      ),
+      footer: ungrouped.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final section in ungrouped) ...[
+                  _ReorderHeading(accountSectionTitle(l10n, section)),
+                  accounts(section),
+                ],
+              ],
+            ),
+      onReorderItem: _moveGroup,
+      children: [
+        for (final (index, section) in groups.indexed)
+          Column(
+            key: ValueKey('reorder-group-${section.key}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ReorderRow(
+                index: index,
+                count: groups.length,
+                title: accountSectionTitle(l10n, section),
+                heading: true,
+                onMove: _moveGroup,
+              ),
+              accounts(section),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _ReorderHeading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.spaceXs,
+      vertical: AppSpacing.spaceSm,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.labelLg.copyWith(
+          color: context.appColors.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The accounts of one section in reorder mode.
+class _AccountReorderList extends StatelessWidget {
+  const new({
+    required this.section,
+    required this.onMove,
+    required this.onMoveToGroup,
+  });
+
+  final AccountSection section;
+  final void Function(int from, int to) onMove;
+  final void Function(AccountEntry entry)? onMoveToGroup;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = section.entries;
+    return ReorderableListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      onReorderItem: onMove,
+      children: [
+        for (final (index, entry) in entries.indexed)
+          Padding(
+            key: ValueKey('reorder-account-${entry.account.id}'),
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.spaceMd,
+            ),
+            child: _ReorderRow(
+              index: index,
+              count: entries.length,
+              title: entry.account.name,
+              onMove: onMove,
+              onMoveToGroup: onMoveToGroup == null
+                  ? null
+                  : () => onMoveToGroup!(entry),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One row of the reorder mode: a drag handle, the [title], Lên / Xuống
+/// and, for an account, "Chuyển tới nhóm…".
+class _ReorderRow extends StatelessWidget {
+  const new({
+    required this.index,
+    required this.count,
+    required this.title,
+    required this.onMove,
+    this.heading = false,
+    this.onMoveToGroup,
+  });
+
+  final int index;
+  final int count;
+  final String title;
+  final bool heading;
+  final void Function(int from, int to) onMove;
+  final VoidCallback? onMoveToGroup;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final onMoveToGroup = this.onMoveToGroup;
+    final name = Text(
+      title,
+      style: AppTypography.labelLg.copyWith(
+        color: heading ? colors.onSurfaceVariant : colors.onSurface,
+      ),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.spaceXs,
+        children: [
+          ReorderableDragStartListener(
+            index: index,
+            child: Semantics(
+              label: l10n.reorderDragHandle(title),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.spaceSmMd),
+                child: Icon(Icons.drag_handle, color: colors.onSurfaceVariant),
+              ),
+            ),
+          ),
+          if (heading) Semantics(header: true, child: name) else name,
+          TextButton(
+            onPressed: index > 0 ? () => onMove(index, index - 1) : null,
+            child: Text(
+              l10n.reorderMoveUp,
+              semanticsLabel: l10n.reorderMoveUpLabel(title),
+            ),
+          ),
+          TextButton(
+            onPressed: index < count - 1
+                ? () => onMove(index, index + 1)
+                : null,
+            child: Text(
+              l10n.reorderMoveDown,
+              semanticsLabel: l10n.reorderMoveDownLabel(title),
+            ),
+          ),
+          if (onMoveToGroup != null)
+            TextButton(
+              onPressed: onMoveToGroup,
+              child: Text(l10n.accountMoveToGroup),
+            ),
+        ],
+      ),
+    );
+  }
+}

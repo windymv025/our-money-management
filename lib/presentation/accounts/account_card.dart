@@ -1,0 +1,220 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+
+/// Minimum height of an [AccountCard] (DESIGN `account-card` `minHeight`).
+const double accountCardMinHeight = 64;
+
+/// Size of the icon circle of an [AccountCard] (DESIGN `iconSize`).
+const double accountCardIconSize = 40;
+
+/// The largest share of its row an amount takes; a longer one (large text)
+/// wraps inside it, so the row never overflows.
+const double amountMaxShare = 0.5;
+
+/// [text], an amount, at the end of a row: at most [amountMaxShare] of
+/// [rowWidth], aligned to the end and wrapping inside that width.
+Widget boundedAmount(double rowWidth, Text text) => ConstrainedBox(
+  constraints: BoxConstraints(maxWidth: rowWidth * amountMaxShare),
+  child: text,
+);
+
+/// DESIGN `account-card`: the type icon, the name (`label-lg`), the type
+/// line (`body-sm`) with the "Không tính vào tổng" tag when the account is
+/// left out of the totals, and the balance at the end (`currency-body`; a
+/// negative one has `−` and `expense-text`).
+///
+/// A debit card has no balance of its own: its type line is "Thẻ ghi nợ ·
+/// Trừ vào `linked account`" and it shows no amount.
+///
+/// Tappable only with [onTap]; [action] (such as "Bỏ ẩn") sits under the
+/// content, outside the tap area.
+class AccountCard extends StatelessWidget {
+  /// Creates the card of [entry].
+  const new({
+    super.key,
+    required this.entry,
+    required this.language,
+    this.onTap,
+    this.action,
+  });
+
+  /// The account and its balance.
+  final AccountEntry entry;
+
+  /// The language of the amount.
+  final AppLanguage language;
+
+  /// What a tap does, or `null` when the card does nothing.
+  final VoidCallback? onTap;
+
+  /// A button under the content, or `null`.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final account = entry.account;
+    final isCard = account.type == AccountType.debitCard;
+    final linkedName = entry.linked?.name;
+    final typeLine = isCard && linkedName != null
+        ? l10n.accountDebitCardLine(linkedName)
+        : accountTypeLabel(l10n, account.type);
+    final balance = entry.balance;
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: accountCardMinHeight),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: accountCardIconSize,
+                  height: accountCardIconSize,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    accountTypeIcon(account.type),
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.spaceSmMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      account.name,
+                      style: AppTypography.labelLg.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.space2xs),
+                    Wrap(
+                      spacing: AppSpacing.spaceSm,
+                      runSpacing: AppSpacing.spaceXs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          typeLine,
+                          style: AppTypography.bodySm.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        if (!account.includeInTotal && !isCard)
+                          AccountTag(l10n.accountTagNotInTotal),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (!isCard) ...[
+                const SizedBox(width: AppSpacing.spaceSm),
+                boundedAmount(
+                  constraints.maxWidth,
+                  Text(
+                    formatMoney(balance, language),
+                    textAlign: TextAlign.end,
+                    style: AppTypography.currencyBody.copyWith(
+                      color: balance.minor < 0
+                          ? colors.expenseText
+                          : colors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    final onTap = this.onTap;
+    final tappable = onTap == null
+        ? content
+        : FocusRing(
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AppRadius.md),
+              ),
+              child: content,
+            ),
+          );
+    final action = this.action;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+        boxShadow: context.appElevation.level1,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Semantics(button: onTap != null, child: tappable),
+            ),
+            if (action != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.spaceSm,
+                  end: AppSpacing.spaceSm,
+                  bottom: AppSpacing.spaceXs,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: action,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// DESIGN `row-tag`: a short label on `surface-container-high`, such as
+/// "Không tính vào tổng".
+class AccountTag extends StatelessWidget {
+  /// Creates the tag [text].
+  const new(this.text, {super.key});
+
+  /// The label.
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.sm)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceXs,
+          vertical: AppSpacing.space2xs,
+        ),
+        child: Text(
+          text,
+          style: AppTypography.labelSm.copyWith(color: colors.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}

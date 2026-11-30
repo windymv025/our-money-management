@@ -1298,5 +1298,345 @@
   "staleSyncAddToHomeScreen": "Thêm vào màn hình chính",
   "@staleSyncAddToHomeScreen": {
     "description": "Button of the long-unsynced warning in a Safari tab: opens the steps to add OurMoney to the iPhone Home Screen."
+  },
+  "commonSave": "Lưu",
+  "@commonSave": {
+    "description": "Generic save button."
+  },
+  "commonDelete": "Xoá",
+  "@commonDelete": {
+    "description": "Generic delete button."
+  },
+  "accountTypeCash": "Tiền mặt",
+  "@accountTypeCash": {
+    "description": "Money account type: cash (type line of an account card, type choice in the account form)."
+  },
+  "accountTypeBank": "Tài khoản ngân hàng",
+  "@accountTypeBank": {
+    "description": "Money account type: bank account."
+  },
+  "accountTypeDebitCard": "Thẻ ghi nợ",
+  "@accountTypeDebitCard": {
+    "description": "Money account type: debit card, linked to a bank account."
+  },
+  "accountTypeEWallet": "Ví điện tử",
+  "@accountTypeEWallet": {
+    "description": "Money account type: e-wallet."
+  },
+  "accountTypeFund": "Quỹ chung",
+  "@accountTypeFund": {
+    "description": "Money account type: shared fund."
+  },
+  "accountGroupDefaultCash": "Tiền mặt",
+  "@accountGroupDefaultCash": {
+    "description": "Name of the default group of cash accounts, created with the first cash account."
+  },
+  "accountGroupDefaultBank": "Ngân hàng",
+  "@accountGroupDefaultBank": {
+    "description": "Name of the default group of bank accounts, created with the first bank account."
+  },
+  "accountGroupDefaultDebitCard": "Thẻ ghi nợ",
+  "@accountGroupDefaultDebitCard": {
+    "description": "Name of the default group of debit cards, created with the first debit card."
+  },
+  "accountGroupDefaultEWallet": "Ví điện tử",
+  "@accountGroupDefaultEWallet": {
+    "description": "Name of the default group of e-wallets, created with the first e-wallet."
+  },
+  "accountGroupDefaultFund": "Quỹ",
+  "@accountGroupDefaultFund": {
+    "description": "Name of the default group of shared funds."
+  },
+  "moneyAccountsTotal": "Tổng",
+  "@moneyAccountsTotal": {
+    "description": "Label of the total of every money account, at the top of the money accounts screen and of the Balances block on Home."
+  },
+  "accountSectionUngrouped": "Chưa xếp nhóm",
+  "@accountSectionUngrouped": {
+    "description": "Section of the money accounts whose group is missing or deleted."
+  },
+  "accountSectionHidden": "Đã ẩn ({count})",
+  "@accountSectionHidden": {
+    "description": "Section of the hidden money accounts, at the end of the list, with how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountSectionExpanded": "đã mở",
+  "@accountSectionExpanded": {
+    "description": "Screen reader state of an account group header whose accounts show."
+  },
+  "accountSectionCollapsed": "đã thu gọn",
+  "@accountSectionCollapsed": {
+    "description": "Screen reader state of an account group header whose accounts are hidden."
+  },
+  "accountSectionEmpty": "Nhóm này chưa có Tài khoản tiền.",
+  "@accountSectionEmpty": {
+    "description": "Line under an empty account group, shown to the owner only."
+  },
+  "accountTagNotInTotal": "Không tính vào tổng",
+  "@accountTagNotInTotal": {
+    "description": "Tag on a money account card whose balance does not count in the totals."
+  },
+  "accountDebitCardLine": "Thẻ ghi nợ · Trừ vào {account}",
+  "@accountDebitCardLine": {
+    "description": "Type line of a debit card: the bank account its spending is taken from. A debit card shows no balance of its own.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyAccountsActions": "Thao tác khác",
+  "@moneyAccountsActions": {
+    "description": "Tooltip of the menu button of the money accounts screen (owner only)."
+  },
+  "accountGroupCreate": "Tạo nhóm",
+  "@accountGroupCreate": {
+    "description": "Action and dialog title: create an account group."
+  },
+  "accountGroupRename": "Đổi tên nhóm",
+  "@accountGroupRename": {
+    "description": "Action and dialog title: rename an account group."
+  },
+  "accountGroupDelete": "Xoá nhóm",
+  "@accountGroupDelete": {
+    "description": "Action: delete an empty account group."
+  },
+  "accountGroupActions": "Thao tác với nhóm {group}",
+  "@accountGroupActions": {
+    "description": "Tooltip of the menu button of an account group header (owner only).",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupNameLabel": "Tên nhóm",
+  "@accountGroupNameLabel": {
+    "description": "Label of the name field of the account group dialog."
+  },
+  "accountGroupNameEmpty": "Nhập tên nhóm.",
+  "@accountGroupNameEmpty": {
+    "description": "Error under the group name field when it is empty."
+  },
+  "accountGroupNameTooLong": "Tên nhóm dài tối đa {max} ký tự.",
+  "@accountGroupNameTooLong": {
+    "description": "Error under the group name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupDeleteTitle": "Xoá nhóm {group}?",
+  "@accountGroupDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting an empty account group.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupDeleteBody": "Nhóm không còn Tài khoản tiền nào nên xoá được.",
+  "@accountGroupDeleteBody": {
+    "description": "Body of the dialog that confirms deleting an empty account group."
+  },
+  "moneyAccountsReorder": "Sắp xếp",
+  "@moneyAccountsReorder": {
+    "description": "Action: enter the mode to reorder account groups and accounts (owner only)."
+  },
+  "moneyAccountsReorderDone": "Xong",
+  "@moneyAccountsReorderDone": {
+    "description": "Button that leaves the reorder mode."
+  },
+  "reorderMoveUp": "Lên",
+  "@reorderMoveUp": {
+    "description": "Button in reorder mode: move the row one place up."
+  },
+  "reorderMoveDown": "Xuống",
+  "@reorderMoveDown": {
+    "description": "Button in reorder mode: move the row one place down."
+  },
+  "reorderMoveUpLabel": "Đưa {item} lên",
+  "@reorderMoveUpLabel": {
+    "description": "Screen reader label of the Up button of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "reorderMoveDownLabel": "Đưa {item} xuống",
+  "@reorderMoveDownLabel": {
+    "description": "Screen reader label of the Down button of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "reorderDragHandle": "Kéo để đổi chỗ {item}",
+  "@reorderDragHandle": {
+    "description": "Screen reader label of the drag handle of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveToGroup": "Chuyển tới nhóm…",
+  "@accountMoveToGroup": {
+    "description": "Button in reorder mode: move the money account to another group."
+  },
+  "accountMoveToGroupTitle": "Chuyển {account} tới nhóm",
+  "@accountMoveToGroupTitle": {
+    "description": "Title of the list of groups to move a money account to.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountUnhide": "Bỏ ẩn",
+  "@accountUnhide": {
+    "description": "Button on a hidden money account: show it again in its group and in the pickers."
+  },
+  "accountUnhideLabel": "Bỏ ẩn {account}",
+  "@accountUnhideLabel": {
+    "description": "Screen reader label of the Unhide button of a hidden money account.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormEditTitle": "Sửa Tài khoản tiền",
+  "@accountFormEditTitle": {
+    "description": "Title of the money account form when editing an account."
+  },
+  "accountFormTypeLabel": "Loại",
+  "@accountFormTypeLabel": {
+    "description": "Label of the account type choice of the money account form."
+  },
+  "accountFormTypeFixed": "Không đổi được loại sau khi tạo.",
+  "@accountFormTypeFixed": {
+    "description": "Helper under the account type when editing an account."
+  },
+  "accountFormNameLabel": "Tên",
+  "@accountFormNameLabel": {
+    "description": "Label of the name field of the money account form."
+  },
+  "accountFormNameEmpty": "Nhập tên Tài khoản tiền.",
+  "@accountFormNameEmpty": {
+    "description": "Error under the account name field when it is empty."
+  },
+  "accountFormNameTooLong": "Tên dài tối đa {max} ký tự.",
+  "@accountFormNameTooLong": {
+    "description": "Error under the account name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "accountFormCurrencyLabel": "Tiền tệ",
+  "@accountFormCurrencyLabel": {
+    "description": "Label of the read-only currency field of the money account form."
+  },
+  "accountFormCurrencyMain": "Tiền chính của Hộ.",
+  "@accountFormCurrencyMain": {
+    "description": "Helper under the currency of a new account: it is the main currency."
+  },
+  "accountFormCurrencyLinked": "Theo tài khoản liên kết.",
+  "@accountFormCurrencyLinked": {
+    "description": "Helper under the currency of a debit card: it follows its linked account."
+  },
+  "accountFormCurrencyFixed": "Không đổi được tiền tệ sau khi tạo.",
+  "@accountFormCurrencyFixed": {
+    "description": "Helper under the currency when editing an account."
+  },
+  "accountFormInitialBalanceLabel": "Số dư ban đầu",
+  "@accountFormInitialBalanceLabel": {
+    "description": "Label of the opening balance field of the money account form."
+  },
+  "accountFormInitialBalanceHelper": "Để trống là 0. Được nhập số âm.",
+  "@accountFormInitialBalanceHelper": {
+    "description": "Helper under the opening balance field."
+  },
+  "accountFormAmountInvalid": "Số tiền chưa đúng.",
+  "@accountFormAmountInvalid": {
+    "description": "Error under an amount field when the text is not an amount."
+  },
+  "accountFormAmountTooManyDigits": "Quá nhiều chữ số sau dấu thập phân.",
+  "@accountFormAmountTooManyDigits": {
+    "description": "Error under an amount field with more decimals than the currency has."
+  },
+  "accountFormAmountTooLarge": "Số tiền quá lớn.",
+  "@accountFormAmountTooLarge": {
+    "description": "Error under an amount field when the amount is too large."
+  },
+  "accountFormGroupLabel": "Nhóm",
+  "@accountFormGroupLabel": {
+    "description": "Label of the group choice of the money account form."
+  },
+  "accountFormNewGroup": "Nhóm mới: {group}",
+  "@accountFormNewGroup": {
+    "description": "Group choice that creates the default group of the account type when the account is saved.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormIncludeInTotal": "Tính vào tổng",
+  "@accountFormIncludeInTotal": {
+    "description": "Switch of the money account form: the balance counts in the totals."
+  },
+  "accountFormIncludeInTotalHelper": "Tắt thì Số dư không cộng vào tổng. Giao dịch vẫn hiện.",
+  "@accountFormIncludeInTotalHelper": {
+    "description": "Helper of the Count in total switch."
+  },
+  "accountFormHidden": "Ẩn",
+  "@accountFormHidden": {
+    "description": "Switch of the money account form: hide the account from the pickers."
+  },
+  "accountFormHiddenHelper": "Không có trong bộ chọn khi ghi mới. Giao dịch cũ và Số dư giữ nguyên.",
+  "@accountFormHiddenHelper": {
+    "description": "Helper of the Hide switch."
+  },
+  "accountFormLinkedLabel": "Tài khoản liên kết",
+  "@accountFormLinkedLabel": {
+    "description": "Label of the linked bank account choice of a debit card."
+  },
+  "accountFormLinkedHelper": "Chi bằng thẻ sẽ trừ vào tài khoản này.",
+  "@accountFormLinkedHelper": {
+    "description": "Helper of the linked account choice of a debit card."
+  },
+  "accountFormLinkedEmpty": "Chọn tài khoản liên kết.",
+  "@accountFormLinkedEmpty": {
+    "description": "Error under the linked account choice when none is chosen."
+  },
+  "accountFormNoBankAccount": "Hộ chưa có tài khoản ngân hàng. Hãy tạo một tài khoản ngân hàng trước, rồi gắn thẻ ghi nợ vào đó.",
+  "@accountFormNoBankAccount": {
+    "description": "Shown instead of the linked account choice when the household has no bank account; the save button is off."
+  },
+  "discardChangesTitle": "Bỏ thay đổi?",
+  "@discardChangesTitle": {
+    "description": "Title of the dialog when closing a form with unsaved changes."
+  },
+  "discardChangesBody": "Những gì bạn vừa nhập sẽ không được lưu.",
+  "@discardChangesBody": {
+    "description": "Body of the dialog when closing a form with unsaved changes."
+  },
+  "discardChangesDiscard": "Bỏ",
+  "@discardChangesDiscard": {
+    "description": "Button that closes the form without saving."
+  },
+  "discardChangesKeepEditing": "Tiếp tục sửa",
+  "@discardChangesKeepEditing": {
+    "description": "Button that keeps the form open."
   }
 }

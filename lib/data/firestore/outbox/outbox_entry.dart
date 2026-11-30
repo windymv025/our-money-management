@@ -220,6 +220,7 @@ final class OutboxEntry {
         final collection = switch (change) {
           TransactionChange() => transactionsCollection,
           AccountChange() => accountsCollection,
+          AccountGroupChange() => accountGroupsCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {

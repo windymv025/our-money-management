@@ -109,6 +109,35 @@ void main() {
       expect(entry.cacheEpoch, 3);
       expect(entry.editedAt, batch.editedAt);
     });
+
+    test('account groups: the shared-book document, no history entry '
+        '(Story 3.4)', () {
+      final group = accountGroup('G');
+      final batch = _plan([
+        LedgerOperation(AccountGroupChange.create(group)),
+        LedgerOperation(
+          AccountGroupChange.update(
+            before: accountGroup('H'),
+            after: accountGroup('H', sortOrder: 2),
+          ),
+        ),
+        LedgerOperation(AccountGroupChange.delete(accountGroup('K'))),
+      ]);
+      expect(OutboxEntry.marksOf(batch), [
+        const OutboxMark(
+          op: WriteOp.create,
+          path: 'households/h1/account_groups/G',
+        ),
+        const OutboxMark(
+          op: WriteOp.update,
+          path: 'households/h1/account_groups/H',
+        ),
+        const OutboxMark(
+          op: WriteOp.delete,
+          path: 'households/h1/account_groups/K',
+        ),
+      ]);
+    });
   });
 
   group('JSON', () {

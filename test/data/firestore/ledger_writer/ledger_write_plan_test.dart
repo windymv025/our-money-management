@@ -585,6 +585,110 @@ void main() {
     });
   });
 
+  group('account groups (Story 3.4)', () {
+    test('a group goes to the shared book, before its account, 3 lookups '
+        'each, no history', () {
+      final group = accountGroup('G', defaultForType: AccountType.bank);
+      final batch = _plan([
+        LedgerOperation(AccountGroupChange.create(group)),
+        LedgerOperation(AccountChange.create(account('N', groupId: 'G'))),
+      ]).single;
+      expect(batch.writes.map((write) => write.path), [
+        '$_book/account_groups/G',
+        '$_book/accounts/N',
+      ]);
+      expect(batch.lookups, 6);
+      final write = batch.writes.first;
+      expect(write.merge, isFalse);
+      expect(write.data['default_for_type'], 'bank');
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(write.data['write_op'], 'create');
+      expect(batch.writes.last.data['group_id'], 'G');
+    });
+
+    test('an update merges the DTO without the creator; a group with no '
+        'known type leaves the stored type alone', () {
+      final group = accountGroup('G', name: 'A');
+      final batch = _plan([
+        LedgerOperation(
+          AccountGroupChange.update(
+            before: group,
+            after: group.copyWith(name: 'B', sortOrder: 4),
+          ),
+        ),
+      ]).single;
+      final write = batch.writes.single;
+      expect(write.merge, isTrue);
+      expect(write.data['name'], 'B');
+      expect(write.data['sort_order'], 4);
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data.containsKey('default_for_type'), isFalse);
+      final typed = accountGroup('T', defaultForType: AccountType.cash);
+      final kept = _plan([
+        LedgerOperation(
+          AccountGroupChange.update(
+            before: typed,
+            after: typed.copyWith(name: 'Ví'),
+          ),
+        ),
+      ]).single;
+      expect(kept.writes.single.data['default_for_type'], 'cash');
+    });
+
+    test('delete and restore change only deleted_at and the protocol', () {
+      final group = accountGroup('G');
+      final deleted = _plan([LedgerOperation(AccountGroupChange.delete(group))])
+          .single;
+      final write = deleted.writes.single;
+      expect(write.data.keys.toSet(), {'deleted_at', ...LedgerFields.protocol});
+      expect(write.data['deleted_at'], _nowMs);
+      expect(
+        (deleted.changes.single as AccountGroupChange).after.deletedAt,
+        _nowMs,
+      );
+      final restored = _plan([
+        LedgerOperation(
+          AccountGroupChange.restore(group.copyWith(deletedAt: _nowMs)),
+        ),
+      ]).single;
+      expect(restored.writes.single.data['deleted_at'], isNull);
+      expect(restored.writes.single.data['write_op'], 'restore');
+    });
+
+    test('mismatched IDs, a missing before, the same group twice or a later '
+        'operation are not valid', () {
+      final group = accountGroup('G');
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountGroupChange.update(before: group, after: accountGroup('H')),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(AccountGroupChange(WriteOp.update, after: group)),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(AccountGroupChange.create(group)),
+          LedgerOperation(AccountGroupChange.delete(group)),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(AccountGroupChange(WriteOp.repin, after: group)),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+  });
+
   group('lookup cost and batches', () {
     int lookupsOf(List<LedgerOperation> operations) =>
         _plan(operations).single.lookups;

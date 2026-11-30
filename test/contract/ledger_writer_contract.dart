@@ -482,6 +482,103 @@ void ledgerWriterContract(
       expect(doc['note'], 'x');
     });
 
+    define('a group and its first account go in one batch, the group first '
+        '(Story 3.4)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final group = accountGroup(
+        'G',
+        name: 'Ngân hàng',
+        defaultForType: AccountType.bank,
+      );
+      final bank = account('A', groupId: 'G', initialBalance: vnd(1000000));
+      final batches = await _write(h, clock, [
+        LedgerOperation(AccountGroupChange.create(group)),
+        LedgerOperation(AccountChange.create(bank)),
+      ]);
+      h.registerAccount(bank);
+      final batch = batches.single;
+      expect(batch.changes.map((change) => change.runtimeType), [
+        AccountGroupChange,
+        AccountChange,
+      ]);
+      final groupDoc = await _doc(h, 'account_groups/G');
+      expect(groupDoc['id'], 'G');
+      expect(groupDoc['name'], 'Ngân hàng');
+      expect(groupDoc['sort_order'], 0);
+      expect(groupDoc['default_for_type'], 'bank');
+      expect(groupDoc['deleted_at'], isNull);
+      expect(groupDoc['created_by'], h.uid);
+      expect(groupDoc['created_at'], batch.editedAt);
+      _expectStamped(groupDoc, h, batch, WriteOp.create);
+      final accountDoc = await _doc(h, 'accounts/A');
+      expect(accountDoc['group_id'], 'G');
+      expect(accountDoc['sort_order'], 0);
+      _expectStamped(accountDoc, h, batch, WriteOp.create);
+      // A group lives in the shared book only, with no edit history.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/account_groups/G'),
+        isNull,
+      );
+    });
+
+    define('a group is renamed, reordered, deleted and restored; an older '
+        'edit is refused (Story 3.4)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final group = accountGroup('G', name: 'Tiền mặt');
+      await _write(h, clock, [
+        LedgerOperation(AccountGroupChange.create(group)),
+      ]);
+      await h.patchServerDoc('account_groups/G', {'future_field': 'kept'});
+      final renamed = group.copyWith(name: 'Ví', sortOrder: 3);
+      final update = await _write(h, clock, [
+        LedgerOperation(
+          AccountGroupChange.update(before: group, after: renamed),
+        ),
+      ]);
+      var doc = await _doc(h, 'account_groups/G');
+      expect(doc['name'], 'Ví');
+      expect(doc['sort_order'], 3);
+      expect(doc['future_field'], 'kept');
+      _expectStamped(doc, h, update.single, WriteOp.update);
+
+      clock.now = clock.now.subtract(const Duration(seconds: 5));
+      final older = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            AccountGroupChange.update(
+              before: renamed,
+              after: renamed.copyWith(name: 'Older'),
+            ),
+          ),
+        ]),
+      ).single;
+      expect(
+        await older.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, 'account_groups/G'))['name'], 'Ví');
+      clock.now = clock.now.add(const Duration(seconds: 10));
+
+      final deleted = await _write(h, clock, [
+        LedgerOperation(AccountGroupChange.delete(renamed)),
+      ]);
+      doc = await _doc(h, 'account_groups/G');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['name'], 'Ví');
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+      final stored =
+          (deleted.single.changes.single as AccountGroupChange).after;
+      expect(stored.deletedAt, deleted.single.editedAt);
+      await _write(h, clock, [
+        LedgerOperation(AccountGroupChange.restore(stored)),
+      ]);
+      doc = await _doc(h, 'account_groups/G');
+      expect(doc['deleted_at'], isNull);
+      expect(doc['write_op'], 'restore');
+    });
+
     define('splits many operations into batches that fit the rules', () async {
       final h = await create();
       final clock = _Clock(h);

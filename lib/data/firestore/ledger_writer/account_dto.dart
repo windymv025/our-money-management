@@ -32,6 +32,9 @@ abstract final class AccountFields {
   /// `hidden`: see [AccountDto.hidden].
   static const String hidden = 'hidden';
 
+  /// `sort_order`: see [AccountDto.sortOrder].
+  static const String sortOrder = 'sort_order';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -43,6 +46,7 @@ abstract final class AccountFields {
     linkedAccountId,
     includeInTotal,
     hidden,
+    sortOrder,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -70,6 +74,7 @@ final class AccountDto {
     required this.includeInTotal,
     required this.hidden,
     required this.stamp,
+    this.sortOrder = 0,
     this.groupId,
     this.linkedAccountId,
     this.deletedAt,
@@ -95,6 +100,7 @@ final class AccountDto {
     linkedAccountId: account.linkedAccountId,
     includeInTotal: account.includeInTotal,
     hidden: account.hidden,
+    sortOrder: account.sortOrder,
     deletedAt: account.deletedAt?.toUtc(),
     createdBy: createdBy,
     createdAt: createdAt?.toUtc(),
@@ -103,7 +109,8 @@ final class AccountDto {
 
   /// Reads a stored document, or returns [InvalidDataFailure] when a known
   /// field is missing or has the wrong type. Moments must already be
-  /// `DateTime`.
+  /// `DateTime`. A missing `sort_order` (written before Story 3.4) reads
+  /// as 0.
   static Result<AccountDto, Failure> fromMap(Map<String, Object?> map) {
     final stamp = WriteStamp.fromMap(map);
     final type = AccountType.fromWire(map[AccountFields.type]);
@@ -118,6 +125,7 @@ final class AccountDto {
       linkedAccountId: reader.optionalString(AccountFields.linkedAccountId),
       includeInTotal: reader.boolean(AccountFields.includeInTotal),
       hidden: reader.boolean(AccountFields.hidden),
+      sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.optionalString(LedgerFields.createdBy),
       createdAt: reader.optionalTime(LedgerFields.createdAt),
@@ -165,6 +173,9 @@ final class AccountDto {
   /// Whether the account is hidden from the pickers.
   final bool hidden;
 
+  /// The place of the account in its group.
+  final int sortOrder;
+
   /// When the account was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -193,6 +204,7 @@ final class AccountDto {
     AccountFields.linkedAccountId: linkedAccountId,
     AccountFields.includeInTotal: includeInTotal,
     AccountFields.hidden: hidden,
+    AccountFields.sortOrder: sortOrder,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: ?createdBy,
     LedgerFields.createdAt: ?createdAt?.toUtc(),
@@ -211,6 +223,7 @@ final class AccountDto {
     linkedAccountId: linkedAccountId,
     includeInTotal: includeInTotal,
     hidden: hidden,
+    sortOrder: sortOrder,
     deletedAt: deletedAt,
   );
 }

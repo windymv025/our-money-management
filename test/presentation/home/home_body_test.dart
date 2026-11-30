@@ -2,12 +2,19 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -21,6 +28,8 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
 
 final Finder _topBar = find.byType(AppTopBar);
@@ -313,6 +322,137 @@ void main() {
       expect(tester.takeException(), isNull);
       await _pumpHome(tester, textScale: 2, locale: const Locale('en'));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Số dư with money accounts (Story 3.4)', () {
+    MemoryLedgerServer seeded() {
+      final server = MemoryLedgerServer();
+      seedGroup(
+        server,
+        accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+      );
+      seedGroup(server, accountGroup('E', name: 'Trống', sortOrder: 1));
+      seedAccount(
+        server,
+        account(
+          'T',
+          name: 'Techcombank',
+          groupId: 'G',
+          initialBalance: vnd(1000000),
+        ),
+      );
+      seedAccount(
+        server,
+        account(
+          'M',
+          name: 'MoMo',
+          groupId: 'G',
+          hidden: true,
+          initialBalance: vnd(300000),
+        ),
+      );
+      return server;
+    }
+
+    testWidgets('the total and the groups as on S24: no hidden section, no '
+        'empty group, no button, after the Period card', (tester) async {
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(seeded()),
+      );
+      expect(find.byType(AccountSections), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
+      // The hidden MoMo still counts in the total.
+      expect(
+        find.text(formatMoney(vnd(1300000), AppLanguage.vi)),
+        findsOneWidget,
+      );
+      expect(find.text('Ngân hàng'), findsOneWidget);
+      expect(find.text('Techcombank'), findsOneWidget);
+      expect(find.text('MoMo'), findsNothing);
+      expect(find.text(vi.accountSectionHidden(1)), findsNothing);
+      expect(find.text('Trống'), findsNothing);
+      expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+      expect(
+        tester.getTopLeft(find.byType(AccountSections)).dy,
+        greaterThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
+      );
+    });
+
+    testWidgets('shares the collapsed groups of S24', (tester) async {
+      final collapsed = MemoryCollapsedGroupsRepository()
+        ..stored['test-uid/$testHouseholdId'] = {'G'};
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(seeded()),
+        collapsedGroups: collapsed,
+      );
+      expect(find.text('Ngân hàng'), findsOneWidget);
+      expect(find.text('Techcombank'), findsNothing);
+      await tester.ensureVisible(find.text('Ngân hàng'));
+      await tester.tap(find.text('Ngân hàng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Techcombank'), findsOneWidget);
+      expect(collapsed.stored['test-uid/$testHouseholdId'], isEmpty);
+    });
+
+    testWidgets('only hidden accounts: the empty state', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('M', name: 'MoMo', hidden: true));
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsOneWidget);
+    });
+
+    testWidgets('before the ledger state emits at all: neither the groups '
+        'nor the empty state', (tester) async {
+      final never = StreamController<LedgerState?>();
+      addTearDown(never.close);
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        overrides: [ledgerStateProvider.overrideWith((ref) => never.stream)],
+      );
+      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsNothing);
+      expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+    });
+
+    testWidgets('while the ledger loads: neither the groups nor the empty '
+        'state', (tester) async {
+      final server = seeded()..reachable = false;
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsNothing);
+      server.reachable = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountSections), findsOneWidget);
+    });
+
+    testWidgets('200% text at 360: nothing overflows', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(),
+          ledger: MemoryLedgerBackend(seeded()),
+          textScale: 2,
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 

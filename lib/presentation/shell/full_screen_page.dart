@@ -6,13 +6,22 @@ import 'package:our_money/presentation/shell/app_top_bar.dart';
 ///
 /// Its route sits at the root, outside the navigation shell, so it has no
 /// bottom bar or sidebar; ✕ returns to the screen underneath, which keeps
-/// its state.
+/// its state, or runs [onClose] when given (for example to ask before
+/// dropping unsaved changes).
 class FullScreenPage extends StatelessWidget {
   /// Creates a full-screen page.
-  const new({super.key, required this.title, required this.child});
+  const new({
+    super.key,
+    required this.title,
+    required this.child,
+    this.onClose,
+  });
 
   /// The title in the top bar.
   final String title;
+
+  /// What ✕ does; `null` pops the route.
+  final VoidCallback? onClose;
 
   /// The content.
   final Widget child;
@@ -20,7 +29,11 @@ class FullScreenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppTopBar(title: title, leading: AppTopBarLeading.close),
+      appBar: AppTopBar(
+        title: title,
+        leading: AppTopBarLeading.close,
+        onLeadingPressed: onClose,
+      ),
       body: child,
     );
   }

@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -175,6 +176,61 @@ final class AccountChange extends LedgerChange {
 
   @override
   String toString() => 'AccountChange(${op.wireName}, $id)';
+}
+
+/// A change to an account group (Story 3.4), always in the shared book.
+final class AccountGroupChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [group].
+  const new create(AccountGroup group)
+    : op = WriteOp.create,
+      after = group,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required AccountGroup this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [group] (as stored).
+  const new delete(AccountGroup group)
+    : op = WriteOp.delete,
+      after = group,
+      before = null;
+
+  /// Restores the deleted [group] (as stored).
+  const new restore(AccountGroup group)
+    : op = WriteOp.restore,
+      after = group,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored group an update starts from; `null` for other operations.
+  final AccountGroup? before;
+
+  /// The group to write: the new one for create and update, the stored one
+  /// for delete and restore.
+  final AccountGroup after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountGroupChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'AccountGroupChange(${op.wireName}, $id)';
 }
 
 /// A main change and the companion records that must be written in the

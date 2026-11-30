@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -25,10 +27,14 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// the long-unsynced warning shows ([staleSyncWarningProvider], Safari on
 /// an iPhone), the warning band says it instead, so the line is hidden.
 ///
-/// A new household has no money account yet (Epic 3 adds the book), so the
-/// Period card shows 0 and "Số dư" is the "Chưa có Tài khoản tiền" empty
-/// state: the owner gets "Tạo Tài khoản tiền" (to the money accounts
-/// screen), the other members "Chủ hộ chưa tạo Tài khoản tiền". While the
+/// "Số dư" shows the "Tổng" line and the account groups as on S24
+/// ([AccountSections]: no hidden section, no management buttons, the same
+/// collapsed state) once a live account that is not hidden exists. Until
+/// then it is the "Chưa có Tài khoản tiền" empty state: the owner gets
+/// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
+/// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
+/// left empty. The Period card still shows 0 until
+/// the book's reports come (Story 3.8 on). While the
 /// household loads there is a progress ring; when there is none or it
 /// cannot be read ([shownHouseholdOf]), Home's own empty state.
 class HomeBody extends ConsumerWidget {
@@ -71,6 +77,15 @@ class HomeBody extends ConsumerWidget {
     final warned = ref.watch(
       staleSyncWarningProvider.select((warning) => warning != null),
     );
+    final ledgerState = ref.watch(ledgerStateProvider);
+    final ledger = ledgerState.value;
+    // No state yet, or a ledger still on its first load.
+    final ledgerLoading =
+        (ledgerState.isLoading && !ledgerState.hasValue) ||
+        (ledger != null && !ledger.loaded);
+    final layout = ledger == null
+        ? null
+        : accountLayout(ledger.snapshot, current.mainCurrency);
     return SingleChildScrollView(
       padding: padding.copyWith(
         top: padding.top + AppSpacing.spaceSmMd,
@@ -95,11 +110,18 @@ class HomeBody extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.spaceLg),
           _SectionHeading(l10n.homeBalancesHeading),
-          _NoMoneyAccounts(
-            canCreate: current.can(
-              HouseholdPermission.manageAccountsAndCategories,
+          if (layout != null && layout.hasVisibleAccounts)
+            AccountSections(layout: layout, language: language)
+          else if (ledgerLoading)
+            // Still loading: nothing rather than an empty state that the
+            // first load may contradict.
+            const SizedBox(height: AppSpacing.spaceLg)
+          else
+            _NoMoneyAccounts(
+              canCreate: current.can(
+                HouseholdPermission.manageAccountsAndCategories,
+              ),
             ),
-          ),
         ],
       ),
     );

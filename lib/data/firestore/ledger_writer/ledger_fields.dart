@@ -36,6 +36,9 @@ const String transactionsCollection = 'transactions';
 /// Ledger collection of accounts.
 const String accountsCollection = 'accounts';
 
+/// Ledger collection of account groups (shared book only, Story 3.4).
+const String accountGroupsCollection = 'account_groups';
+
 /// Ledger collection of edit history entries.
 const String historyCollection = 'history';
 

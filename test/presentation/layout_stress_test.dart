@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
@@ -25,6 +31,8 @@ import '../support/fake_consent_repository.dart';
 import '../support/fake_feature_flags.dart';
 import '../support/fake_home_screen_hint_service.dart';
 import '../support/fake_household_repository.dart';
+import '../support/ledger_fixtures.dart';
+import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
@@ -74,10 +82,12 @@ void main() {
           FakeHouseholdRepository? households,
           MemoryPendingChangesRepository? pendingChanges,
           FakeHomeScreenHintService? homeScreenHint,
+          LedgerBackend? ledger,
           bool settle = true,
         }) async {
           await pumpAuthApp(
             tester,
+            ledger: ledger,
             auth: auth ?? FakeAuthService.signedIn(),
             consent: consent,
             households: households,
@@ -268,6 +278,97 @@ void main() {
             }
           });
         }
+
+        testWidgets('S24 and Home with money accounts, the hidden section '
+            'open, then the reorder mode (Story 3.4)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedGroup(server, accountGroup('G', name: 'Ngân hàng Việt Nam'));
+          seedGroup(server, accountGroup('E', name: 'Trống', sortOrder: 1));
+          seedAccount(
+            server,
+            account(
+              'T',
+              name: 'Techcombank chi nhánh Hà Nội',
+              groupId: 'G',
+              initialBalance: vnd(-1234567890),
+            ).copyWith(includeInTotal: false),
+          );
+          seedAccount(
+            server,
+            account(
+              'D',
+              name: 'Thẻ ghi nợ Techcombank',
+              type: AccountType.debitCard,
+              linkedAccountId: 'T',
+              groupId: 'G',
+              sortOrder: 1,
+            ),
+          );
+          seedAccount(
+            server,
+            account('M', name: 'Ví MoMo', hidden: true, groupId: 'G'),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(tester, location: '/home', ledger: ledger);
+          expect(find.byType(AccountSections), findsOneWidget);
+          routerOf(tester).go('/household/accounts');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          await tester.scrollUntilVisible(
+            find.text(lengthened(strings.accountSectionHidden(1))),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(
+            find.text(lengthened(strings.accountSectionHidden(1))),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          // Back to the top, where the owner's buttons are.
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 5000),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(lengthened(strings.moneyAccountsReorderDone)),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('S25 for a debit card, with its field errors '
+            '(Story 3.4)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          await pumpAt(
+            tester,
+            location: '/money-account/new',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(AccountFormScreen), findsOneWidget);
+          final strings = lookupAppLocalizations(locale);
+          await tester.tap(find.byKey(const ValueKey('account-form-type')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(lengthened(strings.accountTypeDebitCard)).last,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('account-form-save')),
+          );
+          await tester.tap(find.byKey(const ValueKey('account-form-save')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(lengthened(strings.accountFormNameEmpty)),
+            findsOneWidget,
+          );
+        });
 
         for (final destination in AppDestination.values) {
           testWidgets('${destination.name} (${destination.path})', (

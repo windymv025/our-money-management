@@ -1,6 +1,7 @@
-// Tests of the ledger rules of firestore.rules (Story 3.2; AD-3, AD-4,
+// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4; AD-3, AD-4,
 // AD-6, AD-12) on the Firestore Emulator: who reads and writes the shared
-// book (`transactions`, `history`, `accounts`) and the private zones
+// book (`transactions`, `history`, `accounts`, `account_groups`) and the
+// private zones
 // (`private/{membershipId}/…`), every check of the write protocol with a
 // case it takes and a case it refuses, and the account references of the
 // shared book.
@@ -132,6 +133,23 @@ function newAccount(id: string, uid: string): Record<string, unknown> {
   };
 }
 
+/** A group the role-table households have. */
+const GROUP = 'group-1';
+
+/** A new account group as the app creates it. */
+function newAccountGroup(id: string, uid: string): Record<string, unknown> {
+  return {
+    id,
+    name: 'Ngân hàng',
+    sort_order: 0,
+    default_for_type: 'bank',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+  };
+}
+
 /** A new history entry of [transactionId] as the app creates it. */
 function newHistory(id: string, uid: string, transactionId = TX, op = 'update'): Record<string, unknown> {
   return {
@@ -225,6 +243,9 @@ describe('ledger role table (Story 3.2)', () => {
     await seedAccounts(admin, hid);
     await seedExpense(OTHER_MEMBER_UID)(admin, hid);
     await admin.doc(`households/${hid}/history/h-1`).set({ ...newHistory('h-1', OTHER_MEMBER_UID), ...stored('update', OTHER_MEMBER_UID) });
+    await admin
+      .doc(`households/${hid}/account_groups/${GROUP}`)
+      .set({ ...newAccountGroup(GROUP, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
   };
   /** Seeds a fund, a transaction and a history entry in every member's private zone. */
   const seedZones = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -283,6 +304,39 @@ describe('ledger role table (Story 3.2)', () => {
         db
           .doc(`households/${hid}/accounts/${ACCOUNT_A}`)
           .set({ name: 'Ví mới', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    // Account groups (Story 3.4).
+    ['get-account-group', READERS, ({ db, hid }) => db.doc(`households/${hid}/account_groups/${GROUP}`).get(), seed],
+    ['list-account-groups', READERS, ({ db, hid }) => db.collection(`households/${hid}/account_groups`).get(), seed],
+    [
+      'create-account-group',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/account_groups/group-new`).set(newAccountGroup('group-new', uid)),
+      seed,
+    ],
+    [
+      'update-account-group',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/account_groups/${GROUP}`)
+          .set({ name: 'Thẻ', sort_order: 2, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-account-group',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/account_groups/${GROUP}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-account-group-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/account_groups/${GROUP}`).delete(),
       seed,
     ],
     // Each actor's own private zone.
@@ -653,6 +707,61 @@ describe('write protocol (AD-12)', () => {
     await assertSucceeds(db.doc(path).set(side));
     await assertFails(db.doc(path).set({ fund_id: 'fund-2', ...stamp('update', OWNER) }, { merge: true }));
     await assertFails(db.doc(path).set(side));
+  });
+});
+
+describe('account groups (Story 3.4)', () => {
+  const groupPath = (hid: string, id = GROUP): string => `households/${hid}/account_groups/${id}`;
+  const editedAt = ago(10 * MINUTE);
+  const seedGroup =
+    (extra: Record<string, unknown> = {}) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(groupPath(hid)).set({
+        ...newAccountGroup(GROUP, OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt }),
+        ...extra,
+      });
+    };
+
+  it('nobody deletes a group for real', async () => {
+    const hid = await household('group-real-delete', seedGroup());
+    await assertFails(dbOf(OWNER).doc(groupPath(hid)).delete());
+  });
+
+  it('an update needs a later edited_at', async () => {
+    const hid = await household('group-edited-at', seedGroup());
+    const db = dbOf(OWNER);
+    const update = (at: Timestamp): Promise<void> =>
+      db.doc(groupPath(hid)).set({ name: `at ${at.toMillis()}`, ...stamp('update', OWNER, { editedAt: at }) }, { merge: true });
+    await assertFails(update(editedAt));
+    await assertFails(update(ago(20 * MINUTE)));
+    await assertSucceeds(update(ago(0)));
+  });
+
+  it('create only on a missing document, with its own id, the caller as creator and the server time', async () => {
+    const hid = await household('group-create', seedGroup());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(groupPath(hid)).set(newAccountGroup(GROUP, OWNER)));
+    await assertFails(db.doc(groupPath(hid, 'g-x')).set({ ...newAccountGroup('g-x', OWNER), id: 'other' }));
+    await assertFails(db.doc(groupPath(hid, 'g-y')).set({ ...newAccountGroup('g-y', OWNER), created_by: EDITOR }));
+    await assertFails(db.doc(groupPath(hid, 'g-z')).set({ ...newAccountGroup('g-z', OWNER), server_updated_at: ago(0) }));
+    await assertSucceeds(db.doc(groupPath(hid, 'g-ok')).set(newAccountGroup('g-ok', OWNER)));
+  });
+
+  it('a deleted group refuses an update and is restored within 30 days only', async () => {
+    const deleted = (serverAt: Timestamp): Record<string, unknown> => ({
+      deleted_at: serverAt,
+      ...stored('delete', OWNER, { serverAt, editedAt: serverAt }),
+    });
+    const hid = await household('group-restore', async (admin, id) => {
+      await seedGroup(deleted(ago(DAY)))(admin, id);
+      await admin.doc(groupPath(id, 'g-old')).set({ ...newAccountGroup('g-old', OWNER), ...deleted(ago(31 * DAY)) });
+    });
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(groupPath(hid)).set({ name: 'x', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(db.doc(groupPath(hid, 'g-old')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(groupPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
   });
 });
 

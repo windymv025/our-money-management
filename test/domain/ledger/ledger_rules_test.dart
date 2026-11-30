@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -47,6 +48,32 @@ void main() {
       final snapshot = LedgerSnapshot(transactions: [first, second]);
       expect(snapshot.transactions, [second]);
     });
+
+    test('looks up account groups by ID, deleted ones too (Story 3.4)', () {
+      final g = accountGroup('G');
+      final deleted = accountGroup('D', deletedAt: fixedMoment);
+      final snapshot = LedgerSnapshot(accountGroups: [g, deleted]);
+      expect(snapshot.accountGroup('G'), g);
+      expect(snapshot.accountGroup('D'), deleted);
+      expect(snapshot.accountGroup('X'), isNull);
+      expect(snapshot.accountGroups, [g, deleted]);
+    });
+  });
+
+  test('an expense paid with a debit card lowers the balance of its linked '
+      'bank account and keeps the card as its account (Story 3.4)', () {
+    final spent = expense('1', amount: vnd(200000), account: owned('D'));
+    final snapshot = LedgerSnapshot(
+      accounts: [
+        account('N', name: 'Techcombank', initialBalance: vnd(1000000)),
+        account('D', type: AccountType.debitCard, linkedAccountId: 'N'),
+      ],
+      transactions: [spent],
+    );
+    expect(ledgerVisibility(spent, snapshot), LedgerVisibility.shown);
+    expect((snapshot.transaction('1')! as Expense).account, owned('D'));
+    expect(balanceContribution(spent, snapshot), {owned('N'): vnd(-200000)});
+    expect(accountBalances(snapshot), {'N': vnd(800000), 'D': vnd(0)});
   });
 
   group('ledgerVisibility', () {
