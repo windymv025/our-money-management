@@ -72,6 +72,7 @@ const int textScalePercentStep = 10;
 /// [minTextScalePercent] to [maxTextScalePercent], or `null` (follow the
 /// system) for anything else.
 int? textScalePercentFrom(Object? value) {
+  // no-double-check: a stored number may arrive as a double; not money.
   if (value is! num || !value.isFinite || value != value.roundToDouble()) {
     return null;
   }

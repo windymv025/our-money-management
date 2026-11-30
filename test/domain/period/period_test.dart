@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
 
 DateTime _day(int year, int month, int day) => DateTime.utc(year, month, day);
@@ -119,6 +120,75 @@ void main() {
   test('a period reads as its days in logs', () {
     final period = currentPeriod(startDay: 5, today: DateTime(2026, 11, 24));
     expect(period.toString(), 'Period(2026-11-05 – 2026-12-04, day 20/30)');
+  });
+
+  group('periodOf', () {
+    test('a day before the start day is in the period of last month', () {
+      final period = periodOf(CalendarDay(2026, 11, 4), startDay: 5);
+      expect(period.start, _day(2026, 10, 5));
+      expect(period.end, _day(2026, 11, 4));
+      expect(period.dayNumber, 31);
+    });
+
+    test('is the same as currentPeriod for that day', () {
+      expect(
+        periodOf(CalendarDay(2026, 11, 24), startDay: 5),
+        currentPeriod(startDay: 5, today: DateTime(2026, 11, 24)),
+      );
+    });
+  });
+
+  group('Period.contains', () {
+    final period = periodOf(CalendarDay(2026, 11, 4), startDay: 5);
+
+    test('holds its first and last days and the days between', () {
+      expect(period.contains(CalendarDay(2026, 10, 5)), isTrue);
+      expect(period.contains(CalendarDay(2026, 10, 31)), isTrue);
+      expect(period.contains(CalendarDay(2026, 11, 4)), isTrue);
+    });
+
+    test('does not hold the days around it', () {
+      expect(period.contains(CalendarDay(2026, 10, 4)), isFalse);
+      expect(period.contains(CalendarDay(2026, 11, 5)), isFalse);
+    });
+  });
+
+  group('weekStartOf', () {
+    final sunday = CalendarDay(2026, 11, 29);
+
+    test('weeks start on Monday by default', () {
+      expect(defaultWeekStartDay, DateTime.monday);
+      expect(weekStartOf(sunday), CalendarDay(2026, 11, 23));
+      expect(weekStartOf(CalendarDay(2026, 11, 23)), CalendarDay(2026, 11, 23));
+    });
+
+    test('a week from Sunday', () {
+      expect(
+        weekStartOf(sunday, weekStartDay: DateTime.sunday),
+        CalendarDay(2026, 11, 29),
+      );
+      expect(
+        weekStartOf(CalendarDay(2026, 11, 28), weekStartDay: DateTime.sunday),
+        CalendarDay(2026, 11, 22),
+      );
+    });
+
+    test('a week across the new year', () {
+      expect(weekStartOf(CalendarDay(2027, 1, 1)), CalendarDay(2026, 12, 28));
+    });
+
+    test('every day of a week has the same start', () {
+      for (var start = DateTime.monday; start <= DateTime.sunday; start++) {
+        final first = weekStartOf(sunday, weekStartDay: start);
+        expect(first.weekday, start);
+        for (var offset = 0; offset < DateTime.daysPerWeek; offset++) {
+          expect(
+            weekStartOf(first.addDays(offset), weekStartDay: start),
+            first,
+          );
+        }
+      }
+    });
   });
 }
 

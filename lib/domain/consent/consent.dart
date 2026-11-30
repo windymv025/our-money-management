@@ -143,6 +143,7 @@ const int _maxSafeInteger = 9007199254740991;
 /// Same rule as `currentPolicyVersion` in the `recordConsent` Command, so the
 /// app and the server always agree on the current version.
 int policyVersionFrom(Object? value) {
+  // no-double-check: a stored number may arrive as a double; not money.
   if (value is! num || !value.isFinite) return defaultPolicyVersion;
   if (value != value.truncateToDouble() || value <= 0) {
     return defaultPolicyVersion;
