@@ -52,7 +52,8 @@ typedef AccountLookup = Account? Function(String accountId);
 ///
 /// `LedgerWriter` stamps the fields it owns (`editedAt`, `updatedBy`,
 /// `deletedAt`, and on a transaction create `createdBy` and `createdAt`)
-/// itself; the values a use case passes for them are ignored.
+/// itself; the values a use case passes for them are ignored. On any other
+/// transaction change, `createdBy` and `createdAt` come from `before`.
 @immutable
 sealed class LedgerChange {
   const new();

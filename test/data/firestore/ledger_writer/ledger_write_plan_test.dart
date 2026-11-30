@@ -492,6 +492,26 @@ void main() {
       expect(batch.createsOnly, isFalse);
     });
 
+    test('an update keeps the creator of before, whatever after says', () {
+      final before = expense('t1', amount: vnd(5));
+      final after = before.copyWith(
+        note: 'lunch',
+        createdBy: 'someone',
+        createdAt: DateTime.utc(2020),
+      );
+      final batch = _plan([_update(before, after)]).single;
+      final changed = batch.changes.single as TransactionChange;
+      expect(changed.after.createdBy, before.createdBy);
+      expect(changed.after.createdAt, before.createdAt);
+      final historyId = companionId('t1', 'history:${batch.writeId}');
+      final entry = _writeAt(batch, '$_book/history/$historyId');
+      expect((entry.data['after']! as Map)['created_by'], before.createdBy);
+      expect(
+        (entry.data['after']! as Map)['created_at'],
+        before.createdAt.toUtc(),
+      );
+    });
+
     test('history before and after carry the alias', () {
       final before = transfer('t1', amount: vnd(5), from: owned('F'));
       final batch = _plan([_update(before, before.copyWith(note: 'x'))]).single;

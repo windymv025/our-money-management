@@ -5,7 +5,7 @@ created: '2026-11-30'
 status: 'done'
 baseline_revision: 'd013cfaa9242ff17633a0d21f66100d51185fc22'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
@@ -155,6 +155,46 @@ deferred:
   - `[false]` `reject` IA: các khác biệt nhỏ (khôi phục tài khoản không giới hạn, gửi lại cần trùng `write_op`, ghi vùng riêng theo vai trò, giới hạn lệch giờ cả lúc tạo, hoãn `accepts_private_transfers`) — đều là quyết định ghi trong spec, khớp AD-12 (ngoại lệ `accounts`), FR-5 và AD-3; không có hậu quả xấu.
   - `[maybe-false]` `defer` IA: Rules cần `config/app` tồn tại — repo không cho biết đã tạo trên dev/prod; nếu chưa thì medium; đã ghi vào `deferred`.
 
+### 2026-11-30 — Review pass (follow-up)
+- verdicts: 36 findings — high 0, medium 2, low 26, false 6, maybe-false 2
+- findings:
+  - `[low]` `reject` BH: gửi lại `delete` đẩy `server_updated_at` lên nên cửa sổ khôi phục 30 ngày kéo dài mãi — carried: trùng dòng EC "gửi lại `delete` đóng dấu lại `server_updated_at`" của lượt trước; chỉ xảy ra khi cố ý gửi lặp.
+  - `[low]` `reject` BH: Rules không giới hạn giá trị `deleted_at` khi xoá — chỉ client tự chế mới ghi khác (planner đặt `deleted_at = edited_at`); cửa sổ khôi phục dựa trên `server_updated_at`, không dựa `deleted_at`; sửa là thêm điều kiện chặn.
+  - `[false]` `reject` BH: batch chỉ-tạo bị từ chối vẫn `Ok` dù nội dung trên máy chủ khác — carried: đúng thiết kế AD-12 (tạo trùng ID xác định thì bản đầu thắng).
+  - `[low]` `reject` BH: `edited_at` có thể lùi hoặc trùng mili giây nên bản sửa bị từ chối — carried: đó là quy tắc "edited_at muộn hơn thắng" của AD-12.
+  - `[false]` `reject` BH: Rules không kiểm hình dạng nội dung (`amount` là int, ISO, `occurred_on`…) — AD-6 chốt Rules chỉ kiểm vai trò, sở hữu và bất biến của AD-4/AD-12/AD-13/AD-25; kiểm nội dung là việc của `validateTransaction` ở domain.
+  - `[low]` `patch`/`reject` BH: history và `transfer_sides` không gắn với lần ghi Giao dịch — carried: history đã sửa comment ở lượt trước (không vá lại), `transfer_sides` đã bác.
+  - `[low]` `reject` BH: planner không chặn trước người không tạo sửa CK có `pf:` — carried: trùng dòng EC lượt trước; Rules vẫn từ chối.
+  - `[low]` `reject` BH: Rules nhận CK sổ chung có hai phía cùng một tài khoản (`A → A`, `pf:me → pf:me`) — chỉ client tự chế, chỉ ảnh hưởng dữ liệu của chính người ghi; sửa là thêm điều kiện chặn.
+  - `[low]` `patch` BH: `validKind()` khi tạo không có test Rules — đã thêm test "create needs a known kind" (sổ chung và vùng riêng, `kind: 'gift'` bị từ chối).
+  - `[low]` `patch` BH: `FirestoreLedgerWriter` ít unit test — carried: dòng "adapter Firestore ít test" lượt trước (đã xử lý, không vá lại).
+  - `[maybe-false]` `defer` BH: mô hình chi phí tra cứu không có gì đối chiếu với Rules — carried: đã có trong `deferred`, không hoãn lại lần nữa.
+  - `[low]` `patch` BH: doc của `MemoryLedgerServer` nói chỉ bỏ qua vai trò và tham chiếu, trong khi cũng bỏ qua `kind`, `transaction_id`, `side`/`fund_id` — đã sửa doc. (Gửi lại history: kiểm "chỉ đổi `server_updated_at`" đã kéo theo `write_id`/`edited_at`/`write_op` trùng, nên tương đương `isResend`.)
+  - `[false]` `reject` BH: planner và DTO thuần Dart nằm dưới `lib/data/firestore/` mà adapter memory import — intent đặt chúng đúng ở `data/firestore/ledger_writer/` và yêu cầu hai adapter dùng chung.
+  - `[low]` `patch` BH: khi sửa, `created_by`/`created_at` của history `after` và entity trả về lấy từ `after` của use case — đã sửa: mọi thao tác khác `create` lấy từ `before`; doc port ghi rõ; thêm test planner "an update keeps the creator of before".
+  - `[low]` `reject` EC: Rules — gửi lại kéo dài cửa sổ khôi phục — carried (như dòng BH đầu).
+  - `[low]` `reject` EC: memory server lặp lại cùng kẽ hở cửa sổ khôi phục — carried, cùng nguyên nhân.
+  - `[low]` `reject` EC: `delete`/`restore` với `edited_at` cũ hơn làm `edited_at` lưu lùi, sau đó một bản sửa cũ đến muộn có thể thắng — AD-12 chốt "xoá thắng sửa, bất kể `edited_at`" và quy tắc muộn hơn thắng chỉ áp cho `update`; cần lệch giờ + hàng chờ muộn + xoá rồi khôi phục; sửa là đổi giao thức.
+  - `[low]` `reject` EC: planner nên giữ `edited_at` tăng dần — carried (như dòng BH thứ tư).
+  - `[low]` `reject` EC: người tạo đổi `account_id`/`to_account_id` sang hoặc khỏi `pf:` bằng `update` thường (lách `repin`/`move_*`) — planner từ chối (`InvalidData` khi đổi vùng hoặc Quỹ); chỉ client tự chế, chỉ hại dữ liệu của chính họ; sửa là thêm điều kiện Rules và tra cứu.
+  - `[low]` `reject` EC: CK vào `pf:` của một viewer (không có Quỹ riêng) được nhận — chưa có đường giao diện; bộ chọn người nhận và `accepts_private_transfers` thuộc Epic 6; sửa thêm một lần `get` và đổi mô hình chi phí.
+  - `[low]` `reject` EC: ID rỗng hoặc chứa `/`/`:` làm `doc(path)` ném lỗi — ID đến từ `newId()`/UUID; app không tạo được; sửa là thêm điều kiện chặn.
+  - `[low]` `reject` EC (claim): `_commit` ném lỗi ở batch sau khi batch trước đã commit — cùng nguyên nhân không xảy ra được như dòng trên.
+  - `[low]` `reject` EC: `PrivateFundOf` với membership ID sai dạng → máy chủ từ chối thay vì `InvalidData` — ID lấy từ dữ liệu membership của máy chủ; kết quả vẫn là không ghi.
+  - `[low]` `reject` EC: kiểm `Source.server` sau khi bị từ chối mà mạng rớt → báo `SyncRejectedFailure` — cửa sổ rất hẹp; phân loại lý do từ chối và gửi lại thuộc outbox (Story 3.3b).
+  - `[low]` `reject` EC: `firestore_rest.merge` với map rỗng — carried: helper test, không nơi nào gọi với map rỗng.
+  - `[medium]` `patch` VG: Chủ hộ đọc/ghi `transactions`, `history`, `transfer_sides` ở vùng riêng của editor không có test — đã mở rộng test "refuses the owner reading or writing an editor zone": seed cả bốn collection, Chủ hộ bị từ chối `get`/`list` và tạo history/transfer side, editor được.
+  - `[medium]` `patch` VG: sửa, xoá, khôi phục Quỹ riêng không có test Rules — đã thêm hàng `update-own-private-fund`, `delete-own-private-fund` (`PRIVATE_FUND_MANAGERS`, `locked_editor` bị từ chối) và ca khôi phục Quỹ riêng đã xoá 400 ngày.
+  - `[maybe-false]` `defer` IA: giới hạn 20 tra cứu chỉ kiểm bằng số học của planner — carried: đã có trong `deferred`.
+  - `[low]` `patch` IA: mỗi lần sửa đúng một mục history chỉ do planner bảo đảm — carried: dòng BH-2 lượt trước (đã sửa comment).
+  - `[low]` `reject` IA: contract Emulator chỉ đăng nhập Chủ hộ; vai trò, khoá, vùng chỉ test bằng document viết tay — carried: dòng IA lượt trước.
+  - `[false]` `reject` IA: trường lạ được giữ nhờ merge chứ không qua `extra` — intent ghi rõ "ghi merge nên trường lạ trên máy chủ không mất".
+  - `[false]` `reject` IA: `before`/`after` của history khi xoá/khôi phục lấy từ entity chứ không từ máy chủ — intent định nghĩa là nội dung DTO của entity; ghi offline không đọc được máy chủ.
+  - `[low]` `reject` IA: nhánh "lỗi đầu vào không ghi gì" của adapter Firestore không có test — `write()` trả `Err` của planner trước khi chạm Firestore; test thêm ít giá trị.
+  - `[false]` `reject` IA: CK từ Quỹ của người khác trả `PermissionDenied` thay vì `InvalidData` — khớp dòng "TK riêng người khác" của bảng; Rules (`validSource`) cũng từ chối.
+  - `[low]` `reject` IA: `edited_at` bằng bản lưu chỉ được test ở Rules — test Rules "update needs a later edited_at" phủ ca này; memory dùng `isAfter` (nghiêm ngặt) như Rules.
+  - `[low]` `reject` IA: contract Emulator không chạy trong CI — carried: CI không có Android emulator; chạy ở bước Android trước PR theo AGENTS.md.
+
 ## Design Notes
 
 **Vùng và bí danh** (`me` = membership của writer): `Owned(id)` → tra `AccountLookup`; không có → `NotFound`; `shared` → ID thật ở sổ chung; `private(me)` → "của mình"; `private(khác)` → `PermissionDenied`. `PrivateFundOf(me)` → `InvalidData`; `PrivateFundOf(m)` → `pf:m`. Thu/Chi: TK của mình → vùng riêng, còn lại sổ chung. CK: hai phía của mình → vùng riêng (ID thật); hai phía chung → sổ chung; trộn → sổ chung, phía của mình thành `pf:me`, và khi `create` thêm `private/me/transfer_sides/{txId}` `{id, side: source|dest, fund_id}`. Phí theo vùng của chính nó. `update`/`delete`/`restore`: vùng tính từ `after` phải bằng vùng của `before` và Quỹ sau `pf:` không đổi, nếu không → `InvalidData` (để `move_*`/`repin` cho Epic 6).
@@ -217,3 +257,30 @@ Status: done
 - `created_by == auth.uid` khi tạo: Giao dịch định kỳ (AD-13) sẽ phải nới quy tắc này kèm `generated_by`.
 - Chưa có provider/wiring: Story 3.3 nối `LedgerWriter` với `LedgerStore` (`AccountLookup`, bản lạc quan); Story 3.3b thêm outbox và phân loại lý do từ chối.
 - `accepts_private_transfers`, `repin`, `move_out`/`move_in` để Epic 6.
+
+### Lượt review tiếp theo (2026-11-30)
+
+**Tóm tắt:** review lại toàn bộ diff từ `d013cfaa9242ff17633a0d21f66100d51185fc22` bằng 4 lớp (Blind Hunter, Edge Case Hunter, Verification Gap, Intent Alignment). Không có lỗi high; vá 2 lỗ hổng test medium ở Rules vùng riêng và 3 mục low.
+
+**File thay đổi trong lượt này:**
+- `test/rules/ledger.test.ts` — Chủ hộ bị từ chối đọc/ghi `transactions`, `history`, `transfer_sides` ở vùng riêng của editor (editor được); hàng `update-own-private-fund`, `delete-own-private-fund`; khôi phục Quỹ riêng đã xoá 400 ngày; test `kind` lạ khi tạo.
+- `lib/data/firestore/ledger_writer/ledger_write_plan.dart` — thao tác khác `create` lấy `createdBy`/`createdAt` từ `before`.
+- `lib/domain/ledger/ledger_writer.dart` — doc nói rõ điều trên.
+- `lib/data/memory/memory_ledger_writer.dart` — doc `MemoryLedgerServer` liệt kê đủ các kiểm tra nó bỏ qua.
+- `test/data/firestore/ledger_writer/ledger_write_plan_test.dart` — test "an update keeps the creator of before".
+
+**Review:** 36 phát hiện — high 0, medium 2, low 26, false 6, maybe-false 2. Đã vá: 2 medium (test Rules vùng riêng của người khác cho mọi collection; test sửa/xoá/khôi phục Quỹ riêng), 3 low (test `validKind`, doc memory server, người tạo lấy từ `before`). Không hoãn mục mới (2 mục `deferred` cũ vẫn còn). Bác: các mục còn lại, lý do ở từng dòng trong Review Triage Log (gồm 14 dòng `carried` từ lượt trước).
+
+**Đề xuất review tiếp:** `false` — lượt tiếp theo không vá mục high nào (đã vá 2 medium, 3 low); công việc đã hội tụ.
+
+**Kiểm chứng:**
+- `dart run build_runner build` đạt (0 output mới).
+- `dart format --set-exit-if-changed` (theo lô `xargs -n 100`) exit 0.
+- `flutter analyze`: No issues found.
+- `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 1752 đạt, 1 skip có sẵn.
+- `npm --prefix functions run lint` và `build` đạt.
+- Trên Emulator: Functions 311/311, Rules 208/208 (thêm 3 test).
+- Contract trên Android emulator (`emulator-5554`) với Firestore và Auth Emulator: 15/15.
+
+**Rủi ro còn lại:** như lượt trước — mô hình chi phí tra cứu chưa đo trên máy chủ thật và `config/app` phải có trên dev/prod (đều trong `deferred`); `created_by == auth.uid` sẽ phải nới cho định kỳ (AD-13); wiring ở Story 3.3/3.3b; `pf:` của viewer, `accepts_private_transfers`, `repin`/`move_*` để Epic 6.

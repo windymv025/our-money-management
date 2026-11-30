@@ -308,6 +308,20 @@ describe('ledger role table (Story 3.2)', () => {
       seedZones,
     ],
     [
+      'update-own-private-fund',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/accounts/${FUND}`).set({ name: 'Quỹ mới', ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'delete-own-private-fund',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/accounts/${FUND}`).set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
       'create-own-private-history',
       PRIVATE_FUND_MANAGERS,
       ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/history/h-new`).set(newHistory('h-new', uid)),
@@ -350,19 +364,42 @@ describe('ledger role table (Story 3.2)', () => {
 
 describe('private zone of another member (AD-3)', () => {
   it('refuses the owner reading or writing an editor zone; the editor may', async () => {
+    const transferSide = (uid: string, id: string): Record<string, unknown> => ({
+      id,
+      side: 'source',
+      fund_id: FUND,
+      created_by: uid,
+      created_at: ago(0),
+      ...stamp('create', uid),
+    });
     const hid = await household('other-zone', async (admin, id) => {
       const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
       await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, EDITOR, FUND), ...stored('create', EDITOR) });
+      await admin.doc(`${zone}/history/h-1`).set({ ...newHistory('h-1', EDITOR), ...stored('update', EDITOR) });
+      await admin.doc(`${zone}/transfer_sides/${TX}`).set({ ...transferSide(EDITOR, TX), ...stored('create', EDITOR) });
     });
     const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
     const owner = dbOf(OWNER);
-    await assertFails(owner.doc(`${zone}/accounts/${FUND}`).get());
-    await assertFails(owner.collection(`${zone}/accounts`).get());
+    const editor = dbOf(EDITOR);
+    for (const [collection, id] of [
+      ['accounts', FUND],
+      ['transactions', TX],
+      ['history', 'h-1'],
+      ['transfer_sides', TX],
+    ]) {
+      await assertFails(owner.doc(`${zone}/${collection}/${id}`).get());
+      await assertFails(owner.collection(`${zone}/${collection}`).get());
+      await assertSucceeds(editor.doc(`${zone}/${collection}/${id}`).get());
+      await assertSucceeds(editor.collection(`${zone}/${collection}`).get());
+    }
     await assertFails(owner.doc(`${zone}/accounts/fund-x`).set(newAccount('fund-x', OWNER)));
     await assertFails(owner.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', OWNER, FUND)));
-    const editor = dbOf(EDITOR);
-    await assertSucceeds(editor.doc(`${zone}/accounts/${FUND}`).get());
+    await assertFails(owner.doc(`${zone}/history/h-x`).set(newHistory('h-x', OWNER)));
+    await assertFails(owner.doc(`${zone}/transfer_sides/tx-x`).set(transferSide(OWNER, 'tx-x')));
     await assertSucceeds(editor.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', EDITOR, FUND)));
+    await assertSucceeds(editor.doc(`${zone}/history/h-x`).set(newHistory('h-x', EDITOR)));
+    await assertSucceeds(editor.doc(`${zone}/transfer_sides/tx-x`).set(transferSide(EDITOR, 'tx-x')));
   });
 
   it('refuses a member whose membership ended in their old zone', async () => {
@@ -501,6 +538,9 @@ describe('write protocol (AD-12)', () => {
       await seedExpense(OWNER, deleted(ago(29 * DAY)))(admin, id);
       await admin.doc(txPath(id, 'old')).set({ ...expenseContent('old', OWNER), ...deleted(ago(31 * DAY)) });
       await admin.doc(`households/${id}/accounts/acc-old`).set({ ...newAccount('acc-old', OWNER), ...deleted(ago(400 * DAY)) });
+      await admin
+        .doc(`households/${id}/private/${membershipIdOf(OWNER)}/accounts/fund-old`)
+        .set({ ...newAccount('fund-old', OWNER), ...deleted(ago(400 * DAY)) });
     });
     const db = dbOf(OWNER);
     const restore = { deleted_at: null, ...stamp('restore', OWNER) };
@@ -509,6 +549,24 @@ describe('write protocol (AD-12)', () => {
     await assertSucceeds(db.doc(txPath(hid)).set(restore, { merge: true }));
     await assertFails(db.doc(txPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
     await assertSucceeds(db.doc(`households/${hid}/accounts/acc-old`).set(restore, { merge: true }));
+    await assertSucceeds(
+      db
+        .doc(`households/${hid}/private/${membershipIdOf(OWNER)}/accounts/fund-old`)
+        .set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+  });
+
+  it('create needs a known kind, in the shared book and a private zone', async () => {
+    const hid = await household('kind', async (admin, id) => {
+      const zone = `households/${id}/private/${membershipIdOf(OWNER)}`;
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, OWNER), ...stored('create', OWNER) });
+    });
+    const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), kind: 'gift' }));
+    await assertFails(db.doc(`${zone}/transactions/a`).set({ ...newExpense('a', OWNER, FUND), kind: 'gift' }));
+    await assertSucceeds(db.doc(txPath(hid, 'a')).set(newExpense('a', OWNER)));
+    await assertSucceeds(db.doc(`${zone}/transactions/a`).set(newExpense('a', OWNER, FUND)));
   });
 
   it('created_by and updated_by are the caller', async () => {

@@ -23,8 +23,9 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// - history entries are created once, transfer sides are create only;
 /// - a caller writes only their own private zone.
 ///
-/// Roles and the account references of the shared book are not checked:
-/// the rules tests cover them.
+/// Roles, the account references of the shared book and the content checks
+/// (`kind`, a history entry's `transaction_id`, a transfer side's `side` and
+/// `fund_id`) are not checked: the rules tests cover them.
 final class MemoryLedgerServer {
   /// Creates an empty server whose time comes from [clock].
   new({DateTime Function()? clock}) : clock = clock ?? DateTime.now;

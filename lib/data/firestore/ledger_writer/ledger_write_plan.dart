@@ -422,13 +422,15 @@ final class LedgerWritePlanner {
     final editedAt = stamp.editedAt;
     final creates = change.op == WriteOp.create;
     // The rules take only the caller as creator, and the server keeps the
-    // stored `created_at`; a create stamps both, an update leaves them out.
+    // stored `created_by` / `created_at`; a create stamps both, any other
+    // write keeps those of `before` and does not send them.
+    final kept = change.before ?? change.after;
     final stamped = change.after.copyWith(
       editedAt: editedAt,
       updatedBy: uid,
       deletedAt: change.op == WriteOp.delete ? editedAt : null,
-      createdBy: creates ? uid : change.after.createdBy,
-      createdAt: creates ? editedAt : change.after.createdAt,
+      createdBy: creates ? uid : kept.createdBy,
+      createdAt: creates ? editedAt : kept.createdAt,
     );
     final path = _path(placement.zone, transactionsCollection, stamped.id);
     TransactionDto dtoOf(Transaction transaction, _Placement placement) =>
