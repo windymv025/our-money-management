@@ -18,6 +18,7 @@ import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.da
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
+import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -101,6 +102,14 @@ abstract final class AppRoutes {
   /// Household and members, under the household.
   static final String householdMembers = AppDestination.householdMembers.path;
 
+  /// Path parameter of the member uid of S22 under [householdMembers].
+  static const String memberUidParameter = 'memberUid';
+
+  /// The location of S22 (member details) for member [uid]:
+  /// `/household/members/<uid>`.
+  static String memberDetail(String uid) =>
+      '$householdMembers/${Uri.encodeComponent(uid)}';
+
   /// Settings, under the household.
   static final String settings = AppDestination.settings.path;
 }
@@ -111,8 +120,9 @@ abstract final class AppRoutes {
 /// navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
 /// destinations are child routes of Hộ. Home, the household hub (S20),
-/// Household & members (S21) and Settings (S34) have their screens; the
-/// other destinations show their empty state until their feature exists.
+/// Household & members (S21, with S22 at `/household/members/<uid>`) and
+/// Settings (S34) have their screens; the other destinations show their
+/// empty state until their feature exists.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]).
 ///
@@ -191,6 +201,17 @@ List<RouteBase> appRoutes() => [
                         ),
                         _ => DestinationPage(destination: child),
                       },
+                      routes: [
+                        if (child == AppDestination.householdMembers)
+                          GoRoute(
+                            path: ':${AppRoutes.memberUidParameter}',
+                            builder: (_, state) => MemberDetailScreen(
+                              memberUid:
+                                  state.pathParameters[AppRoutes
+                                      .memberUidParameter]!,
+                            ),
+                          ),
+                      ],
                     ),
               ],
             ),

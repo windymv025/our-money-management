@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 
@@ -121,6 +122,85 @@ void main() {
       expect(find.text(en.inviteCreateAction), findsOneWidget);
       expect(find.text(en.pendingInvitesHeading), findsOneWidget);
     });
+  });
+
+  group('S22 from the member rows (Story 2.6)', () {
+    Finder memberRow(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(TwoLineRow));
+
+    Finder chevronOf(String name) => find.descendant(
+      of: memberRow(name),
+      matching: find.byIcon(Icons.chevron_right),
+    );
+
+    testWidgets('the owner taps another member: S22 of that member', (
+      tester,
+    ) async {
+      final router = await pumpShell(tester, location: _membersPath);
+      expect(chevronOf('Lan'), findsOneWidget);
+      expect(chevronOf(vi.membersUnnamed), findsOneWidget);
+
+      await tester.tap(find.text('Lan'));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(router), '/household/members/uid-lan');
+      expect(find.byType(MemberDetailBody), findsOneWidget);
+      expect(find.text(vi.memberDetailTitle), findsOneWidget);
+      expect(find.text(vi.transferOwnershipAction), findsOneWidget);
+    });
+
+    testWidgets('the row of another member is a button for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpMembers(tester);
+      expect(
+        tester.getSemantics(memberRow('Lan')),
+        matchesSemantics(
+          label: 'Lan\n${vi.roleEditor}',
+          isButton: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Minh (Bạn)')),
+        matchesSemantics(label: 'Minh (Bạn)\n${vi.roleOwner}'),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets("the owner's own row opens nothing", (tester) async {
+      final router = await pumpShell(tester, location: _membersPath);
+      expect(chevronOf('Minh (Bạn)'), findsNothing);
+
+      await tester.tap(find.text('Minh (Bạn)'));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(router), _membersPath);
+      expect(find.byType(MemberDetailBody), findsNothing);
+    });
+
+    for (final (name, household) in [
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+    ]) {
+      testWidgets('$name: no row opens anything', (tester) async {
+        final router = await pumpShell(
+          tester,
+          location: _membersPath,
+          households: FakeHouseholdRepository.owner(household),
+        );
+        expect(find.byIcon(Icons.chevron_right), findsNothing);
+
+        await tester.tap(find.text('Lan'));
+        await tester.pumpAndSettle();
+
+        expect(currentPath(router), _membersPath);
+        expect(find.byType(MemberDetailBody), findsNothing);
+      });
+    }
   });
 
   group('by role', () {

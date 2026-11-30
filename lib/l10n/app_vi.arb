@@ -1020,5 +1020,115 @@
   "inviteRevokeQueued": "Lời mời sẽ bị thu hồi khi có mạng",
   "@inviteRevokeQueued": {
     "description": "Snackbar when the revoke did not reach the server in time; it goes up once there is a connection."
+  },
+  "memberDetailTitle": "Chi tiết Thành viên",
+  "@memberDetailTitle": {
+    "description": "Title of S22 (member details), opened from a member row of S21 by the owner."
+  },
+  "memberDetailRoleHeading": "Vai trò",
+  "@memberDetailRoleHeading": {
+    "description": "S22, owner only: heading of the two roles (Recorder, Viewer) the member can have."
+  },
+  "memberDetailGone": "Thành viên này không còn trong Hộ.",
+  "@memberDetailGone": {
+    "description": "S22: shown instead of the member when they left or were removed, or the link names nobody in the household."
+  },
+  "changeRoleTitle": "Đổi Vai trò thành {role}?",
+  "@changeRoleTitle": {
+    "description": "Title of the dialog that confirms changing a member's role; role is the new role.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Người xem"
+      }
+    }
+  },
+  "changeRoleToViewerBody": "{name} sẽ chỉ xem được sổ, không ghi hay sửa Giao dịch được nữa.",
+  "@changeRoleToViewerBody": {
+    "description": "Body of the dialog that confirms making a member a Viewer: what they can no longer do; name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "changeRoleToEditorBody": "{name} sẽ xem sổ và ghi được Giao dịch.",
+  "@changeRoleToEditorBody": {
+    "description": "Body of the dialog that confirms making a member a Recorder: what they can do; name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "changeRoleAction": "Đổi Vai trò",
+  "@changeRoleAction": {
+    "description": "Confirm button of the dialog that changes a member's role."
+  },
+  "roleChanged": "Đã đổi Vai trò thành {role}",
+  "@roleChanged": {
+    "description": "Snackbar on S22 once the server changed the member's role; role is the new role.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Người xem"
+      }
+    }
+  },
+  "changeRoleNetworkRequired": "Cần mạng để đổi Vai trò",
+  "@changeRoleNetworkRequired": {
+    "description": "Snackbar on S22 when the role change cannot reach the server; followed by a Try again action."
+  },
+  "transferOwnershipAction": "Chuyển quyền Chủ hộ",
+  "@transferOwnershipAction": {
+    "description": "S22, owner only: button that hands the household over to this member, after a confirmation."
+  },
+  "transferOwnershipTitle": "Chuyển quyền Chủ hộ cho {name}?",
+  "@transferOwnershipTitle": {
+    "description": "Title of the dialog that confirms handing the household over; name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "transferOwnershipBody": "{name} sẽ thành Chủ hộ. Bạn sẽ thành {role} và không còn quản lý Thành viên, Lời mời hay cài đặt Hộ. Chỉ Chủ hộ mới trả lại quyền này cho bạn được.",
+  "@transferOwnershipBody": {
+    "description": "Body of the dialog that confirms handing the household over: the other member becomes the owner, the user gets the role role (Recorder) and loses the management rights; only the owner can give them back. name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      },
+      "role": {
+        "type": "String",
+        "example": "Người ghi"
+      }
+    }
+  },
+  "transferOwnershipConfirm": "Chuyển quyền",
+  "@transferOwnershipConfirm": {
+    "description": "Confirm button of the dialog that hands the household over."
+  },
+  "transferOwnershipNetworkRequired": "Cần mạng để chuyển quyền Chủ hộ",
+  "@transferOwnershipNetworkRequired": {
+    "description": "Snackbar on S22 when handing the household over cannot reach the server; followed by a Try again action."
+  },
+  "yourRoleChanged": "Vai trò của bạn giờ là {role}",
+  "@yourRoleChanged": {
+    "description": "Snackbar anywhere in the app when the user's own role in the household shown changed on the server; role is the new role.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Người xem"
+      }
+    }
+  },
+  "writeAccessLost": "Bạn không còn quyền ghi — không lưu được",
+  "@writeAccessLost": {
+    "description": "Band at the top of an open form when the user lost the right to write; the form keeps its content but cannot save."
   }
 }

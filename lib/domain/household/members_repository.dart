@@ -1,10 +1,11 @@
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 
-/// Reads a household's members and invites, and lets the owner make and
-/// revoke invites (FR-4).
+/// Reads a household's members and invites, lets the owner make and revoke
+/// invites (FR-4), change roles and hand the household over (FR-6).
 ///
 /// The Firestore adapter lives in `data/firestore/`. Invites are written by
 /// the client through the rules (only the owner); no Command makes them.
@@ -40,5 +41,30 @@ abstract interface class HouseholdMembersRepository {
   Future<Result<WriteAck, Failure>> revokeInvite({
     required String householdId,
     required String inviteId,
+  });
+
+  /// Gives member [memberUid] of household [householdId] the [role]
+  /// ([HouseholdRole.editor] or [HouseholdRole.viewer]) through the
+  /// `changeRole` Command (FR-6), which needs the network.
+  ///
+  /// Never throws. Fails with [NetworkRequiredFailure] when the Command
+  /// cannot be reached, [PermissionDeniedFailure] when the user may not
+  /// manage members, [NotFoundFailure] when the member is not active,
+  /// [ConflictFailure] when the member is the user or the owner, and
+  /// [SyncRejectedFailure] otherwise.
+  Future<Result<void, Failure>> changeRole({
+    required String householdId,
+    required String memberUid,
+    required HouseholdRole role,
+  });
+
+  /// Hands household [householdId] over to member [memberUid], who becomes
+  /// the owner while the user becomes an editor, through the
+  /// `transferOwnership` Command (FR-6), which needs the network.
+  ///
+  /// Never throws. Fails like [changeRole].
+  Future<Result<void, Failure>> transferOwnership({
+    required String householdId,
+    required String memberUid,
   });
 }

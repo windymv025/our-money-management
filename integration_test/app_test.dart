@@ -40,6 +40,7 @@ import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
+import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -486,13 +487,18 @@ void main() {
       await takeScreenshot(binding, tester, shot);
     }
 
-    // The owner makes the user a viewer on the server (as `changeRole`
-    // will, Story 2.6): [+] goes at once, the chip says "Người xem", the
-    // bar keeps its four tabs and Home has no "Tạo Tài khoản tiền".
+    // Another device makes the user a viewer on the server, as
+    // `changeRole` does: [+] goes at once, the chip says "Người xem", the
+    // app says "Vai trò của bạn giờ là Người xem" (Story 2.6), the bar keeps
+    // its four tabs and Home has no "Tạo Tài khoản tiền".
     final householdId = ProviderScope.containerOf(
       tester.element(find.byType(AppShell)),
     ).read(currentHouseholdIdProvider).value!;
     await _setRole(householdId, uid, 'viewer');
+    await _pumpUntilFound(
+      tester,
+      find.text(l10n.yourRoleChanged(l10n.roleViewer)),
+    );
     await _pumpUntil(tester, () => find.byType(FabRecord).evaluate().isEmpty);
     await _pumpUntilFound(
       tester,
@@ -533,8 +539,13 @@ void main() {
       ),
     );
 
-    // Owner again: [+] comes back; on to the household tab as before.
+    // Owner again: "Vai trò của bạn giờ là Chủ hộ", [+] comes back; on to
+    // the household tab as before.
     await _setRole(householdId, uid, 'owner');
+    await _pumpUntilFound(
+      tester,
+      find.text(l10n.yourRoleChanged(l10n.roleOwner)),
+    );
     await _pumpUntilFound(tester, find.byType(FabRecord));
     await _pumpUntilFound(
       tester,
@@ -1111,6 +1122,24 @@ Future<void> _setRole(String householdId, String uid, String role) async {
   expect(response.statusCode, 200, reason: response.body);
 }
 
+/// Sets `owner_uid` of household [householdId] to [uid] on the Emulator,
+/// skipping the rules as a Command does.
+Future<void> _setOwnerUid(String householdId, String uid) async {
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId'
+      '?updateMask.fieldPaths=owner_uid',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'owner_uid': {'stringValue': uid},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
+
 /// Sets `config/app.policy_version` to [version], as Vuong does in the
 /// console when the terms change.
 Future<void> _setPolicyVersion(int version) async {
@@ -1296,6 +1325,11 @@ _readInvites(String householdId) async {
 /// household they used last; signed out and in again, they are back on
 /// "Nhà E2E". Then the owner signs in again and S21 lists the new member as
 /// "Người ghi".
+///
+/// Story 2.6, when the Functions Emulator runs `changeRole` and
+/// `transferOwnership` ([_changeRoleAndTransfer]): the owner makes the new
+/// member a viewer on S22, then hands the household over to them, and the
+/// flow ends back on S21 with the roles of before.
 Future<void> _joinWithInviteLink(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -1460,18 +1494,138 @@ Future<void> _joinWithInviteLink(
   expect(newMember, findsOneWidget);
   expect(
     find.descendant(
-      of: find
-          .ancestor(
-            of: newMember,
-            matching: find.byWidgetPredicate(
-              (widget) => widget.runtimeType.toString() == '_TwoLineRow',
-            ),
-          )
-          .first,
+      of: find.ancestor(of: newMember, matching: find.byType(TwoLineRow)).first,
       matching: find.text(l10n.roleEditor),
     ),
     findsOneWidget,
   );
+
+  if (await _commandIsLoaded(changeRoleCommand) &&
+      await _commandIsLoaded(transferOwnershipCommand)) {
+    await _changeRoleAndTransfer(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+      ownerUid: FirebaseAuth.instance.currentUser!.uid,
+      memberUid: uid,
+      memberRow: newMember,
+    );
+  }
+}
+
+/// Story 2.6 on the Emulator, from S21 of the owner [ownerUid] of
+/// [householdId], where [memberRow] is the editor [memberUid]:
+///
+/// 1. the row opens S22 with both roles and "Chuyển quyền Chủ hộ";
+/// 2. "Người xem" asks first (the dialog), then `changeRole` makes them a
+///    viewer: the check moves, "Đã đổi Vai trò thành Người xem", and the
+///    server has `role: viewer`;
+/// 3. "Chuyển quyền Chủ hộ", confirmed, calls `transferOwnership`: "Vai trò
+///    của bạn giờ là Người ghi" and the actions go; the server has the
+///    member as owner, the old owner as editor, and `owner_uid` the member;
+/// 4. the roles of before come back over REST (the user owner again, the
+///    member an editor, `owner_uid` the user), the app says "Vai trò của bạn
+///    giờ là Chủ hộ", and back goes to S21 for the rest of the flow.
+Future<void> _changeRoleAndTransfer(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required String ownerUid,
+  required String memberUid,
+  required Finder memberRow,
+}) async {
+  final household = '$householdsCollection/$householdId';
+  Finder inDetail(Finder matching) =>
+      find.descendant(of: find.byType(MemberDetailBody), matching: matching);
+  Finder roleRow(String role) => find
+      .ancestor(
+        of: inDetail(find.text(role)),
+        matching: find.byType(TwoLineRow),
+      )
+      .last;
+  final transfer = find.text(l10n.transferOwnershipAction);
+
+  // 1. S22 of the new member.
+  await _tap(tester, memberRow);
+  await _pumpUntilFound(tester, inDetail(transfer));
+  expect(find.text(l10n.memberDetailTitle), findsOneWidget);
+  expect(inDetail(find.text(l10n.memberDetailRoleHeading)), findsOneWidget);
+  expect(
+    find.descendant(
+      of: roleRow(l10n.roleEditor),
+      matching: find.byIcon(Icons.check),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '09i-member-detail');
+
+  // 2. Người xem, after the dialog.
+  await _tap(tester, inDetail(find.text(l10n.roleViewer)));
+  expect(find.byType(ConfirmDialog), findsOneWidget);
+  expect(find.text(l10n.changeRoleTitle(l10n.roleViewer)), findsOneWidget);
+  await takeScreenshot(binding, tester, '09j-change-role');
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(ConfirmDialog),
+      matching: find.text(l10n.changeRoleAction),
+    ),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.roleChanged(l10n.roleViewer)));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: roleRow(l10n.roleViewer),
+      matching: find.byIcon(Icons.check),
+    ),
+  );
+  final viewer = await _readDocument(
+    '$household/$membersCollection/$memberUid',
+  );
+  expect(viewer['role']!['stringValue'], 'viewer');
+
+  // 3. Chuyển quyền Chủ hộ, after the dialog.
+  await _tap(tester, inDetail(transfer));
+  expect(find.byType(ConfirmDialog), findsOneWidget);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(ConfirmDialog),
+      matching: find.text(l10n.transferOwnershipConfirm),
+    ),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.yourRoleChanged(l10n.roleEditor)),
+  );
+  await _pumpUntil(tester, () => inDetail(transfer).evaluate().isEmpty);
+  expect(inDetail(find.text(l10n.memberDetailRoleHeading)), findsNothing);
+  expect(inDetail(find.text(l10n.roleOwner)), findsOneWidget);
+  await takeScreenshot(binding, tester, '09k-transferred');
+  final newOwner = await _readDocument(
+    '$household/$membersCollection/$memberUid',
+  );
+  expect(newOwner['role']!['stringValue'], 'owner');
+  final oldOwner = await _readDocument(
+    '$household/$membersCollection/$ownerUid',
+  );
+  expect(oldOwner['role']!['stringValue'], 'editor');
+  final transferred = await _readDocument(household);
+  expect(transferred['owner_uid']!['stringValue'], memberUid);
+
+  // 4. The roles of before, over REST, for the rest of the flow.
+  await _setRole(householdId, memberUid, 'editor');
+  await _setRole(householdId, ownerUid, 'owner');
+  await _setOwnerUid(householdId, ownerUid);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.yourRoleChanged(l10n.roleOwner)),
+  );
+  await _pumpUntilFound(tester, inDetail(transfer));
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 }
 
 /// Story 2.5 for the second person [uid], an editor of "Nhà E2E"
