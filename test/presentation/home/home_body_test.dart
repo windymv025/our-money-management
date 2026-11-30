@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -13,6 +14,7 @@ import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -52,6 +54,78 @@ void main() {
   setUpAll(() async {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
     en = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  group('the sync status at the top of Home (UX-DR384)', () {
+    testWidgets('0 changes waiting: no line, and never "all up to date"', (
+      tester,
+    ) async {
+      await pumpShell(tester, pendingChanges: MemoryPendingChangesRepository());
+
+      expect(find.byType(PendingSyncPill), findsNothing);
+      expect(find.byIcon(Icons.sync), findsNothing);
+      expect(find.textContaining('đồng bộ'), findsNothing);
+    });
+
+    testWidgets('2 changes waiting: "2 Giao dịch chờ đồng bộ" first, as one '
+        'labelled node; gone again at 0', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final pending = MemoryPendingChangesRepository(count: 2);
+      await pumpShell(tester, pendingChanges: pending);
+
+      final line = find.text(vi.homePendingSyncCount(2));
+      expect(line, findsOneWidget);
+      expect(vi.homePendingSyncCount(2), '2 Giao dịch chờ đồng bộ');
+      expect(
+        find.ancestor(of: line, matching: find.byType(PendingSyncPill)),
+        findsOneWidget,
+      );
+      // Above the first section, "Kỳ này".
+      expect(
+        tester.getBottomLeft(find.byType(PendingSyncPill)).dy,
+        lessThan(tester.getTopLeft(find.text(vi.homePeriodHeading)).dy),
+      );
+      expect(find.bySemanticsLabel(vi.homePendingSyncCount(2)), findsOneWidget);
+
+      pending.count = 0;
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingSyncPill), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('expanded: Home and the sidebar each have their line', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        size: expandedSize,
+        pendingChanges: MemoryPendingChangesRepository(count: 2),
+      );
+
+      expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _sidebar,
+          matching: find.text(vi.pendingSyncCount(2)),
+        ),
+        findsOneWidget,
+      );
+      expect(vi.pendingSyncCount(2), '2 thay đổi chờ đồng bộ');
+    });
+
+    testWidgets('in English, with 200% text at 360: nothing overflows', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        locale: const Locale('en'),
+        textScale: 2,
+        pendingChanges: MemoryPendingChangesRepository(count: 2),
+      );
+
+      expect(find.text(en.homePendingSyncCount(2)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Home of a new household', () {

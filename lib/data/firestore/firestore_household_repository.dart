@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/join_household.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
     show functionsRegion;
@@ -351,6 +352,8 @@ Stream<List<HouseholdMembership>> membershipsFromSnapshots(
 /// - [watchHousehold] listens to the household, the user's own member
 ///   document and the two settings documents, joined by
 ///   [combineHouseholdDocuments].
+/// - Offline ([connectivity]), every Command call below fails at once with
+///   [NetworkRequiredFailure], without calling it or reporting anything.
 /// - [create] calls `createHousehold` in [functionsRegion]. It never throws;
 ///   a failure other than the network goes to [reporter] as a
 ///   [CreateHouseholdFailedError] with the error code only.
@@ -373,8 +376,14 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
     FirebaseFirestore? firestore,
     FirebaseFunctions? functions,
     this.isWeb = kIsWeb,
+    this.connectivity,
   }) : _firestoreOverride = firestore,
        _functionsOverride = functions;
+
+  /// Checked before every Command ([mayReachCommands]): offline, [create],
+  /// [checkInvite] and [redeemInvite] fail at once with
+  /// [NetworkRequiredFailure]. `null` checks nothing.
+  final ConnectivityService? connectivity;
 
   final FirebaseFirestore? _firestoreOverride;
   final FirebaseFunctions? _functionsOverride;
@@ -468,6 +477,9 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
 
   @override
   Future<Result<void, Failure>> create(CreateHouseholdRequest request) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
     try {
       await _functions
           .httpsCallable(createHouseholdCommand)
@@ -501,6 +513,9 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
     String code, {
     required bool join,
   }) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
     final Object? data;
     try {
       final result = await _functions

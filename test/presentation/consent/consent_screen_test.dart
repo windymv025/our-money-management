@@ -13,7 +13,9 @@ import 'package:our_money/presentation/splash/splash_screen.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_consent_repository.dart';
+import '../../support/offline_command_repositories.dart';
 
 final Uri _policyUrl = Uri.parse('https://ourmoney.example/privacy');
 
@@ -527,5 +529,31 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       semantics.dispose();
     });
+  });
+
+  testWidgets('offline through the Firestore adapter (Story 2.8): "Cần mạng" '
+      'at once, and no Command is called', (tester) async {
+    final connectivity = FakeConnectivityService.offline();
+    final consent = OfflineCommandsConsentRepository(
+      FakeConsentRepository.none(),
+      connectivity: connectivity,
+    );
+    await pumpAuthApp(
+      tester,
+      auth: FakeAuthService.signedIn(),
+      consent: consent,
+      connectivity: connectivity,
+    );
+
+    await _agree(tester, l10n);
+
+    expect(find.text(l10n.consentNetworkRequired), findsOneWidget);
+    expect(pathOf(tester), AppRoutes.consent);
+
+    await tapText(tester, l10n.authTryAgain);
+    expect(find.text(l10n.consentNetworkRequired), findsOneWidget);
+    expect(connectivity.checks, 2);
+    expect(consent.functions.names, isEmpty);
+    expect(consent.reporter.recorded, isEmpty);
   });
 }

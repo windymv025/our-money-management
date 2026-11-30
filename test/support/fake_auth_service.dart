@@ -16,6 +16,7 @@ import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
@@ -244,6 +245,9 @@ class FakeAuthService implements AuthService {
 /// [appUpdateLauncher] (by default the app's, which opens the Play page of
 /// [flavor] through the link opener, or updates the web page) and [flavor]
 /// (`dev` by default).
+///
+/// [connectivity] (by default always online) says whether the device is
+/// online.
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
@@ -263,6 +267,7 @@ Widget appWithAuth(
   AppVersion? runningVersion,
   AppUpdateLauncher? appUpdateLauncher,
   AppClock? clock,
+  ConnectivityService? connectivity,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -305,6 +310,8 @@ Widget appWithAuth(
       homeScreenHint ?? const NoHomeScreenHintService(),
     ),
     isWebProvider.overrideWithValue(isWeb),
+    if (connectivity != null)
+      connectivityServiceProvider.overrideWithValue(connectivity),
     flavorProvider.overrideWithValue(flavor),
     if (featureFlags != null)
       featureFlagsProvider.overrideWithValue(featureFlags),

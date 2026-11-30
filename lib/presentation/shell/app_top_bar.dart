@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -25,6 +26,9 @@ enum AppTopBarLeading {
 /// button when [leading] asks for one. A tab root shows [titleWidget] (the
 /// household switcher and role chip) instead of the [title] text when
 /// given.
+///
+/// While the device is offline, the [OfflineBanner] shows right under the
+/// bar, on the same background, and the bar grows by its height.
 ///
 /// The background is `surface` at [topAppBarOpacity] with a
 /// [barBackdropBlur] blur, solid and unblurred under high contrast, with the
@@ -116,7 +120,14 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             color: highContrast
                 ? colors.surface
                 : colors.surface.withValues(alpha: topAppBarOpacity),
-            child: Material(type: MaterialType.transparency, child: bar),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [bar, const OfflineBanner()],
+              ),
+            ),
           ),
         ),
       ),

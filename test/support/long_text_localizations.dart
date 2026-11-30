@@ -69,6 +69,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.pendingSyncCount(count));
 
   @override
+  String homePendingSyncCount(int count) =>
+      lengthened(_base.homePendingSyncCount(count));
+
+  @override
   String signOutPendingTitle(int count) =>
       lengthened(_base.signOutPendingTitle(count));
 

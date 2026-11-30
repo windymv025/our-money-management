@@ -52,6 +52,7 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
+import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -68,6 +69,7 @@ import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_servic
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
 import 'support/screenshots.dart';
+import 'support/toggle_connectivity_service.dart';
 import 'support/web_update_stub.dart';
 
 const String _emulatorHostDefine = String.fromEnvironment('EMULATOR_HOST');
@@ -97,6 +99,16 @@ void main() {
 
   setUpAll(() async {
     await const FirebaseBackendInitializer().initialize(_emulator);
+    // The cache of AD-2 is asked for at start, before anything reads.
+    final settings = FirebaseFirestore.instance.settings;
+    expect(settings.cacheSizeBytes, Settings.CACHE_SIZE_UNLIMITED);
+    expect(settings.persistenceEnabled, isTrue);
+    if (kIsWeb) {
+      expect(
+        settings.webPersistentTabManager,
+        isA<WebPersistentMultipleTabManager>(),
+      );
+    }
   });
 
   testWidgets('sign-in and consent on the Emulator, the navigation frame, '
@@ -159,8 +171,17 @@ void main() {
       expect(createHomeScreenHintService().wasShown, isTrue);
     }
 
-    // Nothing reads Firestore before sign-in: the shared-computer choice
-    // must reach the Firestore settings first.
+    // Offline is played by hand (Story 2.8): the banner, and the check
+    // before every Command, follow it.
+    final connectivity = ToggleConnectivityService();
+    addTearDown(connectivity.close);
+
+    // In the app nothing reads Firestore before sign-in, so the
+    // shared-computer choice still reaches the Firestore settings before
+    // the instance exists. Not here on web: `useFirestoreEmulator` (in
+    // setUpAll) created the instance with the persistent cache, so the
+    // choice only changes the requested settings, not the cache in use
+    // (docs/firebase-environments.md, Story 2.8).
     await tester.pumpWidget(
       AppRestartScope(
         // A restart reloads the page on web; here it only counts.
@@ -172,17 +193,27 @@ void main() {
           authServiceProvider.overrideWithValue(
             FirebaseAuthService(reporter: reporter),
           ),
+          connectivityServiceProvider.overrideWithValue(connectivity),
           consentRepositoryProvider.overrideWithValue(
-            FirestoreConsentRepository(reporter: reporter),
+            FirestoreConsentRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
           ),
           userSettingsRepositoryProvider.overrideWithValue(
             FirestoreUserSettingsRepository(reporter: reporter),
           ),
           householdRepositoryProvider.overrideWithValue(
-            FirestoreHouseholdRepository(reporter: reporter),
+            FirestoreHouseholdRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
           ),
           membersRepositoryProvider.overrideWithValue(
-            FirestoreMembersRepository(reporter: reporter),
+            FirestoreMembersRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
           ),
           // The system share sheet would leave the app: the test keeps
           // the text instead.
@@ -236,6 +267,9 @@ void main() {
     await _pumpUntilFound(tester, find.byType(ConsentScreen));
     expect(FirebaseAuth.instance.currentUser?.email, email);
     final uid = FirebaseAuth.instance.currentUser!.uid;
+    // The shared-computer choice asked for a memory cache. This checks only
+    // the requested setting: on the Emulator on web the Firestore instance
+    // already exists with the persistent cache, which stays in use.
     if (kIsWeb) {
       expect(FirebaseFirestore.instance.settings.persistenceEnabled, isFalse);
     }
@@ -396,10 +430,12 @@ void main() {
       ),
     );
 
-    // Signed out elsewhere: back to S1, error reports off.
+    // Signed out elsewhere: back to S1, error reports off. On web the page
+    // reloads (Story 2.8), so this tab lets go of the shared cache.
     await FirebaseAuth.instance.signOut();
     await _pumpUntilFound(tester, find.byType(SignInScreen));
     await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
+    expect(reloads, kIsWeb ? 1 : 0);
 
     // A wrong password.
     await _tap(tester, find.text(l10n.authSignInWithEmail));
@@ -654,6 +690,17 @@ void main() {
       );
     }
 
+    // Story 2.8: changes made elsewhere show on S21 within 5 seconds; the
+    // app works offline from the cache, and asks for a connection before
+    // anything that needs one.
+    await _liveSyncAndOffline(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+      connectivity: connectivity,
+    );
+
     // Back to the hub.
     await _tap(tester, find.byType(BackButton));
     _expectHub(tester, l10n);
@@ -758,7 +805,9 @@ void main() {
     await takeScreenshot(binding, tester, '14-sign-out-dialog');
 
     // Confirm: signed out, the Firestore cache cleared, S1 (in the device
-    // language again, since the settings were the user's).
+    // language again, since the settings were the user's). The page reloads
+    // once more.
+    final reloadsBeforeSignOut = reloads;
     await tester.tap(
       find.descendant(
         of: find.byType(SignOutDialog),
@@ -768,7 +817,7 @@ void main() {
     await _pumpUntilFound(tester, find.byType(SignInScreen));
     expect(find.byType(SignOutDialog), findsNothing);
     expect(FirebaseAuth.instance.currentUser, isNull);
-    expect(reloads, 1);
+    expect(reloads, reloadsBeforeSignOut + 1);
     // The restarts of Story 2.7 (Android only) build the app again instead.
     expect(restartReloads, 0);
     expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
@@ -1927,4 +1976,292 @@ void _expectEmptyState(
   expect(page.destination, destination);
   expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
   expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
+}
+
+/// The member [_liveSyncAndOffline] adds over REST, as if they joined on
+/// another device.
+const String _syncMemberUid = 'e2e-sync-member';
+
+/// The display name of [_syncMemberUid].
+const String _syncMemberName = 'Mai E2E';
+
+/// How long a change made elsewhere may take to show (NFR-2).
+const Duration _liveSyncLimit = Duration(seconds: 5);
+
+/// Story 2.8 from S21 of the owner of "Nhà E2E" ([householdId]), with no
+/// pending invite:
+///
+/// 1. Live sync: a member joins, their role changes and an invite is made
+///    elsewhere (over REST, past the rules, as the Commands would); each
+///    shows on S21 within [_liveSyncLimit], without a snackbar.
+/// 2. Offline ([connectivity] off and the Firestore network disabled): the
+///    banner shows. On Android the app is built again (as if reopened):
+///    Home of "Nhà E2E" with its Period card, and S21 with the new member,
+///    all from the cache. On both platforms a new invite says at once that
+///    it needs a connection, and nothing reaches the server.
+/// 3. Online again: the banner goes.
+/// 4. The invite is revoked and the member removed over REST; the flow
+///    goes on from S21 as before.
+Future<void> _liveSyncAndOffline(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required ToggleConnectivityService connectivity,
+}) async {
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+  await _pumpUntilFound(tester, find.text(l10n.pendingInvitesEmpty));
+  final memberRow = find.ancestor(
+    of: find.text(_syncMemberName),
+    matching: find.byType(TwoLineRow),
+  );
+  final banner = find.text(l10n.offlineBanner);
+  expect(banner, findsNothing);
+  // A snackbar of an earlier step (such as "Đã thu hồi Lời mời") goes
+  // first, so any snackbar below would come from the changes made
+  // elsewhere.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+
+  // 1. Live sync, timed from the server write to the row on screen.
+  final membershipId = await _addSyncMember(householdId);
+  await _expectWithinLiveSync(tester, find.text(_syncMemberName), 'joined');
+  expect(
+    find.descendant(of: memberRow, matching: find.text(l10n.roleEditor)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '16a-member-joined');
+
+  await _setRole(householdId, _syncMemberUid, 'viewer');
+  await _expectWithinLiveSync(
+    tester,
+    find.descendant(of: memberRow, matching: find.text(l10n.roleViewer)),
+    'role changed',
+  );
+
+  final inviteId = await _addSyncInvite(householdId);
+  await _expectWithinLiveSync(
+    tester,
+    find.text(l10n.inviteRemainingDays(7)),
+    'invite made',
+  );
+
+  // 2. Offline: the banner, under the top bar.
+  connectivity.online = false;
+  await FirebaseFirestore.instance.disableNetwork();
+  await _pumpUntilFound(tester, banner);
+  expect(
+    find.descendant(
+      of: find.byType(AppTopBar),
+      matching: find.byType(OfflineBanner),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '16b-offline');
+
+  // Android: the app built again while offline opens the household from
+  // the cache. (On web a restart reloads the page, which the test cannot.)
+  if (!kIsWeb) {
+    final restart = ProviderScope.containerOf(
+      tester.element(find.byType(OurMoneyApp)),
+    ).read(appRestarterProvider);
+    // Not awaited at once: the restart waits for a frame, which only the
+    // test pumps.
+    final restarted = restart(() async {});
+    await _pumpUntilFound(tester, find.byType(PeriodCard));
+    await restarted;
+    _expectNewHome(tester, l10n);
+    expect(banner, findsOneWidget);
+    ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
+        .read(routerProvider)
+        .go(AppRoutes.householdMembers);
+    await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+    await _pumpUntilFound(tester, memberRow);
+    expect(
+      find.descendant(of: memberRow, matching: find.text(l10n.roleViewer)),
+      findsOneWidget,
+    );
+    expect(banner, findsOneWidget);
+    await takeScreenshot(binding, tester, '16c-offline-reopened');
+  }
+
+  // A new invite needs a connection: said at once, nothing written.
+  final invitesBefore = (await _readInvites(householdId)).length;
+  await _tap(tester, find.text(l10n.inviteCreateAction));
+  final asked = Stopwatch()..start();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(InviteSheet),
+      matching: find.text(l10n.roleEditor),
+    ),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.inviteNetworkRequired),
+    timeout: const Duration(seconds: 2),
+  );
+  asked.stop();
+  debugPrint(
+    'Story 2.8: needs-network answer in ${asked.elapsedMilliseconds} ms',
+  );
+  expect(find.text(l10n.inviteCodeLabel), findsNothing);
+  expect(await _readInvites(householdId), hasLength(invitesBefore));
+  await takeScreenshot(binding, tester, '16d-needs-network');
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(InviteSheet),
+      matching: find.text(l10n.commonClose),
+    ),
+  );
+  expect(find.byType(InviteSheet), findsNothing);
+
+  // 3. Online again: the banner goes.
+  await FirebaseFirestore.instance.enableNetwork();
+  connectivity.online = true;
+  await _pumpUntil(tester, () => banner.evaluate().isEmpty);
+
+  // 4. Clean up: the invite revoked and the member removed elsewhere.
+  await _revokeOnServer(householdId, inviteId);
+  await _setStatus(householdId, _syncMemberUid, 'removed');
+  await _setMembershipStatus(householdId, membershipId, 'removed');
+  await _pumpUntil(tester, () => memberRow.evaluate().isEmpty);
+  await _pumpUntilFound(tester, find.text(l10n.pendingInvitesEmpty));
+  expect(await _readInvites(householdId), hasLength(invitesBefore));
+}
+
+/// Pumps until [finder] finds something, failing after [_liveSyncLimit] or
+/// when a snackbar shows: a change made elsewhere shows without any
+/// message. Prints how long it took ([what]).
+Future<void> _expectWithinLiveSync(
+  WidgetTester tester,
+  Finder finder,
+  String what,
+) async {
+  final watch = Stopwatch()..start();
+  while (finder.evaluate().isEmpty) {
+    if (watch.elapsed > _liveSyncLimit) {
+      fail('Story 2.8: "$what" did not show within $_liveSyncLimit');
+    }
+    await tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  watch.stop();
+  debugPrint('Story 2.8: "$what" showed in ${watch.elapsedMilliseconds} ms');
+  await tester.pumpAndSettle();
+  expect(find.byType(SnackBar), findsNothing);
+}
+
+/// Adds [_syncMemberUid] to household [householdId] as an active editor,
+/// with a new membership, on the Emulator past the rules, as
+/// `redeemInvite` would (`functions/test/support/members.ts`); returns the
+/// ID of the membership.
+Future<String> _addSyncMember(String householdId) async {
+  final membershipId = newId();
+  final now = DateTime.now().toUtc().toIso8601String();
+  final household = '$householdsCollection/$householdId';
+  final membership = await http.post(
+    Uri.parse(
+      '$_firestoreRest/$household/memberships?documentId=$membershipId',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'id': {'stringValue': membershipId},
+        'uid': {'stringValue': _syncMemberUid},
+        'status': {'stringValue': 'active'},
+        'created_at': {'timestampValue': now},
+      },
+    }),
+  );
+  expect(membership.statusCode, 200, reason: membership.body);
+  final member = await http.post(
+    Uri.parse(
+      '$_firestoreRest/$household/$membersCollection'
+      '?documentId=$_syncMemberUid',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'uid': {'stringValue': _syncMemberUid},
+        'role': {'stringValue': 'editor'},
+        'status': {'stringValue': 'active'},
+        'membership_id': {'stringValue': membershipId},
+        'write_locked': {'booleanValue': false},
+        'is_child': {'booleanValue': false},
+        'display_name': {'stringValue': _syncMemberName},
+        'joined_at': {'timestampValue': now},
+      },
+    }),
+  );
+  expect(member.statusCode, 200, reason: member.body);
+  return membershipId;
+}
+
+/// Sets the `status` of membership [membershipId] in household
+/// [householdId] on the Emulator, skipping the rules as a Command does.
+Future<void> _setMembershipStatus(
+  String householdId,
+  String membershipId,
+  String status,
+) async {
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/memberships/'
+      '$membershipId?updateMask.fieldPaths=status',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'status': {'stringValue': status},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
+
+/// Adds a viewer invite to household [householdId] on the Emulator past the
+/// rules, as the owner's other device would; returns its ID.
+Future<String> _addSyncInvite(String householdId) async {
+  final inviteId = newId();
+  final now = DateTime.now().toUtc().toIso8601String();
+  final response = await http.post(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/$invitesCollection'
+      '?documentId=$inviteId',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'id': {'stringValue': inviteId},
+        'code': {'stringValue': 'SYNC000000000000000000000000'},
+        'role': {'stringValue': 'viewer'},
+        'created_by': {'stringValue': 'e2e-other-device'},
+        'created_at': {'timestampValue': now},
+        'server_updated_at': {'timestampValue': now},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+  return inviteId;
+}
+
+/// Revokes invite [inviteId] of household [householdId] on the Emulator
+/// past the rules.
+Future<void> _revokeOnServer(String householdId, String inviteId) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/$invitesCollection/'
+      '$inviteId?updateMask.fieldPaths=revoked_at'
+      '&updateMask.fieldPaths=server_updated_at',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'revoked_at': {'timestampValue': now},
+        'server_updated_at': {'timestampValue': now},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
 }

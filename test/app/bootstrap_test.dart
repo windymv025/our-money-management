@@ -25,6 +25,7 @@ import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -34,6 +35,7 @@ import 'package:our_money/services/push_service.dart';
 import '../support/auth_harness.dart' show setDeviceLocales;
 import '../support/fake_analytics_service.dart';
 import '../support/fake_auth_service.dart';
+import '../support/fake_connectivity_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_error_reporter.dart';
 import '../support/fake_feature_flags.dart';
@@ -50,15 +52,19 @@ FlutterErrorDetails _details(Object error) => FlutterErrorDetails(
 );
 
 class _FakeBackend implements BackendInitializer {
-  new({this.error, this.hang = false});
+  new({this.error, this.hang = false, this.log});
 
   final Error? error;
   final bool hang;
   final List<BackendTarget> targets = [];
 
+  /// A list shared with other fakes, to check the order of calls.
+  final List<String>? log;
+
   @override
   Future<void> initialize(BackendTarget target) {
     targets.add(target);
+    log?.add('initialize');
     if (hang) return Completer<void>().future;
     final failure = error;
     if (failure != null) return Future.error(failure);
@@ -99,6 +105,8 @@ void main() {
       final localData = FakeLocalDataRepository();
       final households = FakeHouseholdRepository.owner();
       final members = FakeMembersRepository();
+      final connectivity = FakeConnectivityService();
+      final reloads = FakePageReloader();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -111,8 +119,14 @@ void main() {
         analytics: analytics,
         settings: settings,
         localData: localData,
+        connectivity: connectivity,
+        reload: reloads.call,
       );
       await tester.pumpAndSettle();
+
+      // Nothing was left to clear: the app runs, without a reload.
+      expect(localData.leftoverClears, 1);
+      expect(reloads.reloads, 0);
 
       expect(backend.targets, [target]);
       expect(reporter.recorded, isEmpty);
@@ -129,6 +143,7 @@ void main() {
       expect(container.read(localDataRepositoryProvider), same(localData));
       expect(container.read(householdRepositoryProvider), same(households));
       expect(container.read(membersRepositoryProvider), same(members));
+      expect(container.read(connectivityServiceProvider), same(connectivity));
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
@@ -203,6 +218,43 @@ void main() {
     }
   });
 
+  testWidgets('when leftovers of an earlier clearing were just removed, '
+      'bootstrap reloads the page instead of running the app', (tester) async {
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      final log = <String>[];
+      final localData = FakeLocalDataRepository(log: log)..leftovers = true;
+      final reloads = FakePageReloader(log: log);
+      final backend = _FakeBackend(log: log);
+      bootstrap(
+        Flavor.dev,
+        target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+        backend: backend,
+        reporter: RecordingErrorReporter(),
+        auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
+        localData: localData,
+        connectivity: FakeConnectivityService(),
+        reload: reloads.call,
+        isWeb: true,
+      );
+      await tester.pumpAndSettle();
+
+      // After the backend started (the settings are set), before any read.
+      expect(backend.targets, hasLength(1));
+      expect(log, ['initialize', 'clearLeftovers', 'reload']);
+      expect(find.byType(AppShell), findsNothing);
+      expect(find.byType(ProviderScope), findsNothing);
+    } finally {
+      releaseSemanticsForTest();
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
   testWidgets('without auth, bootstrap installs the Firebase adapter with '
       'its reporter and the app language', (tester) async {
     final reporter = RecordingErrorReporter();
@@ -253,6 +305,12 @@ void main() {
       expect(members, isA<FirestoreMembersRepository>());
       members as FirestoreMembersRepository;
       expect(members.reporter, same(reporter));
+      // One connectivity adapter, which the Command adapters check too.
+      final connectivity = container.read(connectivityServiceProvider);
+      expect(connectivity, isA<ConnectivityPlusService>());
+      expect(households.connectivity, same(connectivity));
+      expect(members.connectivity, same(connectivity));
+      expect(consent.connectivity, same(connectivity));
       // S5 never shows outside the web.
       expect(
         container.read(homeScreenHintServiceProvider),

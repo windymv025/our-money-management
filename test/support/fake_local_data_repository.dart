@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 
 /// A [LocalDataRepository] for tests: counts [clear] calls, optionally waits
-/// for [hold] or throws [error], and adds `clear` to [log].
+/// for [hold] or throws [error], and adds `clear` to [log]; counts
+/// [clearLeftovers] calls, which answer [leftovers].
 class FakeLocalDataRepository implements LocalDataRepository {
   /// Creates the fake, adding its calls to [log] when given.
   new({this.log});
@@ -19,6 +20,19 @@ class FakeLocalDataRepository implements LocalDataRepository {
 
   /// When set, [clear] throws it (a broken adapter: the port never throws).
   Exception? error;
+
+  /// What [clearLeftovers] returns.
+  bool leftovers = false;
+
+  /// How many times [clearLeftovers] was called.
+  int leftoverClears = 0;
+
+  @override
+  Future<bool> clearLeftovers() async {
+    leftoverClears++;
+    log?.add('clearLeftovers');
+    return leftovers;
+  }
 
   @override
   Future<void> clear() async {

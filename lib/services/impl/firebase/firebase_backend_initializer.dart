@@ -44,6 +44,25 @@ FirebaseOptions projectOptionsFor(Flavor flavor, {required bool isWeb}) =>
         isWeb ? ProdFirebaseOptions.web : ProdFirebaseOptions.android,
     };
 
+/// The Firestore cache of every platform (AD-2): persistent and without a
+/// size limit, so nothing the reports need is ever evicted; on web shared
+/// by every tab of the app.
+///
+/// The `cloud_firestore` settings setter merges new settings into these,
+/// so the shared-computer choice (AD-15) can still switch to a memory cache
+/// while the instance has not been created (nothing reads Firestore before
+/// sign-in). On the Emulator on web, `useFirestoreEmulator` creates the
+/// instance at start, so there the choice cannot change the cache. Nor can
+/// it in a web session that starts while another tab of the app still
+/// holds the cache left by a failed clear: the retried `clearPersistence`
+/// at start creates the instance with these settings
+/// (`LocalDataRepository.clearLeftovers`).
+const Settings firestoreCacheSettings = Settings(
+  persistenceEnabled: true,
+  cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  webPersistentTabManager: WebPersistentMultipleTabManager(),
+);
+
 /// The `--dart-define=RECAPTCHA_SITE_KEY=…` value: the reCAPTCHA Enterprise
 /// site key App Check uses on web.
 const String _recaptchaSiteKeyDefine = String.fromEnvironment(
@@ -59,6 +78,8 @@ const String _recaptchaSiteKeyDefine = String.fromEnvironment(
 ///   [StateError], because `prod` enforces App Check).
 /// - Emulator: initializes project `demo-ourmoney` and points Auth,
 ///   Firestore, Functions and Storage at the Emulator; App Check stays off.
+///
+/// Both set [firestoreCacheSettings] right after `Firebase.initializeApp`.
 ///
 /// On Android, Crashlytics and Analytics collection are turned off at every
 /// start (AD-17): both SDKs keep the last setting across launches, and that
@@ -77,11 +98,15 @@ class FirebaseBackendInitializer implements BackendInitializer {
     final host = target.emulatorHost;
     if (host != null) {
       await Firebase.initializeApp(options: emulatorFirebaseOptions);
+      // Before `_useEmulator`: on web `useFirestoreEmulator` creates the
+      // Firestore instance, whose settings cannot change afterwards.
+      _useCacheSettings();
       await _useEmulator(host);
     } else {
       await Firebase.initializeApp(
         options: projectOptionsFor(target.flavor, isWeb: kIsWeb),
       );
+      _useCacheSettings();
       await _activateAppCheck(target.flavor);
     }
     if (!kIsWeb) {
@@ -89,6 +114,10 @@ class FirebaseBackendInitializer implements BackendInitializer {
       await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(false);
     }
   }
+
+  /// Sets [firestoreCacheSettings] on the default Firestore instance.
+  void _useCacheSettings() =>
+      FirebaseFirestore.instance.settings = firestoreCacheSettings;
 
   Future<void> _useEmulator(String host) async {
     // The host is chosen by resolveBackendTarget; the SDKs must not remap it.

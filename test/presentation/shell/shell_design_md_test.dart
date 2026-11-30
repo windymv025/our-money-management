@@ -5,6 +5,8 @@ import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
+import 'package:our_money/presentation/sync/offline_banner.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:yaml/yaml.dart';
 
@@ -102,6 +104,13 @@ void main() {
 
   test('pending-pill icon size', () {
     expect(parsePx(component('pending-pill')['iconSize']), pendingPillIconSize);
+  });
+
+  test('offline-banner min height', () {
+    expect(
+      parsePx(component('offline-banner')['minHeight']),
+      offlineBannerMinHeight,
+    );
   });
 
   test('empty-state', () {

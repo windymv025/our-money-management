@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_error_reporter.dart';
 
 final DateTime _now = DateTime(2026, 11, 24, 10);
@@ -527,6 +528,141 @@ void main() {
         }
       },
     );
+  });
+
+  group('offline (Story 2.8)', () {
+    const invite = NewInvite(
+      householdId: 'h1',
+      id: 'i1',
+      code: 'ABCDEFGHJKMNPQRSTVWXYZ012345',
+      role: HouseholdRole.editor,
+      createdBy: 'owner',
+    );
+
+    test(
+      'createInvite fails at once with the network and writes nothing',
+      () async {
+        final reporter = RecordingErrorReporter();
+        final firestore = _FakeFirestore();
+        final repository = FirestoreMembersRepository(
+          firestore: firestore,
+          reporter: reporter,
+          connectivity: FakeConnectivityService.offline(),
+        );
+
+        expect(
+          await repository.createInvite(invite),
+          const Err<void, Failure>(NetworkRequiredFailure()),
+        );
+        await pumpEventQueue();
+
+        expect(firestore.docs, isEmpty);
+        expect(reporter.recorded, isEmpty);
+      },
+    );
+
+    test(
+      'revokeInvite writes, does not wait, and answers queued at once',
+      () async {
+        final reporter = RecordingErrorReporter();
+        final firestore = _FakeFirestore();
+        final repository = FirestoreMembersRepository(
+          firestore: firestore,
+          reporter: reporter,
+          connectivity: FakeConnectivityService.offline(),
+        );
+
+        // The write never completes (no connection), yet the answer comes.
+        expect(
+          await repository.revokeInvite(householdId: 'h1', inviteId: 'i9'),
+          const Ok<WriteAck, Failure>(WriteAck.queued),
+        );
+        final doc = firestore.docs['households/h1/invites/i9']!;
+        expect(doc.updates.single.keys.toSet(), {
+          'revoked_at',
+          'server_updated_at',
+        });
+
+        // Refused later by the rules: nothing to report.
+        doc.updateDone.completeError(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        await pumpEventQueue();
+        expect(reporter.recorded, isEmpty);
+      },
+    );
+
+    test('the member Commands fail at once with the network, call nothing '
+        'and report nothing', () async {
+      final reporter = RecordingErrorReporter();
+      final functions = _FakeFunctions(_FakeCallable(null));
+      final connectivity = FakeConnectivityService.offline();
+      final repository = FirestoreMembersRepository(
+        functions: functions,
+        reporter: reporter,
+        isWeb: false,
+        connectivity: connectivity,
+      );
+      const failed = Err<void, Failure>(NetworkRequiredFailure());
+
+      expect(
+        await repository.changeRole(
+          householdId: 'h1',
+          memberUid: 'uid-lan',
+          role: HouseholdRole.viewer,
+        ),
+        failed,
+      );
+      expect(
+        await repository.transferOwnership(
+          householdId: 'h1',
+          memberUid: 'uid-lan',
+        ),
+        failed,
+      );
+      expect(
+        await repository.removeMember(householdId: 'h1', memberUid: 'uid-lan'),
+        failed,
+      );
+      expect(await repository.leaveHousehold('h1'), failed);
+      await pumpEventQueue();
+
+      expect(connectivity.checks, 4);
+      expect(functions.names, isEmpty);
+      expect(functions.callable.payloads, isEmpty);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('online, everything goes as before', () async {
+      final functions = _FakeFunctions(_FakeCallable(null));
+      final firestore = _FakeFirestore();
+      final repository = FirestoreMembersRepository(
+        firestore: firestore,
+        functions: functions,
+        isWeb: false,
+        connectivity: FakeConnectivityService(),
+      );
+
+      expect(
+        await repository.leaveHousehold('h1'),
+        const Ok<void, Failure>(null),
+      );
+      expect(functions.names, [leaveHouseholdCommand]);
+      final created = repository.createInvite(invite);
+      await pumpEventQueue();
+      firestore.doc('households/h1/invites/i1').setDone.complete();
+      expect(await created, const Ok<void, Failure>(null));
+      final revoked = repository.revokeInvite(
+        householdId: 'h1',
+        inviteId: 'i1',
+      );
+      await pumpEventQueue();
+      firestore.doc('households/h1/invites/i1').updateDone.complete();
+      expect(await revoked, const Ok<WriteAck, Failure>(WriteAck.confirmed));
+    });
   });
 
   group('member Commands', () {

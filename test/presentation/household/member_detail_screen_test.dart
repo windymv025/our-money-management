@@ -16,8 +16,10 @@ import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_members_repository.dart';
+import '../../support/offline_command_repositories.dart';
 import '../../support/shell_harness.dart';
 
 /// Operating systems with their own goldens: run `flutter test
@@ -714,4 +716,34 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('offline through the Firestore adapter (Story 2.8): "Cần mạng '
+      'để đổi Vai trò" with "Thử lại" at once, and no Command is called', (
+    tester,
+  ) async {
+    final connectivity = FakeConnectivityService.offline();
+    final members = OfflineCommandsMembersRepository(
+      FakeMembersRepository(),
+      connectivity: connectivity,
+    );
+    await pumpShell(
+      tester,
+      location: _lanPath,
+      members: members,
+      connectivity: connectivity,
+    );
+
+    await chooseRole(tester, vi.roleViewer, action: vi.changeRoleAction);
+    await tester.pumpAndSettle();
+    expect(snackBarText(vi.changeRoleNetworkRequired), findsOneWidget);
+    expect(find.text(vi.authTryAgain), findsOneWidget);
+    expect(isChecked(vi.roleEditor), isTrue);
+
+    await tester.tap(find.text(vi.authTryAgain));
+    await tester.pumpAndSettle();
+    expect(snackBarText(vi.changeRoleNetworkRequired), findsOneWidget);
+    expect(connectivity.checks, 2);
+    expect(members.functions.names, isEmpty);
+    expect(members.reporter.recorded, isEmpty);
+  });
 }

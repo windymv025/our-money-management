@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/shell_harness.dart';
 
 /// Operating systems with their own shell goldens: text anti-aliasing
@@ -26,4 +28,21 @@ void main() {
       );
     }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
   }
+
+  // Story 2.8: light, Vietnamese, offline, with 2 changes waiting to sync.
+  testWidgets('home_offline_compact golden', (tester) async {
+    await pumpShell(
+      tester,
+      connectivity: FakeConnectivityService.offline(),
+      pendingChanges: MemoryPendingChangesRepository(count: 2),
+    );
+    expect(tester.takeException(), isNull);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/home_offline_compact.png',
+      ),
+    );
+  }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
 }

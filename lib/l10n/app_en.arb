@@ -246,5 +246,8 @@
   "householdExitTitleUnnamed": "You are no longer in a household",
   "householdExitBody": "The owner removed you from this household, or you left it on another device. This household's data will be removed from this device.",
   "householdExitConfirm": "OK",
-  "householdExitCleaning": "Removing the household's data from this device…"
+  "householdExitCleaning": "Removing the household's data from this device…",
+  "offlineBanner": "Offline · will sync when you're back online",
+  "onlineAgainAnnouncement": "Back online",
+  "homePendingSyncCount": "{count, plural, =1{1 transaction waiting to sync} other{{count} transactions waiting to sync}}"
 }

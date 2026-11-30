@@ -4,6 +4,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -53,8 +54,9 @@ class HouseholdExitGate extends ConsumerWidget {
 }
 
 /// A centred column at most [mediumMaxContentWidth] wide, scrolling when
-/// large text makes it taller than the screen. It lives outside the
-/// Navigator, so it scopes and names its own route ([title]).
+/// large text makes it taller than the screen, under the [OfflineBanner].
+/// It lives outside the Navigator, so it scopes and names its own route
+/// ([title]).
 class _HouseholdExitPage extends StatelessWidget {
   const new({required this.title, required this.child});
 
@@ -69,29 +71,35 @@ class _HouseholdExitPage extends StatelessWidget {
     label: title,
     child: Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            const padding = EdgeInsets.all(AppSpacing.margin);
-            return SingleChildScrollView(
-              padding: padding,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - padding.vertical).clamp(
-                    0.0,
-                    double.infinity,
-                  ),
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: mediumMaxContentWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const OfflineBanner(),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const padding = EdgeInsets.all(AppSpacing.margin);
+                  return SingleChildScrollView(
+                    padding: padding,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (constraints.maxHeight - padding.vertical)
+                            .clamp(0.0, double.infinity),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: mediumMaxContentWidth,
+                          ),
+                          child: child,
+                        ),
+                      ),
                     ),
-                    child: child,
-                  ),
-                ),
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     ),
