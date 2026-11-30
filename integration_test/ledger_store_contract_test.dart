@@ -270,6 +270,42 @@ void main() {
       expect(mark?.count, 1);
     });
 
+    testWidgets('opened again online from a saved mark, the delta listener '
+        'still brings writes from another device', (tester) async {
+      final h = await _EmulatorStoreHarness.create(rest, uid);
+      addTearDown(h.dispose);
+      await writeSynced(h);
+      await h.store.dispose();
+
+      h.open();
+      expect(
+        await h.store
+            .serverSynced(LedgerChannel.values.toSet())
+            .timeout(const Duration(seconds: 10)),
+        isTrue,
+      );
+      final id = newId();
+      final other = TransactionDto.fromTransaction(
+        expense(id, amount: vnd(392000), createdBy: 'other-device'),
+        accountId: 'A',
+        toAccountId: null,
+        stamp: WriteStamp(
+          writeOp: WriteOp.create,
+          writeId: newId(),
+          editedAt: DateTime.now().toUtc(),
+          updatedBy: 'other-device',
+        ),
+      ).toMap()..remove(LedgerFields.serverUpdatedAt);
+      await h.serverWrite('transactions/$id', other);
+
+      // No reconcileNow: only the listener on `server_updated_at >= mark`.
+      final state = await h.waitFor(
+        (state) => state.snapshot.transaction(id) != null,
+        timeout: const Duration(seconds: 5),
+      );
+      expect(state.snapshot.transaction(id)!.amount, vnd(392000));
+    });
+
     testWidgets('reconciling pulls in a document older than the mark', (
       tester,
     ) async {
@@ -314,6 +350,54 @@ void main() {
       expect(state.snapshot.transaction(hiddenId)!.amount, vnd(7000));
       final key = ledgerMarkKey(h.householdId, sharedZone, 'transactions');
       await _eventually(() async => (await h.marks.read(key))?.count == 2);
+    });
+
+    testWidgets('reconciling offline skips the round; online it runs', (
+      tester,
+    ) async {
+      final h = await _EmulatorStoreHarness.create(rest, uid);
+      addTearDown(h.dispose);
+      await writeSynced(h);
+      // Opened again with the saved mark, so the listener asks only for
+      // documents at or after it.
+      await h.store.dispose();
+      h.open();
+      expect(
+        await h.store
+            .serverSynced(LedgerChannel.values.toSet())
+            .timeout(const Duration(seconds: 15)),
+        isTrue,
+      );
+
+      await h.goOffline();
+      final hiddenId = newId();
+      final hidden = TransactionDto.fromTransaction(
+        expense(hiddenId, amount: vnd(9000), createdBy: 'other-device'),
+        accountId: 'A',
+        toAccountId: null,
+        stamp: WriteStamp(
+          writeOp: WriteOp.create,
+          writeId: newId(),
+          editedAt: DateTime.utc(2020),
+          updatedBy: 'other-device',
+        ),
+      ).toMap()..[LedgerFields.serverUpdatedAt] = DateTime.utc(2020);
+      await rest.set('households/${h.householdId}/transactions/$hiddenId', {
+        for (final entry in hidden.entries)
+          if (entry.value is! ServerTime) entry.key: entry.value,
+      });
+
+      // Offline: the round is skipped, without an error.
+      await h.source.reconcileNow().timeout(const Duration(seconds: 30));
+      expect(h.store.current.snapshot.transaction(hiddenId), isNull);
+
+      // Online again: the delta listener never asks for a document stamped
+      // before the mark, the next round pulls it in.
+      await h.goOnline();
+      await _eventually(() async {
+        await h.source.reconcileNow();
+        return h.store.current.snapshot.transaction(hiddenId) != null;
+      }, timeout: const Duration(seconds: 20));
     });
   });
 }

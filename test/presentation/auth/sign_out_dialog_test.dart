@@ -5,8 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -64,6 +69,38 @@ class _Ports {
   }
 }
 
+/// A memory ledger whose sources add `ledgerClose` to [log] when closed.
+final class _LoggingLedgerBackend implements LedgerBackend {
+  new(this.log);
+
+  final List<String> log;
+  final MemoryLedgerBackend _inner = MemoryLedgerBackend(MemoryLedgerServer());
+
+  @override
+  LedgerSource source(LedgerScope scope) =>
+      _LoggingLedgerSource(_inner.source(scope), log);
+
+  @override
+  LedgerWriter writer(LedgerScope scope, AccountLookup accounts) =>
+      _inner.writer(scope, accounts);
+}
+
+final class _LoggingLedgerSource implements LedgerSource {
+  new(this._inner, this._log);
+
+  final LedgerSource _inner;
+  final List<String> _log;
+
+  @override
+  Stream<LedgerSourceState> watch() => _inner.watch();
+
+  @override
+  Future<void> close() {
+    _log.add('ledgerClose');
+    return _inner.close();
+  }
+}
+
 /// The whole sign-out, in order.
 const List<String> _fullSignOut = [
   'removeDeviceToken',
@@ -79,6 +116,7 @@ Future<void> _pump(
   Locale locale = fallbackLocale,
   double textScale = 1,
   PendingChangesRepository? pendingChanges,
+  LedgerBackend? ledger,
 }) => pumpAuthApp(
   tester,
   auth: ports.auth,
@@ -88,6 +126,7 @@ Future<void> _pump(
   pendingChanges: pendingChanges ?? ports.pending,
   push: ports.push,
   pageReloader: ports.reloader.call,
+  ledger: ledger,
   location: '/household/settings',
   size: size,
   locale: locale,
@@ -169,7 +208,7 @@ void main() {
     testWidgets('on a phone, S34 › Tài khoản › Đăng xuất opens S36; '
         'confirming signs out in order and shows S1', (tester) async {
       final ports = _Ports();
-      await _pump(tester, ports);
+      await _pump(tester, ports, ledger: _LoggingLedgerBackend(ports.log));
       await _openFromSettings(tester, vi);
 
       expect(_inDialog(find.text(vi.signOutTitle)), findsOneWidget);
@@ -187,14 +226,14 @@ void main() {
       await tester.tap(_button(vi.signOutAction));
       await tester.pumpAndSettle();
 
-      // The consent and settings listeners are closed after signing out
-      // and before the cache is cleared.
+      // The consent and settings listeners and the ledger sync are closed
+      // after signing out and before the cache is cleared.
       expect(ports.log.sublist(0, 2), ['removeDeviceToken', 'signOut']);
       expect(
-        ports.log.sublist(2, 4),
-        unorderedEquals(['consentCancel', 'settingsCancel']),
+        ports.log.sublist(2, 5),
+        unorderedEquals(['consentCancel', 'settingsCancel', 'ledgerClose']),
       );
-      expect(ports.log.sublist(4), ['clear', 'reload']);
+      expect(ports.log.sublist(5), ['clear', 'reload']);
       expect(ports.auth.user, isNull);
       expect(ports.reloader.reloads, 1);
       expect(find.byType(SignOutDialog), findsNothing);

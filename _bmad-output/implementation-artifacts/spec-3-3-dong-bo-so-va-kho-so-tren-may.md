@@ -2,7 +2,7 @@
 title: 'Story 3.3: Đồng bộ sổ và kho sổ trên máy'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-progress'
+status: 'done'
 baseline_revision: '1dce5b52b6e43428563d12d4c7c41805ffc80231'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -10,7 +10,21 @@ context:
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Một lệnh tạo bị máy chủ từ chối vẫn ở lại trong LedgerStore (bản chờ "ma") tới hết phiên, vì feed bỏ qua thay đổi `removed`.
+    evidence: |-
+      Ở mốc 0 (listener không lọc), SDK giao document chờ (server_updated_at = null) rồi, khi bị từ chối, gỡ nó khỏi kết quả bằng thay đổi `removed`; LedgerFeed.apply chỉ thêm/cập nhật nên giữ bản chờ, và _replace giữ mọi document có serverMicros null. Lớp phủ bị bỏ khi confirmed là Err, nên store hiện bản đồng bộ "ma" đó tới lần mở app sau (cache không còn nó). Truy vấn lọc >= mốc không giao bản chờ (server timestamp chờ không khớp bộ lọc), nên chủ yếu xảy ra ở phiên đầu hoặc sau khi dọn cache. Muốn sửa phải xử lý `removed` cho document đang chờ, trái với dòng intent "Bỏ qua thay đổi removed"; cần Vuong quyết định, có thể gộp vào Story 3.3b (outbox, batch bị từ chối).
+    location: >-
+      lib/data/firestore/sync/ledger_feed.dart (apply, _replace); lib/data/firestore/sync/firestore_ledger_source.dart (_onSnapshot)
+    severity: medium
+  - summary: >-
+      Test Web Locks (device_lock_web_test.dart, @TestOn('browser')) không chạy ở đâu cả: CI và local_ci.sh chỉ chạy `flutter test`, và máy này treo khi tải test trình duyệt.
+    evidence: |-
+      .github/workflows/ci.yml và tool/automation/local_ci.sh chỉ chạy `flutter test`, lệnh này bỏ qua test trình duyệt; E2E web dùng InProcessDeviceLock. Trên máy này `flutter test --platform chrome` treo khi nạp ("stalled CanvasKit WASM fetch"), kể cả với một test rỗng trong project mới. Cần thêm bước `flutter test --platform chrome test/services/impl/device_lock_web_test.dart` vào ci.yml và local_ci.sh (sửa .github/ là việc làm tay) trước khi có tác vụ nền thật đầu tiên.
+    location: >-
+      test/services/impl/device_lock_web_test.dart; .github/workflows/ci.yml
+    severity: medium
 ---
 
 <intent-contract>
@@ -115,6 +129,46 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-01 — Review pass
+- verdicts: 36 findings — high 0, medium 8, low 21, false 6, maybe-false 1
+- findings:
+  - `[medium]` `[defer]` (blind) Bản chờ bị từ chối hoặc bị xoá cứng ở lại store mãi vì feed bỏ qua `removed` — có thật với lệnh tạo bị từ chối ở mốc 0 (xem `deferred`). Không có Command nào xoá cứng (`functions/src` không có `.delete()`), nên phần xoá cứng chưa xảy ra. Sửa đúng phải xử lý `removed`, trái với dòng intent "Bỏ qua thay đổi removed".
+  - `[low]` `[reject]` (blind) Listener lỗi không được khởi động lại; kênh không bao giờ `loaded` — Firestore tự thử lại lỗi tạm thời, chỉ báo lỗi vĩnh viễn (permission-denied thì app dọn máy). Hiếm, và sửa cần thêm cơ chế thử lại.
+  - `[low]` `[reject]` (blind) Đối soát chỉ theo số lượng có điểm mù — intent quy định đúng cách so `count()` này.
+  - `[low]` `[reject]` (blind) Mỗi snapshot xử lý lại cả tập kết quả — `apply` khử trùng trước khi đọc DTO, nên chỉ còn bước đổi kiểu rẻ; sau phiên đầu, truy vấn lọc theo mốc nên nhỏ. Đổi sang `docChanges` không phải sửa trực tiếp.
+  - `[false]` `[reject]` (blind) `ledgerWriterProvider` ném lỗi khi backend không khởi động — scope cần `uid` từ Firebase Auth, tức là Firebase app đã có, nên `_firestore()` không ném.
+  - `[low]` `[reject]` (blind) Tác vụ nền lỗi thì im lặng — chưa có tác vụ thật (Never); báo lỗi sẽ thêm cùng tác vụ đầu tiên.
+  - `[low]` `[reject]` (blind) Tác vụ đang chạy không huỷ được — chưa có tác vụ thật; story của từng tác vụ lo.
+  - `[low]` `[reject]` (blind) Mốc nằm trong `localStorage` trên "Máy dùng chung" — intent đã tính trường hợp này (cache bộ nhớ → mốc 0); khoá chỉ chứa ID, không chứa dữ liệu người dùng; đăng xuất thì xoá.
+  - `[low]` `[reject]` (blind) `toTransaction` bỏ `to_amount` khi thiếu `to_currency` — writer luôn ghi cả hai; chỉ document hỏng mới gặp. Sửa là thêm một nhánh kiểm tra.
+  - `[false]` `[reject]` (blind) Tài khoản hai vùng dùng chung một map — AD-22 chỉ đổi vùng Giao dịch; tài khoản không đổi vùng, nên không có cùng ID ở hai vùng.
+  - `[medium]` `[defer]` (blind) Test Web Locks không chạy trong CI — có thật (xem `deferred`); thêm vào CI phải sửa `.github/`.
+  - `[medium]` `[patch]` (blind) Đường lỗi của nguồn Firestore chưa có test — đã thêm `test/data/firestore/sync/firestore_ledger_source_test.dart` (permission-denied im lặng; mã khác báo đúng một `LedgerSyncError` mỗi kênh, không có ID).
+  - `[low]` `[reject]` (blind) Đối soát không chặn chạy chồng và mỗi tab đều đếm — mỗi kênh chỉ chạy một lượt đầu, rồi mỗi giờ một lượt; chỉ tốn thêm vài lần đọc. Sửa cần thêm trạng thái.
+  - `[low]` `[reject]` (blind) `flutter_test_config.dart` trong `test/services/impl/` thay config gốc cho test connectivity — test đó vẫn đạt và không vẽ gì; muốn chuyển thư mục thì phải sửa đường dẫn trong Verification của spec.
+  - `[low]` `[reject]` (edge) Listener lỗi không khởi động lại (trùng với mục blind ở trên) — cùng lý do.
+  - `[low]` `[reject]` (edge) `count()` treo thì các lượt chồng lên nhau — chạy trên Emulator, lượt offline kết thúc nhanh (test mới); mỗi giờ chỉ thêm một lượt.
+  - `[low]` `[reject]` (edge) Số lượng bằng nhau nhưng tập document khác — intent quy định so `count()`.
+  - `[low]` `[reject]` (edge) `replaceAll` giữ document đã xoá cứng — chưa có Command xoá cứng; intent: sổ chỉ xoá mềm.
+  - `[false]` `[reject]` (edge) Tài khoản cùng ID ở hai vùng — không xảy ra, như trên.
+  - `[false]` `[reject]` (edge) `pf:me` ở cả hai đầu một CK sổ chung — bộ lập kế hoạch đặt CK có cả hai đầu của mình vào vùng riêng (`ledger_write_plan.dart:316`).
+  - `[low]` `[reject]` (edge) Hành động trong hàng đợi của memory server ném lỗi — chỉ là test double, `apply` không ném.
+  - `[low]` `[reject]` (edge) `serverSynced` hoàn tất trước lượt đối soát đầu — intent định nghĩa `serverSynced` là snapshot máy chủ đầu tiên.
+  - `[maybe-false]` `[reject]` (edge) Lần ghi mốc đang dở có thể tới sau `clearAll` — `close()` đặt `_closed` đồng bộ, các thao tác `shared_preferences` chạy theo thứ tự; nếu có thật thì `usableMark` vẫn chặn, nên chỉ ở mức low.
+  - `[medium]` `[patch]` (verification) Listener delta mở lại với mốc > 0 chưa được kiểm là còn giao bản ghi mới — đã thêm ca Emulator "opened again online from a saved mark…" (đạt, 0,21 giây) và `test/data/firestore/sync/firestore_values_test.dart` (khứ hồi micro giây chính xác).
+  - `[medium]` `[patch]` (verification) `LedgerSyncError` và nhánh bỏ qua permission-denied chưa có test — cùng bản vá với mục blind ở trên.
+  - `[medium]` `[defer]` (verification) Test Web Locks không chạy ở CI hay local CI — gộp với mục deferred về Web Locks.
+  - `[low]` `[patch]` (verification) Đăng xuất chưa kiểm store sổ đóng trước `clear` — `sign_out_dialog_test.dart` nay kiểm `ledgerClose` đứng trước `clear` (đã thử bỏ dòng `read` thì test hỏng).
+  - `[low]` `[patch]` (verification) Bootstrap chưa kiểm `SyncMarks` dùng chung — `bootstrap_test.dart` nay kiểm backend Firestore cùng reporter và cùng đối tượng `marks` với local data.
+  - `[medium]` `[patch]` (verification) Chưa có gì chứng minh widget gốc tự bật đồng bộ — `bootstrap_test.dart` nay ghi lại lời gọi `source(scope)` mà không đọc provider (đã thử bỏ `listen` thì test hỏng).
+  - `[low]` `[reject]` (verification) Listener lỗi không khởi động lại (trùng với mục blind ở trên) — cùng lý do.
+  - `[low]` `[reject]` (verification) Phạm vi của `flutter_test_config.dart` (trùng với mục blind ở trên) — cùng lý do.
+  - `[medium]` `[patch]` (intent) Không test nào chứng minh bộ lọc `>= mốc` — cùng bản vá ca Emulator mở lại online.
+  - `[low]` `[reject]` (intent) Ca contract Quỹ riêng không phân biệt được lớp phủ với việc adapter giải bí danh — phần giải bí danh đã có trong `ledger_feed_test` ("pf:me is the fund of its transfer side…").
+  - `[false]` `[reject]` (intent) Đối soát giữ bản mới hơn thay vì thay nguyên văn — đây là cách đọc hợp lý của intent: thay nội dung kênh, nhưng không lùi về bản cũ hơn bản đã có.
+  - `[false]` `[reject]` (intent) Sửa `memory_ledger_writer.dart` là đổi 3.2 — Never chỉ cấm đổi giao thức ghi và bộ lập kế hoạch; memory server là test double, và Code Map yêu cầu sửa nó.
+  - `[low]` `[reject]` (intent) `DeviceLock.tryRun` ném lại lỗi của action trong `domain/` — lỗi đó đến từ code của chính bên gọi; `BackgroundTaskRunner.run` không bao giờ ném.
+
 ## Design Notes
 
 **Vì sao nạp nền từ cache rồi mới delta:** store sống trong bộ nhớ nên cần mọi document; listener `>= mốc` chỉ trả phần mới. Nền từ cache không tốn đọc máy chủ; listener lọc giữ chi phí mở lại app nhỏ (Firestore tính đọc lại toàn bộ nếu listener đứt > 30 phút). Đếm kèm mốc phát hiện cache đã mất dữ liệu (soft delete nên số document một kênh không giảm, trừ Command xoá cứng — đối soát lo).
@@ -141,3 +195,47 @@ bool dropOverlay(Overlay o, SyncedEntry? s, Result<void, Failure>? confirmed) =>
 - `flutter test --platform chrome test/services/impl/device_lock_web_test.dart` -- expected: đạt (nếu máy không có Chrome thì ghi lại).
 - `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test/ledger_store_contract_test.dart --flavor dev"` và `ledger_writer_contract_test.dart` trên Android emulator -- expected: đạt.
 - `npx firebase-tools@15.37.0 emulators:exec --project demo-ourmoney "flutter test integration_test/app_test.dart --flavor dev"` trên Android emulator -- expected: đạt.
+
+## Auto Run Result
+
+Status: done
+
+**Thay đổi:** app nay đọc sổ của Hộ đang mở qua đúng một `LedgerStore` (bản đồng bộ cộng lớp phủ lạc quan), nuôi bởi listener delta AD-21 trên 5 kênh. Có mốc `server_updated_at` lưu trên máy kèm số document, về 0 khi dọn cache. Có đối soát `count()` theo kênh, và adapter giải bí danh `pf:` (AD-4) khi đọc. `OptimisticLedgerWriter` cho bản ghi offline hiện ngay. Có `BackgroundTaskRunner` chờ snapshot máy chủ rồi chạy dưới `DeviceLock` (Web Locks trên web). Firestore và memory dùng chung lõi `LedgerFeed`.
+
+**File:**
+- `lib/domain/ledger/ledger_store.dart`, `ledger_backend.dart` — store, port nguồn và backend, writer lạc quan.
+- `lib/domain/sync/background_tasks.dart` — `DeviceLock`, `InProcessDeviceLock`, `BackgroundTaskRunner`.
+- `lib/data/firestore/sync/` — `ledger_feed.dart` (lõi thuần Dart), `sync_marks.dart`, `firestore_values.dart`, `firestore_ledger_source.dart`, `firestore_ledger_backend.dart`.
+- `lib/data/memory/memory_ledger_source.dart`, `memory_ledger_writer.dart` — adapter memory (khi không tới được máy chủ thì xếp hàng, có luồng thay đổi).
+- `lib/data/firestore/ledger_writer/{transaction,account}_dto.dart` — đổi DTO sang entity.
+- `lib/data/firestore/firestore_local_data_repository.dart` — xoá mốc trước khi dọn cache.
+- `lib/services/impl/device_lock/` — Web Locks và bản stub.
+- `lib/app/{providers,bootstrap,app}.dart`, `lib/presentation/auth/sign_out_controller.dart` — nối provider theo scope; gốc app bật đồng bộ.
+- `pubspec.yaml` — `shared_preferences`.
+- `docs/firebase-environments.md` — mục "Ledger sync (Story 3.3)".
+- Test: contract `test/contract/ledger_store_contract.dart` (chạy trên memory và Emulator), `integration_test/ledger_store_contract_test.dart`, unit test cho feed, mốc, giá trị Firestore, nguồn Firestore, store, tác vụ nền, provider, bootstrap, đăng xuất, local data, DTO, khoá web.
+
+**Review:** 36 phát hiện. Đã vá 5 nhóm, đều là test còn thiếu:
+- 3 nhóm medium: listener mở lại với mốc > 0, báo `LedgerSyncError`, gốc app bật đồng bộ.
+- 2 nhóm low: thứ tự đóng store khi đăng xuất, `SyncMarks` dùng chung trong bootstrap.
+
+Hoãn 2 mục, xem `deferred`: lệnh tạo bị từ chối để lại bản "ma" trong store; test Web Locks không chạy ở CI. Bác bỏ 29 mục, lý do từng mục ở Review Triage Log. Vì sao không cần review tiếp (`followup_review_recommended: false`): cả 3 bản vá medium là test, đều đã chạy đạt, và đã thử gỡ đoạn code được bảo vệ thì test hỏng. Rủi ro còn lại nằm ở các mục hoãn.
+
+**Kiểm chứng (2026-12-01):**
+- Đạt:
+  - `flutter pub get` và `dart run build_runner build`.
+  - `dart format --set-exit-if-changed`: exit 0.
+  - `flutter analyze`: No issues found.
+  - `dart run tool/check_imports.dart`: OK.
+  - `flutter test`: 1822 đạt, 1 bỏ qua.
+- Đạt trên Android emulator `Pixel_API_36` với Firebase Emulator (`demo-ourmoney`):
+  - `ledger_store_contract_test.dart`: 12/12.
+  - `ledger_writer_contract_test.dart`: 15/15.
+  - `app_test.dart`: 1/1.
+- Không chạy được: `flutter test --platform chrome test/services/impl/device_lock_web_test.dart` treo khi nạp ("stalled CanvasKit WASM fetch"). Đây là lỗi môi trường máy này: một test rỗng cũng treo như vậy.
+- Đã thêm ca chỉ-Firestore "reconciling offline skips the round; online it runs" để phủ dòng ma trận "Lệch đếm → offline → bỏ lượt".
+
+**Rủi ro còn lại:**
+- Khoá Web Locks chưa từng chạy trong trình duyệt thật.
+- Lệnh tạo bị máy chủ từ chối hiện "ma" trong store tới hết phiên (mục hoãn).
+- Listener lỗi vĩnh viễn (không phải permission-denied) không được khởi động lại. Khi đó kênh chưa `loaded` và tác vụ nền chờ tới khi đổi scope.

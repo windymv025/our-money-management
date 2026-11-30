@@ -9,6 +9,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -40,7 +41,7 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// ([localData], [pendingChanges], [push], [pageReloader]) and
 /// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
 /// the S7 ports ([featureFlags], [runningVersion], [appUpdateLauncher],
-/// [flavor]), and so does [connectivity] (always online).
+/// [flavor]), and so do [connectivity] (always online) and [ledger].
 ///
 /// With [longText], every string is 40% longer ([LongTextLocalizations]).
 /// Returns the app's [GoRouter].
@@ -64,6 +65,7 @@ Future<GoRouter> pumpAuthApp(
   AppVersion? runningVersion,
   AppUpdateLauncher? appUpdateLauncher,
   ConnectivityService? connectivity,
+  LedgerBackend? ledger,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   String? location,
@@ -105,6 +107,7 @@ Future<GoRouter> pumpAuthApp(
       runningVersion: runningVersion,
       appUpdateLauncher: appUpdateLauncher,
       connectivity: connectivity,
+      ledger: ledger,
       flavor: flavor,
       isWeb: isWeb,
       child: longText

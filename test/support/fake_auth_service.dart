@@ -11,6 +11,7 @@ import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
@@ -247,7 +248,7 @@ class FakeAuthService implements AuthService {
 /// (`dev` by default).
 ///
 /// [connectivity] (by default always online) says whether the device is
-/// online.
+/// online. With [ledger], the open household's ledger syncs on it.
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
@@ -268,6 +269,7 @@ Widget appWithAuth(
   AppUpdateLauncher? appUpdateLauncher,
   AppClock? clock,
   ConnectivityService? connectivity,
+  LedgerBackend? ledger,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -312,6 +314,7 @@ Widget appWithAuth(
     isWebProvider.overrideWithValue(isWeb),
     if (connectivity != null)
       connectivityServiceProvider.overrideWithValue(connectivity),
+    if (ledger != null) ledgerBackendProvider.overrideWithValue(ledger),
     flavorProvider.overrideWithValue(flavor),
     if (featureFlags != null)
       featureFlagsProvider.overrideWithValue(featureFlags),

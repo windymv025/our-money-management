@@ -16,9 +16,13 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -75,6 +79,22 @@ class _FakeBackend implements BackendInitializer {
   }
 }
 
+/// A memory ledger backend that records the scope of every source made.
+final class _RecordingLedgerBackend implements LedgerBackend {
+  final MemoryLedgerBackend _inner = MemoryLedgerBackend(MemoryLedgerServer());
+  final List<LedgerScope> sources = [];
+
+  @override
+  LedgerSource source(LedgerScope scope) {
+    sources.add(scope);
+    return _inner.source(scope);
+  }
+
+  @override
+  LedgerWriter writer(LedgerScope scope, AccountLookup accounts) =>
+      _inner.writer(scope, accounts);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -110,6 +130,7 @@ void main() {
       final members = FakeMembersRepository();
       final connectivity = FakeConnectivityService();
       final reloads = FakePageReloader();
+      final ledger = _RecordingLedgerBackend();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -122,11 +143,21 @@ void main() {
         analytics: analytics,
         settings: settings,
         localData: localData,
-        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+        ledger: ledger,
         connectivity: connectivity,
         reload: reloads.call,
       );
       await tester.pumpAndSettle();
+
+      // The root widget alone started the sync of the household shown,
+      // before this test read any ledger provider.
+      expect(ledger.sources, [
+        const LedgerScope(
+          householdId: testHouseholdId,
+          uid: 'test-uid',
+          membershipId: 'm-$testHouseholdId',
+        ),
+      ]);
 
       // Nothing was left to clear: the app runs, without a reload.
       expect(localData.leftoverClears, 1);
@@ -149,8 +180,9 @@ void main() {
       expect(container.read(membersRepositoryProvider), same(members));
       expect(container.read(connectivityServiceProvider), same(connectivity));
       // One ledger store for the household shown, on the backend given.
-      expect(container.read(ledgerBackendProvider), isA<MemoryLedgerBackend>());
+      expect(container.read(ledgerBackendProvider), same(ledger));
       expect(container.read(ledgerStoreProvider), isNotNull);
+      expect(ledger.sources, hasLength(1));
       expect(container.read(deviceLockProvider), isA<InProcessDeviceLock>());
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
@@ -306,6 +338,13 @@ void main() {
       expect(localData, isA<FirestoreLocalDataRepository>());
       localData as FirestoreLocalDataRepository;
       expect(localData.reporter, same(reporter));
+      // The ledger syncs on Firestore, its marks cleared with the cache.
+      final ledger = container.read(ledgerBackendProvider)!;
+      expect(ledger, isA<FirestoreLedgerBackend>());
+      ledger as FirestoreLedgerBackend;
+      expect(ledger.reporter, same(reporter));
+      expect(ledger.marks, isNotNull);
+      expect(ledger.marks, same(localData.marks));
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());
       households as FirestoreHouseholdRepository;
