@@ -17,8 +17,20 @@
 # on the story branch, and run the script again: it resumes from the branch,
 # the spec status and the open PR.
 #
+# --batch runs the whole epic on one branch (auto/epic-<n>) and one PR:
+#
+#   for each story: bmad-build-auto -> quick checks (local_ci.sh quick:
+#   format, analyze, imports, flutter test, Functions and Rules tests; up to
+#   MAX_CI_FIXES fix sessions) -> mark done, commit, push the branch (backup)
+#   then once: /security-review -> /bmad-code-review of the epic diff, fixing
+#   findings -> /bmad-qa-generate-e2e-tests with screenshots and the Android
+#   automation tests -> PR -> local CI with results and GIF on the PR ->
+#   squash merge -> deploy main to dev. Implies LOCAL_CI=1. It resumes from
+#   the branch, the sprint status on it, the "chore(epic-<n>): ... done"
+#   marker commits and an open PR.
+#
 # Usage (Git Bash, from anywhere in the repo):
-#   tool/automation/run_epic.sh <epic-number> [--max-stories N] [--dry-run]
+#   tool/automation/run_epic.sh <epic-number> [--batch] [--max-stories N] [--dry-run]
 #
 # Environment:
 #   ANDROID_DEVICE      device id for the automation tests (default: first
@@ -29,6 +41,11 @@
 #   PERMISSION_MODE     claude permission mode (default bypassPermissions;
 #                       the deny rules in claude-settings.json still apply)
 #   CLAUDE_MODEL        model for every session (default: the CLI default)
+#   LOCAL_CI            1 = GitHub Actions cannot run: check each PR with
+#                       tool/automation/local_ci.sh (results and GIF posted on
+#                       the PR), merge on a local pass, then deploy main to
+#                       dev with `local_ci.sh deploy-dev` instead of waiting
+#                       for CI on main
 
 set -euo pipefail
 
@@ -37,10 +54,12 @@ set -euo pipefail
 if [ -z "${RUN_EPIC_COPY:-}" ]; then
   copy=$(mktemp "${TMPDIR:-/tmp}/run_epic.XXXXXX")
   cp "$0" "$copy"
-  RUN_EPIC_COPY=1 exec bash "$copy" "$@"
+  cp "$(dirname "$0")/local_ci.sh" "$copy.local_ci"
+  RUN_EPIC_COPY=1 LOCAL_CI_SCRIPT="$copy.local_ci" exec bash "$copy" "$@"
 fi
+LOCAL_CI=${LOCAL_CI:-0}
 EMULATOR_PID=""
-trap 'stop_emulator; rm -f "$0" 2>/dev/null || true' EXIT
+trap 'stop_emulator; rm -f "$0" "$LOCAL_CI_SCRIPT" 2>/dev/null || true' EXIT
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
@@ -50,10 +69,12 @@ usage() {
 EPIC=""
 MAX_STORIES=0
 DRY_RUN=0
+BATCH=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --max-stories) MAX_STORIES=$2; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --batch) BATCH=1; shift ;;
     -h|--help) usage ;;
     [0-9]*) EPIC=$1; shift ;;
     *) usage ;;
@@ -62,6 +83,7 @@ done
 [ -n "$EPIC" ] || usage
 
 MAX_CI_FIXES=${MAX_CI_FIXES:-3}
+[ "$BATCH" = 0 ] || LOCAL_CI=1
 MAX_TURNS=${MAX_TURNS:-300}
 PERMISSION_MODE=${PERMISSION_MODE:-bypassPermissions}
 
@@ -406,11 +428,29 @@ run_passed() {
   return 1
 }
 
+# LOCAL_CI=1: runs the CI jobs here and posts the results on the PR.
+local_ci_passes() {
+  local out=$LOG_DIR/$NUM-local-ci.log
+  log "local CI for PR #$PR ($(git rev-parse --short HEAD)), log: $out"
+  if bash "$LOCAL_CI_SCRIPT" check "$PR" >"$out" 2>&1; then
+    FAILED_RUNS=""
+    return 0
+  fi
+  FAILED_RUNS=" local CI (see $out and build/local-ci/*.log)"
+  return 1
+}
+
 ci_with_fixes() {
-  local attempt=0 head
+  local attempt=0 head ok
   while :; do
     head=$(git rev-parse HEAD)
-    if wait_ci "$head" "origin/main...HEAD"; then
+    if [ "$LOCAL_CI" = 1 ]; then
+      local_ci_passes && ok=1 || ok=0
+      require_clean_tree
+    else
+      wait_ci "$head" "origin/main...HEAD" && ok=1 || ok=0
+    fi
+    if [ "$ok" = 1 ]; then
       log "CI passed for PR #$PR"
       return 0
     fi
@@ -419,8 +459,10 @@ ci_with_fixes() {
     [ "$(gh pr view "$PR" --json mergeable --jq .mergeable)" != CONFLICTING ] || stop "PR #$PR conflicts with main"
 
     log "CI failed (runs:$FAILED_RUNS); fix attempt $attempt/$MAX_CI_FIXES"
+    local how="Failed run ids:$FAILED_RUNS. Read the failures with 'gh run view <id> --log-failed' (and 'gh pr checks $PR')."
+    [ "$LOCAL_CI" = 1 ] && how="The CI jobs ran locally with tool/automation/local_ci.sh:$FAILED_RUNS. Read the failing step logs there."
     run_claude "ci-fix-$attempt" "CI failed on pull request #$PR (branch $BRANCH, story $LABEL, spec $SPEC).
-Failed run ids:$FAILED_RUNS. Read the failures with 'gh run view <id> --log-failed' (and 'gh pr checks $PR').
+$how
 Find the root cause, fix it, rerun the matching checks locally until they pass, and commit (English, Conventional Commits).
 Never weaken, skip or delete tests or checks. Use --update-goldens only when the failure is an intended UI change of this story.
 
@@ -455,14 +497,186 @@ merge_pr() {
   git branch -D "$BRANCH" >/dev/null 2>&1 || true
 
   sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
+  if [ "$LOCAL_CI" = 1 ]; then
+    log "deploying main (${sha:0:7}) to dev"
+    bash "$LOCAL_CI_SCRIPT" deploy-dev >"$LOG_DIR/$NUM-deploy-dev.log" 2>&1 ||
+      stop "deploying main to dev failed after merging PR #$PR; see $LOG_DIR/$NUM-deploy-dev.log"
+    log "deployed main (${sha:0:7}) to dev"
+    return 0
+  fi
   wait_ci "$sha" "$sha^ $sha" || stop "CI failed on main after merging PR #$PR (runs:$FAILED_RUNS); main is red"
   log "CI passed on main (${sha:0:7})"
+}
+
+# ------------------------------------------------------------ batch mode
+
+# Runs the quick checks after a story; a claude session fixes failures.
+quick_gate() {
+  local attempt=0 out
+  while :; do
+    out=$LOG_DIR/$NUM-quick-$attempt.log
+    log "quick checks for story $LABEL (log: $out)"
+    if bash "$LOCAL_CI_SCRIPT" quick >"$out" 2>&1; then
+      require_clean_tree
+      log "quick checks passed for story $LABEL"
+      return 0
+    fi
+    require_clean_tree
+    attempt=$((attempt + 1))
+    [ "$attempt" -le "$MAX_CI_FIXES" ] ||
+      stop "quick checks still failing for story $LABEL after $MAX_CI_FIXES fixes; see $out"
+    run_claude "quick-fix-$attempt" "The quick checks failed on branch $BRANCH after story $LABEL of epic $EPIC (spec $SPEC).
+Summary: $out. The logs of each step are in build/local-ci/*.log.
+Find the root cause, fix it, rerun the failing checks until they pass, and commit (English, Conventional Commits).
+Never weaken, skip or delete tests or checks. Use --update-goldens only when the failure is an intended UI change of this epic.
+
+$UNATTENDED_RULES
+The last line of your reply must be exactly 'FIX: DONE' or 'FIX: FAIL <reason>'."
+    [ "$(last_line)" = "FIX: DONE" ] || stop "quick-check fix for story $LABEL gave up: $(last_line)"
+    require_clean_tree
+  done
+}
+
+# Marks the story done on the epic branch and pushes the branch as a backup.
+# A branch push without a PR starts no workflow (ci.yml runs on PRs and main).
+mark_story_done() {
+  set_status "$KEY" done
+  grep -q "^  epic-$EPIC: backlog" "$STATUS_FILE" && set_status "epic-$EPIC" in-progress
+  git add "$STATUS_FILE"
+  git diff --cached --quiet || git commit -q -m "chore(sprint): mark story $LABEL done"
+  git push -q -u origin "$BRANCH"
+  log "story $LABEL done on $BRANCH"
+}
+
+# Phase markers are empty commits, so a rerun skips finished epic phases.
+phase_done() { [ -n "$(git log main..HEAD --format=%s -F --grep "chore(epic-$EPIC): $1 done")" ]; }
+mark_phase() { git commit -q --allow-empty -m "chore(epic-$EPIC): $1 done"; }
+
+epic_review() {
+  local report=$LOG_DIR/epic-$EPIC-security-review.md
+  run_claude security "/security-review"
+  printf '%s\n' "$CLAUDE_RESULT" >"$report"
+  [ -s "$report" ] || stop "the security review wrote no report to $report"
+  require_clean_tree
+
+  run_claude review "Review all of epic $EPIC on branch $BRANCH against main (the diff main...HEAD). Its stories are in: $SPEC
+1. Run /bmad-code-review on that diff.
+2. In this same session, fix every high or medium finding from it and from the security review in $report, and commit
+   each fix. Fix low findings when cheap; list the rest, with reasons, in $REVIEW_NOTES.
+   Decide as the specs, AGENTS.md and the architecture spine say; never wait for answers.
+3. Run flutter analyze and flutter test, fix failures, and leave the working tree clean.
+
+$UNATTENDED_RULES
+The last line of your reply must be exactly 'REVIEW: PASS' or 'REVIEW: FAIL <reason>'."
+  [ "$(last_line)" = "REVIEW: PASS" ] || stop "the review of epic $EPIC did not pass: $(last_line)"
+  require_clean_tree
+  mark_phase review
+}
+
+epic_qa() {
+  local device
+  device=$(android_device)
+  [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
+  start_emulator
+  run_claude qa "/bmad-qa-generate-e2e-tests for the user-facing features of epic $EPIC on branch $BRANCH. Stories: $SPEC
+Do all of this in this one session:
+1. Add or extend automation tests in integration_test/ so every user-facing flow of the epic is covered end to end,
+   calling takeScreenshot (integration_test/support/screenshots.dart) at the steps worth seeing. They run against the
+   Firebase Emulator Suite, which this script already started; never start or stop it yourself.
+2. Run them on the connected Android device: flutter test integration_test --flavor dev -d $device
+   Fix failures in the tests or the app, and commit. Never weaken, skip or delete tests to make them pass.
+3. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test).
+4. Delete scratch output; leave the working tree clean (English, Conventional Commits).
+5. Write the pull request text to $EPIC_PR_BODY: line 1 is the title 'feat(epic-$EPIC): <summary>' (Conventional
+   Commits, English, at most 70 characters), line 2 is empty, then the body in English: one line per story, what
+   changed and why, the test evidence (commands and results, including the Android run), the review and security
+   results, and the deferred items from $REVIEW_NOTES if it exists.
+   End the body with: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+$UNATTENDED_RULES
+The last line of your reply must be exactly 'QA: PASS' or 'QA: FAIL <reason>'."
+  stop_emulator
+  [ "$(last_line)" = "QA: PASS" ] || stop "QA of epic $EPIC did not pass: $(last_line)"
+  require_clean_tree
+  [ -s "$EPIC_PR_BODY" ] || stop "the QA session wrote no PR text to $EPIC_PR_BODY"
+  mark_phase qa
+}
+
+open_epic_pr() {
+  local title
+  title=$(head -1 "$EPIC_PR_BODY" | tr -d '\r')
+  tail -n +3 "$EPIC_PR_BODY" >"$EPIC_PR_BODY.tail"
+  git push -q -u origin "$BRANCH"
+  gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$EPIC_PR_BODY.tail" >>"$RUN_LOG"
+  PR=$(gh pr view "$BRANCH" --json number --jq .number)
+  log "PR #$PR opened: $title"
+}
+
+run_batch() {
+  local count=0
+  BRANCH=auto/epic-$EPIC
+  EPIC_PR_BODY=build/automation/epic-$EPIC-pr-body.md
+  REVIEW_NOTES=build/automation/epic-$EPIC-review-deferred.md
+  if [ "$DRY_RUN" = 1 ]; then
+    read -r KEY STATUS < <(next_story) || true
+    log "dry run (batch): branch $BRANCH; next story on this checkout: ${KEY:-none} ${STATUS:-}; Android device '$(android_device)'"
+    exit 0
+  fi
+  require_clean_tree
+  git switch -q main
+  git pull -q --ff-only
+
+  PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+  checkout_story_branch
+  if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+    git pull -q --ff-only origin "$BRANCH"
+  fi
+  if [ -n "$PR" ]; then
+    log "resuming open PR #$PR"
+  else
+    git merge -q --no-edit main || stop "merging main into $BRANCH conflicts; resolve it by hand, commit, rerun"
+    while :; do
+      KEY=""
+      STATUS=""
+      read -r KEY STATUS < <(next_story) || true
+      [ -n "${KEY:-}" ] || break
+      NUM=$(printf '%s' "$KEY" | grep -o -E '^[0-9]+-[0-9]+[a-z]*')
+      LABEL=${NUM/-/.}
+      log "next story: $LABEL ($STATUS) on $BRANCH"
+      [ "$STATUS" != review ] || stop "story $LABEL is 'review': finish it by hand and mark it done"
+      build_story
+      quick_gate
+      mark_story_done
+      count=$((count + 1))
+      if [ "$MAX_STORIES" -gt 0 ] && [ "$count" -ge "$MAX_STORIES" ]; then
+        log "reached --max-stories $MAX_STORIES; rerun to continue the epic"
+        exit 0
+      fi
+    done
+    [ "$(git rev-list --count main..HEAD)" -gt 0 ] || { log "epic $EPIC: nothing to merge"; exit 0; }
+  fi
+
+  NUM=epic-$EPIC
+  LABEL="epic $EPIC"
+  SPEC=$(ls "$SPEC_DIR"/spec-"$EPIC"-*.md 2>/dev/null | tr '\n' ' ')
+  if [ -z "$PR" ]; then
+    phase_done review || epic_review
+    phase_done qa || epic_qa
+    open_epic_pr
+  fi
+  ci_with_fixes
+  merge_pr
+  log "epic $EPIC merged and deployed to dev. Next: run bmad-retrospective."
 }
 
 # ------------------------------------------------------------------- main
 
 require_tools
-log "epic $EPIC: unattended run, logs in $LOG_DIR"
+log "epic $EPIC: unattended run$([ "$BATCH" = 1 ] && echo ' (batch)' || true), logs in $LOG_DIR"
+if [ "$BATCH" = 1 ]; then
+  run_batch
+  exit 0
+fi
 
 done_count=0
 while :; do
