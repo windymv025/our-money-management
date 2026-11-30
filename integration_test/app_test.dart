@@ -1719,6 +1719,11 @@ Future<void> _changeRoleAndTransfer(
 ///    REST shows "Bạn không còn trong Hộ Nhà E2E", and "Đã hiểu" clears the
 ///    device and starts again on Home of "Nhà E2E 2";
 /// 4. the owner signs in again, back on S21 for the rest of the flow.
+///
+/// On web only step 1 runs: steps 2 and 3 restart the app, which reloads
+/// the page there, and the test cannot follow a reload (nor use the
+/// terminated Firestore again). The owner stays on S21 without the member
+/// row, as after step 4.
 Future<void> _removeAndLeave(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -1776,6 +1781,9 @@ Future<void> _removeAndLeave(
     (await _readDocument(membershipPath))['status']!['stringValue'],
     'removed',
   );
+  // On web the restart of steps 2 and 3 reloads the page, which the test
+  // cannot follow.
+  if (kIsWeb) return;
 
   // 2. Active again; the member signs in on "Nhà E2E" and leaves it.
   await _setStatus(householdId, memberUid, 'active');
