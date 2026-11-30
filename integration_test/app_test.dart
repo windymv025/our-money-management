@@ -25,8 +25,11 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -138,6 +141,11 @@ void main() {
       sink: createPlatformErrorSink(flavor: flavor),
     );
 
+    // The ledger syncs as in the app (Story 3.3), so signing out, leaving
+    // and being removed run with its listeners open; its marks are cleared
+    // with the cache.
+    final syncMarks = SharedPreferencesSyncMarks();
+
     // Sign-out reloads the page on web; here it only counts, so the test
     // keeps running.
     var reloads = 0;
@@ -222,7 +230,10 @@ void main() {
             return true;
           }),
           localDataRepositoryProvider.overrideWithValue(
-            FirestoreLocalDataRepository(reporter: reporter),
+            FirestoreLocalDataRepository(reporter: reporter, marks: syncMarks),
+          ),
+          ledgerBackendProvider.overrideWithValue(
+            FirestoreLedgerBackend(marks: syncMarks, reporter: reporter),
           ),
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
@@ -1090,9 +1101,19 @@ Future<void> _expectHouseholdOnServer(
 }) async {
   const server = GetOptions(source: Source.server);
   const timeout = Duration(seconds: 20);
-  final householdId = ProviderScope.containerOf(
+  final container = ProviderScope.containerOf(
     tester.element(find.byType(HomeBody)),
-  ).read(currentHouseholdIdProvider).value!;
+  );
+  final householdId = container.read(currentHouseholdIdProvider).value!;
+  // One ledger store for the household shown, synced from the server
+  // (Story 3.3).
+  expect(container.read(ledgerScopeProvider)?.householdId, householdId);
+  final store = container.read(ledgerStoreProvider);
+  expect(store, isNotNull);
+  expect(
+    await store!.serverSynced(LedgerChannel.values.toSet()).timeout(timeout),
+    isTrue,
+  );
   final household = FirebaseFirestore.instance
       .collection(householdsCollection)
       .doc(householdId);

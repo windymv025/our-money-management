@@ -17,8 +17,12 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -588,4 +592,106 @@ AppUpdateLauncher appUpdateLauncher(Ref ref) {
   final listing = playStoreListing(ref.watch(flavorProvider));
   final open = ref.watch(linkOpenerProvider);
   return () => open(listing);
+}
+
+/// The ledger's data adapter (AD-14). `null` by default, so no ledger is
+/// read; `bootstrap` overrides it with the Firestore adapter (its sync marks
+/// shared with the [localDataRepositoryProvider]), tests with the memory
+/// one.
+@Riverpod(keepAlive: true)
+LedgerBackend? ledgerBackend(Ref ref) => null;
+
+/// The lock that keeps a background task from running twice at once on this
+/// device (AD-21). [InProcessDeviceLock] by default; `bootstrap` overrides
+/// it with the platform's (Web Locks on web).
+@Riverpod(keepAlive: true)
+DeviceLock deviceLock(Ref ref) => InProcessDeviceLock();
+
+/// Whose ledger is open: the signed-in user, the household the app shows
+/// ([currentHouseholdIdProvider]) and their `active` membership in it;
+/// `null` while any of them is missing or loading.
+@Riverpod(keepAlive: true)
+LedgerScope? ledgerScope(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return null;
+  final householdId = ref.watch(
+    currentHouseholdIdProvider.select((id) => id.value),
+  );
+  if (householdId == null) return null;
+  final membershipId = ref.watch(
+    householdMembershipsProvider.select((memberships) {
+      for (final membership
+          in memberships.value ?? const <HouseholdMembership>[]) {
+        if (membership.householdId == householdId &&
+            membership.uid == uid &&
+            membership.isActive) {
+          return membership.membershipId;
+        }
+      }
+      return null;
+    }),
+  );
+  if (membershipId == null) return null;
+  return LedgerScope(
+    householdId: householdId,
+    uid: uid,
+    membershipId: membershipId,
+  );
+}
+
+/// The single [LedgerStore] of the open household (AD-2): `null` without a
+/// [ledgerBackendProvider] or a [ledgerScopeProvider]. A new scope (another
+/// household, user or membership, or sign-out) disposes the old store, which
+/// closes every listener and timer of its sync.
+///
+/// Watched by the root widget, so the sync runs while a household is open.
+@Riverpod(keepAlive: true)
+LedgerStore? ledgerStore(Ref ref) {
+  final backend = ref.watch(ledgerBackendProvider);
+  if (backend == null) return null;
+  final scope = ref.watch(ledgerScopeProvider);
+  if (scope == null) return null;
+  final store = LedgerStore(backend.source(scope));
+  ref.onDispose(() => unawaited(store.dispose()));
+  return store;
+}
+
+/// The ledger of the open household: `null` while there is no
+/// [ledgerStoreProvider], then the store's state and every change.
+@Riverpod(keepAlive: true)
+Stream<LedgerState?> ledgerState(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  if (store == null) return Stream.value(null);
+  return store.watch();
+}
+
+/// The [LedgerWriter] use cases write the open household's ledger through:
+/// the backend's writer behind an [OptimisticLedgerWriter], so each batch
+/// shows in the [ledgerStoreProvider] at once, and finding accounts
+/// (deleted ones too) in that store. `null` while there is no store.
+@Riverpod(keepAlive: true)
+LedgerWriter? ledgerWriter(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  final backend = ref.watch(ledgerBackendProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (store == null || backend == null || scope == null) return null;
+  return OptimisticLedgerWriter(
+    backend.writer(scope, (id) => store.current.snapshot.account(id)),
+    store,
+  );
+}
+
+/// Runs the open household's background tasks after the server snapshots
+/// they need, under the [deviceLockProvider]; `null` while there is no
+/// [ledgerStoreProvider].
+@Riverpod(keepAlive: true)
+BackgroundTaskRunner? backgroundTaskRunner(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (store == null || scope == null) return null;
+  return BackgroundTaskRunner(
+    store: store,
+    lock: ref.watch(deviceLockProvider),
+    householdId: scope.householdId,
+  );
 }

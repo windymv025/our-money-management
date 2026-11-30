@@ -3,7 +3,9 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// Field names of a `transactions` document.
@@ -314,4 +316,90 @@ final class TransactionDto {
 
   /// The whole document: [content] and the protocol fields.
   Map<String, Object?> toMap() => {...content(), ...stamp.toMap()};
+
+  /// The transaction this document stores, its sides read through
+  /// [resolve] (the stored `account_id` / `to_account_id`, a real ID or a
+  /// `pf:` alias, to an [AccountRef]; AD-4).
+  ///
+  /// Returns [InvalidDataFailure] when the kind lacks a field it needs: a
+  /// category for income and expense, a destination for a transfer.
+  Result<Transaction, Failure> toTransaction(
+    AccountRef Function(String stored) resolve,
+  ) {
+    final money = Money(amount, currency);
+    final category = categoryId;
+    switch (kind) {
+      case TransactionKind.income:
+        if (category == null) return const Err(InvalidDataFailure());
+        return Ok(
+          Transaction.income(
+            id: id,
+            amount: money,
+            occurredOn: occurredOn,
+            occurredAt: occurredAt,
+            account: resolve(accountId),
+            categoryId: category,
+            createdBy: createdBy,
+            createdAt: createdAt,
+            updatedBy: stamp.updatedBy,
+            editedAt: stamp.editedAt,
+            note: note,
+            tags: tags,
+            origin: origin,
+            fxToMain: fxToMain,
+            deletedAt: deletedAt,
+          ),
+        );
+      case TransactionKind.expense:
+        if (category == null) return const Err(InvalidDataFailure());
+        return Ok(
+          Transaction.expense(
+            id: id,
+            amount: money,
+            occurredOn: occurredOn,
+            occurredAt: occurredAt,
+            account: resolve(accountId),
+            categoryId: category,
+            createdBy: createdBy,
+            createdAt: createdAt,
+            updatedBy: stamp.updatedBy,
+            editedAt: stamp.editedAt,
+            note: note,
+            tags: tags,
+            origin: origin,
+            fxToMain: fxToMain,
+            feeOf: feeOf,
+            deletedAt: deletedAt,
+          ),
+        );
+      case TransactionKind.transfer:
+        final destination = toAccountId;
+        if (destination == null) return const Err(InvalidDataFailure());
+        final received = toAmount;
+        final receivedCurrency = toCurrency;
+        return Ok(
+          Transaction.transfer(
+            id: id,
+            amount: money,
+            occurredOn: occurredOn,
+            occurredAt: occurredAt,
+            from: resolve(accountId),
+            to: resolve(destination),
+            createdBy: createdBy,
+            createdAt: createdAt,
+            updatedBy: stamp.updatedBy,
+            editedAt: stamp.editedAt,
+            note: note,
+            tags: tags,
+            origin: origin,
+            fxToMain: fxToMain,
+            toAmount: received != null && receivedCurrency != null
+                ? Money(received, receivedCurrency)
+                : null,
+            toFxToMain: toFxToMain,
+            deletedAt: deletedAt,
+          ),
+        );
+    }
+  }
 }

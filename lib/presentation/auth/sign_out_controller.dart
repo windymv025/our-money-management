@@ -143,7 +143,8 @@ class SignOutController extends _$SignOutController {
     // Reading a provider waiting to rebuild rebuilds it now.
     ref
       ..read(consentStateProvider)
-      ..read(userSettingsProvider);
+      ..read(userSettingsProvider)
+      ..read(ledgerStoreProvider);
   }
 
   /// Stops listening to the count; completes the waiting [signOut] with

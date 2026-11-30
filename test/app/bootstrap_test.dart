@@ -16,7 +16,10 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -119,6 +122,7 @@ void main() {
         analytics: analytics,
         settings: settings,
         localData: localData,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
         connectivity: connectivity,
         reload: reloads.call,
       );
@@ -144,6 +148,10 @@ void main() {
       expect(container.read(householdRepositoryProvider), same(households));
       expect(container.read(membersRepositoryProvider), same(members));
       expect(container.read(connectivityServiceProvider), same(connectivity));
+      // One ledger store for the household shown, on the backend given.
+      expect(container.read(ledgerBackendProvider), isA<MemoryLedgerBackend>());
+      expect(container.read(ledgerStoreProvider), isNotNull);
+      expect(container.read(deviceLockProvider), isA<InProcessDeviceLock>());
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
@@ -192,6 +200,7 @@ void main() {
         analytics: FakeAnalyticsService(),
         settings: FakeUserSettingsRepository(),
         localData: localData,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
         isWeb: false,
       );
       await tester.pumpAndSettle();
@@ -237,6 +246,7 @@ void main() {
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
         localData: localData,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
         connectivity: FakeConnectivityService(),
         reload: reloads.call,
         isWeb: true,

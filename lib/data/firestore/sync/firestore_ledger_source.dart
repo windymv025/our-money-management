@@ -1,0 +1,260 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/sync/firestore_values.dart';
+import 'package:our_money/data/firestore/sync/ledger_feed.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/services/error_reporter.dart';
+
+/// Fixed `reason` of every [LedgerSyncError] report.
+const String ledgerSyncErrorReason = 'ledger sync failed';
+
+/// Reported when a ledger listener stops on an error other than
+/// `permission-denied` (which only means the membership ended). Holds only
+/// the [collection] name and the error [code] (AD-15).
+@immutable
+final class LedgerSyncError implements Exception {
+  /// Creates the report.
+  const new(this.collection, this.code);
+
+  /// `accounts`, `transactions` or `transfer_sides`.
+  final String collection;
+
+  /// The `FirebaseException.code`, or `unexpected`.
+  final String code;
+
+  @override
+  String toString() => 'LedgerSyncError($collection, $code)';
+}
+
+/// [LedgerSource] on Firestore (AD-21), one delta listener per
+/// [LedgerChannel]:
+///
+/// 1. the base: the whole collection from the cache (`Source.cache`), which
+///    costs no server read;
+/// 2. the saved mark ([SyncMarks]), unless the cache holds fewer documents
+///    than when it was saved ([usableMark]);
+/// 3. a listener with metadata changes on `server_updated_at >= mark` (the
+///    whole collection at mark 0), no `limit`. After each snapshot neither
+///    from the cache nor with pending writes, the mark and the channel's
+///    document count are saved.
+///
+/// Reconciling: after a channel's first snapshot from the server, then every
+/// [reconcileEvery], when the channel's last snapshot had no pending
+/// writes, the server's `count()` is compared with the channel's; when they
+/// differ the whole collection is read from the server and replaces the
+/// channel. Offline or on any error the round is skipped, silently.
+final class FirestoreLedgerSource implements LedgerSource {
+  /// Creates the source of [scope]; nothing is read before [watch].
+  /// `firestore` is called once, at the start.
+  new({
+    required this._firestore,
+    required this.scope,
+    required this._marks,
+    this._reporter,
+    this.reconcileEvery = const Duration(hours: 1),
+  }) : _feed = LedgerFeed(scope, reporter: _reporter);
+
+  final FirebaseFirestore Function() _firestore;
+  final SyncMarks _marks;
+  final ErrorReporter? _reporter;
+  final LedgerFeed _feed;
+
+  /// Whose ledger this is.
+  final LedgerScope scope;
+
+  /// How often the channels are reconciled with the server.
+  final Duration reconcileEvery;
+
+  final Map<LedgerChannel, StreamSubscription<Object?>> _listeners = {};
+  final Map<LedgerChannel, bool> _pendingWrites = {};
+  final Set<LedgerChannel> _reconciled = {};
+  FirebaseFirestore? _instance;
+  Timer? _timer;
+  bool _started = false;
+  bool _closed = false;
+
+  @override
+  Stream<LedgerSourceState> watch() {
+    _start();
+    return _feed.watch();
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _timer?.cancel();
+    final listeners = _listeners.values.toList();
+    _listeners.clear();
+    for (final listener in listeners) {
+      try {
+        await listener.cancel();
+      } on Object {
+        // Never throws by contract.
+      }
+    }
+    await _feed.close();
+  }
+
+  /// Reconciles every channel now (tests; the timer calls it too).
+  Future<void> reconcileNow() async {
+    for (final channel in LedgerChannel.values) {
+      await _reconcile(channel);
+    }
+  }
+
+  void _start() {
+    if (_started || _closed) return;
+    _started = true;
+    try {
+      _instance = _firestore();
+    } on Object {
+      // No Firebase app: the backend failed to start, which `bootstrap`
+      // reported already. The ledger stays empty.
+      return;
+    }
+    for (final channel in LedgerChannel.values) {
+      unawaited(_startChannel(channel));
+    }
+    _timer = Timer.periodic(reconcileEvery, (_) => unawaited(reconcileNow()));
+  }
+
+  CollectionReference<Map<String, dynamic>> _collection(
+    LedgerChannel channel,
+  ) => _instance!.collection(channelPath(scope, channel));
+
+  String _markKey(LedgerChannel channel) => ledgerMarkKey(
+    scope.householdId,
+    channel.isPrivate ? scope.membershipId : sharedZone,
+    channelCollection(channel),
+  );
+
+  Future<void> _startChannel(LedgerChannel channel) async {
+    final collection = _collection(channel);
+    final saved = await _marks.read(_markKey(channel));
+    if (_closed) return;
+    var base = const <RawLedgerDoc>[];
+    try {
+      final cached = await collection.get(
+        const GetOptions(source: Source.cache),
+      );
+      base = _rawDocs(cached.docs);
+    } on Object {
+      // Nothing cached (or no cache at all): start from the server.
+    }
+    if (_closed) return;
+    _feed
+      ..apply(channel, ChannelSnapshot(base, fromCache: true, base: true))
+      ..startFrom(channel, usableMark(saved, base.length));
+    final mark = _feed.mark(channel);
+    final query = mark > 0
+        ? collection.where(
+            LedgerFields.serverUpdatedAt,
+            isGreaterThanOrEqualTo: timestampOfMicros(mark),
+          )
+        : collection;
+    _listeners[channel] = query
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snapshot) => _onSnapshot(channel, snapshot),
+          onError: (Object error) => _onListenError(channel, error),
+        );
+  }
+
+  void _onSnapshot(
+    LedgerChannel channel,
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    if (_closed) return;
+    final fromCache = snapshot.metadata.isFromCache;
+    final pending = snapshot.metadata.hasPendingWrites;
+    _pendingWrites[channel] = pending;
+    _feed.apply(
+      channel,
+      ChannelSnapshot(
+        _rawDocs(snapshot.docs),
+        fromCache: fromCache,
+        hasPendingWrites: pending,
+      ),
+    );
+    if (fromCache || pending) return;
+    _saveMark(channel);
+    if (_reconciled.add(channel)) unawaited(_reconcile(channel));
+  }
+
+  void _saveMark(LedgerChannel channel) => unawaited(
+    _marks.write(
+      _markKey(channel),
+      SyncMark(_feed.mark(channel), _feed.count(channel)),
+    ),
+  );
+
+  Future<void> _reconcile(LedgerChannel channel) async {
+    if (_closed || _instance == null) return;
+    if (!_feed.isServerSynced(channel)) return;
+    if (_pendingWrites[channel] ?? true) return;
+    try {
+      final collection = _collection(channel);
+      final counted = await collection.count().get();
+      if (_closed) return;
+      if (counted.count == _feed.count(channel)) return;
+      final read = await collection.get(
+        const GetOptions(source: Source.server),
+      );
+      if (_closed) return;
+      _feed.apply(
+        channel,
+        ChannelSnapshot(_rawDocs(read.docs), replaceAll: true),
+      );
+      _saveMark(channel);
+    } on Object {
+      // Offline or refused: skip this round.
+    }
+  }
+
+  void _onListenError(LedgerChannel channel, Object error) {
+    _listeners.remove(channel);
+    final code = error is FirebaseException ? error.code : null;
+    // The membership ended: the app clears the device next (AD-15).
+    if (code == 'permission-denied') return;
+    _reportSync(channelCollection(channel), code);
+  }
+
+  void _reportSync(String collection, String? code) {
+    final sink = _reporter;
+    if (sink == null) return;
+    try {
+      unawaited(
+        sink
+            .recordError(
+              LedgerSyncError(collection, code ?? 'unexpected'),
+              StackTrace.current,
+              reason: ledgerSyncErrorReason,
+            )
+            .catchError((Object _) {}),
+      );
+    } on Object {
+      // Reporting must never break the sync.
+    }
+  }
+
+  static List<RawLedgerDoc> _rawDocs(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) => [
+    for (final doc in docs)
+      () {
+        final data = doc.data();
+        final stamp = data[LedgerFields.serverUpdatedAt];
+        return RawLedgerDoc(
+          doc.id,
+          dataFromFirestore(data),
+          serverMicros: stamp is Timestamp ? microsOf(stamp) : null,
+        );
+      }(),
+  ];
+}

@@ -8,6 +8,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../../../support/ledger_fixtures.dart';
@@ -330,6 +331,112 @@ void main() {
         TransferSideDto.fromMap(side.toMap()..remove('fund_id')),
         const Err<TransferSideDto, Failure>(InvalidDataFailure()),
       );
+    });
+  });
+
+  group('reading entities', () {
+    final stamp = _stamp(op: WriteOp.update, serverUpdatedAt: _server);
+    TransactionDto stored(
+      Transaction transaction, {
+      String accountId = 'A',
+      String? toAccountId,
+    }) => _ok(
+      TransactionDto.fromMap(
+        TransactionDto.fromTransaction(
+          transaction,
+          accountId: accountId,
+          toAccountId: toAccountId,
+          stamp: stamp,
+        ).toMap(),
+      ),
+    );
+
+    test('an income and an expense read back, the stamp as edited', () {
+      final original = income(
+        'i1',
+        amount: vnd(-5000),
+        note: 'refund',
+        tags: const ['x'],
+        fxToMain: '1',
+      );
+      final read = _ok(stored(original).toTransaction(AccountRef.owned));
+      expect(read, original.copyWith(editedAt: _edited));
+      final paid = expense(
+        'e1',
+        amount: vnd(3300),
+        origin: TransactionOrigin.fee,
+        feeOf: 't1',
+        deletedAt: _server,
+      );
+      expect(
+        _ok(stored(paid).toTransaction(AccountRef.owned)),
+        paid.copyWith(editedAt: _edited),
+      );
+    });
+
+    test('a transfer resolves both stored sides', () {
+      final original = transfer(
+        't1',
+        amount: usd(1000),
+        toAmount: vnd(25000000),
+        toFxToMain: '1',
+      );
+      final read = _ok(
+        stored(original, accountId: 'pf:m1', toAccountId: 'B').toTransaction(
+          (value) => value == 'pf:m1'
+              ? const AccountRef.privateFundOf('m1')
+              : AccountRef.owned(value),
+        ),
+      );
+      expect(
+        read,
+        isA<Transfer>()
+            .having((t) => t.from, 'from', const AccountRef.privateFundOf('m1'))
+            .having((t) => t.to, 'to', owned('B'))
+            .having((t) => t.toAmount, 'toAmount', vnd(25000000))
+            .having((t) => t.toFxToMain, 'toFxToMain', '1'),
+      );
+    });
+
+    test('refuses a kind without the field it needs', () {
+      final noCategory = TransactionDto.fromMap({
+        ...stored(income('i1', amount: vnd(1))).toMap(),
+        'category_id': null,
+      });
+      expect(
+        _ok(noCategory).toTransaction(AccountRef.owned),
+        const Err<Transaction, Failure>(InvalidDataFailure()),
+      );
+      final noDestination = TransactionDto.fromMap({
+        ...stored(transfer('t1', amount: vnd(1)), toAccountId: 'B').toMap(),
+        'to_account_id': null,
+      });
+      expect(
+        _ok(noDestination).toTransaction(AccountRef.owned),
+        const Err<Transaction, Failure>(InvalidDataFailure()),
+      );
+    });
+
+    test('an account reads back with the visibility of its zone', () {
+      final original = account(
+        'F',
+        type: AccountType.debitCard,
+        initialBalance: usd(-250),
+        linkedAccountId: 'B',
+        hidden: true,
+        includeInTotal: false,
+        deletedAt: _server,
+      ).copyWith(groupId: 'g1');
+      final dto = _ok(
+        AccountDto.fromMap(
+          AccountDto.fromAccount(original, stamp: stamp).toMap(),
+        ),
+      );
+      expect(
+        dto.toAccount(const AccountVisibility.private('m1')),
+        original.copyWith(visibility: const AccountVisibility.private('m1')),
+      );
+      expect(dto.toAccount(const AccountVisibility.shared()), original);
     });
   });
 

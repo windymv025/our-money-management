@@ -1,0 +1,332 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../../support/ledger_fixtures.dart';
+
+/// A [LedgerSource] the test feeds by hand.
+final class _FakeSource implements LedgerSource {
+  final StreamController<LedgerSourceState> _states =
+      StreamController<LedgerSourceState>.broadcast();
+  bool closed = false;
+
+  void emit(LedgerSourceState state) => _states.add(state);
+
+  @override
+  Stream<LedgerSourceState> watch() => _states.stream;
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    await _states.close();
+  }
+}
+
+/// A [LedgerWriter] that answers [result].
+final class _FakeWriter implements LedgerWriter {
+  new(this.result);
+
+  final Result<List<LedgerBatch>, Failure> result;
+
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) async => result;
+}
+
+final DateTime _t1 = DateTime.utc(2026, 11, 30, 1);
+final DateTime _t2 = DateTime.utc(2026, 11, 30, 2);
+final DateTime _t3 = DateTime.utc(2026, 11, 30, 3);
+
+LedgerBatch _batch(
+  String writeId,
+  DateTime editedAt,
+  List<LedgerChange> changes, {
+  Future<Result<void, Failure>>? confirmed,
+}) => LedgerBatch(
+  writeId: writeId,
+  editedAt: editedAt,
+  changes: changes,
+  confirmed: confirmed ?? Completer<Result<void, Failure>>().future,
+);
+
+LedgerSourceState _synced(
+  Transaction transaction,
+  EntryStamp stamp, {
+  Set<LedgerChannel> loaded = const {},
+  Set<LedgerChannel> serverSynced = const {},
+}) => LedgerSourceState(
+  transactions: {transaction.id: transaction},
+  transactionStamps: {transaction.id: stamp},
+  loadedChannels: loaded,
+  serverSyncedChannels: serverSynced,
+);
+
+void main() {
+  late _FakeSource source;
+  late LedgerStore store;
+
+  setUp(() {
+    source = _FakeSource();
+    store = LedgerStore(source);
+  });
+
+  tearDown(() => store.dispose());
+
+  String? noteOf(String id) => store.current.snapshot.transaction(id)?.note;
+
+  group('the optimistic layer', () {
+    test('shows a batch at once, and goes once the synced document has '
+        'its write_id', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.create(expense('e1', amount: vnd(1), note: 'mine')),
+        ]),
+        _batch('w1', _t2, [AccountChange.create(account('A'))]),
+      ]);
+      expect(noteOf('e1'), 'mine');
+      expect(store.current.snapshot.account('A'), isNotNull);
+
+      source.emit(
+        _synced(
+          expense('e1', amount: vnd(1), note: 'synced'),
+          EntryStamp('w1', _t2),
+        ),
+      );
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'synced');
+      // The account overlay stays until the account is synced.
+      expect(store.current.snapshot.account('A'), isNotNull);
+    });
+
+    test('goes when the synced document has a later edited_at', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.create(expense('e1', amount: vnd(1), note: 'mine')),
+        ]),
+      ]);
+      source.emit(
+        _synced(
+          expense('e1', amount: vnd(1), note: 'other'),
+          EntryStamp('w9', _t3),
+        ),
+      );
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'other');
+    });
+
+    test(
+      'stays over an older synced version until the batch is refused',
+      () async {
+        final confirmed = Completer<Result<void, Failure>>();
+        store.applyBatches([
+          _batch('w2', _t2, [
+            TransactionChange(
+              WriteOp.update,
+              before: expense('e1', amount: vnd(1)),
+              after: expense('e1', amount: vnd(1), note: 'mine'),
+            ),
+          ], confirmed: confirmed.future),
+        ]);
+        source.emit(
+          _synced(
+            expense('e1', amount: vnd(1), note: 'stored'),
+            EntryStamp('w1', _t1),
+          ),
+        );
+        await pumpEventQueue();
+        expect(noteOf('e1'), 'mine');
+
+        confirmed.complete(const Err(SyncRejectedFailure()));
+        await pumpEventQueue();
+        expect(noteOf('e1'), 'stored');
+      },
+    );
+
+    test('a taken create goes once the synced ledger has its ID, '
+        'whatever its write_id', () async {
+      final confirmed = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w2', _t3, [
+          TransactionChange.create(expense('e1', amount: vnd(1), note: 'mine')),
+        ], confirmed: confirmed.future),
+      ]);
+      confirmed.complete(const Ok(null));
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'mine');
+
+      // The first create of the same ID, older.
+      source.emit(
+        _synced(
+          expense('e1', amount: vnd(1), note: 'first'),
+          EntryStamp('w1', _t1),
+        ),
+      );
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'first');
+    });
+
+    test('a taken update stays until its version is synced', () async {
+      store.applyBatches([
+        _batch('w2', _t2, [
+          TransactionChange(
+            WriteOp.update,
+            before: expense('e1', amount: vnd(1)),
+            after: expense('e1', amount: vnd(1), note: 'mine'),
+          ),
+        ], confirmed: Future.value(const Ok(null))),
+      ]);
+      source.emit(
+        _synced(expense('e1', amount: vnd(1)), EntryStamp('w1', _t1)),
+      );
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'mine');
+    });
+
+    test('a later batch replaces the overlay of the same document', () async {
+      final first = Completer<Result<void, Failure>>();
+      store
+        ..applyBatches([
+          _batch('w1', _t1, [
+            TransactionChange.create(expense('e1', amount: vnd(1), note: 'a')),
+          ], confirmed: first.future),
+        ])
+        ..applyBatches([
+          _batch('w2', _t2, [
+            TransactionChange(
+              WriteOp.update,
+              before: expense('e1', amount: vnd(1), note: 'a'),
+              after: expense('e1', amount: vnd(1), note: 'b'),
+            ),
+          ]),
+        ]);
+      // The refusal of the first batch does not drop the second one.
+      first.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(noteOf('e1'), 'b');
+    });
+  });
+
+  test('loaded once every channel delivered its first load', () async {
+    expect(store.current.loaded, isFalse);
+    source.emit(
+      LedgerSourceState(loadedChannels: const {LedgerChannel.sharedAccounts}),
+    );
+    await pumpEventQueue();
+    expect(store.current.loaded, isFalse);
+    source.emit(
+      LedgerSourceState(loadedChannels: LedgerChannel.values.toSet()),
+    );
+    await pumpEventQueue();
+    expect(store.current.loaded, isTrue);
+  });
+
+  group('serverSynced', () {
+    test('completes once every channel asked for synced', () async {
+      final needs = {
+        LedgerChannel.sharedTransactions,
+        LedgerChannel.privateTransactions,
+      };
+      var done = false;
+      final synced = store.serverSynced(needs);
+      unawaited(synced.then((_) => done = true));
+      source.emit(
+        LedgerSourceState(
+          serverSyncedChannels: const {LedgerChannel.sharedTransactions},
+        ),
+      );
+      await pumpEventQueue();
+      expect(done, isFalse);
+      source.emit(LedgerSourceState(serverSyncedChannels: needs));
+      expect(await synced, isTrue);
+      expect(await store.serverSynced(needs), isTrue);
+    });
+
+    test('answers false when the store is disposed first', () async {
+      final synced = store.serverSynced({LedgerChannel.sharedAccounts});
+      await store.dispose();
+      expect(await synced, isFalse);
+      expect(await store.serverSynced({LedgerChannel.sharedAccounts}), isFalse);
+    });
+  });
+
+  test('dispose closes the source and ends watch', () async {
+    final states = <LedgerState>[];
+    final done = Completer<void>();
+    store.watch().listen(states.add, onDone: done.complete);
+    await pumpEventQueue();
+    await store.dispose();
+    await done.future;
+    expect(source.closed, isTrue);
+    expect(store.isDisposed, isTrue);
+    expect(states, hasLength(1));
+    // A batch after dispose changes nothing.
+    store.applyBatches([
+      _batch('w1', _t1, [AccountChange.create(account('A'))]),
+    ]);
+    expect(store.current.snapshot.account('A'), isNull);
+  });
+
+  test('watch sends the current state first', () async {
+    store.applyBatches([
+      _batch('w1', _t1, [AccountChange.create(account('A'))]),
+    ]);
+    final first = await store.watch().first;
+    expect(first.snapshot.account('A'), isNotNull);
+  });
+
+  group('OptimisticLedgerWriter', () {
+    test('shows every batch written in the store', () async {
+      final batch = _batch('w1', _t1, [AccountChange.create(account('A'))]);
+      final writer = OptimisticLedgerWriter(_FakeWriter(Ok([batch])), store);
+      final result = await writer.write([]);
+      expect(
+        result,
+        isA<Ok<List<LedgerBatch>, Failure>>().having(
+          (ok) => ok.value,
+          'value',
+          [batch],
+        ),
+      );
+      expect(store.current.snapshot.account('A'), isNotNull);
+    });
+
+    test('shows nothing on a failure', () async {
+      final writer = OptimisticLedgerWriter(
+        _FakeWriter(const Err(NotFoundFailure())),
+        store,
+      );
+      expect(
+        await writer.write([]),
+        const Err<List<LedgerBatch>, Failure>(NotFoundFailure()),
+      );
+      expect(store.current.snapshot.accounts, isEmpty);
+    });
+  });
+
+  test('an account overlay follows the same rules', () async {
+    store.applyBatches([
+      _batch('w1', _t2, [
+        AccountChange.create(account('A').copyWith(name: 'mine')),
+      ]),
+    ]);
+    source.emit(
+      LedgerSourceState(
+        accounts: {'A': account('A').copyWith(name: 'synced')},
+        accountStamps: {'A': EntryStamp('w1', _t2)},
+      ),
+    );
+    await pumpEventQueue();
+    expect(store.current.snapshot.account('A')!.name, 'synced');
+    expect(
+      store.current.snapshot.account('A')!.visibility,
+      const AccountVisibility.shared(),
+    );
+  });
+}

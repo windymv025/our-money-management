@@ -15,9 +15,12 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -29,6 +32,7 @@ import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/device_lock/device_lock.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
@@ -97,6 +101,14 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// start, so screen readers find the app without Flutter's "Enable
 /// accessibility" button.
 ///
+/// The open household's ledger is read and written through [ledger], by
+/// default the Firestore adapter (delta listeners, AD-21), created after the
+/// backend is initialized; it reports unreadable documents and failed
+/// listeners to the same [ErrorReporter]. Its sync marks are kept in
+/// `shared_preferences`, in the same [SharedPreferencesSyncMarks] the
+/// default [localData] clears with the cache. Background tasks lock with
+/// `createDeviceLock()` (Web Locks on web).
+///
 /// The app's `ProviderScope` sits in an [AppRestartScope], which can drop
 /// and build it again (on web, reload the page) to clear the Firestore
 /// cache once a membership ended (AD-15).
@@ -124,6 +136,7 @@ void bootstrap(
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
+  LedgerBackend? ledger,
   FeatureFlags? featureFlags,
   ConnectivityService? connectivity,
   void Function() reload = reloadPage,
@@ -142,8 +155,13 @@ void bootstrap(
       registerFontLicenses();
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
+      final syncMarks = SharedPreferencesSyncMarks();
       final localDataRepository =
-          localData ?? FirestoreLocalDataRepository(reporter: errorReporter);
+          localData ??
+          FirestoreLocalDataRepository(
+            reporter: errorReporter,
+            marks: syncMarks,
+          );
       if (await clearLeftovers(localDataRepository)) {
         reload();
         return;
@@ -186,6 +204,14 @@ void bootstrap(
                   ),
             ),
             localDataRepositoryProvider.overrideWithValue(localDataRepository),
+            ledgerBackendProvider.overrideWithValue(
+              ledger ??
+                  FirestoreLedgerBackend(
+                    marks: syncMarks,
+                    reporter: errorReporter,
+                  ),
+            ),
+            deviceLockProvider.overrideWithValue(createDeviceLock()),
             featureFlagsProvider.overrideWithValue(
               featureFlags ??
                   (backendTarget.usesEmulator

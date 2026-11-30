@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -26,17 +28,74 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// Roles, the account references of the shared book and the content checks
 /// (`kind`, a history entry's `transaction_id`, a transfer side's `side` and
 /// `fund_id`) are not checked: the rules tests cover them.
+///
+/// Every stored change is announced on [changes]. While [reachable] is
+/// false, the device cannot reach the server: writers queue their batches
+/// ([whenReachable]) and sources deliver nothing; setting it back to true
+/// applies the queued batches in order.
 final class MemoryLedgerServer {
   /// Creates an empty server whose time comes from [clock].
   new({DateTime Function()? clock}) : clock = clock ?? DateTime.now;
 
-  /// The server time, `request.time` of the rules.
+  /// The server time, `request.time` of the rules. The time the server
+  /// stamps (`server_updated_at`) always moves forward, by a microsecond at
+  /// least, so two writes never share it.
   DateTime Function() clock;
 
   /// The lowest `schema_version` the server takes (`config/app`).
   int minWriteSchema = 1;
 
   final Map<String, Map<String, Object?>> _documents = {};
+  final StreamController<String> _changes =
+      StreamController<String>.broadcast();
+  final StreamController<bool> _reachability =
+      StreamController<bool>.broadcast();
+  final List<void Function()> _queue = [];
+  bool _reachable = true;
+  DateTime? _lastStamp;
+
+  /// The path of every document the server stores a change of.
+  Stream<String> get changes => _changes.stream;
+
+  /// Every change of [reachable].
+  Stream<bool> get reachabilityChanges => _reachability.stream;
+
+  /// Whether the device reaches the server.
+  bool get reachable => _reachable;
+
+  set reachable(bool value) {
+    if (value == _reachable) return;
+    _reachable = value;
+    _reachability.add(value);
+    while (_reachable && _queue.isNotEmpty) {
+      _queue.removeAt(0)();
+    }
+  }
+
+  /// Runs [action] now when [reachable], otherwise once it is again, in
+  /// the order of the calls.
+  Future<T> whenReachable<T>(T Function() action) {
+    if (_reachable && _queue.isEmpty) return Future.value(action());
+    final done = Completer<T>();
+    _queue.add(() => done.complete(action()));
+    return done.future;
+  }
+
+  /// The time the server stamps now: [clock], moved past the last stamp.
+  DateTime _stampNow() {
+    var now = clock().toUtc();
+    final last = _lastStamp;
+    if (last != null && !now.isAfter(last)) {
+      now = last.add(const Duration(microseconds: 1));
+    }
+    return _lastStamp = now;
+  }
+
+  /// Merges [fields] into the document at [path] without any check and
+  /// stamps `server_updated_at` with the server time, as another device or
+  /// a Command would.
+  void serverWrite(String path, Map<String, Object?> fields) =>
+      patch(path, {...fields, LedgerFields.serverUpdatedAt: _stampNow()});
 
   /// The stored document at [path], or `null`.
   Map<String, Object?>? document(String path) {
@@ -51,6 +110,7 @@ final class MemoryLedgerServer {
   /// Command or a test would.
   void patch(String path, Map<String, Object?> fields) {
     _documents[path] = {...?_documents[path], ...fields};
+    _changes.add(path);
   }
 
   /// Applies [writes] of the caller [uid], holding [membershipId], as one
@@ -60,7 +120,7 @@ final class MemoryLedgerServer {
     required String uid,
     required String membershipId,
   }) {
-    final now = clock().toUtc();
+    final now = _stampNow();
     final staged = <String, Map<String, Object?>>{};
     for (final write in writes) {
       final stored = staged[write.path] ?? _documents[write.path];
@@ -82,6 +142,7 @@ final class MemoryLedgerServer {
       staged[write.path] = next;
     }
     _documents.addAll(staged);
+    staged.keys.forEach(_changes.add);
     return true;
   }
 
@@ -235,7 +296,8 @@ final class MemoryLedgerServer {
 }
 
 /// [LedgerWriter] on a [MemoryLedgerServer], with the same write plan as
-/// the Firestore writer (AD-14). Each batch reaches the server at once.
+/// the Firestore writer (AD-14). Each batch reaches the server at once, or,
+/// while the server is not reachable, once it is again, in order.
 final class MemoryLedgerWriter implements LedgerWriter {
   /// Creates the writer of `uid`, holding `membershipId`, in household
   /// [householdId] on `server`.
@@ -275,25 +337,27 @@ final class MemoryLedgerWriter implements LedgerWriter {
   }
 
   LedgerBatch _apply(PlannedBatch planned) {
-    final taken = _server.apply(
-      planned.writes,
-      uid: _uid,
-      membershipId: _membershipId,
-    );
-    // A create-only batch refused because every document is already there
-    // was created before (AD-12).
-    final alreadyThere =
-        planned.createsOnly &&
-        planned.writes.every((write) => _server.document(write.path) != null);
+    Result<void, Failure> send() {
+      final taken = _server.apply(
+        planned.writes,
+        uid: _uid,
+        membershipId: _membershipId,
+      );
+      // A create-only batch refused because every document is already
+      // there was created before (AD-12).
+      final alreadyThere =
+          planned.createsOnly &&
+          planned.writes.every((write) => _server.document(write.path) != null);
+      return taken || alreadyThere
+          ? const Ok<void, Failure>(null)
+          : const Err<void, Failure>(SyncRejectedFailure());
+    }
+
     return LedgerBatch(
       writeId: planned.writeId,
       editedAt: planned.editedAt,
       changes: planned.changes,
-      confirmed: Future.value(
-        taken || alreadyThere
-            ? const Ok<void, Failure>(null)
-            : const Err<void, Failure>(SyncRejectedFailure()),
-      ),
+      confirmed: _server.whenReachable(send),
     );
   }
 }

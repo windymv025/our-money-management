@@ -436,6 +436,69 @@ Manual offline checks (Vuong):
 - [ ] Safari on iPhone, opened from the Home Screen: open the household
   online, then flight mode and reopen: the household opens with the banner.
 
+## Ledger sync (Story 3.3)
+
+Binding decisions: spine AD-2, AD-4, AD-15, AD-21. While a household is
+open, the app keeps one `LedgerStore` for it (`ledgerStoreProvider`, scoped
+to the signed-in user, the household shown and their `active` membership);
+another household, another user or sign-out disposes it, which closes every
+listener and timer. Screens and reports will read only this store.
+
+- **Channels:** five delta listeners, `households/{hid}/accounts` and
+  `/transactions` (shared book), and `households/{hid}/private/{membershipId}/`
+  `accounts`, `transactions` and `transfer_sides` (the signed-in member's
+  private zone). No `limit`. `history` is not read yet (Story 3.12).
+- **Per channel:** first the whole collection from the cache
+  (`Source.cache`, no server read), then a listener with metadata changes
+  on `server_updated_at >= mark` (the whole collection at mark 0). A
+  document already held at the same `(id, server_updated_at)` is skipped;
+  `removed` changes are ignored (the ledger only soft-deletes).
+- **Mark:** the highest `server_updated_at` (microseconds, read straight
+  from the `Timestamp`) of a snapshot neither from the cache nor with
+  pending writes; it never goes back. It is saved after each such snapshot
+  in `shared_preferences` (`localStorage` on web) under
+  `ourmoney.ledger_mark.{hid}.{zone}.{collection}` (`zone` is `shared` or
+  the membership ID) as `{micros}:{count}`, where `count` is the number of
+  documents the channel held. No user data.
+- **Mark back to 0:** `FirestoreLocalDataRepository.clear()` and
+  `clearLeftovers()` remove every `ourmoney.ledger_mark.` key **before**
+  clearing the cache. At start, a cache holding fewer documents than the
+  saved `count` (a cleared cache, or the memory cache of "Máy dùng chung")
+  starts the channel from 0.
+- **Reconciling:** after a channel's first snapshot from the server, then
+  every hour, when its last snapshot had no pending writes: the server's
+  `count()` is compared with the channel's; when they differ, the whole
+  collection is read from the server (`Source.server`) and replaces the
+  channel (a pending write, or a version newer than the read, stays).
+  Offline or on any error the round is skipped, without a report.
+- **Aliases (AD-4):** only the adapter resolves them, when reading:
+  `pf:{me}` is the fund of `transfer_sides/{txId}` once that side is read,
+  `PrivateFundOf(me)` until then; `pf:{other}` stays `PrivateFundOf(other)`.
+  A document that cannot be read is left out and reported once as
+  `LedgerReadError(collection)` (no ID, no content); a listener that stops
+  on an error other than `permission-denied` is reported as
+  `LedgerSyncError(collection, code)`.
+- **Optimistic layer:** `ledgerWriterProvider` is an
+  `OptimisticLedgerWriter`: every batch shows in the store at once (a write
+  made offline shows right away), until the synced document has the same
+  `write_id` or a later `edited_at`, the batch is refused, or a taken create
+  finds its ID synced. The writer finds accounts (deleted ones too) in the
+  store.
+- **Background tasks:** `BackgroundTaskRunner.run(name, needs:, task:)`
+  waits until the channels in `needs` had a snapshot from the server, then
+  runs the task under the device lock `ourmoney.{hid}.{name}`; when the lock
+  is held (another tab, or the previous run) the run is skipped. On web the
+  lock is Web Locks (`navigator.locks.request(name, {ifAvailable: true})`),
+  shared by every tab; a browser without it, and Android, use a lock inside
+  the process. No real task exists yet (recurring, pinning, uploads and
+  clean-up come with their stories).
+- **Tests:** the same contract (`test/contract/ledger_store_contract.dart`)
+  runs on `memory/` (`flutter test`) and on the Emulator
+  (`integration_test/ledger_store_contract_test.dart`, which adds opening
+  again offline from the cache with the saved mark, and reconciling a
+  document stamped before the mark). The Web Locks test is
+  `flutter test --platform chrome test/services/impl/device_lock_web_test.dart`.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

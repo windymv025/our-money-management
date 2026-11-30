@@ -4,6 +4,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
 
 /// Field names of an `accounts` document.
 abstract final class AccountFields {
@@ -197,4 +198,19 @@ final class AccountDto {
     LedgerFields.createdAt: ?createdAt?.toUtc(),
     ...stamp.toMap(),
   };
+
+  /// The account this document stores. Who sees it follows from where it
+  /// is stored, so the reader passes [visibility] (AD-4).
+  Account toAccount(AccountVisibility visibility) => Account(
+    id: id,
+    name: name,
+    type: type,
+    initialBalance: Money(initialBalance, currency),
+    visibility: visibility,
+    groupId: groupId,
+    linkedAccountId: linkedAccountId,
+    includeInTotal: includeInTotal,
+    hidden: hidden,
+    deletedAt: deletedAt,
+  );
 }

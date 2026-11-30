@@ -61,6 +61,37 @@ final class FirestoreRest {
     );
   }
 
+  /// Merges [fields] into the document at [path], creating it when
+  /// missing, and sets `server_updated_at` to the server time
+  /// (`REQUEST_TIME`), as another device's write would.
+  Future<void> mergeWithServerTime(
+    String path,
+    Map<String, Object?> fields,
+  ) async {
+    final name =
+        'projects/$emulatorProjectId/databases/(default)/documents/$path';
+    _check(
+      await http.post(
+        Uri.parse('$_documents:commit'),
+        headers: _headers,
+        body: jsonEncode({
+          'writes': [
+            {
+              'update': {'name': name, 'fields': _encodeFields(fields)},
+              'updateMask': {'fieldPaths': fields.keys.toList()},
+              'updateTransforms': [
+                {
+                  'fieldPath': 'server_updated_at',
+                  'setToServerValue': 'REQUEST_TIME',
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+  }
+
   static void _check(http.Response response) {
     if (response.statusCode != 200) {
       throw StateError(
