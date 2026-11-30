@@ -362,6 +362,33 @@ void main() {
       );
     });
 
+    test('a known group that turns unreadable is removed with its stamp', () {
+      feed
+        ..apply(channel, _server([groupDoc('G', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('G', {
+              'id': 'G',
+              'name': 'Vàng',
+            }, serverMicros: 200),
+          ]),
+        );
+      expect(feed.state.accountGroups, isEmpty);
+      expect(feed.state.accountGroupStamps, isEmpty);
+    });
+
+    test('a full reload without a known group removes it', () {
+      feed
+        ..apply(channel, _server([groupDoc('G', micros: 100)]))
+        ..apply(
+          channel,
+          ChannelSnapshot([groupDoc('H', micros: 300)], replaceAll: true),
+        );
+      expect(feed.state.accountGroups.keys, ['H']);
+      expect(feed.state.accountGroupStamps.keys, ['H']);
+    });
+
     test('the channel path is in the shared book', () {
       expect(channelPath(_scope, channel), 'households/h1/account_groups');
       expect(channelCollection(channel), 'account_groups');

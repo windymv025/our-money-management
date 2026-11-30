@@ -95,7 +95,6 @@ class AccountGroupHeader extends StatelessWidget {
     final button = Semantics(
       header: true,
       button: true,
-      expanded: !collapsed,
       value: collapsed
           ? l10n.accountSectionCollapsed
           : l10n.accountSectionExpanded,

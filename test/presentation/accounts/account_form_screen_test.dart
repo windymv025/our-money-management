@@ -426,6 +426,46 @@ void main() {
     expect(stored['write_op'], 'update');
   });
 
+  testWidgets('an edit of a debit card whose bank is hidden keeps that bank '
+      'and saves', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Ngân hàng'));
+    seedGroup(server, accountGroup('D', name: 'Thẻ ghi nợ', sortOrder: 1));
+    seedAccount(
+      server,
+      account('T', name: 'Techcombank', groupId: 'G', hidden: true),
+    );
+    seedAccount(
+      server,
+      account(
+        'C',
+        name: 'Thẻ TCB',
+        type: AccountType.debitCard,
+        linkedAccountId: 'T',
+        groupId: 'D',
+      ),
+    );
+    await _pumpAccounts(tester, server);
+    await tester.tap(find.text('Thẻ TCB'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.accountFormEditTitle), findsOneWidget);
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(find.byKey(_linked))
+          .initialValue,
+      'T',
+    );
+    await tester.enterText(find.byKey(_name), 'Thẻ Techcombank');
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountFormLinkedEmpty), findsNothing);
+    final stored = _doc(server, 'accounts/C')!;
+    expect(stored['name'], 'Thẻ Techcombank');
+    expect(stored['linked_account_id'], 'T');
+    expect(stored['write_op'], 'update');
+  });
+
   group('an edit in a USD household keeps the opening balance', () {
     for (final (locale, positive, negative) in [
       (const Locale('vi'), '1500,50', '-25,00'),

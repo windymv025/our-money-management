@@ -5,7 +5,7 @@ created: '2026-12-01'
 status: 'done'
 baseline_revision: '66e5f958e77eb21e7e6c63458ba82ca0ad15c473'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
@@ -165,6 +165,43 @@ deferred: []
   - `[low]` `[reject]` (intent) Rules `accounts` dựa vào test từng Vai trò của 3.2 — các test đó vẫn chạy và đạt (218/218); rule không đổi.
   - `[low]` `[reject]` (intent) Tương tác S24 chỉ có widget test — widget test là tầng đúng; E2E Android chạy luồng chính.
 
+### 2026-12-01 — Review pass (follow-up)
+- verdicts: 33 findings — high 0, medium 1, low 26, false 6, maybe-false 0
+- findings:
+  - `[false]` `[reject]` (blind) Sắp xếp/chuyển nhóm/ẩn ghi cả DTO nên máy offline có thể ghi đè bản đổi tên của máy khác — đây đúng là mô hình xung đột của kiến trúc: bản có `edited_at` muộn hơn thắng cả document (spine AD-12, FR-15), bản thua được báo (UX-DR255).
+  - `[low]` `[reject]` (blind) Ghi nhóm và sắp xếp làm tăng số thay đổi chờ đồng bộ, còn cảnh báo Safari gọi chúng là "Giao dịch" — câu chữ là của UX-DR390/EXPERIENCE (Story 3.3b), chỉ hiện trên Safari iPhone khi offline quá 24 giờ; sửa cần quyết định UX, không phải sửa trực tiếp.
+  - `[low]` `[reject]` (blind) Hai nhóm "Ngân hàng" trùng tên (ca Design Notes chấp nhận) không phân biệt được ở "Chuyển tới nhóm…" — hiếm (hai máy cùng offline tạo tài khoản đầu tiên); sửa cần thêm gợi ý hoặc kiểm tra trùng tên (bề mặt mới).
+  - `[low]` `[reject]` (blind) S24 không hiện nhóm rỗng cho Chủ hộ khi chưa có tài khoản sống — không tới được trong 3.4: "Tạo nhóm" chỉ có ở màn đã có tài khoản, nhóm mặc định ghi cùng lần với tài khoản, và chưa xoá được tài khoản (3.16).
+  - `[low]` `[reject]` (blind) Độ dài tên đếm theo rune, không theo ký tự nhìn thấy — bàn phím phổ biến gõ tiếng Việt dạng dựng sẵn (NFC); chỉ lệch với tên gần 40/50 ký tự gõ dạng tổ hợp.
+  - `[low]` `[reject]` (blind) Ô tên không hiện giới hạn/bộ đếm — lỗi ô nói rõ giới hạn khi vượt; tên dài hơn 40/50 ký tự hiếm; thêm bộ đếm đổi golden và bố cục.
+  - `[false]` `[reject]` (blind) Thiếu test Rules chứng minh `private/{mid}/account_groups` bị từ chối — vùng riêng không có rule nào cho `account_groups` và không có wildcard (`firestore.rules:519-570`), nên mặc định từ chối; không có rule nào để test.
+  - `[false]` `[reject]` (blind) Bộ chọn liên kết khi sửa thẻ cho chọn ngân hàng khác tiền tệ — trong 3.4 mọi tài khoản đều theo Tiền chính (Tiền tệ phụ ở 7.8), nên không có lựa chọn nào bị từ chối.
+  - `[low]` `[reject]` (blind) Bố cục tính lại trong mỗi lần build — `accountBalances` là một vòng O(n) trên Giao dịch; sửa cần provider mới (bề mặt mới), chưa có dấu hiệu chậm.
+  - `[low]` `[reject]` (blind) Điều kiện "nhóm xoá được" viết hai nơi (S24 và `DeleteAccountGroup`) — hiện khớp nhau và có widget test cho nhóm chỉ còn tài khoản ẩn; gộp cần thêm hàm public.
+  - `[low]` `[patch]` (blind) Header nhóm vừa có cờ `expanded` vừa có giá trị "đã mở"/"đã thu gọn", nên trình đọc màn hình đọc trạng thái hai lần — vá: bỏ cờ `expanded`, giữ giá trị theo ARB như spec yêu cầu (`account_group_header.dart`).
+  - `[low]` `[reject]` (blind) `_readLedgerDocs` trong E2E hết hạn thì lỗi khó đọc — chỉ ảnh hưởng chẩn đoán khi E2E đã hỏng; E2E hiện đạt.
+  - `[low]` `[reject]` (edge) carried — Bấm thu gọn trước khi đọc xong `shared_preferences` thì ghi đè khoá đã lưu — code ở `providers.dart` vẫn như lượt trước.
+  - `[low]` `[reject]` (edge) carried — Sửa tài khoản không nhóm thì form chọn nhóm mặc định — code form vẫn như lượt trước.
+  - `[false]` `[reject]` (edge) carried — S24 hiện empty-state kèm nút tạo khi sổ lỗi / không có store — `LedgerStore.watch()` không lỗi; Hộ lỗi → `canManage` false.
+  - `[false]` `[reject]` (edge) carried — Home "Số dư" nói chưa có tài khoản khi `ledgerStateProvider` lỗi — cùng lý do: stream của store không phát lỗi.
+  - `[low]` `[reject]` (edge) Nhóm còn sống nhưng không có tài khoản sống → Chủ hộ không quản lý được — trùng gốc với mục blind thứ tư, cùng lý do (không tới được trong 3.4).
+  - `[low]` `[reject]` (edge) S25 quay vòng mãi khi `currentHouseholdProvider` lỗi — router cố ý coi stream Hộ lỗi như đang tải (`router.dart:328-332`); không có Hộ thì redirect về tạo Hộ; lỗi document Hộ hiếm và sửa cần nhánh lỗi mới.
+  - `[low]` `[reject]` (edge) carried — Tài khoản vùng riêng sửa được qua form chung — chưa có cách tạo tài khoản riêng (Epic 6).
+  - `[low]` `[reject]` (edge) carried — Dòng thẻ "Trừ vào <tài khoản đã xoá>" — chỉ xảy ra từ Story 3.16.
+  - `[false]` `[reject]` (edge) Thẻ ghi nợ thiếu `linkedAccountId` thì chi tiêu tính vào chính thẻ — `SaveAccount` bắt buộc liên kết và chỉ app của Chủ hộ ghi; không có đường nào tạo thẻ như vậy.
+  - `[low]` `[reject]` (edge) Sắp xếp một mục lớn bị writer chia thành nhiều batch, lỗi giữa chừng để lại thứ tự dở — chia batch theo giới hạn 20 lookup là hành vi sẵn có của writer; outbox gửi lại từng batch, và thứ tự dở vẫn xác định, Chủ hộ sắp lại được.
+  - `[low]` `[reject]` (edge) carried — Rules không kiểm kiểu `sort_order`, `name`, `default_for_type` — AD-6, như rule `accounts`.
+  - `[medium]` `[patch]` (verification) Sửa thẻ ghi nợ có ngân hàng liên kết đã ẩn (`keepId` của form) chưa có test qua S25 — vá: widget test mở S25 cho thẻ gắn ngân hàng đã ẩn, kiểm ô liên kết chọn sẵn ngân hàng đó và lưu đổi tên thành công.
+  - `[low]` `[patch]` (verification) `_forget` của kênh `sharedAccountGroups` chưa được kiểm — vá: hai test trong `ledger_feed_test.dart` (nhóm đã biết thành không đọc được; đọc lại toàn bộ không còn nhóm), kiểm cả `accountGroups` lẫn `accountGroupStamps`.
+  - `[low]` `[reject]` (intent) carried — Sửa tài khoản không nhóm thì bị xếp vào nhóm mặc định (cách đọc C1).
+  - `[low]` `[reject]` (intent) carried — Tổng trên Home gồm tài khoản ẩn nên tổng các header không bằng dòng "Tổng" (cách đọc A1).
+  - `[low]` `[reject]` (intent) carried — Sắp xếp, ẩn, nhóm, thu gọn, vai trò chỉ có widget test trên server bộ nhớ.
+  - `[low]` `[reject]` (intent) carried — "Máy khác thấy cùng thứ tự" chỉ kiểm ở tầng dữ liệu.
+  - `[low]` `[reject]` (intent) Thu gọn giữ qua lần mở lại app chỉ kiểm ở tầng repository — repository `shared_preferences` có test đọc/ghi và provider có test; mở lại app chỉ là đọc lại cùng khoá.
+  - `[low]` `[reject]` (intent) "Outbox đếm chờ" khi offline không được kiểm trong story này — bộ đếm thuộc Story 3.3b và có test ở đó; test offline của S25 kiểm bản lạc quan và lần ghi tới máy chủ.
+  - `[low]` `[reject]` (intent) carried — Chi bằng thẻ ghi nợ chỉ kiểm qua `accountBalances`.
+  - `[low]` `[reject]` (intent) Kéo bằng tay kéo không có test, chỉ Lên/Xuống — Lên/Xuống là đường thay thế có kiểm chứng (cùng use case `ReorderAccounts`/`ReorderAccountGroups`); kéo trong widget test cần mô phỏng cử chỉ dài, giá trị thấp.
+
 ## Design Notes
 
 **Vì sao nhóm đi qua `LedgerWriter`:** AD-12 áp cho mọi lần ghi và AD-2 bắt màn hình đọc từ `LedgerStore`; nhóm cần offline, outbox và bản lạc quan như tài khoản. Thêm biến thể vào `sealed LedgerChange` để trình biên dịch chỉ ra mọi chỗ phải xử lý.
@@ -247,3 +284,29 @@ Home "Số dư" hiện cùng các nhóm. Trạng thái thu gọn lưu trên máy
 - Hai máy offline cùng tạo nhóm mặc định sẽ sinh hai nhóm trùng tên; Chủ hộ chuyển tài khoản sang một nhóm rồi xoá nhóm rỗng.
 - Sửa một tài khoản "Chưa xếp nhóm" sẽ đưa nó vào nhóm mặc định của loại, có thể tạo nhóm đó.
 - Story 3.16 (xoá tài khoản) phải xử lý thẻ ghi nợ có tài khoản liên kết đã xoá: dòng thẻ và nút Lưu khi sửa.
+
+### Lượt review tiếp nối (2026-12-01)
+
+**Phạm vi:** review lại toàn bộ diff từ `66e5f958e77eb21e7e6c63458ba82ca0ad15c473` với 4 lớp (blind, edge case, verification gap, intent alignment).
+
+**Phát hiện:** 33 (high 0, medium 1, low 26, false 6). Mục nào trùng với lượt trước và code vẫn như cũ thì giữ nguyên kết luận (`carried`).
+- Đã vá 3 mục (1 medium, 2 low):
+  - `lib/presentation/accounts/account_group_header.dart`: bỏ cờ semantics `expanded`, để trình đọc màn hình chỉ đọc "đã mở"/"đã thu gọn" một lần.
+  - `test/presentation/accounts/account_form_screen_test.dart`: test sửa thẻ ghi nợ khi ngân hàng liên kết đã ẩn (ô liên kết vẫn chọn sẵn ngân hàng đó và lưu được).
+  - `test/data/firestore/sync/ledger_feed_test.dart`: hai test cho việc feed quên nhóm (không đọc được nữa; đọc lại toàn bộ không còn nhóm đó).
+- Không hoãn mục nào.
+- Bác bỏ 30 mục, lý do từng mục ở Review Triage Log. Chính:
+  - ghi đè cả document khi xung đột là mô hình "bản sửa muộn hơn thắng" của AD-12/FR-15;
+  - câu cảnh báo Safari gọi mọi thay đổi là "Giao dịch" là câu chữ của UX-DR390;
+  - S24 không hiện nhóm rỗng khi chưa có tài khoản là ca không tới được trước Story 3.16;
+  - vùng riêng không có rule cho `account_groups`, nên mặc định bị từ chối.
+
+**Đề xuất review tiếp: không** (`followup_review_recommended: false`). Lượt tiếp nối này không vá mục high nào (0 high, 1 medium, 2 low), nên đã hội tụ.
+
+**Kiểm chứng (2026-12-01, sau bản vá):**
+- `dart format --set-exit-if-changed` (theo lô): exit 0. `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 2039 đạt, 1 bỏ qua (thêm 3 test mới).
+- Android `emulator-5554` với Firebase Emulator (`demo-ourmoney`): `flutter test integration_test/app_test.dart --flavor dev` đạt.
+- Không chạy lại Rules/Functions và các contract test trên Emulator vì bản vá không đụng `firestore.rules`, `functions/` hay code dữ liệu (lượt trước đạt: Rules 218/218, Functions 311/311, integration 41/41).
+
+**Rủi ro còn lại:** như lượt trước. Thêm: số thay đổi chờ đồng bộ tính cả lần ghi nhóm và sắp xếp, nên cảnh báo Safari iPhone ("N Giao dịch chưa đồng bộ…") có thể đếm cả những thay đổi không phải Giao dịch. Việc này cần quyết định UX, không sửa trong story này.
