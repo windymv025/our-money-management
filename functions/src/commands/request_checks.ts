@@ -31,3 +31,19 @@ export function runeLength(text: string): number {
 export function takeRunes(text: string, max: number): string {
   return [...text].slice(0, max).join('');
 }
+
+/** Longest member uid a request may name (Firebase uids are at most 128). */
+export const MEMBER_UID_MAX_LENGTH = 128;
+
+/**
+ * Whether [value] can name a member document: a string of 1 to
+ * [MEMBER_UID_MAX_LENGTH] characters without `/`.
+ */
+export function isMemberUid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length >= 1 &&
+    value.length <= MEMBER_UID_MAX_LENGTH &&
+    !value.includes('/')
+  );
+}

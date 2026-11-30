@@ -35,12 +35,21 @@ typedef DestinationBodyBuilder = Widget Function(
 /// [mediumMaxContentWidth] wide and centred. On expanded windows there is
 /// no top bar (the sidebar navigates): the destination name
 /// ([AppDestination.label]) is the page heading, without a back button.
+///
+/// A screen below a destination, such as S22 under S21, passes its own
+/// [title], which replaces the destination name in both places; the
+/// sidebar still selects [destination].
 class DestinationPage extends ConsumerWidget {
-  /// Creates the screen of [destination], showing [body] when given.
-  const new({super.key, required this.destination, this.body});
+  /// Creates the screen of [destination], showing [body] when given, under
+  /// [title] when given.
+  const new({super.key, required this.destination, this.body, this.title});
 
   /// The destination shown.
   final AppDestination destination;
+
+  /// The title instead of the destination name, or `null` for the
+  /// destination name.
+  final String? title;
 
   /// The content; `null` shows the destination's empty state.
   final DestinationBodyBuilder? body;
@@ -63,7 +72,7 @@ class DestinationPage extends ConsumerWidget {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      destination.label(l10n),
+                      title ?? destination.label(l10n),
                       style: AppTypography.headlineSm.copyWith(
                         color: context.appColors.onSurface,
                       ),
@@ -85,7 +94,7 @@ class DestinationPage extends ConsumerWidget {
       appBar: AppTopBar(
         title: destination.isTabRoot
             ? l10n.appTitle
-            : destination.compactLabel(l10n),
+            : title ?? destination.compactLabel(l10n),
         titleWidget: household == null
             ? null
             : HouseholdIdentity(household: household),

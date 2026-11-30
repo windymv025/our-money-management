@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions;
+import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart'
     show householdsCollection, membersCollection;
@@ -12,6 +13,8 @@ import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/services/error_reporter.dart';
+import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
+    show functionsRegion;
 
 /// Sub-collection of a household holding its invites (FR-4).
 const String invitesCollection = 'invites';
@@ -66,6 +69,71 @@ final class InviteWriteFailedError implements Exception {
   @override
   String toString() => 'InviteWriteFailedError($code)';
 }
+
+/// Name of the Command that changes another member's role (FR-6).
+const String changeRoleCommand = 'changeRole';
+
+/// Name of the Command that hands the household over to another member
+/// (FR-6).
+const String transferOwnershipCommand = 'transferOwnership';
+
+/// Fixed `reason` of every [MemberCommandFailedError] report.
+const String memberCommandFailedReason = 'member command failed';
+
+/// Reported to the `ErrorReporter` when `changeRole` or
+/// `transferOwnership` fails for a reason other than the network. Holds
+/// only the name of the [command] and the error [code], never the message,
+/// the details, a uid, a household ID or a name (AD-15).
+@immutable
+final class MemberCommandFailedError implements Exception {
+  /// Creates the report of [command] failing with [code].
+  const new(this.command, this.code);
+
+  /// [changeRoleCommand] or [transferOwnershipCommand].
+  final String command;
+
+  /// The `FirebaseFunctionsException.code`, or [unexpectedCode].
+  final String code;
+
+  /// The [code] of an error that is not a `FirebaseException`.
+  static const String unexpectedCode = 'unexpected';
+
+  @override
+  String toString() => 'MemberCommandFailedError($command, $code)';
+}
+
+/// The [Failure] for a `changeRole` or `transferOwnership` error [code]: no
+/// connection; the user may not manage members (`permission-denied`); the
+/// member is not active (`not-found`); the member is the user or the owner
+/// (`failed-precondition`); anything else is rejected.
+Failure memberCommandFailureFromCode(String code) {
+  if (isCommandNetworkErrorCode(code)) return const NetworkRequiredFailure();
+  return switch (code) {
+    'permission-denied' => const PermissionDeniedFailure(),
+    'not-found' => const NotFoundFailure(),
+    'failed-precondition' => const ConflictFailure(),
+    _ => const SyncRejectedFailure(),
+  };
+}
+
+/// The request data of `changeRole`: give member [memberUid] of household
+/// [householdId] the [role].
+Map<String, Object> changeRolePayload({
+  required String householdId,
+  required String memberUid,
+  required HouseholdRole role,
+}) => {
+  'household_id': householdId,
+  'member_uid': memberUid,
+  'role': role.wireName,
+};
+
+/// The request data of `transferOwnership`: hand household [householdId]
+/// over to member [memberUid].
+Map<String, Object> transferOwnershipPayload({
+  required String householdId,
+  required String memberUid,
+}) => {'household_id': householdId, 'member_uid': memberUid};
 
 /// The data of a new invite document: exactly `id`, `code`, `role`,
 /// `created_by`, and `created_at` and `server_updated_at` set by the server
@@ -201,25 +269,39 @@ Future<Result<WriteAck, Failure>> awaitServerAck(
 ///   writes go up and the invite exists but never works.
 /// - [revokeInvite] updates `revoked_at` and `server_updated_at` and waits
 ///   the same way; a revoke not confirmed in time stays queued.
+/// - [changeRole] and [transferOwnership] call the Commands `changeRole`
+///   and `transferOwnership` in [functionsRegion]
+///   ([memberCommandFailureFromCode]); on web, the SDK's answer to a
+///   request that never left the device counts as no connection
+///   ([isWebOfflineError]).
 ///
 /// Never throws. Read errors go on as stream errors, and to [reporter] as
 /// a [MembersReadFailedError] with the code only; write failures other
-/// than the network go to [reporter] as an
-/// [InviteWriteFailedError] with the code only.
+/// than the network go to [reporter] as an [InviteWriteFailedError] or a
+/// [MemberCommandFailedError] with the code only.
 class FirestoreMembersRepository implements HouseholdMembersRepository {
-  /// Creates the repository. [firestore] defaults to the instance of the
-  /// default Firebase app, read only when needed; [clock] (the estimate of
-  /// a pending server timestamp) to the device clock.
+  /// Creates the repository. [firestore] and [functions] default to the
+  /// instances of the default Firebase app, read only when needed; [clock]
+  /// (the estimate of a pending server timestamp) to the device clock;
+  /// [isWeb] to whether the app runs on web.
   new({
     this.reporter,
     FirebaseFirestore? firestore,
+    FirebaseFunctions? functions,
     this.ackTimeout = inviteAckTimeout,
+    this.isWeb = kIsWeb,
     DateTime Function()? clock,
   }) : _firestoreOverride = firestore,
+       _functionsOverride = functions,
        _clock = clock ?? DateTime.now;
 
   final FirebaseFirestore? _firestoreOverride;
+  final FirebaseFunctions? _functionsOverride;
   final DateTime Function() _clock;
+
+  /// Whether the app runs on web, where an offline call fails as
+  /// `internal` ([isWebOfflineError]).
+  final bool isWeb;
 
   /// Receives read and write failures, with their error code only.
   final ErrorReporter? reporter;
@@ -229,6 +311,10 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
+
+  FirebaseFunctions get _functions =>
+      _functionsOverride ??
+      FirebaseFunctions.instanceFor(region: functionsRegion);
 
   CollectionReference<Map<String, dynamic>> _collection(
     String householdId,
@@ -327,6 +413,65 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
     return awaitServerAck(write, ackTimeout, report: _reportWrite);
   }
 
+  @override
+  Future<Result<void, Failure>> changeRole({
+    required String householdId,
+    required String memberUid,
+    required HouseholdRole role,
+  }) => _callMemberCommand(
+    changeRoleCommand,
+    () => changeRolePayload(
+      householdId: householdId,
+      memberUid: memberUid,
+      role: role,
+    ),
+  );
+
+  @override
+  Future<Result<void, Failure>> transferOwnership({
+    required String householdId,
+    required String memberUid,
+  }) => _callMemberCommand(
+    transferOwnershipCommand,
+    () => transferOwnershipPayload(
+      householdId: householdId,
+      memberUid: memberUid,
+    ),
+  );
+
+  Future<Result<void, Failure>> _callMemberCommand(
+    String command,
+    Map<String, Object> Function() payload,
+  ) async {
+    try {
+      await _functions.httpsCallable(command).call<Object?>(payload());
+      return const Ok(null);
+    } on FirebaseException catch (error) {
+      if (isWebOfflineError(
+        isWeb: isWeb,
+        code: error.code,
+        message: error.message,
+      )) {
+        return const Err(NetworkRequiredFailure());
+      }
+      final failure = memberCommandFailureFromCode(error.code);
+      if (failure is! NetworkRequiredFailure) {
+        _reportCommand(command, error.code);
+      }
+      return Err(failure);
+    } on Object {
+      _reportCommand(command, MemberCommandFailedError.unexpectedCode);
+      return const Err(SyncRejectedFailure());
+    }
+  }
+
+  /// Reports a failure of [command] with the error [code] only: never the
+  /// exception, its message or the request data (AD-15).
+  void _reportCommand(String command, String code) => _report(
+    MemberCommandFailedError(command, code),
+    memberCommandFailedReason,
+  );
+
   /// Lets [write] go up whenever it can; a failure other than the network,
   /// the rules or `not-found` (the revoke of an invite whose create the
   /// server refused later) is reported with its code only.
@@ -362,7 +507,7 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
             .catchError((Object _) {}),
       );
     } on Object {
-      // Reporting must never break S21.
+      // Reporting must never break S21 or S22.
     }
   }
 }

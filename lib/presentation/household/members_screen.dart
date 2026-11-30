@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -20,6 +22,7 @@ import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
 
 /// Minimum height of a member or invite row of S21 (DESIGN `picker-sheet`
@@ -73,14 +76,16 @@ String inviteShareMessage(
 /// (`manage_members`) the invites.
 ///
 /// - Every role sees the members ([householdMembersProvider]), the owner
-///   first, the user's own row with "(Bạn)".
+///   first, the user's own row with "(Bạn)". For the owner, the row of
+///   every other member is a button with a chevron that opens S22
+///   ([AppRoutes.memberDetail]), where roles change and ownership moves.
 /// - The owner also gets "Tạo Lời mời" (the [InviteSheet]) and "Lời mời
 ///   đang chờ": each pending invite with its role, the time left and
 ///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
 ///   are hidden, not greyed out, and the invites are not read
 ///   ([pendingInvitesProvider]); they go as soon as the role changes.
 ///
-/// "Rời Hộ", S22 and changing roles come with later stories.
+/// "Rời Hộ" and removing members come with a later story.
 class MembersScreenBody extends ConsumerWidget {
   /// Creates the content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -120,19 +125,23 @@ class MembersScreenBody extends ConsumerWidget {
                     ),
                   ),
                 ),
-              _SectionHeading(l10n.membersHeading),
+              MembersSectionHeading(l10n.membersHeading),
               ...switch (members) {
                 AsyncValue(hasError: true) => [
-                  _Sentence(l10n.membersLoadFailed),
+                  MembersSentence(l10n.membersLoadFailed),
                 ],
                 AsyncValue(:final value?) => [
                   for (final member in value)
-                    _MemberRow(member: member, isYou: member.uid == uid),
+                    _MemberRow(
+                      member: member,
+                      isYou: member.uid == uid,
+                      opensDetail: canManage && member.uid != uid,
+                    ),
                 ],
-                _ => [const _Progress()],
+                _ => [const MembersProgress()],
               },
               if (canManage) ...[
-                _SectionHeading(l10n.pendingInvitesHeading),
+                MembersSectionHeading(l10n.pendingInvitesHeading),
                 const _PendingInvites(),
               ],
             ],
@@ -143,11 +152,17 @@ class MembersScreenBody extends ConsumerWidget {
   }
 }
 
-/// A section heading of S21 (`headline-sm`).
-class _SectionHeading extends StatelessWidget {
-  const new(this.text);
+/// A section heading of S21 and S22 (`headline-sm`), with [trailing] at
+/// the end when given.
+class MembersSectionHeading extends StatelessWidget {
+  /// Creates the heading [text].
+  const new(this.text, {super.key, this.trailing});
 
+  /// The heading.
   final String text;
+
+  /// A widget after the heading, such as a progress ring.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -157,22 +172,35 @@ class _SectionHeading extends StatelessWidget {
       top: AppSpacing.spaceLg,
       bottom: AppSpacing.spaceXs,
     ),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: AppTypography.headlineSm.copyWith(
-          color: context.appColors.onSurface,
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              text,
+              style: AppTypography.headlineSm.copyWith(
+                color: context.appColors.onSurface,
+              ),
+            ),
+          ),
         ),
-      ),
+        if (trailing case final trailing?) ...[
+          const SizedBox(width: AppSpacing.spaceSm),
+          trailing,
+        ],
+      ],
     ),
   );
 }
 
-/// A sentence in place of a list (`body-md`, `on-surface-variant`).
-class _Sentence extends StatelessWidget {
-  const new(this.text);
+/// A sentence in place of a list on S21 and S22 (`body-md`,
+/// `on-surface-variant`).
+class MembersSentence extends StatelessWidget {
+  /// Creates the sentence [text].
+  const new(this.text, {super.key});
 
+  /// The sentence.
   final String text;
 
   @override
@@ -187,8 +215,10 @@ class _Sentence extends StatelessWidget {
   );
 }
 
-class _Progress extends StatelessWidget {
-  const new();
+/// A progress ring in place of a list on S21 and S22.
+class MembersProgress extends StatelessWidget {
+  /// Creates the ring.
+  const new({super.key});
 
   @override
   Widget build(BuildContext context) => const Padding(
@@ -197,19 +227,29 @@ class _Progress extends StatelessWidget {
   );
 }
 
-/// A row of two lines: [title] (`body-lg`) over [subtitle] (`body-md`),
-/// with [leading] in front and [trailing] at the end.
-class _TwoLineRow extends StatelessWidget {
+/// A row of S21 and S22 of two lines: [title] (`body-lg`) over [subtitle]
+/// (`body-md`), with [leading] in front and [trailing] at the end, at
+/// least [membersRowMinHeight] tall.
+class TwoLineRow extends StatelessWidget {
+  /// Creates the row.
   const new({
+    super.key,
     required this.title,
     required this.subtitle,
     this.leading,
     this.trailing,
   });
 
+  /// The first line.
   final String title;
+
+  /// The second line.
   final String subtitle;
+
+  /// A widget in front, such as an icon.
   final Widget? leading;
+
+  /// A widget at the end, such as a chevron or a button.
   final Widget? trailing;
 
   @override
@@ -260,24 +300,51 @@ class _TwoLineRow extends StatelessWidget {
 }
 
 /// One member: their name (with "(Bạn)" for the user) over their role.
+/// When it [opensDetail], it is a button with a chevron that opens S22.
 class _MemberRow extends StatelessWidget {
-  const new({required this.member, required this.isYou});
+  const new({
+    required this.member,
+    required this.isYou,
+    required this.opensDetail,
+  });
 
   final HouseholdMember member;
   final bool isYou;
+  final bool opensDetail;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return _TwoLineRow(
+    final colors = context.appColors;
+    final row = TwoLineRow(
       leading: ExcludeSemantics(
-        child: Icon(
-          Icons.person_outline,
-          color: context.appColors.onSurfaceVariant,
-        ),
+        child: Icon(Icons.person_outline, color: colors.onSurfaceVariant),
       ),
       title: memberLabel(l10n, member, isYou: isYou),
       subtitle: roleLabel(l10n, member.role),
+      trailing: opensDetail
+          ? ExcludeSemantics(
+              child: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            )
+          : null,
+    );
+    if (!opensDetail) return row;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: FocusRing(
+            borderRadius: radius,
+            child: InkWell(
+              onTap: () => context.go(AppRoutes.memberDetail(member.uid)),
+              borderRadius: radius,
+              child: row,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -292,8 +359,10 @@ class _PendingInvites extends ConsumerWidget {
     final invites = ref.watch(pendingInvitesProvider);
     final now = ref.watch(appClockProvider)();
     return switch (invites) {
-      AsyncValue(hasError: true) => _Sentence(l10n.pendingInvitesLoadFailed),
-      AsyncValue(value: final list?) when list.isEmpty => _Sentence(
+      AsyncValue(hasError: true) => MembersSentence(
+        l10n.pendingInvitesLoadFailed,
+      ),
+      AsyncValue(value: final list?) when list.isEmpty => MembersSentence(
         l10n.pendingInvitesEmpty,
       ),
       AsyncValue(value: final list?) => Column(
@@ -307,7 +376,7 @@ class _PendingInvites extends ConsumerWidget {
               ),
         ],
       ),
-      _ => const _Progress(),
+      _ => const MembersProgress(),
     };
   }
 }
@@ -359,7 +428,7 @@ class _InviteRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return _TwoLineRow(
+    return TwoLineRow(
       leading: ExcludeSemantics(
         child: Icon(
           Icons.mail_outline,
@@ -555,7 +624,7 @@ class _RoleChoice extends StatelessWidget {
                 child: InkWell(
                   onTap: () => onChosen(role),
                   borderRadius: radius,
-                  child: _TwoLineRow(
+                  child: TwoLineRow(
                     title: roleLabel(l10n, role),
                     subtitle: description,
                     trailing: Icon(

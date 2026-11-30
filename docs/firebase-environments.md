@@ -303,6 +303,26 @@ on `invites`.
   The CI web run skips that part while it does not build `functions/`.
 - **Not deployed yet** to `dev` or `prod`.
 
+## Changing roles (Story 2.6)
+
+S22 (`/household/members/<uid>`, opened by the owner from S21) calls two
+Commands: `changeRole` (`functions/src/commands/change_role.ts`) makes
+another member an editor or a viewer, and `transferOwnership`
+(`functions/src/commands/transfer_ownership.ts`) makes them the owner and
+the caller an editor, writing both roles and `households/{hid}.owner_uid`
+in one transaction. The rules do not change: `members` and `households`
+are written only by Commands.
+
+- **Deploy:** the functions only, for example
+  `--only functions --project dev`; no rule or index goes with them.
+- **Until they are deployed,** changing a role or handing over ownership
+  on S22 fails with an error message; nothing else is affected.
+- **Automation tests:** the Android run changes the new member's role and
+  hands the household over on S22; it needs both Commands built, like the
+  other Commands. The CI web run skips that part while it does not build
+  `functions/`.
+- **Not deployed yet** to `dev` or `prod`.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

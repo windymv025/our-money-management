@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart' hide Result;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
@@ -527,6 +528,221 @@ void main() {
       },
     );
   });
+
+  group('member Commands', () {
+    const householdId = '019a0000-0000-7000-8000-000000000001';
+
+    test('the payloads are exactly what the Commands take', () {
+      expect(
+        changeRolePayload(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+          role: HouseholdRole.viewer,
+        ),
+        {
+          'household_id': householdId,
+          'member_uid': 'uid-lan',
+          'role': 'viewer',
+        },
+      );
+      expect(
+        changeRolePayload(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+          role: HouseholdRole.editor,
+        )['role'],
+        'editor',
+      );
+      expect(
+        transferOwnershipPayload(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+        ),
+        {'household_id': householdId, 'member_uid': 'uid-lan'},
+      );
+    });
+
+    test('memberCommandFailureFromCode maps every code', () {
+      for (final code in ['unavailable', 'deadline-exceeded']) {
+        expect(
+          memberCommandFailureFromCode(code),
+          const NetworkRequiredFailure(),
+        );
+      }
+      expect(
+        memberCommandFailureFromCode('permission-denied'),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        memberCommandFailureFromCode('not-found'),
+        const NotFoundFailure(),
+      );
+      expect(
+        memberCommandFailureFromCode('failed-precondition'),
+        const ConflictFailure(),
+      );
+      for (final code in ['invalid-argument', 'internal', 'unauthenticated']) {
+        expect(memberCommandFailureFromCode(code), const SyncRejectedFailure());
+      }
+    });
+
+    /// Calls [command] on a repository whose every callable answers
+    /// [error] (success when `null`), on web when [isWeb].
+    Future<(Result<void, Failure>, RecordingErrorReporter, _FakeFunctions)>
+    callWith(
+      Future<Result<void, Failure>> Function(FirestoreMembersRepository)
+      command,
+      Object? error, {
+      bool isWeb = false,
+    }) async {
+      final reporter = RecordingErrorReporter();
+      final functions = _FakeFunctions(_FakeCallable(error));
+      final repository = FirestoreMembersRepository(
+        reporter: reporter,
+        functions: functions,
+        isWeb: isWeb,
+      );
+      final result = await command(repository);
+      await pumpEventQueue();
+      return (result, reporter, functions);
+    }
+
+    Future<Result<void, Failure>> changeRole(FirestoreMembersRepository r) =>
+        r.changeRole(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+          role: HouseholdRole.viewer,
+        );
+
+    Future<Result<void, Failure>> transfer(FirestoreMembersRepository r) =>
+        r.transferOwnership(householdId: householdId, memberUid: 'uid-lan');
+
+    for (final (name, command, call, payload) in [
+      (
+        changeRoleCommand,
+        changeRole,
+        'changeRole',
+        changeRolePayload(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+          role: HouseholdRole.viewer,
+        ),
+      ),
+      (
+        transferOwnershipCommand,
+        transfer,
+        'transferOwnership',
+        transferOwnershipPayload(
+          householdId: householdId,
+          memberUid: 'uid-lan',
+        ),
+      ),
+    ]) {
+      group(call, () {
+        test('success calls $name with the payload, reports nothing', () async {
+          final (result, reporter, functions) = await callWith(command, null);
+
+          expect(result, const Ok<void, Failure>(null));
+          expect(functions.names, [name]);
+          expect(functions.callable.payloads.single, payload);
+          expect(reporter.recorded, isEmpty);
+        });
+
+        for (final code in ['unavailable', 'deadline-exceeded']) {
+          test('$code needs the network and is not reported', () async {
+            final (result, reporter, _) = await callWith(
+              command,
+              _functionsError(code, code.toUpperCase()),
+            );
+
+            expect(result, const Err<void, Failure>(NetworkRequiredFailure()));
+            expect(reporter.recorded, isEmpty);
+          });
+        }
+
+        test('on web, internal/internal is the SDK being offline: network, '
+            'not reported', () async {
+          final (result, reporter, _) = await callWith(
+            command,
+            _functionsError('internal', 'internal'),
+            isWeb: true,
+          );
+
+          expect(result, const Err<void, Failure>(NetworkRequiredFailure()));
+          expect(reporter.recorded, isEmpty);
+        });
+
+        test('internal/internal off the web is a rejected call', () async {
+          final (result, reporter, _) = await callWith(
+            command,
+            _functionsError('internal', 'internal'),
+          );
+
+          expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+          expect(reporter.recorded, hasLength(1));
+        });
+
+        for (final (code, failure) in const [
+          ('permission-denied', PermissionDeniedFailure()),
+          ('not-found', NotFoundFailure()),
+          ('failed-precondition', ConflictFailure()),
+          ('invalid-argument', SyncRejectedFailure()),
+          ('internal', SyncRejectedFailure()),
+        ]) {
+          test('$code is ${failure.name}, reported with the command and '
+              'the code only', () async {
+            final (result, reporter, _) = await callWith(
+              command,
+              _functionsError(code, 'Member Lan of Nhà Minh: $code'),
+            );
+
+            expect(result, Err<void, Failure>(failure));
+            final report = reporter.recorded.single;
+            expect(report.error, isA<MemberCommandFailedError>());
+            expect(report.reason, memberCommandFailedReason);
+            expect('${report.error}', 'MemberCommandFailedError($name, $code)');
+            final error = report.error as MemberCommandFailedError;
+            expect(error.command, name);
+            expect(error.code, code);
+            final text = '${report.error} ${report.reason}';
+            for (final secret in ['Lan', 'Minh', 'uid-lan', householdId]) {
+              expect(text, isNot(contains(secret)));
+            }
+          });
+        }
+
+        test('an error that is not from Firebase is rejected and reported as '
+            'unexpected', () async {
+          final (result, reporter, _) = await callWith(
+            command,
+            StateError('boom uid-lan'),
+          );
+
+          expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+          final error =
+              reporter.recorded.single.error as MemberCommandFailedError;
+          expect(error.code, MemberCommandFailedError.unexpectedCode);
+          expect(error.command, name);
+        });
+
+        test('a reporter that throws never breaks the call', () async {
+          final repository = FirestoreMembersRepository(
+            reporter: _ThrowingReporter(),
+            functions: _FakeFunctions(
+              _FakeCallable(_functionsError('internal', 'Internal error.')),
+            ),
+            isWeb: false,
+          );
+
+          expect(
+            await command(repository),
+            const Err<void, Failure>(SyncRejectedFailure()),
+          );
+          await pumpEventQueue();
+        });
+      });
+    }
+  });
 }
 
 // Firestore marks its references sealed; a fake is fine in tests.
@@ -629,3 +845,50 @@ class _FakeFirestore extends Fake implements FirebaseFirestore {
   _FakeDoc doc(String path) =>
       docs.putIfAbsent(path, () => _FakeDoc(this, path));
 }
+
+/// A callable that fails with [error] (succeeds when `null`) and keeps
+/// every payload.
+class _FakeCallable extends Fake implements HttpsCallable {
+  new(this.error);
+
+  final Object? error;
+  final List<Object?> payloads = [];
+
+  @override
+  Future<HttpsCallableResult<T>> call<T>([Object? parameters]) {
+    payloads.add(parameters);
+    final failure = error;
+    if (failure != null) return Future.error(failure);
+    return Future.value(_FakeResult<T>());
+  }
+}
+
+class _FakeResult<T> extends Fake implements HttpsCallableResult<T>;
+
+/// [FirebaseFunctions] whose every callable is [callable].
+class _FakeFunctions extends Fake implements FirebaseFunctions {
+  new(this.callable);
+
+  final _FakeCallable callable;
+  final List<String> names = [];
+
+  @override
+  HttpsCallable httpsCallable(String name, {HttpsCallableOptions? options}) {
+    names.add(name);
+    return callable;
+  }
+}
+
+/// An error reporter whose every report fails.
+class _ThrowingReporter extends RecordingErrorReporter {
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace stack, {
+    bool fatal = false,
+    String? reason,
+  }) => Future.error(StateError('reporter down'));
+}
+
+FirebaseFunctionsException _functionsError(String code, String message) =>
+    FirebaseFunctionsException(code: code, message: message);

@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/invite.dart'
     as invite_list
     show pendingInvites;
 import 'package:our_money/domain/household/invite_use_cases.dart';
+import 'package:our_money/domain/household/member_role_use_cases.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -133,5 +134,90 @@ class InviteController extends _$InviteController {
     if (role == null || state.failure == null) return;
     state = const InviteFlowState();
     await create(role);
+  }
+}
+
+/// The [ChangeMemberRole] use case on the app's members repository.
+@riverpod
+ChangeMemberRole changeMemberRole(Ref ref) =>
+    ChangeMemberRole(ref.watch(membersRepositoryProvider));
+
+/// The [TransferOwnership] use case on the app's members repository.
+@riverpod
+TransferOwnership transferOwnership(Ref ref) =>
+    TransferOwnership(ref.watch(membersRepositoryProvider));
+
+/// The active member [memberUid] of the current household, as S22 shows
+/// them: loading while the household is read for the first time, then
+/// loading and errors as [householdMembersProvider], then the member, or
+/// `null` when they are not an active member (they left, were removed, or
+/// never were).
+@riverpod
+AsyncValue<HouseholdMember?> activeMember(Ref ref, String memberUid) {
+  final householdLoading = ref.watch(
+    currentHouseholdProvider.select(
+      (state) => !state.hasValue && !state.hasError,
+    ),
+  );
+  if (householdLoading) return const AsyncLoading();
+  return ref
+      .watch(householdMembersProvider)
+      .whenData(
+        (members) => members.where((m) => m.uid == memberUid).firstOrNull,
+      );
+}
+
+/// Whether the user may change the role of member [memberUid] or hand the
+/// household over to them on S22: the user manages members
+/// ([managedHouseholdIdProvider]), and the member is active, not the user
+/// and not the owner.
+@riverpod
+bool canManageMember(Ref ref, String memberUid) {
+  if (ref.watch(managedHouseholdIdProvider) == null) return false;
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null || uid == memberUid) return false;
+  final member = ref.watch(activeMemberProvider(memberUid)).value;
+  return member != null && member.role != HouseholdRole.owner;
+}
+
+/// Sends the actions of S22 on member [memberUid], one at a time: the state
+/// is whether one is on its way (busy).
+@riverpod
+class MemberActionController extends _$MemberActionController {
+  @override
+  bool build(String memberUid) => false;
+
+  /// Gives the member [role] ([ChangeMemberRole]). `null` while another
+  /// action is on its way (nothing is sent); [PermissionDeniedFailure] at
+  /// once when the user may not manage members.
+  Future<Result<void, Failure>?> changeRole(HouseholdRole role) => _run(
+    (householdId) => ref.read(changeMemberRoleProvider)(
+      householdId: householdId,
+      memberUid: memberUid,
+      role: role,
+    ),
+  );
+
+  /// Hands the household over to the member ([TransferOwnership]); answers
+  /// like [changeRole].
+  Future<Result<void, Failure>?> transferOwnership() => _run(
+    (householdId) => ref.read(transferOwnershipProvider)(
+      householdId: householdId,
+      memberUid: memberUid,
+    ),
+  );
+
+  Future<Result<void, Failure>?> _run(
+    Future<Result<void, Failure>> Function(String householdId) send,
+  ) async {
+    if (state) return null;
+    final householdId = ref.read(managedHouseholdIdProvider);
+    if (householdId == null) return const Err(PermissionDeniedFailure());
+    state = true;
+    try {
+      return await send(householdId);
+    } finally {
+      if (ref.mounted) state = false;
+    }
   }
 }

@@ -214,5 +214,21 @@
   "inviteRevokeTitle": "Revoke this invite?",
   "inviteRevokeBody": "Its link and code will stop working. Anyone who has not joined yet will need a new invite.",
   "inviteRevoked": "Invite revoked",
-  "inviteRevokeQueued": "The invite will be revoked once you are online"
+  "inviteRevokeQueued": "The invite will be revoked once you are online",
+  "memberDetailTitle": "Member details",
+  "memberDetailRoleHeading": "Role",
+  "memberDetailGone": "This member is no longer in the household.",
+  "changeRoleTitle": "Change the role to {role}?",
+  "changeRoleToViewerBody": "{name} will only see the book and can no longer record or edit transactions.",
+  "changeRoleToEditorBody": "{name} will see the book and can record transactions.",
+  "changeRoleAction": "Change role",
+  "roleChanged": "Role changed to {role}",
+  "changeRoleNetworkRequired": "You need a connection to change the role",
+  "transferOwnershipAction": "Transfer ownership",
+  "transferOwnershipTitle": "Make {name} the owner?",
+  "transferOwnershipBody": "{name} will become the owner. You will become a {role} and no longer manage the members, the invites or the household settings. Only the owner can give this right back to you.",
+  "transferOwnershipConfirm": "Transfer",
+  "transferOwnershipNetworkRequired": "You need a connection to transfer ownership",
+  "yourRoleChanged": "Your role is now {role}",
+  "writeAccessLost": "You can no longer write — this cannot be saved"
 }
