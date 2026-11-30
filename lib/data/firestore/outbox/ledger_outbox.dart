@@ -151,6 +151,10 @@ final class LedgerOutbox implements PendingChangesRepository {
   @visibleForTesting
   Set<String> get liveWriteIds => Set.unmodifiable(_live);
 
+  /// Where the batches are kept, for tests.
+  @visibleForTesting
+  OutboxStorage get storage => _storage;
+
   /// What waits now.
   PendingChanges get current => _pendingNow();
 

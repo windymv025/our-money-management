@@ -113,6 +113,7 @@ void outboxContract(
       final entry = _entry(h.outbox, batch.writeId)!;
       expect(entry.householdId, h.householdId);
       expect(entry.receipts.single.editedAt, batch.editedAt);
+      expect(entry.receipts.single.serverUpdatedAt, isNotNull);
       expect(entry.confirmedAt, isNotNull);
       // Kept on the device as a receipt.
       final stored = await h.storage.readAll();
@@ -261,6 +262,52 @@ void outboxContract(
       expect(server?['write_id'], deleted.writeId);
       expect(await h.serverIds('history'), [
         companionId(id, 'history:${deleted.writeId}'),
+      ]);
+    });
+
+    define('an update of an earlier session the server took, then edited '
+        'by another device: its history entry confirms it', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final start = DateTime.now().toUtc();
+      h.setClock(start);
+      await _addSynced(h, AccountChange.create(account('A')));
+      final id = newId();
+      final created = await _addSynced(
+        h,
+        TransactionChange.create(
+          expense(id, amount: vnd(50000), createdBy: h.uid),
+        ),
+      );
+      final stored = (created.changes.single as TransactionChange).after;
+
+      await h.goOffline();
+      h.setClock(start.add(const Duration(seconds: 1)));
+      final update = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      await _waitForTotal(h.outbox, 1);
+
+      await h.reopen();
+      await h.goOnline();
+      // The SDK sends the update, then another device edits it again.
+      await _eventually(
+        () async =>
+            (await h.serverDoc('transactions/$id'))?['write_id'] ==
+            update.writeId,
+      );
+      await h.serverWrite('transactions/$id', _laterEdit(start));
+      await h.outbox.settle();
+      await _waitForTotal(h.outbox, 0);
+
+      expect(_entry(h.outbox, update.writeId)?.status, OutboxStatus.confirmed);
+      expect((await h.serverDoc('transactions/$id'))?['note'], 'server');
+      expect(await h.serverIds('history'), [
+        companionId(id, 'history:${update.writeId}'),
       ]);
     });
 

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_source.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -194,6 +195,28 @@ void main() {
         const SyncMark(500, 0),
       );
       expect(await _epochAfterStart(empty), 0);
+    });
+
+    test('a source of FirestoreLedgerBackend moves the epoch of the backend '
+        'on when it finds the cache lost', () async {
+      final marks = MemorySyncMarks();
+      await marks.write(
+        ledgerMarkKey('household-1', sharedZone, 'transactions'),
+        const SyncMark(500, 3),
+      );
+      final epoch = MemoryCacheEpoch();
+      final backend = FirestoreLedgerBackend(
+        marks: marks,
+        epoch: epoch,
+        firestore: _EmptyCacheFirestore(),
+        reconcileEvery: const Duration(days: 1),
+      );
+      final source = backend.source(_scope);
+      addTearDown(source.close);
+      final subscription = source.watch().listen((_) {});
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(epoch.value, 1);
     });
   });
 }

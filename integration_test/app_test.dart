@@ -28,6 +28,7 @@ import 'package:our_money/data/firestore/firestore_user_settings_repository.dart
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
@@ -2191,6 +2192,13 @@ Future<void> _liveSyncAndOffline(
     tester.element(find.byType(OurMoneyApp)),
   );
   await _writeOffline(container.read(ledgerWriterProvider)!);
+  // Kept on the device, except on a shared computer (web here), where the
+  // outbox lives in memory only (AD-15).
+  final kept = await SharedPreferencesOutboxStorage().readAll();
+  expect(
+    kept.where((e) => e.status == OutboxStatus.pending),
+    hasLength(kIsWeb ? 0 : 2),
+  );
   container.read(routerProvider).go(AppRoutes.home);
   final pendingLine = find.text(l10n.homePendingSyncCount(2));
   await _pumpUntilFound(tester, pendingLine);
@@ -2213,6 +2221,14 @@ Future<void> _liveSyncAndOffline(
   await _pumpUntil(tester, () => banner.evaluate().isEmpty);
   await _pumpUntil(tester, () => pendingLine.evaluate().isEmpty);
   expect(find.byType(PendingSyncPill), findsNothing);
+  // The server took both batches: none was refused.
+  final outbox = container.read(pendingChangesRepositoryProvider);
+  expect(
+    (outbox as LedgerOutbox).entries.where(
+      (e) => e.status == OutboxStatus.rejected,
+    ),
+    isEmpty,
+  );
   container.read(routerProvider).go(AppRoutes.householdMembers);
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 

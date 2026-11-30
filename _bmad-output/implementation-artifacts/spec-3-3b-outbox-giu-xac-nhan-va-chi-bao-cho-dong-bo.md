@@ -5,7 +5,7 @@ created: '2026-12-01'
 status: 'done'
 baseline_revision: '5a7f5f064c72900c905089aa051b7fd620db0cad'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
@@ -26,6 +26,13 @@ deferred:
     location: >-
       lib/domain/ledger/ledger_store.dart; lib/data/firestore/outbox/ledger_outbox.dart
     severity: medium
+  - summary: >-
+      Trên "Máy dùng chung", thay đổi chờ đồng bộ mất khi tải lại hoặc đóng tab mà không có cảnh báo nào.
+    evidence: |-
+      Có từ trước story này: ở chế độ máy dùng chung, cache Firestore và hàng đợi ghi của SDK chỉ nằm trong bộ nhớ (Story 2.8). Outbox giữ bản trong bộ nhớ (`SessionAwareOutboxStorage`, AD-15), nên nó mất cùng hàng đợi và số chờ về 0. Muốn sửa thì phải cân nhắc AD-15: ví dụ hỏi khi `beforeunload` lúc còn bản chờ, hoặc một dòng nhắc trên banner.
+    location: >-
+      lib/data/firestore/outbox/outbox_storage.dart (SessionAwareOutboxStorage); lib/app/bootstrap.dart
+    severity: low
 ---
 
 <intent-contract>
@@ -192,6 +199,46 @@ deferred:
   - `[low]` `[reject]` (intent) Mỗi tab chỉ đọc outbox một lần — trùng mục hai tab, đã ghi trong docs.
   - `[low]` `[reject]` (intent) Bề mặt outbox thật chỉ chạy trên Android cục bộ — đúng quy định của AGENTS.md (CI không có Android emulator).
 
+### 2026-12-01 — Review pass
+- verdicts: 36 findings — high 0, medium 5, low 26, false 5, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (blind) Outbox không lọc theo `uid`, nên người đăng nhập sau thừa hưởng bản của người trước khi phiên kết thúc mà không qua S36 — chỉ xảy ra khi phiên bị cắt ngang (token bị thu hồi) rồi một người khác đăng nhập trên cùng máy. Lượt đối chiếu dưới quyền người mới gặp `permission-denied` hoặc thiếu dấu, nên bản đó thành `rejected` và số đếm tự giảm. Muốn sửa phải lọc theo uid và thêm bước dọn lúc đăng nhập.
+  - `[low]` `[reject]` (blind) Rời Hộ khi đang online thì hàng đợi SDK vẫn gửi các thay đổi mà hộp xác nhận nói là "bị bỏ" — cách làm này theo đúng luồng của intent (`discard` sau khi rời thành công). Hậu quả chỉ là thay đổi người dùng làm lúc còn là thành viên vẫn vào Sổ của Hộ, không mất dữ liệu. Khi online, N > 0 hiếm khi kéo dài.
+  - `[low]` `[reject]` (blind) Lượt đối chiếu lúc khởi động chờ mãi khi một listener bị lỗi (`serverSynced` không bao giờ xong) — cần listener lỗi với mã khác `permission-denied`, mà bản thân lỗi đó đã được báo. Lượt khi online lại, S36 và màn dọn vẫn gọi `settle`. Sửa phải thêm thời hạn hoặc nhánh dự phòng.
+  - `[false]` `[reject]` (blind) `marksOf` dùng đường dẫn gốc sai khi không có write khớp — bộ lập kế hoạch 3.2 luôn ghi document chính cho mọi `LedgerChange` (`ledger_write_plan.dart:446-531`), nên nhánh dự phòng không bao giờ chạy.
+  - `[low]` `[defer]` (blind) "Máy dùng chung": bản chờ mất khi tải lại mà không cảnh báo — có từ trước (hàng đợi SDK cũng chỉ nằm trong bộ nhớ, Story 2.8); xem `deferred`.
+  - `[low]` `[reject]` (blind) Contract không có ca gửi lại một update đã lên máy chủ trước khi cache mất — đây là hành vi đã bác bỏ ở pass trước (gửi lại không đọc dấu trước). Một test cho nó chỉ ghim lại kết quả đã biết.
+  - `[low]` `[patch]` (blind) Bước E2E chờ đồng bộ vẫn đạt khi máy chủ từ chối cả hai batch — vá: sau khi online lại, `app_test.dart` khẳng định outbox không có bản `rejected` nào. `categoryId` giả giữ nguyên vì Rules không kiểm tra danh mục.
+  - `[low]` `[reject]` (blind) Mỗi lần lưu chờ ghi outbox (vài ms mỗi batch) — spec bắt buộc await trước commit; độ trễ không đáng kể.
+  - `[low]` `[reject]` (blind) Cảnh báo chỉ cho Safari iPhone, không cho iPad/macOS — intent chỉ định rõ Safari iPhone.
+  - `[false]` `[reject]` (blind) Code outbox không dùng SDK lại nằm dưới `lib/data/firestore/` — intent đặt outbox đúng ở `lib/data/firestore/outbox/`.
+  - `[low]` `[reject]` (blind) Contract Emulator đặt lại `min_write_schema` và không xoá Hộ đã tạo — `ledger_store_contract_test` và `ledger_writer_contract_test` cũng làm vậy. `emulators:exec` mỗi lần khởi động Emulator mới, trống.
+  - `[low]` `[reject]` (edge) carried — Sửa / xoá tài khoản rồi bị sửa tiếp thì bị coi là `rejected` (Firestore) — đúng quy tắc dấu của AD-20; pass trước đã bác bỏ.
+  - `[low]` `[reject]` (edge) carried — Như trên, ở `MemoryOutboxServer`.
+  - `[low]` `[reject]` (edge) carried — Batch epoch cũ được gửi lại mà không đọc dấu trước.
+  - `[false]` `[reject]` (edge) carried — `resend` ném thì `writeId` kẹt trong `_live` — cả hai server bắt mọi lỗi.
+  - `[low]` `[reject]` (edge) Mỗi kênh tự tăng epoch, nên batch ghi giữa hai lần tăng mang epoch cũ — các lần tăng xảy ra cách nhau vài mili giây lúc mở store. Batch còn phải ở `pending` mà không còn commit sống, tức cần thêm một lần mở lại app. Sửa phải thêm trạng thái dùng chung cho mọi kênh.
+  - `[low]` `[reject]` (edge) Tăng epoch trước `clearPersistence`, rồi dọn cache lỗi, dẫn tới gửi trùng — cần `clearPersistence` lỗi ở `clearLeftovers` trong khi đang có bản chờ của phiên mới. Đảo thứ tự lại đổi rủi ro gửi trùng lấy rủi ro mất batch.
+  - `[low]` `[reject]` (edge) carried — Hai tab web: tab sau đánh dấu `rejected` batch tab trước đang commit.
+  - `[low]` `[reject]` (edge) `Timer` tràn trên web khi `oldestPendingAt` ở tương lai hơn 24 ngày — cần đồng hồ máy lùi hơn 24 ngày sau khi ghi, và chỉ trên Safari iPhone. Sửa phải thêm một điều kiện chặn.
+  - `[low]` `[reject]` (edge) Nhiều tư cách thành viên kết thúc cùng lúc thì chỉ Hộ đầu tiên bị `discard` — các Hộ kia bị đối chiếu thành `rejected` nên màn dọn vẫn xong. Hai Hộ kết thúc trong cùng một lần cập nhật là rất hiếm; sửa phải theo dõi cả tập Hộ.
+  - `[false]` `[reject]` (edge) `keepOnDevice` đổi giữa hai lần ghi để lại bản cũ — `persistenceEnabled` được đặt lúc đăng nhập, trước lần dùng Firestore đầu tiên (`firebase_auth_service.dart:310`), và không đổi trong phiên. Mọi lần ghi outbox đều sau đăng nhập.
+  - `[low]` `[reject]` (edge) carried — Khẳng định "không bản `rejected` giả" sai với tài khoản bị sửa đè — theo AD-20.
+  - `[medium]` `[patch]` (verification) Nhánh "mục lịch sử" của `FirestoreOutboxServer.readMarks` cho update chưa từng chạy — vá: thêm ca contract "update của phiên trước đã lên rồi bị máy khác sửa → `confirmed` nhờ mục lịch sử", chạy trên memory và Emulator.
+  - `[medium]` `[patch]` (verification) Không test nào kiểm epoch đi qua `FirestoreLedgerBackend` tới source — vá: test trong `firestore_ledger_source_test.dart` dựng source qua backend và thấy epoch tăng khi cache thiếu.
+  - `[medium]` `[patch]` (verification) Không test nào kiểm outbox của máy dùng chung không nằm trên máy — vá: `LedgerOutbox.storage` (`@visibleForTesting`) và `bootstrap_test` khẳng định `SessionAwareOutboxStorage`. `app_test.dart` đọc `SharedPreferencesOutboxStorage`: trên web (máy dùng chung) không có bản chờ nào, trên Android có 2.
+  - `[low]` `[patch]` (verification) `serverUpdatedAt` của biên nhận chỉ được kiểm qua server giả — vá: ca contract "online" khẳng định `serverUpdatedAt` khác `null`.
+  - `[low]` `[reject]` (intent) Máy dùng chung giữ outbox trong bộ nhớ thay vì `shared_preferences` — đây là bản vá có chủ đích của pass trước theo AD-15 (không để nội dung trên máy dùng chung).
+  - `[medium]` `[defer]` (intent) carried — Bản `rejected` bị bỏ khi "Đã hiểu" / rời Hộ mà người dùng chưa được xem — đã có trong `deferred` (danh sách của 3.12), không hoãn lại lần nữa.
+  - `[low]` `[reject]` (intent) Đăng xuất ở một tab xoá bản chờ của tab khác — cần hai tab, một tab ghi offline trong khi tab kia đăng xuất. Đăng xuất ở một tab cũng kết thúc phiên Auth của tab kia. Sửa cần phối hợp giữa các tab.
+  - `[false]` `[reject]` (intent) Các cách đọc R2, R4–R7 (dấu xoá theo lịch sử, N của cảnh báo, phạm vi dọn, biên nhận không nội dung, nút khi không có Navigator) — mỗi cách đều hợp lệ, và không chỉ ra được tác hại nào.
+  - `[low]` `[reject]` (intent) carried — "Tắt app" chỉ mô phỏng trong cùng tiến trình.
+  - `[medium]` `[patch]` (intent) Ca "cache mất" tăng epoch bằng tay — cùng gốc với mục verification "epoch qua backend", cùng bản vá.
+  - `[low]` `[reject]` (intent) "Hai tab" chỉ thử với khoá giả — Web Locks giữa các tab thật không chạy được trong harness.
+  - `[low]` `[reject]` (intent) Các dòng UI (S36, rời Hộ, cảnh báo) chỉ thử với repository giả — widget test là đúng tầng. Contract phủ outbox, còn `app_test` phủ đường outbox thật tới Home.
+  - `[low]` `[patch]` (intent) Số 0 trong E2E đến từ commit trong phiên chứ không chứng minh được máy chủ nhận — cùng gốc với mục blind E2E, cùng bản vá (không có bản `rejected`). Phần sidebar bị bỏ qua ở bề rộng điện thoại là đúng thiết kế.
+  - `[low]` `[reject]` (intent) carried — Contract Emulator chỉ chạy trên Android cục bộ, theo AGENTS.md.
+
 ## Design Notes
 
 **Vì sao epoch:** AD-20 chỉ cho gửi lại khi hàng đợi của SDK đã mất. Hàng đợi đó nằm trong cache, nên "cache còn nguyên kể từ lúc ghi" là điều phải biết. Epoch tăng mỗi lần cache bị dọn hoặc bị phát hiện mất (đếm nền ít hơn mốc, gồm cache bộ nhớ trên web); batch nhớ epoch lúc ghi. Cùng epoch → SDK đã gửi trước khi `waitForPendingWrites` xong, nên thiếu dấu nghĩa là bị từ chối. Giới hạn đã biết: Hộ chưa có document nào thì không phát hiện được cache bộ nhớ.
@@ -258,3 +305,27 @@ Status: done
 - Hộ chưa có document nào thì không phát hiện được cache bộ nhớ trên web, nên batch mất theo cache sẽ thành `rejected` thay vì được gửi lại.
 - Sửa Tài khoản tiền bị máy khác sửa đè trước lượt đối chiếu bị phân loại `rejected` (theo quy tắc dấu của AD-20).
 - Hai mục hoãn ở `deferred`.
+
+### Lượt review tiếp theo (2026-12-01)
+
+**Thay đổi:** không đổi hành vi, chỉ thêm test cho các nhánh chưa được kiểm chứng.
+- `test/contract/outbox_contract.dart` — ca mới: update của phiên trước đã lên máy chủ rồi bị máy khác sửa thì vẫn `confirmed` nhờ mục `history:{writeId}`. Ca "online" khẳng định thêm `serverUpdatedAt` của biên nhận.
+- `test/data/firestore/sync/firestore_ledger_source_test.dart` — source dựng qua `FirestoreLedgerBackend` làm tăng epoch của backend khi cache thiếu.
+- `lib/data/firestore/outbox/ledger_outbox.dart` — getter `storage` (`@visibleForTesting`).
+- `test/app/bootstrap_test.dart` — outbox thật dùng `SessionAwareOutboxStorage`.
+- `integration_test/app_test.dart` — sau khi ghi offline: web (máy dùng chung) không có bản chờ nào trong `shared_preferences`, Android có 2. Sau khi online lại: không có bản `rejected`.
+
+**Review:** 36 phát hiện (high 0, medium 5, low 26, false 5).
+- Đã vá 5 nhóm: 3 medium (nhánh lịch sử của `readMarks`, epoch qua backend, storage của máy dùng chung) và 2 low (`serverUpdatedAt` của biên nhận, E2E kiểm không có bản `rejected`).
+- Hoãn 1 mục mới (low, có từ trước): bản chờ trên máy dùng chung mất khi tải lại. Mục medium về bản `rejected` đã có sẵn trong `deferred`.
+- Bác bỏ 30 mục, lý do từng mục ở Review Triage Log; 9 mục carried từ pass trước.
+
+**Đề xuất review tiếp: không** (`followup_review_recommended: false`): lượt này không vá mục high nào (đã vá 0 high, 3 medium, 2 low).
+
+**Kiểm chứng (2026-12-01):**
+- `dart format --set-exit-if-changed` (theo lô): exit 0. `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 1911 đạt, 1 bỏ qua.
+- Android emulator `emulator-5554` với Firebase Emulator (`demo-ourmoney`): `outbox_contract_test.dart` + `ledger_store_contract_test.dart` + `ledger_writer_contract_test.dart` đạt 36/36; `app_test.dart` đạt 1/1.
+- Web (headless Chrome, `flutter drive`, 390x844@2, chạy như CI) với Firebase Emulator: `app_test.dart` đạt.
+
+**Rủi ro còn lại:** như ở trên. Ngoài ra, việc outbox không nằm trên máy dùng chung mới được kiểm trên Chrome, chưa kiểm trên Safari thật.

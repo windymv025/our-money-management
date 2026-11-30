@@ -17,6 +17,7 @@ import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -352,6 +353,11 @@ void main() {
       final outbox = container.read(pendingChangesRepositoryProvider);
       expect(outbox, isA<LedgerOutbox>());
       expect(ledger.outbox, same(outbox));
+      // Kept in memory only on a shared computer (AD-15).
+      expect(
+        (outbox as LedgerOutbox).storage,
+        isA<SessionAwareOutboxStorage>(),
+      );
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());
       households as FirestoreHouseholdRepository;
