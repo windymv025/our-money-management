@@ -154,9 +154,16 @@ export interface CommandDefinition<Req, Res> {
   readonly handler: (context: CommandContext<Req>) => Promise<Res | CommandRefusal>;
 }
 
+const DEFAULT_APP_NAME = '[DEFAULT]';
+
+/**
+ * Firestore of the default Admin app, created on first use. firebase-functions
+ * makes its own named app (to check App Check tokens), so the default app must
+ * be looked up by name, not assumed from `getApps()` being non-empty.
+ */
 function firestore(): Firestore {
-  if (getApps().length === 0) initializeApp();
-  return getFirestore();
+  const app = getApps().find((candidate) => candidate.name === DEFAULT_APP_NAME) ?? initializeApp();
+  return getFirestore(app);
 }
 
 /** Fields that the transaction adds to every document a Command writes. */
