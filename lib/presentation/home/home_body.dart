@@ -20,8 +20,10 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 
 /// Home of the current household: "Kỳ này" with the [PeriodCard], then
 /// "Số dư". Above them, the sync status: a [PendingSyncPill] "N Giao dịch
-/// chờ đồng bộ" while changes wait to sync, and nothing at 0, while the
-/// count loads or when it cannot be read (UX-DR384).
+/// chờ đồng bộ" while changes of this household wait to sync, and nothing
+/// at 0, while the count loads or when it cannot be read (UX-DR384). While
+/// the long-unsynced warning shows ([staleSyncWarningProvider], Safari on
+/// an iPhone), the warning band says it instead, so the line is hidden.
 ///
 /// A new household has no money account yet (Epic 3 adds the book), so the
 /// Period card shows 0 and "Số dư" is the "Chưa có Tài khoản tiền" empty
@@ -62,7 +64,12 @@ class HomeBody extends ConsumerWidget {
       today: today,
     );
     final pending = ref.watch(
-      pendingChangeCountProvider.select((count) => count.value ?? 0),
+      pendingChangesProvider.select(
+        (changes) => changes.value?.of(current.id) ?? 0,
+      ),
+    );
+    final warned = ref.watch(
+      staleSyncWarningProvider.select((warning) => warning != null),
     );
     return SingleChildScrollView(
       padding: padding.copyWith(
@@ -72,7 +79,7 @@ class HomeBody extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (pending > 0) ...[
+          if (pending > 0 && !warned) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: PendingSyncPill(l10n.homePendingSyncCount(pending)),

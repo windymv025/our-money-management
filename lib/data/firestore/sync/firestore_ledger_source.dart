@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/sync/firestore_values.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
@@ -37,7 +38,9 @@ final class LedgerSyncError implements Exception {
 /// 1. the base: the whole collection from the cache (`Source.cache`), which
 ///    costs no server read;
 /// 2. the saved mark ([SyncMarks]), unless the cache holds fewer documents
-///    than when it was saved ([usableMark]);
+///    than when it was saved ([usableMark]): then the cache lost data, and
+///    with it the SDK's pending writes, so the cache [epoch] moves on
+///    (AD-20);
 /// 3. a listener with metadata changes on `server_updated_at >= mark` (the
 ///    whole collection at mark 0), no `limit`. After each snapshot neither
 ///    from the cache nor with pending writes, the mark and the channel's
@@ -56,6 +59,7 @@ final class FirestoreLedgerSource implements LedgerSource {
     required this.scope,
     required this._marks,
     this._reporter,
+    this.epoch,
     this.reconcileEvery = const Duration(hours: 1),
   }) : _feed = LedgerFeed(scope, reporter: _reporter);
 
@@ -66,6 +70,9 @@ final class FirestoreLedgerSource implements LedgerSource {
 
   /// Whose ledger this is.
   final LedgerScope scope;
+
+  /// Moved on when a channel finds the cache lost.
+  final CacheEpoch? epoch;
 
   /// How often the channels are reconciled with the server.
   final Duration reconcileEvery;
@@ -148,9 +155,19 @@ final class FirestoreLedgerSource implements LedgerSource {
       // Nothing cached (or no cache at all): start from the server.
     }
     if (_closed) return;
+    final start = usableMark(saved, base.length);
+    if (start == 0 && (saved?.micros ?? 0) > 0) {
+      // The cache lost documents: the SDK's pending writes went with them.
+      try {
+        await epoch?.bump();
+      } on Object {
+        // Never throws by contract.
+      }
+      if (_closed) return;
+    }
     _feed
       ..apply(channel, ChannelSnapshot(base, fromCache: true, base: true))
-      ..startFrom(channel, usableMark(saved, base.length));
+      ..startFrom(channel, start);
     final mark = _feed.mark(channel);
     final query = mark > 0
         ? collection.where(

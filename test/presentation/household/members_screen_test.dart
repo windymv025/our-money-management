@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -677,6 +678,81 @@ void main() {
       expect(members.leaves, [testHouseholdId]);
       expect(localData.clears, 1);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('changes of this household waiting: the dialog says how '
+        'many go, "Bỏ thay đổi và rời Hộ" leaves and drops them', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      );
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      )..setCount(MemoryPendingChangesRepository.someHousehold, 1);
+      final localData = FakeLocalDataRepository();
+      await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+        localData: localData,
+        pendingChanges: pending,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      expect(
+        inDialog(find.textContaining(vi.leaveHouseholdBody)),
+        findsOneWidget,
+      );
+      expect(
+        inDialog(find.textContaining(vi.leaveHouseholdPendingBody(2))),
+        findsOneWidget,
+      );
+      expect(inDialog(find.text(vi.leaveHouseholdAction)), findsNothing);
+      expect(pending.discards, isEmpty);
+
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdDiscardAndLeave)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(members.leaves, [testHouseholdId]);
+      expect(pending.discards, [testHouseholdId]);
+      // The change of the other household still waits: no clearing yet.
+      expect(localData.clears, 0);
+      pending.setCount(MemoryPendingChangesRepository.someHousehold, 0);
+      await tester.pumpAndSettle();
+      expect(localData.clears, 1);
+    });
+
+    testWidgets('a leave that fails drops nothing', (tester) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      )..leaveResult = const Err(NetworkRequiredFailure());
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      );
+      await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+        pendingChanges: pending,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdDiscardAndLeave)));
+      await tester.pumpAndSettle();
+
+      expect(members.leaves, [testHouseholdId]);
+      expect(pending.discards, isEmpty);
+      expect(pending.count, 2);
     });
 
     testWidgets('while it is on its way: the button is off with a progress '

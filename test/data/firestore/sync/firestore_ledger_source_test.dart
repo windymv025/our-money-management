@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_source.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -39,6 +40,71 @@ final class _FailingCollection extends Fake
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
   }) => Stream.error(FirebaseException(plugin: 'cloud_firestore', code: code));
+}
+
+/// A Firestore whose cache holds no document of any collection, and whose
+/// listeners never deliver.
+final class _EmptyCacheFirestore extends Fake implements FirebaseFirestore {
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _EmptyCollection();
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+final class _EmptyCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([
+    GetOptions? options,
+  ]) async => _EmptySnapshot();
+
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) => this;
+
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => const Stream.empty();
+}
+
+final class _EmptySnapshot extends Fake
+    implements QuerySnapshot<Map<String, dynamic>> {
+  @override
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> get docs => const [];
+}
+
+/// Starts a source with [marks] on a cache with no document, and returns
+/// the cache epoch once every channel started.
+Future<int> _epochAfterStart(MemorySyncMarks marks) async {
+  final epoch = MemoryCacheEpoch();
+  final firestore = _EmptyCacheFirestore();
+  final source = FirestoreLedgerSource(
+    firestore: () => firestore,
+    scope: _scope,
+    marks: marks,
+    epoch: epoch,
+    reconcileEvery: const Duration(days: 1),
+  );
+  addTearDown(source.close);
+  final subscription = source.watch().listen((_) {});
+  addTearDown(subscription.cancel);
+  await pumpEventQueue();
+  return epoch.value;
 }
 
 const LedgerScope _scope = LedgerScope(
@@ -100,5 +166,34 @@ void main() {
         'transfer_sides',
       ]),
     );
+  });
+
+  group('cache epoch (AD-20)', () {
+    test('a channel whose cache holds fewer documents than its saved mark '
+        'moves the epoch on: the cache was lost', () async {
+      final marks = MemorySyncMarks();
+      await marks.write(
+        ledgerMarkKey('household-1', sharedZone, 'transactions'),
+        const SyncMark(500, 3),
+      );
+      expect(await _epochAfterStart(marks), 1);
+    });
+
+    test('no saved mark, or a mark of 0, or as many documents: the epoch '
+        'stays', () async {
+      expect(await _epochAfterStart(MemorySyncMarks()), 0);
+      final zero = MemorySyncMarks();
+      await zero.write(
+        ledgerMarkKey('household-1', sharedZone, 'accounts'),
+        const SyncMark(0, 3),
+      );
+      expect(await _epochAfterStart(zero), 0);
+      final empty = MemorySyncMarks();
+      await empty.write(
+        ledgerMarkKey('household-1', sharedZone, 'accounts'),
+        const SyncMark(500, 0),
+      );
+      expect(await _epochAfterStart(empty), 0);
+    });
   });
 }

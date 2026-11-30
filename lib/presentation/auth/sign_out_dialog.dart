@@ -37,8 +37,9 @@ Future<void> showSignOutDialog(BuildContext context) async {
 /// - Every change synced: "Đăng xuất khỏi máy này?", "Huỷ" and "Đăng xuất".
 /// - Some changes not synced: "Còn N thay đổi chưa đồng bộ", "Huỷ" and
 ///   "Đồng bộ rồi đăng xuất" only. Choosing it shows "Đang đồng bộ, còn N
-///   thay đổi…" with a progress ring and keeps "Huỷ"; at 0 it signs out by
-///   itself, however long that takes.
+///   thay đổi…" (offline: "Đang chờ có mạng để đồng bộ N thay đổi…") with a
+///   progress ring and keeps "Huỷ"; at 0 it signs out by itself, however
+///   long that takes.
 /// - Signing out: "Đang đăng xuất…" with a progress ring, both buttons off,
 ///   and the dialog cannot be closed.
 /// - Signing out failed: "Không đăng xuất được. Hãy thử lại." and the
@@ -74,9 +75,16 @@ class SignOutDialog extends ConsumerWidget {
     final pending = count > 0;
     final signingOut = phase == SignOutPhase.signingOut;
     final waiting = phase == SignOutPhase.waitingForSync;
+    final offline = ref.watch(
+      isOnlineProvider.select((online) => online.value == false),
+    );
     final status = switch (phase) {
       SignOutPhase.idle => null,
-      SignOutPhase.waitingForSync => _ProgressLine(l10n.signOutSyncing(count)),
+      SignOutPhase.waitingForSync => _ProgressLine(
+        offline
+            ? l10n.signOutWaitingForNetwork(count)
+            : l10n.signOutSyncing(count),
+      ),
       SignOutPhase.signingOut => _ProgressLine(l10n.signOutInProgress),
       SignOutPhase.failed => Semantics(
         liveRegion: true,

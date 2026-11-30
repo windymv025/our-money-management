@@ -15,6 +15,10 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -109,6 +113,17 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// default [localData] clears with the cache. Background tasks lock with
 /// `createDeviceLock()` (Web Locks on web).
 ///
+/// The outbox of the ledger (AD-20), a [LedgerOutbox] in `shared_preferences`
+/// on Firestore, keeps every batch of the default [ledger] writer until the
+/// server answers (in memory only on a shared computer, where the
+/// Firestore cache is in memory too), and is the app's
+/// `PendingChangesRepository`: it counts
+/// the changes waiting to sync. One [SharedPreferencesCacheEpoch] is moved
+/// on by the default [localData] when it clears the cache and by the
+/// default [ledger] sources when they find it lost. The outbox settles
+/// under the same device lock, only while [connectivity] says online, and
+/// reports to the same [ErrorReporter].
+///
 /// The app's `ProviderScope` sits in an [AppRestartScope], which can drop
 /// and build it again (on web, reload the page) to clear the Firestore
 /// cache once a membership ended (AD-15).
@@ -156,17 +171,31 @@ void bootstrap(
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
       final syncMarks = SharedPreferencesSyncMarks();
+      final cacheEpoch = SharedPreferencesCacheEpoch();
       final localDataRepository =
           localData ??
           FirestoreLocalDataRepository(
             reporter: errorReporter,
             marks: syncMarks,
+            epoch: cacheEpoch,
           );
       if (await clearLeftovers(localDataRepository)) {
         reload();
         return;
       }
       final connectivityService = connectivity ?? ConnectivityPlusService();
+      final deviceLock = createDeviceLock();
+      final outbox = LedgerOutbox(
+        storage: SessionAwareOutboxStorage(
+          SharedPreferencesOutboxStorage(reporter: errorReporter),
+          keepOnDevice: firestoreKeepsDataOnDevice,
+        ),
+        epoch: cacheEpoch,
+        server: FirestoreOutboxServer(),
+        lock: deviceLock,
+        reporter: errorReporter,
+        isOnline: connectivityService.isOnline,
+      );
       runApp(
         AppRestartScope(
           isWeb: isWeb,
@@ -209,9 +238,12 @@ void bootstrap(
                   FirestoreLedgerBackend(
                     marks: syncMarks,
                     reporter: errorReporter,
+                    outbox: outbox,
+                    epoch: cacheEpoch,
                   ),
             ),
-            deviceLockProvider.overrideWithValue(createDeviceLock()),
+            pendingChangesRepositoryProvider.overrideWithValue(outbox),
+            deviceLockProvider.overrideWithValue(deviceLock),
             featureFlagsProvider.overrideWithValue(
               featureFlags ??
                   (backendTarget.usesEmulator

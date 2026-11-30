@@ -110,6 +110,7 @@ void main() {
         const HouseholdExitState(
           phase: HouseholdExitPhase.notice,
           householdName: testHouseholdName,
+          householdId: testHouseholdId,
         ),
       );
       expect(harness.restarter.calls, isEmpty);
@@ -133,7 +134,10 @@ void main() {
 
     expect(
       harness.state,
-      const HouseholdExitState(phase: HouseholdExitPhase.notice),
+      const HouseholdExitState(
+        phase: HouseholdExitPhase.notice,
+        householdId: testHouseholdId,
+      ),
     );
   });
 
@@ -223,6 +227,71 @@ void main() {
     expect(harness.localData.clears, 1);
   });
 
+  test('removed with changes of that household waiting: acknowledging drops '
+      'them, then the cleaning waits only for the other households', () async {
+    final harness = _Harness();
+    await harness.start();
+    harness.pending
+      ..setCount(testHouseholdId, 2)
+      ..setCount(_newerId, 1);
+    await pumpEventQueue();
+    await harness.end(testHouseholdId, MemberStatus.removed);
+    expect(harness.pending.discards, isEmpty);
+
+    harness.controller.acknowledge();
+    await pumpEventQueue();
+    expect(harness.pending.discards, [testHouseholdId]);
+    expect(harness.state.phase, HouseholdExitPhase.cleaning);
+    expect(harness.restarter.calls, isEmpty);
+    // Online: the outbox is asked to settle the other household's change.
+    expect(harness.pending.settles, 1);
+
+    harness.pending.setCount(_newerId, 0);
+    await pumpEventQueue();
+    expect(harness.restarter.calls, hasLength(1));
+    expect(harness.localData.clears, 1);
+  });
+
+  test(
+    '"Đã hiểu" with nothing of that household waiting still drops what '
+    'it kept (refused changes), and waits for the other households',
+    () async {
+      final harness = _Harness();
+      await harness.start();
+      harness.pending.setCount(_newerId, 1);
+      await pumpEventQueue();
+      await harness.end(testHouseholdId, MemberStatus.removed);
+
+      harness.controller.acknowledge();
+      await pumpEventQueue();
+      expect(harness.pending.discards, [testHouseholdId]);
+      expect(harness.state.phase, HouseholdExitPhase.cleaning);
+      expect(harness.restarter.calls, isEmpty);
+    },
+  );
+
+  test('a leave that succeeds drops the changes of that household; one that '
+      'fails drops nothing', () async {
+    final failing = _Harness();
+    await failing.start();
+    failing.pending.setCount(testHouseholdId, 2);
+    failing.members.leaveResult = const Err(NetworkRequiredFailure());
+    await failing.controller.leave(testHouseholdId);
+    await pumpEventQueue();
+    expect(failing.pending.discards, isEmpty);
+    expect(failing.pending.count, 0);
+    expect(failing.pending.current.of(testHouseholdId), 2);
+
+    final harness = _Harness();
+    await harness.start();
+    harness.pending.setCount(testHouseholdId, 2);
+    await harness.controller.leave(testHouseholdId);
+    await pumpEventQueue();
+    expect(harness.pending.discards, [testHouseholdId]);
+    expect(harness.pending.current.total, 0);
+    expect(harness.restarter.calls, hasLength(1));
+  });
+
   test('another membership ending during the notice or the cleaning changes '
       'nothing', () async {
     final harness = _Harness(
@@ -235,6 +304,7 @@ void main() {
     const notice = HouseholdExitState(
       phase: HouseholdExitPhase.notice,
       householdName: 'Nhà mới',
+      householdId: _newerId,
     );
     expect(harness.state, notice);
 
@@ -278,6 +348,7 @@ void main() {
       const HouseholdExitState(
         phase: HouseholdExitPhase.leaving,
         householdName: testHouseholdName,
+        householdId: testHouseholdId,
       ),
     );
     await harness.end(testHouseholdId, MemberStatus.left);
@@ -383,7 +454,10 @@ void main() {
 
     expect(
       harness.state,
-      const HouseholdExitState(phase: HouseholdExitPhase.notice),
+      const HouseholdExitState(
+        phase: HouseholdExitPhase.notice,
+        householdId: testHouseholdId,
+      ),
     );
   });
 

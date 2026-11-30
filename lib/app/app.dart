@@ -62,7 +62,8 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// the device goes offline or online again, and on web
 /// [signedOutElsewhereProvider] reloads the page when another tab signed
 /// out. While a household is open, its [ledgerStoreProvider] syncs the
-/// ledger.
+/// ledger, and while someone is signed in [outboxSettlerProvider] checks
+/// the changes of an earlier session against the server.
 class OurMoneyApp extends ConsumerWidget {
   /// Creates the root widget. Tests may pass other [localizationsDelegates],
   /// such as longer strings for the layout tests.
@@ -80,7 +81,8 @@ class OurMoneyApp extends ConsumerWidget {
       ..watch(consentCollectionProvider)
       ..watch(authEmailLanguageProvider)
       ..listen(signedOutElsewhereProvider, (_, _) {})
-      ..listen(ledgerStoreProvider, (_, _) {});
+      ..listen(ledgerStoreProvider, (_, _) {})
+      ..listen(outboxSettlerProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final textScalePercent = ref.watch(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -32,7 +33,9 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// Every stored change is announced on [changes]. While [reachable] is
 /// false, the device cannot reach the server: writers queue their batches
 /// ([whenReachable]) and sources deliver nothing; setting it back to true
-/// applies the queued batches in order.
+/// applies the queued batches in order. The queue plays the Firestore SDK's
+/// queue of pending writes, kept in its cache: [dropQueue] plays losing the
+/// cache.
 final class MemoryLedgerServer {
   /// Creates an empty server whose time comes from [clock].
   new({DateTime Function()? clock}) : clock = clock ?? DateTime.now;
@@ -51,6 +54,7 @@ final class MemoryLedgerServer {
   final StreamController<bool> _reachability =
       StreamController<bool>.broadcast();
   final List<void Function()> _queue = [];
+  final List<Completer<void>> _drainWaiters = [];
   bool _reachable = true;
   DateTime? _lastStamp;
 
@@ -70,6 +74,33 @@ final class MemoryLedgerServer {
     while (_reachable && _queue.isNotEmpty) {
       _queue.removeAt(0)();
     }
+    _tellDrained();
+  }
+
+  /// Whether some batch waits for the server to be reachable.
+  bool get hasQueued => _queue.isNotEmpty;
+
+  /// Completes once no batch waits any more ([hasQueued] is false).
+  Future<void> whenQueueEmpty() {
+    if (_queue.isEmpty) return Future.value();
+    final done = Completer<void>();
+    _drainWaiters.add(done);
+    return done.future;
+  }
+
+  /// Drops every queued batch, as when the cache that held the SDK's
+  /// pending writes is lost. Their writers never hear back.
+  void dropQueue() {
+    _queue.clear();
+    _tellDrained();
+  }
+
+  void _tellDrained() {
+    if (_queue.isNotEmpty) return;
+    for (final waiter in _drainWaiters) {
+      waiter.complete();
+    }
+    _drainWaiters.clear();
   }
 
   /// Runs [action] now when [reachable], otherwise once it is again, in
@@ -297,7 +328,9 @@ final class MemoryLedgerServer {
 
 /// [LedgerWriter] on a [MemoryLedgerServer], with the same write plan as
 /// the Firestore writer (AD-14). Each batch reaches the server at once, or,
-/// while the server is not reachable, once it is again, in order.
+/// while the server is not reachable, once it is again, in order. With an
+/// `outbox`, each batch is kept there before it is sent, and the outbox
+/// learns how it ended, as with the Firestore writer.
 final class MemoryLedgerWriter implements LedgerWriter {
   /// Creates the writer of `uid`, holding `membershipId`, in household
   /// [householdId] on `server`.
@@ -307,9 +340,11 @@ final class MemoryLedgerWriter implements LedgerWriter {
     required this._uid,
     required this._membershipId,
     required AccountLookup accountLookup,
+    this._outbox,
     DateTime Function()? clock,
     String Function()? newWriteId,
-  }) : _planner = LedgerWritePlanner(
+  }) : _householdId = householdId,
+       _planner = LedgerWritePlanner(
          householdId: householdId,
          uid: _uid,
          membershipId: _membershipId,
@@ -319,8 +354,10 @@ final class MemoryLedgerWriter implements LedgerWriter {
        );
 
   final MemoryLedgerServer _server;
+  final String _householdId;
   final String _uid;
   final String _membershipId;
+  final LedgerOutbox? _outbox;
   final LedgerWritePlanner _planner;
 
   @override
@@ -332,32 +369,55 @@ final class MemoryLedgerWriter implements LedgerWriter {
       case Err(:final error):
         return Err(error);
       case Ok(value: final batches):
-        return Ok([for (final batch in batches) _apply(batch)]);
+        final written = <LedgerBatch>[];
+        final outbox = _outbox;
+        for (final batch in batches) {
+          if (outbox != null) await outbox.record(_householdId, _uid, batch);
+          written.add(_apply(batch));
+        }
+        return Ok(written);
     }
   }
 
   LedgerBatch _apply(PlannedBatch planned) {
-    Result<void, Failure> send() {
-      final taken = _server.apply(
-        planned.writes,
-        uid: _uid,
-        membershipId: _membershipId,
+    final outcome = sendToMemoryServer(
+      _server,
+      planned.writes,
+      uid: _uid,
+      membershipId: _membershipId,
+    );
+    final outbox = _outbox;
+    if (outbox != null) {
+      unawaited(
+        outcome.then((result) => outbox.committed(planned.writeId, result)),
       );
-      // A create-only batch refused because every document is already
-      // there was created before (AD-12).
-      final alreadyThere =
-          planned.createsOnly &&
-          planned.writes.every((write) => _server.document(write.path) != null);
-      return taken || alreadyThere
-          ? const Ok<void, Failure>(null)
-          : const Err<void, Failure>(SyncRejectedFailure());
     }
-
     return LedgerBatch(
       writeId: planned.writeId,
       editedAt: planned.editedAt,
       changes: planned.changes,
-      confirmed: _server.whenReachable(send),
+      confirmed: outcome.then<Result<void, Failure>>(
+        (result) => result == CommitOutcome.taken
+            ? const Ok(null)
+            : const Err(SyncRejectedFailure()),
+      ),
     );
   }
 }
+
+/// Sends [writes] of [uid], holding [membershipId], to [server] as one
+/// batch: at once, or once the server is reachable again, in order. A
+/// create-only batch refused because every document is already there was
+/// created before, and counts as taken (AD-12).
+Future<CommitOutcome> sendToMemoryServer(
+  MemoryLedgerServer server,
+  List<PlannedWrite> writes, {
+  required String uid,
+  required String membershipId,
+}) => server.whenReachable(() {
+  final taken = server.apply(writes, uid: uid, membershipId: membershipId);
+  final alreadyThere =
+      writes.every((write) => write.creates) &&
+      writes.every((write) => server.document(write.path) != null);
+  return taken || alreadyThere ? CommitOutcome.taken : CommitOutcome.refused;
+});

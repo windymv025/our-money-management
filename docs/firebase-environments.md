@@ -499,6 +499,72 @@ listener and timer. Screens and reports will read only this store.
   document stamped before the mark). The Web Locks test is
   `flutter test --platform chrome test/services/impl/device_lock_web_test.dart`.
 
+## Outbox (Story 3.3b)
+
+Binding decisions: spine AD-15, AD-18, AD-20. The outbox (`LedgerOutbox`,
+`lib/data/firestore/outbox/`) keeps every batch of `LedgerWriter` on the
+device, outside the Firestore cache, until the server took or refused it,
+and is the app's `PendingChangesRepository`. Nothing in it ever leaves the
+device.
+
+- **Keys:** one per batch in `shared_preferences` (`localStorage` on web):
+  `ourmoney.outbox.{hid}.{writeId}`, holding JSON (`write_id`, household,
+  uid, `edited_at`, cache epoch, status, every planned write with moments
+  and the server time tagged, the marks, the change count, receipts). It
+  is written (awaited) **before** `commit()`; when it cannot be kept, it is
+  reported once as `OutboxStorageError(write)` and the batch is committed
+  all the same. A record that is not a batch is skipped and reported once
+  as `OutboxStorageError(broken)`. No key or content is ever reported.
+- **Statuses:** `pending` → `confirmed` when `commit()` works (a create
+  already on the server counts, AD-12), `rejected` on `permission-denied`;
+  any other failure (`unavailable`, a terminated instance) stays `pending`
+  for settling. A `rejected` batch is never sent again and stays until the
+  user drops it (leaving a household) or signs out. A `confirmed` batch is
+  kept 30 days as a receipt (path, `edited_at`, `server_updated_at` when
+  cheap: the cache after the commit, the server read when settling), then
+  dropped when the outbox loads or settles.
+- **Settling** (`settle()`, never throws): under the device lock
+  `ourmoney.outbox.settle` (held by another tab: skipped), only online, after
+  `waitForPendingWrites` (over 30 seconds: skipped), the `pending` batches
+  of every household whose commit does not run in this process, oldest
+  first. Of another cache epoch: sent again as they were (same IDs,
+  `write_id`, `edited_at`, a new server time), then treated as a commit of
+  this session. Of this epoch: their marks are read from the server
+  (`Source.server`): a create's document exists, a delete's has
+  `deleted_at`, any other operation has its `history:{writeId}` entry or
+  its document carries the batch's `write_id`. Every mark found:
+  `confirmed`; one missing or a `permission-denied` read: `rejected`; a
+  network error ends the round. It runs once at start (after every channel
+  of the open household synced, or as soon as the household shown is
+  known when none is open) and each time the device is online again
+  (`outboxSettlerProvider`), and from S36 and the household-exit cleaning
+  while they wait.
+- **Cache epoch:** an integer at `ourmoney.cache_epoch`, moved on by
+  `FirestoreLocalDataRepository.clear()` / `clearLeftovers()` (with the
+  marks, before the cache goes) and by a ledger channel that finds fewer
+  documents in the cache than its saved mark counted (a lost cache, or the
+  memory cache of "Máy dùng chung"). Known limit: a household with no
+  document yet cannot show a lost memory cache.
+- **Counts:** pending changes = the sum of the change counts of the
+  `pending` batches (one Thu/Chi is 1; a transfer with a fee is 2); the
+  oldest = the smallest `edited_at` among them. Home shows the household
+  open ("N Giao dịch chờ đồng bộ"), the sidebar and S36 every household
+  ("N thay đổi chờ đồng bộ"); hidden at 0. In Safari on an iPhone, an
+  oldest change of 24 hours or more turns the `offline-banner` into its
+  warning variant on every screen, online too (in a tab with the 7-day
+  sentence and "Thêm vào màn hình chính"), and Home hides its line.
+- **Sign-out and households:** S36 waits for 0 (offline: "Đang chờ có
+  mạng…"), then signs out, clears the outbox, then the cache. Leaving a
+  household with N changes waiting asks "Bỏ thay đổi và rời Hộ" and drops
+  them once it left; being removed shows N and "Bỏ N thay đổi". The cache is
+  cleared only once nothing waits in the other households.
+- **Known limit:** each tab of the web app reads the outbox once, at
+  start; a tab does not see the batches another tab wrote after that.
+- **Tests:** the same contract (`test/contract/outbox_contract.dart`) runs
+  on `memory/` (`test/data/memory/memory_outbox_test.dart`) and on the
+  Emulator (`integration_test/outbox_contract_test.dart`, where losing the
+  cache is `terminate()` + `clearPersistence()` and a new epoch).
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

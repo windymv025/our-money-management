@@ -8,6 +8,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/member_exit.dart';
+import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -22,20 +23,26 @@ enum HouseholdExitPhase {
   leaving,
 
   /// A membership ended elsewhere (removed by the owner, or left on another
-  /// device): "Bạn không còn trong Hộ …" waits for "Đã hiểu".
+  /// device): "Bạn không còn trong Hộ …" waits for "Đã hiểu", or, while
+  /// changes of that household wait to sync, for "Bỏ N thay đổi".
   notice,
 
-  /// Waiting for the pending changes to reach the server, then clearing the
-  /// Firestore cache and restarting the app.
+  /// Waiting for the pending changes of the other households to reach the
+  /// server, then clearing the Firestore cache and restarting the app.
   cleaning,
 }
 
-/// The [phase] of the end of a membership and the name of that household
-/// ([householdName], `null` when it was never seen on this device).
+/// The [phase] of the end of a membership, the ID of that household
+/// ([householdId], `null` while idle) and its name ([householdName], `null`
+/// when it was never seen on this device).
 @immutable
 final class HouseholdExitState {
   /// Creates a state; by default [HouseholdExitPhase.idle].
-  const new({this.phase = HouseholdExitPhase.idle, this.householdName});
+  const new({
+    this.phase = HouseholdExitPhase.idle,
+    this.householdName,
+    this.householdId,
+  });
 
   /// Where it stands.
   final HouseholdExitPhase phase;
@@ -44,14 +51,18 @@ final class HouseholdExitState {
   /// logged or reported, AD-15).
   final String? householdName;
 
+  /// The ID of the household whose membership ended.
+  final String? householdId;
+
   @override
   bool operator ==(Object other) =>
       other is HouseholdExitState &&
       other.phase == phase &&
-      other.householdName == householdName;
+      other.householdName == householdName &&
+      other.householdId == householdId;
 
   @override
-  int get hashCode => Object.hash(phase, householdName);
+  int get hashCode => Object.hash(phase, householdName, householdId);
 
   @override
   String toString() => 'HouseholdExitState(${phase.name})';
@@ -71,19 +82,26 @@ final class HouseholdExitState {
 ///   whole cache. One that ends while [leave] runs shows its notice if the
 ///   leaving fails.
 /// - [acknowledge] (from the notice) and a [leave] that succeeds go to
-///   [HouseholdExitPhase.cleaning]: once the pending-change count is 0
-///   (waiting without a time limit, so unsynced changes are never dropped),
-///   it calls `appRestarterProvider` with `LocalDataRepository.clear`
-///   (read before the container is disposed), which drops every provider,
-///   clears the Firestore cache and builds the app again: it opens in
-///   another household, or S3.
+///   [HouseholdExitPhase.cleaning]. Both drop the changes of the household
+///   that ended (`PendingChangesRepository.discard`), its refused ones
+///   too, so none of its content stays on the device (AD-15): S21 said
+///   how many would go, the notice says "Bỏ N thay đổi" while some wait.
+///   Then, once
+///   nothing waits in any other household (waiting without a time limit,
+///   so unsynced changes are never dropped, and asking the outbox to
+///   settle whenever the device is online), it calls
+///   `appRestarterProvider` with `LocalDataRepository.clear` (read before
+///   the container is disposed), which drops every provider, clears the
+///   Firestore cache and builds the app again: it opens in another
+///   household, or S3.
 @Riverpod(keepAlive: true)
 class HouseholdExitController extends _$HouseholdExitController {
   final Map<String, String> _names = {};
   String? _leavingId;
   String? _endedWhileLeaving;
   bool _leavingEnded = false;
-  ProviderSubscription<AsyncValue<int>>? _waiting;
+  ProviderSubscription<AsyncValue<PendingChanges>>? _waiting;
+  ProviderSubscription<AsyncValue<bool>>? _online;
 
   @override
   HouseholdExitState build() {
@@ -96,7 +114,9 @@ class HouseholdExitController extends _$HouseholdExitController {
       ..listen(
         householdMembershipsProvider,
         (previous, next) => _onMemberships(previous?.value, next.value),
-      );
+      )
+      // Known before a notice: it says how many changes would be dropped.
+      ..listen(pendingChangesProvider, (_, _) {});
     return const HouseholdExitState();
   }
 
@@ -115,6 +135,7 @@ class HouseholdExitController extends _$HouseholdExitController {
         state = HouseholdExitState(
           phase: HouseholdExitPhase.notice,
           householdName: _names[ended.first],
+          householdId: ended.first,
         );
       case HouseholdExitPhase.leaving:
         _endedWhileLeaving ??= ended.first;
@@ -138,14 +159,15 @@ class HouseholdExitController extends _$HouseholdExitController {
     state = HouseholdExitState(
       phase: HouseholdExitPhase.leaving,
       householdName: _names[householdId],
+      householdId: householdId,
     );
     final result = await ref.read(leaveHouseholdProvider)(householdId);
     if (!ref.mounted) return result;
     switch (result) {
       case Ok():
-        _clean();
+        _clean(discard: true);
       case Err() when _leavingEnded:
-        _clean();
+        _clean(discard: true);
         return const Ok(null);
       case Err():
         _leavingId = null;
@@ -156,30 +178,61 @@ class HouseholdExitController extends _$HouseholdExitController {
             : HouseholdExitState(
                 phase: HouseholdExitPhase.notice,
                 householdName: _names[ended],
+                householdId: ended,
               );
     }
     return result;
   }
 
-  /// "Đã hiểu" on the notice: cleans the device. Does nothing otherwise.
+  /// "Đã hiểu" or "Bỏ N thay đổi" on the notice: drops the changes of that
+  /// household kept on the device (waiting or refused), then cleans the
+  /// device. Does nothing otherwise.
   void acknowledge() {
-    if (state.phase == HouseholdExitPhase.notice) _clean();
+    if (state.phase != HouseholdExitPhase.notice) return;
+    _clean(discard: state.householdId != null);
   }
 
-  void _clean() {
+  /// Goes to [HouseholdExitPhase.cleaning]; drops the changes of the
+  /// household that ended first when [discard].
+  void _clean({bool discard = false}) {
+    final householdId = state.householdId;
     state = HouseholdExitState(
       phase: HouseholdExitPhase.cleaning,
       householdName: state.householdName,
+      householdId: householdId,
     );
-    if (ref.read(pendingChangeCountProvider).value == 0) {
+    unawaited(_cleanAfter(discard ? householdId : null));
+  }
+
+  Future<void> _cleanAfter(String? discardId) async {
+    if (discardId != null) {
+      try {
+        await ref.read(pendingChangesRepositoryProvider).discard(discardId);
+      } on Object {
+        // Never throws by contract.
+      }
+      if (!ref.mounted) return;
+    }
+    final householdId = state.householdId;
+    int? othersOf(PendingChanges? changes) => changes == null
+        ? null
+        : changes.total - (householdId == null ? 0 : changes.of(householdId));
+    if (othersOf(ref.read(pendingChangesProvider).value) == 0) {
       unawaited(_restart());
       return;
     }
-    _waiting = ref.listen(pendingChangeCountProvider, (_, next) {
-      if (next.value != 0 || _waiting == null) return;
+    _waiting = ref.listen(pendingChangesProvider, (_, next) {
+      if (othersOf(next.value) != 0 || _waiting == null) return;
       _stopWaiting();
       unawaited(_restart());
     });
+    // Changes of an earlier session reach the server only once the outbox
+    // settles.
+    _online = ref.listen(isOnlineProvider, (previous, next) {
+      if (next.value != true || previous?.value == true) return;
+      if (_waiting == null) return;
+      unawaited(ref.read(pendingChangesRepositoryProvider).settle());
+    }, fireImmediately: true);
   }
 
   Future<void> _restart() async {
@@ -196,5 +249,7 @@ class HouseholdExitController extends _$HouseholdExitController {
   void _stopWaiting() {
     _waiting?.close();
     _waiting = null;
+    _online?.close();
+    _online = null;
   }
 }

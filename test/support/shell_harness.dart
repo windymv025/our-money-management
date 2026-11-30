@@ -12,6 +12,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/services/connectivity_service.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_household_repository.dart';
@@ -44,7 +45,8 @@ const Size expandedSize = Size(1280, 800);
 /// one that opens) and invite links at [inviteOrigin] (by default
 /// [testInviteOrigin]; none unless [withInviteOrigin]), with the user
 /// settings of [settings] (by default a [FakeUserSettingsRepository]),
-/// online or not as [connectivity] says (by default always online). Lets
+/// online or not as [connectivity] says (by default always online), in
+/// the browser [homeScreenHint] describes (by default none). Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
@@ -64,6 +66,7 @@ Future<GoRouter> pumpShell(
   Uri? inviteOrigin,
   bool withInviteOrigin = true,
   ConnectivityService? connectivity,
+  HomeScreenHintService? homeScreenHint,
   bool settle = true,
 }) async {
   setUpTestView(
@@ -115,6 +118,8 @@ Future<GoRouter> pumpShell(
         ),
         if (connectivity != null)
           connectivityServiceProvider.overrideWithValue(connectivity),
+        if (homeScreenHint != null)
+          homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
       ],
       child: MaterialApp.router(
         routerConfig: router,

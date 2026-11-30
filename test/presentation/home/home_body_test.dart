@@ -19,6 +19,7 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 
@@ -70,7 +71,10 @@ void main() {
     testWidgets('2 changes waiting: "2 Giao dịch chờ đồng bộ" first, as one '
         'labelled node; gone again at 0', (tester) async {
       final semantics = tester.ensureSemantics();
-      final pending = MemoryPendingChangesRepository(count: 2);
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      );
       await pumpShell(tester, pendingChanges: pending);
 
       final line = find.text(vi.homePendingSyncCount(2));
@@ -99,7 +103,10 @@ void main() {
       await pumpShell(
         tester,
         size: expandedSize,
-        pendingChanges: MemoryPendingChangesRepository(count: 2),
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+        ),
       );
 
       expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
@@ -120,11 +127,59 @@ void main() {
         tester,
         locale: const Locale('en'),
         textScale: 2,
-        pendingChanges: MemoryPendingChangesRepository(count: 2),
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+        ),
       );
 
       expect(find.text(en.homePendingSyncCount(2)), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Home counts only the household shown; the sidebar counts '
+        'every household', (tester) async {
+      final pending = MemoryPendingChangesRepository()
+        ..setCount('019b0000-0000-7000-8000-000000000009', 3);
+      await pumpShell(tester, size: expandedSize, pendingChanges: pending);
+
+      expect(find.byType(HomeBody), findsOneWidget);
+      expect(find.text(vi.homePendingSyncCount(3)), findsNothing);
+      expect(
+        find.descendant(
+          of: _sidebar,
+          matching: find.text(vi.pendingSyncCount(3)),
+        ),
+        findsOneWidget,
+      );
+
+      pending.setCount(testHouseholdId, 2);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _sidebar,
+          matching: find.text(vi.pendingSyncCount(5)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('in Safari on an iPhone, a change waiting for over a day: '
+        'the warning band says it, and Home has no line', (tester) async {
+      await pumpShell(
+        tester,
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+          oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+        ),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      expect(find.text(vi.homePendingSyncCount(2)), findsNothing);
+      expect(find.byType(PendingSyncPill), findsNothing);
+      expect(find.textContaining(vi.staleSyncWarning(2)), findsOneWidget);
     });
   });
 

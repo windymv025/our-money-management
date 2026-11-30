@@ -471,7 +471,9 @@ void main() {
     testWidgets('footer shows the signed-in user and the pending count', (
       tester,
     ) async {
-      final pending = MemoryPendingChangesRepository();
+      final pending = MemoryPendingChangesRepository(
+        householdId: testHouseholdId,
+      );
       await pumpShell(tester, size: expandedSize, pendingChanges: pending);
 
       final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));

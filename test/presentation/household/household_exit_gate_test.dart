@@ -9,9 +9,11 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
 
@@ -39,6 +41,7 @@ void main() {
     FakeHouseholdRepository households, {
     FakeLocalDataRepository? localData,
     MemoryPendingChangesRepository? pendingChanges,
+    HomeScreenHintService? homeScreenHint,
     Locale locale = fallbackLocale,
     double textScale = 1,
   }) async {
@@ -48,6 +51,7 @@ void main() {
       households: households,
       localData: localData,
       pendingChanges: pendingChanges,
+      homeScreenHint: homeScreenHint,
       locale: locale,
       textScale: textScale,
     );
@@ -177,6 +181,67 @@ void main() {
       expect(find.text(l10n.pendingSyncCount(3)), findsOneWidget);
     });
   }
+
+  testWidgets('changes of that household waiting: the notice says how many '
+      'go, its only button "Bỏ 2 thay đổi" drops them; the cleaning then '
+      'waits for the other households', (tester) async {
+    final households = FakeHouseholdRepository.owner();
+    final localData = FakeLocalDataRepository();
+    final pending = MemoryPendingChangesRepository(
+      count: 2,
+      householdId: testHouseholdId,
+    )..setCount(MemoryPendingChangesRepository.someHousehold, 1);
+    await pumpApp(
+      tester,
+      households,
+      localData: localData,
+      pendingChanges: pending,
+    );
+    await end(tester, households, testHouseholdId);
+
+    expect(find.text(vi.householdExitPendingBody(2)), findsOneWidget);
+    expect(find.text(vi.householdExitDiscard(2)), findsOneWidget);
+    expect(vi.householdExitDiscard(2), 'Bỏ 2 thay đổi');
+    expect(find.text(vi.householdExitConfirm), findsNothing);
+    expect(find.byType(FilledButton), findsOneWidget);
+
+    await tester.tap(find.text(vi.householdExitDiscard(2)));
+    await tester.pump();
+    await tester.pump();
+
+    expect(pending.discards, [testHouseholdId]);
+    expect(find.text(vi.householdExitCleaning), findsOneWidget);
+    expect(find.text(vi.pendingSyncCount(1)), findsOneWidget);
+    expect(localData.clears, 0);
+
+    pending.setCount(MemoryPendingChangesRepository.someHousehold, 0);
+    await tester.pumpAndSettle();
+    expect(localData.clears, 1);
+  });
+
+  testWidgets('in a Safari tab, a change waiting for over a day: the notice '
+      'shows the warning band, without "Thêm vào màn hình chính" (no '
+      'Navigator above the gate)', (tester) async {
+    final households = FakeHouseholdRepository.owner();
+    await pumpApp(
+      tester,
+      households,
+      pendingChanges: MemoryPendingChangesRepository(
+        count: 1,
+        oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+      ),
+      homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+    );
+    await end(tester, households, testHouseholdId);
+
+    expect(find.text(vi.householdExitTitle(testHouseholdName)), findsOneWidget);
+    expect(
+      find.text('${vi.staleSyncWarning(1)} ${vi.staleSyncWarningInTab}'),
+      findsOneWidget,
+    );
+    expect(find.text(vi.staleSyncAddToHomeScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('notice compact light golden (vi)', (tester) async {
     final households = FakeHouseholdRepository.owner();

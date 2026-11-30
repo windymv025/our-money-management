@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -25,13 +25,23 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
@@ -56,6 +66,7 @@ import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -146,6 +157,11 @@ void main() {
     // with the cache.
     final syncMarks = SharedPreferencesSyncMarks();
 
+    // The outbox as in the app (Story 3.3b): every ledger batch is kept on
+    // the device until the server answers, and it is the pending-change
+    // count; one cache epoch, moved on when the cache is cleared or lost.
+    final cacheEpoch = SharedPreferencesCacheEpoch();
+
     // Sign-out reloads the page on web; here it only counts, so the test
     // keeps running.
     var reloads = 0;
@@ -183,6 +199,18 @@ void main() {
     // before every Command, follow it.
     final connectivity = ToggleConnectivityService();
     addTearDown(connectivity.close);
+    final outbox = LedgerOutbox(
+      storage: SessionAwareOutboxStorage(
+        SharedPreferencesOutboxStorage(reporter: reporter),
+        keepOnDevice: firestoreKeepsDataOnDevice,
+      ),
+      epoch: cacheEpoch,
+      server: FirestoreOutboxServer(),
+      reporter: reporter,
+      isOnline: connectivity.isOnline,
+    );
+    // Nothing of an earlier run on this device.
+    await outbox.clear();
 
     // In the app nothing reads Firestore before sign-in, so the
     // shared-computer choice still reaches the Firestore settings before
@@ -230,11 +258,21 @@ void main() {
             return true;
           }),
           localDataRepositoryProvider.overrideWithValue(
-            FirestoreLocalDataRepository(reporter: reporter, marks: syncMarks),
+            FirestoreLocalDataRepository(
+              reporter: reporter,
+              marks: syncMarks,
+              epoch: cacheEpoch,
+            ),
           ),
           ledgerBackendProvider.overrideWithValue(
-            FirestoreLedgerBackend(marks: syncMarks, reporter: reporter),
+            FirestoreLedgerBackend(
+              marks: syncMarks,
+              reporter: reporter,
+              outbox: outbox,
+              epoch: cacheEpoch,
+            ),
           ),
+          pendingChangesRepositoryProvider.overrideWithValue(outbox),
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
@@ -867,6 +905,9 @@ class _SafariIphoneTab implements HomeScreenHintService {
 
   @override
   bool get inIphoneSafariTab => true;
+
+  @override
+  bool get onIphoneSafari => true;
 
   @override
   bool get wasShown => marks > 0;
@@ -2144,10 +2185,36 @@ Future<void> _liveSyncAndOffline(
   );
   expect(find.byType(InviteSheet), findsNothing);
 
-  // 3. Online again: the banner goes.
+  // Story 3.3b: a money account and an income written offline wait in the
+  // outbox; Home says "2 Giao dịch chờ đồng bộ".
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  await _writeOffline(container.read(ledgerWriterProvider)!);
+  container.read(routerProvider).go(AppRoutes.home);
+  final pendingLine = find.text(l10n.homePendingSyncCount(2));
+  await _pumpUntilFound(tester, pendingLine);
+  expect(find.byType(PendingSyncPill), findsOneWidget);
+  if (find.byType(AppSidebarNav).evaluate().isNotEmpty) {
+    expect(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(l10n.pendingSyncCount(2)),
+      ),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '16e-pending-sync');
+
+  // 3. Online again: the banner goes, the outbox empties and the line with
+  // it.
   await FirebaseFirestore.instance.enableNetwork();
   connectivity.online = true;
   await _pumpUntil(tester, () => banner.evaluate().isEmpty);
+  await _pumpUntil(tester, () => pendingLine.evaluate().isEmpty);
+  expect(find.byType(PendingSyncPill), findsNothing);
+  container.read(routerProvider).go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 
   // 4. Clean up: the invite revoked and the member removed elsewhere.
   await _revokeOnServer(householdId, inviteId);
@@ -2156,6 +2223,46 @@ Future<void> _liveSyncAndOffline(
   await _pumpUntil(tester, () => memberRow.evaluate().isEmpty);
   await _pumpUntilFound(tester, find.text(l10n.pendingInvitesEmpty));
   expect(await _readInvites(householdId), hasLength(invitesBefore));
+}
+
+/// Writes a money account and an income on it through [writer], as two
+/// batches, without waiting for the server (Story 3.3b).
+Future<void> _writeOffline(LedgerWriter writer) async {
+  final now = DateTime.now().toUtc();
+  final accountId = newId();
+  final account = await writer.write([
+    LedgerOperation(
+      AccountChange.create(
+        Account(
+          id: accountId,
+          name: 'Ví E2E',
+          type: AccountType.cash,
+          initialBalance: const Money(0, 'VND'),
+          visibility: const AccountVisibility.shared(),
+        ),
+      ),
+    ),
+  ]);
+  expect(account.isOk, isTrue);
+  final income = await writer.write([
+    LedgerOperation(
+      TransactionChange.create(
+        Transaction.income(
+          id: newId(),
+          amount: const Money(250000, 'VND'),
+          occurredOn: CalendarDay.localDateOf(now),
+          occurredAt: now,
+          account: AccountRef.owned(accountId),
+          categoryId: 'e2e-salary',
+          createdBy: '',
+          createdAt: now,
+          updatedBy: '',
+          editedAt: now,
+        ),
+      ),
+    ),
+  ]);
+  expect(income.isOk, isTrue);
 }
 
 /// Pumps until [finder] finds something, failing after [_liveSyncLimit] or

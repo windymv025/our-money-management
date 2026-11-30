@@ -16,7 +16,8 @@ class BrowserHomeScreenHintService implements HomeScreenHintService {
     required bool standalone,
     required this._readStored,
     required this._writeStored,
-  }) : inIphoneSafariTab = !standalone && isIphoneSafari(userAgent);
+  }) : onIphoneSafari = isIphoneSafari(userAgent),
+       inIphoneSafariTab = !standalone && isIphoneSafari(userAgent);
 
   final String? Function(String key) _readStored;
   final void Function(String key, String value) _writeStored;
@@ -24,6 +25,9 @@ class BrowserHomeScreenHintService implements HomeScreenHintService {
 
   @override
   final bool inIphoneSafariTab;
+
+  @override
+  final bool onIphoneSafari;
 
   @override
   bool get wasShown {

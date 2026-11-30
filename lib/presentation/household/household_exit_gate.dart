@@ -14,9 +14,12 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 ///
 /// - [HouseholdExitPhase.notice]: "Bạn không còn trong Hộ {household}"
 ///   ("… trong một Hộ" when the name is not known), why, and "Đã hiểu",
-///   which starts the cleaning;
+///   which starts the cleaning. While N changes of that household wait to
+///   sync, it says so, and its only button is "Bỏ N thay đổi", which drops
+///   them first;
 /// - [HouseholdExitPhase.cleaning]: a progress ring and "Đang xoá dữ liệu
-///   Hộ khỏi máy…", with the pending-change count while it is above 0;
+///   Hộ khỏi máy…", with the count of changes still waiting in the other
+///   households while it is above 0;
 /// - otherwise [child] as it is.
 ///
 /// Placed in the `builder` of the app, around the router (inside
@@ -106,7 +109,8 @@ class _HouseholdExitPage extends StatelessWidget {
   );
 }
 
-/// "Bạn không còn trong Hộ …", why, and "Đã hiểu" ([onAcknowledge]).
+/// "Bạn không còn trong Hộ …", why, and "Đã hiểu" ([onAcknowledge]); with
+/// changes of that household waiting, how many and "Bỏ N thay đổi".
 class _Notice extends ConsumerWidget {
   const new({required this.onAcknowledge});
 
@@ -119,6 +123,16 @@ class _Notice extends ConsumerWidget {
     final name = ref.watch(
       householdExitControllerProvider.select((s) => s.householdName),
     );
+    final householdId = ref.watch(
+      householdExitControllerProvider.select((s) => s.householdId),
+    );
+    final waiting = householdId == null
+        ? 0
+        : ref.watch(
+            pendingChangesProvider.select(
+              (changes) => changes.value?.of(householdId) ?? 0,
+            ),
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,12 +151,27 @@ class _Notice extends ConsumerWidget {
           style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
+        if (waiting > 0) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Text(
+            l10n.householdExitPendingBody(waiting),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: AppSpacing.spaceLg),
         Center(
           child: FilledButton(
             autofocus: true,
             onPressed: onAcknowledge,
-            child: Text(l10n.householdExitConfirm, textAlign: TextAlign.center),
+            child: Text(
+              waiting > 0
+                  ? l10n.householdExitDiscard(waiting)
+                  : l10n.householdExitConfirm,
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       ],
@@ -150,8 +179,8 @@ class _Notice extends ConsumerWidget {
   }
 }
 
-/// A progress ring over "Đang xoá dữ liệu Hộ khỏi máy…", and the
-/// pending-change count while it is above 0.
+/// A progress ring over "Đang xoá dữ liệu Hộ khỏi máy…", and the count of
+/// changes waiting in the other households while it is above 0.
 class _Cleaning extends ConsumerWidget {
   const new();
 
@@ -159,7 +188,17 @@ class _Cleaning extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final pending = ref.watch(pendingChangeCountProvider).value ?? 0;
+    final householdId = ref.watch(
+      householdExitControllerProvider.select((s) => s.householdId),
+    );
+    final pending = ref.watch(
+      pendingChangesProvider.select((value) {
+        final changes = value.value;
+        if (changes == null) return 0;
+        return changes.total -
+            (householdId == null ? 0 : changes.of(householdId));
+      }),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

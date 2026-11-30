@@ -249,5 +249,13 @@
   "householdExitCleaning": "Removing the household's data from this device…",
   "offlineBanner": "Offline · will sync when you're back online",
   "onlineAgainAnnouncement": "Back online",
-  "homePendingSyncCount": "{count, plural, =1{1 transaction waiting to sync} other{{count} transactions waiting to sync}}"
+  "homePendingSyncCount": "{count, plural, =1{1 transaction waiting to sync} other{{count} transactions waiting to sync}}",
+  "signOutWaitingForNetwork": "{count, plural, one{Waiting for a connection to sync 1 change. You will be signed out when it is done.} other{Waiting for a connection to sync {count} changes. You will be signed out when it is done.}}",
+  "leaveHouseholdPendingBody": "{count, plural, one{1 change in this household has not synced yet. If you leave now, it is discarded.} other{{count} changes in this household have not synced yet. If you leave now, they are discarded.}}",
+  "leaveHouseholdDiscardAndLeave": "Discard changes and leave",
+  "householdExitPendingBody": "{count, plural, one{1 change in this household did not sync and can no longer reach the server.} other{{count} changes in this household did not sync and can no longer reach the server.}}",
+  "householdExitDiscard": "{count, plural, one{Discard 1 change} other{Discard {count} changes}}",
+  "staleSyncWarning": "{count, plural, one{1 transaction has not synced for over a day. Open OurMoney when you're online to sync it.} other{{count} transactions have not synced for over a day. Open OurMoney when you're online to sync them.}}",
+  "staleSyncWarningInTab": "Safari may delete the data if the app is not opened for 7 days.",
+  "staleSyncAddToHomeScreen": "Add to Home Screen"
 }

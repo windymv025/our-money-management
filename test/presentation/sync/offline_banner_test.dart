@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
+import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
@@ -18,6 +21,7 @@ import 'package:our_money/services/connectivity_service.dart';
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
+import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
@@ -255,5 +259,183 @@ void main() {
     await tester.pumpAndSettle();
     expect(currentPath(router), '/book');
     expect(bannerText(vi), findsOneWidget);
+  });
+
+  group('the long-unsynced warning (Safari on an iPhone)', () {
+    /// 4 changes waiting, the oldest made 25 hours before [testNow].
+    MemoryPendingChangesRepository stale() => MemoryPendingChangesRepository(
+      count: 4,
+      householdId: testHouseholdId,
+      oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+    );
+
+    String tabMessage(AppLocalizations l10n) =>
+        '${l10n.staleSyncWarning(4)} ${l10n.staleSyncWarningInTab}';
+
+    testWidgets('in a tab, online: the warning variant with the 7-day '
+        'sentence and "Thêm vào màn hình chính", which opens S5', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        connectivity: FakeConnectivityService(),
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      expect(vi.staleSyncWarning(4), startsWith('4 Giao dịch chưa đồng bộ'));
+      final message = find.descendant(
+        of: _banner,
+        matching: find.text(tabMessage(vi)),
+      );
+      expect(message, findsOneWidget);
+      expect(find.text(vi.offlineBanner), findsNothing);
+      expect(
+        find.descendant(of: _banner, matching: find.byIcon(Icons.warning)),
+        findsOneWidget,
+      );
+      final colors = tester.element(_banner).appColors;
+      expect(
+        tester.widget<ColoredBox>(_bannerBox).color,
+        colors.errorContainer,
+      );
+      expect(
+        tester.widget<Text>(message).style?.color,
+        colors.onErrorContainer,
+      );
+      expect(
+        find.descendant(of: find.byType(AppTopBar), matching: _banner),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(vi.staleSyncAddToHomeScreen));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreenHintSheet), findsOneWidget);
+    });
+
+    testWidgets('opened from the Home Screen: the warning alone, no button', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(
+          inIphoneSafariTab: false,
+          onIphoneSafari: true,
+          wasShown: true,
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: _banner,
+          matching: find.text(vi.staleSyncWarning(4)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(vi.staleSyncWarningInTab), findsNothing);
+      expect(find.text(vi.staleSyncAddToHomeScreen), findsNothing);
+    });
+
+    testWidgets('offline too it replaces the neutral banner, on every screen', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        location: '/household/members',
+        connectivity: FakeConnectivityService.offline(),
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      expect(find.text(tabMessage(vi)), findsOneWidget);
+      expect(find.text(vi.offlineBanner), findsNothing);
+    });
+
+    testWidgets('under 24 hours, or not Safari on an iPhone: as usual', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        connectivity: FakeConnectivityService.offline(),
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 4,
+          householdId: testHouseholdId,
+          oldestPendingAt: testNow.subtract(const Duration(hours: 23)),
+        ),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+      expect(find.text(vi.offlineBanner), findsOneWidget);
+      expect(find.textContaining(vi.staleSyncWarning(4)), findsNothing);
+      // The pending timer is cancelled when the widget tree goes.
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('not Safari on an iPhone, however old: as usual', (
+      tester,
+    ) async {
+      await pumpShell(
+        tester,
+        connectivity: FakeConnectivityService(),
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(
+          inIphoneSafariTab: false,
+          wasShown: true,
+        ),
+      );
+      expect(_bannerBox, findsNothing);
+    });
+
+    testWidgets('screen readers find the message as one node, not a live '
+        'region, and the button', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpShell(
+        tester,
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      final node = tester.getSemantics(
+        find.descendant(of: _banner, matching: find.text(tabMessage(vi))),
+      );
+      expect(node.label, tabMessage(vi));
+      expect(node.flagsCollection.isLiveRegion, isFalse);
+      expect(
+        find.bySemanticsLabel(vi.staleSyncAddToHomeScreen),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    for (final english in [false, true]) {
+      testWidgets('at 360 px and 200% text it wraps without overflowing '
+          '(${english ? 'en' : 'vi'})', (tester) async {
+        await pumpShell(
+          tester,
+          locale: english ? const Locale('en') : fallbackLocale,
+          textScale: 2,
+          pendingChanges: stale(),
+          homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+        );
+
+        expect(find.text(tabMessage(english ? en : vi)), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('golden: compact, in a tab', (tester) async {
+      await pumpShell(
+        tester,
+        pendingChanges: stale(),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/stale_sync_warning_compact.png',
+        ),
+      );
+    }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
   });
 }

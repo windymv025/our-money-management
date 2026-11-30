@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -97,17 +98,21 @@ final class MemoryLedgerSource implements LedgerSource {
   }
 }
 
-/// [LedgerBackend] on a [MemoryLedgerServer], for tests (AD-14).
+/// [LedgerBackend] on a [MemoryLedgerServer], for tests (AD-14). Writers
+/// keep their batches in [outbox] when there is one.
 final class MemoryLedgerBackend implements LedgerBackend {
   /// Creates the backend on [server]; writers read the device time from
   /// `clock` (the real time by default).
-  new(this.server, {this.reporter, this._clock});
+  new(this.server, {this.reporter, this.outbox, this._clock});
 
   /// The server every source and writer of this backend uses.
   final MemoryLedgerServer server;
 
   /// Receives the sources' error reports.
   final ErrorReporter? reporter;
+
+  /// Where writers keep their batches until the server answers.
+  final LedgerOutbox? outbox;
 
   final DateTime Function()? _clock;
 
@@ -123,6 +128,7 @@ final class MemoryLedgerBackend implements LedgerBackend {
         uid: scope.uid,
         membershipId: scope.membershipId,
         accountLookup: accounts,
+        outbox: outbox,
         clock: _clock,
       );
 }

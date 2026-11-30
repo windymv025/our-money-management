@@ -34,6 +34,29 @@ final class FirestoreRest {
     return _decodeFields(body['fields'] as Map<String, Object?>?);
   }
 
+  /// The IDs of every document of the collection at [path].
+  Future<List<String>> listIds(String path) async {
+    final ids = <String>[];
+    String? pageToken;
+    do {
+      final page = pageToken == null
+          ? ''
+          : '&pageToken=${Uri.encodeQueryComponent(pageToken)}';
+      final response = await http.get(
+        Uri.parse('$_documents/$path?pageSize=300$page'),
+        headers: _headers,
+      );
+      _check(response);
+      final body = jsonDecode(response.body) as Map<String, Object?>;
+      for (final document in body['documents'] as List<Object?>? ?? const []) {
+        final name = (document! as Map<String, Object?>)['name']! as String;
+        ids.add(name.substring(name.lastIndexOf('/') + 1));
+      }
+      pageToken = body['nextPageToken'] as String?;
+    } while (pageToken != null);
+    return ids;
+  }
+
   /// Replaces the document at [path] with [fields], creating it when
   /// missing.
   Future<void> set(String path, Map<String, Object?> fields) async {

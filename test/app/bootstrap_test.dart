@@ -16,10 +16,10 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
-import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -345,6 +345,13 @@ void main() {
       expect(ledger.reporter, same(reporter));
       expect(ledger.marks, isNotNull);
       expect(ledger.marks, same(localData.marks));
+      // One cache epoch, moved on by the local data and the sources, and
+      // one outbox: the writers' and the pending-change count's.
+      expect(ledger.epoch, isNotNull);
+      expect(ledger.epoch, same(localData.epoch));
+      final outbox = container.read(pendingChangesRepositoryProvider);
+      expect(outbox, isA<LedgerOutbox>());
+      expect(ledger.outbox, same(outbox));
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());
       households as FirestoreHouseholdRepository;
@@ -365,12 +372,8 @@ void main() {
         container.read(homeScreenHintServiceProvider),
         isA<NoHomeScreenHintService>(),
       );
-      // Sign-out has no push notifications and no pending changes yet.
+      // Sign-out has no push notifications yet.
       expect(container.read(pushServiceProvider), isA<NoopPushService>());
-      expect(
-        container.read(pendingChangesRepositoryProvider),
-        isA<MemoryPendingChangesRepository>(),
-      );
       // Tests run on the VM, as Android does; web gets the no-op service.
       expect(
         container.read(analyticsServiceProvider),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 
 import '../../support/fake_connectivity_service.dart';
+import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 
 /// Operating systems with their own shell goldens: text anti-aliasing
@@ -34,7 +35,10 @@ void main() {
     await pumpShell(
       tester,
       connectivity: FakeConnectivityService.offline(),
-      pendingChanges: MemoryPendingChangesRepository(count: 2),
+      pendingChanges: MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      ),
     );
     expect(tester.takeException(), isNull);
 

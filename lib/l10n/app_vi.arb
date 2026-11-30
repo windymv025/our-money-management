@@ -1241,5 +1241,62 @@
         "type": "int"
       }
     }
+  },
+  "signOutWaitingForNetwork": "{count, plural, other{Đang chờ có mạng để đồng bộ {count} thay đổi. App sẽ đăng xuất khi xong.}}",
+  "@signOutWaitingForNetwork": {
+    "description": "Sign-out dialog progress line while waiting for the remaining changes to sync and the device is offline: it waits for a connection.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveHouseholdPendingBody": "{count, plural, other{Còn {count} thay đổi trong Hộ này chưa đồng bộ. Rời Hộ bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@leaveHouseholdPendingBody": {
+    "description": "Added to the dialog that confirms leaving when changes made in this household on this device are not on the server yet: leaving now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveHouseholdDiscardAndLeave": "Bỏ thay đổi và rời Hộ",
+  "@leaveHouseholdDiscardAndLeave": {
+    "description": "Confirm button of the leave dialog while changes of this household wait to sync: drops them and leaves."
+  },
+  "householdExitPendingBody": "{count, plural, other{{count} thay đổi trong Hộ này chưa đồng bộ và không thể lên máy chủ nữa.}}",
+  "@householdExitPendingBody": {
+    "description": "Screen shown when the user's membership ended, when changes made in that household on this device never reached the server: they can no longer sync.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "householdExitDiscard": "{count, plural, other{Bỏ {count} thay đổi}}",
+  "@householdExitDiscard": {
+    "description": "Only button of the screen shown when the membership ended, while changes of that household wait to sync: drops them, then removes the household's data from the device.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staleSyncWarning": "{count, plural, other{{count} Giao dịch chưa đồng bộ hơn 1 ngày. Mở OurMoney khi có mạng để đồng bộ.}}",
+  "@staleSyncWarning": {
+    "description": "Warning band on every screen in Safari on an iPhone when the oldest change waiting to sync is at least a day old; count is every change waiting.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staleSyncWarningInTab": "Safari có thể xoá dữ liệu nếu 7 ngày không mở.",
+  "@staleSyncWarningInTab": {
+    "description": "Second sentence of the long-unsynced warning, only in a Safari tab (not from the Home Screen): Safari may delete the data after 7 days without a visit."
+  },
+  "staleSyncAddToHomeScreen": "Thêm vào màn hình chính",
+  "@staleSyncAddToHomeScreen": {
+    "description": "Button of the long-unsynced warning in a Safari tab: opens the steps to add OurMoney to the iPhone Home Screen."
   }
 }

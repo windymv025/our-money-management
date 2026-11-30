@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:our_money/data/firestore/cache_clear_marker.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/error_reporter.dart';
@@ -50,7 +51,8 @@ final class ClearLocalDataFailedError implements Exception {
 ///
 /// Before clearing the cache, both [clear] and [clearLeftovers] remove
 /// every ledger sync mark from [marks] (AD-21): a mark must never outlive
-/// the cache it describes.
+/// the cache it describes. They also move the cache [epoch] on (AD-20): the
+/// SDK's pending writes go with the cache.
 ///
 /// Never throws: a failure goes to [reporter] once as a
 /// [ClearLocalDataFailedError] with the error code only, and sign-out goes
@@ -64,6 +66,7 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
     FirebaseFirestore? firestore,
     CacheClearMarker? marker,
     this.marks,
+    this.epoch,
     this.isWeb = kIsWeb,
   }) : _firestoreOverride = firestore,
        marker = marker ?? createCacheClearMarker();
@@ -79,6 +82,9 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
 
   /// The ledger sync marks, removed before the cache is cleared.
   final SyncMarks? marks;
+
+  /// The cache epoch, moved on when the cache is cleared.
+  final CacheEpoch? epoch;
 
   /// Whether the app runs on web, where a failed [clear] leaves the
   /// [marker].
@@ -115,13 +121,19 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
     return !marker.isSet;
   }
 
-  /// Removes every ledger sync mark; never throws.
+  /// Removes every ledger sync mark and moves the cache epoch on; never
+  /// throws.
   Future<void> _clearMarks() async {
     try {
       await marks?.clearAll();
     } on Object {
       // Never throws by contract; a mark left behind is not used once the
       // cache holds fewer documents than its count.
+    }
+    try {
+      await epoch?.bump();
+    } on Object {
+      // Never throws by contract.
     }
   }
 

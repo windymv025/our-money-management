@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/cache_clear_marker.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 
 import '../../support/fake_error_reporter.dart';
@@ -150,6 +151,54 @@ void main() {
         'clearPersistence',
       ]);
       expect(marks.marks, isEmpty);
+    });
+
+    test('clear moves the cache epoch on before the cache goes', () async {
+      final epoch = _OrderedEpoch(firestore.calls);
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marks: _OrderedMarks(firestore.calls),
+        epoch: epoch,
+      ).clear();
+
+      expect(firestore.calls, [
+        'clearAllMarks',
+        'bumpEpoch',
+        'terminate',
+        'clearPersistence',
+      ]);
+      expect(await epoch.read(), 1);
+    });
+
+    test('clearLeftovers moves the epoch on only when it clears', () async {
+      final epoch = _OrderedEpoch(firestore.calls);
+      final marker = _FakeMarker();
+      final repository = FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marker: marker,
+        epoch: epoch,
+        isWeb: true,
+      );
+      expect(await repository.clearLeftovers(), isFalse);
+      expect(await epoch.read(), 0);
+
+      marker.set();
+      expect(await repository.clearLeftovers(), isTrue);
+      expect(firestore.calls, ['bumpEpoch', 'clearPersistence']);
+      expect(await epoch.read(), 1);
+    });
+
+    test('an epoch that cannot move on does not stop the clearing', () async {
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        epoch: _ThrowingEpoch(),
+      ).clear();
+
+      expect(firestore.calls, ['terminate', 'clearPersistence']);
+      expect(reporter.recorded, isEmpty);
     });
 
     test('marks that cannot be removed do not stop the clearing', () async {
@@ -355,4 +404,31 @@ class _ThrowingMarks implements SyncMarks {
 
   @override
   Future<void> clearAll() async => throw StateError('broken');
+}
+
+/// [CacheEpoch] in memory that writes `bumpEpoch` into [calls] when moved
+/// on, to check the order against Firestore.
+class _OrderedEpoch implements CacheEpoch {
+  new(this.calls);
+
+  final List<String> calls;
+  final MemoryCacheEpoch _inner = MemoryCacheEpoch();
+
+  @override
+  Future<int> read() => _inner.read();
+
+  @override
+  Future<void> bump() async {
+    calls.add('bumpEpoch');
+    await _inner.bump();
+  }
+}
+
+/// [CacheEpoch] whose bump throws, against the contract.
+class _ThrowingEpoch implements CacheEpoch {
+  @override
+  Future<int> read() async => 0;
+
+  @override
+  Future<void> bump() async => throw StateError('broken');
 }

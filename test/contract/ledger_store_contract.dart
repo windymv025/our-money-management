@@ -251,10 +251,13 @@ void ledgerStoreContract(
           'private/${h.membershipId}/transfer_sides/$id',
         );
         expect(side?['fund_id'], 'F');
+        // The transfer may come before its side, as `PrivateFundOf(me)`
+        // for a moment (AD-4): wait for the side.
         final state = await h.waitFor(
           (state) =>
               state.snapshot.transaction(id) != null &&
-              state.snapshot.account('F') != null,
+              state.snapshot.account('F') != null &&
+              shownTransfer(state).from == owned('F'),
         );
         expect(shownTransfer(state).from, owned('F'));
         expect(shownTransfer(state).to, owned('A'));

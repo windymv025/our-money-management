@@ -24,11 +24,13 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:yaml/yaml.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/design_md.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_consent_repository.dart';
 import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_push_service.dart';
@@ -117,6 +119,7 @@ Future<void> _pump(
   double textScale = 1,
   PendingChangesRepository? pendingChanges,
   LedgerBackend? ledger,
+  ConnectivityService? connectivity,
 }) => pumpAuthApp(
   tester,
   auth: ports.auth,
@@ -127,6 +130,7 @@ Future<void> _pump(
   push: ports.push,
   pageReloader: ports.reloader.call,
   ledger: ledger,
+  connectivity: connectivity,
   location: '/household/settings',
   size: size,
   locale: locale,
@@ -547,6 +551,85 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
     });
 
+    testWidgets('while waiting it asks the outbox to settle at once when '
+        'online', (tester) async {
+      final ports = _Ports(pending: 3);
+      await _pump(tester, ports);
+      // The app settled once at start (OurMoneyApp keeps the settler).
+      expect(ports.pending.settles, 1);
+      await _openFromSettings(tester, vi);
+      final before = ports.pending.settles;
+
+      await tester.tap(_button(vi.signOutSyncThenSignOut));
+      await _pumpFrames(tester);
+
+      expect(ports.pending.settles, before + 1);
+      expect(_inDialog(find.text(vi.signOutSyncing(3))), findsOneWidget);
+    });
+
+    testWidgets('offline while waiting: it says it waits for a connection, '
+        'and settles once online again', (tester) async {
+      final ports = _Ports(pending: 2);
+      final connectivity = FakeConnectivityService.offline();
+      await _pump(tester, ports, connectivity: connectivity);
+      expect(ports.pending.settles, 1);
+      await _openFromSettings(tester, vi);
+      final before = ports.pending.settles;
+
+      await tester.tap(_button(vi.signOutSyncThenSignOut));
+      await _pumpFrames(tester);
+      expect(
+        _inDialog(find.text(vi.signOutWaitingForNetwork(2))),
+        findsOneWidget,
+      );
+      expect(_inDialog(find.text(vi.signOutSyncing(2))), findsNothing);
+      expect(ports.pending.settles, before);
+
+      connectivity.online = true;
+      await _pumpFrames(tester);
+      expect(_inDialog(find.text(vi.signOutSyncing(2))), findsOneWidget);
+      // The dialog's own call, and the app's on coming back online.
+      expect(ports.pending.settles, before + 2);
+
+      ports.pending.count = 0;
+      await tester.pumpAndSettle();
+      expect(ports.log, _fullSignOut);
+      expect(ports.pending.clears, 1);
+    });
+
+    testWidgets('signing out forgets the outbox after the sign-out, before '
+        'the cache goes', (tester) async {
+      final ports = _Ports();
+      ports.pending.onClear = () => ports.log.add('clearOutbox');
+      await _pump(tester, ports);
+      await _openFromSettings(tester, vi);
+
+      await tester.tap(_button(vi.signOutAction));
+      await tester.pumpAndSettle();
+
+      expect(ports.log, [
+        'removeDeviceToken',
+        'signOut',
+        'clearOutbox',
+        'clear',
+        'reload',
+      ]);
+    });
+
+    testWidgets('a sign-out that fails forgets nothing', (tester) async {
+      final ports = _Ports();
+      ports.auth.errorFor = (call) =>
+          call.method == FakeAuthMethod.signOut ? AuthError.unknown : null;
+      await _pump(tester, ports);
+      await _openFromSettings(tester, vi);
+
+      await tester.tap(_button(vi.signOutAction));
+      await tester.pumpAndSettle();
+
+      expect(_phase(tester), SignOutPhase.failed);
+      expect(ports.pending.clears, 0);
+    });
+
     testWidgets('"Huỷ" while waiting stops it: reaching 0 later calls '
         'nothing', (tester) async {
       final ports = _Ports(pending: 3);
@@ -775,4 +858,17 @@ class _StreamPendingChanges implements PendingChangesRepository {
 
   @override
   Stream<int> watchCount() => counts.stream;
+
+  @override
+  Stream<PendingChanges> watch() =>
+      counts.stream.map((count) => PendingChanges(byHousehold: {'h': count}));
+
+  @override
+  Future<void> discard(String householdId) async {}
+
+  @override
+  Future<void> settle() async {}
+
+  @override
+  Future<void> clear() async {}
 }

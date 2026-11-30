@@ -150,18 +150,19 @@ void main() {
   group('BrowserHomeScreenHintService', () {
     test('a Safari tab on an iPhone', () {
       expect(_browser().inIphoneSafariTab, isTrue);
+      expect(_browser().onIphoneSafari, isTrue);
     });
 
-    test('opened from the Home Screen is not a tab', () {
+    test('opened from the Home Screen is not a tab, but still Safari on an '
+        'iPhone', () {
       expect(_browser(standalone: true).inIphoneSafariTab, isFalse);
+      expect(_browser(standalone: true).onIphoneSafari, isTrue);
     });
 
     test('another browser is not Safari', () {
-      expect(
-        _browser(userAgent: _notIphoneSafari['Chrome on iOS']!)
-            .inIphoneSafariTab,
-        isFalse,
-      );
+      final other = _browser(userAgent: _notIphoneSafari['Chrome on iOS']!);
+      expect(other.inIphoneSafariTab, isFalse);
+      expect(other.onIphoneSafari, isFalse);
     });
 
     test('markShown stores the key, and a later page load reads it', () {
@@ -199,6 +200,7 @@ void main() {
 
   test('outside the web the app gets NoHomeScreenHintService', () {
     expect(createHomeScreenHintService(), isA<NoHomeScreenHintService>());
+    expect(const NoHomeScreenHintService().onIphoneSafari, isFalse);
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(

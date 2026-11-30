@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, StreamSubscription, unawaited;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
@@ -472,18 +472,110 @@ void authEmailLanguage(Ref ref) {
   );
 }
 
-/// The app's single [PendingChangesRepository]: a count that stays 0 until
-/// the outbox connects its real count (Epic 3). Tests override it.
+/// The app's single [PendingChangesRepository]: the outbox of the ledger
+/// (AD-20), which `bootstrap` overrides it with; by default a
+/// [MemoryPendingChangesRepository], where nothing waits. Tests override
+/// it.
 @Riverpod(keepAlive: true)
 PendingChangesRepository pendingChangesRepository(Ref ref) =>
     MemoryPendingChangesRepository();
 
-/// How many changes on this device are not on the server yet: loading until
-/// the repository answers, then every change. Sign-out waits for 0; the
-/// sidebar footer shows it.
+/// The changes on this device that are not on the server yet, by household:
+/// loading until the repository answers, then every change. Home shows the
+/// count of the household open; the long-unsynced warning reads the age of
+/// the oldest.
+@Riverpod(keepAlive: true)
+Stream<PendingChanges> pendingChanges(Ref ref) =>
+    ref.watch(pendingChangesRepositoryProvider).watch();
+
+/// How many changes on this device, in every household, are not on the
+/// server yet: loading until the repository answers, then every change.
+/// Sign-out waits for 0; the sidebar footer shows it.
 @Riverpod(keepAlive: true)
 Stream<int> pendingChangeCount(Ref ref) =>
     ref.watch(pendingChangesRepositoryProvider).watchCount();
+
+/// How long the oldest change may wait before Safari on an iPhone warns
+/// about it (EXPERIENCE §Đồng bộ, N = 24 hours).
+const Duration staleSyncAfter = Duration(hours: 24);
+
+/// The long-unsynced warning: how many changes wait (`count`) and whether
+/// the app runs in a Safari tab (`inTab`), where Safari may delete them.
+typedef StaleSyncWarning = ({int count, bool inTab});
+
+/// The long-unsynced warning of Safari on an iPhone (AD-18): non-`null`
+/// while the app runs in Safari on an iPhone (a tab or the Home Screen)
+/// and the oldest change waiting is at least [staleSyncAfter] old by the
+/// [appClockProvider]. It is worked out again right when the oldest change
+/// crosses that age.
+@Riverpod(keepAlive: true)
+StaleSyncWarning? staleSyncWarning(Ref ref) {
+  final hint = ref.watch(homeScreenHintServiceProvider);
+  if (!hint.onIphoneSafari) return null;
+  final pending = ref.watch(pendingChangesProvider).value;
+  final oldest = pending?.oldestPendingAt;
+  if (pending == null || oldest == null || pending.total == 0) return null;
+  final now = ref.watch(appClockProvider)();
+  final due = oldest.add(staleSyncAfter);
+  if (now.isBefore(due)) {
+    final timer = Timer(due.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+    return null;
+  }
+  return (count: pending.total, inTab: hint.inIphoneSafariTab);
+}
+
+/// Runs [PendingChangesRepository.settle] while someone is signed in
+/// (AD-20): once at start, when the household shown is known (when one is
+/// open, after every channel of its [ledgerStoreProvider] had a snapshot
+/// from the server, so a lost cache was noticed first), and each time the
+/// device is online again.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+void outboxSettler(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return;
+  final outbox = ref.watch(pendingChangesRepositoryProvider);
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  void settle() {
+    if (!disposed) unawaited(outbox.settle());
+  }
+
+  ref.listen(isOnlineProvider, (previous, next) {
+    if (next.value == true && previous?.value == false) settle();
+  });
+
+  // A store disposed before it synced (another household opened meanwhile)
+  // hands over to the store open now.
+  void settleOnceSynced() {
+    // Signed out meanwhile: nothing to settle for this user.
+    if (disposed || ref.read(authStateProvider).value?.uid != uid) return;
+    final store = ref.read(ledgerStoreProvider);
+    if (store == null) {
+      settle();
+      return;
+    }
+    unawaited(
+      store.serverSynced(LedgerChannel.values.toSet()).then((synced) {
+        if (disposed) return;
+        if (synced) {
+          settle();
+        } else {
+          settleOnceSynced();
+        }
+      }),
+    );
+  }
+
+  var started = false;
+  ref.listen(currentHouseholdIdProvider, (_, next) {
+    if (started || next.isLoading) return;
+    started = true;
+    settleOnceSynced();
+  }, fireImmediately: true);
+}
 
 /// The app's single [ConnectivityService]: [AlwaysOnlineConnectivityService]
 /// unless `bootstrap` overrides it with the platform's (`connectivity_plus`).
