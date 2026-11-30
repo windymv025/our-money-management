@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
@@ -17,7 +18,9 @@ Future<void> _pumpSplash(
   double textScale = 1,
 }) {
   setUpTestView(tester, size: size, textScale: textScale);
-  return tester.pumpWidget(themedApp(home: const SplashScreen()));
+  return tester.pumpWidget(
+    ProviderScope(child: themedApp(home: const SplashScreen())),
+  );
 }
 
 Future<void> _pumpApp(WidgetTester tester, {FakeAuthService? auth}) {
@@ -39,11 +42,13 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        locale: Locale('en'),
-        supportedLocales: [Locale('vi'), Locale('en')],
-        localizationsDelegates: appLocalizationsDelegates,
-        home: SplashScreen(),
+      const ProviderScope(
+        child: MaterialApp(
+          locale: Locale('en'),
+          supportedLocales: [Locale('vi'), Locale('en')],
+          localizationsDelegates: appLocalizationsDelegates,
+          home: SplashScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();

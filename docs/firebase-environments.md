@@ -351,6 +351,91 @@ The rules do not change: an ended membership already reads nothing.
   does not build `functions/`.
 - **Not deployed yet** to `dev` or `prod`.
 
+## Live sync and offline (Story 2.8)
+
+Every household screen reads through Firestore listeners, so a change made
+on another device shows by itself, without pulling to refresh and without
+any message (the snackbar of the user's own role change, Story 2.6, stays).
+The data the user has opened once stays readable offline.
+
+- **Cache (AD-2):** `FirebaseBackendInitializer` sets
+  `firestoreCacheSettings` right after `Firebase.initializeApp` and before
+  pointing at the Emulator: a persistent cache without a size limit
+  (`Settings.CACHE_SIZE_UNLIMITED`) on Android and web, shared by every tab
+  on web (`WebPersistentMultipleTabManager`).
+- **"Máy dùng chung" (AD-15):** unchanged. The settings setter merges, so
+  the shared-computer choice still switches to a memory cache as long as
+  nothing has read Firestore yet (the app reads nothing before sign-in).
+  **Emulator on web only:** `useFirestoreEmulator` creates the Firestore
+  instance at start, so there the choice cannot change the cache any more
+  and the web automation test runs on the persistent cache. Real projects
+  do not call it.
+- **Clearing the web cache with other tabs open:** `clearPersistence`
+  fails (`failed-precondition`) while another tab holds the cache. Then
+  `FirestoreLocalDataRepository` leaves `localStorage`
+  `ourmoney.pending_cache_clear` (it holds only `1`), still reports
+  `ClearLocalDataFailedError(code)`, and at the next start, before anything
+  reads Firestore, `bootstrap` clears again (`clearLeftovers`); once that
+  works it removes the mark and reloads the page once, so "Máy dùng chung"
+  can still pick a memory cache. When that retry fails too (another tab of
+  the app still holds the cache), the app runs on the instance the retry
+  created, with the persistent cache, so in that session "Máy dùng chung"
+  cannot switch to a memory cache. A tab that sees the user signed out by
+  something else than its own sign-out (another tab, for example) reloads
+  the page (`signedOutElsewhereProvider`): on S1 it no longer holds the
+  cache.
+- **Network state:** `ConnectivityService` (`lib/services/`), adapter
+  `ConnectivityPlusService` on `connectivity_plus` (the network interfaces
+  on Android, `navigator.onLine` on web; the plugin adds
+  `ACCESS_NETWORK_STATE` to the Android manifest itself). A plugin error or
+  an unknown state counts as online. It feeds the `offline-banner`
+  ("Offline · sẽ đồng bộ khi có mạng", neutral, under the top bar or at the
+  top of the content on screens without one), one screen-reader
+  announcement per change ("Đã có mạng" when it comes back), and the check
+  before every Command.
+- **Commands offline (AD-5):** offline, `createHousehold`, `redeemInvite`
+  (both `checkInvite`, when an invite link or code is opened, and joining),
+  `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold` and
+  `recordConsent` fail at once with "Cần mạng…" and "Thử lại", without being
+  called. A new invite is not written at all (no queued write, no queued
+  revoke); revoking an invite is written and queued, and shows "Lời mời sẽ
+  bị thu hồi khi có mạng" at once. A network that is up but goes nowhere (a captive
+  portal) still waits for the SDK's 60-second timeout; that timeout is not
+  shortened, because a Command that finished on the server while the
+  client gave up would be reported wrongly.
+- **Sync status:** Home shows "N Giao dịch chờ đồng bộ" and the sidebar
+  "N thay đổi chờ đồng bộ" while changes wait to sync, and nothing at 0
+  (never "all up to date"). The count is always 0 until the outbox of
+  Epic 3 feeds it.
+- **Automation tests:** on the Emulator, `_liveSyncAndOffline` adds a
+  member, changes their role and adds an invite over REST, and expects each
+  on S21 within 5 seconds (it prints the times); then goes offline
+  (`ToggleConnectivityService` and `disableNetwork()`), and on Android builds
+  the app again from the cache (Home with its Period card, S21 with the new
+  member); a new invite says at once that it needs a connection.
+- **Measuring NFR-2 on `dev` (not done yet):** two real devices signed in
+  to the same household on `dev`, both online. For each kind of change
+  (change a role on S22, make an invite on S21, a new member joins through
+  an invite), 20 times: start a stopwatch on device A when the action is
+  confirmed, stop it when device B shows the change. At least 95% (19 of
+  20) must show within 5 seconds. Changing roles and joining need the
+  Commands of Stories 2.4–2.7 deployed to `dev` first
+  (`--only functions --project dev`).
+
+Manual offline checks (Vuong):
+
+- [ ] Android: open the household online, turn on flight mode, close the
+  app and open it again: Home of the household with its Period card, S21
+  with the members, the banner; S22 "đổi Vai trò" says "Cần mạng…" at once.
+  Turn flight mode off: the banner goes, "Đã có mạng" is announced
+  (TalkBack).
+- [ ] Web (Chrome): open the household online, DevTools > Network >
+  Offline, reload: the household opens from the cache with the banner.
+- [ ] Web, two tabs: sign out in one; the other reloads to S1; the next
+  start clears what was left.
+- [ ] Safari on iPhone, opened from the Home Screen: open the household
+  online, then flight mode and reopen: the household opens with the banner.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in
@@ -421,6 +506,11 @@ out while changes on the device are not on the server yet (FR-1).
   (language, theme, text size) not yet on the server (made offline, or
   made just before signing out) is lost at sign-out. Accepted: the user can
   choose it again.
+- **Other tabs (web):** the cache is shared by every tab, and
+  `clearPersistence` fails while another tab holds it. Since Story 2.8 the
+  failure leaves a mark that the next start clears, and the other tab
+  reloads the page once it sees the user signed out (see "Live sync and
+  offline (Story 2.8)").
 - **Remaining risk:** if the app is killed between signing out and clearing
   the cache, the cache stays until the next sign-out on that device.
 
@@ -529,11 +619,11 @@ opened online.
   builds under a page that is already running. With another window of the app
   open, the takeover waits (3 s) and the old build runs until every other
   window is closed. A build whose install fails is simply retried.
-- **Offline is the app shell only, for now.** Web keeps Firestore in a
-  memory cache (persistent cache on web is deferred, AD-2), so an offline
-  start shows the app but cannot read the consent state or any data yet and
-  may stop at S2; offline data on web comes with FR-20 (Epic 2) and the
-  outbox (Epic 3).
+- **Offline data:** since Story 2.8 web keeps Firestore in a persistent
+  cache shared by every tab (not with "Máy dùng chung"), so an offline
+  start after one online visit opens the household the user had open, from
+  the cache. Writes made offline wait in that cache; the outbox comes in
+  Epic 3.
 - **Screen readers:** `bootstrap` turns the semantics tree on at start on
   web (`keepSemanticsOn`), so there is no hidden "Enable accessibility"
   button to find first.
@@ -555,7 +645,7 @@ Manual checks after a deploy to `dev` (Vuong):
   S5, standalone, Google sign-in popup works.
 - [ ] iPhone from the Home Screen: open the Home Screen icon once online
   first (a Home Screen app has its own storage, apart from the Safari tab),
-  then in flight mode: the app opens (shell only, see above).
+  then in flight mode: the app opens, with the household from the cache.
 - [ ] Chrome on Android and on a computer: "Install app" is offered, the
   installed app opens standalone, no S5; DevTools > Application shows the
   manifest without errors and `sw.js` active.

@@ -7,6 +7,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
+import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
@@ -23,8 +24,10 @@ import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_initializer.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
@@ -76,7 +79,19 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// Sign-out removes the data kept on the device through [localData], by
 /// default the Firestore adapter (`terminate` then `clearPersistence`),
 /// created after the backend is initialized; it reports a failure to the
-/// same [ErrorReporter] and sign-out goes on.
+/// same [ErrorReporter] and sign-out goes on. Before the app runs,
+/// `LocalDataRepository.clearLeftovers` removes what an earlier clearing
+/// could not (on web, a cache another tab held); when it did, the page is
+/// reloaded through [reload] (by default [reloadPage]) instead of running
+/// the app, so the shared-computer choice can still pick a memory cache.
+/// When that clearing fails again (another tab of the app still holds the
+/// cache), the app runs on the instance it created, with the persistent
+/// cache, and in that session the choice cannot switch to a memory cache.
+///
+/// Whether the device is online comes from [connectivity], by default the
+/// `connectivity_plus` adapter, created before the app runs. The three
+/// default Firestore repositories that call Commands get it too, so a
+/// Command fails at once offline (AD-5).
 ///
 /// On web ([isWeb], by default `kIsWeb`) the semantics tree is on from the
 /// start, so screen readers find the app without Flutter's "Enable
@@ -110,6 +125,8 @@ void bootstrap(
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
   FeatureFlags? featureFlags,
+  ConnectivityService? connectivity,
+  void Function() reload = reloadPage,
   bool isWeb = kIsWeb,
 }) {
   final backendTarget = target ?? currentBackendTarget(flavor);
@@ -125,6 +142,13 @@ void bootstrap(
       registerFontLicenses();
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
+      final localDataRepository =
+          localData ?? FirestoreLocalDataRepository(reporter: errorReporter);
+      if (await clearLeftovers(localDataRepository)) {
+        reload();
+        return;
+      }
+      final connectivityService = connectivity ?? ConnectivityPlusService();
       runApp(
         AppRestartScope(
           isWeb: isWeb,
@@ -135,8 +159,13 @@ void bootstrap(
             authServiceProvider.overrideWithValue(
               auth ?? FirebaseAuthService(reporter: errorReporter),
             ),
+            connectivityServiceProvider.overrideWithValue(connectivityService),
             consentRepositoryProvider.overrideWithValue(
-              consent ?? FirestoreConsentRepository(reporter: errorReporter),
+              consent ??
+                  FirestoreConsentRepository(
+                    reporter: errorReporter,
+                    connectivity: connectivityService,
+                  ),
             ),
             userSettingsRepositoryProvider.overrideWithValue(
               settings ??
@@ -144,15 +173,19 @@ void bootstrap(
             ),
             householdRepositoryProvider.overrideWithValue(
               households ??
-                  FirestoreHouseholdRepository(reporter: errorReporter),
+                  FirestoreHouseholdRepository(
+                    reporter: errorReporter,
+                    connectivity: connectivityService,
+                  ),
             ),
             membersRepositoryProvider.overrideWithValue(
-              members ?? FirestoreMembersRepository(reporter: errorReporter),
+              members ??
+                  FirestoreMembersRepository(
+                    reporter: errorReporter,
+                    connectivity: connectivityService,
+                  ),
             ),
-            localDataRepositoryProvider.overrideWithValue(
-              localData ??
-                  FirestoreLocalDataRepository(reporter: errorReporter),
-            ),
+            localDataRepositoryProvider.overrideWithValue(localDataRepository),
             featureFlagsProvider.overrideWithValue(
               featureFlags ??
                   (backendTarget.usesEmulator
@@ -195,6 +228,16 @@ Future<void> initializeBackend(
       stack,
       reason: 'while initializing the backend',
     );
+  }
+}
+
+/// Runs [LocalDataRepository.clearLeftovers] of [localData]; `false` when
+/// it throws (it never does by contract), so the app still opens.
+Future<bool> clearLeftovers(LocalDataRepository localData) async {
+  try {
+    return await localData.clearLeftovers();
+  } on Object {
+    return false;
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -25,10 +26,6 @@ const double sidebarItemRadius = AppRadius.md;
 
 /// Size of a sidebar icon (the expanded mockup).
 const double sidebarIconSize = 20;
-
-/// Size of the sync icon in the pending pill (DESIGN `pending-pill`
-/// `iconSize`).
-const double pendingPillIconSize = 12;
 
 /// Diameter of the initial circle of the signed-in user (the expanded
 /// mockup).
@@ -246,8 +243,8 @@ class SidebarAccount {
   final String? role;
 }
 
-/// The foot of the sidebar: a `pending-pill` style line "N thay đổi chờ đồng
-/// bộ", hidden when [pendingCount] is 0, and the signed-in user (initial in
+/// The foot of the sidebar: a [PendingSyncPill] "N thay đổi chờ đồng bộ",
+/// hidden when [pendingCount] is 0, and the signed-in user (initial in
 /// a `surface-container-high` circle, name and optional role), hidden when
 /// [account] is `null`. With [onSignOut], the user row ends with a
 /// `more_vert` button opening the account menu, whose one item is
@@ -290,39 +287,7 @@ class SidebarFooter extends StatelessWidget {
               AppSpacing.spaceSm,
               0,
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.pendingContainer,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(AppRadius.full),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.space2xs,
-                  horizontal: AppSpacing.spaceSm,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.sync,
-                      size: pendingPillIconSize,
-                      color: colors.pending,
-                    ),
-                    const SizedBox(width: AppSpacing.spaceXs),
-                    Flexible(
-                      child: Text(
-                        l10n.pendingSyncCount(pendingCount),
-                        style: AppTypography.labelSm.copyWith(
-                          color: colors.onPendingContainer,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: PendingSyncPill(l10n.pendingSyncCount(pendingCount)),
           ),
         if (account != null)
           Padding(

@@ -10,6 +10,7 @@ import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -34,7 +35,8 @@ typedef DestinationBodyBuilder = Widget Function(
 /// window class margin and, on medium windows, is at most
 /// [mediumMaxContentWidth] wide and centred. On expanded windows there is
 /// no top bar (the sidebar navigates): the destination name
-/// ([AppDestination.label]) is the page heading, without a back button.
+/// ([AppDestination.label]) is the page heading, without a back button, and
+/// the [OfflineBanner] sits above it, the full width of the content.
 ///
 /// A screen below a destination, such as S22 under S21, passes its own
 /// [title], which replaces the destination name in both places; the
@@ -62,26 +64,34 @@ class DestinationPage extends ConsumerWidget {
     if (windowClass == WindowClass.expanded) {
       return Scaffold(
         body: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: windowClass.margin),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.spaceLg),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      title ?? destination.label(l10n),
-                      style: AppTypography.headlineSm.copyWith(
-                        color: context.appColors.onSurface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const OfflineBanner(),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: windowClass.margin),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.spaceLg),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            title ?? destination.label(l10n),
+                            style: AppTypography.headlineSm.copyWith(
+                              color: context.appColors.onSurface,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      Expanded(child: content(context, EdgeInsets.zero)),
+                    ],
                   ),
                 ),
-                Expanded(child: content(context, EdgeInsets.zero)),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );

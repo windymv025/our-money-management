@@ -24,6 +24,7 @@ import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
@@ -479,6 +480,20 @@ PendingChangesRepository pendingChangesRepository(Ref ref) =>
 @Riverpod(keepAlive: true)
 Stream<int> pendingChangeCount(Ref ref) =>
     ref.watch(pendingChangesRepositoryProvider).watchCount();
+
+/// The app's single [ConnectivityService]: [AlwaysOnlineConnectivityService]
+/// unless `bootstrap` overrides it with the platform's (`connectivity_plus`).
+/// Tests override it.
+@Riverpod(keepAlive: true)
+ConnectivityService connectivityService(Ref ref) =>
+    const AlwaysOnlineConnectivityService();
+
+/// Whether the device is online: loading until the [ConnectivityService]
+/// answers (at once), then every change. The `offline-banner` and its
+/// screen-reader announcement read it.
+@Riverpod(keepAlive: true)
+Stream<bool> isOnline(Ref ref) =>
+    ref.watch(connectivityServiceProvider).watchOnline();
 
 /// The app's single [LocalDataRepository], which removes the data kept on
 /// the device at sign-out. Overridden in `bootstrap` with the Firestore

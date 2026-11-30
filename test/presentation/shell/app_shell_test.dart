@@ -486,7 +486,9 @@ void main() {
       pending.count = 2;
       await tester.pumpAndSettle();
       expect(_inSidebar(find.text(vi.pendingSyncCount(2))), findsOneWidget);
-      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(_inSidebar(find.byIcon(Icons.sync)), findsOneWidget);
+      // Home shows its own line (UX-DR384).
+      expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
 
       pending.count = 0;
       await tester.pumpAndSettle();

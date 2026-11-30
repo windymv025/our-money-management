@@ -6,6 +6,7 @@ import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_error_reporter.dart';
 
 /// A callable that fails with [error] and keeps every payload.
@@ -210,7 +211,11 @@ void main() {
 
   group('record', () {
     Future<(Result<void, Failure>, RecordingErrorReporter, _FakeFunctions)>
-    recordWith(Object? error, {bool isWeb = false}) async {
+    recordWith(
+      Object? error, {
+      bool isWeb = false,
+      FakeConnectivityService? connectivity,
+    }) async {
       final reporter = RecordingErrorReporter();
       final functions = _FakeFunctions(_FakeCallable(error));
       final repository = FirestoreConsentRepository(
@@ -218,6 +223,7 @@ void main() {
         functions: functions,
         isWeb: isWeb,
         appVersion: () async => '0.1.0+1',
+        connectivity: connectivity,
       );
       final result = await repository.record(
         choices: const ConsentChoices(errorReports: true),
@@ -227,6 +233,30 @@ void main() {
       await pumpEventQueue();
       return (result, reporter, functions);
     }
+
+    test('offline, it fails at once with the network, calls nothing and '
+        'reports nothing (Story 2.8)', () async {
+      final connectivity = FakeConnectivityService.offline();
+      final (result, reporter, functions) = await recordWith(
+        null,
+        connectivity: connectivity,
+      );
+
+      expect(result, const Err<void, Failure>(NetworkRequiredFailure()));
+      expect(connectivity.checks, 1);
+      expect(functions.names, isEmpty);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('online, recordConsent is called as before', () async {
+      final (result, _, functions) = await recordWith(
+        null,
+        connectivity: FakeConnectivityService(),
+      );
+
+      expect(result, const Ok<void, Failure>(null));
+      expect(functions.names, [recordConsentCommand]);
+    });
 
     test('success calls recordConsent with the payload', () async {
       final (result, reporter, functions) = await recordWith(null);

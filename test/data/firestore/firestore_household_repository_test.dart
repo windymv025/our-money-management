@@ -12,6 +12,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/join_household.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_error_reporter.dart';
 
 /// A callable that fails with [error] and keeps every payload.
@@ -346,6 +347,56 @@ void main() {
       await pumpEventQueue();
 
       expect(result, const Err<void, Failure>(SyncRejectedFailure()));
+    });
+  });
+
+  group('offline (Story 2.8)', () {
+    test('create, checkInvite and redeemInvite fail at once with the '
+        'network, call nothing and report nothing', () async {
+      final reporter = RecordingErrorReporter();
+      final functions = _FakeFunctions(_AnsweringCallable(_answer()));
+      final connectivity = FakeConnectivityService.offline();
+      final repository = FirestoreHouseholdRepository(
+        reporter: reporter,
+        functions: functions,
+        isWeb: false,
+        connectivity: connectivity,
+      );
+
+      expect(
+        await repository.create(_request),
+        const Err<void, Failure>(NetworkRequiredFailure()),
+      );
+      expect(
+        await repository.checkInvite(_code),
+        const Err<JoinAnswer, Failure>(NetworkRequiredFailure()),
+      );
+      expect(
+        await repository.redeemInvite(_code),
+        const Err<JoinAnswer, Failure>(NetworkRequiredFailure()),
+      );
+      await pumpEventQueue();
+
+      expect(connectivity.checks, 3);
+      expect(functions.names, isEmpty);
+      expect(functions.callable.payloads, isEmpty);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('online, the Commands are called as before', () async {
+      final functions = _FakeFunctions(_AnsweringCallable(_answer()));
+      final repository = FirestoreHouseholdRepository(
+        functions: functions,
+        isWeb: false,
+        connectivity: FakeConnectivityService(),
+      );
+
+      expect(await repository.create(_request), isA<Ok<void, Failure>>());
+      expect(
+        await repository.checkInvite(_code),
+        isA<Ok<JoinAnswer, Failure>>(),
+      );
+      expect(functions.names, [createHouseholdCommand, redeemInviteCommand]);
     });
   });
 
