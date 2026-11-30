@@ -1,0 +1,182 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/household/household_exit_controller.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// Shows, instead of [child], the screens of a membership that ended
+/// ([HouseholdExitController], Story 2.7):
+///
+/// - [HouseholdExitPhase.notice]: "Bạn không còn trong Hộ {household}"
+///   ("… trong một Hộ" when the name is not known), why, and "Đã hiểu",
+///   which starts the cleaning;
+/// - [HouseholdExitPhase.cleaning]: a progress ring and "Đang xoá dữ liệu
+///   Hộ khỏi máy…", with the pending-change count while it is above 0;
+/// - otherwise [child] as it is.
+///
+/// Placed in the `builder` of the app, around the router (inside
+/// `UpdateRequiredGate`): while it shows, nothing else of the app is built.
+class HouseholdExitGate extends ConsumerWidget {
+  /// Creates the gate around [child].
+  const new({super.key, required this.child});
+
+  /// The app: the router and everything it shows.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exit = ref.watch(householdExitControllerProvider);
+    return switch (exit.phase) {
+      HouseholdExitPhase.notice => _HouseholdExitPage(
+        title: _titleOf(AppLocalizations.of(context), exit.householdName),
+        child: _Notice(
+          onAcknowledge: () =>
+              ref.read(householdExitControllerProvider.notifier).acknowledge(),
+        ),
+      ),
+      HouseholdExitPhase.cleaning => _HouseholdExitPage(
+        title: AppLocalizations.of(context).householdExitCleaning,
+        child: const _Cleaning(),
+      ),
+      HouseholdExitPhase.idle || HouseholdExitPhase.leaving => child,
+    };
+  }
+
+  static String _titleOf(AppLocalizations l10n, String? household) =>
+      household == null
+      ? l10n.householdExitTitleUnnamed
+      : l10n.householdExitTitle(household);
+}
+
+/// A centred column at most [mediumMaxContentWidth] wide, scrolling when
+/// large text makes it taller than the screen. It lives outside the
+/// Navigator, so it scopes and names its own route ([title]).
+class _HouseholdExitPage extends StatelessWidget {
+  const new({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    scopesRoute: true,
+    namesRoute: true,
+    explicitChildNodes: true,
+    label: title,
+    child: Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const padding = EdgeInsets.all(AppSpacing.margin);
+            return SingleChildScrollView(
+              padding: padding,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - padding.vertical).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: mediumMaxContentWidth,
+                    ),
+                    child: child,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Bạn không còn trong Hộ …", why, and "Đã hiểu" ([onAcknowledge]).
+class _Notice extends ConsumerWidget {
+  const new({required this.onAcknowledge});
+
+  final VoidCallback onAcknowledge;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final name = ref.watch(
+      householdExitControllerProvider.select((s) => s.householdName),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            HouseholdExitGate._titleOf(l10n, name),
+            style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        Text(
+          l10n.householdExitBody,
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppSpacing.spaceLg),
+        Center(
+          child: FilledButton(
+            autofocus: true,
+            onPressed: onAcknowledge,
+            child: Text(l10n.householdExitConfirm, textAlign: TextAlign.center),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A progress ring over "Đang xoá dữ liệu Hộ khỏi máy…", and the
+/// pending-change count while it is above 0.
+class _Cleaning extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final pending = ref.watch(pendingChangeCountProvider).value ?? 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: CircularProgressIndicator()),
+        const SizedBox(height: AppSpacing.spaceMd),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            l10n.householdExitCleaning,
+            style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (pending > 0) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Text(
+            l10n.pendingSyncCount(pending),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ],
+    );
+  }
+}

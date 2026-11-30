@@ -5,7 +5,8 @@ import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 
 /// Reads a household's members and invites, lets the owner make and revoke
-/// invites (FR-4), change roles and hand the household over (FR-6).
+/// invites (FR-4), change roles, hand the household over and remove
+/// members, and lets a member leave (FR-6).
 ///
 /// The Firestore adapter lives in `data/firestore/`. Invites are written by
 /// the client through the rules (only the owner); no Command makes them.
@@ -67,4 +68,25 @@ abstract interface class HouseholdMembersRepository {
     required String householdId,
     required String memberUid,
   });
+
+  /// Removes member [memberUid] from household [householdId] through the
+  /// `removeMember` Command (FR-6), which needs the network: their
+  /// membership ends as `removed` and their private zone is deleted for
+  /// good.
+  ///
+  /// Never throws. Fails like [changeRole].
+  Future<Result<void, Failure>> removeMember({
+    required String householdId,
+    required String memberUid,
+  });
+
+  /// Takes the user out of household [householdId] through the
+  /// `leaveHousehold` Command (FR-6), which needs the network: their
+  /// membership ends as `left` and their private zone is deleted for good.
+  ///
+  /// Never throws. Fails with [NetworkRequiredFailure] when the Command
+  /// cannot be reached, [PermissionDeniedFailure] when the user is not an
+  /// active member, [ConflictFailure] when the user is the owner, and
+  /// [SyncRejectedFailure] otherwise.
+  Future<Result<void, Failure>> leaveHousehold(String householdId);
 }

@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart' hide Result;
-import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
@@ -882,6 +882,54 @@ void main() {
     });
   });
 
+  group('watchHousehold on a fake Firestore', () {
+    /// Listens to household h1 of user u1, then fails the household
+    /// document with [error]; returns the errors heard and the reporter.
+    Future<(List<Object>, RecordingErrorReporter)> failWith(
+      Object error,
+    ) async {
+      final reporter = RecordingErrorReporter();
+      final firestore = _DocFirestore();
+      final repository = FirestoreHouseholdRepository(
+        reporter: reporter,
+        firestore: firestore,
+        isWeb: false,
+      );
+      final errors = <Object>[];
+      final subscription = repository
+          .watchHousehold('h1', 'u1')
+          .listen((_) {}, onError: errors.add);
+      await pumpEventQueue();
+      firestore.docs['households/h1']!.addError(error);
+      await pumpEventQueue();
+      await subscription.cancel();
+      return (errors, reporter);
+    }
+
+    test('permission-denied (the membership ended) goes on to the listener '
+        'and is not reported', () async {
+      final (errors, reporter) = await failWith(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+
+      expect(errors, hasLength(1));
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('any other error goes on and is reported with its code', () async {
+      final (errors, reporter) = await failWith(
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      );
+
+      expect(errors, hasLength(1));
+      expect(reporter.recorded.single.reason, readHouseholdFailedReason);
+      expect(
+        (reporter.recorded.single.error as HouseholdReadFailedError).code,
+        'unavailable',
+      );
+    });
+  });
+
   test('HouseholdReadFailedError keeps the code of a Firebase error only', () {
     final error = HouseholdReadFailedError.of(
       FirebaseException(
@@ -948,4 +996,58 @@ class _Sources {
     period.add({'start_day': 1});
     currency.add({'main_currency': 'VND'});
   }
+}
+
+/// A [FirebaseFirestore] whose documents each give the snapshot stream of
+/// [docs] at their path.
+class _DocFirestore extends Fake implements FirebaseFirestore {
+  final Map<String, StreamController<DocumentSnapshot<Map<String, dynamic>>>>
+  docs = {};
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _DocCollection(this, path);
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+class _DocCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  new(this.store, this.path);
+
+  final _DocFirestore store;
+
+  @override
+  final String path;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? id]) =>
+      _WatchedDoc(store, '$path/$id');
+}
+
+// Sealed too, see above.
+// ignore: subtype_of_sealed_class
+class _WatchedDoc extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  new(this.store, this.path);
+
+  final _DocFirestore store;
+
+  @override
+  final String path;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String name) =>
+      _DocCollection(store, '$path/$name');
+
+  @override
+  Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => store.docs
+      .putIfAbsent(
+        path,
+        StreamController<DocumentSnapshot<Map<String, dynamic>>>.new,
+      )
+      .stream;
 }

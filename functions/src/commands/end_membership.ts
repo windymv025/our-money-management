@@ -1,0 +1,98 @@
+// Ends one membership of a household (Story 2.7, FR-6, AD-3, AD-23), for
+// `removeMember` and `leaveHousehold`, inside the Command's transaction:
+//
+// 1. Reads, before any write: `memberships/{membership_id}` and every
+//    document of the private zone `private/{membership_id}/{c}` for each
+//    `c` in [PRIVATE_ZONE_COLLECTIONS], then `private/{membership_id}`
+//    itself. The queries run in the transaction, so the documents they find
+//    are locked until it commits.
+// 2. Writes: `members/{uid}` gets `status` and `ended_at`; `memberships/
+//    {membership_id}` gets the same when it exists (an older household may
+//    lack it); every private-zone document is deleted, then the zone's own
+//    document. The private zone of any other membership is never touched.
+//
+// The private zone is deleted at once, without a tombstone first (the
+// exception to AD-5 that the Story 2.7 spec records): only the holder of
+// `membership_id` reads it, and only while it is `active` (AD-3). In the
+// same commit it stops being active, so no device could ever read a
+// tombstone there. Other devices learn of the end from `members/{uid}`
+// (`status`, `ended_at`, `server_updated_at`), which stays. Deleting in the
+// same transaction never leaves an orphaned private zone behind.
+import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
+
+import type { CommandWrites } from '../command/define_command.ts';
+import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { isMemberUid } from './request_checks.ts';
+
+/** The status an ended membership gets. */
+export type EndedStatus = 'left' | 'removed';
+
+/** Sub-collection of a household holding the private zones (AD-3). */
+export const PRIVATE_COLLECTION = 'private';
+
+/** Sub-collection of a household holding one document per membership. */
+export const MEMBERSHIPS_COLLECTION = 'memberships';
+
+/** The collections of one private zone (spine, "Đường dẫn Firestore"). */
+export const PRIVATE_ZONE_COLLECTIONS = [
+  'accounts',
+  'transactions',
+  'transfer_sides',
+  'attachments',
+  'history',
+  'recurring_rules',
+  'templates',
+] as const;
+
+/**
+ * The `membership_id` stored in a member document, when it can name a
+ * document (1 to 128 characters without `/`); `undefined` otherwise.
+ */
+export function storedMembershipId(value: unknown): string | undefined {
+  return isMemberUid(value) ? value : undefined;
+}
+
+/** What [endMembership] needs. */
+export interface EndMembership {
+  readonly db: Firestore;
+  readonly writes: CommandWrites;
+  readonly householdId: string;
+  /** The member whose membership ends. */
+  readonly uid: string;
+  /** Their `membership_id`, or `undefined` when the member has none. */
+  readonly membershipId: string | undefined;
+  readonly status: EndedStatus;
+}
+
+/**
+ * Ends the membership of [EndMembership.uid] with [EndMembership.status]
+ * and deletes its private zone, as described at the top of this file. Call
+ * it after the Command's own reads: it reads first, then writes, so no read
+ * may follow it.
+ */
+export async function endMembership(end: EndMembership): Promise<void> {
+  const { db, writes, householdId, uid, membershipId, status } = end;
+  const householdRef = db.collection(HOUSEHOLDS_COLLECTION).doc(householdId);
+  const memberRef = householdRef.collection('members').doc(uid);
+
+  let membershipRef: DocumentReference | undefined;
+  const privateDocs: DocumentReference[] = [];
+  let zoneRef: DocumentReference | undefined;
+  if (membershipId !== undefined) {
+    const membership = await writes.get(householdRef.collection(MEMBERSHIPS_COLLECTION).doc(membershipId));
+    if (membership.exists) membershipRef = membership.ref;
+    const zone = householdRef.collection(PRIVATE_COLLECTION).doc(membershipId);
+    for (const name of PRIVATE_ZONE_COLLECTIONS) {
+      const snapshot = await writes.query(zone.collection(name));
+      for (const doc of snapshot.docs) privateDocs.push(doc.ref);
+    }
+    if ((await writes.get(zone)).exists) zoneRef = zone;
+  }
+
+  // Every read is done: the writes follow.
+  const ended = { status, ended_at: FieldValue.serverTimestamp() };
+  writes.update(memberRef, ended);
+  if (membershipRef !== undefined) writes.update(membershipRef, ended);
+  for (const ref of privateDocs) writes.delete(ref);
+  if (zoneRef !== undefined) writes.delete(zoneRef);
+}

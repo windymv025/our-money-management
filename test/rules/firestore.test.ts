@@ -886,6 +886,109 @@ describe('households/{hid}/categories/{id} (Story 2.1)', () => {
   });
 });
 
+// A membership that ended (Story 2.7): `removeMember` and `leaveHousehold`
+// set `status` (and `ended_at`) on `members/{uid}` and on the membership;
+// from then on the rules refuse every read and write of the household,
+// while the user still finds their own member document through the
+// collection group and the owner still reads it (the name of whoever made a
+// transaction).
+describe('a membership that ended (Story 2.7)', () => {
+  const ENDED_HOUSEHOLD = 'hh-ended';
+  const ENDED_OWNER = 'hh-ended-owner';
+  const ENDED_MEMBER = 'hh-ended-member';
+
+  async function setStatus(status: string): Promise<void> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      const ended = status === 'active' ? {} : { ended_at: Timestamp.fromMillis(3) };
+      await db.doc(`households/${ENDED_HOUSEHOLD}/members/${ENDED_MEMBER}`).set({
+        ...memberData(ENDED_MEMBER, 'editor', status),
+        display_name: 'Lan',
+        ...ended,
+      });
+      await db
+        .doc(`households/${ENDED_HOUSEHOLD}/memberships/m-${ENDED_MEMBER}`)
+        .set({ id: `m-${ENDED_MEMBER}`, uid: ENDED_MEMBER, status, ...ended });
+    });
+  }
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      await db.doc(`households/${ENDED_HOUSEHOLD}`).set({
+        id: ENDED_HOUSEHOLD,
+        name: 'Nhà Minh',
+        owner_uid: ENDED_OWNER,
+        deleted_at: null,
+      });
+      await db
+        .doc(`households/${ENDED_HOUSEHOLD}/members/${ENDED_OWNER}`)
+        .set(memberData(ENDED_OWNER, 'owner'));
+      await db
+        .doc(`households/${ENDED_HOUSEHOLD}/memberships/m-${ENDED_OWNER}`)
+        .set({ id: `m-${ENDED_OWNER}`, uid: ENDED_OWNER, status: 'active' });
+      await db.doc(`households/${ENDED_HOUSEHOLD}/settings/period`).set({ start_day: 1 });
+      await db
+        .doc(`households/${ENDED_HOUSEHOLD}/categories/c1`)
+        .set({ id: 'c1', name: 'Ăn uống', kind: 'expense', deleted_at: null });
+      await db
+        .doc(`households/${ENDED_HOUSEHOLD}/private/m-${ENDED_MEMBER}`)
+        .set({ default_receiving_fund_id: 'f1' });
+    });
+  });
+
+  function member() {
+    return as(ENDED_MEMBER);
+  }
+
+  it('while active, the member reads the household', async () => {
+    await setStatus('active');
+    const db = member();
+    await assertSucceeds(db.doc(`households/${ENDED_HOUSEHOLD}`).get());
+    await assertSucceeds(db.collection(`households/${ENDED_HOUSEHOLD}/members`).get());
+    await assertSucceeds(db.doc(`households/${ENDED_HOUSEHOLD}/settings/period`).get());
+    await assertSucceeds(db.collection(`households/${ENDED_HOUSEHOLD}/categories`).get());
+    await assertSucceeds(db.doc(`households/${ENDED_HOUSEHOLD}/memberships/m-${ENDED_MEMBER}`).get());
+  });
+
+  for (const status of ['removed', 'left'] as const) {
+    describe(`once ${status}`, () => {
+      before(() => setStatus(status));
+
+      it('the member is refused every read and write of the household', async () => {
+        const db = member();
+        await assertFails(db.doc(`households/${ENDED_HOUSEHOLD}`).get());
+        await assertFails(db.collection(`households/${ENDED_HOUSEHOLD}/members`).get());
+        await assertFails(db.doc(`households/${ENDED_HOUSEHOLD}/settings/period`).get());
+        await assertFails(db.collection(`households/${ENDED_HOUSEHOLD}/categories`).get());
+        await assertFails(db.doc(`households/${ENDED_HOUSEHOLD}/memberships/m-${ENDED_MEMBER}`).get());
+        await assertFails(
+          db
+            .doc(`households/${ENDED_HOUSEHOLD}/members/${ENDED_MEMBER}`)
+            .update({ display_name: 'Lan mới', server_updated_at: serverTimestamp() }),
+        );
+        await assertFails(db.doc(`households/${ENDED_HOUSEHOLD}/private/m-${ENDED_MEMBER}`).get());
+      });
+
+      it('the member still reads their own member document through the collection group', async () => {
+        const mine = await assertSucceeds(
+          member().collectionGroup('members').where('uid', '==', ENDED_MEMBER).get(),
+        );
+        const statuses = mine.docs.map((doc) => doc.get('status') as string);
+        assert.deepEqual(statuses, [status]);
+      });
+
+      it('the owner still gets their member document (the name of a creator)', async () => {
+        const snapshot = await assertSucceeds(
+          as(ENDED_OWNER).doc(`households/${ENDED_HOUSEHOLD}/members/${ENDED_MEMBER}`).get(),
+        );
+        assert.equal(snapshot.get('display_name'), 'Lan');
+        assert.equal(snapshot.get('status'), status);
+      });
+    });
+  }
+});
+
 // Invites (Story 2.3). A code of 28 Crockford base32 characters.
 const INVITE_CODE = 'ABCDEFGHJKMNPQRSTVWXYZ012345';
 

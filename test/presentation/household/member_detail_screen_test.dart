@@ -383,6 +383,157 @@ void main() {
     });
   });
 
+  group('removing a member', () {
+    Future<void> openRemove(WidgetTester tester) async {
+      final remove = find.text(vi.memberRemoveAction);
+      await tester.ensureVisible(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"Xoá khỏi Hộ" is an error-coloured outlined button under the '
+        'transfer', (tester) async {
+      await pumpDetail(tester);
+
+      final button = find.ancestor(
+        of: find.text(vi.memberRemoveAction),
+        matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+      );
+      expect(button, findsOneWidget);
+      final text = tester.widget<Text>(find.text(vi.memberRemoveAction));
+      final style = DefaultTextStyle.of(
+        tester.element(find.text(vi.memberRemoveAction)),
+      ).style;
+      final error = Theme.of(tester.element(find.text(vi.memberRemoveAction)))
+          .colorScheme
+          .error;
+      expect(text.style?.color ?? style.color, error);
+      expect(
+        tester.getTopLeft(find.text(vi.memberRemoveAction)).dy,
+        greaterThan(
+          tester.getTopLeft(find.text(vi.transferOwnershipAction)).dy,
+        ),
+      );
+    });
+
+    testWidgets('asks first with what it means, then removes: back to S21 '
+        'with "Đã xoá Lan khỏi Hộ", Lan gone from the list', (tester) async {
+      final members = FakeMembersRepository();
+      final router = await pumpShell(
+        tester,
+        location: _lanPath,
+        members: members,
+      );
+
+      await openRemove(tester);
+      expect(inDialog(find.text(vi.memberRemoveTitle('Lan'))), findsOneWidget);
+      expect(inDialog(find.text(vi.memberRemoveBody('Lan'))), findsOneWidget);
+      expect(members.removals, isEmpty);
+      await tester.tap(inDialog(find.text(vi.memberRemoveAction)));
+      await tester.pumpAndSettle();
+
+      expect(members.removals, [
+        (householdId: testHouseholdId, memberUid: 'uid-lan'),
+      ]);
+      expect(currentPath(router), '/household/members');
+      expect(find.byType(MembersScreenBody), findsOneWidget);
+      expect(snackBarText(vi.memberRemoved('Lan')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MembersScreenBody),
+          matching: find.text('Lan'),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('"Huỷ" removes nobody', (tester) async {
+      final members = FakeMembersRepository();
+      await pumpDetail(tester, members: members);
+
+      await openRemove(tester);
+      await tester.tap(inDialog(find.text(vi.commonCancel)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConfirmDialog), findsNothing);
+      expect(members.removals, isEmpty);
+      expect(find.text(vi.memberRemoveAction), findsOneWidget);
+    });
+
+    testWidgets(
+      'offline: "Cần mạng để xoá Thành viên", and "Thử lại" removes',
+      (tester) async {
+        final members = FakeMembersRepository()
+          ..removeResult = const Err(NetworkRequiredFailure());
+        final router = await pumpShell(
+          tester,
+          location: _lanPath,
+          members: members,
+        );
+
+        await openRemove(tester);
+        await tester.tap(inDialog(find.text(vi.memberRemoveAction)));
+        await tester.pumpAndSettle();
+        expect(snackBarText(vi.memberRemoveNetworkRequired), findsOneWidget);
+        expect(currentPath(router), _lanPath);
+
+        members.removeResult = const Ok(null);
+        await tester.tap(find.text(vi.authTryAgain));
+        await tester.pumpAndSettle();
+
+        expect(members.removals, hasLength(2));
+        expect(currentPath(router), '/household/members');
+        expect(snackBarText(vi.memberRemoved('Lan')), findsOneWidget);
+      },
+    );
+
+    testWidgets('another failure shows its message, without "Thử lại"', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository()
+        ..removeResult = const Err(NotFoundFailure());
+      await pumpDetail(tester, members: members);
+
+      await openRemove(tester);
+      await tester.tap(inDialog(find.text(vi.memberRemoveAction)));
+      await tester.pumpAndSettle();
+
+      expect(snackBarText(vi.failureNotFound), findsOneWidget);
+      expect(find.text(vi.authTryAgain), findsNothing);
+      expect(find.text(vi.memberRemoveAction), findsOneWidget);
+    });
+
+    testWidgets('while it is on its way: every button off, a progress ring', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      final members = FakeMembersRepository()..hold = hold;
+      await pumpDetail(tester, members: members);
+
+      await openRemove(tester);
+      await tester.tap(inDialog(find.text(vi.memberRemoveAction)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      for (final label in [vi.memberRemoveAction, vi.transferOwnershipAction]) {
+        final button = tester.widget<OutlinedButton>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+          ),
+        );
+        expect(button.onPressed, isNull);
+      }
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(members.removals, hasLength(1));
+      expect(snackBarText(vi.memberRemoved('Lan')), findsOneWidget);
+    });
+  });
+
   group('no actions', () {
     for (final (name, household) in [
       ('an editor', testHousehold(role: HouseholdRole.editor)),
@@ -397,6 +548,7 @@ void main() {
         expect(find.text(vi.roleEditor), findsOneWidget);
         expect(find.text(vi.memberDetailRoleHeading), findsNothing);
         expect(find.text(vi.transferOwnershipAction), findsNothing);
+        expect(find.text(vi.memberRemoveAction), findsNothing);
       });
     }
 
@@ -405,6 +557,7 @@ void main() {
       expect(find.text('Minh (Bạn)'), findsOneWidget);
       expect(find.text(vi.memberDetailRoleHeading), findsNothing);
       expect(find.text(vi.transferOwnershipAction), findsNothing);
+      expect(find.text(vi.memberRemoveAction), findsNothing);
     });
 
     testWidgets('the owner on the S22 of another owner', (tester) async {
@@ -425,6 +578,7 @@ void main() {
       );
       expect(find.text('Mai'), findsOneWidget);
       expect(find.text(vi.transferOwnershipAction), findsNothing);
+      expect(find.text(vi.memberRemoveAction), findsNothing);
     });
 
     for (final uid in ['uid-left', 'uid-nobody']) {
@@ -433,6 +587,7 @@ void main() {
         expect(find.text(vi.memberDetailGone), findsOneWidget);
         expect(find.text('Hùng'), findsNothing);
         expect(find.text(vi.transferOwnershipAction), findsNothing);
+        expect(find.text(vi.memberRemoveAction), findsNothing);
       });
     }
 
@@ -451,6 +606,7 @@ void main() {
       expect(find.text(vi.memberDetailGone), findsNothing);
       expect(find.text(vi.memberDetailRoleHeading), findsNothing);
       expect(find.text(vi.transferOwnershipAction), findsNothing);
+      expect(find.text(vi.memberRemoveAction), findsNothing);
     });
 
     testWidgets('the members load: a progress ring', (tester) async {
@@ -468,6 +624,7 @@ void main() {
       );
       expect(find.text(vi.membersLoadFailed), findsOneWidget);
       expect(find.text(vi.transferOwnershipAction), findsNothing);
+      expect(find.text(vi.memberRemoveAction), findsNothing);
     });
   });
 

@@ -200,7 +200,8 @@ service cloud.firestore {
 
       // The members (AD-23). Active members read all of them. Only Commands
       // write `uid`, `role`, `status`, `membership_id`, `write_locked`,
-      // `is_child` and `joined_at`; a member may change only their own
+      // `is_child`, `joined_at` and `ended_at` (`removeMember`,
+      // `leaveHousehold`, Story 2.7); a member may change only their own
       // public fields, each to a valid value, with `server_updated_at`:
       // `display_name` (1 to 50 characters, or null),
       // `accepts_private_transfers` (bool) and `private_receiving_currency`
@@ -238,8 +239,9 @@ service cloud.firestore {
           && unchangedOrValid('private_receiving_currency');
       }
 
-      // One document per time a person joined (AD-3): `uid`, `status`. Only
-      // Commands write it. An active member reads only their own.
+      // One document per time a person joined (AD-3): `uid`, `status`, and
+      // `ended_at` once it ended. Only Commands write it. An active member
+      // reads only their own.
       match /memberships/{membershipId} {
         allow get, list: if isActiveMember(hid)
           && resource.data.uid == request.auth.uid;

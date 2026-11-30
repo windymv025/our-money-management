@@ -230,5 +230,21 @@
   "transferOwnershipConfirm": "Transfer",
   "transferOwnershipNetworkRequired": "You need a connection to transfer ownership",
   "yourRoleChanged": "Your role is now {role}",
-  "writeAccessLost": "You can no longer write — this cannot be saved"
+  "writeAccessLost": "You can no longer write — this cannot be saved",
+  "memberRemoveAction": "Remove from household",
+  "memberRemoveTitle": "Remove {name} from the household?",
+  "memberRemoveBody": "{name} will no longer see or write the household's book. The transactions they recorded stay, with their name. Their Private funds in this household are deleted for good, and nobody can restore them.",
+  "memberRemoved": "{name} was removed from the household",
+  "memberRemoveNetworkRequired": "You need a connection to remove a member",
+  "leaveHouseholdAction": "Leave household",
+  "leaveHouseholdTitle": "Leave {household}?",
+  "leaveHouseholdBody": "You will no longer see or write this household's book. The transactions you recorded stay. Your Private funds in this household are deleted for good: nobody can see or restore them, not even you. To keep them, export to a file before you leave.",
+  "leaveHouseholdNetworkRequired": "You need a connection to leave the household",
+  "leaveOwnerTitle": "Choose a new owner",
+  "leaveOwnerBody": "You are the owner: hand ownership to another member first, then you can leave the household.",
+  "householdExitTitle": "You are no longer in {household}",
+  "householdExitTitleUnnamed": "You are no longer in a household",
+  "householdExitBody": "The owner removed you from this household, or you left it on another device. This household's data will be removed from this device.",
+  "householdExitConfirm": "OK",
+  "householdExitCleaning": "Removing the household's data from this device…"
 }

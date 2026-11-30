@@ -323,6 +323,34 @@ are written only by Commands.
   `functions/`.
 - **Not deployed yet** to `dev` or `prod`.
 
+## Removing members and leaving (Story 2.7)
+
+The owner removes a member on S22 ("Xoá khỏi Hộ") through the Command
+`removeMember` (`functions/src/commands/remove_member.ts`); a member who is
+not the owner leaves from the end of S21 ("Rời Hộ") through
+`leaveHousehold` (`functions/src/commands/leave_household.ts`). Both end
+the membership in one transaction (`end_membership.ts`): `members/{uid}`
+and `memberships/{membership_id}` get `status` (`removed` or `left`) and
+`ended_at`, and the private zone `private/{membership_id}/…` is deleted
+for good. The member document stays, with its `display_name`. The owner
+cannot leave (`failed-precondition`): they hand the household over first.
+The rules do not change: an ended membership already reads nothing.
+
+- **Deploy:** the functions only, for example
+  `--only functions --project dev`; no rule or index goes with them.
+- **Until they are deployed,** removing a member on S22 and "Rời Hộ" on
+  S21 fail with an error message; nothing else is affected.
+- **On the device:** when a membership ends while the app is open (or on
+  this device after "Rời Hộ"), the app waits until its pending-change
+  count is 0 (always 0 until the outbox of Epic 3 feeds it), then clears
+  the Firestore cache (`terminate` + `clearPersistence`) and starts again:
+  on Android it builds the app anew, on web it reloads the page.
+- **Automation tests:** the Android run removes the new member, makes them
+  leave, and removes them while their app is open; it needs both Commands
+  built, like the other Commands. The CI web run skips that part while it
+  does not build `functions/`.
+- **Not deployed yet** to `dev` or `prod`.
+
 ## User settings (Story 1.7)
 
 Each user's language, light or dark choice and text size live in

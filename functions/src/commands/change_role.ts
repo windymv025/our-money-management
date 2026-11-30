@@ -20,6 +20,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { cannotChangeMember, memberNotFound } from './member_checks.ts';
 import { hasExactKeys, isMemberUid, isOneOf, isPlainObject, UUID_V7 } from './request_checks.ts';
 
 /** The roles `changeRole` can give: never `owner`. */
@@ -54,16 +55,6 @@ export function parseChangeRoleRequest(data: unknown): ChangeRoleRequest {
   if (!isMemberUid(memberUid)) throw invalid();
   if (!isOneOf(CHANGEABLE_ROLES, role)) throw invalid();
   return { householdId, memberUid, role };
-}
-
-/** The target of a member Command is the caller, or a role it cannot change. */
-export function cannotChangeMember(): HttpsError {
-  return new HttpsError('failed-precondition', 'This member cannot be changed.');
-}
-
-/** The target of a member Command is not an active member. */
-export function memberNotFound(): HttpsError {
-  return new HttpsError('not-found', 'Member not found.');
 }
 
 /** Changes the role of another member of the caller's household. */

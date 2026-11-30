@@ -11,10 +11,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -127,6 +129,7 @@ void main() {
     // Sign-out reloads the page on web; here it only counts, so the test
     // keeps running.
     var reloads = 0;
+    var restartReloads = 0;
 
     // Every invite text the app shares.
     final sharedTexts = <String>[];
@@ -159,7 +162,9 @@ void main() {
     // Nothing reads Firestore before sign-in: the shared-computer choice
     // must reach the Firestore settings first.
     await tester.pumpWidget(
-      ProviderScope(
+      AppRestartScope(
+        // A restart reloads the page on web; here it only counts.
+        reload: () => restartReloads++,
         overrides: [
           flavorProvider.overrideWithValue(flavor),
           backendTargetProvider.overrideWithValue(_emulator),
@@ -764,6 +769,8 @@ void main() {
     expect(find.byType(SignOutDialog), findsNothing);
     expect(FirebaseAuth.instance.currentUser, isNull);
     expect(reloads, 1);
+    // The restarts of Story 2.7 (Android only) build the app again instead.
+    expect(restartReloads, 0);
     expect(find.text(l10n.authSignInWithEmail), findsOneWidget);
     await takeScreenshot(binding, tester, '15-signed-out');
 
@@ -1330,6 +1337,11 @@ _readInvites(String householdId) async {
 /// `transferOwnership` ([_changeRoleAndTransfer]): the owner makes the new
 /// member a viewer on S22, then hands the household over to them, and the
 /// flow ends back on S21 with the roles of before.
+///
+/// Story 2.7, when the Functions Emulator also runs `removeMember` and
+/// `leaveHousehold` ([_removeAndLeave]): the owner removes the new member;
+/// the member leaves; the member is removed while the app is open; the
+/// flow ends back on S21 of the owner, without the member.
 Future<void> _joinWithInviteLink(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -1511,6 +1523,20 @@ Future<void> _joinWithInviteLink(
       memberUid: uid,
       memberRow: newMember,
     );
+    if (await _commandIsLoaded(removeMemberCommand) &&
+        await _commandIsLoaded(leaveHouseholdCommand)) {
+      await _removeAndLeave(
+        tester,
+        binding,
+        l10n,
+        householdId: householdId,
+        memberUid: uid,
+        memberEmail: email,
+        ownerEmail: ownerEmail,
+        password: password,
+        memberRow: newMember,
+      );
+    }
   }
 }
 
@@ -1626,6 +1652,186 @@ Future<void> _changeRoleAndTransfer(
   await _pumpUntilFound(tester, inDetail(transfer));
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+}
+
+/// Story 2.7 on the Emulator, from S21 of the owner [ownerEmail] of
+/// [householdId] (on the device right after [_changeRoleAndTransfer]),
+/// where [memberRow] is the editor [memberUid] ([memberEmail]), who also
+/// owns "Nhà E2E 2":
+///
+/// 1. the owner removes them on S22 ("Xoá khỏi Hộ", the dialog): back on
+///    S21 without their row; the server has `members` and `memberships`
+///    `removed`;
+/// 2. back to `active` over REST, the member signs in, opens "Nhà E2E", and
+///    leaves it from S21 ("Rời Hộ", the dialog): the app clears the device
+///    and starts again on Home of "Nhà E2E 2", without the "no longer in"
+///    screen; the server has `left`;
+/// 3. back to `active`, the member opens "Nhà E2E" again; `removed` over
+///    REST shows "Bạn không còn trong Hộ Nhà E2E", and "Đã hiểu" clears the
+///    device and starts again on Home of "Nhà E2E 2";
+/// 4. the owner signs in again, back on S21 for the rest of the flow.
+Future<void> _removeAndLeave(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+  required String memberUid,
+  required String memberEmail,
+  required String ownerEmail,
+  required String password,
+  required Finder memberRow,
+}) async {
+  final household = '$householdsCollection/$householdId';
+  final memberPath = '$household/$membersCollection/$memberUid';
+  Finder inDialog(Finder matching) =>
+      find.descendant(of: find.byType(ConfirmDialog), matching: matching);
+  Finder switcherWith(String name) => find.descendant(
+    of: find.byType(HouseholdSwitcher),
+    matching: find.text(name),
+  );
+  Finder chip(String role) =>
+      find.descendant(of: find.byType(RoleChip), matching: find.text(role));
+  final noLongerIn = find.text(l10n.householdExitTitle(_householdName));
+  GoRouter router() =>
+      ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
+          .read(routerProvider);
+
+  // 1. The owner removes the member on S22.
+  await _tap(tester, memberRow);
+  final remove = find.text(l10n.memberRemoveAction);
+  await _pumpUntilFound(tester, remove);
+  await _tap(tester, remove);
+  expect(
+    inDialog(find.text(l10n.memberRemoveTitle(l10n.membersUnnamed))),
+    findsOneWidget,
+  );
+  expect(
+    inDialog(find.text(l10n.memberRemoveBody(l10n.membersUnnamed))),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '09l-remove-member');
+  await _tap(tester, inDialog(find.text(l10n.memberRemoveAction)));
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.memberRemoved(l10n.membersUnnamed)),
+  );
+  await _pumpUntil(tester, () => memberRow.evaluate().isEmpty);
+  final removed = await _readDocument(memberPath);
+  expect(removed['status']!['stringValue'], 'removed');
+  expect(removed['ended_at']!['timestampValue'], isA<String>());
+  expect(removed['role']!['stringValue'], 'editor');
+  final membershipId = removed['membership_id']!['stringValue']! as String;
+  final membershipPath = '$household/memberships/$membershipId';
+  expect(
+    (await _readDocument(membershipPath))['status']!['stringValue'],
+    'removed',
+  );
+
+  // 2. Active again; the member signs in on "Nhà E2E" and leaves it.
+  await _setStatus(householdId, memberUid, 'active');
+  await FirebaseAuth.instance.signOut();
+  await _pumpUntilFound(tester, find.byType(SignInScreen));
+  await FirebaseAuth.instance.signInWithEmailAndPassword(
+    email: memberEmail,
+    password: password,
+  );
+  await _pumpUntilFound(tester, find.byType(AppShell));
+  await _openHousehold(tester, _householdName);
+  await _pumpUntilFound(tester, chip(l10n.roleEditor));
+  router().go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+  final leave = find.text(l10n.leaveHouseholdAction);
+  await _pumpUntilFound(tester, leave);
+  await _tap(tester, leave);
+  expect(
+    inDialog(find.text(l10n.leaveHouseholdTitle(_householdName))),
+    findsOneWidget,
+  );
+  expect(inDialog(find.text(l10n.leaveHouseholdBody)), findsOneWidget);
+  await takeScreenshot(binding, tester, '09m-leave-household');
+  await _tap(tester, inDialog(find.text(l10n.leaveHouseholdAction)));
+  // The device is cleared, then the app starts again on the other household.
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_secondHouseholdName),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  expect(noLongerIn, findsNothing);
+  expect(find.text(l10n.householdExitCleaning), findsNothing);
+  await takeScreenshot(binding, tester, '09n-left');
+  expect((await _readDocument(memberPath))['status']!['stringValue'], 'left');
+  expect(
+    (await _readDocument(membershipPath))['status']!['stringValue'],
+    'left',
+  );
+
+  // 3. Active again; removed while "Nhà E2E" is open.
+  await _setStatus(householdId, memberUid, 'active');
+  await _openHousehold(tester, _householdName);
+  await _pumpUntilFound(tester, chip(l10n.roleEditor));
+  await _setStatus(householdId, memberUid, 'removed');
+  await _pumpUntilFound(tester, noLongerIn);
+  expect(find.text(l10n.householdExitBody), findsOneWidget);
+  expect(find.byType(AppShell), findsNothing);
+  await takeScreenshot(binding, tester, '09o-no-longer-member');
+  await _tap(tester, find.text(l10n.householdExitConfirm));
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_secondHouseholdName),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  expect(noLongerIn, findsNothing);
+
+  // 4. The owner signs in again, back on S21.
+  await FirebaseAuth.instance.signOut();
+  await _pumpUntilFound(tester, find.byType(SignInScreen));
+  await FirebaseAuth.instance.signInWithEmailAndPassword(
+    email: ownerEmail,
+    password: password,
+  );
+  await _pumpUntilFound(tester, find.byType(AppShell));
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  await _pumpUntilFound(tester, switcherWith(_householdName));
+  router().go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+  await _pumpUntil(tester, () => memberRow.evaluate().isEmpty);
+}
+
+/// Opens the household [name] through S9, unless it is open already.
+Future<void> _openHousehold(WidgetTester tester, String name) async {
+  final current = find.descendant(
+    of: find.byType(HouseholdSwitcher),
+    matching: find.text(name),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSwitcher));
+  if (current.evaluate().isNotEmpty) return;
+  final sheet = find.byType(HouseholdSwitcherSheet);
+  final row = find.descendant(of: sheet, matching: find.text(name));
+  await _tap(tester, find.byType(HouseholdSwitcher));
+  await _pumpUntilFound(tester, row);
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, current);
+}
+
+/// Sets the `status` of member [uid] in household [householdId] on the
+/// Emulator, skipping the rules as a Command does.
+Future<void> _setStatus(String householdId, String uid, String status) async {
+  final response = await http.patch(
+    Uri.parse(
+      '$_firestoreRest/$householdsCollection/$householdId/$membersCollection/'
+      '$uid?updateMask.fieldPaths=status',
+    ),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        'status': {'stringValue': status},
+      },
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
 }
 
 /// Story 2.5 for the second person [uid], an editor of "Nhà E2E"

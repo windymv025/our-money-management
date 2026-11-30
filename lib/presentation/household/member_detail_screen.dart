@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -59,7 +61,12 @@ class MemberDetailScreen extends StatelessWidget {
 ///   - "Chuyển quyền Chủ hộ": asks first (they become the owner, the user
 ///     an editor who no longer manages; only the owner can give it back),
 ///     then "Chuyển quyền" calls `transferOwnership`; done, no snackbar of
-///     its own (the app-wide role snackbar says it).
+///     its own (the app-wide role snackbar says it);
+///   - "Xoá khỏi Hộ" (in `error`, the DESIGN `destructiveForeground`):
+///     asks first (they can no longer read or write the book, their
+///     transactions stay with their name, their private funds are deleted
+///     for good), then "Xoá khỏi Hộ" calls `removeMember`; done, the
+///     snackbar "Đã xoá {name} khỏi Hộ" and back to S21.
 ///
 /// While an action is on its way ([MemberActionController]) every button
 /// is off and a progress ring shows. With no connection the snackbar says
@@ -88,13 +95,14 @@ class MemberDetailBody extends ConsumerStatefulWidget {
 class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
   String get _uid => widget.memberUid;
 
-  /// Asks with [title], [body] and the confirm button [action]; `true` once
-  /// confirmed. The dialog closes by itself, unconfirmed, when the user may
-  /// no longer change the member.
+  /// Asks with [title], [body] and the confirm button [action] (in `error`
+  /// when [destructive]); `true` once confirmed. The dialog closes by
+  /// itself, unconfirmed, when the user may no longer change the member.
   Future<bool> _confirm({
     required String title,
     required String body,
     required String action,
+    bool destructive = false,
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -103,6 +111,7 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
         title: title,
         body: body,
         action: action,
+        destructive: destructive,
       ),
     );
     return confirmed ?? false;
@@ -182,6 +191,46 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
     }
   }
 
+  Future<void> _remove(HouseholdMember member) async {
+    final l10n = AppLocalizations.of(context);
+    final name = memberLabel(l10n, member, isYou: false);
+    final confirmed = await _confirm(
+      title: l10n.memberRemoveTitle(name),
+      body: l10n.memberRemoveBody(name),
+      action: l10n.memberRemoveAction,
+      destructive: true,
+    );
+    if (confirmed && mounted) await _sendRemove(member);
+  }
+
+  Future<void> _sendRemove(HouseholdMember member) async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final result = await ref
+        .read(memberActionControllerProvider(_uid).notifier)
+        .removeMember();
+    if (result == null || !messenger.mounted) return;
+    final strings = AppLocalizations.of(messenger.context);
+    switch (result) {
+      case Ok():
+        _show(
+          messenger,
+          strings.memberRemoved(memberLabel(strings, member, isYou: false)),
+        );
+        // S22 of a member who is gone says only that: back to the list.
+        if (mounted) router.go(AppRoutes.householdMembers);
+      case Err(error: NetworkRequiredFailure()):
+        _show(
+          messenger,
+          strings.memberRemoveNetworkRequired,
+          retry: () => unawaited(_sendRemove(member)),
+        );
+      case Err(:final error):
+        _show(messenger, failureMessage(strings, error));
+    }
+  }
+
   void _show(
     ScaffoldMessengerState messenger,
     String message, {
@@ -251,6 +300,25 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
                             : () => unawaited(_transfer(value)),
                         icon: const Icon(Icons.swap_horiz),
                         label: Text(l10n.transferOwnershipAction),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.spaceSm,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: context.appColors.error,
+                        ),
+                        onPressed: busy
+                            ? null
+                            : () => unawaited(_remove(value)),
+                        icon: const Icon(Icons.person_remove_outlined),
+                        label: Text(l10n.memberRemoveAction),
                       ),
                     ),
                   ),
@@ -388,20 +456,23 @@ class _RoleOptions extends StatelessWidget {
 }
 
 /// The [ConfirmDialog] of an S22 action: [title], [body], "Huỷ" and
-/// [action]. Answers `true` on [action]; closes by itself, answering
-/// `false`, once the user may no longer change member [memberUid].
+/// [action] (in `error` when [destructive]). Answers `true` on [action];
+/// closes by itself, answering `false`, once the user may no longer change
+/// member [memberUid].
 class _MemberActionDialog extends ConsumerWidget {
   const new({
     required this.memberUid,
     required this.title,
     required this.body,
     required this.action,
+    this.destructive = false,
   });
 
   final String memberUid;
   final String title;
   final String body;
   final String action;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -420,6 +491,9 @@ class _MemberActionDialog extends ConsumerWidget {
           child: Text(l10n.commonCancel),
         ),
         TextButton(
+          style: destructive
+              ? TextButton.styleFrom(foregroundColor: context.appColors.error)
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(action),
         ),

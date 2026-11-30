@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/invite.dart'
     as invite_list
     show pendingInvites;
 import 'package:our_money/domain/household/invite_use_cases.dart';
+import 'package:our_money/domain/household/member_exit.dart';
 import 'package:our_money/domain/household/member_role_use_cases.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -147,6 +148,16 @@ ChangeMemberRole changeMemberRole(Ref ref) =>
 TransferOwnership transferOwnership(Ref ref) =>
     TransferOwnership(ref.watch(membersRepositoryProvider));
 
+/// The [RemoveMember] use case on the app's members repository.
+@riverpod
+RemoveMember removeMember(Ref ref) =>
+    RemoveMember(ref.watch(membersRepositoryProvider));
+
+/// The [LeaveHousehold] use case on the app's members repository.
+@Riverpod(keepAlive: true)
+LeaveHousehold leaveHousehold(Ref ref) =>
+    LeaveHousehold(ref.watch(membersRepositoryProvider));
+
 /// The active member [memberUid] of the current household, as S22 shows
 /// them: loading while the household is read for the first time, then
 /// loading and errors as [householdMembersProvider], then the member, or
@@ -167,8 +178,8 @@ AsyncValue<HouseholdMember?> activeMember(Ref ref, String memberUid) {
       );
 }
 
-/// Whether the user may change the role of member [memberUid] or hand the
-/// household over to them on S22: the user manages members
+/// Whether the user may change the role of member [memberUid], hand the
+/// household over to them or remove them on S22: the user manages members
 /// ([managedHouseholdIdProvider]), and the member is active, not the user
 /// and not the owner.
 @riverpod
@@ -202,6 +213,15 @@ class MemberActionController extends _$MemberActionController {
   /// like [changeRole].
   Future<Result<void, Failure>?> transferOwnership() => _run(
     (householdId) => ref.read(transferOwnershipProvider)(
+      householdId: householdId,
+      memberUid: memberUid,
+    ),
+  );
+
+  /// Removes the member from the household ([RemoveMember]); answers like
+  /// [changeRole].
+  Future<Result<void, Failure>?> removeMember() => _run(
+    (householdId) => ref.read(removeMemberProvider)(
       householdId: householdId,
       memberUid: memberUid,
     ),

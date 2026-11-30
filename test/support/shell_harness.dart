@@ -35,7 +35,8 @@ const Size expandedSize = Size(1280, 800);
 /// Pumps the app's routes ([appRoutes]) plus [testEditPath] in a
 /// [GoRouter] that starts at [location], with the OurMoney themes and
 /// [locale], on a view of [size], signed in as [testUser] with
-/// [pendingChanges] (by default 0) changes waiting to sync, in the
+/// [pendingChanges] (by default 0) changes waiting to sync and the device
+/// data of [localData] (by default a [FakeLocalDataRepository]), in the
 /// households of [households] (by default the owner of [testHousehold]),
 /// on [testNow], with the household's members and invites in [members] (by
 /// default a [FakeMembersRepository]), sharing through [sharer] (by default
@@ -53,6 +54,7 @@ Future<GoRouter> pumpShell(
   bool highContrast = false,
   Brightness brightness = Brightness.light,
   MemoryPendingChangesRepository? pendingChanges,
+  FakeLocalDataRepository? localData,
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
   FakeUserSettingsRepository? settings,
@@ -91,7 +93,7 @@ Future<GoRouter> pumpShell(
           settings ?? FakeUserSettingsRepository(),
         ),
         localDataRepositoryProvider.overrideWithValue(
-          FakeLocalDataRepository(),
+          localData ?? FakeLocalDataRepository(),
         ),
         pendingChangesRepositoryProvider.overrideWithValue(
           pendingChanges ?? MemoryPendingChangesRepository(),

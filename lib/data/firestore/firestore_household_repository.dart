@@ -361,7 +361,9 @@ Stream<List<HouseholdMembership>> membershipsFromSnapshots(
 ///
 /// A read error goes on as a stream error, and to [reporter] as a
 /// [HouseholdReadFailedError] with the error code only, so a missing index
-/// or rule on a project shows up.
+/// or rule on a project shows up. A `permission-denied` of [watchHousehold]
+/// is not reported: it is what a membership that ends while the household
+/// is open gives (Story 2.7).
 class FirestoreHouseholdRepository implements HouseholdRepository {
   /// Creates the repository. [firestore] and [functions] default to the
   /// instances of the default Firebase app, read only when needed; [isWeb]
@@ -451,7 +453,13 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
     return combined.transform(
       StreamTransformer.fromHandlers(
         handleError: (error, stack, sink) {
-          _reportRead(error, readHouseholdFailedReason);
+          // A permission error is expected when the membership ends while
+          // the household is open (removed, or left on another device):
+          // the app stops listening right after.
+          if (!(error is FirebaseException &&
+              error.code == 'permission-denied')) {
+            _reportRead(error, readHouseholdFailedReason);
+          }
           sink.addError(error, stack);
         },
       ),

@@ -4,6 +4,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/household/role_change_snackbar.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/update/update_required_gate.dart';
@@ -53,7 +54,9 @@ Widget applyTextScale(BuildContext context, Widget child, int? percent) {
 /// While this build is below the Remote Config `min_app_version`,
 /// [UpdateRequiredGate] shows S7 ("Cần cập nhật OurMoney") instead of
 /// everything else, sign-in and consent included. [RoleChangeSnackbar]
-/// tells the user when their role in the household shown changes.
+/// tells the user when their role in the household shown changes, and
+/// [HouseholdExitGate] when one of their memberships ended, then clears
+/// the device.
 class OurMoneyApp extends ConsumerWidget {
   /// Creates the root widget. Tests may pass other [localizationsDelegates],
   /// such as longer strings for the layout tests.
@@ -87,7 +90,9 @@ class OurMoneyApp extends ConsumerWidget {
       builder: (context, child) => applyTextScale(
         context,
         RoleChangeSnackbar(
-          child: UpdateRequiredGate(child: child ?? const SizedBox.shrink()),
+          child: UpdateRequiredGate(
+            child: HouseholdExitGate(child: child ?? const SizedBox.shrink()),
+          ),
         ),
         textScalePercent,
       ),
