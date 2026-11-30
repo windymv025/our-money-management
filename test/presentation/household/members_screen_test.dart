@@ -8,6 +8,7 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -16,6 +17,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_members_repository.dart';
 import '../../support/shell_harness.dart';
 
@@ -566,6 +568,340 @@ void main() {
       expect(find.text(vi.failurePermissionDenied), findsOneWidget);
       expect(find.text(vi.inviteRemainingDays(7)), findsOneWidget);
     });
+  });
+
+  group('Rời Hộ (Story 2.7)', () {
+    /// The members with the user ("Minh") as [role].
+    List<HouseholdMember> membersAs(HouseholdRole role) => [
+      for (final member in testMembers)
+        if (member.uid == testOwnerMember.uid)
+          HouseholdMember(
+            uid: member.uid,
+            displayName: member.displayName,
+            role: role,
+            status: member.status,
+          )
+        else if (member.role == HouseholdRole.editor)
+          HouseholdMember(
+            uid: member.uid,
+            displayName: member.displayName,
+            role: HouseholdRole.owner,
+            status: member.status,
+          )
+        else
+          member,
+    ];
+
+    Finder leaveButton(AppLocalizations l10n) => find.ancestor(
+      of: find.text(l10n.leaveHouseholdAction),
+      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+    );
+
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: find.byType(ConfirmDialog), matching: finder);
+
+    Future<void> tapLeave(WidgetTester tester, AppLocalizations l10n) async {
+      final leave = find.text(l10n.leaveHouseholdAction);
+      await tester.ensureVisible(leave);
+      await tester.pumpAndSettle();
+      await tester.tap(leave);
+      await tester.pumpAndSettle();
+    }
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('${role.wireName}: "Rời Hộ" in error at the end asks first; '
+          'the dialog says the private funds go for good and to export '
+          'first', (tester) async {
+        final members = FakeMembersRepository(members: membersAs(role));
+        await pumpMembers(
+          tester,
+          members: members,
+          households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+        );
+
+        expect(leaveButton(vi), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(vi.leaveHouseholdAction)).dy,
+          greaterThan(tester.getTopLeft(find.text(vi.membersUnnamed)).dy),
+        );
+        final style = DefaultTextStyle.of(
+          tester.element(find.text(vi.leaveHouseholdAction)),
+        ).style;
+        expect(
+          style.color,
+          Theme.of(tester.element(find.text(vi.leaveHouseholdAction)))
+              .colorScheme
+              .error,
+        );
+
+        await tapLeave(tester, vi);
+        expect(
+          inDialog(find.text(vi.leaveHouseholdTitle(testHouseholdName))),
+          findsOneWidget,
+        );
+        expect(inDialog(find.text(vi.leaveHouseholdBody)), findsOneWidget);
+        expect(vi.leaveHouseholdBody, contains('xoá hẳn'));
+        expect(vi.leaveHouseholdBody, contains('kể cả bạn'));
+        expect(vi.leaveHouseholdBody, contains('xuất ra file'));
+        expect(members.leaves, isEmpty);
+
+        await tester.tap(inDialog(find.text(vi.commonCancel)));
+        await tester.pumpAndSettle();
+        expect(find.byType(ConfirmDialog), findsNothing);
+        expect(members.leaves, isEmpty);
+      });
+    }
+
+    testWidgets('confirmed: leaveHousehold is sent, then the device is '
+        'cleared, without a snackbar', (tester) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      );
+      final localData = FakeLocalDataRepository();
+      await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+        localData: localData,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdAction)));
+      await tester.pumpAndSettle();
+
+      expect(members.leaves, [testHouseholdId]);
+      expect(localData.clears, 1);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('while it is on its way: the button is off with a progress '
+        'ring', (tester) async {
+      final hold = Completer<void>();
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.viewer),
+      )..hold = hold;
+      await pumpMembers(
+        tester,
+        members: members,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.viewer),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdAction)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.widget<OutlinedButton>(leaveButton(vi)).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: leaveButton(vi),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(members.leaves, hasLength(1));
+    });
+
+    testWidgets('offline: "Cần mạng để rời Hộ", and "Thử lại" sends it again', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      )..leaveResult = const Err(NetworkRequiredFailure());
+      final localData = FakeLocalDataRepository();
+      await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+        localData: localData,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdAction)));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(vi.leaveHouseholdNetworkRequired),
+        ),
+        findsOneWidget,
+      );
+      expect(localData.clears, 0);
+      expect(
+        tester.widget<OutlinedButton>(leaveButton(vi)).onPressed,
+        isNotNull,
+      );
+
+      members.leaveResult = const Ok(null);
+      await tester.tap(find.text(vi.authTryAgain));
+      await tester.pumpAndSettle();
+      expect(members.leaves, hasLength(2));
+      expect(localData.clears, 1);
+    });
+
+    testWidgets('offline, then S21 closes: "Thử lại" still sends it again', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      )..leaveResult = const Err(NetworkRequiredFailure());
+      final router = await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdAction)));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.leaveHouseholdNetworkRequired), findsOneWidget);
+
+      router.go('/home');
+      await tester.pumpAndSettle();
+      expect(find.byType(MembersScreenBody), findsNothing);
+      expect(find.text(vi.authTryAgain), findsOneWidget);
+
+      members.leaveResult = const Ok(null);
+      await tester.tap(find.text(vi.authTryAgain));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(members.leaves, hasLength(2));
+    });
+
+    testWidgets('another failure shows its message, without "Thử lại"', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository(
+        members: membersAs(HouseholdRole.editor),
+      )..leaveResult = const Err(ConflictFailure());
+      await pumpMembers(
+        tester,
+        members: members,
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+
+      await tapLeave(tester, vi);
+      await tester.tap(inDialog(find.text(vi.leaveHouseholdAction)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.failureConflict), findsOneWidget);
+      expect(find.text(vi.authTryAgain), findsNothing);
+    });
+
+    testWidgets('the owner with others: "Chọn Chủ hộ mới" lists the others; '
+        'one tap opens their S22', (tester) async {
+      final members = FakeMembersRepository();
+      final router = await pumpShell(
+        tester,
+        location: _membersPath,
+        members: members,
+      );
+
+      await tapLeave(tester, vi);
+      expect(find.byType(ConfirmDialog), findsNothing);
+      final sheet = find.byType(LeaveOwnerSheet);
+      expect(sheet, findsOneWidget);
+      Finder inOwnerSheet(Finder finder) =>
+          find.descendant(of: sheet, matching: finder);
+      expect(inOwnerSheet(find.text(vi.leaveOwnerTitle)), findsOneWidget);
+      expect(inOwnerSheet(find.text(vi.leaveOwnerBody)), findsOneWidget);
+      expect(inOwnerSheet(find.text('Lan')), findsOneWidget);
+      expect(inOwnerSheet(find.text(vi.membersUnnamed)), findsOneWidget);
+      expect(inOwnerSheet(find.textContaining('Minh')), findsNothing);
+      expect(inOwnerSheet(find.byType(TwoLineRow)), findsNWidgets(2));
+
+      await tester.tap(inOwnerSheet(find.text('Lan')));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(currentPath(router), '/household/members/uid-lan');
+      expect(find.text(vi.transferOwnershipAction), findsOneWidget);
+      expect(members.leaves, isEmpty);
+    });
+
+    testWidgets('the owner alone: no "Rời Hộ"', (tester) async {
+      await pumpMembers(
+        tester,
+        members: FakeMembersRepository(members: const [testOwnerMember]),
+      );
+      expect(find.text('Minh (Bạn)'), findsOneWidget);
+      expect(find.text(vi.leaveHouseholdAction), findsNothing);
+    });
+
+    testWidgets('not while the members cannot be read', (tester) async {
+      await pumpMembers(
+        tester,
+        members: FakeMembersRepository()..membersError = StateError('down'),
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+      expect(find.text(vi.leaveHouseholdAction), findsNothing);
+    });
+
+    testWidgets('in English', (tester) async {
+      await pumpMembers(
+        tester,
+        locale: const Locale('en'),
+        members: FakeMembersRepository(
+          members: membersAs(HouseholdRole.editor),
+        ),
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+      await tapLeave(tester, en);
+      expect(
+        inDialog(find.text(en.leaveHouseholdTitle(testHouseholdName))),
+        findsOneWidget,
+      );
+      expect(inDialog(find.text(en.leaveHouseholdBody)), findsOneWidget);
+    });
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('200% text at 360 in $locale: the leave dialog and the '
+          'owner sheet fit', (tester) async {
+        final l10n = locale.languageCode == 'en' ? en : vi;
+        await pumpMembers(
+          tester,
+          locale: locale,
+          textScale: 2,
+          members: FakeMembersRepository(
+            members: membersAs(HouseholdRole.editor),
+          ),
+          households: FakeHouseholdRepository.owner(
+            testHousehold(role: HouseholdRole.editor),
+          ),
+        );
+        await tapLeave(tester, l10n);
+        expect(tester.takeException(), isNull);
+        final confirm = inDialog(find.text(l10n.leaveHouseholdAction));
+        await tester.ensureVisible(confirm);
+        expect(confirm.hitTestable(), findsOneWidget);
+        await tester.tap(inDialog(find.text(l10n.commonCancel)));
+        await tester.pumpAndSettle();
+
+        await pumpMembers(tester, locale: locale, textScale: 2);
+        await tapLeave(tester, l10n);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(LeaveOwnerSheet), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('expanded: S21 next to the sidebar', (tester) async {

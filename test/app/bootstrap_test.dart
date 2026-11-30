@@ -159,6 +159,50 @@ void main() {
     }
   });
 
+  testWidgets('bootstrap puts the app in an AppRestartScope: a restart '
+      'clears while stopped and builds a new container', (tester) async {
+    final flutterOnError = FlutterError.onError;
+    final platformOnError = PlatformDispatcher.instance.onError;
+    try {
+      final localData = FakeLocalDataRepository();
+      bootstrap(
+        Flavor.dev,
+        target: const BackendTarget.emulator(emulatorHost: 'localhost'),
+        backend: _FakeBackend(),
+        reporter: RecordingErrorReporter(),
+        auth: FakeAuthService.signedIn(),
+        households: FakeHouseholdRepository.owner(),
+        members: FakeMembersRepository(),
+        consent: FakeConsentRepository.accepted(),
+        analytics: FakeAnalyticsService(),
+        settings: FakeUserSettingsRepository(),
+        localData: localData,
+        isWeb: false,
+      );
+      await tester.pumpAndSettle();
+      final before = ProviderScope.containerOf(
+        tester.element(find.byType(AppShell)),
+      );
+
+      final restart = before.read(appRestarterProvider)(localData.clear);
+      await tester.pump();
+      await tester.pump();
+      await restart;
+      await tester.pumpAndSettle();
+
+      expect(localData.clears, 1);
+      expect(find.byType(AppShell), findsOneWidget);
+      final after = ProviderScope.containerOf(
+        tester.element(find.byType(AppShell)),
+      );
+      expect(after, isNot(same(before)));
+      expect(after.read(localDataRepositoryProvider), same(localData));
+    } finally {
+      FlutterError.onError = flutterOnError;
+      PlatformDispatcher.instance.onError = platformOnError;
+    }
+  });
+
   testWidgets('without auth, bootstrap installs the Firebase adapter with '
       'its reporter and the app language', (tester) async {
     final reporter = RecordingErrorReporter();

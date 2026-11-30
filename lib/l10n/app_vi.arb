@@ -1130,5 +1130,99 @@
   "writeAccessLost": "Bạn không còn quyền ghi — không lưu được",
   "@writeAccessLost": {
     "description": "Band at the top of an open form when the user lost the right to write; the form keeps its content but cannot save."
+  },
+  "memberRemoveAction": "Xoá khỏi Hộ",
+  "@memberRemoveAction": {
+    "description": "S22, owner only: button that removes this member from the household, after a confirmation."
+  },
+  "memberRemoveTitle": "Xoá {name} khỏi Hộ?",
+  "@memberRemoveTitle": {
+    "description": "Title of the dialog that confirms removing a member; name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "memberRemoveBody": "{name} sẽ không còn xem hay ghi được sổ của Hộ. Các Giao dịch người này đã ghi vẫn ở lại, kèm tên người ghi. Quỹ riêng của người này trong Hộ này bị xoá hẳn, không ai khôi phục được.",
+  "@memberRemoveBody": {
+    "description": "Body of the dialog that confirms removing a member: they can no longer read or write the book; their transactions stay with their name; their private funds in this household are deleted for good and nobody can restore them. name is the member's name, said once; the rest refers to them as \"người này\".",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "memberRemoved": "Đã xoá {name} khỏi Hộ",
+  "@memberRemoved": {
+    "description": "Snackbar after a member was removed from the household; name is the member's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lan"
+      }
+    }
+  },
+  "memberRemoveNetworkRequired": "Cần mạng để xoá Thành viên",
+  "@memberRemoveNetworkRequired": {
+    "description": "Snackbar on S22 when removing a member cannot reach the server; followed by a Try again action."
+  },
+  "leaveHouseholdAction": "Rời Hộ",
+  "@leaveHouseholdAction": {
+    "description": "End of S21: button that takes the user out of the household (or, for the owner, leads to choosing a new owner first)."
+  },
+  "leaveHouseholdTitle": "Rời Hộ {household}?",
+  "@leaveHouseholdTitle": {
+    "description": "Title of the dialog that confirms leaving the household; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "leaveHouseholdBody": "Bạn sẽ không còn xem hay ghi được sổ của Hộ này. Các Giao dịch bạn đã ghi vẫn ở lại. Quỹ riêng của bạn trong Hộ này sẽ bị xoá hẳn, không ai xem hay khôi phục được, kể cả bạn. Muốn giữ thì hãy xuất ra file trước khi rời Hộ.",
+  "@leaveHouseholdBody": {
+    "description": "Body of the dialog that confirms leaving: no more access to the book; the user's transactions stay; their private funds in this household are deleted for good, nobody (not even the user) can see or restore them; export to a file first to keep them."
+  },
+  "leaveHouseholdNetworkRequired": "Cần mạng để rời Hộ",
+  "@leaveHouseholdNetworkRequired": {
+    "description": "Snackbar on S21 when leaving the household cannot reach the server; followed by a Try again action."
+  },
+  "leaveOwnerTitle": "Chọn Chủ hộ mới",
+  "@leaveOwnerTitle": {
+    "description": "Title of the sheet the owner gets from Leave household while others are in the household."
+  },
+  "leaveOwnerBody": "Bạn là Chủ hộ: chuyển quyền Chủ hộ cho một Thành viên khác trước, rồi mới rời Hộ được.",
+  "@leaveOwnerBody": {
+    "description": "Sheet for the owner who wants to leave: hand ownership to another member first; the other members are listed below it."
+  },
+  "householdExitTitle": "Bạn không còn trong Hộ {household}",
+  "@householdExitTitle": {
+    "description": "Title of the screen shown when the user's membership ended while the app was open; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "householdExitTitleUnnamed": "Bạn không còn trong một Hộ",
+  "@householdExitTitleUnnamed": {
+    "description": "Title of the screen shown when the user's membership ended, when the household's name was never seen on this device."
+  },
+  "householdExitBody": "Chủ hộ đã xoá bạn khỏi Hộ này, hoặc bạn đã rời Hộ trên máy khác. Dữ liệu của Hộ này sẽ được xoá khỏi máy.",
+  "@householdExitBody": {
+    "description": "Body of the screen shown when the user's membership ended: the owner removed them or they left on another device; the household's data will be removed from this device."
+  },
+  "householdExitConfirm": "Đã hiểu",
+  "@householdExitConfirm": {
+    "description": "Button of the screen shown when the user's membership ended; starts removing the household's data from the device."
+  },
+  "householdExitCleaning": "Đang xoá dữ liệu Hộ khỏi máy…",
+  "@householdExitCleaning": {
+    "description": "Shown with a progress ring while the household data is removed from the device, after a membership ended."
   }
 }

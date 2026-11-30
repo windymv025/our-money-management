@@ -3,8 +3,8 @@ import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:our_money/app/app.dart';
+import 'package:our_money/app/app_restart_scope.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
@@ -82,6 +82,10 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// start, so screen readers find the app without Flutter's "Enable
 /// accessibility" button.
 ///
+/// The app's `ProviderScope` sits in an [AppRestartScope], which can drop
+/// and build it again (on web, reload the page) to clear the Firestore
+/// cache once a membership ended (AD-15).
+///
 /// S5 ("Thêm vào màn hình chính") uses `createHomeScreenHintService()`,
 /// chosen when compiling (not by [isWeb]): in a browser it asks whether it
 /// runs in a Safari tab on an iPhone; elsewhere S5 never shows.
@@ -122,7 +126,8 @@ void bootstrap(
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
       runApp(
-        ProviderScope(
+        AppRestartScope(
+          isWeb: isWeb,
           overrides: [
             flavorProvider.overrideWithValue(flavor),
             backendTargetProvider.overrideWithValue(backendTarget),

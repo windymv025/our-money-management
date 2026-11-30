@@ -1,6 +1,7 @@
 // Seeds households and members on the Firestore Emulator for the tests of
-// the member Commands (`changeRole`, `transferOwnership`, Story 2.6), as
-// `createHousehold` and `redeemInvite` write them. Every call makes its own
+// the member Commands (`changeRole`, `transferOwnership`, Story 2.6;
+// `removeMember`, `leaveHousehold`, Story 2.7), as `createHousehold` and
+// `redeemInvite` write them. Every call makes its own
 // household and uids, since `node --test` runs the test files in parallel
 // against the same Emulator.
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore';
@@ -36,16 +37,18 @@ export interface SeedMember {
   readonly writeLocked?: boolean;
 }
 
-/** A seeded household: its ID and the uid of each member by name. */
+/** A seeded household: its ID, and the uid and `membership_id` of each member by name. */
 export interface SeededHousehold {
   readonly hid: string;
   readonly uids: Readonly<Record<string, string>>;
+  readonly membershipIds: Readonly<Record<string, string>>;
 }
 
 /**
  * Seeds a household whose owner is the member named `owner` (its
- * `owner_uid`), with [members] by name; [household] overrides the
- * household's fields.
+ * `owner_uid`), with [members] by name, each with their
+ * `memberships/{membership_id}` (of the same status); [household]
+ * overrides the household's fields.
  */
 export async function seedHousehold(
   members: Readonly<Record<string, SeedMember>>,
@@ -53,7 +56,11 @@ export async function seedHousehold(
 ): Promise<SeededHousehold> {
   const hid = uuidv7();
   const uids: Record<string, string> = {};
-  for (const name of Object.keys(members)) uids[name] = `${name}-${uuidv7()}`;
+  const membershipIds: Record<string, string> = {};
+  for (const name of Object.keys(members)) {
+    uids[name] = `${name}-${uuidv7()}`;
+    membershipIds[name] = uuidv7();
+  }
   const now = Timestamp.now();
   await householdDoc(hid).set({
     id: hid,
@@ -68,19 +75,84 @@ export async function seedHousehold(
   let index = 0;
   for (const [name, member] of Object.entries(members)) {
     const uid = uids[name]!;
+    const membershipId = membershipIds[name]!;
+    const status = member.status ?? 'active';
     await memberDoc(hid, uid).set({
       uid,
       role: member.role,
-      status: member.status ?? 'active',
-      membership_id: uuidv7(),
+      status,
+      membership_id: membershipId,
       write_locked: member.writeLocked ?? false,
       is_child: false,
       display_name: SEED_NAMES[index % SEED_NAMES.length],
       joined_at: now,
     });
+    await membershipDoc(hid, membershipId).set({ id: membershipId, uid, status, created_at: now });
     index++;
   }
-  return { hid, uids };
+  return { hid, uids, membershipIds };
+}
+
+export function membershipDoc(hid: string, membershipId: string) {
+  return householdDoc(hid).collection('memberships').doc(membershipId);
+}
+
+export function privateZoneDoc(hid: string, membershipId: string) {
+  return householdDoc(hid).collection('private').doc(membershipId);
+}
+
+/**
+ * The collections [seedPrivateZone] fills: every collection of a private
+ * zone in the spine ("Đường dẫn Firestore"), written out here rather than
+ * imported, so a Command that forgets one fails its tests.
+ */
+export const SEEDED_PRIVATE_COLLECTIONS = [
+  'accounts',
+  'transactions',
+  'transfer_sides',
+  'attachments',
+  'history',
+  'recurring_rules',
+  'templates',
+] as const;
+
+/**
+ * Seeds the private zone of [membershipId] in household [hid]: its own
+ * document (`default_receiving_fund_id`) and one document in each of
+ * [SEEDED_PRIVATE_COLLECTIONS]. Returns the paths it wrote.
+ */
+export async function seedPrivateZone(hid: string, membershipId: string): Promise<string[]> {
+  const zone = privateZoneDoc(hid, membershipId);
+  const fundId = uuidv7();
+  await zone.set({ default_receiving_fund_id: fundId });
+  const paths = [zone.path];
+  for (const name of SEEDED_PRIVATE_COLLECTIONS) {
+    const id = name === 'accounts' ? fundId : uuidv7();
+    const ref = zone.collection(name).doc(id);
+    await ref.set({ id, created_at: Timestamp.now(), deleted_at: null });
+    paths.push(ref.path);
+  }
+  return paths;
+}
+
+/**
+ * The paths of every document left in the private zone of [membershipId]
+ * of household [hid], its own document included, sorted.
+ */
+export async function privateZoneDocs(hid: string, membershipId: string): Promise<string[]> {
+  const zone = privateZoneDoc(hid, membershipId);
+  const paths: string[] = [];
+  if ((await zone.get()).exists) paths.push(zone.path);
+  for (const collection of await zone.listCollections()) {
+    const snapshot = await collection.get();
+    for (const doc of snapshot.docs) paths.push(doc.ref.path);
+  }
+  return paths.sort();
+}
+
+/** The data of `memberships/{membershipId}` of household [hid]. */
+export async function membershipOf(hid: string, membershipId: string): Promise<DocumentData | undefined> {
+  return (await membershipDoc(hid, membershipId).get()).data();
 }
 
 /** The data of `members/{uid}` of household [hid]. */

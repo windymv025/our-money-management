@@ -26,8 +26,8 @@ import { HttpsError } from 'firebase-functions/https';
 
 import { defineCommand } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
-import { cannotChangeMember, memberNotFound } from './change_role.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { cannotChangeMember, memberNotFound } from './member_checks.ts';
 import { hasExactKeys, isMemberUid, isPlainObject, UUID_V7 } from './request_checks.ts';
 
 const REQUEST_KEYS = ['household_id', 'member_uid'];

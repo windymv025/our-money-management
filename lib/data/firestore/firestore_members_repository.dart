@@ -77,11 +77,18 @@ const String changeRoleCommand = 'changeRole';
 /// (FR-6).
 const String transferOwnershipCommand = 'transferOwnership';
 
+/// Name of the Command that removes another member (FR-6).
+const String removeMemberCommand = 'removeMember';
+
+/// Name of the Command that takes the user out of a household (FR-6).
+const String leaveHouseholdCommand = 'leaveHousehold';
+
 /// Fixed `reason` of every [MemberCommandFailedError] report.
 const String memberCommandFailedReason = 'member command failed';
 
-/// Reported to the `ErrorReporter` when `changeRole` or
-/// `transferOwnership` fails for a reason other than the network. Holds
+/// Reported to the `ErrorReporter` when `changeRole`, `transferOwnership`,
+/// `removeMember` or `leaveHousehold` fails for a reason other than the
+/// network. Holds
 /// only the name of the [command] and the error [code], never the message,
 /// the details, a uid, a household ID or a name (AD-15).
 @immutable
@@ -89,7 +96,8 @@ final class MemberCommandFailedError implements Exception {
   /// Creates the report of [command] failing with [code].
   const new(this.command, this.code);
 
-  /// [changeRoleCommand] or [transferOwnershipCommand].
+  /// [changeRoleCommand], [transferOwnershipCommand],
+  /// [removeMemberCommand] or [leaveHouseholdCommand].
   final String command;
 
   /// The `FirebaseFunctionsException.code`, or [unexpectedCode].
@@ -102,9 +110,11 @@ final class MemberCommandFailedError implements Exception {
   String toString() => 'MemberCommandFailedError($command, $code)';
 }
 
-/// The [Failure] for a `changeRole` or `transferOwnership` error [code]: no
-/// connection; the user may not manage members (`permission-denied`); the
-/// member is not active (`not-found`); the member is the user or the owner
+/// The [Failure] for an error [code] of a member Command (`changeRole`,
+/// `transferOwnership`, `removeMember`, `leaveHousehold`): no connection;
+/// the user may not manage members, or is not an active member
+/// (`permission-denied`); the member is not active (`not-found`); the
+/// member is the user or the owner, or the owner tries to leave
 /// (`failed-precondition`); anything else is rejected.
 Failure memberCommandFailureFromCode(String code) {
   if (isCommandNetworkErrorCode(code)) return const NetworkRequiredFailure();
@@ -134,6 +144,19 @@ Map<String, Object> transferOwnershipPayload({
   required String householdId,
   required String memberUid,
 }) => {'household_id': householdId, 'member_uid': memberUid};
+
+/// The request data of `removeMember`: remove member [memberUid] from
+/// household [householdId].
+Map<String, Object> removeMemberPayload({
+  required String householdId,
+  required String memberUid,
+}) => {'household_id': householdId, 'member_uid': memberUid};
+
+/// The request data of `leaveHousehold`: take the user out of household
+/// [householdId].
+Map<String, Object> leaveHouseholdPayload(String householdId) => {
+  'household_id': householdId,
+};
 
 /// The data of a new invite document: exactly `id`, `code`, `role`,
 /// `created_by`, and `created_at` and `server_updated_at` set by the server
@@ -269,8 +292,9 @@ Future<Result<WriteAck, Failure>> awaitServerAck(
 ///   writes go up and the invite exists but never works.
 /// - [revokeInvite] updates `revoked_at` and `server_updated_at` and waits
 ///   the same way; a revoke not confirmed in time stays queued.
-/// - [changeRole] and [transferOwnership] call the Commands `changeRole`
-///   and `transferOwnership` in [functionsRegion]
+/// - [changeRole], [transferOwnership], [removeMember] and
+///   [leaveHousehold] call the Commands of the same names in
+///   [functionsRegion]
 ///   ([memberCommandFailureFromCode]); on web, the SDK's answer to a
 ///   request that never left the device counts as no connection
 ///   ([isWebOfflineError]).
@@ -438,6 +462,22 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
       memberUid: memberUid,
     ),
   );
+
+  @override
+  Future<Result<void, Failure>> removeMember({
+    required String householdId,
+    required String memberUid,
+  }) => _callMemberCommand(
+    removeMemberCommand,
+    () => removeMemberPayload(householdId: householdId, memberUid: memberUid),
+  );
+
+  @override
+  Future<Result<void, Failure>> leaveHousehold(String householdId) =>
+      _callMemberCommand(
+        leaveHouseholdCommand,
+        () => leaveHouseholdPayload(householdId),
+      );
 
   Future<Result<void, Failure>> _callMemberCommand(
     String command,

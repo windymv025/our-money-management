@@ -560,6 +560,11 @@ void main() {
         ),
         {'household_id': householdId, 'member_uid': 'uid-lan'},
       );
+      expect(
+        removeMemberPayload(householdId: householdId, memberUid: 'uid-lan'),
+        {'household_id': householdId, 'member_uid': 'uid-lan'},
+      );
+      expect(leaveHouseholdPayload(householdId), {'household_id': householdId});
     });
 
     test('memberCommandFailureFromCode maps every code', () {
@@ -617,6 +622,12 @@ void main() {
     Future<Result<void, Failure>> transfer(FirestoreMembersRepository r) =>
         r.transferOwnership(householdId: householdId, memberUid: 'uid-lan');
 
+    Future<Result<void, Failure>> remove(FirestoreMembersRepository r) =>
+        r.removeMember(householdId: householdId, memberUid: 'uid-lan');
+
+    Future<Result<void, Failure>> leave(FirestoreMembersRepository r) =>
+        r.leaveHousehold(householdId);
+
     for (final (name, command, call, payload) in [
       (
         changeRoleCommand,
@@ -636,6 +647,18 @@ void main() {
           householdId: householdId,
           memberUid: 'uid-lan',
         ),
+      ),
+      (
+        removeMemberCommand,
+        remove,
+        'removeMember',
+        removeMemberPayload(householdId: householdId, memberUid: 'uid-lan'),
+      ),
+      (
+        leaveHouseholdCommand,
+        leave,
+        'leaveHousehold',
+        leaveHouseholdPayload(householdId),
       ),
     ]) {
       group(call, () {

@@ -500,6 +500,20 @@ typedef PageReloader = void Function();
 @Riverpod(keepAlive: true)
 PageReloader pageReloader(Ref ref) => reloadPage;
 
+/// Restarts the whole app: drops every provider (so every listener
+/// closes), awaits [whileStopped], then builds the app again from scratch
+/// (on web, reloads the page instead).
+typedef AppRestarter = Future<void> Function(
+  Future<void> Function() whileStopped,
+);
+
+/// Restarts the app, for clearing the Firestore cache once a membership
+/// ended (AD-15). `AppRestartScope` overrides it around the app's
+/// `ProviderScope`; without that scope (tests) it only runs `whileStopped`.
+@Riverpod(keepAlive: true)
+AppRestarter appRestarter(Ref ref) =>
+    (whileStopped) => whileStopped();
+
 /// The app's single [HomeScreenHintService], which tells whether S5 ("Thêm
 /// vào màn hình chính") should show. [NoHomeScreenHintService] (never) by
 /// default; overridden in `bootstrap` with the browser's on web. Tests

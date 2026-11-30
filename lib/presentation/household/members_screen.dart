@@ -12,10 +12,12 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/household/invite_use_cases.dart';
+import 'package:our_money/domain/household/member_exit.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -84,8 +86,9 @@ String inviteShareMessage(
 ///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
 ///   are hidden, not greyed out, and the invites are not read
 ///   ([pendingInvitesProvider]); they go as soon as the role changes.
-///
-/// "Rời Hộ" and removing members come with a later story.
+/// - At the end, once the members are read, "Rời Hộ" as [leaveOptionOf]
+///   the user's role and the number of active members says
+///   ([LeaveHouseholdSection]).
 class MembersScreenBody extends ConsumerWidget {
   /// Creates the content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -144,8 +147,276 @@ class MembersScreenBody extends ConsumerWidget {
                 MembersSectionHeading(l10n.pendingInvitesHeading),
                 const _PendingInvites(),
               ],
+              if (members case AsyncData(value: final list))
+                LeaveHouseholdSection(members: list, uid: uid),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Rời Hộ" at the end of S21, as [leaveOptionOf] the user's role in the
+/// household shown and the number of active [members] says:
+///
+/// - [LeaveOption.leave]: "Rời Hộ" (in `error`) asks first: the user can
+///   no longer read or write the book, their transactions stay, their
+///   private funds here are deleted for good (nobody can see or restore
+///   them, the user included), so export to a file first. "Rời Hộ" then
+///   calls [HouseholdExitController.leave]: while it runs the button is
+///   off with a progress ring; done, the app clears the device and opens
+///   another household or S3. With no connection the snackbar says "Cần
+///   mạng để rời Hộ" with "Thử lại"; any other failure shows its message.
+/// - [LeaveOption.transferFirst] (the owner, with others): "Rời Hộ" opens
+///   "Chọn Chủ hộ mới" ([LeaveOwnerSheet]), which leads to S22 of the
+///   member chosen.
+/// - [LeaveOption.none] (the owner alone): nothing.
+class LeaveHouseholdSection extends ConsumerWidget {
+  /// Creates the section for the active [members] of the household shown,
+  /// the user being [uid].
+  const new({super.key, required this.members, required this.uid});
+
+  /// The active members of the household shown.
+  final List<HouseholdMember> members;
+
+  /// The signed-in user's uid.
+  final String? uid;
+
+  Future<void> _leave(
+    BuildContext context,
+    WidgetRef ref,
+    CurrentHousehold household,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    // Read before any await: the controller is kept alive, so "Thử lại"
+    // still works after S21 is gone; this widget's ref would not.
+    final controller = ref.read(householdExitControllerProvider.notifier);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ConfirmDialog(
+        title: l10n.leaveHouseholdTitle(household.name),
+        body: l10n.leaveHouseholdBody,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: dialogContext.appColors.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.leaveHouseholdAction),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false) || !context.mounted) return;
+    await _send(ScaffoldMessenger.of(context), controller, household.id);
+  }
+
+  static Future<void> _send(
+    ScaffoldMessengerState messenger,
+    HouseholdExitController controller,
+    String householdId,
+  ) async {
+    final result = await controller.leave(householdId);
+    if (result == null || !messenger.mounted) return;
+    // In the language shown by then; the messenger outlives S21.
+    final strings = AppLocalizations.of(messenger.context);
+    final (message, retry) = switch (result) {
+      // The device is being cleared; nothing to say here.
+      Ok() => (null, false),
+      Err(error: NetworkRequiredFailure()) => (
+        strings.leaveHouseholdNetworkRequired,
+        true,
+      ),
+      Err(:final error) => (failureMessage(strings, error), false),
+    };
+    if (message == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: retry
+              ? SnackBarAction(
+                  label: strings.authTryAgain,
+                  onPressed: () =>
+                      unawaited(_send(messenger, controller, householdId)),
+                )
+              : null,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    if (household == null) return const SizedBox.shrink();
+    final option = leaveOptionOf(household.role, members.length);
+    if (option == LeaveOption.none) return const SizedBox.shrink();
+    final leaving = ref.watch(
+      householdExitControllerProvider.select(
+        (state) => state.phase == HouseholdExitPhase.leaving,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppSpacing.spaceSm,
+        right: AppSpacing.spaceSm,
+        top: AppSpacing.spaceLg,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: context.appColors.error,
+          ),
+          onPressed: leaving
+              ? null
+              : () => unawaited(
+                  option == LeaveOption.leave
+                      ? _leave(context, ref, household)
+                      : showLeaveOwnerSheet(
+                          context,
+                          members: [
+                            for (final member in members)
+                              if (member.uid != uid) member,
+                          ],
+                        ),
+                ),
+          icon: leaving
+              ? const SizedBox.square(
+                  dimension: leaveProgressSize,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.logout),
+          label: Text(l10n.leaveHouseholdAction),
+        ),
+      ),
+    );
+  }
+}
+
+/// Size of the progress ring of "Rời Hộ" while `leaveHousehold` runs.
+const double leaveProgressSize = 18;
+
+/// Opens the [LeaveOwnerSheet] for [members] over the whole app as a
+/// DESIGN `bottom-sheet`.
+Future<void> showLeaveOwnerSheet(
+  BuildContext context, {
+  required List<HouseholdMember> members,
+}) => showAppModalBottomSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => LeaveOwnerSheet(members: members),
+);
+
+/// "Chọn Chủ hộ mới", for the owner who wants to leave while others are in
+/// the household: ownership must move first. Lists the other [members];
+/// tapping one closes the sheet and opens their S22, where "Chuyển quyền
+/// Chủ hộ" is.
+class LeaveOwnerSheet extends StatelessWidget {
+  /// Creates the sheet of the other active [members].
+  const new({super.key, required this.members});
+
+  /// The active members other than the user.
+  final List<HouseholdMember> members;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.margin,
+          0,
+          AppSpacing.margin,
+          AppSpacing.spaceLg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.leaveOwnerTitle,
+                      style: AppTypography.headlineSm.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.spaceSm),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l10n.commonClose),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.leaveOwnerBody,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    for (final member in members)
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: () {
+                                final router = GoRouter.of(context);
+                                Navigator.of(context).pop();
+                                router.go(AppRoutes.memberDetail(member.uid));
+                              },
+                              borderRadius: radius,
+                              child: TwoLineRow(
+                                leading: ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.person_outline,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                title: memberLabel(l10n, member, isYou: false),
+                                subtitle: roleLabel(l10n, member.role),
+                                trailing: ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

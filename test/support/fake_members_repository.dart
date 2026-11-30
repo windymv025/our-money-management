@@ -61,16 +61,21 @@ typedef ChangeRoleCall = ({
 /// One [HouseholdMembersRepository.transferOwnership] call.
 typedef TransferCall = ({String householdId, String memberUid});
 
+/// One [HouseholdMembersRepository.removeMember] call.
+typedef RemoveCall = ({String householdId, String memberUid});
+
 /// A [HouseholdMembersRepository] for tests: members and invites are set
 /// by hand ([emitMembers], [emitInvites], [membersError], [invitesError]);
 /// every call is kept ([created], [revoked], [inviteListens]); writes answer
 /// with [createResult] and [revokeResult] (success by default), after
 /// [hold] when set. A successful create adds the invite at [testNow], and a
 /// confirmed or queued revoke marks it revoked, as the device cache would.
-/// The member Commands keep their calls ([roleChanges], [transfers]) and
-/// answer [changeRoleResult] and [transferResult] (success by default),
-/// after [hold] when set; on success the members change as the server
-/// would write them, and the listeners hear it.
+/// The member Commands keep their calls ([roleChanges], [transfers],
+/// [removals], [leaves]) and answer [changeRoleResult], [transferResult],
+/// [removeResult] and [leaveResult] (success by default), after [hold]
+/// when set; on success the members change as the server would write them
+/// (a removed or departed member keeps their document with the new
+/// status), and the listeners hear it.
 class FakeMembersRepository implements HouseholdMembersRepository {
   /// A repository with `members` (by default [testMembers]) and
   /// `invites` (by default none).
@@ -121,8 +126,20 @@ class FakeMembersRepository implements HouseholdMembersRepository {
   /// The answer of [transferOwnership].
   Result<void, Failure> transferResult = const Ok(null);
 
-  /// The uid of the user who calls [transferOwnership], made an editor on
-  /// success: the signed-in test user by default.
+  /// Every [removeMember] call, in order.
+  final List<RemoveCall> removals = [];
+
+  /// The household ID of every [leaveHousehold] call, in order.
+  final List<String> leaves = [];
+
+  /// The answer of [removeMember].
+  Result<void, Failure> removeResult = const Ok(null);
+
+  /// The answer of [leaveHousehold].
+  Result<void, Failure> leaveResult = const Ok(null);
+
+  /// The uid of the user who calls [transferOwnership] (made an editor on
+  /// success) and [leaveHousehold]: the signed-in test user by default.
   String callerUid = testOwnerMember.uid;
 
   /// When set, every write waits for it before answering.
@@ -262,6 +279,40 @@ class FakeMembersRepository implements HouseholdMembersRepository {
     }
     return result;
   }
+
+  @override
+  Future<Result<void, Failure>> removeMember({
+    required String householdId,
+    required String memberUid,
+  }) async {
+    removals.add((householdId: householdId, memberUid: memberUid));
+    await hold?.future;
+    final result = removeResult;
+    if (result.isOk) _endMembership(memberUid, MemberStatus.removed);
+    return result;
+  }
+
+  @override
+  Future<Result<void, Failure>> leaveHousehold(String householdId) async {
+    leaves.add(householdId);
+    await hold?.future;
+    final result = leaveResult;
+    if (result.isOk) _endMembership(callerUid, MemberStatus.left);
+    return result;
+  }
+
+  void _endMembership(String uid, MemberStatus status) => emitMembers([
+    for (final member in _members)
+      if (member.uid == uid)
+        HouseholdMember(
+          uid: member.uid,
+          displayName: member.displayName,
+          role: member.role,
+          status: status,
+        )
+      else
+        member,
+  ]);
 
   static HouseholdMember _withRole(
     HouseholdMember member,
