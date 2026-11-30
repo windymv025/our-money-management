@@ -12,6 +12,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
     show functionsRegion;
@@ -292,6 +293,10 @@ Future<Result<WriteAck, Failure>> awaitServerAck(
 ///   writes go up and the invite exists but never works.
 /// - [revokeInvite] updates `revoked_at` and `server_updated_at` and waits
 ///   the same way; a revoke not confirmed in time stays queued.
+/// - Offline ([connectivity]), [createInvite] and the Commands below fail
+///   at once with [NetworkRequiredFailure], writing and calling nothing;
+///   [revokeInvite] writes without waiting and answers
+///   [WriteAck.queued].
 /// - [changeRole], [transferOwnership], [removeMember] and
 ///   [leaveHousehold] call the Commands of the same names in
 ///   [functionsRegion]
@@ -315,9 +320,16 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
     this.ackTimeout = inviteAckTimeout,
     this.isWeb = kIsWeb,
     DateTime Function()? clock,
+    this.connectivity,
   }) : _firestoreOverride = firestore,
        _functionsOverride = functions,
        _clock = clock ?? DateTime.now;
+
+  /// Checked before every Command and invite write ([mayReachCommands]).
+  /// Offline, [createInvite] and the Commands fail at once with
+  /// [NetworkRequiredFailure], and [revokeInvite] is queued without waiting.
+  /// `null` checks nothing.
+  final ConnectivityService? connectivity;
 
   final FirebaseFirestore? _firestoreOverride;
   final FirebaseFunctions? _functionsOverride;
@@ -397,6 +409,11 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
 
   @override
   Future<Result<void, Failure>> createInvite(NewInvite invite) async {
+    // Offline the owner could not share it anyway: nothing is written, so
+    // no write and no revoke wait in the device queue.
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
     final DocumentReference<Map<String, dynamic>> ref;
     final Future<void> write;
     try {
@@ -423,7 +440,8 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
   Future<Result<WriteAck, Failure>> revokeInvite({
     required String householdId,
     required String inviteId,
-  }) {
+  }) async {
+    final online = await mayReachCommands(connectivity);
     final Future<void> write;
     try {
       write = _collection(
@@ -432,9 +450,14 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
       ).doc(inviteId).update(revokeInviteData());
     } on Object {
       _reportWrite(InviteWriteFailedError.unexpectedCode);
-      return Future.value(const Err(SyncRejectedFailure()));
+      return const Err(SyncRejectedFailure());
     }
-    return awaitServerAck(write, ackTimeout, report: _reportWrite);
+    if (!online) {
+      // Firestore queues it and sends it once the connection is back.
+      _queue(write);
+      return const Ok(WriteAck.queued);
+    }
+    return await awaitServerAck(write, ackTimeout, report: _reportWrite);
   }
 
   @override
@@ -483,6 +506,9 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
     String command,
     Map<String, Object> Function() payload,
   ) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
     try {
       await _functions.httpsCallable(command).call<Object?>(payload());
       return const Ok(null);

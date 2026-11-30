@@ -304,7 +304,9 @@ class FirebaseAuthService implements AuthService {
 
   /// Keeps nothing on a shared computer: the Auth session lives in memory
   /// only, and the Firestore cache too. The Firestore setting only takes
-  /// effect before the first Firestore use.
+  /// effect before the first Firestore use. The settings setter merges it
+  /// into the persistent ones set at start (`firestoreCacheSettings`), so
+  /// only `persistenceEnabled` changes.
   Future<void> _useSharedDeviceSettings() async {
     await _auth.setPersistence(Persistence.NONE);
     _firestore.settings = const Settings(persistenceEnabled: false);

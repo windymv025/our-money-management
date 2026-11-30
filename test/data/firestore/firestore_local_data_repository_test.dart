@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/cache_clear_marker.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 
 import '../../support/fake_error_reporter.dart';
@@ -24,6 +25,31 @@ class _FakeFirestore extends Fake implements FirebaseFirestore {
     final error = clearError;
     if (error != null) throw error;
   }
+}
+
+/// A [CacheClearMarker] in memory.
+class _FakeMarker implements CacheClearMarker {
+  @override
+  bool isSet = false;
+
+  @override
+  void set() => isSet = true;
+
+  @override
+  void unset() => isSet = false;
+}
+
+/// A [CacheClearMarker] that is always set: removing it does nothing, as
+/// when `localStorage` is blocked.
+class _StuckMarker implements CacheClearMarker {
+  @override
+  bool get isSet => true;
+
+  @override
+  void set() {}
+
+  @override
+  void unset() {}
 }
 
 /// The real cache clearing runs on the Emulator in the automation test;
@@ -110,6 +136,121 @@ void main() {
       (reporter.recorded.single.error as ClearLocalDataFailedError).code,
       'no-app',
     );
+  });
+
+  group('another tab holds the web cache', () {
+    late _FakeMarker marker;
+
+    FirestoreLocalDataRepository repositoryOn({required bool isWeb}) =>
+        FirestoreLocalDataRepository(
+          reporter: reporter,
+          firestore: firestore,
+          marker: marker,
+          isWeb: isWeb,
+        );
+
+    setUp(() => marker = _FakeMarker());
+
+    test(
+      'a failed clear on web leaves the mark, and reports as before',
+      () async {
+        firestore.clearError = FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'failed-precondition',
+        );
+
+        await repositoryOn(isWeb: true).clear();
+        await pumpEventQueue();
+
+        expect(marker.isSet, isTrue);
+        expect(
+          (reporter.recorded.single.error as ClearLocalDataFailedError).code,
+          'failed-precondition',
+        );
+      },
+    );
+
+    test('a failed clear outside the web leaves no mark', () async {
+      firestore.clearError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'failed-precondition',
+      );
+
+      await repositoryOn(isWeb: false).clear();
+
+      expect(marker.isSet, isFalse);
+    });
+
+    test('a clear that works leaves no mark', () async {
+      await repositoryOn(isWeb: true).clear();
+
+      expect(marker.isSet, isFalse);
+    });
+
+    test('clearLeftovers without a mark does nothing', () async {
+      expect(await repositoryOn(isWeb: true).clearLeftovers(), isFalse);
+      expect(firestore.calls, isEmpty);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test(
+      'clearLeftovers with a mark clears the cache (the instance has not '
+      'run, so no terminate), removes the mark and asks for a reload',
+      () async {
+        marker.set();
+
+        expect(await repositoryOn(isWeb: true).clearLeftovers(), isTrue);
+        expect(firestore.calls, ['clearPersistence']);
+        expect(marker.isSet, isFalse);
+        expect(reporter.recorded, isEmpty);
+      },
+    );
+
+    test('clearLeftovers that fails again keeps the mark, reports the code '
+        'only and lets the app open', () async {
+      marker.set();
+      firestore.clearError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'failed-precondition',
+        message: 'lan@example.com has another tab open',
+      );
+
+      expect(await repositoryOn(isWeb: true).clearLeftovers(), isFalse);
+      await pumpEventQueue();
+
+      expect(marker.isSet, isTrue);
+      final report = reporter.recorded.single;
+      expect(
+        (report.error as ClearLocalDataFailedError).code,
+        'failed-precondition',
+      );
+      expect(report.reason, clearLocalDataFailedReason);
+      expect('${report.error}', isNot(contains('lan@example.com')));
+    });
+
+    test('clearLeftovers whose mark cannot be removed lets the app open '
+        'without a reload, so it does not reload at every start', () async {
+      final stuck = _StuckMarker();
+      final repository = FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marker: stuck,
+        isWeb: true,
+      );
+
+      expect(await repository.clearLeftovers(), isFalse);
+      expect(firestore.calls, ['clearPersistence']);
+      expect(stuck.isSet, isTrue);
+    });
+
+    test('outside the web, the default mark is never set', () async {
+      final repository = FirestoreLocalDataRepository(firestore: firestore);
+      expect(repository.marker.isSet, isFalse);
+      repository.marker.set();
+      expect(repository.marker.isSet, isFalse);
+      expect(await repository.clearLeftovers(), isFalse);
+      expect(firestore.calls, isEmpty);
+    });
   });
 }
 

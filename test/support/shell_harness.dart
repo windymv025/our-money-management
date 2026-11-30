@@ -11,6 +11,7 @@ import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/services/connectivity_service.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_household_repository.dart';
@@ -42,7 +43,8 @@ const Size expandedSize = Size(1280, 800);
 /// default a [FakeMembersRepository]), sharing through [sharer] (by default
 /// one that opens) and invite links at [inviteOrigin] (by default
 /// [testInviteOrigin]; none unless [withInviteOrigin]), with the user
-/// settings of [settings] (by default a [FakeUserSettingsRepository]). Lets
+/// settings of [settings] (by default a [FakeUserSettingsRepository]),
+/// online or not as [connectivity] says (by default always online). Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
@@ -61,6 +63,7 @@ Future<GoRouter> pumpShell(
   TextSharer? sharer,
   Uri? inviteOrigin,
   bool withInviteOrigin = true,
+  ConnectivityService? connectivity,
   bool settle = true,
 }) async {
   setUpTestView(
@@ -110,6 +113,8 @@ Future<GoRouter> pumpShell(
         inviteLinkOriginProvider.overrideWithValue(
           withInviteOrigin ? inviteOrigin ?? testInviteOrigin : null,
         ),
+        if (connectivity != null)
+          connectivityServiceProvider.overrideWithValue(connectivity),
       ],
       child: MaterialApp.router(
         routerConfig: router,

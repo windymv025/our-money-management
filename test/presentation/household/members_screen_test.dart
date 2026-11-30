@@ -16,9 +16,11 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_members_repository.dart';
+import '../../support/offline_command_repositories.dart';
 import '../../support/shell_harness.dart';
 
 /// Operating systems with their own goldens: run `flutter test
@@ -965,4 +967,28 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('offline through the Firestore adapter (Story 2.8): "Cần mạng" '
+      'for a new invite at once, with "Thử lại", and nothing is written', (
+    tester,
+  ) async {
+    final connectivity = FakeConnectivityService.offline();
+    final members = OfflineCommandsMembersRepository(
+      FakeMembersRepository(),
+      connectivity: connectivity,
+    );
+    await pumpShell(
+      tester,
+      location: _membersPath,
+      members: members,
+      connectivity: connectivity,
+    );
+    await createInvite(tester, vi);
+
+    expect(find.text(vi.inviteNetworkRequired), findsOneWidget);
+    expect(inSheet(find.text(vi.authTryAgain)), findsOneWidget);
+    expect(find.text(vi.inviteCodeLabel), findsNothing);
+    expect(members.firestore.paths, isEmpty);
+    expect(members.reporter.recorded, isEmpty);
+  });
 }

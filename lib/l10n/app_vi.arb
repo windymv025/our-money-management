@@ -1224,5 +1224,22 @@
   "householdExitCleaning": "Đang xoá dữ liệu Hộ khỏi máy…",
   "@householdExitCleaning": {
     "description": "Shown with a progress ring while the household data is removed from the device, after a membership ended."
+  },
+  "offlineBanner": "Offline · sẽ đồng bộ khi có mạng",
+  "@offlineBanner": {
+    "description": "Neutral band under the top bar (or at the top of the content) while the device is offline; also what screen readers hear once when the connection is lost. The app keeps working on the data kept on the device."
+  },
+  "onlineAgainAnnouncement": "Đã có mạng",
+  "@onlineAgainAnnouncement": {
+    "description": "Screen-reader announcement, said once, when the device is online again after being offline. Never shown on screen."
+  },
+  "homePendingSyncCount": "{count, plural, other{{count} Giao dịch chờ đồng bộ}}",
+  "@homePendingSyncCount": {
+    "description": "Sync status at the top of Home: how many transactions on this device are not on the server yet. Hidden when 0; never replaced by an 'all up to date' line.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

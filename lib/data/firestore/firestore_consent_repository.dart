@@ -8,6 +8,7 @@ import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart'
     show functionsRegion;
@@ -122,6 +123,8 @@ PolicyInfo policyInfoFrom(Map<String, Object?>? data) => PolicyInfo(
 /// - [record] calls `recordConsent` in [functionsRegion] with the platform
 ///   and the app version. It never throws; an unexpected error goes to
 ///   [reporter] as a [RecordConsentFailedError] with the error code only.
+///   Offline ([connectivity]) it fails at once with
+///   [NetworkRequiredFailure], without calling the Command.
 class FirestoreConsentRepository implements ConsentRepository {
   /// Creates the repository. [firestore] and [functions] default to the
   /// instances of the default Firebase app, read only when needed; [isWeb]
@@ -132,9 +135,14 @@ class FirestoreConsentRepository implements ConsentRepository {
     FirebaseFunctions? functions,
     this.isWeb = kIsWeb,
     Future<String> Function()? appVersion,
+    this.connectivity,
   }) : _firestoreOverride = firestore,
        _functionsOverride = functions,
        _appVersion = appVersion ?? _installedAppVersion;
+
+  /// Checked before `recordConsent` ([mayReachCommands]): offline, [record]
+  /// fails at once with [NetworkRequiredFailure]. `null` checks nothing.
+  final ConnectivityService? connectivity;
 
   final FirebaseFirestore? _firestoreOverride;
   final FirebaseFunctions? _functionsOverride;
@@ -233,6 +241,9 @@ class FirestoreConsentRepository implements ConsentRepository {
     required int policyVersion,
     required String locale,
   }) async {
+    if (!await mayReachCommands(connectivity)) {
+      return const Err(NetworkRequiredFailure());
+    }
     try {
       final payload = consentPayload(
         choices: choices,

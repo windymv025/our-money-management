@@ -2,6 +2,8 @@
 /// from a Command's own answer.
 library;
 
+import 'package:our_money/services/connectivity_service.dart';
+
 /// `FirebaseFunctionsException` codes that mean the device could not reach
 /// the Command.
 const Set<String> commandNetworkErrorCodes = {
@@ -23,3 +25,18 @@ bool isWebOfflineError({
   required String code,
   required String? message,
 }) => isWeb && code == 'internal' && message == 'internal';
+
+/// Whether a Command may be sent: `false` only when [connectivity] says the
+/// device is offline. `true` without [connectivity] (no check) and when it
+/// fails (it never does by contract), so nothing is blocked by mistake.
+///
+/// Offline, the adapters fail at once with `NetworkRequiredFailure`, without
+/// calling the Command or reporting anything (Story 2.8).
+Future<bool> mayReachCommands(ConnectivityService? connectivity) async {
+  if (connectivity == null) return true;
+  try {
+    return await connectivity.isOnline();
+  } on Object {
+    return true;
+  }
+}

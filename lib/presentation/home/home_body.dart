@@ -9,6 +9,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -18,7 +19,9 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
 
 /// Home of the current household: "Kỳ này" with the [PeriodCard], then
-/// "Số dư".
+/// "Số dư". Above them, the sync status: a [PendingSyncPill] "N Giao dịch
+/// chờ đồng bộ" while changes wait to sync, and nothing at 0, while the
+/// count loads or when it cannot be read (UX-DR384).
 ///
 /// A new household has no money account yet (Epic 3 adds the book), so the
 /// Period card shows 0 and "Số dư" is the "Chưa có Tài khoản tiền" empty
@@ -58,6 +61,9 @@ class HomeBody extends ConsumerWidget {
       startDay: current.periodStartDay,
       today: today,
     );
+    final pending = ref.watch(
+      pendingChangeCountProvider.select((count) => count.value ?? 0),
+    );
     return SingleChildScrollView(
       padding: padding.copyWith(
         top: padding.top + AppSpacing.spaceSmMd,
@@ -66,6 +72,13 @@ class HomeBody extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (pending > 0) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PendingSyncPill(l10n.homePendingSyncCount(pending)),
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+          ],
           _SectionHeading(l10n.homePeriodHeading),
           const SizedBox(height: AppSpacing.spaceSm),
           PeriodCard(

@@ -19,7 +19,9 @@ import 'package:our_money/presentation/splash/splash_screen.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/offline_command_repositories.dart';
 
 /// Operating systems with their own goldens, as for the other goldens: run
 /// `flutter test --update-goldens` on both (Linux in WSL on Windows) after
@@ -567,4 +569,35 @@ void main() {
       ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('offline through the Firestore adapter (Story 2.8): "Cần mạng '
+      'để tạo Hộ" with "Thử lại" at once, and no Command is called', (
+    tester,
+  ) async {
+    final connectivity = FakeConnectivityService.offline();
+    final households = OfflineCommandsHouseholdRepository(
+      FakeHouseholdRepository.none(),
+      connectivity: connectivity,
+    );
+    await pumpAuthApp(
+      tester,
+      auth: FakeAuthService.signedIn(),
+      households: households,
+      connectivity: connectivity,
+    );
+
+    await tester.enterText(_nameField, 'Nhà Minh');
+    await _create(tester, l10n);
+
+    expect(find.text(l10n.createHouseholdNetworkRequired), findsOneWidget);
+    expect(find.text(l10n.authTryAgain), findsOneWidget);
+    expect(find.text(l10n.offlineBanner), findsOneWidget);
+    expect(pathOf(tester), AppRoutes.createHousehold);
+
+    await tapText(tester, l10n.authTryAgain);
+    expect(find.text(l10n.createHouseholdNetworkRequired), findsOneWidget);
+    expect(connectivity.checks, 2);
+    expect(households.functions.names, isEmpty);
+    expect(households.reporter.recorded, isEmpty);
+  });
 }
