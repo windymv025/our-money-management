@@ -344,9 +344,37 @@ automation tests directly against it. Never run emulators:exec or emulators:star
 $UNATTENDED_RULES"
 }
 
+# A fresh Emulator for each build and each quick-check run: a test killed
+# mid-transaction can leave Firestore locks behind ("Transaction lock
+# timeout"), and then clearFirestore fails with HTTP 500 for every later run.
+restart_shared_emulator() {
+  [ "${OURMONEY_SHARED_EMULATOR:-}" = 1 ] || return 0
+  local num_before=${NUM:-} port waited=0
+  stop_emulator
+  free_emulator_ports
+  for port in $EMULATOR_PORTS; do
+    while port_answers "$port"; do
+      sleep 2
+      waited=$((waited + 2))
+      [ "$waited" -lt 60 ] || stop "port $port is still in use after stopping the Emulator"
+    done
+  done
+  NUM=epic-$EPIC
+  start_emulator
+  NUM=$num_before
+}
+
+# Under Git Bash the Java emulators can outlive the npx tree that started
+# them; kill whatever still listens on the Emulator ports.
+free_emulator_ports() {
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -Command "Get-NetTCPConnection -State Listen -LocalPort 4000,4400,4500,5001,8080,9099,9150,9199 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { taskkill /T /F /PID \$_ 2>\$null | Out-Null }" >/dev/null 2>&1 || true
+}
+
 stop_shared_emulator() {
   [ "${OURMONEY_SHARED_EMULATOR:-}" = 1 ] || return 0
   stop_emulator
+  free_emulator_ports
   unset OURMONEY_SHARED_EMULATOR
 }
 
@@ -541,6 +569,7 @@ quick_gate() {
   local attempt=0 out
   while :; do
     out=$LOG_DIR/$NUM-quick-$attempt.log
+    restart_shared_emulator
     log "quick checks for story $LABEL (log: $out)"
     if bash "$LOCAL_CI_SCRIPT" quick >"$out" 2>&1; then
       require_clean_tree
@@ -671,6 +700,7 @@ run_batch() {
       LABEL=${NUM/-/.}
       log "next story: $LABEL ($STATUS) on $BRANCH"
       [ "$STATUS" != review ] || stop "story $LABEL is 'review': finish it by hand and mark it done"
+      restart_shared_emulator
       build_story
       quick_gate
       mark_story_done
