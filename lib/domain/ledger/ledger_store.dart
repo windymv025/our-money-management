@@ -8,6 +8,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -41,7 +42,11 @@ enum LedgerChannel {
 
   /// `households/{hid}/private/{membershipId}/history`: the edit history of
   /// the private zone (Story 3.12).
-  privateHistory;
+  privateHistory,
+
+  /// `households/{hid}/templates`: the transaction templates of the shared
+  /// book (Story 3.14).
+  sharedTemplates;
 
   /// Whether the channel is in the private zone.
   bool get isPrivate => switch (this) {
@@ -49,7 +54,8 @@ enum LedgerChannel {
     sharedTransactions ||
     sharedAccountGroups ||
     sharedCategories ||
-    sharedHistory => false,
+    sharedHistory ||
+    sharedTemplates => false,
     privateAccounts ||
     privateTransactions ||
     privateTransferSides ||
@@ -99,6 +105,8 @@ final class LedgerSourceState {
     Map<String, Category> categories = const {},
     Map<String, EntryStamp> categoryStamps = const {},
     Map<String, HistoryEntry> history = const {},
+    Map<String, TransactionTemplate> templates = const {},
+    Map<String, EntryStamp> templateStamps = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
@@ -110,6 +118,8 @@ final class LedgerSourceState {
        categories = Map.unmodifiable(categories),
        categoryStamps = Map.unmodifiable(categoryStamps),
        history = Map.unmodifiable(history),
+       templates = Map.unmodifiable(templates),
+       templateStamps = Map.unmodifiable(templateStamps),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -144,6 +154,12 @@ final class LedgerSourceState {
   /// entry has no optimistic version: the Firestore cache holds the
   /// entries written on this device until the server has them.
   final Map<String, HistoryEntry> history;
+
+  /// Every transaction template, deleted ones included, by ID (Story 3.14).
+  final Map<String, TransactionTemplate> templates;
+
+  /// The stamp of each template in [templates], by ID.
+  final Map<String, EntryStamp> templateStamps;
 
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
@@ -208,6 +224,7 @@ final class LedgerStore {
   final Map<String, _Overlay<Transaction>> _transactionOverlays = {};
   final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final Map<String, _Overlay<Category>> _categoryOverlays = {};
+  final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
   bool _disposed = false;
@@ -270,6 +287,13 @@ final class LedgerStore {
             );
           case CategoryChange(:final after):
             _categoryOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case TemplateChange(:final after):
+            _templateOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -353,6 +377,7 @@ final class LedgerStore {
         AccountChange() => _accountOverlays,
         AccountGroupChange() => _groupOverlays,
         CategoryChange() => _categoryOverlays,
+        TemplateChange() => _templateOverlays,
       };
       final overlay = overlays[change.id];
       if (overlay == null || overlay.writeId != batch.writeId) continue;
@@ -380,7 +405,8 @@ final class LedgerStore {
         _accountOverlays.length +
         _transactionOverlays.length +
         _groupOverlays.length +
-        _categoryOverlays.length;
+        _categoryOverlays.length +
+        _templateOverlays.length;
     final before = count();
     _accountOverlays.removeWhere(
       (id, overlay) => settled(
@@ -410,6 +436,13 @@ final class LedgerStore {
         _synced.categories.containsKey(id),
       ),
     );
+    _templateOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.templateStamps[id],
+        _synced.templates.containsKey(id),
+      ),
+    );
     return count() != before;
   }
 
@@ -435,6 +468,11 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _categoryOverlays.entries)
         key: value.value,
     };
+    final templates = <String, TransactionTemplate>{
+      ..._synced.templates,
+      for (final MapEntry(:key, :value) in _templateOverlays.entries)
+        key: value.value,
+    };
     _current = LedgerState(
       snapshot: LedgerSnapshot(
         accounts: accounts.values,
@@ -442,6 +480,7 @@ final class LedgerStore {
         accountGroups: groups.values,
         categories: categories.values,
         history: _synced.history.values,
+        templates: templates.values,
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );

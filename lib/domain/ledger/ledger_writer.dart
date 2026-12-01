@@ -4,6 +4,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// What one write does to a ledger document (AD-12), stored in `write_op`.
@@ -288,6 +289,60 @@ final class CategoryChange extends LedgerChange {
 
   @override
   String toString() => 'CategoryChange(${op.wireName}, $id)';
+}
+
+/// A change to a transaction template (Story 3.14), always in the shared
+/// book. The app creates, updates and deletes templates; there is no
+/// restore screen.
+final class TemplateChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [template].
+  const new create(TransactionTemplate template)
+    : op = WriteOp.create,
+      after = template,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({
+    required TransactionTemplate this.before,
+    required this.after,
+  }) : op = WriteOp.update;
+
+  /// Soft-deletes [template] (as stored).
+  const new delete(TransactionTemplate template)
+    : op = WriteOp.delete,
+      after = template,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored template an update starts from; `null` for other
+  /// operations.
+  final TransactionTemplate? before;
+
+  /// The template to write: the new one for create and update, the stored
+  /// one for delete.
+  final TransactionTemplate after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TemplateChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'TemplateChange(${op.wireName}, $id)';
 }
 
 /// A main change and the companion records that must be written in the

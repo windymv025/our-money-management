@@ -38,13 +38,15 @@ void main() {
       AppDestination.moneyAccounts,
       AppDestination.funds,
       AppDestination.categories,
+      AppDestination.templates,
       AppDestination.trash,
       AppDestination.settings,
     ]);
   });
 
   testWidgets('compact: "Thành viên & Lời mời", "Cài đặt Hộ", "Tài khoản '
-      'tiền", "Quỹ", "Danh mục", "Thùng rác", "Cài đặt"', (tester) async {
+      'tiền", "Quỹ", "Danh mục", "Mẫu giao dịch", "Thùng rác", '
+      '"Cài đặt"', (tester) async {
     await pumpShell(tester, location: '/household');
 
     expect(find.byType(HouseholdHub), findsOneWidget);
@@ -55,6 +57,7 @@ void main() {
       vi.navMoneyAccounts,
       vi.navFunds,
       vi.navCategories,
+      vi.navTemplates,
       vi.navTrash,
       vi.navSettings,
     ]);
@@ -65,6 +68,7 @@ void main() {
         vi.navMoneyAccounts,
         vi.navFunds,
         vi.navCategories,
+        vi.navTemplates,
         vi.navTrash,
         vi.navSettings,
       ])

@@ -99,6 +99,44 @@ bool isPickableCategory(
   return parent == null || !parent.hidden;
 }
 
+/// Whether the category picker of the record form offers category [id] for
+/// a transaction of [kind] ([pickableCategories]): a shown category of the
+/// matching kind, not under a hidden parent, and not a subcategory when
+/// [subcategoriesEnabled] is false. Never for a transfer.
+bool offersCategory(
+  LedgerSnapshot snapshot,
+  String id,
+  TransactionKind kind, {
+  required bool subcategoriesEnabled,
+}) {
+  final categoryKind = categoryKindOf(kind);
+  if (categoryKind == null) return false;
+  return offersCategoryOf(
+    snapshot,
+    id,
+    categoryKind,
+    subcategoriesEnabled: subcategoriesEnabled,
+  );
+}
+
+/// Whether the category picker offers category [id] for [categoryKind]
+/// ([pickableCategories]).
+bool offersCategoryOf(
+  LedgerSnapshot snapshot,
+  String id,
+  CategoryKind categoryKind, {
+  required bool subcategoriesEnabled,
+}) =>
+    pickableCategories(
+      snapshot,
+      categoryKind,
+      subcategoriesEnabled: subcategoriesEnabled,
+    ).any(
+      (entry) =>
+          entry.parent.id == id ||
+          entry.children.any((child) => child.id == id),
+    );
+
 /// The account [id] when a new transaction may use it ([pickableAccounts]),
 /// otherwise `null`.
 Account? pickableAccount(LedgerSnapshot snapshot, String id) {

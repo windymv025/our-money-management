@@ -35,6 +35,7 @@ import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/templates/template_form_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
@@ -454,6 +455,69 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(HouseholdSettingsBody), findsOneWidget);
           expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('Home with the template row, S31 with templates, the '
+            'template form on the transfer tab with its reason, and S11 from '
+            'a template (Story 3.14)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account('W', name: 'Ví tiền mặt của cả gia đình'),
+          );
+          seedAccount(server, account('B', name: 'Tài khoản ngân hàng chính'));
+          seedCategory(
+            server,
+            category('F', name: 'Đi chợ cuối tuần ở chợ đầu mối'),
+          );
+          seedTemplate(
+            server,
+            template(
+              'T1',
+              name: 'Đi chợ cuối tuần cho cả nhà ăn',
+              amount: vnd(1234567890),
+              accountId: 'W',
+              categoryId: 'F',
+            ),
+          );
+          seedTemplate(
+            server,
+            template(
+              'T2',
+              name: 'Rút tiền',
+              kind: TransactionKind.transfer,
+              accountId: 'B',
+              toAccountId: 'W',
+              sortOrder: 1,
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/home',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final chip = find.byKey(const ValueKey('template-chip-T1'));
+          await tester.scrollUntilVisible(
+            chip,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/transaction/new/expense?template=T1');
+          await tester.pumpAndSettle();
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          for (final location in [
+            '/household/templates',
+            '/template/edit/T2',
+            '/template/new',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+          }
+          expect(find.byType(TemplateFormScreen), findsOneWidget);
         });
 
         testWidgets('S25 for a debit card, with its field errors '

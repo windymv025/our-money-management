@@ -660,6 +660,110 @@ void ledgerWriterContract(
       expect((await _doc(h, 'categories/C'))['kind'], 'expense');
     });
 
+    define('templates are created in the shared book with real account IDs '
+        '(Story 3.14)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final market = template('T1', name: 'Đi chợ', accountId: 'A');
+      final withdraw = template(
+        'T2',
+        name: 'Rút tiền',
+        kind: TransactionKind.transfer,
+        amount: vnd(2000000),
+        accountId: 'B',
+        toAccountId: 'A',
+      );
+      final batch = (await _write(h, clock, [
+        LedgerOperation(TemplateChange.create(market)),
+        LedgerOperation(TemplateChange.create(withdraw)),
+      ])).single;
+      final doc = await _doc(h, 'templates/T1');
+      expect(doc['id'], 'T1');
+      expect(doc['name'], 'Đi chợ');
+      expect(doc['kind'], 'expense');
+      expect(doc['amount'], isNull);
+      expect(doc['currency'], isNull);
+      expect(doc['account_id'], 'A');
+      expect(doc['to_account_id'], isNull);
+      expect(doc['category_id'], market.categoryId);
+      expect(doc['created_by'], h.uid);
+      expect(doc['created_at'], batch.editedAt);
+      _expectStamped(doc, h, batch, WriteOp.create);
+      final transferDoc = await _doc(h, 'templates/T2');
+      expect(transferDoc['kind'], 'transfer');
+      expect(transferDoc['amount'], 2000000);
+      expect(transferDoc['currency'], 'VND');
+      expect(transferDoc['account_id'], 'B');
+      expect(transferDoc['to_account_id'], 'A');
+      expect(transferDoc['category_id'], isNull);
+      // Shared book only.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/templates/T1'),
+        isNull,
+      );
+    });
+
+    define('a template is edited and deleted; an older edit and a change of '
+        'kind are refused (Story 3.14)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      final coffee = template('T', name: 'Cà phê', accountId: 'A');
+      await _write(h, clock, [LedgerOperation(TemplateChange.create(coffee))]);
+      await h.patchServerDoc('templates/T', {'future_field': 'kept'});
+      final edited = coffee.copyWith(name: 'Cà phê sáng', amount: vnd(45000));
+      final update = await _write(h, clock, [
+        LedgerOperation(TemplateChange.update(before: coffee, after: edited)),
+      ]);
+      var doc = await _doc(h, 'templates/T');
+      expect(doc['name'], 'Cà phê sáng');
+      expect(doc['amount'], 45000);
+      expect(doc['future_field'], 'kept');
+      _expectStamped(doc, h, update.single, WriteOp.update);
+
+      clock.now = clock.now.subtract(const Duration(seconds: 5));
+      final older = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            TemplateChange.update(
+              before: edited,
+              after: edited.copyWith(name: 'Older'),
+            ),
+          ),
+        ]),
+      ).single;
+      expect(
+        await older.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, 'templates/T'))['name'], 'Cà phê sáng');
+      clock.now = clock.now.add(const Duration(seconds: 10));
+
+      // The writer refuses a change of kind before it reaches the server.
+      expect(
+        await h.writer.write([
+          LedgerOperation(
+            TemplateChange.update(
+              before: edited,
+              after: edited.copyWith(kind: TransactionKind.income),
+            ),
+          ),
+        ]),
+        const Err<List<LedgerBatch>, Failure>(InvalidDataFailure()),
+      );
+
+      final deleted = await _write(h, clock, [
+        LedgerOperation(TemplateChange.delete(edited)),
+      ]);
+      doc = await _doc(h, 'templates/T');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['name'], 'Cà phê sáng');
+      expect(doc['kind'], 'expense');
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+    });
+
     define('splits many operations into batches that fit the rules', () async {
       final h = await create();
       final clock = _Clock(h);

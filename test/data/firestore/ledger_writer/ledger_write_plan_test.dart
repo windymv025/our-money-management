@@ -778,6 +778,116 @@ void main() {
     });
   });
 
+  group('templates (Story 3.14)', () {
+    test('a template goes to the shared book; each account costs a lookup '
+        'on create and update, none on delete', () {
+      final expense = template('T', accountId: 'A');
+      final batch = _plan([LedgerOperation(TemplateChange.create(expense))])
+          .single;
+      final write = batch.writes.single;
+      expect(write.path, '$_book/templates/T');
+      expect(write.merge, isFalse);
+      expect(batch.lookups, 4);
+      expect(write.data['kind'], 'expense');
+      expect(write.data['account_id'], 'A');
+      expect(write.data['amount'], isNull);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+
+      final transfer = template(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'B',
+      );
+      expect(
+        _plan([LedgerOperation(TemplateChange.create(transfer))])
+            .single
+            .lookups,
+        5,
+      );
+
+      final update = _plan([
+        LedgerOperation(
+          TemplateChange.update(
+            before: expense,
+            after: expense.copyWith(name: 'Chợ'),
+          ),
+        ),
+      ]).single;
+      expect(update.lookups, 4);
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(TemplateChange.delete(expense))])
+          .single;
+      expect(deleted.lookups, 3);
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(
+        (deleted.changes.single as TemplateChange).after.deletedAt,
+        _nowMs,
+      );
+    });
+
+    test('a private fund, an unknown account, a change of kind or a shape '
+        'that is not valid are refused', () {
+      final expense = template('T', accountId: 'A');
+      expect(
+        _failureOf([
+          LedgerOperation(TemplateChange.create(template('T', accountId: 'F'))),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TemplateChange.create(
+              template(
+                'T',
+                kind: TransactionKind.transfer,
+                accountId: 'A',
+                toAccountId: 'G',
+              ),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(TemplateChange.create(template('T', accountId: 'Z'))),
+        ]),
+        const NotFoundFailure(),
+      );
+      for (final operations in [
+        [
+          LedgerOperation(
+            TemplateChange.update(
+              before: expense,
+              after: expense.copyWith(kind: TransactionKind.income),
+            ),
+          ),
+        ],
+        [LedgerOperation(TemplateChange.create(expense.copyWith(name: ' ')))],
+        [LedgerOperation(TemplateChange(WriteOp.update, after: expense))],
+        // The app has no template restore.
+        [
+          LedgerOperation(
+            TemplateChange(
+              WriteOp.restore,
+              after: expense.copyWith(deletedAt: _nowMs),
+            ),
+          ),
+        ],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+  });
+
   group('lookup cost and batches', () {
     int lookupsOf(List<LedgerOperation> operations) =>
         _plan(operations).single.lookups;

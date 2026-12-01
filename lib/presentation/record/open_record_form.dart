@@ -24,21 +24,25 @@ const double recordFormPanelMaxHeight = 760;
 
 /// Opens S11 for a new transaction of [kind]: on an expanded window the
 /// `record-form-panel` dialog (no numeric keypad), otherwise the
-/// full-screen route [AppRoutes.newTransaction]. Once the form closes,
-/// however it closes, the focus goes back to [returnFocus] (the button that
-/// opened it).
+/// full-screen route [AppRoutes.newTransaction]; filled from template
+/// [templateId] when given (Story 3.14). Once the form closes, however it
+/// closes, the focus goes back to [returnFocus] (the button or template
+/// chip that opened it).
 Future<void> openRecordForm(
   BuildContext context, {
   required TransactionKind kind,
   FocusNode? returnFocus,
+  String? templateId,
 }) async {
   if (windowClassOf(context) == WindowClass.expanded) {
     await showDialog<void>(
       context: context,
-      builder: (_) => RecordFormPanel(kind: kind),
+      builder: (_) => RecordFormPanel(kind: kind, templateId: templateId),
     );
   } else {
-    await context.push<void>(AppRoutes.newTransaction(kind));
+    await context.push<void>(
+      AppRoutes.newTransaction(kind, templateId: templateId),
+    );
   }
   if (returnFocus != null && returnFocus.context != null) {
     returnFocus.requestFocus();
@@ -76,15 +80,23 @@ Future<void> openEditForm(
 /// padding and the `level-3` shadow, at most [recordFormPanelMaxWidth]
 /// wide, holding [RecordFormScreen] with `panel` on.
 class RecordFormPanel extends StatelessWidget {
-  /// Creates the dialog for a new transaction of [kind], or editing
-  /// [transactionId].
-  const new({super.key, required this.kind, this.transactionId});
+  /// Creates the dialog for a new transaction of [kind] (from template
+  /// [templateId] when given), or editing [transactionId].
+  const new({
+    super.key,
+    required this.kind,
+    this.transactionId,
+    this.templateId,
+  });
 
   /// The tab the form opens on.
   final TransactionKind kind;
 
   /// The saved transaction the form edits, or `null` for a new one.
   final String? transactionId;
+
+  /// The template a new transaction starts from, or `null`.
+  final String? templateId;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +136,7 @@ class RecordFormPanel extends StatelessWidget {
                     kind: kind,
                     panel: true,
                     transactionId: transactionId,
+                    templateId: templateId,
                   ),
                 ),
               ),

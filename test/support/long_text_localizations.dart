@@ -344,6 +344,22 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.recordSaveSpoken(amount));
 
   @override
+  String recordFromTemplateTitle(String name) =>
+      lengthened(_base.recordFromTemplateTitle(name));
+
+  @override
+  String templateChipSpoken(String name, String detail) =>
+      lengthened(_base.templateChipSpoken(name, detail));
+
+  @override
+  String templateDetailAmountAccount(String amount, String account) =>
+      lengthened(_base.templateDetailAmountAccount(amount, account));
+
+  @override
+  String templateDetailTransfer(String from, String to) =>
+      lengthened(_base.templateDetailTransfer(from, to));
+
+  @override
   String recordSaved(String kind, String amount) =>
       lengthened(_base.recordSaved(kind, amount));
 

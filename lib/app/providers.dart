@@ -36,6 +36,7 @@ import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
 import 'package:our_money/domain/sync/sync_issues.dart'
     as sync_issues
     show syncReview;
+import 'package:our_money/domain/templates/template_use_cases.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -861,6 +862,14 @@ CategoryUseCases? categoryUseCases(Ref ref) {
 TransactionUseCases? transactionUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : TransactionUseCases(writer);
+}
+
+/// The transaction template use cases (Story 3.14) on the
+/// [ledgerWriterProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+TemplateUseCases? templateUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : TemplateUseCases(writer);
 }
 
 /// Where the unsaved record form is kept on this device: in memory by

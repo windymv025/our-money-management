@@ -134,6 +134,16 @@ void main() {
       ]);
     });
 
+    test('templates: the shared-book document, no history entry '
+        '(Story 3.14)', () {
+      final batch = _plan([
+        LedgerOperation(TemplateChange.create(template('T', accountId: 'A'))),
+      ]);
+      expect(OutboxEntry.marksOf(batch), [
+        const OutboxMark(op: WriteOp.create, path: 'households/h1/templates/T'),
+      ]);
+    });
+
     test('account groups: the shared-book document, no history entry '
         '(Story 3.4)', () {
       final group = accountGroup('G');

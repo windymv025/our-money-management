@@ -4,6 +4,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
@@ -477,6 +478,66 @@ void main() {
     test('the channel path is in the shared book', () {
       expect(channelPath(_scope, channel), 'households/h1/categories');
       expect(channelCollection(channel), 'categories');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('templates (Story 3.14)', () {
+    const channel = LedgerChannel.sharedTemplates;
+
+    RawLedgerDoc templateDoc(
+      String id, {
+      required int micros,
+      String name = 'Đi chợ',
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        TemplateDto.fromTemplate(
+          template(id, name: name),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads templates with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([templateDoc('T', micros: 100)]));
+      expect(feed.state.templates['T'], template('T', name: 'Đi chợ'));
+      expect(feed.state.templateStamps['T'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([templateDoc('T', micros: 200, name: 'Cà phê', writeId: 'w2')]),
+      );
+      expect(feed.state.templates['T']!.name, 'Cà phê');
+      expect(feed.state.templateStamps['T'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable template is left out, reported with the collection '
+        'only, and removes a known one', () async {
+      feed
+        ..apply(channel, _server([templateDoc('T', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('T', {
+              'id': 'T',
+              'name': 'Đi chợ',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.templates, isEmpty);
+      expect(feed.state.templateStamps, isEmpty);
+      expect('${reporter.recorded.single.error}', 'LedgerReadError(templates)');
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/templates');
+      expect(channelCollection(channel), 'templates');
       expect(channel.isPrivate, isFalse);
     });
   });

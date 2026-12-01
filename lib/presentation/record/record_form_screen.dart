@@ -20,6 +20,8 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/templates/template.dart';
+import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -59,41 +61,6 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
       TransactionKind.transfer => l10n.recordKindTransfer,
     };
 
-/// Whether category [id] is one the category picker offers for [kind].
-bool _offersCategory(
-  LedgerSnapshot snapshot,
-  String id,
-  TransactionKind kind, {
-  required bool subcategoriesEnabled,
-}) {
-  final categoryKind = categoryKindOf(kind);
-  if (categoryKind == null) return false;
-  return _offersCategoryOf(
-    snapshot,
-    id,
-    categoryKind,
-    subcategoriesEnabled: subcategoriesEnabled,
-  );
-}
-
-/// Whether category [id] is one the category picker offers for
-/// [categoryKind].
-bool _offersCategoryOf(
-  LedgerSnapshot snapshot,
-  String id,
-  CategoryKind categoryKind, {
-  required bool subcategoriesEnabled,
-}) {
-  return pickableCategories(
-    snapshot,
-    categoryKind,
-    subcategoriesEnabled: subcategoriesEnabled,
-  ).any(
-    (entry) =>
-        entry.parent.id == id || entry.children.any((child) => child.id == id),
-  );
-}
-
 /// S11, the record form of a new income, expense or internal transfer
 /// (FR-14, UJ-2, UJ-3).
 ///
@@ -128,13 +95,26 @@ bool _offersCategoryOf(
 /// and "Lưu" writes an update ([UpdateTransaction], [UpdateTransfer]); a
 /// day and time left as they were keep the stored `occurredOn` and
 /// `occurredAt`. Closing with changes asks "Bỏ thay đổi?".
+///
+/// With [templateId] of a live template (Story 3.14) it records a new
+/// transaction from that template, titled "Mẫu: (name)": the fields start
+/// with what [templatePrefill] keeps of it (kind, amount, category,
+/// account or source and destination, note, tags) and the day and time of
+/// now. Those are the values it opened with, so ✕ without a change closes
+/// at once. A draft kept on the device is not opened (this form's draft
+/// replaces it). Without an amount the amount field takes the focus with
+/// the keypad open; with one, nothing takes the focus and the keypad stays
+/// closed, so "Lưu" may be the next tap. A template that is gone opens
+/// the usual new form of [kind].
 class RecordFormScreen extends ConsumerStatefulWidget {
-  /// Creates S11 on the tab [kind], or editing [transactionId].
+  /// Creates S11 on the tab [kind], editing [transactionId], or from
+  /// template [templateId].
   const new({
     super.key,
     required this.kind,
     this.panel = false,
     this.transactionId,
+    this.templateId,
   });
 
   /// The tab it opens on (a draft wins over it); ignored when editing.
@@ -145,6 +125,10 @@ class RecordFormScreen extends ConsumerStatefulWidget {
 
   /// The saved transaction it edits, or `null` for a new one.
   final String? transactionId;
+
+  /// The template a new transaction starts from, or `null`; ignored when
+  /// editing.
+  final String? templateId;
 
   @override
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
@@ -183,6 +167,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
   bool _keypadOpen = true;
+
+  /// Whether the amount field takes the focus when the form shows: not
+  /// when a template filled the amount in.
+  bool _focusAmount = true;
+
+  /// The name of the template the form was filled from, or `null`.
+  String? _templateName;
   bool _busy = false;
   bool _canWrite = false;
   Failure? _failure;
@@ -299,6 +290,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeEdit(snapshot, household, language);
       return;
     }
+    final template = _liveTemplate(snapshot);
+    if (template != null) {
+      _initializeFromTemplate(snapshot, household, template);
+      return;
+    }
     final draft = _draft;
     var expression = '';
     var note = '';
@@ -313,7 +309,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _kind = draft.kind;
       final draftCategory = draft.categoryId;
       if (draftCategory != null &&
-          _offersCategory(
+          offersCategory(
             snapshot,
             draftCategory,
             _kind,
@@ -342,7 +338,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       }
       final draftFeeCategory = draft.feeCategoryId;
       if (draftFeeCategory != null &&
-          _offersCategoryOf(
+          offersCategoryOf(
             snapshot,
             draftFeeCategory,
             CategoryKind.expense,
@@ -387,6 +383,56 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.text = note;
     _note.addListener(_textChanged);
     _fee.text = feeText;
+    _fee.addListener(_textChanged);
+    _initial = _values;
+  }
+
+  /// The live template [RecordFormScreen.templateId] of [snapshot], or
+  /// `null` (no template, or one that is gone, or the form edits).
+  TransactionTemplate? _liveTemplate(LedgerSnapshot snapshot) {
+    final id = widget.templateId;
+    if (id == null || _editing) return null;
+    final template = snapshot.template(id);
+    return template == null || template.deletedAt != null ? null : template;
+  }
+
+  /// Fills the form from [template], once ([templatePrefill]): its kind,
+  /// amount, category, account (the sides of a transfer), note and tags,
+  /// each only while a new transaction may use it; the day and time of
+  /// now. These are the values it opens with. Without an amount, the
+  /// amount field takes the focus with the keypad open; with one, nothing
+  /// takes the focus and the keypad stays closed.
+  void _initializeFromTemplate(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    TransactionTemplate template,
+  ) {
+    final prefill = templatePrefill(
+      snapshot,
+      template,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _templateName = template.name;
+    _kind = prefill.kind;
+    final accountId = prefill.accountId;
+    final account = accountId == null ? null : snapshot.account(accountId);
+    _amount = AmountInputController(
+      currency: account?.currency ?? household.mainCurrency,
+      initial: prefill.amount,
+    )..addListener(_amountChanged);
+    _focusAmount = prefill.amount == null;
+    _keypadOpen = _focusAmount;
+    _categoryId = prefill.categoryId;
+    _accountId = accountId;
+    _toAccountId = prefill.toAccountId;
+    _feeCategoryId = defaultFeeCategoryId(
+      snapshot,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _when = ref.read(appClockProvider)();
+    _tags = prefill.tags;
+    _note.text = prefill.note;
+    _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
     _initial = _values;
   }
@@ -1001,7 +1047,17 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         },
       );
     }
-    final title = _editing ? l10n.recordEditTitle : l10n.recordFormTitle;
+    // Before the form fills, the template it will be filled from names it.
+    final templateName =
+        _templateName ??
+        (_initial == null && ledger != null
+            ? _liveTemplate(ledger.snapshot)?.name
+            : null);
+    final title = _editing
+        ? l10n.recordEditTitle
+        : templateName != null
+        ? l10n.recordFromTemplateTitle(templateName)
+        : l10n.recordFormTitle;
     return PopScope(
       canPop: !_dirty || _closing,
       onPopInvokedWithResult: (didPop, _) {
@@ -1142,7 +1198,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             language: language,
             tone: tone,
             focusNode: _amountFocus,
-            autofocus: true,
+            autofocus: _focusAmount,
             onTap: () {
               if (!_keypadOpen) setState(() => _keypadOpen = true);
             },

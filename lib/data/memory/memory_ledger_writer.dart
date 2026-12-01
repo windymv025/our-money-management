@@ -207,6 +207,7 @@ final class MemoryLedgerServer {
     if (collection == transferSidesCollection && !private) return false;
     if (collection == accountGroupsCollection && private) return false;
     if (collection == categoriesCollection && private) return false;
+    if (collection == templatesCollection && private) return false;
     if (!_collections.contains(collection)) return false;
 
     // Every write.
@@ -292,6 +293,7 @@ final class MemoryLedgerServer {
     accountsCollection,
     accountGroupsCollection,
     categoriesCollection,
+    templatesCollection,
     historyCollection,
     transferSidesCollection,
   };

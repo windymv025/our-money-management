@@ -450,6 +450,7 @@ final class OutboxEntry {
           AccountChange() => accountsCollection,
           AccountGroupChange() => accountGroupsCollection,
           CategoryChange() => categoriesCollection,
+          TemplateChange() => templatesCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {

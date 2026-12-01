@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -501,6 +502,79 @@ void ledgerStoreContract(
       expect(shown.name, 'Lương');
       expect(shown.kind, CategoryKind.income);
       expect(shown.sortOrder, 4);
+    });
+
+    define('a template made offline shows at once, then reaches the server; '
+        'a delete shows at once too (Story 3.14)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      await h.goOffline();
+      final id = newId();
+      final market = template(id, name: 'Đi chợ', accountId: 'A');
+      final batches = [
+        ..._batches(
+          await h.writer.write([
+            LedgerOperation(AccountChange.create(account('A'))),
+          ]),
+        ),
+        ..._batches(
+          await h.writer.write([
+            LedgerOperation(TemplateChange.create(market)),
+          ]),
+        ),
+      ];
+
+      // At once, without waiting for anything.
+      expect(h.store.current.snapshot.template(id), market);
+
+      await h.goOnline();
+      for (final batch in batches) {
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+      final stored = await h.serverDoc('templates/$id');
+      expect(stored?['name'], 'Đi chợ');
+      expect(stored?['kind'], 'expense');
+      final state = await h.waitFor(
+        (state) =>
+            state.snapshot.template(id) != null &&
+            state.snapshot.templates.length == 1,
+      );
+      expect(state.snapshot.template(id), market);
+
+      _batches(
+        await h.writer.write([LedgerOperation(TemplateChange.delete(market))]),
+      );
+      expect(h.store.current.snapshot.template(id)?.deletedAt, isNotNull);
+    });
+
+    define('a template from another device shows within 5 seconds '
+        '(Story 3.14)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final id = newId();
+      final stamp = WriteStamp(
+        writeOp: WriteOp.create,
+        writeId: newId(),
+        editedAt: DateTime.now().toUtc(),
+        updatedBy: 'other-device',
+      );
+      await h.serverWrite(
+        'templates/$id',
+        TemplateDto.fromTemplate(
+          template(id, name: 'Cà phê', amount: vnd(45000), sortOrder: 2),
+          stamp: stamp,
+          createdBy: 'other-device',
+          createdAt: stamp.editedAt,
+        ).toMap()..remove(LedgerFields.serverUpdatedAt),
+      );
+      final state = await h.waitFor(
+        (state) => state.snapshot.template(id) != null,
+        timeout: const Duration(seconds: 5),
+      );
+      final shown = state.snapshot.template(id)!;
+      expect(shown.name, 'Cà phê');
+      expect(shown.amount, vnd(45000));
+      expect(shown.sortOrder, 2);
     });
 
     define('serverSynced waits offline and completes once online', () async {

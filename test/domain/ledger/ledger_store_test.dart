@@ -441,4 +441,69 @@ void main() {
       expect(LedgerChannel.sharedCategories.isPrivate, isFalse);
     });
   });
+
+  group('templates (Story 3.14)', () {
+    test('an overlay shows at once and goes with its synced version, even '
+        'when the synced content differs', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [TemplateChange.create(template('T', name: 'mine'))]),
+      ]);
+      expect(store.current.snapshot.template('T')!.name, 'mine');
+      source.emit(
+        LedgerSourceState(
+          templates: {'T': template('T', name: 'synced')},
+          templateStamps: {'T': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.template('T')!.name, 'synced');
+    });
+
+    test('an older synced version keeps the overlay; a refused batch drops '
+        'it', () async {
+      final refused = Completer<Result<void, Failure>>();
+      final old = template('T', name: 'old');
+      source.emit(
+        LedgerSourceState(
+          templates: {'T': old},
+          templateStamps: {'T': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TemplateChange.update(
+            before: old,
+            after: old.copyWith(name: 'new'),
+          ),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.template('T')!.name, 'new');
+      source.emit(
+        LedgerSourceState(
+          templates: {'T': template('T', name: 'older')},
+          templateStamps: {'T': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.template('T')!.name, 'new');
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.template('T')!.name, 'older');
+    });
+
+    test('loaded waits for the template channel too; it is shared', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedTemplates) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedTemplates.isPrivate, isFalse);
+    });
+  });
 }

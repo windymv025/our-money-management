@@ -20,6 +20,7 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
+import 'package:our_money/presentation/home/template_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -213,6 +214,8 @@ class HomeBody extends ConsumerWidget {
             _SectionHeading(l10n.homeQuickRecordHeading),
             const SizedBox(height: AppSpacing.spaceSm),
             const QuickRecordPanel(),
+            const SizedBox(height: AppSpacing.spaceLg),
+            const HomeTemplates(),
           ],
           const SizedBox(height: AppSpacing.spaceLg),
           _SectionHeading(l10n.homeBalancesHeading),

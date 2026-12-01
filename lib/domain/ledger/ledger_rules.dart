@@ -3,24 +3,27 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
-/// The accounts, account groups, categories, transactions and edit history
-/// entries the ledger rules look things up in, by ID.
+/// The accounts, account groups, categories, transactions, edit history
+/// entries and transaction templates the ledger rules look things up in,
+/// by ID.
 ///
 /// Built from any lists; when two entries share an ID, the last one wins.
 @immutable
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
-  /// [transactions] and [history].
+  /// [transactions], [history] and [templates].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
     Iterable<AccountGroup> accountGroups = const [],
     Iterable<Category> categories = const [],
     Iterable<HistoryEntry> history = const [],
+    Iterable<TransactionTemplate> templates = const [],
   }) : _history = Map.unmodifiable({
          for (final entry in history) entry.id: entry,
        }),
@@ -36,12 +39,16 @@ final class LedgerSnapshot {
        }),
        _categories = Map.unmodifiable({
          for (final category in categories) category.id: category,
+       }),
+       _templates = Map.unmodifiable({
+         for (final template in templates) template.id: template,
        });
 
   final Map<String, Account> _accounts;
   final Map<String, Transaction> _transactions;
   final Map<String, AccountGroup> _accountGroups;
   final Map<String, Category> _categories;
+  final Map<String, TransactionTemplate> _templates;
   final Map<String, HistoryEntry> _history;
   final Map<String, List<HistoryEntry>> _historyByTransaction;
 
@@ -56,6 +63,14 @@ final class LedgerSnapshot {
 
   /// Every category, deleted ones included, one per ID.
   Iterable<Category> get categories => _categories.values;
+
+  /// Every transaction template (Story 3.14), deleted ones included, one
+  /// per ID.
+  Iterable<TransactionTemplate> get templates => _templates.values;
+
+  /// The transaction template with [id], or `null` when the snapshot does
+  /// not have it.
+  TransactionTemplate? template(String id) => _templates[id];
 
   /// The account with [id], or `null` when the snapshot does not have it.
   Account? account(String id) => _accounts[id];

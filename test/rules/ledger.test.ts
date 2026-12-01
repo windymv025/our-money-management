@@ -1,7 +1,7 @@
-// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4, 3.6; AD-3,
-// AD-4, AD-6, AD-12) on the Firestore Emulator: who reads and writes the
-// shared book (`transactions`, `history`, `accounts`, `account_groups`,
-// `categories`) and the private zones
+// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4, 3.6, 3.14;
+// AD-3, AD-4, AD-6, AD-12) on the Firestore Emulator: who reads and writes
+// the shared book (`transactions`, `history`, `accounts`, `account_groups`,
+// `categories`, `templates`) and the private zones
 // (`private/{membershipId}/…`), every check of the write protocol with a
 // case it takes and a case it refuses, and the account references of the
 // shared book.
@@ -169,6 +169,36 @@ function newCategory(id: string, uid: string, kind = 'expense'): Record<string, 
   };
 }
 
+/** A template the role-table households have. */
+const TEMPLATE = 'tpl-1';
+
+/** A new transaction template of [kind] as the app creates it. */
+function newTemplate(
+  id: string,
+  uid: string,
+  kind = 'expense',
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id,
+    name: 'Đi chợ',
+    kind,
+    amount: 45000,
+    currency: 'VND',
+    account_id: ACCOUNT_A,
+    to_account_id: kind === 'transfer' ? ACCOUNT_B : null,
+    category_id: kind === 'transfer' ? null : ROLE_CATEGORY_ID,
+    note: '',
+    tags: [],
+    sort_order: 0,
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
 /** A new history entry of [transactionId] as the app creates it. */
 function newHistory(id: string, uid: string, transactionId = TX, op = 'update'): Record<string, unknown> {
   return {
@@ -265,6 +295,9 @@ describe('ledger role table (Story 3.2)', () => {
     await admin
       .doc(`households/${hid}/account_groups/${GROUP}`)
       .set({ ...newAccountGroup(GROUP, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
+    await admin
+      .doc(`households/${hid}/templates/${TEMPLATE}`)
+      .set({ ...newTemplate(TEMPLATE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
   };
   /** Seeds a fund, a transaction and a history entry in every member's private zone. */
   const seedZones = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -462,6 +495,40 @@ describe('ledger role table (Story 3.2)', () => {
       'delete-category-for-real',
       NOBODY,
       ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).delete(),
+      seed,
+    ],
+    // Transaction templates (Story 3.14), written like transactions; the
+    // seeded template is another member's, so any recorder edits any one.
+    ['get-template', READERS, ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).get(), seed],
+    ['list-templates', READERS, ({ db, hid }) => db.collection(`households/${hid}/templates`).get(), seed],
+    [
+      'create-template',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/templates/tpl-new`).set(newTemplate('tpl-new', uid)),
+      seed,
+    ],
+    [
+      'update-template',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/templates/${TEMPLATE}`)
+          .set({ name: 'Đổ xăng', amount: 60000, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-template',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/templates/${TEMPLATE}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-template-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).delete(),
       seed,
     ],
     // Each actor's own private zone.
@@ -1033,6 +1100,118 @@ describe('categories (Story 3.6)', () => {
         .doc(categoryPath(hid))
         .set({ parent_id: 'cat-0', sort_order: 0, ...stamp('update', OWNER) }, { merge: true }),
     );
+  });
+});
+
+describe('templates (Story 3.14)', () => {
+  const templatePath = (hid: string, id = TEMPLATE): string => `households/${hid}/templates/${id}`;
+  const editedAt = ago(10 * MINUTE);
+  const seedTemplate =
+    (extra: Record<string, unknown> = {}) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(templatePath(hid)).set({
+        ...newTemplate(TEMPLATE, OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt }),
+        ...extra,
+      });
+    };
+  /** The whole template merged again, as the app sends an edit: no created_by or created_at. */
+  const edit = (uid: string, changes: Record<string, unknown>, at = ago(0)): Record<string, unknown> => {
+    const { created_by: _createdBy, created_at: _createdAt, ...content } = newTemplate(TEMPLATE, uid);
+    return { ...content, ...changes, ...stamp('update', uid, { editedAt: at }) };
+  };
+
+  it('creates an expense without an amount and a transfer between two accounts', async () => {
+    const hid = await household('template-create');
+    const db = dbOf(EDITOR);
+    const { amount: _amount, currency: _currency, ...noAmount } = newTemplate('t-expense', EDITOR);
+    await assertSucceeds(db.doc(templatePath(hid, 't-expense')).set(noAmount));
+    await assertSucceeds(db.doc(templatePath(hid, 't-income')).set(newTemplate('t-income', EDITOR, 'income')));
+    await assertSucceeds(db.doc(templatePath(hid, 't-transfer')).set(newTemplate('t-transfer', EDITOR, 'transfer')));
+  });
+
+  it('create needs its own id and a known kind', async () => {
+    const hid = await household('template-create-shape');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(templatePath(hid, 't-x')).set(newTemplate('t-x', OWNER, 'expense', { id: 'other' })));
+    await assertFails(db.doc(templatePath(hid, 't-k')).set(newTemplate('t-k', OWNER, 'gift')));
+  });
+
+  it('account fields hold real accounts only, never a pf: alias', async () => {
+    const hid = await household('template-refs');
+    const db = dbOf(OWNER);
+    const alias = `pf:${membershipIdOf(OWNER)}`;
+    const create = (id: string, kind: string, extra: Record<string, unknown>): Promise<void> =>
+      db.doc(templatePath(hid, id)).set(newTemplate(id, OWNER, kind, extra));
+    await assertFails(create('r1', 'expense', { account_id: 'acc-missing' }));
+    await assertFails(create('r2', 'expense', { account_id: alias }));
+    await assertFails(create('r3', 'expense', { to_account_id: ACCOUNT_B }));
+    await assertFails(create('r4', 'income', { to_account_id: ACCOUNT_B }));
+    await assertFails(create('r5', 'transfer', { to_account_id: null }));
+    const { to_account_id: _to, ...noDest } = newTemplate('r6', OWNER, 'transfer');
+    await assertFails(db.doc(templatePath(hid, 'r6')).set(noDest));
+    await assertFails(create('r7', 'transfer', { to_account_id: 'acc-missing' }));
+    await assertFails(create('r8', 'transfer', { to_account_id: alias }));
+    await assertFails(create('r9', 'transfer', { account_id: alias }));
+    await assertSucceeds(create('r10', 'transfer', {}));
+  });
+
+  it('an update changing an account field is checked again', async () => {
+    const hid = await household('template-refs-update', seedTemplate());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(templatePath(hid)).set(edit(OWNER, { account_id: 'acc-missing' }), { merge: true }));
+    await assertFails(db.doc(templatePath(hid)).set(edit(OWNER, { account_id: 'pf:x' }), { merge: true }));
+    await assertFails(db.doc(templatePath(hid)).set(edit(OWNER, { to_account_id: ACCOUNT_A }), { merge: true }));
+    await assertSucceeds(db.doc(templatePath(hid)).set(edit(OWNER, { account_id: ACCOUNT_B }), { merge: true }));
+  });
+
+  it("an update changing a transfer's destination is checked again", async () => {
+    const hid = await household('template-refs-to', async (admin, id) => {
+      await seedTemplate({ kind: 'transfer', to_account_id: ACCOUNT_B, category_id: null })(admin, id);
+      await admin.doc(`households/${id}/accounts/acc-c`).set({
+        ...newAccount('acc-c', OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER),
+      });
+    });
+    const db = dbOf(OWNER);
+    const transferEdit = (changes: Record<string, unknown>): Record<string, unknown> =>
+      edit(OWNER, { kind: 'transfer', category_id: null, ...changes });
+    await assertFails(
+      db.doc(templatePath(hid)).set(transferEdit({ to_account_id: 'acc-missing' }), { merge: true }),
+    );
+    await assertFails(db.doc(templatePath(hid)).set(transferEdit({ to_account_id: 'pf:x' }), { merge: true }));
+    await assertSucceeds(db.doc(templatePath(hid)).set(transferEdit({ to_account_id: 'acc-c' }), { merge: true }));
+  });
+
+  it('the kind never changes', async () => {
+    const hid = await household('template-kind', seedTemplate());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(templatePath(hid)).set(edit(OWNER, { kind: 'income' }), { merge: true }));
+  });
+
+  it('an update needs a later edited_at and changes name and amount', async () => {
+    const hid = await household('template-edited-at', seedTemplate());
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(templatePath(hid)).set(edit(EDITOR, { name: 'Cũ' }, editedAt), { merge: true }));
+    await assertFails(db.doc(templatePath(hid)).set(edit(EDITOR, { name: 'Cũ hơn' }, ago(20 * MINUTE)), { merge: true }));
+    await assertSucceeds(
+      db.doc(templatePath(hid)).set(edit(EDITOR, { name: 'Đổ xăng', amount: 60000 }), { merge: true }),
+    );
+  });
+
+  it('soft delete succeeds; a deleted template refuses an update; nobody deletes for real', async () => {
+    const hid = await household('template-delete', seedTemplate());
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(templatePath(hid)).delete());
+    await assertSucceeds(
+      db.doc(templatePath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(templatePath(hid)).set(edit(EDITOR, { name: 'x' }, ago(-MINUTE)), { merge: true }),
+    );
+    await assertFails(db.doc(templatePath(hid)).delete());
   });
 });
 

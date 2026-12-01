@@ -4,6 +4,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -11,6 +12,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -197,6 +199,7 @@ final class LedgerWritePlanner {
       AccountChange() => _resolveAccountChange(change),
       AccountGroupChange() => _resolveGroupChange(change),
       CategoryChange() => _resolveCategoryChange(change),
+      TemplateChange() => _resolveTemplateChange(change),
     };
   }
 
@@ -334,6 +337,50 @@ final class LedgerWritePlanner {
     );
   }
 
+  Result<_ResolvedChange, Failure> _resolveTemplateChange(
+    TemplateChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    // The app has no template restore: create, update and delete only.
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    // The kind of a template never changes (the rules keep it too).
+    if (before != null &&
+        (before.id != after.id || before.kind != after.kind)) {
+      return const Err(InvalidDataFailure());
+    }
+    final checksRefs = switch (change.op) {
+      WriteOp.create || WriteOp.update => true,
+      _ => false,
+    };
+    var refLookups = 0;
+    if (checksRefs) {
+      if (validateTemplate(after) case Err(:final error)) return Err(error);
+      // Real accounts of the shared book only: the rules check each with
+      // `exists()`, and a template never holds a `pf:` alias.
+      for (final accountId in [after.accountId, ?after.toAccountId]) {
+        final account = accountLookup(accountId);
+        if (account == null) return const Err(NotFoundFailure());
+        if (account.visibility is! SharedVisibility) {
+          return const Err(InvalidDataFailure());
+        }
+        refLookups++;
+      }
+    }
+    // Templates live in the shared book only.
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$templatesCollection/${after.id}',
+        documentLookups: [baseDocumentLookups + refLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
   /// Where [transaction] is stored and how its sides are written.
   Result<_Placement, Failure> _place(Transaction transaction) {
     switch (transaction) {
@@ -451,6 +498,8 @@ final class LedgerWritePlanner {
             changes.add(_writeGroup(change, stamp, writes));
           case final CategoryChange change:
             changes.add(_writeCategory(change, stamp, writes));
+          case final TemplateChange change:
+            changes.add(_writeTemplate(change, stamp, writes));
         }
       }
     }
@@ -651,6 +700,36 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return CategoryChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `templates` write of [change]: as for a category, a create sets
+  /// the whole document, an update merges the whole DTO, and delete and
+  /// restore change only `deleted_at` and the protocol fields. Templates
+  /// have no edit history.
+  TemplateChange _writeTemplate(
+    TemplateChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.copyWith(
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, templatesCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => TemplateDto.fromTemplate(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => TemplateDto.fromTemplate(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return TemplateChange(change.op, before: change.before, after: stamped);
   }
 }
 

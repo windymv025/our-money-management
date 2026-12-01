@@ -9,6 +9,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -17,6 +18,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -31,6 +33,7 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.privateTransferSides => transferSidesCollection,
   LedgerChannel.sharedAccountGroups => accountGroupsCollection,
   LedgerChannel.sharedCategories => categoriesCollection,
+  LedgerChannel.sharedTemplates => templatesCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
 };
@@ -53,7 +56,7 @@ final class LedgerReadError implements Exception {
   const new(this.collection);
 
   /// `accounts`, `transactions`, `transfer_sides`, `account_groups`,
-  /// `categories` or `history`.
+  /// `categories`, `history` or `templates`.
   final String collection;
 
   @override
@@ -157,6 +160,8 @@ final class LedgerFeed {
   final Map<String, EntryStamp> _groupStamps = {};
   final Map<String, Category> _categories = {};
   final Map<String, EntryStamp> _categoryStamps = {};
+  final Map<String, TransactionTemplate> _templates = {};
+  final Map<String, EntryStamp> _templateStamps = {};
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
   final Map<String, HistoryEntry> _privateHistory = {};
@@ -418,6 +423,18 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedTemplates:
+        final dto = sameId ? TemplateDto.fromMap(data) : null;
+        if (dto case Ok(value: final template)) {
+          _templates[id] = template.toTemplate();
+          _templateStamps[id] = EntryStamp(
+            template.stamp.writeId,
+            template.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
     }
   }
 
@@ -449,6 +466,9 @@ final class LedgerFeed {
         _sharedHistory.remove(id);
       case LedgerChannel.privateHistory:
         _privateHistory.remove(id);
+      case LedgerChannel.sharedTemplates:
+        _templates.remove(id);
+        _templateStamps.remove(id);
     }
   }
 
@@ -555,6 +575,8 @@ final class LedgerFeed {
       accountGroupStamps: _groupStamps,
       categories: _categories,
       categoryStamps: _categoryStamps,
+      templates: _templates,
+      templateStamps: _templateStamps,
       history: {..._sharedHistory, ..._privateHistory},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,

@@ -42,6 +42,8 @@ import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 import 'package:our_money/presentation/sync/sync_review_screen.dart';
+import 'package:our_money/presentation/templates/template_form_screen.dart';
+import 'package:our_money/presentation/templates/templates_screen.dart';
 import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -213,10 +215,19 @@ abstract final class AppRoutes {
   static const String newTransactionPath =
       '/transaction/new/:$transactionKindParameter';
 
-  /// The location of S11 for a new transaction of [kind]:
-  /// `/transaction/new/<kind>`.
-  static String newTransaction(TransactionKind kind) =>
-      '/transaction/new/${kind.wireName}';
+  /// Query parameter of the template S11 starts from (Story 3.14).
+  static const String transactionTemplateParameter = 'template';
+
+  /// The location of S11 for a new transaction of [kind], filled from
+  /// template [templateId] when given:
+  /// `/transaction/new/<kind>[?template=<id>]`.
+  static String newTransaction(TransactionKind kind, {String? templateId}) =>
+      Uri(
+        path: '/transaction/new/${kind.wireName}',
+        queryParameters: templateId == null
+            ? null
+            : {transactionTemplateParameter: templateId},
+      ).toString();
 
   /// The kind of S11 for the path parameter [value]: the kind it names
   /// (`income`, `transfer`), otherwise expense.
@@ -236,6 +247,24 @@ abstract final class AppRoutes {
   /// `/transaction/edit/<id>`.
   static String editTransaction(String id) =>
       '/transaction/edit/${Uri.encodeComponent(id)}';
+
+  /// The transaction templates (S31, Story 3.14), under the household.
+  static final String templates = AppDestination.templates.path;
+
+  /// The route of the template form for a new template: a root route,
+  /// outside the shell.
+  static const String newTemplate = '/template/new';
+
+  /// Path parameter of the template ID under [editTemplatePath].
+  static const String templateIdParameter = 'templateId';
+
+  /// The route of the template form for an existing template.
+  static const String editTemplatePath = '/template/edit/:$templateIdParameter';
+
+  /// The location of the template form for template [id]:
+  /// `/template/edit/<id>`.
+  static String editTemplate(String id) =>
+      '/template/edit/${Uri.encodeComponent(id)}';
 
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
@@ -286,14 +315,16 @@ abstract final class AppRoutes {
 /// expanded windows), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
-/// Household settings (S23) and the trash (S33) have their screens; the
+/// Household settings (S23), the templates (S31) and the trash (S33) have
+/// their screens; the
 /// other destinations show their empty state until their feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
 /// [AppRoutes.editMoneyAccount], and so is the balance adjustment, at
 /// [AppRoutes.balanceAdjustment]; so is the category form, at
-/// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
+/// [AppRoutes.newCategory] and [AppRoutes.editCategory], the template form,
+/// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
 /// [AppRoutes.editTransaction], and the review of the changes that could
 /// not sync, at [AppRoutes.syncReview]. S12 (transaction details)
@@ -378,11 +409,23 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newTemplate,
+    builder: (_, _) => const TemplateFormScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.editTemplatePath,
+    builder: (_, state) => TemplateFormScreen(
+      templateId: state.pathParameters[AppRoutes.templateIdParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.newTransactionPath,
     builder: (_, state) => RecordFormScreen(
       kind: AppRoutes.transactionKindOf(
         state.pathParameters[AppRoutes.transactionKindParameter],
       ),
+      templateId:
+          state.uri.queryParameters[AppRoutes.transactionTemplateParameter],
     ),
   ),
   GoRoute(
@@ -462,6 +505,10 @@ List<RouteBase> appRoutes() => [
                         AppDestination.householdSettings => DestinationPage(
                           destination: child,
                           body: householdSettingsBody,
+                        ),
+                        AppDestination.templates => DestinationPage(
+                          destination: child,
+                          body: templatesBody,
                         ),
                         AppDestination.trash => DestinationPage(
                           destination: child,

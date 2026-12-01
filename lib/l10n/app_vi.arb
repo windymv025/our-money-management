@@ -3190,5 +3190,118 @@
   "balanceAdjustmentCategoryName": "Điều chỉnh số dư",
   "@balanceAdjustmentCategoryName": {
     "description": "Name of the hidden system category that balance adjustments are filed under, in the language shown when it is created."
+  },
+  "navTemplates": "Mẫu giao dịch",
+  "@navTemplates": {
+    "description": "Navigation label and title of the transaction templates screen (S31)."
+  },
+  "templatesEmptyTitle": "Chưa có Mẫu nào",
+  "@templatesEmptyTitle": {
+    "description": "Title of the empty state of the transaction templates screen."
+  },
+  "templatesEmptyBody": "Mẫu giúp ghi nhanh khoản hay lặp, như đi chợ.",
+  "@templatesEmptyBody": {
+    "description": "The one sentence of the empty state of the transaction templates screen."
+  },
+  "templateCreate": "Tạo Mẫu",
+  "@templateCreate": {
+    "description": "Button that opens the form of a new transaction template."
+  },
+  "templateFormNewTitle": "Mẫu mới",
+  "@templateFormNewTitle": {
+    "description": "Title of the form of a new transaction template."
+  },
+  "templateFormEditTitle": "Sửa Mẫu",
+  "@templateFormEditTitle": {
+    "description": "Title of the form editing a transaction template."
+  },
+  "templateFormNameLabel": "Tên Mẫu",
+  "@templateFormNameLabel": {
+    "description": "Label of the name field of the template form."
+  },
+  "templateFormNameEmpty": "Nhập tên Mẫu",
+  "@templateFormNameEmpty": {
+    "description": "Why Save is off on the template form: the name is empty."
+  },
+  "templateFormAmountLabel": "Số tiền (không bắt buộc)",
+  "@templateFormAmountLabel": {
+    "description": "Label of the amount field of the template form; the amount may be left empty."
+  },
+  "templateDelete": "Xoá Mẫu",
+  "@templateDelete": {
+    "description": "Button of the template form that deletes the template."
+  },
+  "templateDeleteTitle": "Xoá Mẫu này?",
+  "@templateDeleteTitle": {
+    "description": "Title of the dialog confirming that a template is deleted."
+  },
+  "templateDeleteBody": "Giao dịch đã ghi từ Mẫu này vẫn giữ nguyên.",
+  "@templateDeleteBody": {
+    "description": "Body of the dialog confirming that a template is deleted."
+  },
+  "templateNotFoundTitle": "Mẫu này không còn",
+  "@templateNotFoundTitle": {
+    "description": "Shown when the template a form opens for no longer exists or was deleted."
+  },
+  "templateNotFoundBody": "Có thể ai đó trong Hộ đã xoá Mẫu này.",
+  "@templateNotFoundBody": {
+    "description": "Explanation under \"This template is gone\"."
+  },
+  "templatesEdit": "Sửa",
+  "@templatesEdit": {
+    "description": "Text button next to the templates heading on Home; opens the templates screen."
+  },
+  "templatesPrevious": "Mẫu trước",
+  "@templatesPrevious": {
+    "description": "Button scrolling the Home template row back by one view (expanded windows)."
+  },
+  "templatesNext": "Mẫu sau",
+  "@templatesNext": {
+    "description": "Button scrolling the Home template row forward by one view (expanded windows)."
+  },
+  "recordFromTemplateTitle": "Mẫu: {name}",
+  "@recordFromTemplateTitle": {
+    "description": "Title of the record form opened from a template; name is the template name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "templateChipSpoken": "{name}, {detail}",
+  "@templateChipSpoken": {
+    "description": "What a screen reader says for a template chip or row: its name and its detail line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "templateDetailAmountAccount": "{amount} · {account}",
+  "@templateDetailAmountAccount": {
+    "description": "Detail line of a template: its amount and its money account.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "templateDetailTransfer": "{from} → {to}",
+  "@templateDetailTransfer": {
+    "description": "Accounts of a transfer template: source and destination.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
   }
 }

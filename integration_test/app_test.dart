@@ -63,6 +63,7 @@ import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
@@ -102,6 +103,8 @@ import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_review_screen.dart';
+import 'package:our_money/presentation/templates/template_form_screen.dart';
+import 'package:our_money/presentation/templates/templates_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -857,6 +860,11 @@ void main() {
     );
     _expectHub(tester, l10n);
 
+    // Story 3.14: a template made on S31, then an expense recorded from its
+    // chip on Home in at most 3 actions; it ends on the hub.
+    await _templates(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = const Size(1280, 800) * ratio;
@@ -1564,6 +1572,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       l10n.navMoneyAccounts,
       l10n.navFunds,
       l10n.navCategories,
+      l10n.navTemplates,
       l10n.navTrash,
       l10n.navSettings,
     ],
@@ -3756,6 +3765,191 @@ Future<void> _editHistoryAndConflict(
   expect(outbox.currentIssues.rejected, isEmpty);
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.14, from the hub: Hộ › Mẫu giao dịch is empty (`26a`); "Tạo Mẫu"
+/// makes "Đi chợ E2E", an expense in the first expense category on "Ví
+/// E2E" with a note and no amount (`26b`); S31 lists it and the server has
+/// the `templates` document. Home shows its chip (`26c`); the chip, the
+/// amount typed on the keypad and "Lưu" (3 actions, counted) record the
+/// expense, which the server has with the template's category, account and
+/// note (`26d`). Ends on the hub.
+Future<void> _templates(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now()).iso;
+  final walletId = store.current.snapshot.accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      )
+      .id;
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  final categories = find.byType(CategoryPickerSheet);
+  final accounts = find.byType(AccountPickerSheet);
+  Future<void> choose(Finder sheet, String name) =>
+      _tap(tester, find.descendant(of: sheet, matching: find.text(name)));
+  const name = 'Đi chợ E2E';
+  const note = 'Mẫu E2E';
+
+  // 1. Hộ › Mẫu giao dịch: no template yet.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navTemplates),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  expect(router.state.uri.path, AppRoutes.templates);
+  expect(find.text(l10n.templatesEmptyBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '26a-templates-empty');
+
+  // 2. "Tạo Mẫu": a name, the category, the account and a note, no amount.
+  await _tap(tester, find.byKey(const ValueKey('templates-create')));
+  await _pumpUntilFound(tester, find.byType(TemplateFormScreen));
+  expect(find.text(l10n.templateFormNewTitle), findsOneWidget);
+  await tester.enterText(
+    find.byKey(const ValueKey('template-form-name')),
+    name,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('template-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viExpenseCategories[0]);
+  await _tap(tester, find.byKey(const ValueKey('template-form-account')));
+  await _pumpUntilFound(tester, accounts);
+  await choose(accounts, 'Ví E2E');
+  await tester.enterText(
+    find.byKey(const ValueKey('template-form-note')),
+    note,
+  );
+  await tester.pumpAndSettle();
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '26b-template-form');
+  await _tap(tester, find.byKey(const ValueKey('template-form-save')));
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  final template = store.current.snapshot.templates.singleWhere(
+    (template) => template.name == name,
+  );
+  final row = find.byKey(ValueKey('template-row-${template.id}'));
+  await _pumpUntilFound(tester, row);
+
+  // The server has the template, in the shared book, without an amount.
+  final templates = await _readLedgerDocs(householdId, 'templates', 1);
+  final stored = templates.singleWhere(
+    (doc) => doc['id']?['stringValue'] == template.id,
+  );
+  expect(stored['kind']?['stringValue'], 'expense');
+  expect(stored['account_id']?['stringValue'], walletId);
+  expect(stored['category_id']?['stringValue'], categoryId);
+  expect(stored['note']?['stringValue'], note);
+  expect(stored['amount']?.containsKey('nullValue'), isTrue);
+  expect(stored['created_by']?['stringValue'], uid);
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 3. Home: the chip of the template.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final chip = find.byKey(ValueKey('template-chip-${template.id}'));
+  await _pumpUntilFound(tester, chip);
+  // Home as it opens (earlier steps left the Home tab scrolled): at the
+  // top, the chip is on screen and takes a tap, with no scroll to count.
+  tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(HomeBody),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position
+      .jumpTo(0);
+  await tester.pumpAndSettle();
+  expect(chip.hitTestable(), findsOneWidget);
+  await takeScreenshot(binding, tester, '26c-home-templates');
+  bool amountFocused() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    var found = context.widget.key == const ValueKey('record-form-amount');
+    context.visitAncestorElements((element) {
+      if (element.widget.key == const ValueKey('record-form-amount')) {
+        found = true;
+      }
+      return !found;
+    });
+    return found;
+  }
+
+  final save = find.byKey(const ValueKey('record-form-save'));
+
+  // 4. The chip, the amount, "Lưu": every action counted.
+  var actions = 0;
+  actions++;
+  await tester.tap(chip);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(find.text(l10n.recordFromTemplateTitle(name)), findsOneWidget);
+  // No amount in the template: the amount field has the focus, with the
+  // keypad open.
+  expect(amountFocused(), isTrue);
+  expect(find.byType(AmountKeypad), findsOneWidget);
+  actions++;
+  for (final key in [
+    AmountKey.ofDigit(1),
+    AmountKey.ofDigit(2),
+    AmountKey.ofDigit(7),
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  actions++;
+  await _tap(tester, save);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(127000))),
+  );
+  expect(actions, lessThanOrEqualTo(3));
+  expect(find.byType(RecordFormScreen), findsNothing);
+  await takeScreenshot(binding, tester, '26d-recorded-from-template');
+
+  // The server has the expense with the template's values.
+  final recorded = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['note']?['stringValue'] == note,
+  );
+  expect(recorded['kind']?['stringValue'], 'expense');
+  expect(recorded['amount']?['integerValue'], '127000');
+  expect(recorded['category_id']?['stringValue'], categoryId);
+  expect(recorded['account_id']?['stringValue'], walletId);
+  expect(recorded['origin']?['stringValue'], 'normal');
+  expect(recorded['occurred_on']?['stringValue'], today);
+  expect(recorded['created_by']?['stringValue'], uid);
+
+  // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

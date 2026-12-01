@@ -170,6 +170,7 @@ void main() {
         'categories',
         'history',
         'history',
+        'templates',
       ]),
     );
   });

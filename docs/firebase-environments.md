@@ -447,10 +447,11 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** nine delta listeners, `households/{hid}/accounts`,
-  `/transactions`, `/account_groups`, `/categories` and `/history` (shared
-  book; groups since Story 3.4, categories since Story 3.6, the edit
-  history since Story 3.12), and `households/{hid}/private/{membershipId}/`
+- **Channels:** ten delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups`, `/categories`, `/history` and
+  `/templates` (shared book; groups since Story 3.4, categories since
+  Story 3.6, the edit history since Story 3.12, transaction templates
+  since Story 3.14), and `households/{hid}/private/{membershipId}/`
   `accounts`, `transactions`, `transfer_sides` and `history` (the
   signed-in member's private zone). No `limit`. An edit history entry's
   `before` / `after` read as the transactions of its zone (`pf:` resolved
@@ -726,6 +727,53 @@ read through the seventh sync channel, and never queried by a screen.
   shown then) in the same write as the transaction; a deleted one is
   restored. It is an ordinary category document: no new field and no rule
   of its own.
+
+## Transaction templates (Story 3.14)
+
+Binding decisions: spine AD-2, AD-3, AD-4, AD-6, AD-12, AD-20. Templates
+(Mẫu giao dịch, FR-16) are ledger documents like categories: written only
+through `LedgerWriter` (a `TemplateChange`, in the outbox, shown at once by
+the optimistic layer), read through the tenth sync channel, and never
+queried by a screen. S31 (`/household/templates`) lists them, the template
+form is a root route (`/template/new`, `/template/edit/<id>`), Home shows
+a row of template chips, and a chip opens S11 filled in
+(`/transaction/new/<kind>?template=<id>`, or the record-form-panel on an
+expanded window).
+
+- **`households/{hid}/templates/{id}`** (shared book only): `id`, `name`,
+  `kind` (`income`, `expense` or `transfer`, never changes), `amount` and
+  `currency` (both `null` when the template has no amount), `account_id`
+  (the account of an income or expense, the source of a transfer),
+  `to_account_id` (the destination of a transfer, `null` otherwise),
+  `category_id` (`null` for a transfer), `note`, `tags`, `sort_order`
+  (int, last on create), `deleted_at`, `created_by`, `created_at` and the
+  write protocol fields. No edit history, no trash, no restore in the app.
+  Account fields hold real IDs of `accounts` only, never a `pf:` alias
+  (templates on private funds come with Story 6.2, in the private zone).
+  The DTO keeps fields it does not know.
+- **Who writes:** the owner and editors whose writes are not locked
+  (`canRecord()`, like transactions), for any template, whoever made it;
+  every active member reads. Delete is soft (`deleted_at`).
+- **Rules:** create `canRecord() && stampedWrite() && validCreate(id,
+  ['create']) && validKind() && validTemplateRefs(true)`; update
+  `canRecord() && stampedWrite() && validChange(false) &&
+  validTemplateRefs(false)` (`kind` kept); a real delete is refused.
+  `validTemplateRefs` checks `account_id` (and `to_account_id` of a
+  transfer) with `accountExists` when new or changed, and refuses a
+  `to_account_id` on income and expense. Each account checked costs one
+  lookup, as for a shared-book transaction. Tests:
+  `test/rules/ledger.test.ts` (each role, references, the write protocol).
+- **Recording from a template:** S11 takes only what a new transaction
+  may still use (a category the picker offers, a live account that is not
+  hidden, the amount only in the currency of that account); the rest stays
+  empty with its reason under "Lưu". The transaction is an ordinary one
+  (`origin: normal`); nothing links it to the template.
+- **Deploy:** the `firestore:rules` deploy with the `templates` rule must
+  reach a project before (or with) an app build that has the
+  `sharedTemplates` channel: without the rule the listener is refused
+  (`permission-denied`, which the sync ignores), so that channel never
+  loads and the ledger stays on its first load. `dev` gets it with the
+  pipeline (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
 
 ## User settings (Story 1.7)
 

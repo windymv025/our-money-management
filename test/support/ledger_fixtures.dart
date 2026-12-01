@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -190,5 +191,31 @@ Transaction transfer(
   note: note,
   editedAt: fixedMoment,
   origin: origin,
+  deletedAt: deletedAt,
+);
+
+TransactionTemplate template(
+  String id, {
+  String? name,
+  TransactionKind kind = TransactionKind.expense,
+  Money? amount,
+  String accountId = 'wallet',
+  String? toAccountId,
+  String? categoryId,
+  String note = '',
+  List<String> tags = const [],
+  int sortOrder = 0,
+  DateTime? deletedAt,
+}) => TransactionTemplate(
+  id: id,
+  name: name ?? 'Template $id',
+  kind: kind,
+  amount: amount,
+  accountId: accountId,
+  toAccountId: kind == TransactionKind.transfer ? toAccountId ?? 'bank' : null,
+  categoryId: kind == TransactionKind.transfer ? null : categoryId ?? 'food',
+  note: note,
+  tags: tags,
+  sortOrder: sortOrder,
   deletedAt: deletedAt,
 );

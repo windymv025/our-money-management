@@ -42,6 +42,10 @@ const String accountGroupsCollection = 'account_groups';
 /// Ledger collection of categories (shared book only, Story 3.6).
 const String categoriesCollection = 'categories';
 
+/// Ledger collection of transaction templates (shared book only, Story
+/// 3.14).
+const String templatesCollection = 'templates';
+
 /// Ledger collection of edit history entries.
 const String historyCollection = 'history';
 
