@@ -444,9 +444,10 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** six delta listeners, `households/{hid}/accounts`,
-  `/transactions` and `/account_groups` (shared book; groups since Story
-  3.4), and `households/{hid}/private/{membershipId}/` `accounts`,
+- **Channels:** seven delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups` and `/categories` (shared book; groups
+  since Story 3.4, categories since Story 3.6), and
+  `households/{hid}/private/{membershipId}/` `accounts`,
   `transactions` and `transfer_sides` (the signed-in member's private
   zone). No `limit`. `history` is not read yet (Story 3.12).
 - **Per channel:** first the whole collection from the cache
@@ -617,6 +618,45 @@ read through the sixth sync channel, and never queried by a screen.
   field), so the rules and the write protocol are those of `accounts`.
   S29 lists the shared funds; the collapsed "Đã lưu trữ" section uses the
   fixed key `_archived_funds`, collapsed by default.
+
+## Categories and household settings (Story 3.6)
+
+Binding decisions: spine AD-2, AD-6, AD-11, AD-12, AD-20. Categories are
+ledger documents like account groups: written only through `LedgerWriter`
+(a `CategoryChange`, in the outbox, shown at once by the optimistic layer),
+read through the seventh sync channel, and never queried by a screen.
+
+- **`households/{hid}/categories/{id}`** (shared book only): `id`, `name`,
+  `kind` (`income` or `expense`, never changes), `parent_id` (`null` for a
+  top-level category), `sort_order` (int), `hidden` (bool), `deleted_at`,
+  `created_by`, `created_at` and the write protocol fields. No edit
+  history. A missing `sort_order` reads as 0, `hidden` as `false`,
+  `parent_id` as `null`; the DTO keeps fields it does not know. Two levels
+  only: a category whose parent is missing, deleted, of the other kind or
+  itself a subcategory shows as top-level. The app creates, edits, hides
+  and reorders categories; it never deletes one (FR-12).
+- **Seed:** `createHousehold` writes the default categories with
+  `hidden: false` and the write protocol (`write_op: create`, one
+  `write_id` for the whole seed, `updated_by`), so the sync reads them. A
+  household created before Story 3.6 (on `dev` or the Emulator only) has
+  seed documents without these fields: the sync skips them and reports
+  each once (`LedgerReadError(categories)`); create a new household.
+- **Rules:** every active member reads; the owner creates
+  (`validCreate(categoryId, ['create'])`, `kind` in `income`/`expense`) and
+  updates (`validChange(false)`, which keeps `kind`); a real delete is
+  refused. Tests: `test/rules/ledger.test.ts` (each role, and the write
+  protocol); a write without the protocol is refused for everyone
+  (`test/rules/firestore.test.ts`).
+- **`settings/display`** holds `subcategories_enabled` (bool, "Danh mục
+  con", on when the document or the field is missing). The owner creates
+  or updates it from S23 (`set` with merge of that field and
+  `server_updated_at`); the rules allow only those two keys, a bool, and no
+  delete. The app reads it with the household (`CurrentHousehold`); when
+  off, the record form's pickers offer top-level categories only, and no
+  transaction or category is written.
+- **Collapsed sections:** the "Đã ẩn" sections of S30 use the fixed keys
+  `_hidden_categories_expense` and `_hidden_categories_income`, collapsed
+  by default, kept like the collapsed account groups.
 
 ## User settings (Story 1.7)
 

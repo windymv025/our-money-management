@@ -1,21 +1,24 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
-/// The accounts, account groups and transactions the ledger rules look
-/// things up in, by ID.
+/// The accounts, account groups, categories and transactions the ledger
+/// rules look things up in, by ID.
 ///
 /// Built from any lists; when two entries share an ID, the last one wins.
 @immutable
 final class LedgerSnapshot {
-  /// Creates a snapshot of [accounts], [accountGroups] and [transactions].
+  /// Creates a snapshot of [accounts], [accountGroups], [categories] and
+  /// [transactions].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
     Iterable<AccountGroup> accountGroups = const [],
+    Iterable<Category> categories = const [],
   }) : _accounts = Map.unmodifiable({
          for (final account in accounts) account.id: account,
        }),
@@ -24,11 +27,15 @@ final class LedgerSnapshot {
        }),
        _accountGroups = Map.unmodifiable({
          for (final group in accountGroups) group.id: group,
+       }),
+       _categories = Map.unmodifiable({
+         for (final category in categories) category.id: category,
        });
 
   final Map<String, Account> _accounts;
   final Map<String, Transaction> _transactions;
   final Map<String, AccountGroup> _accountGroups;
+  final Map<String, Category> _categories;
 
   /// Every account, one per ID.
   Iterable<Account> get accounts => _accounts.values;
@@ -39,12 +46,18 @@ final class LedgerSnapshot {
   /// Every account group, deleted ones included, one per ID.
   Iterable<AccountGroup> get accountGroups => _accountGroups.values;
 
+  /// Every category, deleted ones included, one per ID.
+  Iterable<Category> get categories => _categories.values;
+
   /// The account with [id], or `null` when the snapshot does not have it.
   Account? account(String id) => _accounts[id];
 
   /// The account group with [id], or `null` when the snapshot does not
   /// have it.
   AccountGroup? accountGroup(String id) => _accountGroups[id];
+
+  /// The category with [id], or `null` when the snapshot does not have it.
+  Category? category(String id) => _categories[id];
 
   /// The transaction with [id], or `null` when the snapshot does not have it.
   Transaction? transaction(String id) => _transactions[id];

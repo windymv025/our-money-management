@@ -244,6 +244,7 @@ describe('createHousehold', () => {
           'created_by',
           'deleted_at',
           'edited_at',
+          'hidden',
           'id',
           'kind',
           'name',
@@ -251,6 +252,9 @@ describe('createHousehold', () => {
           'schema_version',
           'server_updated_at',
           'sort_order',
+          'updated_by',
+          'write_id',
+          'write_op',
         ]);
         assertUuidV7(category.id);
         assert.equal(category.id, category.__id);
@@ -260,6 +264,14 @@ describe('createHousehold', () => {
         assert.equal(category.schema_version, 1);
         assert.ok(category.created_at instanceof Timestamp);
         assert.ok(category.edited_at instanceof Timestamp);
+        // A fixed past time, so any later client edit is newer.
+        assert.equal(category.edited_at.toMillis(), 0);
+        // The write protocol of AD-12, so the app's ledger sync reads it.
+        assert.equal(category.hidden, false);
+        assert.equal(category.write_op, 'create');
+        assert.equal(category.updated_by, uid);
+        assertUuidV7(category.write_id);
+        assert.equal(category.write_id, categories[0]!.write_id);
       }
 
       for (const doc of [household, member, membership, period, currency, ...categories]) {

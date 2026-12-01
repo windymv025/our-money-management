@@ -6,11 +6,13 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -26,6 +28,7 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.privateTransactions => transactionsCollection,
   LedgerChannel.privateTransferSides => transferSidesCollection,
   LedgerChannel.sharedAccountGroups => accountGroupsCollection,
+  LedgerChannel.sharedCategories => categoriesCollection,
 };
 
 /// The collection path of [channel] in [scope], from the database root.
@@ -45,7 +48,8 @@ final class LedgerReadError implements Exception {
   /// Creates the report for a document of [collection].
   const new(this.collection);
 
-  /// `accounts`, `transactions`, `transfer_sides` or `account_groups`.
+  /// `accounts`, `transactions`, `transfer_sides`, `account_groups` or
+  /// `categories`.
   final String collection;
 
   @override
@@ -144,6 +148,8 @@ final class LedgerFeed {
   final Map<String, String> _sideFunds = {};
   final Map<String, AccountGroup> _groups = {};
   final Map<String, EntryStamp> _groupStamps = {};
+  final Map<String, Category> _categories = {};
+  final Map<String, EntryStamp> _categoryStamps = {};
 
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
@@ -342,6 +348,18 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedCategories:
+        final dto = sameId ? CategoryDto.fromMap(data) : null;
+        if (dto case Ok(value: final category)) {
+          _categories[id] = category.toCategory();
+          _categoryStamps[id] = EntryStamp(
+            category.stamp.writeId,
+            category.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
     }
   }
 
@@ -364,6 +382,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedAccountGroups:
         _groups.remove(id);
         _groupStamps.remove(id);
+      case LedgerChannel.sharedCategories:
+        _categories.remove(id);
+        _categoryStamps.remove(id);
     }
   }
 
@@ -438,6 +459,8 @@ final class LedgerFeed {
       transactionStamps: stamps,
       accountGroups: _groups,
       accountGroupStamps: _groupStamps,
+      categories: _categories,
+      categoryStamps: _categoryStamps,
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,
     );

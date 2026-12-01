@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -344,6 +346,125 @@ void main() {
         expect(
           AccountGroupDto.fromMap(broken),
           const Err<AccountGroupDto, Failure>(InvalidDataFailure()),
+        );
+      }
+    });
+  });
+
+  group('CategoryDto (Story 3.6)', () {
+    final market = category(
+      'M',
+      name: 'Đi chợ',
+      parentId: 'F',
+      sortOrder: 2,
+      hidden: true,
+    );
+
+    test('writes created_by and created_at only when known', () {
+      final created = CategoryDto.fromCategory(
+        market,
+        stamp: _stamp(),
+        createdBy: 'u1',
+        createdAt: _edited,
+      ).toMap();
+      expect(created, {
+        'id': 'M',
+        'name': 'Đi chợ',
+        'kind': 'expense',
+        'parent_id': 'F',
+        'sort_order': 2,
+        'hidden': true,
+        'deleted_at': null,
+        'created_by': 'u1',
+        'created_at': _edited,
+        ..._stamp().toMap(),
+      });
+      final updated = CategoryDto.fromCategory(
+        market,
+        stamp: _stamp(op: WriteOp.update),
+      ).toMap();
+      expect(updated.containsKey('created_by'), isFalse);
+      expect(updated.containsKey('created_at'), isFalse);
+    });
+
+    test('reads back what it writes and keeps unknown fields', () {
+      final map = {
+        ...CategoryDto.fromCategory(
+          market,
+          stamp: _stamp(),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+        'icon': 'cart',
+      };
+      final read = _ok(CategoryDto.fromMap(map));
+      expect(read.extra, {'icon': 'cart'});
+      expect(read.toMap(), map);
+      expect(read.toCategory(), market);
+      final income = category('S', kind: CategoryKind.income);
+      expect(
+        _ok(
+          CategoryDto.fromMap(
+            CategoryDto.fromCategory(income, stamp: _stamp()).toMap(),
+          ),
+        ).toCategory(),
+        income,
+      );
+    });
+
+    test('a missing sort_order reads as 0, hidden as false, parent_id as '
+        'none', () {
+      final map = CategoryDto.fromCategory(market, stamp: _stamp()).toMap();
+      final old = {...map}
+        ..remove('sort_order')
+        ..remove('hidden')
+        ..remove('parent_id');
+      final read = _ok(CategoryDto.fromMap(old)).toCategory();
+      expect(read.sortOrder, 0);
+      expect(read.hidden, isFalse);
+      expect(read.parentId, isNull);
+    });
+
+    test('reads the defaults seeded by createHousehold', () {
+      // As the Command writes them (Story 3.6): `hidden: false`, the write
+      // protocol fields, and `edited_at` at a fixed past time.
+      final seeded = {
+        'id': 'C',
+        'name': 'Ăn uống',
+        'kind': 'expense',
+        'parent_id': null,
+        'sort_order': 0,
+        'hidden': false,
+        'created_by': 'u1',
+        'created_at': _server,
+        'edited_at': DateTime.utc(1970),
+        'deleted_at': null,
+        'write_op': 'create',
+        'write_id': 'w-seed',
+        'updated_by': 'u1',
+        'schema_version': 1,
+        'server_updated_at': _server,
+      };
+      final read = _ok(CategoryDto.fromMap(seeded));
+      expect(read.toCategory(), category('C', name: 'Ăn uống'));
+      expect(read.extra, isEmpty);
+    });
+
+    test('refuses a missing or wrong field and an unknown kind', () {
+      final map = CategoryDto.fromCategory(market, stamp: _stamp()).toMap();
+      for (final broken in [
+        {...map, 'sort_order': 'first'},
+        {...map, 'hidden': 'yes'},
+        {...map, 'parent_id': 3},
+        {...map, 'name': 3},
+        {...map, 'kind': 'transfer'},
+        {...map}..remove('kind'),
+        {...map}..remove('name'),
+        {...map}..remove('write_id'),
+      ]) {
+        expect(
+          CategoryDto.fromMap(broken),
+          const Err<CategoryDto, Failure>(InvalidDataFailure()),
         );
       }
     });

@@ -15,9 +15,11 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -380,6 +382,64 @@ void main() {
           routerOf(tester).go('/fund/new');
           await tester.pumpAndSettle();
           expect(find.byType(AccountFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S30 with two levels, the hidden section open, the '
+            'subcategories line, the reorder mode, and the category form '
+            '(Story 3.6)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedCategory(
+            server,
+            category('F', name: 'Ăn uống ngoài hàng với cả gia đình'),
+          );
+          seedCategory(
+            server,
+            category(
+              'M',
+              name: 'Đi chợ cuối tuần ở chợ đầu mối',
+              parentId: 'F',
+            ),
+          );
+          seedCategory(
+            server,
+            category('H', name: 'Nhà cửa', parentId: 'F', hidden: true),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(
+            tester,
+            location: '/household/categories',
+            ledger: ledger,
+            households: FakeHouseholdRepository.owner(
+              testHousehold(subcategoriesEnabled: false),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          final hidden = find.text(lengthened(strings.accountSectionHidden(1)));
+          await tester.scrollUntilVisible(
+            hidden,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(hidden);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 5000),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/category/edit/M');
+          await tester.pumpAndSettle();
+          expect(find.byType(CategoryFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/household/household-settings');
+          await tester.pumpAndSettle();
+          expect(find.byType(HouseholdSettingsBody), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 

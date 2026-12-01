@@ -5,6 +5,7 @@ import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_source.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart' show LedgerChannel;
 
 import '../../../support/fake_error_reporter.dart';
 
@@ -131,7 +132,7 @@ Future<RecordingErrorReporter> _listenFailing(String code) async {
   addTearDown(subscription.cancel);
   await pumpEventQueue();
   // One collection per channel, each listened to.
-  expect(firestore.paths, hasLength(6));
+  expect(firestore.paths, hasLength(LedgerChannel.values.length));
   return reporter;
 }
 
@@ -146,7 +147,7 @@ void main() {
     final reporter = await _listenFailing('unavailable');
 
     // One report per channel: each listener stops once.
-    expect(reporter.recorded, hasLength(6));
+    expect(reporter.recorded, hasLength(LedgerChannel.values.length));
     for (final report in reporter.recorded) {
       expect(report.reason, ledgerSyncErrorReason);
       expect(report.fatal, isFalse);
@@ -166,6 +167,7 @@ void main() {
         'transactions',
         'transfer_sides',
         'account_groups',
+        'categories',
       ]),
     );
   });

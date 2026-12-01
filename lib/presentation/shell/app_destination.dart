@@ -39,6 +39,14 @@ enum AppDestination {
   /// Household and members.
   householdMembers('/household/members', Icons.people_outline, Icons.people),
 
+  /// Household settings (S23). Not a sidebar item: on expanded windows it
+  /// opens from Household and members (UX-DR127).
+  householdSettings(
+    '/household/household-settings',
+    Icons.tune_outlined,
+    Icons.tune,
+  ),
+
   /// Settings.
   settings('/household/settings', Icons.settings_outlined, Icons.settings);
 
@@ -101,6 +109,7 @@ enum AppDestination {
     funds => l10n.navFunds,
     categories => l10n.navCategories,
     householdMembers => l10n.navHouseholdMembers,
+    householdSettings => l10n.navHouseholdSettings,
     settings => l10n.navSettings,
   };
 
@@ -121,6 +130,7 @@ enum AppDestination {
     funds => l10n.emptyFundsTitle,
     categories => l10n.emptyCategoriesTitle,
     householdMembers => l10n.emptyHouseholdMembersTitle,
+    householdSettings => l10n.emptyHouseholdSettingsTitle,
     settings => l10n.emptySettingsTitle,
   };
 
@@ -134,15 +144,17 @@ enum AppDestination {
     funds => l10n.emptyFundsBody,
     categories => l10n.emptyCategoriesBody,
     householdMembers => l10n.emptyHouseholdMembersBody,
+    householdSettings => l10n.emptyHouseholdSettingsBody,
     settings => l10n.emptySettingsBody,
   };
 }
 
 /// The sidebar item to show as selected for the route [location] (a path):
 /// the destination whose path is the longest prefix of [location], whole
-/// segments only. The household hub (`/household`) has no sidebar item of
-/// its own and selects [AppDestination.householdMembers]. `null` when no
-/// destination matches (such as the splash route).
+/// segments only. The household hub (`/household`) and household settings
+/// have no sidebar item of their own and select
+/// [AppDestination.householdMembers]. `null` when no destination matches
+/// (such as the splash route).
 AppDestination? sidebarDestinationFor(String location) {
   AppDestination? best;
   for (final destination in AppDestination.values) {
@@ -154,7 +166,8 @@ AppDestination? sidebarDestinationFor(String location) {
       best = destination;
     }
   }
-  return best == AppDestination.household
+  return best == AppDestination.household ||
+          best == AppDestination.householdSettings
       ? AppDestination.householdMembers
       : best;
 }

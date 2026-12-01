@@ -221,6 +221,7 @@ final class OutboxEntry {
           TransactionChange() => transactionsCollection,
           AccountChange() => accountsCollection,
           AccountGroupChange() => accountGroupsCollection,
+          CategoryChange() => categoriesCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {

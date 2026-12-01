@@ -15,8 +15,9 @@ const double accountGroupHeaderMinHeight = 48;
 
 /// DESIGN `account-group-header`: the section [title] (`label-lg`,
 /// `on-surface-variant`), its [total] (`label-lg`; a negative total has `−`
-/// and `expense-text`) and a chevron. The whole row is the button that
-/// collapses or opens the section; screen readers read it as a heading
+/// and `expense-text`; none when `null`, as for the hidden categories of
+/// S30) and a chevron. The whole row is the button that collapses or opens
+/// the section; screen readers read it as a heading
 /// with "đã mở" / "đã thu gọn". [trailing] (the owner's menu) sits after
 /// it, outside the button.
 class AccountGroupHeader extends StatelessWidget {
@@ -24,18 +25,18 @@ class AccountGroupHeader extends StatelessWidget {
   const new({
     super.key,
     required this.title,
-    required this.total,
     required this.language,
     required this.collapsed,
     required this.onToggle,
+    this.total,
     this.trailing,
   });
 
   /// The section name.
   final String title;
 
-  /// The section total.
-  final Money total;
+  /// The section total, or `null` for a section without one.
+  final Money? total;
 
   /// The language of the total.
   final AppLanguage language;
@@ -54,6 +55,7 @@ class AccountGroupHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final style = AppTypography.labelLg;
+    final total = this.total;
     Widget row(double width) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: accountGroupHeaderMinHeight),
       child: Padding(
@@ -69,20 +71,22 @@ class AccountGroupHeader extends StatelessWidget {
                 style: style.copyWith(color: colors.onSurfaceVariant),
               ),
             ),
-            const SizedBox(width: AppSpacing.spaceSm),
-            boundedAmount(
-              width,
-              Text(
-                formatMoney(total, language),
-                textAlign: TextAlign.end,
-                style: style.copyWith(
-                  color: total.minor < 0
-                      ? colors.expenseText
-                      : colors.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            if (total != null) ...[
+              const SizedBox(width: AppSpacing.spaceSm),
+              boundedAmount(
+                width,
+                Text(
+                  formatMoney(total, language),
+                  textAlign: TextAlign.end,
+                  style: style.copyWith(
+                    color: total.minor < 0
+                        ? colors.expenseText
+                        : colors.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
+            ],
             const SizedBox(width: AppSpacing.spaceXs),
             RotatedBox(
               quarterTurns: collapsed ? 3 : 0,

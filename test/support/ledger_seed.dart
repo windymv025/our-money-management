@@ -1,10 +1,12 @@
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -52,6 +54,21 @@ void seedGroup(
   AccountGroupDto.fromGroup(
     group,
     stamp: _stamp(group.id),
+    createdBy: 'owner-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [category] in the shared book of [householdId].
+void seedCategory(
+  MemoryLedgerServer server,
+  Category category, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  _path(householdId, categoriesCollection, category.id),
+  CategoryDto.fromCategory(
+    category,
+    stamp: _stamp(category.id),
     createdBy: 'owner-uid',
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),

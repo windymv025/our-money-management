@@ -1,7 +1,7 @@
-// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4; AD-3, AD-4,
-// AD-6, AD-12) on the Firestore Emulator: who reads and writes the shared
-// book (`transactions`, `history`, `accounts`, `account_groups`) and the
-// private zones
+// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4, 3.6; AD-3,
+// AD-4, AD-6, AD-12) on the Firestore Emulator: who reads and writes the
+// shared book (`transactions`, `history`, `accounts`, `account_groups`,
+// `categories`) and the private zones
 // (`private/{membershipId}/…`), every check of the write protocol with a
 // case it takes and a case it refuses, and the account references of the
 // shared book.
@@ -146,6 +146,22 @@ function newAccountGroup(id: string, uid: string): Record<string, unknown> {
     name: 'Ngân hàng',
     sort_order: 0,
     default_for_type: 'bank',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+  };
+}
+
+/** A new category as the app creates it. */
+function newCategory(id: string, uid: string, kind = 'expense'): Record<string, unknown> {
+  return {
+    id,
+    name: 'Xăng xe',
+    kind,
+    parent_id: null,
+    sort_order: 13,
+    hidden: false,
     deleted_at: null,
     created_by: uid,
     created_at: ago(0),
@@ -371,6 +387,49 @@ describe('ledger role table (Story 3.2)', () => {
       'delete-account-group-for-real',
       NOBODY,
       ({ db, hid }) => db.doc(`households/${hid}/account_groups/${GROUP}`).delete(),
+      seed,
+    ],
+    // Categories (Story 3.6); every household has ROLE_CATEGORY_ID, seeded
+    // with the write protocol as `createHousehold` does.
+    ['get-category', READERS, ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).get(), seed],
+    ['list-categories', READERS, ({ db, hid }) => db.collection(`households/${hid}/categories`).get(), seed],
+    [
+      'create-category',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/categories/cat-new`).set(newCategory('cat-new', uid)),
+      seed,
+    ],
+    [
+      'create-subcategory',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/cat-sub`)
+          .set({ ...newCategory('cat-sub', uid), name: 'Đi chợ', parent_id: ROLE_CATEGORY_ID, sort_order: 0 }),
+      seed,
+    ],
+    [
+      'update-category',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`)
+          .set({ name: 'Ăn ngoài', sort_order: 3, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'hide-category',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`)
+          .set({ hidden: true, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-category-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).delete(),
       seed,
     ],
     // Each actor's own private zone.
@@ -796,6 +855,68 @@ describe('account groups (Story 3.4)', () => {
     await assertFails(db.doc(groupPath(hid)).set({ name: 'x', ...stamp('update', OWNER) }, { merge: true }));
     await assertFails(db.doc(groupPath(hid, 'g-old')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
     await assertSucceeds(db.doc(groupPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+  });
+});
+
+describe('categories (Story 3.6)', () => {
+  const categoryPath = (hid: string, id = 'cat-1'): string => `households/${hid}/categories/${id}`;
+  const editedAt = ago(10 * MINUTE);
+  const seedCategory =
+    (extra: Record<string, unknown> = {}) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(categoryPath(hid)).set({
+        ...newCategory('cat-1', OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt }),
+        ...extra,
+      });
+    };
+
+  it('nobody deletes a category for real', async () => {
+    const hid = await household('category-real-delete', seedCategory());
+    await assertFails(dbOf(OWNER).doc(categoryPath(hid)).delete());
+  });
+
+  it('an update needs a later edited_at', async () => {
+    const hid = await household('category-edited-at', seedCategory());
+    const db = dbOf(OWNER);
+    const update = (at: Timestamp): Promise<void> =>
+      db
+        .doc(categoryPath(hid))
+        .set({ name: `at ${at.toMillis()}`, ...stamp('update', OWNER, { editedAt: at }) }, { merge: true });
+    await assertFails(update(editedAt));
+    await assertFails(update(ago(20 * MINUTE)));
+    await assertSucceeds(update(ago(0)));
+  });
+
+  it('create only on a missing document, with its own id, the caller as creator and a known kind', async () => {
+    const hid = await household('category-create', seedCategory());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(categoryPath(hid)).set(newCategory('cat-1', OWNER)));
+    await assertFails(db.doc(categoryPath(hid, 'c-x')).set({ ...newCategory('c-x', OWNER), id: 'other' }));
+    await assertFails(db.doc(categoryPath(hid, 'c-y')).set({ ...newCategory('c-y', OWNER), created_by: EDITOR }));
+    await assertFails(db.doc(categoryPath(hid, 'c-z')).set({ ...newCategory('c-z', OWNER), server_updated_at: ago(0) }));
+    await assertFails(db.doc(categoryPath(hid, 'c-t')).set(newCategory('c-t', OWNER, 'transfer')));
+    await assertFails(db.doc(categoryPath(hid, 'c-n')).set({ ...newCategory('c-n', OWNER), kind: null }));
+    await assertSucceeds(db.doc(categoryPath(hid, 'c-in')).set(newCategory('c-in', OWNER, 'income')));
+    await assertSucceeds(db.doc(categoryPath(hid, 'c-ex')).set(newCategory('c-ex', OWNER, 'expense')));
+  });
+
+  it('the kind never changes', async () => {
+    const hid = await household('category-kind', seedCategory());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(categoryPath(hid)).set({ kind: 'income', ...stamp('update', OWNER) }, { merge: true }));
+    await assertSucceeds(db.doc(categoryPath(hid)).set({ hidden: true, ...stamp('update', OWNER) }, { merge: true }));
+  });
+
+  it('the seed of createHousehold takes a later update', async () => {
+    // Seeded with the server time as `edited_at`, as the Command does.
+    const hid = await household('category-seeded', seedCategory({ edited_at: ago(MINUTE) }));
+    await assertSucceeds(
+      dbOf(OWNER)
+        .doc(categoryPath(hid))
+        .set({ parent_id: 'cat-0', sort_order: 0, ...stamp('update', OWNER) }, { merge: true }),
+    );
   });
 });
 

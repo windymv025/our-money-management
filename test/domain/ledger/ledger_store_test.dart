@@ -386,4 +386,59 @@ void main() {
       expect(LedgerChannel.sharedAccountGroups.isPrivate, isFalse);
     });
   });
+
+  group('categories (Story 3.6)', () {
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [CategoryChange.create(category('C', name: 'mine'))]),
+      ]);
+      expect(store.current.snapshot.category('C')!.name, 'mine');
+      source.emit(
+        LedgerSourceState(
+          categories: {'C': category('C', name: 'synced')},
+          categoryStamps: {'C': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.category('C')!.name, 'synced');
+    });
+
+    test('an older synced version keeps the overlay; a refused batch drops '
+        'it', () async {
+      final refused = Completer<Result<void, Failure>>();
+      source.emit(
+        LedgerSourceState(
+          categories: {'C': category('C', name: 'old')},
+          categoryStamps: {'C': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          CategoryChange.update(
+            before: category('C', name: 'old'),
+            after: category('C', name: 'new', hidden: true),
+          ),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.category('C')!.hidden, isTrue);
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.category('C')!.name, 'old');
+    });
+
+    test('loaded waits for the category channel too', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedCategories) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedCategories.isPrivate, isFalse);
+    });
+  });
 }

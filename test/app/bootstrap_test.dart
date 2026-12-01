@@ -14,6 +14,7 @@ import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -179,6 +180,11 @@ void main() {
       expect(container.read(userSettingsRepositoryProvider), same(settings));
       expect(container.read(localDataRepositoryProvider), same(localData));
       expect(container.read(householdRepositoryProvider), same(households));
+      // Household settings (S23) write through the Firestore adapter.
+      expect(
+        container.read(householdSettingsRepositoryProvider),
+        isA<FirestoreHouseholdSettingsRepository>(),
+      );
       expect(container.read(membersRepositoryProvider), same(members));
       expect(container.read(connectivityServiceProvider), same(connectivity));
       // One ledger store for the household shown, on the backend given.

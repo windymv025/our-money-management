@@ -4,8 +4,10 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -32,29 +34,35 @@ void main() {
   test('lists the screens that exist, in the UX-DR121 order', () {
     expect(householdHubItems, [
       AppDestination.householdMembers,
+      AppDestination.householdSettings,
       AppDestination.moneyAccounts,
       AppDestination.funds,
+      AppDestination.categories,
       AppDestination.settings,
     ]);
   });
 
-  testWidgets('compact: "Thành viên & Lời mời", "Tài khoản tiền", "Quỹ", '
-      '"Cài đặt"', (tester) async {
+  testWidgets('compact: "Thành viên & Lời mời", "Cài đặt Hộ", "Tài khoản '
+      'tiền", "Quỹ", "Danh mục", "Cài đặt"', (tester) async {
     await pumpShell(tester, location: '/household');
 
     expect(find.byType(HouseholdHub), findsOneWidget);
     expect(find.byType(EmptyState), findsNothing);
     expect(rowLabels(tester), [
       vi.membersAndInvitesTitle,
+      vi.navHouseholdSettings,
       vi.navMoneyAccounts,
       vi.navFunds,
+      vi.navCategories,
       vi.navSettings,
     ]);
     final tops = [
       for (final label in [
         vi.membersAndInvitesTitle,
+        vi.navHouseholdSettings,
         vi.navMoneyAccounts,
         vi.navFunds,
+        vi.navCategories,
         vi.navSettings,
       ])
         tester.getTopLeft(find.text(label)).dy,
@@ -109,6 +117,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household');
 
+    await tester.tap(find.text(vi.navHouseholdSettings));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/household-settings');
+    expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household');
+
+    await tester.tap(find.text(vi.navCategories));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/categories');
+    expect(find.byType(CategoriesBody), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household');
+
     await tester.tap(find.text(vi.navSettings));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household/settings');
@@ -120,6 +144,8 @@ void main() {
     expect(find.text(en.membersAndInvitesTitle), findsOneWidget);
     expect(find.text(en.navMoneyAccounts), findsOneWidget);
     expect(find.text(en.navFunds), findsOneWidget);
+    expect(find.text(en.navHouseholdSettings), findsOneWidget);
+    expect(find.text(en.navCategories), findsOneWidget);
     expect(find.text(en.navSettings), findsOneWidget);
   });
 
@@ -154,6 +180,47 @@ void main() {
     expect(find.text(vi.membersAndInvitesTitle), findsNothing);
   });
 
+  testWidgets('expanded: S21 links to household settings at the top; '
+      'compact S21 has no such row', (tester) async {
+    final router = await pumpShell(
+      tester,
+      size: expandedSize,
+      location: '/household/members',
+    );
+    final link = find.descendant(
+      of: find.byType(MembersScreenBody),
+      matching: find.byType(HubLinkRow),
+    );
+    expect(link, findsOneWidget);
+    expect(
+      tester.widget<HubLinkRow>(link).destination,
+      AppDestination.householdSettings,
+    );
+    expect(
+      tester.getTopLeft(link).dy,
+      lessThan(tester.getTopLeft(find.text(vi.membersHeading)).dy),
+    );
+
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/household-settings');
+    expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+    // Household settings keep "Hộ & Thành viên" selected in the sidebar.
+    expect(
+      sidebarDestinationFor('/household/household-settings'),
+      AppDestination.householdMembers,
+    );
+
+    await pumpShell(tester, location: '/household/members');
+    expect(
+      find.descendant(
+        of: find.byType(MembersScreenBody),
+        matching: find.byType(HubLinkRow),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('200% text at 360: no overflow', (tester) async {
     for (final locale in AppLocalizations.supportedLocales) {
       await pumpShell(
@@ -163,7 +230,7 @@ void main() {
         textScale: 2,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(HubLinkRow), findsNWidgets(4));
+      expect(find.byType(HubLinkRow), findsNWidgets(householdHubItems.length));
     }
   });
 }

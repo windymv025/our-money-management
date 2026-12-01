@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -231,6 +232,62 @@ final class AccountGroupChange extends LedgerChange {
 
   @override
   String toString() => 'AccountGroupChange(${op.wireName}, $id)';
+}
+
+/// A change to a category (Story 3.6), always in the shared book.
+final class CategoryChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [category].
+  const new create(Category category)
+    : op = WriteOp.create,
+      after = category,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Category this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [category] (as stored).
+  const new delete(Category category)
+    : op = WriteOp.delete,
+      after = category,
+      before = null;
+
+  /// Restores the deleted [category] (as stored).
+  const new restore(Category category)
+    : op = WriteOp.restore,
+      after = category,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored category an update starts from; `null` for other
+  /// operations.
+  final Category? before;
+
+  /// The category to write: the new one for create and update, the stored
+  /// one for delete and restore.
+  final Category after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CategoryChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'CategoryChange(${op.wireName}, $id)';
 }
 
 /// A main change and the companion records that must be written in the

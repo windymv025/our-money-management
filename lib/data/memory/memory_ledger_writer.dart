@@ -24,7 +24,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 ///   within 30 days (accounts: any time), both changing only `deleted_at`
 ///   and the protocol fields;
 /// - history entries are created once, transfer sides are create only;
-/// - account groups live in the shared book only;
+/// - account groups and categories live in the shared book only;
 /// - a caller writes only their own private zone.
 ///
 /// Roles, the account references of the shared book and the content checks
@@ -196,6 +196,7 @@ final class MemoryLedgerServer {
     final id = segments.last;
     if (collection == transferSidesCollection && !private) return false;
     if (collection == accountGroupsCollection && private) return false;
+    if (collection == categoriesCollection && private) return false;
     if (!_collections.contains(collection)) return false;
 
     // Every write.
@@ -280,6 +281,7 @@ final class MemoryLedgerServer {
     transactionsCollection,
     accountsCollection,
     accountGroupsCollection,
+    categoriesCollection,
     historyCollection,
     transferSidesCollection,
   };

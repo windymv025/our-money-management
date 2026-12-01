@@ -142,6 +142,7 @@ final class CurrentHousehold {
     this.writeLocked = false,
     this.periodStartDay = defaultPeriodStartDay,
     this.mainCurrency = defaultMainCurrency,
+    this.subcategoriesEnabled = true,
   });
 
   /// The household (`hid`).
@@ -171,6 +172,10 @@ final class CurrentHousehold {
   /// The ISO 4217 code of the main currency.
   final String mainCurrency;
 
+  /// Whether the pickers offer subcategories ("Danh mục con", FR-12,
+  /// `settings/display.subcategories_enabled`); on by default.
+  final bool subcategoriesEnabled;
+
   @override
   bool operator ==(Object other) =>
       other is CurrentHousehold &&
@@ -179,11 +184,19 @@ final class CurrentHousehold {
       other.role == role &&
       other.writeLocked == writeLocked &&
       other.periodStartDay == periodStartDay &&
-      other.mainCurrency == mainCurrency;
+      other.mainCurrency == mainCurrency &&
+      other.subcategoriesEnabled == subcategoriesEnabled;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, role, writeLocked, periodStartDay, mainCurrency);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    role,
+    writeLocked,
+    periodStartDay,
+    mainCurrency,
+    subcategoriesEnabled,
+  );
 
   // The name is user data: kept out of logs.
   @override
@@ -194,8 +207,9 @@ final class CurrentHousehold {
 
 /// The [CurrentHousehold] [householdId] for the signed-in user from the data
 /// of `households/{hid}` ([household]), the user's own `members/{uid}`
-/// ([member]), `settings/period` ([period]) and `settings/currency`
-/// ([currency]); a missing document is `null`.
+/// ([member]), `settings/period` ([period]), `settings/currency`
+/// ([currency]) and `settings/display` ([display]); a missing document is
+/// `null`.
 ///
 /// The role and `write_locked` come only from [member], never from the
 /// household's `owner_uid` (AD-6); `write_locked` is on only when it is
@@ -204,13 +218,15 @@ final class CurrentHousehold {
 /// `null` when the household or the member does not look right: no name, a
 /// `deleted_at` set, a member that is not `active`, or an unknown role. A
 /// settings document that is missing or holds an unknown value gives the
-/// default (period from day [defaultPeriodStartDay], [defaultMainCurrency]).
+/// default (period from day [defaultPeriodStartDay], [defaultMainCurrency],
+/// subcategories on).
 CurrentHousehold? currentHouseholdFrom({
   required String householdId,
   required Map<String, Object?>? household,
   required Map<String, Object?>? member,
   Map<String, Object?>? period,
   Map<String, Object?>? currency,
+  Map<String, Object?>? display,
 }) {
   if (household == null || member == null) return null;
   final name = household['name'];
@@ -223,6 +239,7 @@ CurrentHousehold? currentHouseholdFrom({
   }
   final startDay = period?['start_day'];
   final mainCurrency = currency?['main_currency'];
+  final subcategories = display?['subcategories_enabled'];
   return CurrentHousehold(
     id: householdId,
     name: name,
@@ -235,5 +252,6 @@ CurrentHousehold? currentHouseholdFrom({
         mainCurrency is String && mainCurrencyChoices.contains(mainCurrency)
         ? mainCurrency
         : defaultMainCurrency,
+    subcategoriesEnabled: subcategories is! bool || subcategories,
   );
 }

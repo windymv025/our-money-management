@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
@@ -195,6 +196,7 @@ final class LedgerWritePlanner {
       TransactionChange() => _resolveTransactionChange(change),
       AccountChange() => _resolveAccountChange(change),
       AccountGroupChange() => _resolveGroupChange(change),
+      CategoryChange() => _resolveCategoryChange(change),
     };
   }
 
@@ -302,6 +304,30 @@ final class LedgerWritePlanner {
       _ResolvedChange(
         change: change,
         key: '$accountGroupsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  Result<_ResolvedChange, Failure> _resolveCategoryChange(
+    CategoryChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    // The kind of a category never changes (the rules keep it too).
+    if (before != null &&
+        (before.id != after.id || before.kind != after.kind)) {
+      return const Err(InvalidDataFailure());
+    }
+    // Categories live in the shared book only.
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$categoriesCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: null, accountId: after.id),
       ),
@@ -423,6 +449,8 @@ final class LedgerWritePlanner {
             changes.add(_writeAccount(change, resolved, stamp, writes));
           case final AccountGroupChange change:
             changes.add(_writeGroup(change, stamp, writes));
+          case final CategoryChange change:
+            changes.add(_writeCategory(change, stamp, writes));
         }
       }
     }
@@ -593,6 +621,36 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return AccountGroupChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `categories` write of [change]: as for a group, a create sets the
+  /// whole document, an update merges the whole DTO, and delete and
+  /// restore change only `deleted_at` and the protocol fields. Categories
+  /// have no edit history.
+  CategoryChange _writeCategory(
+    CategoryChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.copyWith(
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, categoriesCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => CategoryDto.fromCategory(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => CategoryDto.fromCategory(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return CategoryChange(change.op, before: change.before, after: stamped);
   }
 }
 

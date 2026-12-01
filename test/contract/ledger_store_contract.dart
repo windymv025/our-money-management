@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -442,6 +444,63 @@ void ledgerStoreContract(
       expect(shown.name, 'Tiền mặt');
       expect(shown.sortOrder, 4);
       expect(shown.defaultForType, isNull);
+    });
+
+    define('a category made offline shows at once, then reaches the server '
+        '(Story 3.6)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      await h.goOffline();
+      final id = newId();
+      final cat = category(id, name: 'Xăng xe', sortOrder: 13);
+      final batch = _batches(
+        await h.writer.write([LedgerOperation(CategoryChange.create(cat))]),
+      ).single;
+
+      // At once, without waiting for anything.
+      expect(h.store.current.snapshot.category(id), cat);
+
+      await h.goOnline();
+      expect(await batch.confirmed, const Ok<void, Failure>(null));
+      final stored = await h.serverDoc('categories/$id');
+      expect(stored?['name'], 'Xăng xe');
+      expect(stored?['kind'], 'expense');
+      final state = await h.waitFor(
+        (state) =>
+            state.snapshot.category(id) != null &&
+            state.snapshot.categories.length == 1,
+      );
+      expect(state.snapshot.category(id), cat);
+    });
+
+    define('a category order from another device shows within 5 seconds '
+        '(Story 3.6)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final id = newId();
+      final stamp = WriteStamp(
+        writeOp: WriteOp.create,
+        writeId: newId(),
+        editedAt: DateTime.now().toUtc(),
+        updatedBy: 'other-device',
+      );
+      await h.serverWrite(
+        'categories/$id',
+        CategoryDto.fromCategory(
+          category(id, name: 'Lương', kind: CategoryKind.income, sortOrder: 4),
+          stamp: stamp,
+          createdBy: 'other-device',
+          createdAt: stamp.editedAt,
+        ).toMap()..remove(LedgerFields.serverUpdatedAt),
+      );
+      final state = await h.waitFor(
+        (state) => state.snapshot.category(id) != null,
+        timeout: const Duration(seconds: 5),
+      );
+      final shown = state.snapshot.category(id)!;
+      expect(shown.name, 'Lương');
+      expect(shown.kind, CategoryKind.income);
+      expect(shown.sortOrder, 4);
     });
 
     define('serverSynced waits offline and completes once online', () async {

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
@@ -52,6 +53,26 @@ void main() {
     expect(AppRoutes.categories, '/household/categories');
     expect(AppRoutes.householdMembers, '/household/members');
     expect(AppRoutes.settings, '/household/settings');
+    expect(AppRoutes.householdSettings, '/household/household-settings');
+  });
+
+  test('category form routes', () {
+    expect(
+      AppRoutes.newCategory(CategoryKind.expense),
+      '/category/new/expense',
+    );
+    expect(
+      AppRoutes.newCategory(CategoryKind.income, parentId: 'p 1'),
+      '/category/new/income?parent=p+1',
+    );
+    expect(AppRoutes.editCategory('c/1'), '/category/edit/c%2F1');
+  });
+
+  test('household settings is not a sidebar item', () {
+    expect(
+      AppDestination.sidebarItems,
+      isNot(contains(AppDestination.householdSettings)),
+    );
   });
 
   test('icons are outlined at rest and filled when selected', () {
@@ -103,6 +124,13 @@ void main() {
     test('the household hub selects Hộ & Thành viên', () {
       expect(
         sidebarDestinationFor('/household'),
+        AppDestination.householdMembers,
+      );
+    });
+
+    test('household settings select Hộ & Thành viên (UX-DR127)', () {
+      expect(
+        sidebarDestinationFor('/household/household-settings'),
         AppDestination.householdMembers,
       );
     });

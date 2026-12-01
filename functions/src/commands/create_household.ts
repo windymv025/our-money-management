@@ -21,7 +21,7 @@
 // document (`defineCommand` still writes its `succeeded` audit row, with no
 // target IDs); a call for a household that is someone else's fails with
 // `already-exists`.
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -174,6 +174,14 @@ export const createHousehold = defineCommand<CreateHouseholdRequest, CreateHouse
     writes.create(settings.doc('period'), { start_day: data.periodStartDay });
     writes.create(settings.doc('currency'), { main_currency: data.mainCurrency });
 
+    // The categories are ledger documents (Story 3.6): they carry the write
+    // protocol of AD-12 so the app's sync reads them. One write ID for the
+    // whole seed, like one client batch.
+    const seedWriteId = uuidv7();
+    // The rules take a client update only when its device-clock `edited_at`
+    // is later than the stored one: a fixed past time, not the server time,
+    // so the first edit works even on a phone whose clock lags.
+    const seedEditedAt = Timestamp.fromMillis(0);
     const nextSortOrder = { expense: 0, income: 0 };
     for (const category of defaultCategories(data.locale)) {
       const id = uuidv7();
@@ -185,10 +193,14 @@ export const createHousehold = defineCommand<CreateHouseholdRequest, CreateHouse
         kind: category.kind,
         parent_id: null,
         sort_order: sortOrder,
+        hidden: false,
         created_by: uid,
         created_at: now,
-        edited_at: now,
+        edited_at: seedEditedAt,
         deleted_at: null,
+        write_op: 'create',
+        write_id: seedWriteId,
+        updated_by: uid,
         schema_version: HOUSEHOLD_SCHEMA_VERSION,
       });
     }

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart' show AccountType;
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
@@ -16,11 +17,14 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
@@ -121,6 +125,40 @@ abstract final class AppRoutes {
   /// Categories, under the household.
   static final String categories = AppDestination.categories.path;
 
+  /// Path parameter of the kind of a new category (`expense` or `income`)
+  /// under [newCategoryPath].
+  static const String categoryKindParameter = 'kind';
+
+  /// Query parameter of the parent of a new subcategory.
+  static const String categoryParentParameter = 'parent';
+
+  /// The route of the category form for a new category: a root route,
+  /// outside the shell.
+  static const String newCategoryPath = '/category/new/:$categoryKindParameter';
+
+  /// The location of the category form for a new category of [kind], under
+  /// [parentId] when given: `/category/new/<kind>[?parent=<id>]`.
+  static String newCategory(CategoryKind kind, {String? parentId}) => Uri(
+    path: '/category/new/${kind.wireName}',
+    queryParameters: parentId == null
+        ? null
+        : {categoryParentParameter: parentId},
+  ).toString();
+
+  /// Path parameter of the category ID under [editCategoryPath].
+  static const String categoryIdParameter = 'categoryId';
+
+  /// The route of the category form for an existing category.
+  static const String editCategoryPath = '/category/edit/:$categoryIdParameter';
+
+  /// The location of the category form for category [id]:
+  /// `/category/edit/<id>`.
+  static String editCategory(String id) =>
+      '/category/edit/${Uri.encodeComponent(id)}';
+
+  /// Household settings (S23), under the household.
+  static final String householdSettings = AppDestination.householdSettings.path;
+
   /// Household and members, under the household.
   static final String householdMembers = AppDestination.householdMembers.path;
 
@@ -143,11 +181,13 @@ abstract final class AppRoutes {
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
 /// destinations are child routes of Hộ. Home, the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
-/// Settings (S34), Money accounts (S24) and Funds (S29) have their screens;
-/// the other destinations show their empty state until their feature
-/// exists. S25 (the money account form, funds included) is a root route,
-/// outside the shell, at [AppRoutes.newMoneyAccount], [AppRoutes.newFund]
-/// and [AppRoutes.editMoneyAccount].
+/// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30) and
+/// Household settings (S23) have their screens; the other destinations
+/// show their empty state until their feature exists. S25 (the money
+/// account form, funds included) is a root route, outside the shell, at
+/// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
+/// [AppRoutes.editMoneyAccount]; so is the category form, at
+/// [AppRoutes.newCategory] and [AppRoutes.editCategory].
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]).
 ///
@@ -199,6 +239,24 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newCategoryPath,
+    builder: (_, state) => CategoryFormScreen(
+      initialKind:
+          CategoryKind.fromWire(
+            state.pathParameters[AppRoutes.categoryKindParameter],
+          ) ??
+          CategoryKind.expense,
+      initialParentId:
+          state.uri.queryParameters[AppRoutes.categoryParentParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editCategoryPath,
+    builder: (_, state) => CategoryFormScreen(
+      categoryId: state.pathParameters[AppRoutes.categoryIdParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.join,
     builder: (_, _) => const JoinHouseholdScreen(),
     routes: [
@@ -245,6 +303,14 @@ List<RouteBase> appRoutes() => [
                         AppDestination.funds => DestinationPage(
                           destination: child,
                           body: fundsBody,
+                        ),
+                        AppDestination.categories => DestinationPage(
+                          destination: child,
+                          body: categoriesBody,
+                        ),
+                        AppDestination.householdSettings => DestinationPage(
+                          destination: child,
+                          body: householdSettingsBody,
                         ),
                         _ => DestinationPage(destination: child),
                       },

@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -686,6 +687,94 @@ void main() {
         ]),
         const InvalidDataFailure(),
       );
+    });
+  });
+
+  group('categories (Story 3.6)', () {
+    test('a category goes to the shared book, 3 lookups, no history', () {
+      final batch = _plan([
+        LedgerOperation(
+          CategoryChange.create(
+            category('C', name: 'Đi chợ', parentId: 'F', sortOrder: 3),
+          ),
+        ),
+      ]).single;
+      final write = batch.writes.single;
+      expect(write.path, '$_book/categories/C');
+      expect(batch.lookups, 3);
+      expect(write.merge, isFalse);
+      expect(write.data['kind'], 'expense');
+      expect(write.data['parent_id'], 'F');
+      expect(write.data['sort_order'], 3);
+      expect(write.data['hidden'], false);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(write.data['write_op'], 'create');
+    });
+
+    test('an update merges the DTO without the creator', () {
+      final before = category('C', name: 'A');
+      final batch = _plan([
+        LedgerOperation(
+          CategoryChange.update(
+            before: before,
+            after: before.copyWith(hidden: true, sortOrder: 4),
+          ),
+        ),
+      ]).single;
+      final write = batch.writes.single;
+      expect(write.merge, isTrue);
+      expect(write.data['hidden'], true);
+      expect(write.data['sort_order'], 4);
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data.containsKey('created_at'), isFalse);
+    });
+
+    test('delete and restore change only deleted_at and the protocol', () {
+      final cat = category('C');
+      final deleted = _plan([LedgerOperation(CategoryChange.delete(cat))])
+          .single;
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(
+        (deleted.changes.single as CategoryChange).after.deletedAt,
+        _nowMs,
+      );
+      final restored = _plan([
+        LedgerOperation(
+          CategoryChange.restore(cat.copyWith(deletedAt: _nowMs)),
+        ),
+      ]).single;
+      expect(restored.writes.single.data['deleted_at'], isNull);
+    });
+
+    test('a change of kind, mismatched IDs, a missing before or the same '
+        'category twice are not valid', () {
+      final cat = category('C');
+      for (final operations in [
+        [
+          LedgerOperation(
+            CategoryChange.update(
+              before: cat,
+              after: cat.copyWith(kind: CategoryKind.income),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            CategoryChange.update(before: cat, after: category('D')),
+          ),
+        ],
+        [LedgerOperation(CategoryChange(WriteOp.update, after: cat))],
+        [
+          LedgerOperation(CategoryChange.create(cat)),
+          LedgerOperation(CategoryChange.delete(cat)),
+        ],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
     });
   });
 

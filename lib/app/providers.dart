@@ -13,12 +13,14 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -105,6 +107,14 @@ Stream<ConsentState?> consentState(Ref ref) {
 @Riverpod(keepAlive: true)
 HouseholdRepository householdRepository(Ref ref) =>
     throw UnimplementedError('householdRepositoryProvider must be overridden.');
+
+/// The app's single [HouseholdSettingsRepository] (S23, Story 3.6).
+/// Overridden in `bootstrap` with the Firestore adapter.
+@Riverpod(keepAlive: true)
+HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'householdSettingsRepositoryProvider must be overridden.',
+    );
 
 /// Every household membership of the signed-in user, whatever its status:
 /// `null` while nobody is signed in, loading until the server answered,
@@ -782,6 +792,14 @@ LedgerWriter? ledgerWriter(Ref ref) {
 AccountUseCases? accountUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : AccountUseCases(writer);
+}
+
+/// The category use cases (Story 3.6) on the [ledgerWriterProvider]:
+/// `null` while there is no writer.
+@Riverpod(keepAlive: true)
+CategoryUseCases? categoryUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : CategoryUseCases(writer);
 }
 
 /// Where the collapsed account sections are kept on this device: in memory

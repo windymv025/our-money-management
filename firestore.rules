@@ -21,14 +21,14 @@ service cloud.firestore {
     // functions:
     // - read the book (every active role): isActiveMember(hid);
     // - household settings writes (manage_accounts_and_categories, the owner
-    //   only): isHouseholdOwner(hid);
+    //   only): isHouseholdOwner(hid), including `settings/display`
+    //   (Story 3.6);
     // - invites (manage_members, the owner only; Story 2.3): reading,
     //   creating and revoking them, isHouseholdOwner(hid);
-    // - categories and members (except a member's own public fields) are
-    //   written only by Commands for now; a later client rule for categories
-    //   must use isHouseholdOwner(hid);
-    // - money accounts, shared funds (Story 3.2) and account groups
-    //   (Story 3.4): isHouseholdOwner(hid);
+    // - members (except a member's own public fields) are written only by
+    //   Commands;
+    // - money accounts, shared funds (Story 3.2), account groups
+    //   (Story 3.4) and categories (Story 3.6): isHouseholdOwner(hid);
     // - record transactions (owner, editor; Story 3.2): canRecord(), which
     //   also refuses an editor whose `write_locked` is true (Người ghi tạm
     //   khoá);
@@ -253,12 +253,22 @@ service cloud.firestore {
       }
 
       // Household settings, one small document each (AD-6): `period`
-      // (`start_day`, 1 to 28) and `currency` (`main_currency`). The
-      // `createHousehold` Command creates them; afterwards only the owner
-      // changes them, one known field at a time, with `server_updated_at`.
-      // No client creates or deletes a settings document.
+      // (`start_day`, 1 to 28), `currency` (`main_currency`) and `display`
+      // (`subcategories_enabled`, Story 3.6). The `createHousehold` Command
+      // creates `period` and `currency`; afterwards only the owner changes
+      // them, one known field at a time, with `server_updated_at`. `display`
+      // has no document until the owner first changes it, so the owner may
+      // also create it, with only its known field. No client deletes a
+      // settings document.
       match /settings/{settingId} {
         allow get, list: if isActiveMember(hid);
+
+        allow create: if isHouseholdOwner(hid)
+          && stampedNow()
+          && settingId == 'display'
+          && request.resource.data.keys()
+            .hasOnly(['subcategories_enabled', 'server_updated_at'])
+          && request.resource.data.subcategories_enabled is bool;
 
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
@@ -270,7 +280,11 @@ service cloud.firestore {
             || (settingId == 'currency'
               && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
               && request.resource.data.main_currency is string
-              && request.resource.data.main_currency in ['VND', 'USD', 'EUR']));
+              && request.resource.data.main_currency in ['VND', 'USD', 'EUR'])
+            || (settingId == 'display'
+              && changedKeys()
+                .hasOnly(['subcategories_enabled', 'server_updated_at'])
+              && request.resource.data.subcategories_enabled is bool));
       }
 
       // ---- The ledger (Story 3.2; AD-3, AD-4, AD-12, AD-20) ----
@@ -579,12 +593,19 @@ service cloud.firestore {
         }
       }
 
-      // Categories (Story 2.1 creates the defaults through `createHousehold`).
-      // Active members read them; editing them arrives with Story 3.6, so no
-      // client writes them yet.
+      // Categories (Story 3.6; manage_accounts_and_categories, the owner
+      // only), shared book only. `createHousehold` seeds the defaults with
+      // the write protocol. Two levels (`parent_id`); the `kind` (`income`
+      // or `expense`) never changes (validChange keeps it). Deleting is
+      // soft; the app only hides a category.
       match /categories/{categoryId} {
         allow get, list: if isActiveMember(hid);
-        allow write: if false;
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(categoryId, ['create'])
+          && request.resource.data.kind in ['income', 'expense'];
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validChange(false);
+        allow delete: if false;
       }
 
       // Invites (Story 2.3, FR-4; manage_members, so the owner only). The

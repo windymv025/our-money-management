@@ -23,6 +23,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -53,7 +54,10 @@ import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -61,6 +65,7 @@ import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.d
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
@@ -252,6 +257,9 @@ void main() {
               reporter: reporter,
               connectivity: connectivity,
             ),
+          ),
+          householdSettingsRepositoryProvider.overrideWithValue(
+            FirestoreHouseholdSettingsRepository(reporter: reporter),
           ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
@@ -770,8 +778,9 @@ void main() {
     // Story 3.5: a shared fund through S29 and S25, archived and back.
     await _funds(tester, binding, l10n, householdId: householdId);
 
-    // Back to the hub.
-    await _tap(tester, find.byType(BackButton));
+    // Story 3.6: two-level categories on S30, and "Danh mục con" on S23;
+    // it ends on the hub.
+    await _categories(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -1136,6 +1145,33 @@ Future<void> _createHousehold(
     'display_name': {'nullValue': null},
     'joined_at': now,
   });
+  // The default categories, with the write protocol (Story 3.6).
+  final seedWriteId = newId();
+  for (final (kind, names) in [
+    ('expense', _viExpenseCategories),
+    ('income', _viIncomeCategories),
+  ]) {
+    for (final (index, name) in names.indexed) {
+      final id = newId();
+      await write('$household/categories/$id', {
+        'id': {'stringValue': id},
+        'name': {'stringValue': name},
+        'kind': {'stringValue': kind},
+        'parent_id': {'nullValue': null},
+        'sort_order': {'integerValue': '$index'},
+        'hidden': {'booleanValue': false},
+        'created_by': {'stringValue': uid},
+        'created_at': now,
+        // A fixed past time, as `createHousehold` writes it.
+        'edited_at': {'timestampValue': '1970-01-01T00:00:00Z'},
+        'deleted_at': {'nullValue': null},
+        'write_op': {'stringValue': 'create'},
+        'write_id': {'stringValue': seedWriteId},
+        'updated_by': {'stringValue': uid},
+        'schema_version': {'integerValue': '1'},
+      });
+    }
+  }
   // S3 goes Home by itself only after its own "Tạo Hộ" (Story 2.5): here
   // the Command's writes came over REST, so go Home as S3 would, once the
   // app shows the household.
@@ -1411,8 +1447,34 @@ void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
   expect(find.text(l10n.homeCreateMoneyAccount), findsOneWidget);
 }
 
-/// Expects the household hub (S20): "Thành viên & Lời mời", "Tài khoản
-/// tiền", "Quỹ", then "Cài đặt".
+/// The Vietnamese default expense categories of `createHousehold`, in order.
+const List<String> _viExpenseCategories = [
+  'Ăn uống',
+  'Xã giao',
+  'Thú cưng',
+  'Đi lại',
+  'Văn hoá',
+  'Nhà cửa',
+  'Quần áo',
+  'Làm đẹp',
+  'Sức khoẻ',
+  'Giáo dục',
+  'Quà tặng',
+  'Khác',
+  'Phí',
+];
+
+/// The Vietnamese default income categories of `createHousehold`, in order.
+const List<String> _viIncomeCategories = [
+  'Trợ cấp',
+  'Lương',
+  'Tiền lặt vặt',
+  'Thưởng',
+  'Khác',
+];
+
+/// Expects the household hub (S20): "Thành viên & Lời mời", "Cài đặt Hộ",
+/// "Tài khoản tiền", "Quỹ", "Danh mục", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.household);
@@ -1424,8 +1486,10 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
     ],
     [
       l10n.membersAndInvitesTitle,
+      l10n.navHouseholdSettings,
       l10n.navMoneyAccounts,
       l10n.navFunds,
+      l10n.navCategories,
       l10n.navSettings,
     ],
   );
@@ -2531,6 +2595,181 @@ Future<void> _funds(
   // Back to S21 for the rest of the flow.
   container.read(routerProvider).go(AppRoutes.householdMembers);
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+}
+
+/// The subcategory the flow adds under "Ăn uống" (Story 3.6).
+const String _subcategoryName = 'Đi chợ';
+
+/// The ID of the category row showing [name] on S30.
+String _categoryIdOf(WidgetTester tester, String name) {
+  final row = tester.widget<CategoryRow>(
+    find.ancestor(of: find.text(name), matching: find.byType(CategoryRow)),
+  );
+  final key = row.key! as ValueKey<String>;
+  return key.value.substring('category-row-'.length);
+}
+
+/// Step 19 (Story 3.6), from S21: the default categories on S30, a
+/// subcategory added under "Ăn uống" and hidden, the reorder mode, and
+/// "Danh mục con" turned off on S23; then the server documents. Ends on
+/// the household hub.
+Future<void> _categories(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final food = _viExpenseCategories[0];
+  final second = _viExpenseCategories[1];
+
+  // 1. S30 from the hub: the expense tab with the defaults, in order.
+  await _tap(tester, find.byType(BackButton));
+  _expectHub(tester, l10n);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navCategories),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  await _pumpUntilFound(tester, find.text(food));
+  expect([
+    for (final row in tester.widgetList<CategoryRow>(find.byType(CategoryRow)))
+      row.title,
+  ], _viExpenseCategories);
+  await takeScreenshot(binding, tester, '19a-categories');
+
+  // 2. "Thêm Danh mục con" on "Ăn uống": "Đi chợ" shows under it.
+  final foodId = _categoryIdOf(tester, food);
+  await _tap(tester, find.byKey(ValueKey('category-add-child-$foodId')));
+  await _pumpUntilFound(tester, find.byType(CategoryFormScreen));
+  expect(find.byType(AppBottomNav), findsNothing);
+  expect(find.text(l10n.categoryKindExpense), findsOneWidget);
+  expect(find.text(food), findsOneWidget);
+  await tester.enterText(
+    find.byKey(const ValueKey('category-form-name')),
+    _subcategoryName,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '19b-category-form');
+  await _tap(tester, find.byKey(const ValueKey('category-form-save')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  await _pumpUntilFound(tester, find.text(_subcategoryName));
+  final foodTop = tester.getTopLeft(find.text(food)).dy;
+  final childTop = tester.getTopLeft(find.text(_subcategoryName)).dy;
+  expect(childTop, greaterThan(foodTop));
+  expect(childTop, lessThan(tester.getTopLeft(find.text(second)).dy));
+
+  // 3. Hide it from its form: it moves to "Đã ẩn (1)".
+  await _tap(tester, find.text(_subcategoryName));
+  await _pumpUntilFound(tester, find.text(l10n.categoryFormEditTitle));
+  await _tap(tester, find.byKey(const ValueKey('category-form-hidden')));
+  await _tap(tester, find.byKey(const ValueKey('category-form-save')));
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  await _pumpUntilFound(tester, find.text(l10n.accountSectionHidden(1)));
+  expect(find.text(_subcategoryName), findsNothing);
+
+  // 4. The reorder mode: "Xuống" on the first parent.
+  await _tap(tester, find.byKey(const ValueKey('categories-reorder')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('categories-reorder-done')),
+  );
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.ancestor(of: find.text(food), matching: find.byType(ReorderRow)),
+      matching: find.text(l10n.reorderMoveDown),
+    ),
+  );
+  await _pumpUntil(
+    tester,
+    () =>
+        tester.getTopLeft(find.text(second)).dy <
+        tester.getTopLeft(find.text(food)).dy,
+  );
+  await takeScreenshot(binding, tester, '19c-categories-sort');
+  await _tap(tester, find.byKey(const ValueKey('categories-reorder-done')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('categories-create')),
+  );
+  expect(
+    tester.getTopLeft(find.text(second)).dy,
+    lessThan(tester.getTopLeft(find.text(food)).dy),
+  );
+
+  // 5. S23 from the hub: turn "Danh mục con" off.
+  await _tap(tester, find.byType(BackButton));
+  _expectHub(tester, l10n);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  final subcategories = find.byKey(
+    const ValueKey('household-settings-subcategories'),
+  );
+  expect(tester.widget<SwitchListTile>(subcategories).value, isTrue);
+  await _tap(tester, subcategories);
+  await _pumpUntil(
+    tester,
+    () => !tester.widget<SwitchListTile>(subcategories).value,
+  );
+  await takeScreenshot(binding, tester, '19d-household-settings');
+
+  // 6. The server: the hidden subcategory under "Ăn uống" and the setting.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Map<String, Object?>>? child;
+  while (true) {
+    final categories = await _readLedgerDocs(householdId, 'categories', 19);
+    child = categories
+        .where((doc) => doc['name']!['stringValue'] == _subcategoryName)
+        .firstOrNull;
+    final landed =
+        child != null &&
+        child['hidden']!['booleanValue'] == true &&
+        child['write_op']!['stringValue'] == 'update';
+    if (landed || DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(child, isNotNull);
+  expect(child!['parent_id']!['stringValue'], foodId);
+  expect(child['kind']!['stringValue'], 'expense');
+  expect(child['hidden']!['booleanValue'], isTrue);
+  expect(child['server_updated_at']!['timestampValue'], isA<String>());
+  Map<String, Object?>? display;
+  final displayDeadline = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    final response = await http.get(
+      Uri.parse(
+        '$_firestoreRest/$householdsCollection/$householdId/'
+        '$settingsCollection/$displaySettingsId',
+      ),
+      headers: _ownerHeaders,
+    );
+    if (response.statusCode == 200) {
+      final body = jsonDecode(response.body) as Map<String, Object?>;
+      display = body['fields']! as Map<String, Object?>;
+      final value = display['subcategories_enabled'] as Map<String, Object?>?;
+      if (value?['booleanValue'] == false) break;
+    }
+    if (DateTime.now().isAfter(displayDeadline)) break;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(display, isNotNull);
+  expect(
+    (display!['subcategories_enabled']!
+        as Map<String, Object?>)['booleanValue'],
+    isFalse,
+  );
+
+  // Back to the hub.
+  await _tap(tester, find.byType(BackButton));
 }
 
 /// The REST fields of every document of [collection] in the shared book of

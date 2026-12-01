@@ -39,6 +39,9 @@ const String accountsCollection = 'accounts';
 /// Ledger collection of account groups (shared book only, Story 3.4).
 const String accountGroupsCollection = 'account_groups';
 
+/// Ledger collection of categories (shared book only, Story 3.6).
+const String categoriesCollection = 'categories';
+
 /// Ledger collection of edit history entries.
 const String historyCollection = 'history';
 
@@ -218,6 +221,13 @@ final class FieldReader {
   bool boolean(String key) => switch (_map[key]) {
     final bool value => value,
     _ => _fail(false),
+  };
+
+  /// A bool, or `null` when absent or `null`.
+  bool? optionalBoolean(String key) => switch (_map[key]) {
+    null => null,
+    final bool value => value,
+    _ => _fail(null),
   };
 
   /// A required moment, in UTC.

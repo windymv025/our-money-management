@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -392,6 +393,90 @@ void main() {
     test('the channel path is in the shared book', () {
       expect(channelPath(_scope, channel), 'households/h1/account_groups');
       expect(channelCollection(channel), 'account_groups');
+    });
+  });
+
+  group('categories (Story 3.6)', () {
+    const channel = LedgerChannel.sharedCategories;
+
+    RawLedgerDoc categoryDoc(
+      String id, {
+      required int micros,
+      int sortOrder = 0,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        CategoryDto.fromCategory(
+          category(id, sortOrder: sortOrder),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads categories with their stamps; a later version replaces '
+        'one', () {
+      feed.apply(channel, _server([categoryDoc('C', micros: 100)]));
+      expect(feed.state.categories['C'], category('C'));
+      expect(feed.state.categoryStamps['C'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([categoryDoc('C', micros: 200, sortOrder: 3, writeId: 'w2')]),
+      );
+      expect(feed.state.categories['C']!.sortOrder, 3);
+      expect(feed.state.categoryStamps['C'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('a document without the write protocol (a seed made before Story '
+        '3.6) is left out and reported with the collection only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('C', {
+            'id': 'C',
+            'name': 'Ăn uống',
+            'kind': 'expense',
+          }, serverMicros: 1),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.categories, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(categories)',
+      );
+    });
+
+    test('a known category that turns unreadable, or is missing from a full '
+        'reload, is removed with its stamp', () {
+      feed
+        ..apply(channel, _server([categoryDoc('C', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('C', {'id': 'C'}, serverMicros: 200),
+          ]),
+        );
+      expect(feed.state.categories, isEmpty);
+      expect(feed.state.categoryStamps, isEmpty);
+      feed
+        ..apply(channel, _server([categoryDoc('D', micros: 300)]))
+        ..apply(
+          channel,
+          ChannelSnapshot([categoryDoc('E', micros: 400)], replaceAll: true),
+        );
+      expect(feed.state.categories.keys, ['E']);
+      expect(feed.state.categoryStamps.keys, ['E']);
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/categories');
+      expect(channelCollection(channel), 'categories');
+      expect(channel.isPrivate, isFalse);
     });
   });
 

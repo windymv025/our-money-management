@@ -13,6 +13,7 @@ import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -24,6 +25,7 @@ import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
@@ -150,6 +152,7 @@ void bootstrap(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   HouseholdRepository? households,
+  HouseholdSettingsRepository? householdSettings,
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
   LedgerBackend? ledger,
@@ -225,6 +228,10 @@ void bootstrap(
                     reporter: errorReporter,
                     connectivity: connectivityService,
                   ),
+            ),
+            householdSettingsRepositoryProvider.overrideWithValue(
+              householdSettings ??
+                  FirestoreHouseholdSettingsRepository(reporter: errorReporter),
             ),
             membersRepositoryProvider.overrideWithValue(
               members ??

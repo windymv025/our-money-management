@@ -32,6 +32,7 @@ import {
   RECORDERS,
   ROLE_CATEGORY_ID,
   ROLE_UIDS,
+  seedRoleHousehold,
   type AdminDb,
   type RoleActor,
   type RoleAttempt,
@@ -857,6 +858,69 @@ describe('households/{hid}/settings/{id} (Story 2.1)', () => {
   });
 });
 
+// The "Danh mục con" switch (Story 3.6): `settings/display` has no document
+// until the owner first changes it.
+describe('households/{hid}/settings/display (Story 3.6)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `display-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function display(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/display`);
+  }
+  const value = (enabled: unknown): Record<string, unknown> => ({
+    subcategories_enabled: enabled,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner creates it and then changes it, with merge as the app writes it', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    await assertSucceeds(display(owner, hid).set(value(true), { merge: true }));
+    await assertSucceeds(display(owner, hid).update(value(false)));
+  });
+
+  it('an editor or a viewer neither creates nor changes it', async () => {
+    const hid = await freshHousehold();
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(false), { merge: true }));
+    }
+    await assertSucceeds(display(ROLE_UIDS.owner, hid).set(value(false), { merge: true }));
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(true), { merge: true }));
+      await assertSucceeds(display(uid, hid).get());
+    }
+  });
+
+  it('refuses other keys, a value that is not a bool and a missing server time', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of ['false', 0, null]) {
+      await assertFails(display(owner, hid).set(value(bad), { merge: true }));
+    }
+    await assertFails(display(owner, hid).set({ ...value(false), extra: 1 }, { merge: true }));
+    await assertFails(display(owner, hid).set({ subcategories_enabled: false }, { merge: true }));
+    await assertFails(
+      display(owner, hid).set({ subcategories_enabled: false, server_updated_at: Timestamp.fromMillis(5) }),
+    );
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    for (const bad of ['true', 1, null]) {
+      await assertFails(display(owner, hid).update(value(bad)));
+    }
+    await assertFails(display(owner, hid).update({ ...value(true), extra: 1 }));
+    await assertFails(display(owner, hid).update({ subcategories_enabled: true }));
+  });
+
+  it('nobody deletes it', async () => {
+    const hid = await freshHousehold();
+    await assertSucceeds(display(ROLE_UIDS.owner, hid).set(value(false), { merge: true }));
+    await assertFails(display(ROLE_UIDS.owner, hid).delete());
+  });
+});
+
 describe('households/{hid}/categories/{id} (Story 2.1)', () => {
   before(seedHouseholds);
 
@@ -876,7 +940,9 @@ describe('households/{hid}/categories/{id} (Story 2.1)', () => {
     await assertFails(as(DELETED_OWNER).collection(`households/${DELETED}/categories`).get());
   });
 
-  it('no client writes a category yet, not even the owner', async () => {
+  // Writes that follow the write protocol (Story 3.6) are tested in
+  // ledger.test.ts; a write without it is refused for everyone.
+  it('a category write without the write protocol is refused, even for the owner', async () => {
     for (const uid of [OWNER, EDITOR, OUTSIDER]) {
       const db = as(uid);
       await assertFails(
@@ -1161,6 +1227,12 @@ describe('households/{hid}/invites/{id} (Story 2.3)', () => {
 // collection-group query on `members` cannot be expressed with the role sets;
 // the Story 2.1 tests above keep covering them.
 describe('role table (Story 2.2)', () => {
+  const seedDisplaySettings = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin
+      .doc(`households/${hid}/settings/display`)
+      .set({ subcategories_enabled: false, server_updated_at: Timestamp.fromMillis(1) });
+  };
+
   const settingsUpdate =
     (setting: 'period' | 'currency') =>
     ({ db, hid }: RoleAttempt) =>
@@ -1211,14 +1283,16 @@ describe('role table (Story 2.2)', () => {
       ({ db, hid, uid }) =>
         db.doc(`households/${hid}/memberships/m-new-${uid}`).set({ id: `m-new-${uid}`, uid, status: 'active' }),
     ],
+    // Category writes without the write protocol; with it, see the ledger
+    // role table in ledger.test.ts (Story 3.6).
     [
-      'create-category',
+      'create-category-without-protocol',
       NOBODY,
       ({ db, hid }) =>
         db.doc(`households/${hid}/categories/c-new`).set({ id: 'c-new', name: 'Xăng', kind: 'expense' }),
     ],
     [
-      'update-category',
+      'update-category-without-protocol',
       NOBODY,
       ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).update({ name: 'Ăn' }),
     ],
@@ -1290,6 +1364,30 @@ describe('role table (Story 2.2)', () => {
     // Household settings: those who manage accounts and categories.
     ['update-settings-period', ACCOUNT_MANAGERS, settingsUpdate('period')],
     ['update-settings-currency', ACCOUNT_MANAGERS, settingsUpdate('currency')],
+    // `settings/display` (Story 3.6): the owner creates it on the first change.
+    [
+      'create-settings-display',
+      ACCOUNT_MANAGERS,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/settings/display`)
+          .set({ subcategories_enabled: false, server_updated_at: serverTimestamp() }, { merge: true }),
+    ],
+    [
+      'update-settings-display',
+      ACCOUNT_MANAGERS,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/settings/display`)
+          .set({ subcategories_enabled: true, server_updated_at: serverTimestamp() }, { merge: true }),
+      seedDisplaySettings,
+    ],
+    [
+      'delete-settings-display',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/settings/display`).delete(),
+      seedDisplaySettings,
+    ],
     // Invites (Story 2.3): those who manage members; nobody deletes one.
     [
       'get-invite',

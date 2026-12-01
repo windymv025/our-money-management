@@ -1,5 +1,6 @@
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -53,6 +54,24 @@ AccountGroup accountGroup(
   name: name ?? 'Group $id',
   sortOrder: sortOrder,
   defaultForType: defaultForType,
+  deletedAt: deletedAt,
+);
+
+Category category(
+  String id, {
+  String? name,
+  CategoryKind kind = CategoryKind.expense,
+  String? parentId,
+  int sortOrder = 0,
+  bool hidden = false,
+  DateTime? deletedAt,
+}) => Category(
+  id: id,
+  name: name ?? 'Category $id',
+  kind: kind,
+  parentId: parentId,
+  sortOrder: sortOrder,
+  hidden: hidden,
   deletedAt: deletedAt,
 );
 

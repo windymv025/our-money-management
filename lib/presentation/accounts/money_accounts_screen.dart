@@ -20,6 +20,7 @@ import 'package:our_money/presentation/auth/password_field.dart'
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -516,7 +517,7 @@ class _ReorderView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final section in ungrouped) ...[
-                  _ReorderHeading(accountSectionTitle(l10n, section)),
+                  ReorderHeading(accountSectionTitle(l10n, section)),
                   accounts(section),
                 ],
               ],
@@ -528,7 +529,7 @@ class _ReorderView extends StatelessWidget {
             key: ValueKey('reorder-group-${section.key}'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ReorderRow(
+              ReorderRow(
                 index: index,
                 count: groups.length,
                 title: accountSectionTitle(l10n, section),
@@ -541,29 +542,6 @@ class _ReorderView extends StatelessWidget {
       ],
     );
   }
-}
-
-class _ReorderHeading extends StatelessWidget {
-  const new(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.spaceXs,
-      vertical: AppSpacing.spaceSm,
-    ),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: AppTypography.labelLg.copyWith(
-          color: context.appColors.onSurfaceVariant,
-        ),
-      ),
-    ),
-  );
 }
 
 /// The accounts of one section in reorder mode.
@@ -593,91 +571,22 @@ class _AccountReorderList extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.spaceMd,
             ),
-            child: _ReorderRow(
+            child: ReorderRow(
               index: index,
               count: entries.length,
               title: entry.account.name,
               onMove: onMove,
-              onMoveToGroup: onMoveToGroup == null
+              extra: onMoveToGroup == null
                   ? null
-                  : () => onMoveToGroup!(entry),
+                  : TextButton(
+                      onPressed: () => onMoveToGroup!(entry),
+                      child: Text(
+                        AppLocalizations.of(context).accountMoveToGroup,
+                      ),
+                    ),
             ),
           ),
       ],
-    );
-  }
-}
-
-/// One row of the reorder mode: a drag handle, the [title], Lên / Xuống
-/// and, for an account, "Chuyển tới nhóm…".
-class _ReorderRow extends StatelessWidget {
-  const new({
-    required this.index,
-    required this.count,
-    required this.title,
-    required this.onMove,
-    this.heading = false,
-    this.onMoveToGroup,
-  });
-
-  final int index;
-  final int count;
-  final String title;
-  final bool heading;
-  final void Function(int from, int to) onMove;
-  final VoidCallback? onMoveToGroup;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final onMoveToGroup = this.onMoveToGroup;
-    final name = Text(
-      title,
-      style: AppTypography.labelLg.copyWith(
-        color: heading ? colors.onSurfaceVariant : colors.onSurface,
-      ),
-    );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpacing.spaceXs,
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Semantics(
-              label: l10n.reorderDragHandle(title),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.spaceSmMd),
-                child: Icon(Icons.drag_handle, color: colors.onSurfaceVariant),
-              ),
-            ),
-          ),
-          if (heading) Semantics(header: true, child: name) else name,
-          TextButton(
-            onPressed: index > 0 ? () => onMove(index, index - 1) : null,
-            child: Text(
-              l10n.reorderMoveUp,
-              semanticsLabel: l10n.reorderMoveUpLabel(title),
-            ),
-          ),
-          TextButton(
-            onPressed: index < count - 1
-                ? () => onMove(index, index + 1)
-                : null,
-            child: Text(
-              l10n.reorderMoveDown,
-              semanticsLabel: l10n.reorderMoveDownLabel(title),
-            ),
-          ),
-          if (onMoveToGroup != null)
-            TextButton(
-              onPressed: onMoveToGroup,
-              child: Text(l10n.accountMoveToGroup),
-            ),
-        ],
-      ),
     );
   }
 }

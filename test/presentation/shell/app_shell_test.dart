@@ -8,10 +8,12 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -838,6 +840,25 @@ void main() {
                 expect(find.byType(FundsBody), findsOneWidget);
                 expect(find.text(l10n.emptyFundsTitle), findsOneWidget);
                 expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.categories) {
+                // S30 since Story 3.6: no ledger here, so the empty state
+                // of the expense tab, with the owner's button.
+                expect(find.byType(CategoriesBody), findsOneWidget);
+                expect(
+                  find.text(l10n.emptyCategoriesExpenseTitle),
+                  findsOneWidget,
+                );
+                continue;
+              }
+              if (destination == AppDestination.householdSettings) {
+                // S23 since Story 3.6.
+                expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+                expect(
+                  find.text(l10n.householdSettingsSubcategories),
+                  findsOneWidget,
+                );
                 continue;
               }
               if (destination == AppDestination.householdMembers) {

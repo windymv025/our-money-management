@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -577,6 +578,86 @@ void ledgerWriterContract(
       doc = await _doc(h, 'account_groups/G');
       expect(doc['deleted_at'], isNull);
       expect(doc['write_op'], 'restore');
+    });
+
+    define('a category and a subcategory are created in the shared book '
+        '(Story 3.6)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final food = category('F', name: 'Ăn uống', sortOrder: 13);
+      final market = category('M', name: 'Đi chợ', parentId: 'F');
+      final batches = await _write(h, clock, [
+        LedgerOperation(CategoryChange.create(food)),
+        LedgerOperation(CategoryChange.create(market)),
+      ]);
+      final batch = batches.single;
+      final doc = await _doc(h, 'categories/M');
+      expect(doc['id'], 'M');
+      expect(doc['name'], 'Đi chợ');
+      expect(doc['kind'], 'expense');
+      expect(doc['parent_id'], 'F');
+      expect(doc['sort_order'], 0);
+      expect(doc['hidden'], false);
+      expect(doc['deleted_at'], isNull);
+      expect(doc['created_by'], h.uid);
+      expect(doc['created_at'], batch.editedAt);
+      _expectStamped(doc, h, batch, WriteOp.create);
+      expect((await _doc(h, 'categories/F'))['sort_order'], 13);
+      // Shared book only, no edit history.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/categories/M'),
+        isNull,
+      );
+    });
+
+    define('a category is hidden and moved; an older edit and a change of '
+        'kind are refused (Story 3.6)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final cat = category('C', name: 'Xăng xe');
+      await _write(h, clock, [LedgerOperation(CategoryChange.create(cat))]);
+      await h.patchServerDoc('categories/C', {'future_field': 'kept'});
+      final hidden = cat.copyWith(hidden: true, sortOrder: 4);
+      final update = await _write(h, clock, [
+        LedgerOperation(CategoryChange.update(before: cat, after: hidden)),
+      ]);
+      final doc = await _doc(h, 'categories/C');
+      expect(doc['hidden'], true);
+      expect(doc['sort_order'], 4);
+      expect(doc['future_field'], 'kept');
+      _expectStamped(doc, h, update.single, WriteOp.update);
+
+      clock.now = clock.now.subtract(const Duration(seconds: 5));
+      final older = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            CategoryChange.update(
+              before: hidden,
+              after: hidden.copyWith(name: 'Older'),
+            ),
+          ),
+        ]),
+      ).single;
+      expect(
+        await older.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, 'categories/C'))['name'], 'Xăng xe');
+      clock.now = clock.now.add(const Duration(seconds: 10));
+
+      // The writer refuses a change of kind before it reaches the server.
+      expect(
+        await h.writer.write([
+          LedgerOperation(
+            CategoryChange.update(
+              before: hidden,
+              after: hidden.copyWith(kind: CategoryKind.income),
+            ),
+          ),
+        ]),
+        const Err<List<LedgerBatch>, Failure>(InvalidDataFailure()),
+      );
+      expect((await _doc(h, 'categories/C'))['kind'], 'expense');
     });
 
     define('splits many operations into batches that fit the rules', () async {

@@ -162,6 +162,14 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.fundUnarchiveLabel(fund));
 
   @override
+  String categoryAddChildLabel(String category) =>
+      lengthened(_base.categoryAddChildLabel(category));
+
+  @override
+  String categoryUnhideLabel(String category) =>
+      lengthened(_base.categoryUnhideLabel(category));
+
+  @override
   String accountDebitCardLine(String account) =>
       lengthened(_base.accountDebitCardLine(account));
 

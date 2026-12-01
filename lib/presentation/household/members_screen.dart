@@ -20,6 +20,9 @@ import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/destination_page.dart'
+    show HubLinkRow;
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -86,6 +89,8 @@ String inviteShareMessage(
 ///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
 ///   are hidden, not greyed out, and the invites are not read
 ///   ([pendingInvitesProvider]); they go as soon as the role changes.
+/// - On expanded windows (no household hub), a row at the top opens
+///   household settings (S23).
 /// - At the end, once the members are read, "Rời Hộ" as [leaveOptionOf]
 ///   the user's role and the number of active members says
 ///   ([LeaveHouseholdSection]).
@@ -113,6 +118,10 @@ class MembersScreenBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Expanded windows have no household hub: household settings
+              // open from here (UX-DR127, "Household & members").
+              if (windowClassOf(context) == WindowClass.expanded)
+                const HubLinkRow(destination: AppDestination.householdSettings),
               if (canManage)
                 Padding(
                   padding: const EdgeInsets.symmetric(

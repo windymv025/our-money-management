@@ -110,6 +110,29 @@ void main() {
       expect(entry.editedAt, batch.editedAt);
     });
 
+    test('categories: the shared-book document, no history entry '
+        '(Story 3.6)', () {
+      final batch = _plan([
+        LedgerOperation(CategoryChange.create(category('C'))),
+        LedgerOperation(
+          CategoryChange.update(
+            before: category('D'),
+            after: category('D', hidden: true),
+          ),
+        ),
+      ]);
+      expect(OutboxEntry.marksOf(batch), [
+        const OutboxMark(
+          op: WriteOp.create,
+          path: 'households/h1/categories/C',
+        ),
+        const OutboxMark(
+          op: WriteOp.update,
+          path: 'households/h1/categories/D',
+        ),
+      ]);
+    });
+
     test('account groups: the shared-book document, no history entry '
         '(Story 3.4)', () {
       final group = accountGroup('G');

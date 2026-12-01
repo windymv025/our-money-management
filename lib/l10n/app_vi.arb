@@ -1704,5 +1704,123 @@
   "emptyFundsOthersBody": "Chủ hộ chưa tạo Quỹ chung.",
   "@emptyFundsOthersBody": {
     "description": "Funds screen empty state body for members who are not the owner."
+  },
+  "navHouseholdSettings": "Cài đặt Hộ",
+  "@navHouseholdSettings": {
+    "description": "Navigation label and title of the household settings screen (S23)."
+  },
+  "emptyHouseholdSettingsTitle": "Cài đặt Hộ",
+  "@emptyHouseholdSettingsTitle": {
+    "description": "Title of the household settings empty state (not shown while the screen has content)."
+  },
+  "emptyHouseholdSettingsBody": "Các cài đặt chung của Hộ sẽ hiện ở đây.",
+  "@emptyHouseholdSettingsBody": {
+    "description": "Body of the household settings empty state (not shown while the screen has content)."
+  },
+  "householdSettingsSubcategories": "Danh mục con",
+  "@householdSettingsSubcategories": {
+    "description": "Label of the subcategories setting on the household settings screen."
+  },
+  "householdSettingsSubcategoriesHelper": "Khi tắt, lúc ghi Giao dịch chỉ chọn được Danh mục cha. Giao dịch cũ giữ nguyên Danh mục con.",
+  "@householdSettingsSubcategoriesHelper": {
+    "description": "Helper under the subcategories setting."
+  },
+  "settingOn": "Bật",
+  "@settingOn": {
+    "description": "Value of a setting that is on, shown to members who cannot change it."
+  },
+  "settingOff": "Tắt",
+  "@settingOff": {
+    "description": "Value of a setting that is off, shown to members who cannot change it."
+  },
+  "categoryKindExpense": "Chi",
+  "@categoryKindExpense": {
+    "description": "Expense categories: the tab of the categories screen and the kind on the category form."
+  },
+  "categoryKindIncome": "Thu",
+  "@categoryKindIncome": {
+    "description": "Income categories: the tab of the categories screen and the kind on the category form."
+  },
+  "categoriesSubcategoriesOff": "Danh mục con đang tắt trong Cài đặt Hộ: khi ghi chỉ chọn được Danh mục cha.",
+  "@categoriesSubcategoriesOff": {
+    "description": "Line on the categories screen while subcategories are off."
+  },
+  "categoryCreate": "Tạo Danh mục",
+  "@categoryCreate": {
+    "description": "Button that opens the category form for a new category; also the title of that form."
+  },
+  "categoryAddChild": "Thêm Danh mục con",
+  "@categoryAddChild": {
+    "description": "Button on a top-level category that opens the form for a new subcategory of it."
+  },
+  "emptyCategoriesExpenseTitle": "Chưa có Danh mục Chi",
+  "@emptyCategoriesExpenseTitle": {
+    "description": "Categories screen empty state title on the expense tab."
+  },
+  "emptyCategoriesIncomeTitle": "Chưa có Danh mục Thu",
+  "@emptyCategoriesIncomeTitle": {
+    "description": "Categories screen empty state title on the income tab."
+  },
+  "emptyCategoriesExpenseOwnerBody": "Tạo Danh mục để phân loại các khoản Chi.",
+  "@emptyCategoriesExpenseOwnerBody": {
+    "description": "Categories screen empty state body for the owner on the expense tab."
+  },
+  "emptyCategoriesIncomeOwnerBody": "Tạo Danh mục để phân loại các khoản Thu.",
+  "@emptyCategoriesIncomeOwnerBody": {
+    "description": "Categories screen empty state body for the owner on the income tab."
+  },
+  "emptyCategoriesOthersBody": "Chủ hộ chưa tạo Danh mục nào.",
+  "@emptyCategoriesOthersBody": {
+    "description": "Categories screen empty state body for members who are not the owner."
+  },
+  "categoriesAllHiddenExpense": "Mọi Danh mục Chi đều đã ẩn.",
+  "@categoriesAllHiddenExpense": {
+    "description": "Line on the expense tab when every expense category is hidden."
+  },
+  "categoriesAllHiddenIncome": "Mọi Danh mục Thu đều đã ẩn.",
+  "@categoriesAllHiddenIncome": {
+    "description": "Line on the income tab when every income category is hidden."
+  },
+  "categoryFormEditTitle": "Sửa Danh mục",
+  "@categoryFormEditTitle": {
+    "description": "Title of the category form when editing a category."
+  },
+  "categoryFormNameEmpty": "Nhập tên Danh mục.",
+  "@categoryFormNameEmpty": {
+    "description": "Error under the category name field when it is empty."
+  },
+  "categoryFormParentLabel": "Danh mục cha",
+  "@categoryFormParentLabel": {
+    "description": "Label of the parent choice of the category form."
+  },
+  "categoryFormNoParent": "Không có (cấp cha)",
+  "@categoryFormNoParent": {
+    "description": "Choice of the parent field: the category is a top-level category."
+  },
+  "categoryFormHasChildren": "Danh mục này có Danh mục con nên luôn ở cấp cha.",
+  "@categoryFormHasChildren": {
+    "description": "Helper under the disabled parent field of a category that has subcategories."
+  },
+  "categoryFormHiddenHelper": "Không chọn được khi ghi Giao dịch mới. Giao dịch cũ giữ tên và vẫn tính trong báo cáo.",
+  "@categoryFormHiddenHelper": {
+    "description": "Helper under the Hidden switch of the category form."
+  },
+  "categoryAddChildLabel": "Thêm Danh mục con vào {category}",
+  "@categoryAddChildLabel": {
+    "description": "Screen reader label of the Add subcategory button of a category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryUnhideLabel": "Bỏ ẩn {category}",
+  "@categoryUnhideLabel": {
+    "description": "Screen reader label of the Unhide button of a hidden category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
   }
 }
