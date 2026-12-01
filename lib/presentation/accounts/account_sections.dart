@@ -32,6 +32,44 @@ int accountColumnsOf(BuildContext context) => switch (windowClassOf(context)) {
   WindowClass.expanded => 3,
 };
 
+/// [cards] in rows of [accountColumnsOf] cards (1, 2 or 3 columns).
+class AccountCardGrid extends StatelessWidget {
+  /// Creates the grid of [cards].
+  const new({super.key, required this.cards});
+
+  /// The cards, in order.
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = accountColumnsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var start = 0; start < cards.length; start += columns) ...[
+          if (start > 0) const SizedBox(height: AppSpacing.spaceSm),
+          if (columns == 1)
+            cards[start]
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = start; i < start + columns; i++) ...[
+                  if (i > start) const SizedBox(width: AppSpacing.gutterSm),
+                  Expanded(
+                    child: i < cards.length
+                        ? cards[i]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 /// The "Tổng" line over the account sections: every account that counts in
 /// the total, hidden ones included.
 class AccountTotalLine extends StatelessWidget {
@@ -132,7 +170,6 @@ class AccountSections extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final toggled = ref.watch(collapsedGroupsProvider);
-    final columns = accountColumnsOf(context);
     final hidden = layout.hidden;
     final sections = [
       for (final section in layout.sections)
@@ -167,30 +204,7 @@ class AccountSections extends ConsumerWidget {
           ),
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var start = 0; start < built.length; start += columns) ...[
-            if (start > 0) const SizedBox(height: AppSpacing.spaceSm),
-            if (columns == 1)
-              built[start]
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = start; i < start + columns; i++) ...[
-                    if (i > start) const SizedBox(width: AppSpacing.gutterSm),
-                    Expanded(
-                      child: i < built.length
-                          ? built[i]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-          ],
-        ],
-      );
+      return AccountCardGrid(cards: built);
     }
 
     return Column(

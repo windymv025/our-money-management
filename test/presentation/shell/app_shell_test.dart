@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -829,6 +830,14 @@ void main() {
                 // state, with the owner's button.
                 expect(find.byType(MoneyAccountsBody), findsOneWidget);
                 expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.funds) {
+                // S29 since Story 3.5: no ledger here, so its own empty
+                // state, with the owner's button.
+                expect(find.byType(FundsBody), findsOneWidget);
+                expect(find.text(l10n.emptyFundsTitle), findsOneWidget);
+                expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.householdMembers) {

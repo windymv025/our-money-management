@@ -327,5 +327,19 @@
   "discardChangesTitle": "Discard changes?",
   "discardChangesBody": "What you typed will not be saved.",
   "discardChangesDiscard": "Discard",
-  "discardChangesKeepEditing": "Keep editing"
+  "discardChangesKeepEditing": "Keep editing",
+  "accountTypeChoiceFund": "Fund",
+  "fundCreate": "Create a fund",
+  "fundFormEditTitle": "Edit fund",
+  "fundFormScopeLabel": "Scope",
+  "fundFormScopeShared": "Shared",
+  "fundFormScopeHelper": "Every member sees a shared fund, its balance and its transactions.",
+  "fundFormArchive": "Archive",
+  "fundFormArchiveHelper": "No new transaction can go into, out of or within this fund. Past transactions and the balance stay.",
+  "fundsArchivedSection": "Archived ({count})",
+  "fundUnarchive": "Unarchive",
+  "fundUnarchiveLabel": "Unarchive {fund}",
+  "fundsAllArchived": "Every fund is archived.",
+  "emptyFundsOwnerBody": "Create a shared fund such as \"Household spending\" so everyone sees each fund's balance and can spend straight from it.",
+  "emptyFundsOthersBody": "The owner has not created a shared fund yet."
 }

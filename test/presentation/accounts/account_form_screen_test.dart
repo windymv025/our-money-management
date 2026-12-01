@@ -13,6 +13,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -34,6 +35,7 @@ const ValueKey<String> _linked = ValueKey('account-form-linked');
 const ValueKey<String> _include = ValueKey('account-form-include-in-total');
 const ValueKey<String> _hidden = ValueKey('account-form-hidden');
 const ValueKey<String> _save = ValueKey('account-form-save');
+const ValueKey<String> _scope = ValueKey('account-form-scope');
 
 Finder _group(AccountType type) =>
     find.byKey(ValueKey('account-form-group-$type'));
@@ -493,9 +495,12 @@ void main() {
             tester.widget<TextFormField>(find.byKey(_balance)).controller!.text,
             text,
           );
+          final router = GoRouter.of(tester.element(find.byKey(_name)));
           await tester.enterText(find.byKey(_name), 'Chase Bank');
           await tester.tap(find.byKey(_save));
           await tester.pumpAndSettle();
+          // Opened by its link, nothing to pop: back to S24.
+          expect(currentPath(router), '/household/accounts');
           final stored = _doc(server, 'accounts/U')!;
           expect(stored['name'], 'Chase Bank');
           expect(stored['initial_balance'], balance.minor);
@@ -558,6 +563,176 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+  });
+
+  group('a shared fund', () {
+    testWidgets('opened for a fund: "Tạo Quỹ", the type "Quỹ", "Phạm vi" '
+        'Chung after it, "Nhóm mới: Quỹ" and the "Lưu trữ" switch', (
+      tester,
+    ) async {
+      await _pumpAccounts(tester, MemoryLedgerServer(), location: '/fund/new');
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+      expect(find.text(vi.fundCreate), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(_type),
+          matching: find.text(vi.accountTypeChoiceFund),
+        ),
+        findsOneWidget,
+      );
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      final order = [
+        find.byKey(_type),
+        find.byKey(_scope),
+        find.byKey(_name),
+        find.byKey(_currency),
+        find.byKey(_balance),
+        _group(AccountType.fund),
+        find.byKey(_include),
+        find.byKey(_hidden),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(top(order[i]), greaterThan(top(order[i - 1])));
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(_scope),
+          matching: find.text(vi.fundFormScopeShared),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.fundFormScopeHelper), findsOneWidget);
+      expect(
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultFund)),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(find.byKey(_include)).value, isTrue);
+      expect(find.text(vi.fundFormArchive), findsOneWidget);
+      expect(find.text(vi.fundFormArchiveHelper), findsOneWidget);
+      expect(find.text(vi.accountFormHidden), findsNothing);
+    });
+
+    testWidgets('saving the first fund writes the "Quỹ" group, then the '
+        'fund, and goes to S29 when there is nothing to pop', (tester) async {
+      final server = MemoryLedgerServer();
+      final router = await _pumpAccounts(tester, server, location: '/fund/new');
+      await tester.enterText(find.byKey(_name), 'Quỹ chi tiêu nhà');
+      await tester.enterText(find.byKey(_balance), '500.000');
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(router), '/household/funds');
+      expect(find.byType(FundsBody), findsOneWidget);
+      final group = _docs(server, 'account_groups').single;
+      expect(group['name'], vi.accountGroupDefaultFund);
+      expect(group['default_for_type'], 'fund');
+      final fund = _docs(server, 'accounts').single;
+      expect(fund['type'], 'fund');
+      expect(fund['name'], 'Quỹ chi tiêu nhà');
+      expect(fund['initial_balance'], 500000);
+      expect(fund['group_id'], group['id']);
+      expect(fund['hidden'], isFalse);
+      expect(find.text('Quỹ chi tiêu nhà'), findsOneWidget);
+    });
+
+    testWidgets('opened for a fund by its link, ✕ goes to S29', (tester) async {
+      final router = await _pumpAccounts(
+        tester,
+        MemoryLedgerServer(),
+        location: '/fund/new',
+      );
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/funds');
+    });
+
+    testWidgets('choosing "Quỹ" from S24 shows "Phạm vi" and "Lưu trữ"; '
+        'saving goes back to S24', (tester) async {
+      final server = MemoryLedgerServer();
+      final router = await _pumpAccounts(tester, server);
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_scope), findsNothing);
+      expect(find.text(vi.accountFormHidden), findsOneWidget);
+      await _chooseType(tester, vi, vi.accountTypeChoiceFund);
+      expect(find.byKey(_scope), findsOneWidget);
+      expect(find.text(vi.fundCreate), findsOneWidget);
+      expect(find.text(vi.fundFormArchive), findsOneWidget);
+      expect(
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultFund)),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(_name), 'Quỹ du lịch');
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/accounts');
+      expect(_docs(server, 'accounts').single['type'], 'fund');
+    });
+
+    testWidgets('an edit of a fund: "Sửa Quỹ"; turning "Lưu trữ" on hides '
+        'it', (tester) async {
+      final server = MemoryLedgerServer();
+      seedGroup(
+        server,
+        accountGroup('Q', name: 'Quỹ', defaultForType: AccountType.fund),
+      );
+      seedAccount(
+        server,
+        account(
+          'F',
+          name: 'Quỹ du lịch',
+          type: AccountType.fund,
+          groupId: 'Q',
+          initialBalance: vnd(200000),
+        ),
+      );
+      final router = await _pumpAccounts(
+        tester,
+        server,
+        location: '/money-account/edit/F',
+      );
+      expect(find.text(vi.fundFormEditTitle), findsOneWidget);
+      expect(find.byKey(_scope), findsOneWidget);
+      await tester.tap(find.byKey(_hidden));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/funds');
+      final stored = _doc(server, 'accounts/F')!;
+      expect(stored['hidden'], isTrue);
+      expect(stored['initial_balance'], 200000);
+      expect(stored['write_op'], 'update');
+    });
+
+    testWidgets('opened for a fund by its link, switching to cash drops the '
+        'fund fields and saving goes to S24', (tester) async {
+      final server = MemoryLedgerServer();
+      final router = await _pumpAccounts(tester, server, location: '/fund/new');
+      await _chooseType(tester, vi, vi.accountTypeCash);
+      expect(find.byKey(_scope), findsNothing);
+      expect(find.text(vi.accountFormHidden), findsOneWidget);
+      expect(find.text(vi.fundFormArchive), findsNothing);
+      await tester.enterText(find.byKey(_name), 'Ví');
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/accounts');
+      expect(_docs(server, 'accounts').single['type'], 'cash');
+    });
+
+    testWidgets('200% text at 360, in both languages: no overflow', (
+      tester,
+    ) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pumpAccounts(
+          tester,
+          MemoryLedgerServer(),
+          location: '/fund/new',
+          textScale: 2,
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 
   testWidgets('S25 compact light golden', (tester) async {

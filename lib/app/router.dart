@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart' show AccountType;
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
@@ -98,6 +100,10 @@ abstract final class AppRoutes {
   /// S25 for a new money account: a root route, outside the shell.
   static const String newMoneyAccount = '/money-account/new';
 
+  /// S25 for a new shared fund (type chosen: fund): a root route, outside
+  /// the shell. A fund is edited at [editMoneyAccount].
+  static const String newFund = '/fund/new';
+
   /// Path parameter of the account ID of S25 under [editMoneyAccountPath].
   static const String moneyAccountIdParameter = 'accountId';
 
@@ -137,10 +143,11 @@ abstract final class AppRoutes {
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
 /// destinations are child routes of Hộ. Home, the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
-/// Settings (S34) and Money accounts (S24) have their screens; the other
-/// destinations show their empty state until their feature exists. S25
-/// (the money account form) is a root route, outside the shell, at
-/// [AppRoutes.newMoneyAccount] and [AppRoutes.editMoneyAccount].
+/// Settings (S34), Money accounts (S24) and Funds (S29) have their screens;
+/// the other destinations show their empty state until their feature
+/// exists. S25 (the money account form, funds included) is a root route,
+/// outside the shell, at [AppRoutes.newMoneyAccount], [AppRoutes.newFund]
+/// and [AppRoutes.editMoneyAccount].
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]).
 ///
@@ -180,6 +187,10 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.newMoneyAccount,
     builder: (_, _) => const AccountFormScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.newFund,
+    builder: (_, _) => const AccountFormScreen(initialType: AccountType.fund),
   ),
   GoRoute(
     path: AppRoutes.editMoneyAccountPath,
@@ -230,6 +241,10 @@ List<RouteBase> appRoutes() => [
                         AppDestination.moneyAccounts => DestinationPage(
                           destination: child,
                           body: moneyAccountsBody,
+                        ),
+                        AppDestination.funds => DestinationPage(
+                          destination: child,
+                          body: fundsBody,
                         ),
                         _ => DestinationPage(destination: child),
                       },

@@ -68,15 +68,25 @@ String? amountErrorMessage(AppLocalizations l10n, AmountInputError error) =>
 /// and no "Tính vào tổng"; with no bank account, a sentence replaces the
 /// choice and "Lưu" is off.
 ///
-/// Saving writes on the device and goes back to S24, online or not; a
-/// failure shows its message. Closing with unsaved changes asks "Bỏ thay
-/// đổi?" first.
+/// A shared fund (Story 3.5) is an account of type [AccountType.fund]: while
+/// that type is chosen the title is "Tạo Quỹ" / "Sửa Quỹ", a read-only
+/// "Phạm vi" field says "Chung" after the type, and the hidden switch reads
+/// "Lưu trữ" (archiving a fund is hiding it, FR-13).
+///
+/// Saving writes on the device and goes back where the form was opened
+/// from, online or not (S29 for a fund, otherwise S24, when there is
+/// nothing to pop); a failure shows its message. Closing with unsaved
+/// changes asks "Bỏ thay đổi?" first.
 class AccountFormScreen extends ConsumerStatefulWidget {
-  /// Creates S25 for a new account, or for account [accountId].
-  const new({super.key, this.accountId});
+  /// Creates S25 for a new account of [initialType], or for account
+  /// [accountId].
+  const new({super.key, this.accountId, this.initialType = AccountType.cash});
 
   /// The account edited, or `null` to create one.
   final String? accountId;
+
+  /// The type chosen first when creating an account.
+  final AccountType initialType;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -97,7 +107,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _name = TextEditingController();
   final TextEditingController _balance = TextEditingController();
-  AccountType _type = AccountType.cash;
+  late AccountType _type = widget.initialType;
   String? _group;
   bool _groupPicked = false;
   String? _linked;
@@ -207,7 +217,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRoutes.moneyAccounts);
+      context.go(
+        _type == AccountType.fund ? AppRoutes.funds : AppRoutes.moneyAccounts,
+      );
     }
   }
 
@@ -281,14 +293,21 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = _editing
-        ? l10n.accountFormEditTitle
-        : l10n.homeCreateMoneyAccount;
     final household = ref.watch(currentHouseholdProvider).value;
     final ledger = ref.watch(ledgerStateProvider).value;
     final language = ref.watch(appLanguageProvider);
     final id = widget.accountId;
     final account = id == null ? null : ledger?.snapshot.account(id);
+    // Before the form is filled, an edited account's type is its stored one.
+    final isFund =
+        (_initial == null && account != null ? account.type : _type) ==
+        AccountType.fund;
+    final title = switch ((_editing, isFund)) {
+      (true, true) => l10n.fundFormEditTitle,
+      (true, false) => l10n.accountFormEditTitle,
+      (false, true) => l10n.fundCreate,
+      (false, false) => l10n.homeCreateMoneyAccount,
+    };
     Widget body;
     if (household == null || ledger == null) {
       body = const Center(child: CircularProgressIndicator());
@@ -346,6 +365,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final isCard = _type == AccountType.debitCard;
+    final isFund = _type == AccountType.fund;
     final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
     final groups = liveGroupsInOrder(snapshot);
     final defaultGroup = defaultGroupFor(_type, snapshot);
@@ -384,7 +404,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           for (final type in _editing ? [_type] : creatableAccountTypes)
             DropdownMenuItem(
               value: type,
-              child: Text(accountTypeLabel(l10n, type), style: choiceStyle),
+              child: Text(
+                accountTypeChoiceLabel(l10n, type),
+                style: choiceStyle,
+              ),
             ),
         ],
         onChanged: _editing || _busy
@@ -408,6 +431,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               },
       ),
       const SizedBox(height: AppSpacing.spaceMd),
+      if (isFund) ...[
+        InputDecorator(
+          key: const ValueKey('account-form-scope'),
+          decoration: InputDecoration(
+            labelText: l10n.fundFormScopeLabel,
+            helperText: l10n.fundFormScopeHelper,
+            helperMaxLines: 3,
+            enabled: false,
+          ),
+          child: Text(l10n.fundFormScopeShared, style: choiceStyle),
+        ),
+        const SizedBox(height: AppSpacing.spaceMd),
+      ],
       TextFormField(
         key: const ValueKey('account-form-name'),
         controller: _name,
@@ -541,8 +577,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       SwitchListTile(
         key: const ValueKey('account-form-hidden'),
         contentPadding: EdgeInsets.zero,
-        title: Text(l10n.accountFormHidden),
-        subtitle: Text(l10n.accountFormHiddenHelper),
+        title: Text(isFund ? l10n.fundFormArchive : l10n.accountFormHidden),
+        subtitle: Text(
+          isFund ? l10n.fundFormArchiveHelper : l10n.accountFormHiddenHelper,
+        ),
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),

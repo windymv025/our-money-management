@@ -610,6 +610,13 @@ read through the sixth sync channel, and never queried by a screen.
   in the main currency; a debit card adds nothing (its spending is on its
   linked bank account); the total adds every section, hidden accounts
   included.
+- **Shared funds (Story 3.5):** a shared fund is an `accounts` document with
+  `type: fund` in the shared book; it goes to the "Quỹ" group
+  (`default_for_type: fund`) by default, and the owner may pick any group;
+  archiving a fund sets `hidden: true` (no new
+  field), so the rules and the write protocol are those of `accounts`.
+  S29 lists the shared funds; the collapsed "Đã lưu trữ" section uses the
+  fixed key `_archived_funds`, collapsed by default.
 
 ## User settings (Story 1.7)
 

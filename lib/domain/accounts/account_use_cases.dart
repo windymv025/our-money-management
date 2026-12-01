@@ -15,13 +15,15 @@ const int accountNameMaxLength = 50;
 /// The longest account group name, in characters after trimming.
 const int accountGroupNameMaxLength = 40;
 
-/// The account types the account form offers in Story 3.4, in order. Funds
-/// come with Story 3.5, the other types with Epic 7.
+/// The account types the account form offers, in order: the four money
+/// account types of Story 3.4, then shared funds (Story 3.5). The other
+/// types come with Epic 7.
 const List<AccountType> creatableAccountTypes = [
   AccountType.cash,
   AccountType.bank,
   AccountType.debitCard,
   AccountType.eWallet,
+  AccountType.fund,
 ];
 
 /// Why a name cannot be used.

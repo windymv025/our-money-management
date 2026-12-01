@@ -340,6 +340,49 @@ void main() {
           );
         });
 
+        testWidgets('S29 with funds, the archived section open, and S25 '
+            'for a fund (Story 3.5)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account(
+              'F',
+              name: 'Quỹ chi tiêu nhà cho cả gia đình',
+              type: AccountType.fund,
+              initialBalance: vnd(-1234567890),
+            ),
+          );
+          seedAccount(
+            server,
+            account(
+              'A',
+              name: 'Quỹ du lịch đã lưu trữ',
+              type: AccountType.fund,
+              hidden: true,
+              sortOrder: 1,
+            ),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(tester, location: '/household/funds', ledger: ledger);
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          final archived = find.text(
+            lengthened(strings.fundsArchivedSection(1)),
+          );
+          await tester.scrollUntilVisible(
+            archived,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(archived);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/fund/new');
+          await tester.pumpAndSettle();
+          expect(find.byType(AccountFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets('S25 for a debit card, with its field errors '
             '(Story 3.4)', (tester) async {
           final server = MemoryLedgerServer();

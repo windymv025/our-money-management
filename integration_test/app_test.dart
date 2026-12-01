@@ -49,6 +49,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
@@ -766,6 +767,9 @@ void main() {
     // Story 3.4: money accounts and their groups, through S24 and S25.
     await _moneyAccounts(tester, binding, l10n, householdId: householdId);
 
+    // Story 3.5: a shared fund through S29 and S25, archived and back.
+    await _funds(tester, binding, l10n, householdId: householdId);
+
     // Back to the hub.
     await _tap(tester, find.byType(BackButton));
     _expectHub(tester, l10n);
@@ -786,7 +790,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    _expectEmptyState(tester, AppDestination.funds, l10n);
+    _expectFunds(tester);
     await takeScreenshot(binding, tester, '10-sidebar');
 
     // Back to the phone size: Funds stays open as a child of the household tab.
@@ -804,7 +808,7 @@ void main() {
       isSemantics(isSelected: true),
     );
     expect(find.byType(BackButton), findsOneWidget);
-    _expectEmptyState(tester, AppDestination.funds, l10n);
+    _expectFunds(tester);
     semantics.dispose();
 
     // Back on the household tab, the "Cài đặt" row opens S34.
@@ -1408,7 +1412,7 @@ void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
 }
 
 /// Expects the household hub (S20): "Thành viên & Lời mời", "Tài khoản
-/// tiền", then "Cài đặt".
+/// tiền", "Quỹ", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.household);
@@ -1418,7 +1422,12 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       for (final row in tester.widgetList<HubLinkRow>(find.byType(HubLinkRow)))
         row.destination.compactLabel(l10n),
     ],
-    [l10n.membersAndInvitesTitle, l10n.navMoneyAccounts, l10n.navSettings],
+    [
+      l10n.membersAndInvitesTitle,
+      l10n.navMoneyAccounts,
+      l10n.navFunds,
+      l10n.navSettings,
+    ],
   );
 }
 
@@ -2386,6 +2395,138 @@ Future<void> _moneyAccounts(
   expect(card['linked_account_id']!['stringValue'], bank['id']!['stringValue']);
   expect(card['initial_balance']!['integerValue'], '0');
   expect(wallet['group_id'], {'nullValue': null});
+
+  // Back to S21 for the rest of the flow.
+  container.read(routerProvider).go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+}
+
+/// The shared fund [_funds] creates.
+const String _fundName = 'Quỹ chi tiêu nhà';
+
+/// Expects S29 with the fund [_funds] created.
+void _expectFunds(WidgetTester tester) {
+  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
+  expect(page.destination, AppDestination.funds);
+  expect(find.byType(FundsBody), findsOneWidget);
+  expect(find.text(_fundName), findsOneWidget);
+}
+
+/// Story 3.5 from S21 of the owner of "Nhà E2E" ([householdId]), which has
+/// no fund yet:
+///
+/// 1. Hộ › Quỹ shows the empty state (`18a-funds-empty`).
+/// 2. "Tạo Quỹ" opens S25 with the fund type, "Phạm vi" Chung and "Nhóm
+///    mới: Quỹ"; the owner types "Quỹ chi tiêu nhà", 500.000
+///    (`18b-fund-form`) and saves: S29 shows the card and the total
+///    (`18c-funds`).
+/// 3. Editing the fund with "Lưu trữ" on moves it to "Đã lưu trữ (1)";
+///    opened, "Bỏ lưu trữ" brings it back.
+/// 4. The server has the "Quỹ" group (`default_for_type: fund`) and the
+///    account (`type: fund`) in it, not hidden.
+///
+/// Ends on S21.
+Future<void> _funds(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+
+  // 1. S29 from the hub: no fund yet.
+  await _tap(tester, find.byType(BackButton));
+  _expectHub(tester, l10n);
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navFunds),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(l10n.emptyFundsTitle));
+  expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '18a-funds-empty');
+
+  // 2. A fund through S25.
+  await _tap(tester, find.text(l10n.fundCreate));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  expect(find.byType(AppBottomNav), findsNothing);
+  expect(find.text(l10n.fundCreate), findsOneWidget);
+  expect(find.text(l10n.fundFormScopeShared), findsOneWidget);
+  expect(
+    find.text(l10n.accountFormNewGroup(l10n.accountGroupDefaultFund)),
+    findsOneWidget,
+  );
+  expect(find.text(l10n.fundFormArchive), findsOneWidget);
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    _fundName,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-balance')),
+    '500000',
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '18b-fund-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_fundName));
+  // The total and the card.
+  expect(find.text(l10n.moneyAccountsTotal), findsOneWidget);
+  expect(find.text(money(500000)), findsNWidgets(2));
+  await takeScreenshot(binding, tester, '18c-funds');
+
+  // 3. Archive it from S25, then bring it back from S29.
+  await _tap(tester, find.text(_fundName));
+  await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
+  await _tap(tester, find.byKey(const ValueKey('account-form-hidden')));
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.text(l10n.fundsArchivedSection(1)));
+  expect(find.byType(FundsBody), findsOneWidget);
+  expect(find.text(l10n.fundsAllArchived), findsOneWidget);
+  expect(find.text(_fundName), findsNothing);
+  await _tap(tester, find.text(l10n.fundsArchivedSection(1)));
+  await _pumpUntilFound(tester, find.text(_fundName));
+  await _tap(tester, find.text(l10n.fundUnarchive));
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.fundsArchivedSection(1)), findsNothing);
+  expect(find.text(l10n.fundsAllArchived), findsNothing);
+  expect(find.text(_fundName), findsOneWidget);
+
+  // 4. The server, once the unarchive has landed.
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  Map<String, Map<String, Object?>>? fund;
+  while (true) {
+    final accounts = await _readLedgerDocs(householdId, 'accounts', 4);
+    fund = accounts
+        .where((doc) => doc['name']!['stringValue'] == _fundName)
+        .firstOrNull;
+    final landed =
+        fund != null &&
+        fund['hidden']!['booleanValue'] == false &&
+        fund['write_op']!['stringValue'] == 'update';
+    if (landed || DateTime.now().isAfter(deadline)) break;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  expect(fund, isNotNull);
+  final groups = await _readLedgerDocs(householdId, 'account_groups', 3);
+  final fundGroup = groups.singleWhere(
+    (doc) => doc['name']!['stringValue'] == l10n.accountGroupDefaultFund,
+  );
+  expect(fundGroup['default_for_type']!['stringValue'], 'fund');
+  expect(fundGroup['server_updated_at']!['timestampValue'], isA<String>());
+  expect(fund!['type']!['stringValue'], 'fund');
+  expect(fund['group_id']!['stringValue'], fundGroup['id']!['stringValue']);
+  expect(fund['initial_balance']!['integerValue'], '500000');
+  expect(fund['hidden']!['booleanValue'], isFalse);
+  expect(fund['write_op']!['stringValue'], 'update');
+  expect(fund['server_updated_at']!['timestampValue'], isA<String>());
 
   // Back to S21 for the rest of the flow.
   container.read(routerProvider).go(AppRoutes.householdMembers);

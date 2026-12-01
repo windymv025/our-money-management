@@ -1638,5 +1638,71 @@
   "discardChangesKeepEditing": "Tiếp tục sửa",
   "@discardChangesKeepEditing": {
     "description": "Button that keeps the form open."
+  },
+  "accountTypeChoiceFund": "Quỹ",
+  "@accountTypeChoiceFund": {
+    "description": "Account form type choice for a shared fund (the account card's type line says 'Quỹ chung')."
+  },
+  "fundCreate": "Tạo Quỹ",
+  "@fundCreate": {
+    "description": "Button on the funds screen, and title of the account form when creating a fund."
+  },
+  "fundFormEditTitle": "Sửa Quỹ",
+  "@fundFormEditTitle": {
+    "description": "Title of the account form when editing a fund."
+  },
+  "fundFormScopeLabel": "Phạm vi",
+  "@fundFormScopeLabel": {
+    "description": "Label of the read-only scope field of the fund form."
+  },
+  "fundFormScopeShared": "Chung",
+  "@fundFormScopeShared": {
+    "description": "Value of the scope field of the fund form: a shared fund."
+  },
+  "fundFormScopeHelper": "Mọi Thành viên thấy Quỹ chung, Số dư và Giao dịch của nó.",
+  "@fundFormScopeHelper": {
+    "description": "Helper under the scope field of the fund form."
+  },
+  "fundFormArchive": "Lưu trữ",
+  "@fundFormArchive": {
+    "description": "Switch of the fund form that archives the fund (hides it from the pickers)."
+  },
+  "fundFormArchiveHelper": "Không ghi được Giao dịch mới vào, ra hay trong Quỹ này. Giao dịch cũ và Số dư giữ nguyên.",
+  "@fundFormArchiveHelper": {
+    "description": "Helper under the archive switch of the fund form."
+  },
+  "fundsArchivedSection": "Đã lưu trữ ({count})",
+  "@fundsArchivedSection": {
+    "description": "Header of the section of archived funds on the funds screen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fundUnarchive": "Bỏ lưu trữ",
+  "@fundUnarchive": {
+    "description": "Button on an archived fund: bring it back to the list and the pickers."
+  },
+  "fundUnarchiveLabel": "Bỏ lưu trữ {fund}",
+  "@fundUnarchiveLabel": {
+    "description": "Screen reader label of the Unarchive button of an archived fund.",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
+  "fundsAllArchived": "Mọi Quỹ đều đã lưu trữ.",
+  "@fundsAllArchived": {
+    "description": "Line on the funds screen when every shared fund is archived."
+  },
+  "emptyFundsOwnerBody": "Tạo Quỹ chung như \"Quỹ chi tiêu nhà\" để cả nhà thấy Số dư của từng quỹ và ghi chi thẳng từ quỹ.",
+  "@emptyFundsOwnerBody": {
+    "description": "Funds screen empty state body for the owner."
+  },
+  "emptyFundsOthersBody": "Chủ hộ chưa tạo Quỹ chung.",
+  "@emptyFundsOthersBody": {
+    "description": "Funds screen empty state body for members who are not the owner."
   }
 }

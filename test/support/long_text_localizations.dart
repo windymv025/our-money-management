@@ -154,6 +154,14 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.accountSectionHidden(count));
 
   @override
+  String fundsArchivedSection(int count) =>
+      lengthened(_base.fundsArchivedSection(count));
+
+  @override
+  String fundUnarchiveLabel(String fund) =>
+      lengthened(_base.fundUnarchiveLabel(fund));
+
+  @override
   String accountDebitCardLine(String account) =>
       lengthened(_base.accountDebitCardLine(account));
 

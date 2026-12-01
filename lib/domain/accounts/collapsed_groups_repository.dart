@@ -5,7 +5,8 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 /// reaches another member or another device.
 ///
 /// It keeps only the section keys whose state differs from the default
-/// ([isSectionCollapsed]): a group collapsed, or the hidden section opened.
+/// ([isSectionCollapsed]): a group collapsed, or the hidden or archived
+/// funds section opened.
 abstract interface class CollapsedGroupsRepository {
   /// The keys stored for [uid] in [householdId]; empty when nothing is
   /// stored or it cannot be read. Never throws.
@@ -17,6 +18,9 @@ abstract interface class CollapsedGroupsRepository {
 
 /// Whether section [key] is collapsed, given the [toggled] keys a
 /// [CollapsedGroupsRepository] keeps: a group is open by default, the
-/// hidden section ([hiddenSectionKey]) collapsed by default.
+/// hidden section ([hiddenSectionKey]) and the archived funds section
+/// ([archivedFundsSectionKey]) collapsed by default.
 bool isSectionCollapsed(String key, Set<String> toggled) =>
-    key == hiddenSectionKey ? !toggled.contains(key) : toggled.contains(key);
+    key == hiddenSectionKey || key == archivedFundsSectionKey
+    ? !toggled.contains(key)
+    : toggled.contains(key);

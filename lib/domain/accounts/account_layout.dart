@@ -12,6 +12,10 @@ const String ungroupedSectionKey = '_ungrouped';
 /// The key of the section of hidden accounts ("Đã ẩn (N)").
 const String hiddenSectionKey = '_hidden';
 
+/// The key of the section of archived funds on the funds screen (S29,
+/// "Đã lưu trữ (N)").
+const String archivedFundsSectionKey = '_archived_funds';
+
 /// What kind of section an [AccountSection] is.
 enum AccountSectionKind {
   /// A live account group.
@@ -172,31 +176,10 @@ List<Account> liveAccountsInOrder(LedgerSnapshot snapshot) {
 ///
 /// Balances are computed here, never stored (AD-11).
 AccountLayout accountLayout(LedgerSnapshot snapshot, String mainCurrency) {
-  final balances = accountBalances(snapshot);
-  AccountEntry entryOf(Account account) {
-    final linkedId = account.linkedAccountId;
-    return AccountEntry(
-      account: account,
-      balance: balances[account.id] ?? Money(0, account.currency),
-      linked: account.type == AccountType.debitCard && linkedId != null
-          ? snapshot.account(linkedId)
-          : null,
-    );
-  }
+  final entryOf = _entryMaker(snapshot);
 
-  int totalOf(List<AccountEntry> entries) {
-    var total = 0;
-    for (final entry in entries) {
-      final account = entry.account;
-      if (!account.includeInTotal ||
-          account.type == AccountType.debitCard ||
-          entry.balance.currency != mainCurrency) {
-        continue;
-      }
-      total += entry.balance.minor;
-    }
-    return total;
-  }
+  int totalOf(List<AccountEntry> entries) =>
+      _totalInMainCurrency(entries, mainCurrency);
 
   final ordered = liveAccountsInOrder(snapshot);
   final byKey = <String, List<AccountEntry>>{};
@@ -248,6 +231,38 @@ AccountLayout accountLayout(LedgerSnapshot snapshot, String mainCurrency) {
   );
 }
 
+/// Builds the [AccountEntry] of an account of [snapshot], with its balance.
+AccountEntry Function(Account) _entryMaker(LedgerSnapshot snapshot) {
+  final balances = accountBalances(snapshot);
+  return (account) {
+    final linkedId = account.linkedAccountId;
+    return AccountEntry(
+      account: account,
+      balance: balances[account.id] ?? Money(0, account.currency),
+      linked: account.type == AccountType.debitCard && linkedId != null
+          ? snapshot.account(linkedId)
+          : null,
+    );
+  };
+}
+
+/// The sum, in minor units of [mainCurrency], of the balances of [entries]
+/// that count in a total: `includeInTotal` on, not a debit card (its
+/// balance is on its linked account) and in [mainCurrency].
+int _totalInMainCurrency(List<AccountEntry> entries, String mainCurrency) {
+  var total = 0;
+  for (final entry in entries) {
+    final account = entry.account;
+    if (!account.includeInTotal ||
+        account.type == AccountType.debitCard ||
+        entry.balance.currency != mainCurrency) {
+      continue;
+    }
+    total += entry.balance.minor;
+  }
+  return total;
+}
+
 AccountSection _section(
   AccountSectionKind kind,
   String key,
@@ -289,4 +304,68 @@ AccountGroup? defaultGroupFor(AccountType type, LedgerSnapshot snapshot) {
     if (group.defaultForType == type) return group;
   }
   return null;
+}
+
+/// The shared funds of a household as the funds screen (S29) shows them.
+@immutable
+final class FundLayout {
+  /// Creates a fund layout.
+  const new({
+    required this.active,
+    required this.archived,
+    required this.total,
+  });
+
+  /// The funds that are not archived, in display order.
+  final List<AccountEntry> active;
+
+  /// The archived (hidden) funds, as a section of kind
+  /// [AccountSectionKind.hidden] keyed [archivedFundsSectionKey], or `null`
+  /// when there is none.
+  final AccountSection? archived;
+
+  /// The sum of the balances of every fund, archived ones included, that
+  /// counts in the total and is in the main currency.
+  final Money total;
+
+  /// Whether the household has no shared fund at all.
+  bool get isEmpty => active.isEmpty && archived == null;
+}
+
+/// The shared funds in [snapshot] (S29), with the total in [mainCurrency].
+///
+/// A fund is a live account of type [AccountType.fund] with
+/// [SharedVisibility]; funds keep the order of [liveAccountsInOrder].
+/// Archiving a fund is hiding it (FR-13), so hidden funds are in
+/// [FundLayout.archived]. The total follows the rule of [accountLayout].
+FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
+  final entryOf = _entryMaker(snapshot);
+  final active = <AccountEntry>[];
+  final archived = <AccountEntry>[];
+  for (final account in liveAccountsInOrder(snapshot)) {
+    if (account.type != AccountType.fund ||
+        account.visibility is! SharedVisibility) {
+      continue;
+    }
+    (account.hidden ? archived : active).add(entryOf(account));
+  }
+  final archivedSection = archived.isEmpty
+      ? null
+      : AccountSection(
+          kind: AccountSectionKind.hidden,
+          key: archivedFundsSectionKey,
+          entries: List.unmodifiable(archived),
+          total: Money(
+            _totalInMainCurrency(archived, mainCurrency),
+            mainCurrency,
+          ),
+        );
+  return FundLayout(
+    active: List.unmodifiable(active),
+    archived: archivedSection,
+    total: Money(
+      _totalInMainCurrency([...active, ...archived], mainCurrency),
+      mainCurrency,
+    ),
+  );
 }

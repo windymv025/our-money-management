@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
@@ -32,13 +33,13 @@ void main() {
     expect(householdHubItems, [
       AppDestination.householdMembers,
       AppDestination.moneyAccounts,
+      AppDestination.funds,
       AppDestination.settings,
     ]);
   });
 
-  testWidgets('compact: "Thành viên & Lời mời", "Tài khoản tiền", "Cài đặt"', (
-    tester,
-  ) async {
+  testWidgets('compact: "Thành viên & Lời mời", "Tài khoản tiền", "Quỹ", '
+      '"Cài đặt"', (tester) async {
     await pumpShell(tester, location: '/household');
 
     expect(find.byType(HouseholdHub), findsOneWidget);
@@ -46,13 +47,21 @@ void main() {
     expect(rowLabels(tester), [
       vi.membersAndInvitesTitle,
       vi.navMoneyAccounts,
+      vi.navFunds,
       vi.navSettings,
     ]);
-    final first = tester.getTopLeft(find.text(vi.membersAndInvitesTitle));
-    final second = tester.getTopLeft(find.text(vi.navMoneyAccounts));
-    final third = tester.getTopLeft(find.text(vi.navSettings));
-    expect(first.dy, lessThan(second.dy));
-    expect(second.dy, lessThan(third.dy));
+    final tops = [
+      for (final label in [
+        vi.membersAndInvitesTitle,
+        vi.navMoneyAccounts,
+        vi.navFunds,
+        vi.navSettings,
+      ])
+        tester.getTopLeft(find.text(label)).dy,
+    ];
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i - 1], lessThan(tops[i]));
+    }
     for (final row in tester.widgetList(find.byType(HubLinkRow))) {
       expect(
         tester.getSize(find.byWidget(row)).height,
@@ -92,6 +101,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household');
 
+    await tester.tap(find.text(vi.navFunds));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/funds');
+    expect(find.byType(FundsBody), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household');
+
     await tester.tap(find.text(vi.navSettings));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household/settings');
@@ -102,6 +119,7 @@ void main() {
     await pumpShell(tester, location: '/household', locale: const Locale('en'));
     expect(find.text(en.membersAndInvitesTitle), findsOneWidget);
     expect(find.text(en.navMoneyAccounts), findsOneWidget);
+    expect(find.text(en.navFunds), findsOneWidget);
     expect(find.text(en.navSettings), findsOneWidget);
   });
 
@@ -145,7 +163,7 @@ void main() {
         textScale: 2,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(HubLinkRow), findsNWidgets(3));
+      expect(find.byType(HubLinkRow), findsNWidgets(4));
     }
   });
 }

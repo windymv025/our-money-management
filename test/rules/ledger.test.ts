@@ -53,6 +53,9 @@ const ACCOUNT_B = 'acc-b';
 const TX = 'tx-1';
 const FUND = 'fund-1';
 
+/** A shared fund (an account of type fund in the shared book). */
+const SHARED_FUND = 'fund-shared';
+
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -256,6 +259,18 @@ describe('ledger role table (Story 3.2)', () => {
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
     }
   };
+  /** Seeds a shared fund in the shared book, on top of [seed]. */
+  const seedSharedFund = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seed(admin, hid);
+    await admin.doc(`households/${hid}/accounts/${SHARED_FUND}`).set({
+      ...newAccount(SHARED_FUND, OWNER),
+      name: 'Quỹ du lịch',
+      type: 'fund',
+      group_id: GROUP,
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
   const zoneOf = (hid: string, uid: string): string => `households/${hid}/private/${membershipIdOf(uid)}`;
 
   const cases: [string, readonly ('owner' | 'editor' | 'locked_editor' | 'viewer')[], Parameters<typeof expectRoleAccess>[1]['attempt'], ((admin: AdminDb, hid: string) => Promise<void>)?][] = [
@@ -305,6 +320,25 @@ describe('ledger role table (Story 3.2)', () => {
           .doc(`households/${hid}/accounts/${ACCOUNT_A}`)
           .set({ name: 'Ví mới', ...stamp('update', uid) }, { merge: true }),
       seed,
+    ],
+    // Shared funds (Story 3.5): accounts of type fund; archiving is hiding.
+    [
+      'create-fund',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/accounts/fund-new`)
+          .set({ ...newAccount('fund-new', uid), name: 'Quỹ chi tiêu nhà', type: 'fund', group_id: GROUP }),
+      seed,
+    ],
+    [
+      'archive-fund',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/accounts/${SHARED_FUND}`)
+          .set({ hidden: true, ...stamp('update', uid) }, { merge: true }),
+      seedSharedFund,
     ],
     // Account groups (Story 3.4).
     ['get-account-group', READERS, ({ db, hid }) => db.doc(`households/${hid}/account_groups/${GROUP}`).get(), seed],

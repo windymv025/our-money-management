@@ -270,16 +270,10 @@ void main() {
       expect(env.snapshot.account(card)!.name, 'Thẻ mới');
     });
 
-    test('refuses a bad name, a type it does not offer, and writes '
-        'nothing', () async {
+    test('refuses a bad name or group name, and writes nothing', () async {
       for (final draft in [
         _bank('   '),
         _bank('x' * (accountNameMaxLength + 1)),
-        const AccountDraft(
-          type: AccountType.fund,
-          name: 'Quỹ',
-          group: NewDefaultGroup('Quỹ'),
-        ),
         _bank('Ok', group: const NewDefaultGroup('  ')),
       ]) {
         expect(
@@ -344,6 +338,81 @@ void main() {
       expect(edited.initialBalance, vnd(-300000));
       expect(edited.currency, 'VND');
       expect(env.snapshot.account(b)!.sortOrder, 1);
+    });
+  });
+
+  group('shared funds', () {
+    AccountDraft fund(String name, {int balance = 0, bool hidden = false}) =>
+        AccountDraft(
+          type: AccountType.fund,
+          name: name,
+          initialBalance: balance,
+          group: const NewDefaultGroup('Quỹ'),
+          hidden: hidden,
+        );
+
+    test('the fund type is offered last', () {
+      expect(creatableAccountTypes.last, AccountType.fund);
+    });
+
+    test('the first fund creates the "Quỹ" group (default for fund) before '
+        'the account, in the same write', () async {
+      await env.create(_bank('Techcombank'));
+      final id = await env.create(fund('Quỹ chi tiêu nhà', balance: 500000));
+      final changes = env.lastChanges;
+      expect(changes.map((c) => c.runtimeType), [
+        AccountGroupChange,
+        AccountChange,
+      ]);
+      final groupId = changes.first.id;
+      final group = env.doc('account_groups/$groupId')!;
+      expect(group['name'], 'Quỹ');
+      expect(group['default_for_type'], 'fund');
+      expect(group['sort_order'], 1);
+      final stored = env.doc('accounts/$id')!;
+      expect(stored['type'], 'fund');
+      expect(stored['group_id'], groupId);
+      expect(stored['sort_order'], 0);
+      expect(stored['initial_balance'], 500000);
+      expect(stored['hidden'], isFalse);
+      expect(stored['include_in_total'], isTrue);
+      final layout = fundLayout(env.snapshot, 'VND');
+      expect(layout.active.single.account.id, id);
+      expect(layout.total, vnd(500000));
+    });
+
+    test(
+      'a second fund joins the "Quỹ" group last, with no new group',
+      () async {
+        final first = await env.create(fund('Quỹ chi tiêu nhà'));
+        final groupId = env.snapshot.account(first)!.groupId!;
+        final second = await env.create(fund('Quỹ du lịch'));
+        expect(env.lastChanges, hasLength(1));
+        expect(env.snapshot.account(second)!.groupId, groupId);
+        expect(env.snapshot.account(second)!.sortOrder, 1);
+        expect(env.snapshot.accountGroups, hasLength(1));
+      },
+    );
+
+    test('archive and unarchive through SetAccountHidden', () async {
+      final id = await env.create(fund('Quỹ du lịch', balance: 200000));
+      expect(pickableAccounts(env.snapshot).map((a) => a.id), [id]);
+      expect(
+        await env.useCases.setHidden(env.snapshot, id, hidden: true),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.doc('accounts/$id')!['hidden'], isTrue);
+      expect(pickableAccounts(env.snapshot), isEmpty);
+      final archived = fundLayout(env.snapshot, 'VND');
+      expect(archived.active, isEmpty);
+      expect(archived.archived!.entries.single.balance, vnd(200000));
+      expect(
+        await env.useCases.setHidden(env.snapshot, id, hidden: false),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.doc('accounts/$id')!['hidden'], isFalse);
+      expect(pickableAccounts(env.snapshot).map((a) => a.id), [id]);
+      expect(fundLayout(env.snapshot, 'VND').archived, isNull);
     });
   });
 
