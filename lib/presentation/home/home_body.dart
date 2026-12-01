@@ -39,8 +39,8 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
 /// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
 /// left empty. The Period card shows the income and expense of the current
-/// period without transfers ([incomeExpenseTotals]; 0 while the ledger
-/// loads). While the household loads there is a progress ring; when there
+/// period without transfers ([incomeExpenseTotals]; 0 until the ledger
+/// has loaded). While the household loads there is a progress ring; when there
 /// is none or it cannot be read ([shownHouseholdOf]), Home's own empty
 /// state.
 class HomeBody extends ConsumerWidget {
@@ -92,7 +92,7 @@ class HomeBody extends ConsumerWidget {
     final layout = ledger == null
         ? null
         : accountLayout(ledger.snapshot, current.mainCurrency);
-    final totals = ledger == null
+    final totals = ledger == null || !ledger.loaded
         ? (income: 0, expense: 0)
         : incomeExpenseTotals(
             ledger.snapshot,

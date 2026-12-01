@@ -184,8 +184,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   @override
   void initState() {
     super.initState();
-    _noteFocus.addListener(_noteFocusChanged);
-    _feeFocus.addListener(_noteFocusChanged);
+    _noteFocus.addListener(_textFieldFocusChanged);
+    _feeFocus.addListener(_textFieldFocusChanged);
     _amountFocus.addListener(_amountFocusChanged);
     _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
     // A form open in this run: no draft is opened again by itself.
@@ -208,7 +208,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// A text field with the platform keyboard ("Ghi chú", "Số tiền phí")
   /// takes the focus: the numeric keypad closes.
-  void _noteFocusChanged() {
+  void _textFieldFocusChanged() {
     if ((_noteFocus.hasFocus || _feeFocus.hasFocus) && _keypadOpen) {
       setState(() => _keypadOpen = false);
     }
@@ -352,9 +352,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = when;
     _tags = tags;
     _note.text = note;
-    _note.addListener(_noteChanged);
+    _note.addListener(_textChanged);
     _fee.text = feeText;
-    _fee.addListener(_noteChanged);
+    _fee.addListener(_textChanged);
     _initial = _values;
   }
 
@@ -363,7 +363,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _persistDraft();
   }
 
-  void _noteChanged() {
+  void _textChanged() {
     setState(() {});
     _persistDraft();
   }
@@ -669,8 +669,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Why "Lưu" is off, the first that applies; `null` when the form can be
   /// saved. Income and expense: the amount, the category, the account. A
   /// transfer: the amount, an amount not above 0, the source, the
-  /// destination, the fee, a negative fee, a fee without a category.
-  String? _reason(AppLocalizations l10n, AppLanguage language) {
+  /// destination, a destination in another currency than the source
+  /// (transfers across currencies come in Epic 7), the fee, a negative fee,
+  /// a fee without a category.
+  String? _reason(
+    AppLocalizations l10n,
+    AppLanguage language,
+    LedgerSnapshot snapshot,
+  ) {
     final amount = _amount;
     if (amount == null) return null;
     final Money money;
@@ -687,7 +693,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     }
     if (money.minor <= 0) return l10n.recordTransferAmountPositive;
     if (_accountId == null) return l10n.recordPickFrom;
-    if (_toAccountId == null) return l10n.recordPickTo;
+    final toAccountId = _toAccountId;
+    if (toAccountId == null) return l10n.recordPickTo;
+    if (snapshot.account(toAccountId)?.currency != amount.currency) {
+      return l10n.recordTransferSameCurrency;
+    }
     switch (_feeOf(language)) {
       case Err(:final error):
         return amountErrorMessage(l10n, error) ?? l10n.amountErrorInvalid;
@@ -704,16 +714,18 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final money = _money;
     final accountId = _accountId;
     final language = ref.read(appLanguageProvider);
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
     if (_busy ||
         _closing ||
         !_canWrite ||
         money == null ||
         accountId == null ||
-        _reason(AppLocalizations.of(context), language) != null) {
+        (snapshot != null &&
+            _reason(AppLocalizations.of(context), language, snapshot) !=
+                null)) {
       return;
     }
     final useCases = ref.read(transactionUseCasesProvider);
-    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
     if (useCases == null || snapshot == null) {
       setState(() => _failure = const NotFoundFailure());
       return;
@@ -872,18 +884,22 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// What the collapsed "Phí" says: "Phí 3.300 ₫ · Phí", "Phí 3.300 ₫"
-  /// while the fee has no category, or "Không có phí".
+  /// while the fee has no category, "Phí" and the text as typed when it is
+  /// not an amount, or "Không có phí".
   String _feeSummary(
     AppLocalizations l10n,
     LedgerSnapshot snapshot,
     AppLanguage language,
   ) {
-    final fee = switch (_feeOf(language)) {
-      Ok(:final value) => value,
-      Err() => null,
-    };
-    if (fee == null || fee.minor <= 0) return l10n.recordFeeNone;
-    final amount = formatMoney(fee, language);
+    final String amount;
+    switch (_feeOf(language)) {
+      case Err():
+        return l10n.recordFeeSummaryAmount(_fee.text.trim());
+      case Ok(value: null):
+        return l10n.recordFeeNone;
+      case Ok(value: final fee?):
+        amount = formatMoney(fee, language);
+    }
     final categoryId = _feeCategoryId;
     final category = categoryId == null
         ? null
@@ -908,7 +924,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final accountId = _accountId;
     final failure = _failure;
     final money = _money;
-    final reason = _reason(l10n, language);
+    final reason = _reason(l10n, language, snapshot);
     final enabled = !_busy;
     final transfer = _kind == TransactionKind.transfer;
     final toAccountId = _toAccountId;
@@ -1074,7 +1090,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             RecordFeeField(
               expanded: _feeExpanded,
               summary: _feeSummary(l10n, snapshot, language),
-              onToggle: () => setState(() => _feeExpanded = !_feeExpanded),
+              onToggle: enabled
+                  ? () => setState(() => _feeExpanded = !_feeExpanded)
+                  : null,
               feeController: _fee,
               feeFocusNode: _feeFocus,
               currency: amount.currency,

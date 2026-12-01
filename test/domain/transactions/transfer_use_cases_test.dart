@@ -552,6 +552,56 @@ void main() {
     });
   });
 
+  test('an edit into another currency drops the old rates of the transfer '
+      'and its fee; one in the same currency keeps them', () async {
+    seedAccount(
+      env.server,
+      account('usd2', name: 'Chase 2', initialBalance: usd(0)),
+      householdId: 'h1',
+    );
+    final stored = (transfer(
+      'tu',
+      amount: usd(1000),
+      from: owned('usd'),
+      to: owned('usd2'),
+    ) as Transfer).copyWith(fxToMain: '25000');
+    final storedFee = (fee(
+      transferFeeId('tu'),
+      transferId: 'tu',
+      amount: usd(100),
+      account: owned('usd'),
+    ) as Expense).copyWith(fxToMain: '25000');
+    seedTransaction(env.server, stored, householdId: 'h1');
+    seedTransaction(env.server, storedFee, householdId: 'h1');
+    await env.store.watch().firstWhere(
+      (state) => state.snapshot.transaction('tu') != null,
+    );
+
+    final same = await env.useCases.updateTransfer(
+      snapshot: env.snapshot,
+      before: env.stored('tu') as Transfer,
+      draft: _draft(
+        amount: usd(2000),
+        from: 'usd',
+        to: 'usd2',
+        fee: TransferFeeDraft(amount: usd(200), categoryId: 'fees'),
+      ),
+    );
+    expect(same.isOk, isTrue, reason: '$same');
+    expect(env.doc('tu')!['fx_to_main'], '25000');
+    expect(env.doc(transferFeeId('tu'))!['fx_to_main'], '25000');
+
+    final moved = await env.useCases.updateTransfer(
+      snapshot: env.snapshot,
+      before: env.stored('tu') as Transfer,
+      draft: _draft(fee: _fee()),
+    );
+    expect(moved.isOk, isTrue, reason: '$moved');
+    expect(env.doc('tu')!['account_id'], 'tcb');
+    expect(env.doc('tu')!['fx_to_main'], isNull);
+    expect(env.doc(transferFeeId('tu'))!['fx_to_main'], isNull);
+  });
+
   test('an AccountRef side stays as it was when the account does not '
       'change', () async {
     final before = await env.recorded(_draft());

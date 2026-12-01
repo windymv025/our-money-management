@@ -2367,5 +2367,9 @@
   "recordTransferAmountPositive": "Số tiền Chuyển khoản phải lớn hơn 0",
   "@recordTransferAmountPositive": {
     "description": "Reason Save is off when the amount of a transfer is not above 0."
+  },
+  "recordTransferSameCurrency": "Nguồn và Đích cần cùng tiền tệ",
+  "@recordTransferSameCurrency": {
+    "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
   }
 }

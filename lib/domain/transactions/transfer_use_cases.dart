@@ -285,8 +285,11 @@ final class UpdateTransfer {
     final from = _checkDraft(snapshot, draft, before: before);
     if (from == null) return const Err(InvalidDataFailure());
     final occurredAt = draft.occurredAt.toUtc();
+    // A rate stays only for an amount still in the currency it was for.
+    final sameCurrency = draft.amount.currency == before.amount.currency;
     final after = before.copyWith(
       amount: draft.amount,
+      fxToMain: sameCurrency ? before.fxToMain : null,
       occurredOn: draft.occurredOn,
       occurredAt: occurredAt,
       from: _keptOrOwned(before.from, from.id),
@@ -313,6 +316,9 @@ final class UpdateTransfer {
               before: stored,
               after: stored.copyWith(
                 amount: fee.amount,
+                fxToMain: fee.amount.currency == stored.amount.currency
+                    ? stored.fxToMain
+                    : null,
                 categoryId: fee.categoryId,
                 account: after.from,
                 occurredOn: after.occurredOn,

@@ -3,14 +3,21 @@ title: 'Story 3.9: Chuyển khoản nội bộ và phí'
 type: 'feature'
 created: '2026-12-01'
 baseline_revision: '4f71de19bf08705e42472cf3420bf9c92caba8fa'
-status: 'in-progress'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-8-ghi-thu-va-chi.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      firestore.rules không kiểm `origin`/`fee_of` của khoản Chi: một thành viên ghi được có thể tạo Chi `origin: fee` với `fee_of` trỏ tới doc bất kỳ (không có, Thu, Chuyển khoản tài khoản khác), hoặc phí không đi cùng Chuyển khoản.
+    evidence: |-
+      `grep -n "fee_of\|origin" firestore.rules` không có kết quả; luật có từ Story 3.2, spec 3.9 cấm sửa `firestore.rules`. `ledgerVisibility` ẩn Chi có `fee_of` trỏ tới Giao dịch đã xoá, nên `fee_of` sai có thể làm một khoản Chi biến khỏi tổng. Cần ca Rules âm (phí mồ côi, `fee_of` sai, khác `write_id`) khi siết luật.
+    location: >-
+      firestore.rules
+    severity: medium
 ---
 
 <intent-contract>
@@ -133,6 +140,42 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-01 — Review pass
+- verdicts: 32 findings — high 0, medium 5, low 17, false 10, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` (blind) Form cho Lưu khi Nguồn và Đích khác tiền tệ; use case trả `InvalidDataFailure` chung sau khi bấm — thêm lý do Lưu tắt "Nguồn và Đích cần cùng tiền tệ" (`recordTransferSameCurrency`) ngay sau "Chọn Đích" trong `_reason`; test widget + Enter.
+  - `[medium]` `[defer]` (blind) firestore.rules không kiểm `origin`/`fee_of` — có thật (`grep` không thấy), có từ 3.2, spec cấm sửa luật; ghi vào `deferred`.
+  - `[low]` `[reject]` (blind) Phí đã xoá mềm không thêm lại được khi sửa — đúng Design Notes và intent (`Err(InvalidDataFailure)`); sửa là sửa spec, 3.11 quyết.
+  - `[false]` `[reject]` (blind) `RestoreTransfer` so `deletedAt` bằng nhau dễ lệch — writer đóng một `deletedAt` (giá trị client, không phải server timestamp) cho cả batch (`ledger_write_plan.dart` L485), hai doc lưu cùng giá trị.
+  - `[false]` `[reject]` (blind) Import vòng giữa `transaction_use_cases.dart` và `transfer_use_cases.dart` — Dart cho phép, `check_imports` đạt, không có hậu quả cụ thể.
+  - `[low]` `[reject]` (blind) Tính lại tổng ở mỗi lần build Home — O(n) như `accountLayout` cùng chỗ; sửa cần provider mới, không đáng ở P1.
+  - `[low]` `[reject]` (blind) Số tiền ngoại tệ không có tỷ giá bị bỏ khỏi Period card — intent ghi rõ "không có/không hợp lệ tỷ giá → bỏ qua"; nhập tỷ giá thuộc Epic 7.
+  - `[low]` `[reject]` (blind) Bản nháp lưu chữ ô phí, đổi ngôn ngữ giữa chừng đọc khác — hiếm; VND coi `.`/`,` như nhau; spec yêu cầu lưu chữ (`fee_text`).
+  - `[low]` `[patch]` (blind) Tiêu đề "Phí" vẫn mở/đóng khi đang lưu — `onToggle` thành `null` khi `!enabled`.
+  - `[false]` `[reject]` (blind) Sửa/xoá/khôi phục chưa có UI; `toAmount` bị xoá — UI thuộc 3.11 theo intent; khác tiền tệ bị từ chối nên `toAmount` cùng tiền tệ vô nghĩa.
+  - `[low]` `[reject]` (blind) `amountErrorMessage` dùng key `accountForm*` — chỉ là tên; đổi key ở cả hai ARB là hơn một sửa trực tiếp.
+  - `[low]` `[patch]` (blind) Listener tên theo Ghi chú dùng cho ô phí — đổi tên `_textFieldFocusChanged`, `_textChanged`.
+  - `[low]` `[patch]` (blind) Chuỗi tiếng Anh "Choose From", "Swap From and To"… — sửa thành "Choose the source", "Choose the destination", "Swap source and destination", "Already the source", "…of the source".
+  - `[false]` `[reject]` (blind) Nút ghi nhanh có thể tràn ở 1.3–1.49× — nhãn nằm trong `Flexible` nên xuống dòng, không tràn; 2× đã test.
+  - `[low]` `[reject]` (blind) Bước E2E dùng `pump(5s)` và không kiểm Period card — cùng khuôn `_recordTransactions`; Period card đã có test widget.
+  - `[false]` `[reject]` (blind) Phím Done ở ô phí không làm gì — Done đóng bàn phím (mặc định), như ô số tiền của form tài khoản.
+  - `[medium]` `[patch]` (edge) Nguồn/Đích khác tiền tệ vẫn Lưu được — cùng gốc với dòng đầu; cùng bản vá.
+  - `[low]` `[patch]` (edge) "Phí" đóng ghi "Không có phí" khi phí âm/lỗi — `_feeSummary` hiện "Phí −1.000 ₫ · Phí" hoặc "Phí <chữ đã gõ>"; test widget.
+  - `[low]` `[reject]` (edge) Ngoại tệ không có `fxToMain` bị bỏ khỏi tổng — như dòng blind tương ứng, intent quy định.
+  - `[low]` `[patch]` (edge) `UpdateTransfer` giữ `fxToMain` cũ khi đổi sang tiền tệ khác — bỏ tỷ giá của Chuyển khoản và phí khi tiền tệ đổi; test domain.
+  - `[medium]` `[patch]` (verification-gap) Chặn `_save` của Chuyển khoản qua Enter ở ô số tiền chưa có test — thêm nhóm test Enter: không Đích, Đích khác tiền tệ, phí `1-2`, phí `−1000`, phí không Danh mục phí.
+  - `[medium]` `[patch]` (verification-gap, other) Khác tiền tệ không có lý do Lưu tắt — cùng gốc, cùng bản vá.
+  - `[false]` `[reject]` (intent) Sửa/xoá/khôi phục chỉ test trên bộ nhớ — Code Map chỉ định `MemoryLedgerServer`; hợp đồng writer (`ledger_writer_contract.dart`) đã kiểm companion trên Firestore Emulator.
+  - `[low]` `[reject]` (intent) Tiền đề "Rules không cho khôi phục + sửa phí cùng lúc" chưa có Rules test — chỉ phục vụ đường sửa của 3.11.
+  - `[false]` `[reject]` (intent) Rules test dựng tay ID phí — integration test trên Emulator kiểm doc do app ghi (ID `transferFeeId`, cùng `write_id`).
+  - `[low]` `[reject]` (intent) "Nguồn là Quỹ" chỉ test ở use case — UI dùng cùng picker cho mọi tài khoản.
+  - `[false]` `[reject]` (intent) Ma trận ghi phí `3,3,`, test dùng `1-2` — với VND `3,3,` là số hợp lệ (33) theo `parseMoneyInput`; `1-2` đi cùng đường lỗi.
+  - `[low]` `[reject]` (intent) Phí âm gõ bằng `enterText` dù bàn phím không có dấu — dán hoặc bàn phím cứng vẫn nhập được; chặn đã có test.
+  - `[low]` `[reject]` (intent) "Fee" (en) chỉ test ở domain — UI gọi cùng `defaultFeeCategoryId`.
+  - `[false]` `[reject]` (intent) Ở tab Chi chọn tài khoản trùng Đích làm Đích về trống — cần để không thành Nguồn = Đích khi quay lại tab Chuyển khoản, đúng luật của intent.
+  - `[low]` `[patch]` (intent) Period card tính trên ledger chưa tải xong — tổng = 0 khi `!ledger.loaded` (intent "chưa tải → 0").
+  - `[false]` `[reject]` (intent) Không có bằng chứng chạy Android — đã chạy `flutter test integration_test --flavor dev` trên emulator-5554: 45/45.
+
 ## Design Notes
 
 **Quyết định cho chỗ tài liệu để mở:**
@@ -168,8 +211,40 @@ final op = LedgerOperation(
 
 ## Auto Run Result
 
-Status: in-progress (dừng vì hết hạn mức sử dụng)
+Status: done
 
-- Xong: lập spec; subagent triển khai xong toàn bộ (32 file sửa + file mới). Subagent báo: format/analyze/check_imports sạch; `flutter test` Windows 2452 đạt, 1 bỏ qua (có từ trước); golden Linux tạo trong WSL `~/om`; functions lint/build đạt; Functions test 311/311, Rules test 241/241; Android integration 45/45 (có bước Chuyển khoản có phí).
-- Lệch spec do subagent chọn: thêm key `recordKindTransfer` thay `amountToneTransfer` (tiếng Anh viết hoa); bọc trường S11 trong nhóm thứ tự tiêu điểm; ca lỗi phí `3,3,` đổi thành `1-2` (VND coi `,` là dấu nghìn).
-- Chưa làm: bước Verify của step-03 do chính người điều phối (đọc diff, chạy lại lệnh Verification, Matrix Test Audit), step-04 review, `/security-review`, E2E web.
+**Tóm tắt:** S11 có tab Chuyển khoản (Nguồn → ⇄ → Đích, picker Đích hiện Nguồn ở trạng thái tắt "Đang là Nguồn", câu "Chuyển khoản cần một Tài khoản tiền khác" + "Tạo Tài khoản tiền" cho Chủ hộ, ô Phí thu gọn với Danh mục phí mặc định "Phí"/"Fee"); nút "Chuyển khoản" ở "Ghi nhanh"; use case ghi/sửa/xoá/khôi phục Chuyển khoản, phí luôn cùng một batch (ID phí `companionId(id, 'fee')`); `incomeExpenseTotals` thuần, Period card hiện tổng thật (loại Chuyển khoản, gồm phí); bản nháp giữ Đích/phí/Danh mục phí; ca Rules `create-transfer-with-fee`; bước E2E `_recordTransfer` (ảnh 21a–21d).
+
+**File:**
+- `lib/domain/transactions/transfer_use_cases.dart` (mới) — `TransferDraft`, `TransferFeeDraft`, `transferFeeId`, `defaultFeeCategoryId`, `RecordTransfer`/`UpdateTransfer`/`DeleteTransfer`/`RestoreTransfer`.
+- `lib/domain/transactions/transaction_use_cases.dart` — nối các use case Chuyển khoản vào `TransactionUseCases`.
+- `lib/domain/reports/income_expense_totals.dart` (mới) — tổng Thu/Chi của Kỳ, không gồm Chuyển khoản.
+- `lib/domain/transactions/record_draft.dart`, `lib/data/device/shared_preferences_record_draft_repository.dart` — trường bản nháp mới, nhận `transfer`, JSON cũ vẫn đọc được.
+- `lib/app/router.dart` — `transactionKindOf('transfer')`.
+- `lib/presentation/amount/amount_error_message.dart` (mới), `lib/presentation/accounts/account_form_screen.dart` — chuyển `amountErrorMessage`.
+- `lib/presentation/record/record_form_screen.dart` — tab Chuyển khoản, ⇄, picker Đích, Phí, lý do Lưu tắt (thêm "Nguồn và Đích cần cùng tiền tệ"), nhóm thứ tự tiêu điểm.
+- `lib/presentation/record/record_fields.dart` — `RecordSwapButton`, `RecordFeeField`.
+- `lib/presentation/record/record_pickers.dart` — `PickerRow.enabled`, picker tài khoản có `title`/`disabledId`/`disabledReason`, câu cần tài khoản khác.
+- `lib/presentation/home/{quick_record,home_body,period_card}.dart` — nút thứ ba, tổng thật (0 tới khi ledger tải xong), doc.
+- `lib/l10n/app_vi.arb`, `app_en.arb` — chuỗi mới.
+- Test: `test/domain/transactions/transfer_use_cases_test.dart`, `test/domain/reports/income_expense_totals_test.dart` (mới), `test/presentation/record/record_transfer_test.dart` (mới), `home_body_test.dart`, `layout_stress_test.dart`, `record_form_screen_test.dart`, `shared_preferences_record_draft_repository_test.dart`, `test/support/*`, golden mới/đổi (Windows + Linux), `test/rules/ledger.test.ts`, `integration_test/app_test.dart`.
+
+**Review (32 phát hiện — high 0, medium 5, low 17, false 10):**
+- Đã vá: lý do Lưu tắt khi Nguồn/Đích khác tiền tệ (medium, gộp 3 phát hiện); test Enter ở ô số tiền cho Chuyển khoản chưa xong (medium); tiêu đề Phí tắt khi đang lưu; tóm tắt Phí khi phí âm/lỗi; bỏ `fxToMain` cũ khi sửa sang tiền tệ khác; Period card = 0 tới khi ledger tải xong; đổi tên listener; sửa chuỗi tiếng Anh Nguồn/Đích. Số entry vá theo verdict: medium 2, low 6.
+- Hoãn (`deferred`): firestore.rules không kiểm `origin`/`fee_of` (có từ 3.2, spec cấm sửa luật).
+- Bác bỏ: xem từng dòng ở Review Triage Log (ý đồ của spec: phí đã xoá không thêm lại, bỏ ngoại tệ không có tỷ giá, lưu chữ ô phí; các dòng false đã có bằng chứng bác).
+- Đề xuất review tiếp: `false` — hai entry medium đã vá đều có test riêng chạy đạt (lý do khác tiền tệ ở UI và Enter; `fxToMain` ở domain); không chỉ ra được rủi ro nào còn chưa kiểm.
+
+**Kiểm chứng (sau bản vá):**
+- `flutter pub get`, `dart run build_runner build`: đạt.
+- `dart format --set-exit-if-changed` (chạy theo lô 60 file vì giới hạn dòng lệnh Windows): đạt. `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 2460 đạt, 1 bỏ qua (có từ trước), golden Windows đạt; golden Linux do lượt trước tạo trong WSL, bản vá không đổi giao diện của các ca golden.
+- `npm --prefix functions run lint` / `build`: đạt. `npm --prefix functions test`: 311/311. `npm --prefix test/rules test`: 241/241 (có `create-transfer-with-fee`).
+- Android `flutter test integration_test --flavor dev` trên emulator-5554: trước bản vá 45/45; sau bản vá 44 đạt + `app_test.dart` hỏng một lần đúng lúc Firestore Emulator dùng chung trả 500 cho mọi lệnh xoá dữ liệu, chạy lại riêng `app_test.dart` đạt (có bước Chuyển khoản có phí).
+- Ma trận: mọi dòng có test chạy đạt; ca phí `3,3,` là số hợp lệ (33) với VND theo `parseMoneyInput` nên test dùng `1-2` cho cùng đường lỗi.
+
+**Rủi ro còn lại:**
+- Firestore Emulator dùng chung từng trả 500 cho `clearFirestore` trong vài phút (tự hồi phục); nếu lặp lại, test Rules/E2E có thể hỏng giả.
+- Sửa/xoá/khôi phục Chuyển khoản mới có ở domain (UI ở 3.11); thêm lại phí đã xoá mềm trả `InvalidDataFailure`, 3.11 phải xử lý.
+- Rules chưa kiểm hình dạng phí (mục `deferred`).
+- Chưa chạy `/security-review` và E2E web trong phiên này (bước của pipeline sau story).

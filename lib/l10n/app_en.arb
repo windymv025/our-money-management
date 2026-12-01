@@ -446,10 +446,10 @@
   "recordKindTransfer": "Transfer",
   "recordFromLabel": "From",
   "recordToLabel": "To",
-  "recordPickFrom": "Choose From",
-  "recordPickTo": "Choose To",
-  "recordSwap": "Swap From and To",
-  "recordToIsFrom": "Already the From account",
+  "recordPickFrom": "Choose the source",
+  "recordPickTo": "Choose the destination",
+  "recordSwap": "Swap source and destination",
+  "recordToIsFrom": "Already the source",
   "recordToNeedsAnother": "A transfer needs another money account",
   "recordFeeLabel": "Fee",
   "recordFeeNone": "No fee",
@@ -459,7 +459,8 @@
   "recordFeeCategoryLabel": "Fee category",
   "recordPickFeeCategory": "Choose a fee category",
   "recordFeeCaption": "Recorded as an expense of {account}",
-  "recordFeeCaptionNoSource": "Recorded as an expense of the From account",
+  "recordFeeCaptionNoSource": "Recorded as an expense of the source",
   "recordFeeNegative": "The fee can't be negative",
-  "recordTransferAmountPositive": "A transfer amount must be more than 0"
+  "recordTransferAmountPositive": "A transfer amount must be more than 0",
+  "recordTransferSameCurrency": "The source and the destination need the same currency"
 }

@@ -557,6 +557,101 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a Đích in another currency than Nguồn: "Lưu" is off with its '
+      'reason', (tester) async {
+    seedAccount(
+      server,
+      account('acc-usd', name: 'Chase', initialBalance: const Money(0, 'USD')),
+    );
+    seedLastUsed(server, bankId);
+    await pumpRecord(tester, server, location: '/transaction/new/transfer');
+    await typeOnKeypad(tester, '50k');
+    await chooseTo(tester, 'acc-usd');
+    expect(saveEnabled(tester), isFalse);
+    expect(_reason(tester), vi.recordTransferSameCurrency);
+    await chooseTo(tester, momoId);
+    expect(saveEnabled(tester), isTrue);
+  });
+
+  testWidgets('the closed "Phí" says what was typed when it is negative or '
+      'not an amount', (tester) async {
+    seedLastUsed(server, bankId);
+    await pumpRecord(tester, server, location: '/transaction/new/transfer');
+    Future<String> summaryAfter(String text) async {
+      await _typeFee(tester, text);
+      await tapShown(tester, find.byKey(recordFee));
+      return tester.widget<Text>(find.byKey(recordFeeSummary)).data!;
+    }
+
+    expect(
+      await summaryAfter('−1000'),
+      vi.recordFeeSummary(_vnd(-1000), 'Phí'),
+    );
+    expect(await summaryAfter('1-2'), vi.recordFeeSummaryAmount('1-2'));
+    expect(await summaryAfter(''), vi.recordFeeNone);
+  });
+
+  group(
+    'Enter in the amount field of an unfinished transfer writes nothing',
+    () {
+      late int before;
+
+      Future<void> pressEnter(WidgetTester tester) async {
+        await tapShown(tester, find.byKey(recordAmount));
+        expect(_focused([recordAmount]), recordAmount);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.byType(RecordFormScreen), findsOneWidget);
+        expect(storedTransactions(server), hasLength(before));
+        expect(find.byType(SnackBar), findsNothing);
+      }
+
+      Future<void> start(WidgetTester tester, MemoryLedgerServer ledger) async {
+        seedLastUsed(ledger, bankId);
+        before = storedTransactions(ledger).length;
+        await pumpRecord(tester, ledger, location: '/transaction/new/transfer');
+        await typeOnKeypad(tester, '50k');
+      }
+
+      testWidgets('no Đích', (tester) async {
+        await start(tester, server);
+        await pressEnter(tester);
+      });
+
+      testWidgets('a Đích in another currency', (tester) async {
+        seedAccount(
+          server,
+          account(
+            'acc-usd',
+            name: 'Chase',
+            initialBalance: const Money(0, 'USD'),
+          ),
+        );
+        await start(tester, server);
+        await chooseTo(tester, 'acc-usd');
+        await pressEnter(tester);
+      });
+
+      for (final fee in ['1-2', '−1000']) {
+        testWidgets('a fee of "$fee"', (tester) async {
+          await start(tester, server);
+          await chooseTo(tester, momoId);
+          await _typeFee(tester, fee);
+          await pressEnter(tester);
+        });
+      }
+
+      testWidgets('a fee without a fee category', (tester) async {
+        server = MemoryLedgerServer();
+        seedTransferLedger(server, withFeeCategory: false);
+        await start(tester, server);
+        await chooseTo(tester, momoId);
+        await _typeFee(tester, '3300');
+        await pressEnter(tester);
+      });
+    },
+  );
+
   testWidgets('switching Chi → Chuyển khoản → Chi: the account is Nguồn, the '
       'category goes; the amount, account, date and note stay', (tester) async {
     seedLastUsed(server, walletId);
