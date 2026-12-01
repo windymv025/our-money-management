@@ -3,7 +3,7 @@ title: 'Story 3.14: Mẫu giao dịch và ghi nhanh từ Mẫu'
 type: 'feature'
 created: '2026-12-02'
 baseline_revision: 'a41ed069c3dee27ead2a6985115d2555f141c7b3'
-status: 'in-review'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -11,7 +11,24 @@ context:
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-6-danh-muc-hai-cap.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-8-ghi-thu-va-chi.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Một kênh đồng bộ bị Rules từ chối (permission-denied) làm LedgerStore không bao giờ loaded, và deploy dev đưa bản web lên trước Rules.
+    evidence: |-
+      LedgerStore._publish đặt loaded = loadedChannels.containsAll(LedgerChannel.values); kênh sharedTemplates bị từ chối thì mọi màn hình sổ quay vòng mãi.
+      tool/automation/local_ci.sh deploy_dev chạy "Deploy Worker ourmoney-dev" trước "Firebase deploy (dev)", nên trong khe giữa hai bước, hoặc khi bước Firebase lỗi, bản web dev mới gặp Rules cũ.
+      Có từ trước Story 3.14: mọi story thêm kênh (vd. Danh mục) đều chịu cùng rủi ro.
+    location: >-
+      lib/domain/ledger/ledger_store.dart (_publish); tool/automation/local_ci.sh (deploy_dev)
+    severity: medium
+  - summary: >-
+      S31 (và màn Danh mục) hiện danh sách trống kèm nút tạo khi ledgerStateProvider ở trạng thái lỗi.
+    evidence: |-
+      templates_screen.dart chỉ chờ khi isLoading hoặc state chưa loaded; khi AsyncValue lỗi, value null nên rơi vào LedgerSnapshot() rỗng và EmptyState.
+      Cùng khuôn với categories_screen.dart từ trước (Story 3.6).
+    location: >-
+      lib/presentation/templates/templates_screen.dart:52
+    severity: low
 ---
 
 <intent-contract>
@@ -115,6 +132,35 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-02 — Review pass
+- verdicts: 25 findings — high 0, medium 2, low 14, false 9, maybe-false 0
+- findings:
+  - `[medium]` `[defer]` (blind) Deploy `dev` chạy Worker trước rồi mới `firebase deploy`; trong khe đó (hoặc khi bước Firebase lỗi) listener `templates` bị từ chối và `loaded` (cần mọi kênh) không bao giờ đúng — có từ trước, áp dụng cho mọi kênh mới, nằm ở `tool/automation/local_ci.sh` `deploy_dev` và cổng `loaded` của `LedgerStore`; ghi vào `deferred`.
+  - `[low]` `[reject]` (blind) Bộ chọn tài khoản của form Mẫu liệt kê Quỹ riêng mà `SaveTemplate` từ chối — P1 không tạo được Quỹ riêng (Epic 6), không ai gặp; sửa cần thêm tham số lọc cho bộ chọn dùng chung; Story 6.2 làm Mẫu vùng riêng.
+  - `[low]` `[reject]` (blind) Mẫu bị Thành viên khác xoá khi đang mở form sửa → lỗi chung thay vì "Mẫu này không còn" — hiếm (xoá đồng thời), sửa cần trạng thái mới để không nháy màn "không còn" khi chính mình xoá.
+  - `[low]` `[reject]` (blind) `SaveTemplate` không kiểm Danh mục giữ nguyên đã bị xoá — form đã bỏ Danh mục đã xoá khi nạp; chỉ xảy ra khi Danh mục bị xoá đúng lúc đang sửa, và Mẫu vốn đã trỏ tới nó; sửa là thêm guard.
+  - `[low]` `[patch]` (blind) ⇄ khi sửa Mẫu Chuyển khoản có Nguồn đã ẩn → `SaveTemplate` từ chối Đích (chỉ so với Đích cũ), lỗi chung không lý do — `_templateAccount` nhận tập `kept` gồm cả `accountId` và `toAccountId` cũ; thêm test use case và test form "swaps a source hidden since".
+  - `[low]` `[reject]` (blind) Rules/đọc không kiểm hình dạng Mẫu (`to == from`, Danh mục theo loại, `amount` thiếu `currency`, tên > 50) — giống Rules `transactions` hiện có; chỉ client ngoài app tạo được; spec định nghĩa `validTemplateRefs` cụ thể; thêm guard Rules không đáng với rủi ro này.
+  - `[false]` `[reject]` (blind) Bộ đếm thao tác trong integration test không thể sai — bộ đếm là quy ước, nhưng mỗi bước có kiểm điều kiện trước (form mở với tiêu điểm + bàn phím ở ô số tiền, Lưu bật sau khi gõ, form đóng sau Lưu), nên một bước thừa sẽ làm test hỏng; widget test kiểm chip `hitTestable` ngay khi Home mở.
+  - `[low]` `[patch]` (blind) Stress test tên "transfer tab with its reason" nhưng T2 hợp lệ, không có lý do — T2 dùng Đích tiền USD và test kiểm `template-form-save-reason` ở `/template/edit/T2`.
+  - `[false]` `[reject]` (blind) FocusNode của chip bị dispose khi S11 còn mở rồi `requestFocus` gây assert — `requestFocus` trên node đã detach (không có parent) chỉ đặt cờ chờ gắn lại, không `notifyListeners`, nên không có assert disposed (`focus_manager.dart` `detach`/`_doRequestFocus`).
+  - `[low]` `[reject]` (blind) Thứ tự phụ theo tên dùng `String.compareTo`, sai với tiếng Việt — giống `compareCategories`/`compareAccounts`; chỉ dùng khi trùng `sortOrder` (hai máy tạo offline cùng lúc); sửa cần thêm so sánh theo locale.
+  - `[low]` `[patch]` (blind) Doc `_writeTemplate` nói "delete and restore" dù không có restore — sửa doc thành "a delete … no restore".
+  - `[low]` `[patch]` (blind) Thiếu test form: tên quá dài, tạo tài khoản từ bộ chọn, Mẫu có tham chiếu đã ẩn/xoá, sửa Tag, ⇄ khi sửa — thêm test tên quá dài, ⇄ khi sửa, tham chiếu đã xoá (cùng hàng VG); đường "Tạo Tài khoản tiền" và Tag dùng lại khuôn và widget S11 đã có test, không thêm.
+  - `[medium]` `[defer]` (edge) Kênh bị `permission-denied` làm `loaded` mãi sai — cùng gốc với hàng deploy ở trên; ghi chung một mục `deferred`.
+  - `[low]` `[reject]` (edge) Sửa Mẫu có tài khoản đã xoá và số tiền khác tiền tệ chính → số tiền bị bỏ — ô số tiền hiện trống nên người dùng thấy; hiếm; sửa cần giữ trạng thái số tiền ẩn.
+  - `[low]` `[reject]` (edge) Rules nhận Mẫu Chuyển khoản `to_account_id == account_id` — cùng nhóm hình dạng Rules ở trên.
+  - `[low]` `[reject]` (edge) Rules nhận `amount` không có `currency` → DTO lỗi → Mẫu biến mất — cùng nhóm hình dạng Rules ở trên; app luôn ghi cả hai.
+  - `[low]` `[defer]` (edge) S31 hiện danh sách trống khi `ledgerStateProvider` lỗi — cùng khuôn với `categories_screen.dart` từ trước; ghi vào `deferred`.
+  - `[false]` `[reject]` (edge) Đếm integration không thể sai và `jumpTo(0)` không được đếm — `jumpTo(0)` chỉ đưa Home về trạng thái mở mới (các bước trước để Home cuộn), đúng điểm bắt đầu "Home đã mở khoá"; widget test chứng minh chip thấy được không cần cuộn.
+  - `[low]` `[patch]` (verification-gap) Form sửa chưa có test cho Mẫu có tài khoản/Danh mục đã xoá — thêm hai test: trường trống, Lưu tắt, lý do `recordPickAccount` / `recordPickCategory`.
+  - `[false]` `[reject]` (intent) Bộ đếm theo quy ước — xem hàng bộ đếm ở trên; Design Notes ghi quy ước gõ biểu thức = 1 thao tác.
+  - `[false]` `[reject]` (intent) Trạng thái bắt đầu A3a/A3b — Tasks nói đo "từ Home đã mở khoá"; trạng thái cuộn còn lại từ bước test trước không phải trạng thái người dùng.
+  - `[false]` `[reject]` (intent) "Android" chỉ là override nền tảng trong widget test — integration test được chạy trên Android emulator ở Verification lần này.
+  - `[false]` `[reject]` (intent) Expanded không nằm trong đường đếm — intent chỉ đòi Android và web điện thoại.
+  - `[false]` `[reject]` (intent) Wire ghi `amount`/`currency` = null thay vì bỏ khoá — giá trị null là "không có số tiền" với Rules (`get(..., null)`) và DTO; cần null để update `merge:true` xoá được số tiền.
+  - `[false]` `[reject]` (intent) Thứ tự lý do với tham chiếu hỏng — use case chỉ giữ số tiền khi có tài khoản cùng tiền tệ, nên lý do số tiền đứng trước là thứ tự lý do của S11; Mẫu có tài khoản sống và Danh mục ẩn vẫn hiện "Chọn Danh mục" ngay.
+
 ## Design Notes
 
 - **Mẫu ở sổ chung, tham chiếu bằng ID thật:** P1 chưa tạo được Quỹ riêng (Epic 6), Mẫu dùng Quỹ riêng nằm ở vùng riêng (AD-3) với ID thật như Giao dịch riêng, và UX-Q21 tạm chặn chọn Quỹ riêng người khác làm Đích — nên Mẫu sổ chung không bao giờ mang `pf:`, Rules chỉ nhận ID trong `accounts` (AD-4). Story 6.2 thêm vùng riêng.
@@ -136,3 +182,37 @@ deferred: []
 - `npm --prefix functions run lint` và `npm --prefix functions run build` -- expected: đạt.
 - Emulator đang chạy sẵn (không chạy `emulators:exec`/`emulators:start`): `npm --prefix functions test` và `npm --prefix test/rules test` -- expected: fail 0.
 - Emulator đang chạy sẵn, Android emulator: `flutter test integration_test --flavor dev` -- expected: đạt, gồm contract Mẫu và bước `_templates`.
+
+## Auto Run Result
+
+Status: done
+
+**Tóm tắt:** Story 3.14 thêm Mẫu giao dịch (FR-16) ở sổ chung `households/{hid}/templates/{id}`: entity `TransactionTemplate` + `validateTemplate`, `TemplateChange` qua `LedgerWriter`, kênh đồng bộ `sharedTemplates`, Rules `templates` + `validTemplateRefs` có test, S31 (danh sách + form Mẫu), hàng `template-chip` trên Home (‹ › trên expanded), S11 điền sẵn từ `templateId` (tiêu đề "Mẫu: <tên>", tiêu điểm ở ô số tiền khi Mẫu chưa có số tiền). Đường chạm Mẫu → gõ số tiền → Lưu là 3 thao tác, có widget test (Android 360×800, web 390×844) và integration test.
+
+**File chính:**
+- `lib/domain/templates/template.dart`, `template_use_cases.dart`, `template_layout.dart`: entity, kiểm hợp lệ, `SaveTemplate`/`DeleteTemplate`, `liveTemplates`, `templatePrefill`.
+- `lib/domain/ledger/ledger_writer.dart`, `ledger_rules.dart`, `ledger_store.dart`: `TemplateChange`, snapshot, kênh `sharedTemplates`, overlay.
+- `lib/data/firestore/ledger_writer/template_dto.dart`, `ledger_write_plan.dart`, `ledger_fields.dart`, `sync/ledger_feed.dart`, `outbox/outbox_entry.dart`, `memory/memory_ledger_writer.dart`: DTO, kế hoạch ghi, đọc, dấu outbox, server bộ nhớ.
+- `firestore.rules`, `test/rules/ledger.test.ts`: block `templates` và test.
+- `lib/app/providers.dart`, `router.dart`: `templateUseCases`, route S31/form Mẫu, query `template` của S11.
+- `lib/presentation/templates/*`, `home/template_row.dart`, `home/home_body.dart`, `record/record_form_screen.dart`, `record/open_record_form.dart`, `shell/app_destination.dart`, `household/household_hub.dart`: giao diện.
+- ARB `vi`/`en`, `test/support/*`, test domain/data/contract/widget/golden/stress, `integration_test/app_test.dart` (`_templates`, ảnh `26a`–`26d`), `docs/firebase-environments.md`.
+
+**Review (lần này):** 25 phát hiện — high 0, medium 2, low 14, false 9.
+- Đã sửa (patch, đều `low`): ⇄ khi sửa Mẫu có Nguồn đã ẩn bị từ chối (`_templateAccount` nhận cả hai tài khoản cũ); doc `_writeTemplate` bỏ chữ "restore"; stress test thật sự hiện lý do ở tab Chuyển khoản; thêm test form: tên quá dài, Mẫu có tài khoản/Danh mục đã xoá, ⇄ khi sửa; thêm test use case ⇄.
+- Hoãn (`deferred`): kênh bị `permission-denied` làm `loaded` mãi sai + thứ tự deploy dev (medium, có từ trước); S31 hiện trống khi ledger lỗi (low, cùng khuôn màn Danh mục).
+- Loại: Quỹ riêng trong bộ chọn (P1 không có Quỹ riêng); Mẫu bị xoá khi đang sửa (hiếm, cần thêm trạng thái); Danh mục giữ nguyên đã xoá (form đã lọc); Rules không kiểm hình dạng Mẫu (×3, giống `transactions`, chỉ client ngoài app); so sánh tên theo code unit (giống Danh mục/Tài khoản); số tiền bị bỏ khi tài khoản đã xoá (hiển thị rõ, hiếm); 9 phát hiện `false` (bộ đếm thao tác, FocusNode đã detach, trạng thái bắt đầu, override Android, expanded, null trên wire, thứ tự lý do) — lý do từng hàng ở Review Triage Log.
+
+**Follow-up review:** `false` — chỉ vá các mục `low` (high 0, medium 0, low 5 mục).
+
+**Verification:**
+- `dart run build_runner build`: đạt.
+- `dart format --set-exit-if-changed` trên mọi file Dart đã track: exit 0.
+- `flutter analyze`: No issues found.
+- `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 2890 đạt, 1 bỏ qua, 0 lỗi (golden Windows). Không đổi giao diện trong lần vá nên không tạo lại golden Linux.
+- `npm --prefix functions run lint` / `build`: đạt.
+- Trên Emulator đang chạy: `npm --prefix functions test` 311/311, `npm --prefix test/rules test` 269/269.
+- Android emulator (`emulator-5554`): `flutter test integration_test --flavor dev` — 54 test contract đạt; `app_test.dart` lần đầu lỗi `SocketException errno 103` (mất kết nối tới Firestore Emulator ở bước `_joinWithInviteLink` của Epic 2, không liên quan Story 3.14); chạy lại `flutter test integration_test/app_test.dart --flavor dev`: đạt (gồm bước `_templates`).
+
+**Rủi ro còn lại:** hai mục `deferred`; Rules chưa kiểm hình dạng Mẫu (`to == from`, `amount`/`currency` theo cặp), một client ngoài app có thể ghi Mẫu mà app bỏ qua khi đọc; mạng giữa Android emulator và Firestore Emulator đôi khi rớt (errno 103), nên cổng tự động có thể cần chạy lại.

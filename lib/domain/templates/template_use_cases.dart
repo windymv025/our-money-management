@@ -81,13 +81,17 @@ Result<TransactionTemplate, Failure> _liveTemplate(
 }
 
 /// The shared account [id] when a template may use it: one a new
-/// transaction may use ([pickableAccount]), or [kept] (the account the
-/// template has now) as long as it is not deleted. Templates refer to the
-/// shared book only.
-Account? _templateAccount(LedgerSnapshot snapshot, String id, String? kept) {
+/// transaction may use ([pickableAccount]), or one of [kept] (the accounts
+/// the template has now, in either field, so ⇄ keeps them) as long as it
+/// is not deleted. Templates refer to the shared book only.
+Account? _templateAccount(
+  LedgerSnapshot snapshot,
+  String id,
+  Set<String> kept,
+) {
   final account =
       pickableAccount(snapshot, id) ??
-      (id == kept ? snapshot.account(id) : null);
+      (kept.contains(id) ? snapshot.account(id) : null);
   if (account == null ||
       account.deletedAt != null ||
       account.visibility is! SharedVisibility) {
@@ -104,8 +108,9 @@ Account? _templateAccount(LedgerSnapshot snapshot, String id, String? kept) {
 ///   destination by kind, amount;
 /// - the kind of an edited template changes (it never does);
 /// - the account (the source of a transfer) or the destination cannot be
-///   used: not one a new transaction may use, unless it is the one the
-///   template has now and is not deleted, or not in the shared book;
+///   used: not one a new transaction may use, unless the template has it
+///   now (as its account or its destination) and it is not deleted, or not
+///   in the shared book;
 /// - the category cannot take a new transaction of the kind
 ///   ([isPickableCategory]), unless it is the one the template has now;
 /// - the amount is in another currency than the account, or the
@@ -141,11 +146,8 @@ final class SaveTemplate {
       if (before.kind != draft.kind) return const Err(InvalidDataFailure());
     }
 
-    final account = _templateAccount(
-      snapshot,
-      draft.accountId,
-      before?.accountId,
-    );
+    final kept = {?before?.accountId, ?before?.toAccountId};
+    final account = _templateAccount(snapshot, draft.accountId, kept);
     if (account == null) return const Err(InvalidDataFailure());
     final amount = draft.amount;
     if (amount != null && amount.currency != account.currency) {
@@ -154,7 +156,7 @@ final class SaveTemplate {
     final transfer = draft.kind == TransactionKind.transfer;
     final toAccountId = draft.toAccountId;
     if (transfer && toAccountId != null) {
-      final to = _templateAccount(snapshot, toAccountId, before?.toAccountId);
+      final to = _templateAccount(snapshot, toAccountId, kept);
       if (to == null || to.currency != account.currency) {
         return const Err(InvalidDataFailure());
       }

@@ -703,9 +703,9 @@ final class LedgerWritePlanner {
   }
 
   /// The `templates` write of [change]: as for a category, a create sets
-  /// the whole document, an update merges the whole DTO, and delete and
-  /// restore change only `deleted_at` and the protocol fields. Templates
-  /// have no edit history.
+  /// the whole document, an update merges the whole DTO, and a delete
+  /// changes only `deleted_at` and the protocol fields. Templates have no
+  /// edit history and no restore.
   TemplateChange _writeTemplate(
     TemplateChange change,
     WriteStamp stamp,

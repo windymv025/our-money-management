@@ -466,6 +466,10 @@ void main() {
             account('W', name: 'Ví tiền mặt của cả gia đình'),
           );
           seedAccount(server, account('B', name: 'Tài khoản ngân hàng chính'));
+          seedAccount(
+            server,
+            account('U', name: 'Tài khoản đô la Mỹ', initialBalance: usd(0)),
+          );
           seedCategory(
             server,
             category('F', name: 'Đi chợ cuối tuần ở chợ đầu mối'),
@@ -487,7 +491,8 @@ void main() {
               name: 'Rút tiền',
               kind: TransactionKind.transfer,
               accountId: 'B',
-              toAccountId: 'W',
+              // Another currency: the transfer tab shows its reason.
+              toAccountId: 'U',
               sortOrder: 1,
             ),
           );
@@ -516,6 +521,12 @@ void main() {
             routerOf(tester).go(location);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: location);
+            if (location == '/template/edit/T2') {
+              expect(
+                find.byKey(const ValueKey('template-form-save-reason')),
+                findsOneWidget,
+              );
+            }
           }
           expect(find.byType(TemplateFormScreen), findsOneWidget);
         });

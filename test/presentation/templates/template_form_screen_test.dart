@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/templates/template.dart'
+    show templateNameMaxLength;
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
@@ -256,6 +258,83 @@ void main() {
     expect(doc['amount'], 45000);
     expect(doc['sort_order'], 3);
     expect(doc['kind'], 'expense');
+  });
+
+  testWidgets('a name above the limit turns Save off with its reason', (
+    tester,
+  ) async {
+    await pumpRecord(tester, _seeded(), location: '/template/new');
+    await tester.enterText(
+      find.byKey(_name),
+      'x' * (templateNameMaxLength + 1),
+    );
+    await tester.pump();
+    expect(_saveOn(tester), isFalse);
+    expect(
+      _reasonText(tester),
+      _vi.accountFormNameTooLong(templateNameMaxLength),
+    );
+  });
+
+  testWidgets('editing a template whose account was deleted leaves it '
+      'empty, Save off with "Chọn Tài khoản tiền"', (tester) async {
+    final server = _seeded();
+    seedAccount(server, account('acc-old', name: 'Cũ', deletedAt: seededAt));
+    seedTemplate(
+      server,
+      template('T', name: 'Cà phê', accountId: 'acc-old', categoryId: travelId),
+    );
+    await pumpRecord(tester, server, location: '/template/edit/T');
+    expect(find.text('Cũ'), findsNothing);
+    expect(find.text('Đi lại'), findsOneWidget);
+    expect(_saveOn(tester), isFalse);
+    expect(_reasonText(tester), _vi.recordPickAccount);
+  });
+
+  testWidgets('editing a template whose category was deleted leaves it '
+      'empty, Save off with "Chọn Danh mục"', (tester) async {
+    final server = _seeded();
+    seedCategory(
+      server,
+      category('cat-old', name: 'Cũ', sortOrder: 5, deletedAt: seededAt),
+    );
+    seedTemplate(
+      server,
+      template('T', name: 'Cà phê', accountId: walletId, categoryId: 'cat-old'),
+    );
+    await pumpRecord(tester, server, location: '/template/edit/T');
+    expect(find.text('Cũ'), findsNothing);
+    expect(find.text('Ví'), findsOneWidget);
+    expect(_saveOn(tester), isFalse);
+    expect(_reasonText(tester), _vi.recordPickCategory);
+  });
+
+  testWidgets('editing a transfer swaps a source hidden since into the '
+      'destination and saves', (tester) async {
+    final server = _seeded();
+    seedAccount(
+      server,
+      account('acc-hidden', name: 'Két cũ', hidden: true, sortOrder: 3),
+    );
+    seedTemplate(
+      server,
+      template(
+        'T',
+        name: 'Rút tiền',
+        kind: TransactionKind.transfer,
+        accountId: 'acc-hidden',
+        toAccountId: walletId,
+      ),
+    );
+    await pumpRecord(tester, server, location: '/template/edit/T');
+    await tapShown(tester, find.byKey(const ValueKey('template-form-swap')));
+    expect(_reasonText(tester), isNull);
+    await tapShown(tester, find.byKey(_save));
+    expect(find.byKey(const ValueKey('template-form-failure')), findsNothing);
+    final doc = _doc(server, 'T')!;
+    expect(doc['write_op'], 'update');
+    expect(doc['account_id'], walletId);
+    expect(doc['to_account_id'], 'acc-hidden');
   });
 
   testWidgets('"Xoá Mẫu" asks first, then deletes and leaves', (tester) async {

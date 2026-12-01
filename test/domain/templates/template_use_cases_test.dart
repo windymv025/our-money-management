@@ -369,6 +369,39 @@ void main() {
     });
 
     test(
+      'an edit may swap a source hidden since into the destination',
+      () async {
+        const transfer = TemplateDraft(
+          kind: TransactionKind.transfer,
+          name: 'Rút tiền',
+          accountId: 'bank',
+          toAccountId: 'wallet',
+        );
+        await env.save(transfer);
+        seedAccount(
+          env.server,
+          account('bank', name: 'Bank', hidden: true),
+          householdId: 'h1',
+        );
+        await pumpEventQueue();
+        expect(
+          await env.save(
+            const TemplateDraft(
+              kind: TransactionKind.transfer,
+              name: 'Rút tiền',
+              accountId: 'wallet',
+              toAccountId: 'bank',
+            ),
+            templateId: 't1',
+          ),
+          isA<Ok<void, Failure>>(),
+        );
+        expect(env.doc('t1')!['account_id'], 'wallet');
+        expect(env.doc('t1')!['to_account_id'], 'bank');
+      },
+    );
+
+    test(
       'refuses to change the kind, and an unknown or deleted template',
       () async {
         await env.save(_market);
