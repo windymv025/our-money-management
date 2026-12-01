@@ -19,6 +19,8 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
@@ -179,6 +181,18 @@ abstract final class AppRoutes {
   static TransactionKind transactionKindOf(String? value) =>
       TransactionKind.fromWire(value) ?? TransactionKind.expense;
 
+  /// Path parameter of the transaction ID of S12 under Home and the book.
+  static const String transactionIdParameter = 'transactionId';
+
+  /// The route of S12 relative to its tab (Home or the book).
+  static const String transactionDetailSegment =
+      'transaction/:$transactionIdParameter';
+
+  /// The location of S12 for transaction [id] below [tab] (Home or the
+  /// book): `/home/transaction/<id>` or `/book/transaction/<id>`.
+  static String transactionDetail(AppDestination tab, String id) =>
+      '${tab.path}/transaction/${Uri.encodeComponent(id)}';
+
   /// Household settings (S23), under the household.
   static final String householdSettings = AppDestination.householdSettings.path;
 
@@ -202,7 +216,8 @@ abstract final class AppRoutes {
 /// `/join`, with the code of an invite link at `/join/<code>`), and the
 /// navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
-/// destinations are child routes of Hộ. Home, the household hub (S20),
+/// destinations are child routes of Hộ. Home, the book (S13, S14 on
+/// expanded windows), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30) and
 /// Household settings (S23) have their screens; the other destinations
@@ -211,7 +226,10 @@ abstract final class AppRoutes {
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
 /// [AppRoutes.editMoneyAccount]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
-/// record form), at [AppRoutes.newTransaction].
+/// record form), at [AppRoutes.newTransaction]. S12 (transaction details)
+/// is a child route of Home and of the book
+/// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
+/// opened from.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
 /// that was stopped ([RecordDraftResumer]).
@@ -317,11 +335,21 @@ List<RouteBase> appRoutes() => [
                 destination: tab,
                 body: switch (tab) {
                   AppDestination.home => homeBody,
+                  AppDestination.book => bookBody,
                   AppDestination.household => householdHubBody,
                   _ => null,
                 },
               ),
               routes: [
+                if (tab == AppDestination.home || tab == AppDestination.book)
+                  GoRoute(
+                    path: AppRoutes.transactionDetailSegment,
+                    builder: (_, state) => TransactionDetailScreen(
+                      tab: tab,
+                      transactionId: state
+                          .pathParameters[AppRoutes.transactionIdParameter]!,
+                    ),
+                  ),
                 for (final child in AppDestination.values)
                   if (!child.isTabRoot && child.tab == tab)
                     GoRoute(

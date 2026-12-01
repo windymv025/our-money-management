@@ -1,16 +1,24 @@
 import 'package:meta/meta.dart';
 
 /// The changes made on this device that are not on the server yet (FR-1,
-/// AD-20): how many wait in each household, and since when the oldest one
-/// waits.
+/// AD-20): how many wait in each household, since when the oldest one
+/// waits, and which documents they change.
 @immutable
 final class PendingChanges {
-  /// Creates a count; households with 0 are left out of [byHousehold].
-  new({Map<String, int> byHousehold = const {}, this.oldestPendingAt})
-    : byHousehold = Map.unmodifiable({
-        for (final MapEntry(:key, :value) in byHousehold.entries)
-          if (value > 0) key: value,
-      });
+  /// Creates a count; households with 0 are left out of [byHousehold],
+  /// and households with no ID out of [pendingIdsByHousehold].
+  new({
+    Map<String, int> byHousehold = const {},
+    this.oldestPendingAt,
+    Map<String, Set<String>> pendingIdsByHousehold = const {},
+  }) : byHousehold = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in byHousehold.entries)
+           if (value > 0) key: value,
+       }),
+       pendingIdsByHousehold = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in pendingIdsByHousehold.entries)
+           if (value.isNotEmpty) key: Set<String>.unmodifiable(value),
+       });
 
   /// Nothing waiting.
   static final PendingChanges none = PendingChanges();
@@ -22,11 +30,25 @@ final class PendingChanges {
   /// nothing waits.
   final DateTime? oldestPendingAt;
 
+  /// The IDs of the documents the waiting changes write, by household ID;
+  /// only households with at least one. A document written on another
+  /// device is never in it (Story 3.10: the `pending-pill` of a row).
+  final Map<String, Set<String>> pendingIdsByHousehold;
+
   /// How many changes wait in every household together.
   int get total => byHousehold.values.fold(0, (sum, count) => sum + count);
 
   /// How many changes wait in household [householdId].
   int of(String householdId) => byHousehold[householdId] ?? 0;
+
+  /// The IDs of the documents waiting to sync in household [householdId].
+  Set<String> pendingIdsOf(String householdId) =>
+      pendingIdsByHousehold[householdId] ?? const {};
+
+  /// Whether a change of document [documentId] of household [householdId]
+  /// waits to sync.
+  bool isPending(String householdId, String documentId) =>
+      pendingIdsByHousehold[householdId]?.contains(documentId) ?? false;
 
   @override
   bool operator ==(Object other) =>
@@ -35,7 +57,14 @@ final class PendingChanges {
       other.byHousehold.length == byHousehold.length &&
       byHousehold.entries.every(
         (entry) => other.byHousehold[entry.key] == entry.value,
-      );
+      ) &&
+      other.pendingIdsByHousehold.length == pendingIdsByHousehold.length &&
+      pendingIdsByHousehold.entries.every((entry) {
+        final ids = other.pendingIdsByHousehold[entry.key];
+        return ids != null &&
+            ids.length == entry.value.length &&
+            ids.containsAll(entry.value);
+      });
 
   @override
   int get hashCode => Object.hash(
@@ -43,6 +72,10 @@ final class PendingChanges {
     Object.hashAllUnordered([
       for (final MapEntry(:key, :value) in byHousehold.entries)
         Object.hash(key, value),
+    ]),
+    Object.hashAllUnordered([
+      for (final MapEntry(:key, :value) in pendingIdsByHousehold.entries)
+        Object.hash(key, Object.hashAllUnordered(value)),
     ]),
   );
 

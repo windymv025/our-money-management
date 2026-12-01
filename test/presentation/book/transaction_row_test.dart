@@ -1,0 +1,420 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
+import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+
+import '../../support/book_harness.dart';
+import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/shell_harness.dart';
+
+String _money(int minor, AmountTone tone) =>
+    formatSignedMoney(Money(minor, 'VND'), tone, AppLanguage.vi);
+
+Finder _inRow(String id, Finder matching) =>
+    find.descendant(of: bookRow(id), matching: matching);
+
+/// The one label screen readers read for the row of [id].
+String _spoken(WidgetTester tester, String id) => tester
+    .getSemantics(find.byType(TransactionRow).at(_indexOf(tester, id)))
+    .label;
+
+int _indexOf(WidgetTester tester, String id) {
+  final rows = tester.widgetList<TransactionRow>(find.byType(TransactionRow));
+  return rows.toList().indexWhere((row) => row.entry.transaction.id == id);
+}
+
+void main() {
+  late AppLocalizations vi;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(const Locale('vi'));
+  });
+
+  testWidgets('an expense: the category, the note, "Ví • Lan • 20:05", the '
+      'amount in expense-text, at least 64 tall', (tester) async {
+    await pumpBook(tester);
+
+    expect(_inRow('tx-chi', find.text('Ăn uống › Đi chợ')), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Chợ')), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Ví • Lan • 20:05')), findsOneWidget);
+    final amount = _inRow('tx-chi', find.byType(MoneyText));
+    expect(
+      find.descendant(
+        of: amount,
+        matching: find.text(_money(392000, AmountTone.expense)),
+      ),
+      findsOneWidget,
+    );
+    final colors = Theme.of(tester.element(amount)).extension<AppColors>()!;
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(of: amount, matching: find.byType(Text)),
+          )
+          .style!
+          .color,
+      colors.expenseText,
+    );
+    expect(
+      tester.getSize(find.byType(TransactionRow).first).height,
+      greaterThanOrEqualTo(transactionRowMinHeight),
+    );
+    expect(_inRow('tx-chi', find.byType(CategoryIcon)), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Đ')), findsOneWidget);
+  });
+
+  testWidgets('a transfer: "Techcombank → MoMo", the transfer tag, no sign, '
+      'the fee line, no account in the meta, no separate fee row', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+
+    expect(_inRow('tx-ck', find.text('Techcombank → MoMo')), findsOneWidget);
+    expect(_inRow('tx-ck', find.text(vi.bookTransferTag)), findsOneWidget);
+    expect(
+      _inRow('tx-ck', find.text(_money(2000000, AmountTone.transfer))),
+      findsOneWidget,
+    );
+    expect(_money(2000000, AmountTone.transfer), isNot(startsWith('+')));
+    expect(
+      _inRow(
+        'tx-ck',
+        find.text(vi.bookRowFee(_money(3300, AmountTone.expense))),
+      ),
+      findsOneWidget,
+    );
+    expect(vi.bookRowFee(_money(3300, AmountTone.expense)), 'Phí −3.300 ₫');
+    expect(_inRow('tx-ck', find.text('Minh • 18:30')), findsOneWidget);
+    expect(_inRow('tx-ck', find.byIcon(Icons.swap_horiz)), findsOneWidget);
+    expect(bookRow('tx-ck-fee'), findsNothing);
+    expect(find.byType(TransactionRow), findsNWidgets(3));
+  });
+
+  testWidgets('the rows read one sentence each (UX-DR306), as a button, '
+      'with the day although the row shows only the time', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final pending = MemoryPendingChangesRepository()
+      ..setPendingIds(testHouseholdId, {'tx-chi'});
+    await pumpBook(tester, pending: pending);
+
+    expect(
+      _spoken(tester, 'tx-chi'),
+      'Chi 392.000 đồng, Ăn uống › Đi chợ, Ví, Lan, Hôm nay, 20:05, '
+      'chờ đồng bộ',
+    );
+    expect(
+      _spoken(tester, 'tx-ck'),
+      'Chuyển khoản 2.000.000 đồng, Techcombank sang MoMo, phí 3.300 đồng, '
+      'Minh, Hôm nay, 18:30',
+    );
+    expect(
+      _spoken(tester, 'tx-thu'),
+      'Thu 5.000.000 đồng, Lương, Techcombank, Minh, Hôm nay, 09:00',
+    );
+    expect(
+      tester.getSemantics(find.byType(TransactionRow).first),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a refund, an income reversal and an adjustment have their '
+      'tags and say them last', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpBook(
+      tester,
+      ledger: TestLedger(
+        bookLedger([
+          expense(
+            'refund',
+            amount: vnd(-25000),
+            categoryId: bookMarketId,
+            account: owned(bookWalletId),
+            occurredOn: bookToday,
+            occurredAt: localAt(bookToday, 12),
+            createdBy: 'uid-lan',
+          ),
+          income(
+            'reversal',
+            amount: vnd(-10000),
+            categoryId: bookSalaryId,
+            account: owned(bookBankId),
+            occurredOn: bookToday,
+            occurredAt: localAt(bookToday, 11),
+            createdBy: 'uid-lan',
+          ),
+          expense(
+            'adjust',
+            amount: vnd(7000),
+            categoryId: bookFoodId,
+            account: owned(bookWalletId),
+            occurredOn: bookToday,
+            occurredAt: localAt(bookToday, 10),
+            origin: TransactionOrigin.adjustment,
+            createdBy: 'test-uid',
+          ),
+        ]),
+      ),
+    );
+
+    expect(_inRow('refund', find.text(vi.bookRefundTag)), findsOneWidget);
+    expect(
+      _inRow('refund', find.text(_money(-25000, AmountTone.expense))),
+      findsOneWidget,
+    );
+    expect(_money(-25000, AmountTone.expense), '+25.000 ₫');
+    expect(
+      _spoken(tester, 'refund'),
+      'Hoàn tiền 25.000 đồng, Ăn uống › Đi chợ, Ví, Lan, Hôm nay, 12:00, '
+      'hoàn tiền',
+    );
+    expect(
+      _inRow('reversal', find.text(vi.bookIncomeReversalTag)),
+      findsOneWidget,
+    );
+    expect(
+      _inRow('reversal', find.text(_money(-10000, AmountTone.income))),
+      findsOneWidget,
+    );
+    expect(_spoken(tester, 'reversal'), endsWith(', giảm thu'));
+    expect(_spoken(tester, 'reversal'), startsWith('Giảm thu 10.000 đồng'));
+    expect(_inRow('adjust', find.text(vi.bookAdjustmentTag)), findsOneWidget);
+    expect(_spoken(tester, 'adjust'), endsWith(', điều chỉnh'));
+    semantics.dispose();
+  });
+
+  group("the pending pill (only this device's outbox)", () {
+    testWidgets('on the row of a waiting expense; gone at once when synced', (
+      tester,
+    ) async {
+      final pending = MemoryPendingChangesRepository()
+        ..setPendingIds(testHouseholdId, {'tx-chi'});
+      await pumpBook(tester, pending: pending);
+
+      expect(_inRow('tx-chi', find.byType(PendingSyncPill)), findsOneWidget);
+      expect(_inRow('tx-chi', find.text(vi.bookPendingSync)), findsOneWidget);
+      expect(_inRow('tx-thu', find.byType(PendingSyncPill)), findsNothing);
+      expect(find.byType(PendingSyncPill), findsOneWidget);
+
+      pending.setPendingIds(testHouseholdId, const {});
+      // No time passes: nothing fades out.
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(PendingSyncPill), findsNothing);
+    });
+
+    testWidgets('a transfer whose fee alone waits has the pill', (
+      tester,
+    ) async {
+      final pending = MemoryPendingChangesRepository()
+        ..setPendingIds(testHouseholdId, {'tx-ck-fee'});
+      await pumpBook(tester, pending: pending);
+
+      expect(_inRow('tx-ck', find.byType(PendingSyncPill)), findsOneWidget);
+      expect(find.byType(PendingSyncPill), findsOneWidget);
+    });
+
+    testWidgets('IDs of another household give no pill', (tester) async {
+      final pending = MemoryPendingChangesRepository()
+        ..setPendingIds('another-household', {'tx-chi'});
+      await pumpBook(tester, pending: pending);
+
+      expect(find.byType(PendingSyncPill), findsNothing);
+    });
+  });
+
+  group('the creator', () {
+    Future<void> pumpBy(
+      WidgetTester tester,
+      String uid, {
+      bool silent = false,
+    }) => pumpBook(
+      tester,
+      members: silent ? SilentMembersRepository() : null,
+      ledger: TestLedger(
+        bookLedger([
+          expense(
+            'by',
+            amount: vnd(1000),
+            categoryId: bookFoodId,
+            account: owned(bookWalletId),
+            occurredOn: bookToday,
+            occurredAt: localAt(bookToday, 8),
+            createdBy: uid,
+          ),
+        ]),
+      ),
+    );
+
+    testWidgets('a member who left keeps their name', (tester) async {
+      await pumpBy(tester, 'uid-left');
+      expect(_inRow('by', find.text('Ví • Hùng • 08:00')), findsOneWidget);
+    });
+
+    testWidgets('a member without a name', (tester) async {
+      await pumpBy(tester, 'uid-viewer');
+      expect(
+        _inRow('by', find.text('Ví • ${vi.membersUnnamed} • 08:00')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a uid without a member document: "Thành viên cũ"', (
+      tester,
+    ) async {
+      await pumpBy(tester, 'uid-unknown');
+      expect(
+        _inRow('by', find.text('Ví • ${vi.bookFormerMember} • 08:00')),
+        findsOneWidget,
+      );
+      expect(vi.bookFormerMember, 'Thành viên cũ');
+    });
+
+    testWidgets('members not loaded yet: no name', (tester) async {
+      await pumpBy(tester, 'uid-lan', silent: true);
+      expect(_inRow('by', find.text('Ví • 08:00')), findsOneWidget);
+    });
+  });
+
+  testWidgets('a deleted account keeps its name; a missing account or '
+      'category says so; no crash', (tester) async {
+    await pumpBook(
+      tester,
+      ledger: TestLedger(
+        bookLedger(
+          [
+            transfer(
+              'to-deleted',
+              amount: vnd(1000),
+              from: owned(bookBankId),
+              to: owned('acc-deleted'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 9),
+            ),
+            expense(
+              'missing',
+              amount: vnd(1000),
+              categoryId: 'cat-missing',
+              account: owned('acc-missing'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 8),
+            ),
+          ],
+          [
+            account(
+              'acc-deleted',
+              name: 'Sổ cũ',
+              deletedAt: DateTime.utc(2026, 11),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(
+      _inRow('to-deleted', find.text('Techcombank → Sổ cũ')),
+      findsOneWidget,
+    );
+    expect(
+      _inRow('missing', find.text(vi.bookMissingCategory)),
+      findsOneWidget,
+    );
+    expect(
+      _inRow('missing', find.textContaining(vi.bookMissingAccount)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a long note: one line at normal size, wrapped at 200%', (
+    tester,
+  ) async {
+    const note = 'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+    final ledger = TestLedger(
+      bookLedger([
+        expense(
+          'long',
+          amount: vnd(1000),
+          categoryId: bookFoodId,
+          account: owned(bookWalletId),
+          occurredOn: bookToday,
+          occurredAt: localAt(bookToday, 8),
+          note: note,
+        ),
+      ]),
+    );
+    await pumpBook(tester, ledger: ledger);
+    expect(tester.widget<Text>(_inRow('long', find.text(note))).maxLines, 1);
+
+    await pumpBook(tester, ledger: ledger, textScale: 2);
+    expect(tester.takeException(), isNull);
+    await scrollBookTo(tester, bookRow('long'));
+    expect(
+      tester.widget<Text>(_inRow('long', find.text(note))).maxLines,
+      isNull,
+    );
+  });
+
+  testWidgets("another member's private fund: never the fund's name, on "
+      'the row and in its sentence', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpBook(
+      tester,
+      ledger: TestLedger(
+        bookLedger([
+          transfer(
+            'to-pf',
+            amount: vnd(1000),
+            from: owned(bookBankId),
+            to: const AccountRef.privateFundOf('m-lan'),
+            occurredOn: bookToday,
+            occurredAt: localAt(bookToday, 8),
+            createdBy: 'test-uid',
+          ),
+        ]),
+      ),
+    );
+
+    expect(
+      _inRow('to-pf', find.text('Techcombank → ${vi.bookOthersPrivateFund}')),
+      findsOneWidget,
+    );
+    expect(
+      _spoken(tester, 'to-pf'),
+      'Chuyển khoản 1.000 đồng, Techcombank sang '
+      '${vi.bookOthersPrivateFund}, Minh, Hôm nay, 08:00',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a quick double tap opens S12 once', (tester) async {
+    final router = await pumpBook(tester);
+
+    await tester.tap(bookRow('tx-chi'));
+    await tester.tap(bookRow('tx-chi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionDetailScreen), findsOneWidget);
+    expect(currentPath(router), '/book/transaction/tx-chi');
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/book');
+    expect(find.byType(TransactionDetailScreen), findsNothing);
+
+    // Open again once closed.
+    await tester.tap(bookRow('tx-chi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionDetailScreen), findsOneWidget);
+  });
+}

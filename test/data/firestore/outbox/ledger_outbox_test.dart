@@ -12,6 +12,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
 import '../../../support/fake_error_reporter.dart';
@@ -277,6 +278,46 @@ void main() {
         expect(last.oldestPendingAt, _t0);
       },
     );
+
+    test('the IDs of the documents of pending batches, fee companion '
+        'included, by household; gone once taken or refused', () async {
+      final box = outbox();
+      final transferTx = transfer('t1', amount: vnd(2000000));
+      final feeTx = fee('t1-fee', transferId: 't1', amount: vnd(3300));
+      PlannedBatch transactionBatch(String writeId, List<Transaction> txs) =>
+          PlannedBatch(
+            writeId: writeId,
+            editedAt: _t0,
+            writes: [
+              for (final tx in txs)
+                PlannedWrite(
+                  path: 'households/h1/transactions/${tx.id}',
+                  data: {LedgerFields.id: tx.id},
+                  merge: false,
+                ),
+            ],
+            changes: [for (final tx in txs) TransactionChange.create(tx)],
+            lookups: 2,
+          );
+      await box.record('h1', 'u1', transactionBatch('w1', [transferTx, feeTx]));
+      await box.record(
+        'h1',
+        'u1',
+        transactionBatch('w2', [expense('e1', amount: vnd(1))]),
+      );
+      await box.record('h2', 'u1', _batch('w3', householdId: 'h2'));
+
+      expect(box.current.pendingIdsOf('h1'), {'t1', 't1-fee', 'e1'});
+      expect(box.current.isPending('h1', 't1-fee'), isTrue);
+      expect(box.current.isPending('h2', 'A0'), isTrue);
+      expect(box.current.isPending('h2', 't1'), isFalse);
+
+      await box.committed('w1', CommitOutcome.taken);
+      expect(box.current.pendingIdsOf('h1'), {'e1'});
+      await box.committed('w2', CommitOutcome.refused);
+      expect(box.current.pendingIdsOf('h1'), isEmpty);
+      expect(box.current.pendingIdsByHousehold.keys, ['h2']);
+    });
 
     test('after close, late answers change nothing', () async {
       final box = outbox();

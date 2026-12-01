@@ -9,6 +9,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -46,6 +47,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -57,9 +59,16 @@ import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/open_transaction_detail.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -599,6 +608,13 @@ void main() {
       await tester.pumpAndSettle();
       if (destination == AppDestination.household) {
         _expectHub(tester, l10n);
+      } else if (destination == AppDestination.book) {
+        // The book since Story 3.10: a new household has an empty period,
+        // with "Ghi Giao dịch" for its owner.
+        await _pumpUntilFound(tester, find.text(l10n.bookEmptyPeriodTitle));
+        expect(find.byType(BookBody), findsOneWidget);
+        expect(find.byType(PeriodCard), findsOneWidget);
+        expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
       } else {
         _expectEmptyState(tester, destination, l10n);
       }
@@ -797,6 +813,12 @@ void main() {
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
     // on the hub.
     await _recordTransfer(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 3.10: the book by day, S12, Home's recent transactions, a
+    // transaction from another device, and S14 on an expanded window; it
+    // ends on the hub.
+    await _book(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -2307,7 +2329,25 @@ Future<void> _liveSyncAndOffline(
   container.read(routerProvider).go(AppRoutes.home);
   final pendingLine = find.text(l10n.homePendingSyncCount(2));
   await _pumpUntilFound(tester, pendingLine);
-  expect(find.byType(PendingSyncPill), findsOneWidget);
+  expect(
+    find.ancestor(of: pendingLine, matching: find.byType(PendingSyncPill)),
+    findsOneWidget,
+  );
+  // Story 3.10: the income written offline is a recent row of Home with
+  // its own "Chờ đồng bộ" pill.
+  final rowPill = find.descendant(
+    of: find.byType(TransactionRow),
+    matching: find.byType(PendingSyncPill),
+  );
+  expect(rowPill, findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byType(TransactionRow),
+      matching: find.text(l10n.bookPendingSync),
+    ),
+    findsOneWidget,
+  );
+  expect(find.byType(PendingSyncPill), findsNWidgets(2));
   if (find.byType(AppSidebarNav).evaluate().isNotEmpty) {
     expect(
       find.descendant(
@@ -2325,6 +2365,8 @@ Future<void> _liveSyncAndOffline(
   connectivity.online = true;
   await _pumpUntil(tester, () => banner.evaluate().isEmpty);
   await _pumpUntil(tester, () => pendingLine.evaluate().isEmpty);
+  await _pumpUntil(tester, () => rowPill.evaluate().isEmpty);
+  expect(find.byType(TransactionRow), findsOneWidget);
   expect(find.byType(PendingSyncPill), findsNothing);
   // The server took both batches: none was refused.
   final outbox = container.read(pendingChangesRepositoryProvider);
@@ -3076,6 +3118,301 @@ Future<void> _recordTransfer(
   // Back to the hub.
   container.read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.10 on the Emulator, from the hub of [householdId], whose book
+/// has today the income written offline (Story 3.3b), the expense of
+/// 392.000 and the income of 5.000.000 (Story 3.8), and the transfer of
+/// 2.000.000 with its fee of 3.300 (Story 3.9):
+///
+/// 1. The book tab: the Period card, today's heading with its totals, the
+///    expense, the income and the transfer rows, "Phí −3.300 ₫" on the
+///    transfer row and no row of its own for the fee.
+/// 2. The expense row opens S12 at `/book/transaction/<id>`: its fields,
+///    who created it, and "Sửa" / "Xoá" for the owner; back to the book.
+/// 3. Home: "Giao dịch gần đây" with at most 5 rows; "Xem tất cả trong Sổ"
+///    opens the book.
+/// 4. An expense written on the server as another device would: its row
+///    shows within 5 seconds, without the pending pill.
+/// 5. An expanded window: the book table; Tab into it, Enter opens S12 in
+///    the side panel, Escape closes it.
+///
+/// Ends on the hub.
+Future<void> _book(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String signed(int minor, AmountTone tone) =>
+      formatSignedMoney(Money(minor, 'VND'), tone, language);
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final today = CalendarDay.localDateOf(DateTime.now());
+  Transaction only(bool Function(Transaction transaction) test) =>
+      snapshot.transactions.singleWhere(
+        (transaction) => transaction.deletedAt == null && test(transaction),
+      );
+  final expense = only((t) => t is Expense && t.amount.minor == 392000);
+  final income = only((t) => t is Income && t.amount.minor == 5000000);
+  final transfer = only((t) => t is Transfer);
+  final walletId = snapshot.accounts
+      .singleWhere((account) => account.name == 'Ví E2E')
+      .id;
+  final foodId = (expense as Expense).categoryId;
+  final day = bookDays(
+    snapshot,
+    from: today,
+    to: today,
+    mainCurrency: 'VND',
+  ).single;
+  Finder row(String id) => find.byKey(ValueKey('book-row-$id'));
+  final bookList = find.descendant(
+    of: find.byKey(const ValueKey('book-list')),
+    matching: find.byType(Scrollable),
+  );
+  Future<void> scrollTo(Finder finder) async {
+    await tester.scrollUntilVisible(finder, 200, scrollable: bookList.first);
+    await tester.pumpAndSettle();
+  }
+
+  // 1. The book tab.
+  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, find.byType(DayGroupHeader));
+  expect(find.byType(PeriodCard), findsOneWidget);
+  final header = find.byType(DayGroupHeader).first;
+  expect(tester.widget<DayGroupHeader>(header).day, today);
+  expect(
+    find.descendant(
+      of: header,
+      matching: find.text(dayHeadingText(l10n, language, today, today: today)),
+    ),
+    findsOneWidget,
+  );
+  // Today's expense: 392.000 and the fee 3.300; the transfer is left out.
+  expect(day.expense, 395300);
+  expect(day.income, greaterThanOrEqualTo(5000000));
+  expect(
+    find.descendant(
+      of: header,
+      matching: find.text(signed(day.income, AmountTone.income)),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: header,
+      matching: find.text(signed(395300, AmountTone.expense)),
+    ),
+    findsOneWidget,
+  );
+  final ids = [for (final entry in day.entries) entry.transaction.id];
+  expect(ids, containsAll([expense.id, income.id, transfer.id]));
+  expect(ids, isNot(contains(transferFeeId(transfer.id))));
+  await scrollTo(row(expense.id));
+  await takeScreenshot(binding, tester, '22a-book-day');
+  await scrollTo(row(transfer.id));
+  expect(
+    find.descendant(
+      of: row(transfer.id),
+      matching: find.text(l10n.bookTransferTag),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: row(transfer.id),
+      matching: find.text(l10n.bookRowFee(signed(3300, AmountTone.expense))),
+    ),
+    findsOneWidget,
+  );
+  await scrollTo(row(income.id));
+  expect(row(transferFeeId(transfer.id)), findsNothing);
+
+  // 2. S12 of the expense.
+  await scrollTo(row(expense.id));
+  await _tap(tester, row(expense.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  expect(
+    container.read(routerProvider).state.uri.path,
+    AppRoutes.transactionDetail(AppDestination.book, expense.id),
+  );
+  expect(find.text(l10n.transactionDetailTitle), findsOneWidget);
+  for (final label in [
+    l10n.recordCategoryLabel,
+    l10n.recordAccountLabel,
+    l10n.recordDateLabel,
+    l10n.recordNoteLabel,
+    l10n.recordTags,
+    l10n.transactionDetailCreatedBy,
+    l10n.transactionDetailEditedBy,
+  ]) {
+    expect(find.text(label), findsOneWidget, reason: label);
+  }
+  expect(find.text('Ví E2E'), findsOneWidget);
+  expect(find.byKey(const ValueKey('transaction-detail-edit')), findsOneWidget);
+  expect(
+    find.byKey(const ValueKey('transaction-detail-delete')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '22b-transaction-detail');
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+
+  // 3. Home's recent transactions.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final recentHeading = find.text(l10n.homeRecentHeading);
+  await _pumpUntilFound(tester, recentHeading);
+  await tester.ensureVisible(recentHeading);
+  await tester.pumpAndSettle();
+  // Exactly the newest rows of the ledger, in order, the fee not one.
+  final expected = [
+    for (final entry in recentEntries(
+      container.read(ledgerStoreProvider)!.current.snapshot,
+    ))
+      entry.transaction.id,
+  ];
+  expect(expected, isNotEmpty);
+  final shown = find.byWidgetPredicate(
+    (widget) =>
+        widget is TransactionRow &&
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith('home-recent-'),
+  );
+  expect(shown, findsNWidgets(expected.length));
+  final tops = [
+    for (final id in expected)
+      tester.getTopLeft(find.byKey(ValueKey('home-recent-$id'))).dy,
+  ];
+  for (var i = 1; i < tops.length; i++) {
+    expect(tops[i], greaterThan(tops[i - 1]), reason: expected[i]);
+  }
+  expect(
+    find.byKey(ValueKey('home-recent-${transferFeeId(transfer.id)}')),
+    findsNothing,
+  );
+  await takeScreenshot(binding, tester, '22c-home-recent');
+  await _tap(tester, find.byKey(const ValueKey('home-recent-see-all')));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+
+  // 4. An expense from another device, through the server.
+  final remoteId = newId();
+  await _writeTransactionOnServer(
+    householdId,
+    id: remoteId,
+    accountId: walletId,
+    categoryId: foodId,
+    amount: 12000,
+    day: today,
+  );
+  await _expectWithinLiveSync(tester, row(remoteId), 'transaction');
+  expect(
+    find.descendant(of: row(remoteId), matching: find.byType(PendingSyncPill)),
+    findsNothing,
+  );
+  expect(
+    find.descendant(
+      of: row(remoteId),
+      matching: find.textContaining(_syncMemberName),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '22d-book-from-elsewhere');
+
+  // 5. S14 on an expanded window: Tab into the table, Enter, Escape.
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  final tableFocus = Focus.of(
+    tester.element(find.byKey(const ValueKey('book-table'))),
+  );
+  for (var i = 0; i < 40 && !tableFocus.hasPrimaryFocus; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+  }
+  expect(tableFocus.hasPrimaryFocus, isTrue);
+  await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+  await tester.pumpAndSettle();
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _pumpUntilFound(tester, find.byType(TransactionDetailPanel));
+  await takeScreenshot(binding, tester, '22e-book-table-panel');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
+  expect(find.byType(TransactionDetailPanel), findsNothing);
+  expect(tableFocus.hasPrimaryFocus, isTrue);
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Writes an expense [id] of [amount] ₫ on [accountId] in [categoryId] on
+/// [day], created by [_syncMemberUid] (who left the household in Story
+/// 2.8), to the shared book of [householdId] on the Emulator past the
+/// rules, as another device would; `server_updated_at` is the server's
+/// time, as for a real write.
+Future<void> _writeTransactionOnServer(
+  String householdId, {
+  required String id,
+  required String accountId,
+  required String categoryId,
+  required int amount,
+  required CalendarDay day,
+}) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  Map<String, Object?> text(String value) => {'stringValue': value};
+  Map<String, Object?> time(String value) => {'timestampValue': value};
+  final name =
+      'projects/$emulatorProjectId/databases/(default)/documents/'
+      '$householdsCollection/$householdId/transactions/$id';
+  final response = await http.post(
+    Uri.parse('$_firestoreRest:commit'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'writes': [
+        {
+          'update': {
+            'name': name,
+            'fields': {
+              'id': text(id),
+              'kind': text('expense'),
+              'amount': {'integerValue': '$amount'},
+              'currency': text('VND'),
+              'occurred_on': text(day.iso),
+              'occurred_at': time(now),
+              'account_id': text(accountId),
+              'category_id': text(categoryId),
+              'note': text(''),
+              'tags': {'arrayValue': <String, Object?>{}},
+              'origin': text('normal'),
+              'created_by': text(_syncMemberUid),
+              'created_at': time(now),
+              'write_op': text('create'),
+              'write_id': text(newId()),
+              'edited_at': time(now),
+              'updated_by': text(_syncMemberUid),
+              'schema_version': {'integerValue': '1'},
+            },
+          },
+          'updateTransforms': [
+            {
+              'fieldPath': 'server_updated_at',
+              'setToServerValue': 'REQUEST_TIME',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
 }
 
 /// The REST fields of the first transaction of the shared book of

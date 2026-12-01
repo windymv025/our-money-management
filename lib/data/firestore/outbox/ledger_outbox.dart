@@ -459,6 +459,7 @@ final class LedgerOutbox implements PendingChangesRepository {
 
   PendingChanges _pendingNow() {
     final counts = <String, int>{};
+    final ids = <String, Set<String>>{};
     DateTime? oldest;
     for (final entry in _entries.values) {
       if (entry.status != OutboxStatus.pending) continue;
@@ -467,8 +468,17 @@ final class LedgerOutbox implements PendingChangesRepository {
       if (oldest == null || entry.editedAt.isBefore(oldest)) {
         oldest = entry.editedAt;
       }
+      final household = ids.putIfAbsent(entry.householdId, () => {});
+      for (final mark in entry.marks) {
+        // The document ID is the last segment of its path.
+        household.add(mark.path.substring(mark.path.lastIndexOf('/') + 1));
+      }
     }
-    return PendingChanges(byHousehold: counts, oldestPendingAt: oldest);
+    return PendingChanges(
+      byHousehold: counts,
+      oldestPendingAt: oldest,
+      pendingIdsByHousehold: ids,
+    );
   }
 
   void _publish() {

@@ -176,4 +176,24 @@ void main() {
     expect(l10n.pendingSyncCount(1), '1 change pending sync');
     expect(l10n.pendingSyncCount(3), '3 changes pending sync');
   });
+
+  test('S12 is below Home and the book; the sidebar keeps the tab', () {
+    expect(
+      AppRoutes.transactionDetail(AppDestination.book, 'tx-1'),
+      '/book/transaction/tx-1',
+    );
+    expect(
+      AppRoutes.transactionDetail(AppDestination.home, 'a b'),
+      '/home/transaction/a%20b',
+    );
+    expect(AppRoutes.transactionDetailSegment, 'transaction/:transactionId');
+    expect(
+      sidebarDestinationFor('/book/transaction/tx-1'),
+      AppDestination.book,
+    );
+    expect(
+      sidebarDestinationFor('/home/transaction/tx-1'),
+      AppDestination.home,
+    );
+  });
 }

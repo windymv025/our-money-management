@@ -1,0 +1,149 @@
+import 'dart:math' as math;
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// Width of the side panel of S12 on an expanded window.
+const double transactionDetailPanelWidth = 440;
+
+/// Opens S12 for transaction [transactionId]: on an expanded window the
+/// side panel on the right ([TransactionDetailPanel]); otherwise the child
+/// route of the tab open (`/home/transaction/<id>` or
+/// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), so the bottom
+/// bar keeps that tab. Once S12 closes, however it closes, the focus goes
+/// back to [returnFocus] (the row that opened it). The panel fades in and
+/// out (the default 200 ms of [showGeneralDialog]).
+Future<void> showTransactionDetail(
+  BuildContext context, {
+  required String transactionId,
+  FocusNode? returnFocus,
+}) async {
+  if (windowClassOf(context) == WindowClass.expanded) {
+    final l10n = AppLocalizations.of(context);
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: l10n.commonClose,
+      // The scrim of every dialog of the app (`scrim` at its opacity).
+      barrierColor:
+          Theme.of(context).dialogTheme.barrierColor ?? context.appColors.scrim,
+      pageBuilder: (_, _, _) =>
+          TransactionDetailPanel(transactionId: transactionId),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: child,
+      ),
+    );
+  } else {
+    final location = GoRouter.of(context).state.uri.path;
+    final tab =
+        location == AppRoutes.book || location.startsWith('${AppRoutes.book}/')
+        ? AppDestination.book
+        : AppDestination.home;
+    await context.push<void>(AppRoutes.transactionDetail(tab, transactionId));
+  }
+  if (returnFocus != null && returnFocus.context != null) {
+    returnFocus.requestFocus();
+  }
+}
+
+/// The side panel of S12 on an expanded window: as tall as the window and
+/// [transactionDetailPanelWidth] wide on the right, `surface-container-
+/// lowest` with `rounded.xl` corners on its left and the `level-3` shadow;
+/// "Chi tiết Giao dịch" (`headline-sm`) with a ✕ at the top, then
+/// [TransactionDetailView]. Escape, ✕ and a tap outside close it.
+class TransactionDetailPanel extends StatelessWidget {
+  /// Creates the panel of transaction [transactionId].
+  const new({super.key, required this.transactionId});
+
+  /// The ID of the transaction shown.
+  final String transactionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final width = math.min(
+      transactionDetailPanelWidth,
+      MediaQuery.sizeOf(context).width,
+    );
+    const radius = BorderRadius.horizontal(left: Radius.circular(AppRadius.xl));
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: SizedBox(
+        key: const ValueKey('transaction-detail-panel'),
+        width: width,
+        height: double.infinity,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            borderRadius: radius,
+            boxShadow: context.appElevation.level3,
+          ),
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: l10n.transactionDetailTitle,
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                left: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.spaceLg,
+                        AppSpacing.spaceMd,
+                        AppSpacing.spaceSm,
+                        0,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                l10n.transactionDetailTitle,
+                                style: AppTypography.headlineSm.copyWith(
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('transaction-detail-close'),
+                            tooltip: l10n.commonClose,
+                            icon: const Icon(Icons.close),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: TransactionDetailView(
+                        transactionId: transactionId,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.spaceLg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

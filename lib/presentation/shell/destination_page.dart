@@ -38,8 +38,9 @@ typedef DestinationBodyBuilder = Widget Function(
 /// ([AppDestination.label]) is the page heading, without a back button, and
 /// the [OfflineBanner] sits above it, the full width of the content.
 ///
-/// A screen below a destination, such as S22 under S21, passes its own
-/// [title], which replaces the destination name in both places; the
+/// A screen below a destination, such as S22 under S21 or S12 under Home
+/// or the book, passes its own [title], which replaces the destination
+/// name in both places and, below a tab root, brings the back button; the
 /// sidebar still selects [destination].
 class DestinationPage extends ConsumerWidget {
   /// Creates the screen of [destination], showing [body] when given, under
@@ -96,21 +97,22 @@ class DestinationPage extends ConsumerWidget {
         ),
       );
     }
-    final household = destination.isTabRoot
+    // A screen with its own title sits below the destination, even below a
+    // tab root (S12 under Home or the book).
+    final tabRoot = destination.isTabRoot && title == null;
+    final household = tabRoot
         ? shownHouseholdOf(ref.watch(currentHouseholdProvider))
         : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
-        title: destination.isTabRoot
+        title: tabRoot
             ? l10n.appTitle
             : title ?? destination.compactLabel(l10n),
         titleWidget: household == null
             ? null
             : HouseholdIdentity(household: household),
-        leading: destination.isTabRoot
-            ? AppTopBarLeading.none
-            : AppTopBarLeading.back,
+        leading: tabRoot ? AppTopBarLeading.none : AppTopBarLeading.back,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

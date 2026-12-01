@@ -10,6 +10,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -38,7 +39,7 @@ const double categoryTileMinHeight = 72;
 
 /// Size of the round icon of a category tile (DESIGN `picker-sheet`
 /// `categoryIconSize`).
-const double categoryTileIconSize = 40;
+const double categoryTileIconSize = categoryIconSize;
 
 /// The text scale from which the category picker lists the parents in rows
 /// instead of the grid.
@@ -402,7 +403,7 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
           for (final entry in widget.entries)
             PickerRow(
               key: ValueKey('category-picker-${entry.parent.id}'),
-              leading: _CategoryIcon(entry.parent),
+              leading: CategoryIcon(entry.parent.name),
               title: entry.parent.name,
               selected: _isSelected(entry),
               trailing: entry.children.isEmpty
@@ -445,37 +446,6 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
       );
     }
     return PickerSheetFrame(title: l10n.recordPickCategory, child: content);
-  }
-}
-
-/// The round icon of a category: its first letter on
-/// `surface-container-high` (categories have no icon yet).
-class _CategoryIcon extends StatelessWidget {
-  const new(this.category);
-
-  final Category category;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final name = category.name.trim();
-    final letter = name.isEmpty ? '' : name.characters.first.toUpperCase();
-    return ExcludeSemantics(
-      child: Container(
-        width: categoryTileIconSize,
-        height: categoryTileIconSize,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHigh,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          letter,
-          textScaler: TextScaler.noScaling,
-          style: AppTypography.labelLg.copyWith(color: colors.onSurface),
-        ),
-      ),
-    );
   }
 }
 
@@ -524,7 +494,7 @@ class _CategoryTile extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          _CategoryIcon(category),
+                          CategoryIcon(category.name),
                           if (selected)
                             PositionedDirectional(
                               end: -4,

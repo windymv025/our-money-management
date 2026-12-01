@@ -190,6 +190,14 @@ Future<void> tapShown(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps the quick record button [key] of Home where it is: it sits near the
+/// top, in view, and Home may scroll since it lists recent transactions
+/// (Story 3.10), where [tapShown] would scroll it under the top bar.
+Future<void> tapQuickRecord(WidgetTester tester, Key key) async {
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
 /// Chooses category [id] in the category picker: opens it and taps its
 /// tile, or for a subcategory, the tile of [parentId] then its row.
 Future<void> chooseCategory(

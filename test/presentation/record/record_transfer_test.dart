@@ -131,7 +131,7 @@ void main() {
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
     expect(find.byKey(quickTransfer), findsOneWidget);
-    await tapShown(tester, find.byKey(quickTransfer));
+    await tapQuickRecord(tester, quickTransfer);
 
     expect(currentPath(router), '/transaction/new/transfer');
     final kind = tester.widget<SegmentedButton<TransactionKind>>(
@@ -221,7 +221,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     seedLastUsed(server, bankId);
     final router = await pumpRecord(tester, server);
-    await tapShown(tester, find.byKey(quickTransfer));
+    await tapQuickRecord(tester, quickTransfer);
     await typeOnKeypad(tester, '2000k');
     await chooseTo(tester, momoId);
     await _typeFee(tester, '3300');
@@ -695,7 +695,7 @@ void main() {
       connectivity: FakeConnectivityService.offline(),
     );
     server.reachable = false;
-    await tapShown(tester, find.byKey(quickTransfer));
+    await tapQuickRecord(tester, quickTransfer);
     await typeOnKeypad(tester, '2000k');
     await chooseTo(tester, momoId);
     await _typeFee(tester, '3300');
@@ -722,7 +722,7 @@ void main() {
         'the transfer tab with them', (tester) async {
       seedLastUsed(server, bankId);
       await pumpRecord(tester, server, drafts: drafts);
-      await tapShown(tester, find.byKey(quickTransfer));
+      await tapQuickRecord(tester, quickTransfer);
       await typeOnKeypad(tester, '2000k');
       await chooseTo(tester, momoId);
       await _typeFee(tester, '3.300');
@@ -788,7 +788,7 @@ void main() {
       'transfer tab, without keypad', (tester) async {
     seedLastUsed(server, bankId);
     await pumpRecord(tester, server, size: expandedSize);
-    await tapShown(tester, find.byKey(quickTransfer));
+    await tapQuickRecord(tester, quickTransfer);
     expect(find.byType(RecordFormPanel), findsOneWidget);
     expect(find.byType(AmountKeypad), findsNothing);
     expect(find.byKey(recordFrom), findsOneWidget);

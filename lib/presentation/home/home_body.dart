@@ -2,13 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home/quick_record.dart';
@@ -25,7 +30,8 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 
 /// Home of the current household: "Kỳ này" with the [PeriodCard], "Ghi
 /// nhanh" (the [QuickRecordPanel], only for a member who may record
-/// transactions), then "Số dư". Above them, the sync status: a
+/// transactions), "Số dư", then "Giao dịch gần đây" (the five newest
+/// rows of the book). Above them, the sync status: a
 /// [PendingSyncPill] "N Giao dịch chờ đồng bộ" while changes of this
 /// household wait to sync, and nothing at 0, while the count loads or when
 /// it cannot be read (UX-DR384). While the long-unsynced warning shows
@@ -86,9 +92,7 @@ class HomeBody extends ConsumerWidget {
     final ledgerState = ref.watch(ledgerStateProvider);
     final ledger = ledgerState.value;
     // No state yet, or a ledger still on its first load.
-    final ledgerLoading =
-        (ledgerState.isLoading && !ledgerState.hasValue) ||
-        (ledger != null && !ledger.loaded);
+    final ledgerLoading = isLedgerLoading(ledgerState);
     final layout = ledger == null
         ? null
         : accountLayout(ledger.snapshot, current.mainCurrency);
@@ -144,8 +148,76 @@ class HomeBody extends ConsumerWidget {
                 HouseholdPermission.manageAccountsAndCategories,
               ),
             ),
+          const SizedBox(height: AppSpacing.spaceLg),
+          _RecentTransactions(loading: ledgerLoading),
         ],
       ),
+    );
+  }
+}
+
+/// "Giao dịch gần đây" (UX-DR124): the heading with "Xem tất cả trong Sổ"
+/// (to the book tab) next to it, then the [homeRecentCount] newest rows
+/// ([TransactionRow], the time written as "Hôm nay, 10:15" or the day and
+/// the time), each opening S12. While the ledger has its first load
+/// ([loading]), three skeleton rows; once loaded without any transaction,
+/// "Chưa có Giao dịch nào." and no "Xem tất cả".
+class _RecentTransactions extends ConsumerWidget {
+  const new({required this.loading});
+
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final entries = ref.watch(recentEntriesProvider) ?? const <BookEntry>[];
+    final Widget content;
+    if (loading) {
+      content = const BookSkeleton.rows(rowCount: 3);
+    } else if (entries.isEmpty) {
+      content = Text(
+        l10n.homeRecentEmpty,
+        key: const ValueKey('home-recent-empty'),
+        style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, entry) in entries.indexed) ...[
+            if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
+            TransactionRow(
+              key: ValueKey('home-recent-${entry.transaction.id}'),
+              entry: entry,
+              moment: TransactionRowMoment.dayAndTime,
+            ),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.spaceSm,
+          children: [
+            _SectionHeading(l10n.homeRecentHeading),
+            if (!loading && entries.isNotEmpty)
+              TextButton.icon(
+                key: const ValueKey('home-recent-see-all'),
+                onPressed: () => context.go(AppRoutes.book),
+                icon: const Icon(Icons.arrow_forward),
+                iconAlignment: IconAlignment.end,
+                label: Text(l10n.homeRecentSeeAll),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        content,
+      ],
     );
   }
 }

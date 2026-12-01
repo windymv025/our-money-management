@@ -17,6 +17,8 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -29,6 +31,7 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+import '../../support/book_harness.dart';
 import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
@@ -1090,5 +1093,175 @@ void main() {
         }
       });
     }
+  });
+
+  group('"Giao dịch gần đây" (UX-DR124)', () {
+    Finder recentRows() => find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('home-recent-') &&
+          widget is TransactionRow,
+    );
+
+    List<String> recentIds(WidgetTester tester) => [
+      for (final row in tester.widgetList<TransactionRow>(recentRows()))
+        row.entry.transaction.id,
+    ];
+
+    Future<void> scrollToRecent(WidgetTester tester) async {
+      await tester.ensureVisible(find.text(vi.homeRecentHeading));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('after "Số dư": the 5 newest rows (a fee is not a row), the '
+        'time as "Hôm nay, 10:15", and "Xem tất cả trong Sổ" to the book', (
+      tester,
+    ) async {
+      final router = await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(
+          bookLedger([
+            bookExpense,
+            bookIncome,
+            bookTransfer,
+            bookFee,
+            expense(
+              'now',
+              amount: vnd(15000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 10, 15),
+              createdBy: 'test-uid',
+            ),
+            expense(
+              'yesterday',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 12),
+            ),
+            expense(
+              'older',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: CalendarDay(2026, 11, 2),
+              occurredAt: localAt(CalendarDay(2026, 11, 2), 12),
+            ),
+            expense(
+              'oldest',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: CalendarDay(2026, 10, 2),
+              occurredAt: localAt(CalendarDay(2026, 10, 2), 12),
+            ),
+          ]),
+        ),
+      );
+      await scrollToRecent(tester);
+
+      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(vi.homeRecentHeading)).dy,
+        greaterThan(tester.getTopLeft(find.text(vi.homeBalancesHeading)).dy),
+      );
+      expect(recentIds(tester), [
+        'tx-chi',
+        'tx-ck',
+        'now',
+        'tx-thu',
+        'yesterday',
+      ]);
+      expect(homeRecentRow('tx-ck-fee'), findsNothing);
+      expect(
+        find.descendant(
+          of: homeRecentRow('now'),
+          matching: find.text('Ví • Minh • Hôm nay, 10:15'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: homeRecentRow('yesterday'),
+          matching: find.textContaining('Hôm qua, 12:00'),
+        ),
+        findsOneWidget,
+      );
+
+      final seeAll = find.byKey(const ValueKey('home-recent-see-all'));
+      expect(seeAll, findsOneWidget);
+      expect(find.text(vi.homeRecentSeeAll), findsOneWidget);
+      expect(
+        find.descendant(of: seeAll, matching: find.byIcon(Icons.arrow_forward)),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(seeAll);
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/book');
+    });
+
+    testWidgets('a household without transactions: "Chưa có Giao dịch nào." '
+        'and no "Xem tất cả"', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(bookLedger(const [])),
+      );
+      await scrollToRecent(tester);
+
+      expect(find.text(vi.homeRecentEmpty), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-recent-see-all')), findsNothing);
+      expect(recentRows(), findsNothing);
+    });
+
+    testWidgets('while the ledger loads: three skeleton rows, no progress '
+        'ring', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(bookLedger(), loaded: false),
+        settle: false,
+      );
+      await tester.pump(const Duration(seconds: 6));
+
+      final skeleton = tester.widget<BookSkeleton>(find.byType(BookSkeleton));
+      expect(skeleton.rowCount, 3);
+      expect(skeleton.withHeader, isFalse);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('home-recent-see-all')), findsNothing);
+    });
+
+    testWidgets('a waiting row has the pending pill; a row read as one '
+        'sentence', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(
+        tester,
+        location: '/home',
+        pending: MemoryPendingChangesRepository()
+          ..setPendingIds(testHouseholdId, {'tx-chi'}),
+      );
+      await scrollToRecent(tester);
+
+      expect(
+        find.descendant(
+          of: homeRecentRow('tx-chi'),
+          matching: find.byType(PendingSyncPill),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Chi 392.000 đồng, Ăn uống › Đi chợ, Ví, Lan, Hôm nay, 20:05, '
+          'chờ đồng bộ',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
   });
 }

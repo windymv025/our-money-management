@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 
 /// [PendingChangesRepository] held in memory, for tests: nothing waits
-/// until a test sets counts ([count], [setCount]) and the age of the oldest
-/// change ([oldestPendingAt]). It counts the calls of [settle], [discard]
+/// until a test sets counts ([count], [setCount]), the age of the oldest
+/// change ([oldestPendingAt]) and the IDs of the documents waiting
+/// ([setPendingIds]). It counts the calls of [settle], [discard]
 /// and [clear]; [discard] and [clear] drop the counts as the outbox does.
 class MemoryPendingChangesRepository implements PendingChangesRepository {
   /// Creates the repository with [count] changes waiting in household
@@ -24,6 +25,7 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
   final String householdId;
 
   final Map<String, int> _counts = {};
+  final Map<String, Set<String>> _ids = {};
   DateTime? _oldestPendingAt;
 
   final StreamController<PendingChanges> _changes =
@@ -45,8 +47,11 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
   void Function()? onClear;
 
   /// The changes waiting now.
-  PendingChanges get current =>
-      PendingChanges(byHousehold: _counts, oldestPendingAt: _oldestPendingAt);
+  PendingChanges get current => PendingChanges(
+    byHousehold: _counts,
+    oldestPendingAt: _oldestPendingAt,
+    pendingIdsByHousehold: _ids,
+  );
 
   /// The number of changes waiting in [householdId].
   int get count => _counts[householdId] ?? 0;
@@ -63,6 +68,19 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
       _counts[id] = value;
     } else {
       _counts.remove(id);
+    }
+    _changes.add(current);
+  }
+
+  /// Sets the IDs of the documents waiting to sync in household
+  /// [householdId] (none when [ids] is empty) and tells every listener.
+  void setPendingIds(String householdId, Set<String> ids) {
+    final kept = _ids[householdId] ?? const <String>{};
+    if (kept.length == ids.length && kept.containsAll(ids)) return;
+    if (ids.isEmpty) {
+      _ids.remove(householdId);
+    } else {
+      _ids[householdId] = {...ids};
     }
     _changes.add(current);
   }
@@ -100,6 +118,7 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
   Future<void> discard(String householdId) async {
     discards.add(householdId);
     setCount(householdId, 0);
+    setPendingIds(householdId, const {});
   }
 
   @override
@@ -112,8 +131,9 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
   Future<void> clear() async {
     clears++;
     onClear?.call();
-    if (_counts.isEmpty && _oldestPendingAt == null) return;
+    if (_counts.isEmpty && _ids.isEmpty && _oldestPendingAt == null) return;
     _counts.clear();
+    _ids.clear();
     _oldestPendingAt = null;
     _changes.add(current);
   }

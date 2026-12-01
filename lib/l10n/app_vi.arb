@@ -2371,5 +2371,258 @@
   "recordTransferSameCurrency": "Nguồn và Đích cần cùng tiền tệ",
   "@recordTransferSameCurrency": {
     "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
+  },
+  "homeRecentHeading": "Giao dịch gần đây",
+  "@homeRecentHeading": {
+    "description": "Heading of the recent transactions block on Home."
+  },
+  "homeRecentSeeAll": "Xem tất cả trong Sổ",
+  "@homeRecentSeeAll": {
+    "description": "Button next to the recent transactions heading on Home that opens the book tab."
+  },
+  "homeRecentEmpty": "Chưa có Giao dịch nào.",
+  "@homeRecentEmpty": {
+    "description": "Sentence of the recent transactions block on Home when the household has no transaction."
+  },
+  "bookWeekday": "{weekday, select, 1{Thứ Hai} 2{Thứ Ba} 3{Thứ Tư} 4{Thứ Năm} 5{Thứ Sáu} 6{Thứ Bảy} 7{Chủ Nhật} other{}}",
+  "@bookWeekday": {
+    "description": "Name of a day of the week; weekday is 1 (Monday) to 7 (Sunday).",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayHeading": "{weekday}, {day}",
+  "@bookDayHeading": {
+    "description": "Heading of a day of the book: the day of the week and the date, such as \"Thứ Tư, 25/11/2026\".",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayToday": "{day} · Hôm nay",
+  "@bookDayToday": {
+    "description": "Heading of today in the book: the day heading followed by \"Hôm nay\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayTotalsSpoken": "Thu {income}, Chi {expense}",
+  "@bookDayTotalsSpoken": {
+    "description": "What a screen reader says for the totals of a day of the book; income and expense are spoken amounts.",
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferTag": "Chuyển khoản nội bộ",
+  "@bookTransferTag": {
+    "description": "Tag of a transfer row in the book, and the kind of a transfer in the book table and transaction details."
+  },
+  "bookRefundTag": "Hoàn",
+  "@bookRefundTag": {
+    "description": "Tag of a negative expense (a refund) in the book."
+  },
+  "bookIncomeReversalTag": "Giảm thu",
+  "@bookIncomeReversalTag": {
+    "description": "Tag of a negative income in the book."
+  },
+  "bookAdjustmentTag": "Điều chỉnh",
+  "@bookAdjustmentTag": {
+    "description": "Tag of a balance adjustment transaction in the book."
+  },
+  "bookPendingSync": "Chờ đồng bộ",
+  "@bookPendingSync": {
+    "description": "Pill of a transaction recorded on this device that has not reached the server yet."
+  },
+  "bookRowFee": "Phí {amount}",
+  "@bookRowFee": {
+    "description": "Line under the amount of a transfer row with a fee, such as \"Phí −3.300 ₫\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferSides": "{from} → {to}",
+  "@bookTransferSides": {
+    "description": "The two sides of a transfer on a row, such as \"Techcombank → MoMo\".",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferSidesSpoken": "{from} sang {to}",
+  "@bookTransferSidesSpoken": {
+    "description": "What a screen reader says for the two sides of a transfer, such as \"Techcombank sang MoMo\".",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "bookFeeSpoken": "phí {amount}",
+  "@bookFeeSpoken": {
+    "description": "What a screen reader says for the fee of a transfer row; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRefundSpoken": "hoàn tiền",
+  "@bookRefundSpoken": {
+    "description": "Last part of the screen reader sentence of a refund row."
+  },
+  "bookIncomeReversalSpoken": "giảm thu",
+  "@bookIncomeReversalSpoken": {
+    "description": "Last part of the screen reader sentence of a negative income row."
+  },
+  "bookAdjustmentSpoken": "điều chỉnh",
+  "@bookAdjustmentSpoken": {
+    "description": "Last part of the screen reader sentence of a balance adjustment row."
+  },
+  "bookPendingSpoken": "chờ đồng bộ",
+  "@bookPendingSpoken": {
+    "description": "Last part of the screen reader sentence of a row waiting to sync."
+  },
+  "bookFormerMember": "Thành viên cũ",
+  "@bookFormerMember": {
+    "description": "Name shown for the creator of a transaction who is no longer known in the household."
+  },
+  "bookOthersPrivateFund": "Quỹ riêng của Thành viên khác",
+  "@bookOthersPrivateFund": {
+    "description": "Name shown for the private fund of another member on a transfer; never the fund's name."
+  },
+  "bookMissingAccount": "Tài khoản tiền không còn",
+  "@bookMissingAccount": {
+    "description": "Name shown for a money account the household no longer has."
+  },
+  "bookMissingCategory": "Danh mục không còn",
+  "@bookMissingCategory": {
+    "description": "Name shown for a category the household no longer has."
+  },
+  "bookLoading": "Đang tải Sổ",
+  "@bookLoading": {
+    "description": "Screen reader label of the book while it loads for the first time."
+  },
+  "bookEmptyPeriodTitle": "Kỳ này chưa có Giao dịch",
+  "@bookEmptyPeriodTitle": {
+    "description": "Title of the book when the current period has no transaction."
+  },
+  "bookEmptyPeriodBody": "Giao dịch của Kỳ hiện ra ở đây, xếp theo ngày.",
+  "@bookEmptyPeriodBody": {
+    "description": "Explanation of the book when the current period has no transaction."
+  },
+  "bookRecordTransaction": "Ghi Giao dịch",
+  "@bookRecordTransaction": {
+    "description": "Button of the empty book that opens the record form."
+  },
+  "bookKindExpense": "Chi",
+  "@bookKindExpense": {
+    "description": "Kind of an expense in the book table and transaction details."
+  },
+  "bookKindIncome": "Thu",
+  "@bookKindIncome": {
+    "description": "Kind of an income in the book table and transaction details."
+  },
+  "bookTableCaption": "Giao dịch · {range} · mới nhất trước",
+  "@bookTableCaption": {
+    "description": "Caption of the book table; range is the period, such as \"05/11/2026 – 04/12/2026\".",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookColumnDate": "Ngày",
+  "@bookColumnDate": {
+    "description": "Column heading of the date in the book table."
+  },
+  "bookColumnAmount": "Số tiền",
+  "@bookColumnAmount": {
+    "description": "Column heading of the amount in the book table."
+  },
+  "bookNoCategory": "Không có Danh mục",
+  "@bookNoCategory": {
+    "description": "What a screen reader says for the empty category cell of a transfer in the book table."
+  },
+  "transactionDetailTitle": "Chi tiết Giao dịch",
+  "@transactionDetailTitle": {
+    "description": "Title of the transaction details screen and side panel."
+  },
+  "transactionDetailKind": "Loại",
+  "@transactionDetailKind": {
+    "description": "Label of the kind of the transaction in the transaction details, and column heading of the book table."
+  },
+  "transactionDetailCreatedBy": "Người tạo",
+  "@transactionDetailCreatedBy": {
+    "description": "Label of who created the transaction in the transaction details, and column heading of the book table."
+  },
+  "transactionDetailEditedBy": "Người sửa cuối",
+  "@transactionDetailEditedBy": {
+    "description": "Label of who last edited the transaction in the transaction details."
+  },
+  "transactionDetailBy": "{name} · {moment}",
+  "@transactionDetailBy": {
+    "description": "Who created or last edited a transaction and when, such as \"Lan · 25/11/2026, 20:05\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailNoNote": "Không có ghi chú",
+  "@transactionDetailNoNote": {
+    "description": "Value of the note field in the transaction details when the transaction has no note."
+  },
+  "transactionDetailNoTags": "Không có Tag",
+  "@transactionDetailNoTags": {
+    "description": "Value of the tags field in the transaction details when the transaction has no tag."
+  },
+  "transactionDetailFee": "{amount} · {category}",
+  "@transactionDetailFee": {
+    "description": "Value of the fee field of a transfer in the transaction details, such as \"3.300 ₫ · Phí\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailEdit": "Sửa",
+  "@transactionDetailEdit": {
+    "description": "Button of the transaction details that edits the transaction."
+  },
+  "transactionDetailGone": "Giao dịch này không còn trong Sổ",
+  "@transactionDetailGone": {
+    "description": "Title of the transaction details when the transaction was deleted or cannot be found."
+  },
+  "transactionDetailGoneBody": "Giao dịch đã bị xoá trên máy này hoặc máy khác, hoặc không có trong Hộ này.",
+  "@transactionDetailGoneBody": {
+    "description": "Explanation under \"Giao dịch này không còn trong Sổ\" in the transaction details."
   }
 }

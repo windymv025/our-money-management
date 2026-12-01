@@ -121,4 +121,85 @@ void main() {
   test('nothing recorded: zero', () {
     expect(_totals(LedgerSnapshot()), (income: 0, expense: 0));
   });
+
+  group('incomeExpenseShare: the one rule of the totals', () {
+    final snapshot = LedgerSnapshot(
+      accounts: [
+        account('A'),
+        account('B'),
+        account('gone', deletedAt: DateTime.utc(2026, 11, 20)),
+        account('usd', initialBalance: usd(0)),
+      ],
+      transactions: [
+        transfer('t', amount: vnd(2000000)),
+        transfer('t-deleted', amount: vnd(1000), deletedAt: fixedMoment),
+      ],
+    );
+
+    test('an income adds to income, an expense (a refund too) to expense', () {
+      expect(
+        incomeExpenseShare(income('i', amount: vnd(500)), snapshot, 'VND'),
+        (income: 500, expense: 0),
+      );
+      expect(
+        incomeExpenseShare(expense('e', amount: vnd(-25)), snapshot, 'VND'),
+        (income: 0, expense: -25),
+      );
+      expect(
+        incomeExpenseShare(
+          fee('f', transferId: 't', amount: vnd(3300)),
+          snapshot,
+          'VND',
+        ),
+        (income: 0, expense: 3300),
+      );
+    });
+
+    test('nothing for a transfer, a hidden one or one without a rate', () {
+      expect(
+        incomeExpenseShare(snapshot.transaction('t')!, snapshot, 'VND'),
+        isNull,
+      );
+      expect(
+        incomeExpenseShare(
+          expense('d', amount: vnd(1), deletedAt: fixedMoment),
+          snapshot,
+          'VND',
+        ),
+        isNull,
+      );
+      expect(
+        incomeExpenseShare(
+          expense('g', amount: vnd(1), account: owned('gone')),
+          snapshot,
+          'VND',
+        ),
+        isNull,
+      );
+      expect(
+        incomeExpenseShare(
+          fee('f', transferId: 't-deleted', amount: vnd(10)),
+          snapshot,
+          'VND',
+        ),
+        isNull,
+      );
+      expect(
+        incomeExpenseShare(
+          expense('u', amount: usd(100), account: owned('usd')),
+          snapshot,
+          'VND',
+        ),
+        isNull,
+      );
+      expect(
+        incomeExpenseShare(
+          expense('u', amount: usd(100), account: owned('usd'), fxToMain: '2'),
+          snapshot,
+          'VND',
+        ),
+        (income: 0, expense: 2),
+      );
+    });
+  });
 }

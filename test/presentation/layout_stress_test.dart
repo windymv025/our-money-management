@@ -7,6 +7,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -15,6 +16,8 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
@@ -30,6 +33,7 @@ import 'package:our_money/presentation/splash/splash_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
+import '../support/book_harness.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_feature_flags.dart';
@@ -569,6 +573,83 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(AccountPickerSheet), findsOneWidget);
           expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S13, S12 (an expense, a transfer with a fee) and Home '
+            'with recent transactions (Story 3.10)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          for (final transaction in [
+            (bookExpense as Expense).copyWith(note: note),
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            bookFee,
+            expense(
+              'big',
+              amount: vnd(-123456789000),
+              categoryId: bookMarketId,
+              account: owned('long'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+              origin: TransactionOrigin.adjustment,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          final ledger = MemoryLedgerBackend(server);
+          final pending = MemoryPendingChangesRepository()
+            ..setPendingIds(testHouseholdId, {'tx-chi', 'big'});
+
+          // Scrolls to the end; whether a transaction row was built on
+          // the way.
+          Future<bool> scrollThrough() async {
+            final scrollable = find.byType(Scrollable).first;
+            var sawRow = false;
+            for (var i = 0; i < 12; i++) {
+              sawRow |= find.byType(TransactionRow).evaluate().isNotEmpty;
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+            return sawRow;
+          }
+
+          await pumpAt(
+            tester,
+            location: '/book',
+            ledger: ledger,
+            pendingChanges: pending,
+          );
+          expect(await scrollThrough(), isTrue);
+
+          for (final id in ['tx-chi', 'tx-ck', 'big']) {
+            routerOf(tester).go('/book/transaction/$id');
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(
+              find.byType(TransactionDetailView),
+              findsOneWidget,
+              reason: id,
+            );
+            await scrollThrough();
+          }
+
+          routerOf(tester).go('/home');
+          await tester.pumpAndSettle();
+          expect(await scrollThrough(), isTrue);
         });
 
         for (final destination in AppDestination.values) {

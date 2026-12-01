@@ -10,9 +10,11 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -196,7 +198,7 @@ void main() {
     });
 
     testWidgets('content uses the 16 margin', (tester) async {
-      await pumpShell(tester, location: '/book');
+      await pumpShell(tester, location: '/reports');
 
       final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(emptyState.padding.left, AppSpacing.margin);
@@ -330,7 +332,7 @@ void main() {
     });
 
     testWidgets('medium centres 680 between the system insets', (tester) async {
-      await pumpShell(tester, location: '/book', size: const Size(800, 800));
+      await pumpShell(tester, location: '/reports', size: const Size(800, 800));
       tester.view
         ..padding = const FakeViewPadding(left: 48)
         ..viewPadding = const FakeViewPadding(left: 48);
@@ -348,7 +350,7 @@ void main() {
     testWidgets('medium limits the content to 680, centred, margin 24', (
       tester,
     ) async {
-      await pumpShell(tester, location: '/book', size: const Size(700, 800));
+      await pumpShell(tester, location: '/reports', size: const Size(700, 800));
 
       expect(_topBar, findsOneWidget);
       expect(_bottomNav, findsOneWidget);
@@ -830,6 +832,14 @@ void main() {
                 // S34 has its own screen since Story 1.7.
                 expect(find.byType(SettingsScreen), findsOneWidget);
                 expect(find.byType(EmptyState), findsNothing);
+                continue;
+              }
+              if (destination == AppDestination.book) {
+                // The book since Story 3.10: no ledger here, so the Period
+                // card at 0 and the empty period.
+                expect(find.byType(BookBody), findsOneWidget);
+                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.text(l10n.bookEmptyPeriodTitle), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.home) {

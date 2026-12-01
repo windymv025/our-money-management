@@ -336,6 +336,47 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.recordFeeCaption(account));
 
   @override
+  String bookWeekday(String weekday) => lengthened(_base.bookWeekday(weekday));
+
+  @override
+  String bookDayHeading(String weekday, String day) =>
+      lengthened(_base.bookDayHeading(weekday, day));
+
+  @override
+  String bookDayToday(String day) => lengthened(_base.bookDayToday(day));
+
+  @override
+  String bookDayTotalsSpoken(String income, String expense) =>
+      lengthened(_base.bookDayTotalsSpoken(income, expense));
+
+  @override
+  String bookRowFee(String amount) => lengthened(_base.bookRowFee(amount));
+
+  @override
+  String bookTransferSides(String from, String to) =>
+      lengthened(_base.bookTransferSides(from, to));
+
+  @override
+  String bookTransferSidesSpoken(String from, String to) =>
+      lengthened(_base.bookTransferSidesSpoken(from, to));
+
+  @override
+  String bookFeeSpoken(String amount) =>
+      lengthened(_base.bookFeeSpoken(amount));
+
+  @override
+  String bookTableCaption(String range) =>
+      lengthened(_base.bookTableCaption(range));
+
+  @override
+  String transactionDetailBy(String name, String moment) =>
+      lengthened(_base.transactionDetailBy(name, moment));
+
+  @override
+  String transactionDetailFee(String amount, String category) =>
+      lengthened(_base.transactionDetailFee(amount, category));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())
