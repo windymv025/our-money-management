@@ -214,6 +214,8 @@ run_claude() {
 last_line() { printf '%s\n' "$CLAUDE_RESULT" | sed '/^[[:space:]]*$/d' | tail -1 | tr -d '\r'; }
 
 UNATTENDED_RULES="This is an unattended run: no human will answer questions, so never wait for input.
+Run subagents and long commands in the foreground and wait for them in the same turn: this session ends
+as soon as your turn ends, so never end it to wait for a background task's notification.
 Follow AGENTS.md. Never push, never open, edit or merge pull requests, never switch branches.
 If the work needs anything from the AGENTS.md 'Ask Vuong' list or a manual step outside the repo
 (creating cloud or Firebase projects, consoles, secrets, billing, store uploads), stop and report it."
@@ -258,6 +260,21 @@ $UNATTENDED_RULES In that case HALT with status blocked and name the manual step
   SPEC=$(find_spec)
   [ -n "$SPEC" ] || stop "bmad-build-auto left no spec for story $LABEL; see $LOG_DIR/$NUM-build.json and any bmad-build-auto-result-*.md in $SPEC_DIR"
   status=$(spec_field "$SPEC" status)
+
+  # A -p session ends when its turn ends, even while a background subagent
+  # is still working ("waiting for the subagent's report"). The spec keeps
+  # its place, so a new session resumes from it.
+  local resume=0
+  while [ "$status" = in-progress ] || [ "$status" = in-review ]; do
+    resume=$((resume + 1))
+    [ "$resume" -le 2 ] || break
+    log "story $LABEL is '$status' after the build session; resuming ($resume/2)"
+    run_claude "build-resume-$resume" "/bmad-build-auto $SPEC
+
+$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition.
+Run subagents synchronously and wait for them in this same turn; this session ends when your turn ends."
+    status=$(spec_field "$SPEC" status)
+  done
   if [ "$status" != done ]; then
     stop "story $LABEL ended with status '$status': $(grep -m1 -i 'blocking condition' "$SPEC" || echo "see $SPEC")"
   fi
