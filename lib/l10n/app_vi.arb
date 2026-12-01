@@ -1822,5 +1822,221 @@
         "type": "String"
       }
     }
+  },
+  "amountInputLabel": "Số tiền",
+  "@amountInputLabel": {
+    "description": "Visible and spoken label of the amount field."
+  },
+  "amountToneIncome": "Thu",
+  "@amountToneIncome": {
+    "description": "Kind of the amount field, spoken after its label: income."
+  },
+  "amountToneExpense": "Chi",
+  "@amountToneExpense": {
+    "description": "Kind of the amount field, spoken after its label: expense."
+  },
+  "amountToneTransfer": "Chuyển khoản",
+  "@amountToneTransfer": {
+    "description": "Kind of the amount field, spoken after its label: transfer."
+  },
+  "amountSpokenIncome": "Thu {amount}",
+  "@amountSpokenIncome": {
+    "description": "Screen reader label of an income amount; amount is the spoken amount, such as \"5.000.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenIncomeReversal": "Giảm thu {amount}",
+  "@amountSpokenIncomeReversal": {
+    "description": "Screen reader label of a negative income amount; amount is the spoken absolute amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenExpense": "Chi {amount}",
+  "@amountSpokenExpense": {
+    "description": "Screen reader label of an expense amount; amount is the spoken amount, such as \"392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenRefund": "Hoàn tiền {amount}",
+  "@amountSpokenRefund": {
+    "description": "Screen reader label of a negative expense amount (a refund); amount is the spoken absolute amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenTransfer": "Chuyển khoản {amount}",
+  "@amountSpokenTransfer": {
+    "description": "Screen reader label of a transfer amount; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenNegative": "âm {amount}",
+  "@amountSpokenNegative": {
+    "description": "Screen reader text of a negative amount or number; amount is the spoken absolute value.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenVnd": "{number} đồng",
+  "@moneySpokenVnd": {
+    "description": "Spoken amount in Vietnamese đồng; number is the grouped number, such as \"392.000\".",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenUsd": "{number} đô la Mỹ",
+  "@moneySpokenUsd": {
+    "description": "Spoken amount in US dollars; number is the grouped number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenEur": "{number} euro",
+  "@moneySpokenEur": {
+    "description": "Spoken amount in euros; number is the grouped number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenOther": "{number} {currency}",
+  "@moneySpokenOther": {
+    "description": "Spoken amount in another currency; number is the grouped number and currency its ISO 4217 code.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "amountResultRounded": "(đã làm tròn)",
+  "@amountResultRounded": {
+    "description": "Shown after the result of the amount field when the result was rounded to the currency unit."
+  },
+  "amountResultSpoken": "bằng {amount}",
+  "@amountResultSpoken": {
+    "description": "Screen reader text of the result line of the amount field; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountRoundedSpoken": "đã làm tròn",
+  "@amountRoundedSpoken": {
+    "description": "Screen reader text after the result of the amount field when it was rounded."
+  },
+  "amountErrorEmpty": "Nhập số tiền",
+  "@amountErrorEmpty": {
+    "description": "Why an amount cannot be saved yet: nothing is typed."
+  },
+  "amountErrorIncomplete": "Chưa xong — bỏ dấu {operator} ở cuối hoặc gõ tiếp",
+  "@amountErrorIncomplete": {
+    "description": "Error of the amount field: the expression ends with an operator; operator is +, −, × or ÷.",
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      }
+    }
+  },
+  "amountErrorStartsWith": "Không thể bắt đầu bằng {operator}",
+  "@amountErrorStartsWith": {
+    "description": "Error of the amount field: the expression starts with an operator; operator is +, × or ÷.",
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      }
+    }
+  },
+  "amountErrorDivideByZero": "Không chia được cho 0",
+  "@amountErrorDivideByZero": {
+    "description": "Error of the amount field: a division by zero."
+  },
+  "amountErrorZero": "Số tiền phải khác 0",
+  "@amountErrorZero": {
+    "description": "Error of the amount field: the result is zero."
+  },
+  "amountErrorTooLarge": "Số tiền quá lớn",
+  "@amountErrorTooLarge": {
+    "description": "Error of the amount field: the result is too large."
+  },
+  "amountErrorTooManyDecimals": "{count, plural, =0{{currency} không có phần thập phân} other{{currency} chỉ có {count} chữ số sau dấu phẩy}}",
+  "@amountErrorTooManyDecimals": {
+    "description": "Error of the amount field: a number has more decimals than the currency; currency is the currency symbol, such as US$, and count its number of decimals.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "amountErrorInvalid": "Số tiền chưa đúng",
+  "@amountErrorInvalid": {
+    "description": "Error of the amount field: the text is not an amount."
+  },
+  "amountClearAll": "Xoá hết",
+  "@amountClearAll": {
+    "description": "Screen reader action of the amount field that clears it."
+  },
+  "keypadLabel": "Bàn phím số",
+  "@keypadLabel": {
+    "description": "Screen reader label of the numeric keypad of the amount field."
+  },
+  "keypadPlus": "cộng",
+  "@keypadPlus": {
+    "description": "Screen reader label of the + key of the numeric keypad, also the word for + when the expression is read."
+  },
+  "keypadMinus": "trừ",
+  "@keypadMinus": {
+    "description": "Screen reader label of the − key of the numeric keypad, also the word for − when the expression is read."
+  },
+  "keypadTimes": "nhân",
+  "@keypadTimes": {
+    "description": "Screen reader label of the × key of the numeric keypad, also the word for × when the expression is read."
+  },
+  "keypadDivide": "chia",
+  "@keypadDivide": {
+    "description": "Screen reader label of the ÷ key of the numeric keypad, also the word for ÷ when the expression is read."
+  },
+  "keypadTripleZero": "ba số không",
+  "@keypadTripleZero": {
+    "description": "Screen reader label of the 000 key of the numeric keypad."
+  },
+  "keypadDelete": "xoá",
+  "@keypadDelete": {
+    "description": "Screen reader label of the delete key of the numeric keypad."
+  },
+  "keypadDecimal": "dấu phẩy",
+  "@keypadDecimal": {
+    "description": "Screen reader label of the decimal mark key of the numeric keypad."
+  },
+  "keypadDeleteLongPressHint": "xoá hết",
+  "@keypadDeleteLongPressHint": {
+    "description": "Screen reader hint of a long press on the delete key of the numeric keypad."
   }
 }

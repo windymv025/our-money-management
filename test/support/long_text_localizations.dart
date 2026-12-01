@@ -214,6 +214,62 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.accountFormNewGroup(group));
 
   @override
+  String amountSpokenIncome(String amount) =>
+      lengthened(_base.amountSpokenIncome(amount));
+
+  @override
+  String amountSpokenIncomeReversal(String amount) =>
+      lengthened(_base.amountSpokenIncomeReversal(amount));
+
+  @override
+  String amountSpokenExpense(String amount) =>
+      lengthened(_base.amountSpokenExpense(amount));
+
+  @override
+  String amountSpokenRefund(String amount) =>
+      lengthened(_base.amountSpokenRefund(amount));
+
+  @override
+  String amountSpokenTransfer(String amount) =>
+      lengthened(_base.amountSpokenTransfer(amount));
+
+  @override
+  String amountSpokenNegative(String amount) =>
+      lengthened(_base.amountSpokenNegative(amount));
+
+  @override
+  String moneySpokenVnd(String number) =>
+      lengthened(_base.moneySpokenVnd(number));
+
+  @override
+  String moneySpokenUsd(String number) =>
+      lengthened(_base.moneySpokenUsd(number));
+
+  @override
+  String moneySpokenEur(String number) =>
+      lengthened(_base.moneySpokenEur(number));
+
+  @override
+  String moneySpokenOther(String number, String currency) =>
+      lengthened(_base.moneySpokenOther(number, currency));
+
+  @override
+  String amountResultSpoken(String amount) =>
+      lengthened(_base.amountResultSpoken(amount));
+
+  @override
+  String amountErrorIncomplete(String operator) =>
+      lengthened(_base.amountErrorIncomplete(operator));
+
+  @override
+  String amountErrorStartsWith(String operator) =>
+      lengthened(_base.amountErrorStartsWith(operator));
+
+  @override
+  String amountErrorTooManyDecimals(String currency, int count) =>
+      lengthened(_base.amountErrorTooManyDecimals(currency, count));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

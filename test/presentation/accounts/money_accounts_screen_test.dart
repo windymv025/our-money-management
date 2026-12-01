@@ -299,6 +299,33 @@ void main() {
     );
   });
 
+  testWidgets('screen readers hear negative amounts as "âm … đồng", never ₫', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Nợ'));
+    seedAccount(
+      server,
+      account('A', name: 'Vay', groupId: 'G', initialBalance: vnd(-500000)),
+    );
+    seedAccount(
+      server,
+      account('B', name: 'Ví', groupId: 'G', initialBalance: vnd(200000)),
+    );
+    await _pump(tester, server);
+
+    // The card of "Vay".
+    expect(
+      find.semantics.byLabel(RegExp('Vay.*âm 500.000 đồng', dotAll: true)),
+      findsOneWidget,
+    );
+    // The total line and the group header.
+    expect(find.semantics.byLabel(RegExp('âm 300.000 đồng')), findsNWidgets(2));
+    expect(find.semantics.byLabel(RegExp('₫')), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets('an account whose group is gone shows under "Chưa xếp nhóm"', (
     tester,
   ) async {

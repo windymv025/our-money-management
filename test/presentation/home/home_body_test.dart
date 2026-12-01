@@ -12,6 +12,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -31,6 +32,7 @@ import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
+import '../../support/theme_harness.dart';
 
 final Finder _topBar = find.byType(AppTopBar);
 final Finder _sidebar = find.byType(AppSidebarNav);
@@ -273,6 +275,54 @@ void main() {
       );
       expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
       expect(figure.style!.color, AppColors.light.primary);
+    });
+
+    testWidgets('the income and expense tiles: an unsigned 0 in on-surface, '
+        'read after the tile label once', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpHome(tester);
+
+      final zeros = tester
+          .widgetList<Text>(
+            _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))),
+          )
+          .toList();
+      expect(zeros, hasLength(3));
+      // The remaining figure first, then the two tiles.
+      for (final tile in zeros.skip(1)) {
+        expect(tile.style!.color, AppColors.light.onSurface);
+      }
+      expect(find.semantics.byLabel(RegExp(r'^Thu\s+0 đồng$')), findsOneWidget);
+      expect(find.semantics.byLabel(RegExp(r'^Chi\s+0 đồng$')), findsOneWidget);
+      expect(find.semantics.byLabel(RegExp('₫')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('income has + in income-text, expense − in expense-text', (
+      tester,
+    ) async {
+      setUpTestView(tester);
+      await tester.pumpWidget(
+        themedApp(
+          home: Scaffold(
+            body: PeriodCard(
+              period: currentPeriod(
+                startDay: 1,
+                today: DateTime.utc(2026, 11, 24),
+              ),
+              currency: 'VND',
+              language: AppLanguage.vi,
+              income: 5000000,
+              expense: 392000,
+            ),
+          ),
+        ),
+      );
+      Color colorOf(String text) =>
+          tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
+      expect(colorOf('+5.000.000 ₫'), AppColors.light.incomeText);
+      expect(colorOf('−392.000 ₫'), AppColors.light.expenseText);
+      expect(colorOf('4.608.000 ₫'), AppColors.light.primary);
     });
 
     testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '

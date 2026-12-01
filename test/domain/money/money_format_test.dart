@@ -89,6 +89,46 @@ void main() {
     });
   });
 
+  group('formatMoneyNumber', () {
+    test('the absolute number, grouped by language, without symbol', () {
+      expect(formatMoneyNumber(const Money(392000, 'VND'), vi), '392.000');
+      expect(formatMoneyNumber(const Money(392000, 'VND'), en), '392,000');
+      expect(formatMoneyNumber(const Money(-200000, 'VND'), vi), '200.000');
+      expect(formatMoneyNumber(const Money(150050, 'USD'), vi), '1.500,50');
+      expect(formatMoneyNumber(const Money(150050, 'USD'), en), '1,500.50');
+      expect(formatMoneyNumber(const Money(5, 'EUR'), en), '0.05');
+      expect(formatMoneyNumber(const Money(0, 'VND'), vi), '0');
+    });
+
+    test('trimZeroFraction leaves out a fraction of only zeros', () {
+      expect(
+        formatMoneyNumber(
+          const Money(150000, 'USD'),
+          vi,
+          trimZeroFraction: true,
+        ),
+        '1.500',
+      );
+      expect(formatMoneyNumber(const Money(150000, 'USD'), vi), '1.500,00');
+      expect(
+        formatMoneyNumber(
+          const Money(150050, 'USD'),
+          en,
+          trimZeroFraction: true,
+        ),
+        '1,500.50',
+      );
+      expect(
+        formatMoneyNumber(
+          const Money(392000, 'VND'),
+          vi,
+          trimZeroFraction: true,
+        ),
+        '392.000',
+      );
+    });
+  });
+
   group('parseMoneyInput', () {
     Money vnd(int minor) => Money(minor, 'VND');
     Money usd(int minor) => Money(minor, 'USD');

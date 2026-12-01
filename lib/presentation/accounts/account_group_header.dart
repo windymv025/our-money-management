@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart'
     show boundedAmount;
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -75,15 +75,11 @@ class AccountGroupHeader extends StatelessWidget {
               const SizedBox(width: AppSpacing.spaceSm),
               boundedAmount(
                 width,
-                Text(
-                  formatMoney(total, language),
+                MoneyText(
+                  total,
+                  language: language,
                   textAlign: TextAlign.end,
-                  style: style.copyWith(
-                    color: total.minor < 0
-                        ? colors.expenseText
-                        : colors.onSurface,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style: style,
                 ),
               ),
             ],

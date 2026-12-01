@@ -4,11 +4,11 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -106,14 +106,11 @@ class AccountTotalLine extends StatelessWidget {
               const SizedBox(width: AppSpacing.spaceSm),
               boundedAmount(
                 constraints.maxWidth,
-                Text(
-                  formatMoney(total, language),
+                MoneyText(
+                  total,
+                  language: language,
                   textAlign: TextAlign.end,
-                  style: AppTypography.currencyBody.copyWith(
-                    color: total.minor < 0
-                        ? colors.expenseText
-                        : colors.onSurface,
-                  ),
+                  style: AppTypography.currencyBody,
                 ),
               ),
             ],

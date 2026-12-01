@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -20,11 +20,11 @@ const double accountCardIconSize = 40;
 /// wraps inside it, so the row never overflows.
 const double amountMaxShare = 0.5;
 
-/// [text], an amount, at the end of a row: at most [amountMaxShare] of
-/// [rowWidth], aligned to the end and wrapping inside that width.
-Widget boundedAmount(double rowWidth, Text text) => ConstrainedBox(
+/// [amount] (a [MoneyText]) at the end of a row: at most [amountMaxShare]
+/// of [rowWidth], aligned to the end and wrapping inside that width.
+Widget boundedAmount(double rowWidth, Widget amount) => ConstrainedBox(
   constraints: BoxConstraints(maxWidth: rowWidth * amountMaxShare),
-  child: text,
+  child: amount,
 );
 
 /// DESIGN `account-card`: the type icon, the name (`label-lg`), the type
@@ -125,14 +125,11 @@ class AccountCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.spaceSm),
                 boundedAmount(
                   constraints.maxWidth,
-                  Text(
-                    formatMoney(balance, language),
+                  MoneyText(
+                    balance,
+                    language: language,
                     textAlign: TextAlign.end,
-                    style: AppTypography.currencyBody.copyWith(
-                      color: balance.minor < 0
-                          ? colors.expenseText
-                          : colors.onSurface,
-                    ),
+                    style: AppTypography.currencyBody,
                   ),
                 ),
               ],

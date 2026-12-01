@@ -43,12 +43,17 @@ void setUpTestView(
 }
 
 /// A [MaterialApp] with the OurMoney light and dark themes following the
-/// system brightness, the app's localizations and [home].
-Widget themedApp({required Widget home, TargetPlatform? platform}) {
+/// system brightness, the app's localizations in [locale] (Vietnamese by
+/// default) and [home].
+Widget themedApp({
+  required Widget home,
+  TargetPlatform? platform,
+  Locale locale = fallbackLocale,
+}) {
   return MaterialApp(
     theme: buildAppTheme(Brightness.light, platform: platform),
     darkTheme: buildAppTheme(Brightness.dark, platform: platform),
-    locale: fallbackLocale,
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     debugShowCheckedModeBanner: false,
