@@ -47,9 +47,10 @@ String accountGroupNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// The owner (manage_accounts_and_categories) also gets "Tạo Tài khoản
 /// tiền" (S25), "Tạo nhóm", "Sắp xếp" (a mode with drag handles and Lên /
 /// Xuống buttons), a menu on each group ("Đổi tên nhóm", "Xoá nhóm" when
-/// empty), cards that open S25 to edit, and "Bỏ ẩn" on hidden cards; empty
-/// groups show for the owner only. Editors and viewers only read: no
-/// button, and a tap on a card does nothing (S26 comes with Story 3.13).
+/// empty), and "Bỏ ẩn" on hidden cards; empty groups show for the owner
+/// only. Editors and viewers only read: no button. A tap on a card, hidden
+/// ones included, opens its details (S26, [AppRoutes.accountDetail]) for
+/// every member; S25 opens from there.
 ///
 /// A progress ring shows until the ledger has loaded; with no live
 /// account, the "Chưa có Tài khoản tiền" empty state, as on Home.
@@ -146,8 +147,9 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
 
   void _openNew() => unawaited(context.push(AppRoutes.newMoneyAccount));
 
-  void _openEdit(AccountEntry entry) =>
-      unawaited(context.push(AppRoutes.editMoneyAccount(entry.account.id)));
+  void _openDetail(AccountEntry entry) => context.go(
+    AppRoutes.accountDetail(AppDestination.moneyAccounts, entry.account.id),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +233,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
             language: language,
             showEmptyGroups: canManage,
             showHidden: true,
-            onTapAccount: canManage ? _openEdit : null,
+            onTapAccount: _openDetail,
             sectionTrailing: canManage
                 ? (section) => switch (section.group) {
                     final AccountGroup group => _GroupMenu(

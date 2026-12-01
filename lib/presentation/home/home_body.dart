@@ -112,7 +112,8 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 ///
 /// "Số dư" shows the "Tổng" line and the account groups as on S24
 /// ([AccountSections]: no hidden section, no management buttons, the same
-/// collapsed state) once a live account that is not hidden exists. Until
+/// collapsed state; a tap on a card opens its details, S26 below Home)
+/// once a live account that is not hidden exists. Until
 /// then it is the "Chưa có Tài khoản tiền" empty state: the owner gets
 /// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
 /// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
@@ -216,7 +217,13 @@ class HomeBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.spaceLg),
           _SectionHeading(l10n.homeBalancesHeading),
           if (layout != null && layout.hasVisibleAccounts)
-            AccountSections(layout: layout, language: language)
+            AccountSections(
+              layout: layout,
+              language: language,
+              onTapAccount: (entry) => context.go(
+                AppRoutes.accountDetail(AppDestination.home, entry.account.id),
+              ),
+            )
           else if (ledgerLoading)
             // Still loading: nothing rather than an empty state that the
             // first load may contradict.

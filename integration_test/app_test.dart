@@ -48,14 +48,19 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/reports/account_detail.dart';
+import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -835,6 +840,16 @@ void main() {
     // later edit of another device beats, seen through Home, the review
     // screen and S12; it ends on the hub.
     await _editHistoryAndConflict(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+    );
+    _expectHub(tester, l10n);
+
+    // Story 3.13: S26 of a money account by day, period and year, then the
+    // owner's balance adjustment, and S26 from Home; it ends on the hub.
+    await _accountDetailAndAdjust(
       tester,
       binding,
       l10n,
@@ -3739,6 +3754,146 @@ Future<void> _editHistoryAndConflict(
   await _pumpUntil(tester, () => reviewRow.evaluate().isEmpty);
   final outbox = container.read(syncIssuesRepositoryProvider) as LedgerOutbox;
   expect(outbox.currentIssues.rejected, isEmpty);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.13, from the hub: Hộ › Tài khoản tiền › "Ví E2E" opens S26
+/// (Ngày `25a`, Tháng `25b`, Năm); "Điều chỉnh số dư" with a new balance
+/// shows the difference (`25c`); "Lưu" goes back to S26 with the row tagged
+/// "Điều chỉnh" and the balance entered (`25d`); the server has the
+/// transaction with `origin: adjustment` and the hidden adjustment
+/// category. Then Home's "Số dư" opens S26 below Home. Ends on the hub.
+Future<void> _accountDetailAndAdjust(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String plain(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final store = container.read(ledgerStoreProvider)!;
+  final wallet = store.current.snapshot.accounts.singleWhere(
+    (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+  );
+  final balanceKey = find.byKey(const ValueKey('account-detail-balance'));
+  Finder mode(String name) => find.byKey(ValueKey('account-detail-mode-$name'));
+  final startDay = container
+      .read(currentHouseholdProvider)
+      .value!
+      .periodStartDay;
+  final year = yearOf(
+    CalendarDay.localDateOf(DateTime.now()),
+    startDay: startDay,
+  );
+
+  // 1. S24 › "Ví E2E": S26 by day, with the balance of S24.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navMoneyAccounts),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  final card = find.byKey(ValueKey('account-card-${wallet.id}'));
+  await _pumpUntilFound(tester, card);
+  await _tap(tester, card);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  expect(
+    router.state.uri.path,
+    AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id),
+  );
+  final before = accountBalance(wallet, store.current.snapshot);
+  expect(
+    find.descendant(of: balanceKey, matching: find.text(plain(before.minor))),
+    findsOneWidget,
+  );
+  expect(find.byKey(const ValueKey('account-detail-totals')), findsOneWidget);
+  await takeScreenshot(binding, tester, '25a-account-days');
+
+  // 2. Tháng, then Năm.
+  await _tap(tester, mode('month'));
+  expect(find.text(l10n.accountDetailYearLabel('$year')), findsWidgets);
+  await takeScreenshot(binding, tester, '25b-account-months');
+  await _tap(tester, mode('year'));
+  expect(
+    find.byKey(
+      ValueKey(
+        'account-detail-row-${yearRange(year, startDay: startDay).first.iso}',
+      ),
+    ),
+    findsOneWidget,
+  );
+  await _tap(tester, mode('day'));
+
+  // 3. "Điều chỉnh số dư" to 5.000.000: the difference, then "Lưu".
+  const target = 5000000;
+  final difference = target - before.minor;
+  expect(difference, isNot(0));
+  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
+  expect(find.byType(AppBottomNav), findsNothing);
+  for (final name in [
+    AmountKey.ofDigit(5).name,
+    AmountKey.tripleZero.name,
+    AmountKey.tripleZero.name,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-$name')));
+  }
+  final signed = formatSignedMoney(
+    Money(difference, 'VND'),
+    AmountTone.income,
+    language,
+  );
+  expect(find.text(l10n.balanceAdjustmentDifference(signed)), findsOneWidget);
+  await takeScreenshot(binding, tester, '25c-balance-adjustment');
+  await _tap(tester, find.byKey(const ValueKey('balance-adjustment-save')));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: balanceKey, matching: find.text(plain(target))),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.bookAdjustmentTag));
+  await takeScreenshot(binding, tester, '25d-account-adjusted');
+
+  // 4. The server has the adjustment and its hidden category.
+  final kind = difference > 0 ? CategoryKind.income : CategoryKind.expense;
+  final adjustment = await _readTransactionWhere(
+    householdId,
+    (fields) => fields['origin']?['stringValue'] == 'adjustment',
+  );
+  expect(adjustment['kind']?['stringValue'], kind.wireName);
+  expect(adjustment['account_id']?['stringValue'], wallet.id);
+  expect(
+    int.parse('${adjustment['amount']?['integerValue']}'),
+    difference.abs(),
+  );
+  final categoryId = adjustmentCategoryId(householdId, kind);
+  expect(adjustment['category_id']?['stringValue'], categoryId);
+  final categories = await _readLedgerDocs(householdId, 'categories', 0);
+  final category = categories.singleWhere(
+    (doc) => doc['id']?['stringValue'] == categoryId,
+  );
+  expect(category['hidden']?['booleanValue'], isTrue);
+
+  // 5. Home › "Số dư": the card opens S26 below Home.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  final homeCard = find.byKey(ValueKey('account-card-${wallet.id}'));
+  await _pumpUntilFound(tester, homeCard);
+  await _tap(tester, homeCard);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  expect(
+    router.state.uri.path,
+    AppRoutes.accountDetail(AppDestination.home, wallet.id),
+  );
 
   // Back to the hub.
   router.go(AppRoutes.household);

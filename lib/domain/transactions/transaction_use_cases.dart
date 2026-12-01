@@ -16,6 +16,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
@@ -385,7 +386,8 @@ bool canChangeTransaction(Transaction tx, String uid) {
   return !sides.any((side) => side is PrivateFundOf) || tx.createdBy == uid;
 }
 
-/// Every transaction use case (Stories 3.8, 3.9 and 3.11), on one writer.
+/// Every transaction use case (Stories 3.8, 3.9, 3.11 and 3.13), on one
+/// writer.
 final class TransactionUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
   /// of new transactions (UUID v7 by default).
@@ -397,7 +399,8 @@ final class TransactionUseCases {
       recordTransfer = RecordTransfer(writer, newId: newId),
       updateTransfer = UpdateTransfer(writer),
       deleteTransfer = DeleteTransfer(writer),
-      restoreTransfer = RestoreTransfer(writer);
+      restoreTransfer = RestoreTransfer(writer),
+      adjustBalance = AdjustBalance(writer, newId: newId);
 
   /// See [RecordTransaction].
   final RecordTransaction record;
@@ -422,6 +425,9 @@ final class TransactionUseCases {
 
   /// See [RestoreTransfer].
   final RestoreTransfer restoreTransfer;
+
+  /// See [AdjustBalance].
+  final AdjustBalance adjustBalance;
 }
 
 /// The account the record form starts with for user [uid]: the account of

@@ -104,7 +104,7 @@ List<BookDay> bookDays(
   required CalendarDay to,
   required String mainCurrency,
 }) {
-  final fees = _shownFees(snapshot);
+  final fees = shownFeesOf(snapshot);
   final byDay = <CalendarDay, _DayBuilder>{};
   for (final transaction in snapshot.transactions) {
     final day = transaction.occurredOn;
@@ -127,7 +127,7 @@ List<BookDay> bookDays(
         day: day,
         income: byDay[day]!.income,
         expense: byDay[day]!.expense,
-        entries: byDay[day]!.entries..sort(_newestFirst),
+        entries: byDay[day]!.entries..sort(compareRowsNewestFirst),
       ),
   ];
 }
@@ -136,7 +136,7 @@ List<BookDay> bookDays(
 /// dịch gần đây", UX-DR124): the same rows as [bookDays], ordered by
 /// `occurredOn` (newest first), then as within a day.
 List<BookEntry> recentEntries(LedgerSnapshot snapshot, {int count = 5}) {
-  final fees = _shownFees(snapshot);
+  final fees = shownFeesOf(snapshot);
   final entries = <BookEntry>[];
   for (final transaction in snapshot.transactions) {
     if (!ledgerVisibility(transaction, snapshot).isShown) continue;
@@ -145,7 +145,7 @@ List<BookEntry> recentEntries(LedgerSnapshot snapshot, {int count = 5}) {
   }
   entries.sort((a, b) {
     final byDay = b.transaction.occurredOn.compareTo(a.transaction.occurredOn);
-    return byDay != 0 ? byDay : _newestFirst(a, b);
+    return byDay != 0 ? byDay : compareRowsNewestFirst(a, b);
   });
   return entries.length <= count ? entries : entries.sublist(0, count);
 }
@@ -158,7 +158,7 @@ BookEntry? bookEntryOf(LedgerSnapshot snapshot, String id) {
   if (transaction == null) return null;
   if (!ledgerVisibility(transaction, snapshot).isShown) return null;
   if (transaction is! Transfer) return BookEntry(transaction);
-  return BookEntry(transaction, fee: _shownFees(snapshot)[id]);
+  return BookEntry(transaction, fee: shownFeesOf(snapshot)[id]);
 }
 
 /// The row of [transaction], which shows, or `null` when it is the fee of
@@ -178,9 +178,10 @@ BookEntry? _entryOf(
   );
 }
 
-/// The fee that shows of each transfer, by transfer ID. Should a transfer
-/// have two, the one with the larger ID is kept, so the choice is stable.
-Map<String, Expense> _shownFees(LedgerSnapshot snapshot) {
+/// The fee that shows of each transfer of [snapshot], by transfer ID.
+/// Should a transfer have two, the one with the larger ID is kept, so the
+/// choice is stable.
+Map<String, Expense> shownFeesOf(LedgerSnapshot snapshot) {
   final fees = <String, Expense>{};
   for (final transaction in snapshot.transactions) {
     if (transaction is! Expense) continue;
@@ -195,9 +196,9 @@ Map<String, Expense> _shownFees(LedgerSnapshot snapshot) {
   return fees;
 }
 
-/// Orders two rows of one day: `occurredAt`, then `createdAt`, then `id`,
-/// all newest (or last) first.
-int _newestFirst(BookEntry a, BookEntry b) {
+/// Orders two rows of one day as [bookDays] does: `occurredAt`, then
+/// `createdAt`, then `id`, all newest (or last) first.
+int compareRowsNewestFirst(BookEntry a, BookEntry b) {
   final x = a.transaction;
   final y = b.transaction;
   final byMoment = y.occurredAt.compareTo(x.occurredAt);

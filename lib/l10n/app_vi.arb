@@ -2998,5 +2998,197 @@
         "type": "int"
       }
     }
+  },
+  "accountDetailViewDay": "Ngày",
+  "@accountDetailViewDay": {
+    "description": "Money account details (S26): the switcher choice showing one period day by day."
+  },
+  "accountDetailViewMonth": "Tháng",
+  "@accountDetailViewMonth": {
+    "description": "Money account details (S26): the switcher choice showing one year period by period."
+  },
+  "accountDetailViewYear": "Năm",
+  "@accountDetailViewYear": {
+    "description": "Money account details (S26): the switcher choice showing every year."
+  },
+  "accountDetailViewSwitcher": "Xem theo",
+  "@accountDetailViewSwitcher": {
+    "description": "Money account details (S26): screen reader label of the Day / Month / Year switcher."
+  },
+  "accountDetailCurrentBalance": "Số dư hiện tại",
+  "@accountDetailCurrentBalance": {
+    "description": "Money account details (S26): label above the account's balance now."
+  },
+  "accountDetailInflow": "Tiền vào",
+  "@accountDetailInflow": {
+    "description": "Money account details (S26): what came into the account over the range shown."
+  },
+  "accountDetailOutflow": "Tiền ra",
+  "@accountDetailOutflow": {
+    "description": "Money account details (S26): what went out of the account over the range shown."
+  },
+  "accountDetailClosingBalance": "Số dư cuối kỳ",
+  "@accountDetailClosingBalance": {
+    "description": "Money account details (S26): the balance at the end of the range shown."
+  },
+  "accountDetailDayClosing": "Số dư cuối ngày: {amount}",
+  "@accountDetailDayClosing": {
+    "description": "Money account details (S26): under a day heading, the balance at the end of that day; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowClosing": "Số dư cuối: {amount}",
+  "@accountDetailRowClosing": {
+    "description": "Money account details (S26): on a period or year row, the balance at its end; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowSpoken": "{label}. Tiền vào {inflow}, Tiền ra {outflow}, Số dư cuối {closing}",
+  "@accountDetailRowSpoken": {
+    "description": "Money account details (S26): what a screen reader says for a day heading or a period or year row; label is the day, period or year, the others spoken amounts.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "inflow": {
+        "type": "String"
+      },
+      "outflow": {
+        "type": "String"
+      },
+      "closing": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowSpokenNoBalance": "{label}. Tiền vào {inflow}, Tiền ra {outflow}",
+  "@accountDetailRowSpokenNoBalance": {
+    "description": "Money account details (S26) of a debit card, which has no balance: what a screen reader says for a day heading or a period or year row.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "inflow": {
+        "type": "String"
+      },
+      "outflow": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailMonthLabel": "Tháng {month}/{year}",
+  "@accountDetailMonthLabel": {
+    "description": "Money account details (S26): a period that starts on the 1st, such as \"Tháng 11/2026\".",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailYearLabel": "Năm {year}",
+  "@accountDetailYearLabel": {
+    "description": "Money account details (S26): a year, such as \"Năm 2026\".",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailPreviousPeriod": "Kỳ trước",
+  "@accountDetailPreviousPeriod": {
+    "description": "Money account details (S26): button to the period before (Day view)."
+  },
+  "accountDetailNextPeriod": "Kỳ sau",
+  "@accountDetailNextPeriod": {
+    "description": "Money account details (S26): button to the period after (Day view)."
+  },
+  "accountDetailPreviousYear": "Năm trước",
+  "@accountDetailPreviousYear": {
+    "description": "Money account details (S26): button to the year before (Month view)."
+  },
+  "accountDetailNextYear": "Năm sau",
+  "@accountDetailNextYear": {
+    "description": "Money account details (S26): button to the year after (Month view)."
+  },
+  "accountDetailEmptyRange": "Không có Giao dịch trong khoảng này",
+  "@accountDetailEmptyRange": {
+    "description": "Money account details (S26): the range shown has no transaction of the account."
+  },
+  "accountDetailGoneTitle": "Tài khoản tiền này không còn",
+  "@accountDetailGoneTitle": {
+    "description": "Money account details (S26): the account is missing or deleted."
+  },
+  "accountDetailGoneBody": "Có thể nó đã bị xoá.",
+  "@accountDetailGoneBody": {
+    "description": "Money account details (S26): body under the title when the account is missing or deleted."
+  },
+  "accountDetailEdit": "Sửa",
+  "@accountDetailEdit": {
+    "description": "Money account details (S26): the owner's button to edit the account (S25)."
+  },
+  "accountTagHidden": "Đã ẩn",
+  "@accountTagHidden": {
+    "description": "Tag of a hidden money account on its details (S26)."
+  },
+  "balanceAdjustmentTitle": "Điều chỉnh số dư",
+  "@balanceAdjustmentTitle": {
+    "description": "Title of the balance adjustment screen, and the owner's button to it on the money account details (S26)."
+  },
+  "balanceAdjustmentCurrent": "Số dư hiện tại: {amount}",
+  "@balanceAdjustmentCurrent": {
+    "description": "Balance adjustment: the balance now; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentActualLabel": "Số dư thực tế",
+  "@balanceAdjustmentActualLabel": {
+    "description": "Balance adjustment: label of the amount field where the owner enters the real balance."
+  },
+  "balanceAdjustmentDifference": "Chênh lệch: {amount}",
+  "@balanceAdjustmentDifference": {
+    "description": "Balance adjustment: the actual balance minus the balance now, signed; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentDifferenceUpSpoken": "Chênh lệch: tăng {amount}",
+  "@balanceAdjustmentDifferenceUpSpoken": {
+    "description": "Balance adjustment: what a screen reader says for a difference above zero; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentDifferenceDownSpoken": "Chênh lệch: giảm {amount}",
+  "@balanceAdjustmentDifferenceDownSpoken": {
+    "description": "Balance adjustment: what a screen reader says for a difference below zero; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentMatches": "Số dư đã khớp, không cần điều chỉnh.",
+  "@balanceAdjustmentMatches": {
+    "description": "Balance adjustment: the entered balance is the balance now, so Save is off."
+  },
+  "balanceAdjustmentCategoryName": "Điều chỉnh số dư",
+  "@balanceAdjustmentCategoryName": {
+    "description": "Name of the hidden system category that balance adjustments are filed under, in the language shown when it is created."
   }
 }

@@ -18,6 +18,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -670,6 +671,31 @@ void main() {
         greaterThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
       );
     });
+
+    for (final role in HouseholdRole.values) {
+      testWidgets('${role.name}: a card opens S26 below Home (Story 3.13)', (
+        tester,
+      ) async {
+        final router = await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+          ledger: MemoryLedgerBackend(seeded()),
+        );
+        await tester.ensureVisible(find.text('Techcombank'));
+        await tester.tap(find.text('Techcombank'));
+        await tester.pumpAndSettle();
+        expect(currentPath(router), '/home/account/T');
+        expect(find.byType(AccountDetailScreen), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('account-detail-adjust')),
+          role == HouseholdRole.owner ? findsOneWidget : findsNothing,
+        );
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(currentPath(router), '/home');
+      });
+    }
 
     testWidgets('shares the collapsed groups of S24', (tester) async {
       final collapsed = MemoryCollapsedGroupsRepository()

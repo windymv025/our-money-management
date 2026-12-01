@@ -393,7 +393,10 @@ void main() {
       ),
     );
     await _pumpAccounts(tester, server);
+    // A card opens S26 (Story 3.13), which opens S25 with "Sửa".
     await tester.tap(find.text('Techcombank'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-detail-edit')));
     await tester.pumpAndSettle();
 
     expect(find.text(vi.accountFormEditTitle), findsOneWidget);
@@ -448,7 +451,10 @@ void main() {
       ),
     );
     await _pumpAccounts(tester, server);
+    // A card opens S26 (Story 3.13), which opens S25 with "Sửa".
     await tester.tap(find.text('Thẻ TCB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-detail-edit')));
     await tester.pumpAndSettle();
 
     expect(find.text(vi.accountFormEditTitle), findsOneWidget);

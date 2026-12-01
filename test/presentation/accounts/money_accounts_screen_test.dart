@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
@@ -14,6 +15,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
@@ -121,7 +123,7 @@ MemoryLedgerServer _seeded() {
   return server;
 }
 
-Future<void> _pump(
+Future<GoRouter> _pump(
   WidgetTester tester,
   MemoryLedgerServer server, {
   HouseholdRole role = HouseholdRole.owner,
@@ -129,18 +131,16 @@ Future<void> _pump(
   double textScale = 1,
   Locale locale = fallbackLocale,
   MemoryCollapsedGroupsRepository? collapsed,
-}) async {
-  await pumpShell(
-    tester,
-    location: _path,
-    size: size,
-    textScale: textScale,
-    locale: locale,
-    households: FakeHouseholdRepository.owner(testHousehold(role: role)),
-    ledger: MemoryLedgerBackend(server),
-    collapsedGroups: collapsed,
-  );
-}
+}) => pumpShell(
+  tester,
+  location: _path,
+  size: size,
+  textScale: textScale,
+  locale: locale,
+  households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+  ledger: MemoryLedgerBackend(server),
+  collapsedGroups: collapsed,
+);
 
 void main() {
   late AppLocalizations vi;
@@ -342,18 +342,42 @@ void main() {
   });
 
   group('the owner', () {
-    testWidgets('has the buttons; a card opens S25 to edit it', (tester) async {
-      await _pump(tester, _seeded());
+    testWidgets('has the buttons; a card opens S26, which opens S25 to '
+        'edit it', (tester) async {
+      final router = await _pump(tester, _seeded());
       expect(find.text(vi.homeCreateMoneyAccount), findsOneWidget);
       expect(find.text(vi.accountGroupCreate), findsOneWidget);
       expect(find.text(vi.moneyAccountsReorder), findsOneWidget);
 
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/accounts/T');
+      expect(find.byType(AccountDetailScreen), findsOneWidget);
+      expect(find.byType(AccountFormScreen), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('account-detail-edit')));
+      await tester.pumpAndSettle();
       final form = tester.widget<AccountFormScreen>(
         find.byType(AccountFormScreen),
       );
       expect(form.accountId, 'T');
+    });
+
+    testWidgets('a hidden card opens S26 too', (tester) async {
+      final router = await _pump(tester, _seeded());
+      await tester.scrollUntilVisible(
+        _header(hiddenSectionKey),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(vi.accountSectionHidden(1)));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_card('M'));
+      await tester.tap(_card('M'));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), startsWith('/household/accounts/'));
+      expect(find.byType(AccountDetailScreen), findsOneWidget);
+      expect(find.text(vi.accountTagHidden), findsOneWidget);
     });
 
     testWidgets('"Tạo Tài khoản tiền" opens S25 outside the shell', (
@@ -580,9 +604,9 @@ void main() {
   });
 
   for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
-    testWidgets('${role.name}: reads only; no button, a card does nothing, no '
-        'empty group', (tester) async {
-      await _pump(tester, _seeded(), role: role);
+    testWidgets('${role.name}: reads only; no button, a card opens S26 '
+        'without "Điều chỉnh số dư" or "Sửa", no empty group', (tester) async {
+      final router = await _pump(tester, _seeded(), role: role);
       expect(_card('T'), findsOneWidget);
       expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
       expect(find.text(vi.accountGroupCreate), findsNothing);
@@ -592,6 +616,13 @@ void main() {
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountFormScreen), findsNothing);
+      expect(currentPath(router), '/household/accounts/T');
+      expect(find.byType(AccountDetailScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-detail-adjust')), findsNothing);
+      expect(find.byKey(const ValueKey('account-detail-edit')), findsNothing);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), _path);
       await tester.scrollUntilVisible(
         _header(hiddenSectionKey),
         200,

@@ -11,7 +11,9 @@ import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
 import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
@@ -127,6 +129,44 @@ abstract final class AppRoutes {
   static String editMoneyAccount(String id) =>
       '/money-account/edit/${Uri.encodeComponent(id)}';
 
+  /// The route of the balance adjustment of a money account (Story 3.13):
+  /// a root route, outside the shell, next to [editMoneyAccountPath].
+  static const String balanceAdjustmentPath =
+      '/money-account/adjust/:$moneyAccountIdParameter';
+
+  /// The location of the balance adjustment of account [id]:
+  /// `/money-account/adjust/<id>`.
+  static String balanceAdjustment(String id) =>
+      '/money-account/adjust/${Uri.encodeComponent(id)}';
+
+  /// The route of S26 (money account details) relative to Home.
+  static const String homeAccountDetailSegment =
+      'account/:$moneyAccountIdParameter';
+
+  /// The location of S26 for account [id] below [tab]: under the money
+  /// accounts (`/household/accounts/<id>`) or Home (`/home/account/<id>`),
+  /// so the bottom bar and the sidebar keep the tab it opened from.
+  static String accountDetail(AppDestination tab, String id) {
+    final encoded = Uri.encodeComponent(id);
+    return tab == AppDestination.home
+        ? '${tab.path}/account/$encoded'
+        : '${AppDestination.moneyAccounts.path}/$encoded';
+  }
+
+  /// Whether [path] is S26 ([accountDetail]) itself, not a route below it.
+  static bool isAccountDetailPath(String path) {
+    for (final prefix in [
+      '${AppDestination.moneyAccounts.path}/',
+      '${AppDestination.home.path}/account/',
+    ]) {
+      if (path.startsWith(prefix)) {
+        final rest = path.substring(prefix.length);
+        return rest.isNotEmpty && !rest.contains('/');
+      }
+    }
+    return false;
+  }
+
   /// Funds, under the household.
   static final String funds = AppDestination.funds.path;
 
@@ -214,6 +254,11 @@ abstract final class AppRoutes {
   static String transactionDetail(AppDestination tab, String id) =>
       '${tab.path}/transaction/${Uri.encodeComponent(id)}';
 
+  /// The location of S12 for transaction [id] below the page at [path]
+  /// (S26, `<path>/transaction/<id>`).
+  static String transactionDetailBelow(String path, String id) =>
+      '$path/transaction/${Uri.encodeComponent(id)}';
+
   /// Household settings (S23), under the household.
   static final String householdSettings = AppDestination.householdSettings.path;
 
@@ -246,14 +291,17 @@ abstract final class AppRoutes {
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
-/// [AppRoutes.editMoneyAccount]; so is the category form, at
+/// [AppRoutes.editMoneyAccount], and so is the balance adjustment, at
+/// [AppRoutes.balanceAdjustment]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
 /// [AppRoutes.editTransaction], and the review of the changes that could
 /// not sync, at [AppRoutes.syncReview]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
-/// opened from.
+/// opened from. S26 (money account details) is a child route of the money
+/// accounts and of Home ([AppRoutes.accountDetail]), each with S12 below
+/// it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
 /// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
 /// that was stopped ([RecordDraftResumer]).
@@ -303,6 +351,12 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editMoneyAccountPath,
     builder: (_, state) => AccountFormScreen(
       accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.balanceAdjustmentPath,
+    builder: (_, state) => BalanceAdjustmentScreen(
+      accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
     ),
   ),
   GoRoute(
@@ -377,13 +431,11 @@ List<RouteBase> appRoutes() => [
               ),
               routes: [
                 if (tab == AppDestination.home || tab == AppDestination.book)
-                  GoRoute(
-                    path: AppRoutes.transactionDetailSegment,
-                    builder: (_, state) => TransactionDetailScreen(
-                      tab: tab,
-                      transactionId: state
-                          .pathParameters[AppRoutes.transactionIdParameter]!,
-                    ),
+                  _transactionDetailRoute(tab),
+                if (tab == AppDestination.home)
+                  _accountDetailRoute(
+                    AppDestination.home,
+                    AppRoutes.homeAccountDetailSegment,
                   ),
                 for (final child in AppDestination.values)
                   if (!child.isTabRoot && child.tab == tab)
@@ -418,6 +470,11 @@ List<RouteBase> appRoutes() => [
                         _ => DestinationPage(destination: child),
                       },
                       routes: [
+                        if (child == AppDestination.moneyAccounts)
+                          _accountDetailRoute(
+                            child,
+                            ':${AppRoutes.moneyAccountIdParameter}',
+                          ),
                         if (child == AppDestination.householdMembers)
                           GoRoute(
                             path: ':${AppRoutes.memberUidParameter}',
@@ -436,6 +493,27 @@ List<RouteBase> appRoutes() => [
     ],
   ),
 ];
+
+/// S12 below [tab], at [AppRoutes.transactionDetailSegment] of the route
+/// it is put under.
+GoRoute _transactionDetailRoute(AppDestination tab) => GoRoute(
+  path: AppRoutes.transactionDetailSegment,
+  builder: (_, state) => TransactionDetailScreen(
+    tab: tab,
+    transactionId: state.pathParameters[AppRoutes.transactionIdParameter]!,
+  ),
+);
+
+/// S26 below [tab] at [path], with S12 below it, so Back from S12 returns
+/// to S26.
+GoRoute _accountDetailRoute(AppDestination tab, String path) => GoRoute(
+  path: path,
+  builder: (_, state) => AccountDetailScreen(
+    tab: tab,
+    accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+  ),
+  routes: [_transactionDetailRoute(tab)],
+);
 
 String? _emailExtra(GoRouterState state) => switch (state.extra) {
   final String email => email,

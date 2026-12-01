@@ -1,0 +1,535 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+
+import '../../support/book_harness.dart';
+import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
+import '../../support/shell_harness.dart';
+
+/// The platforms whose golden files are kept: Windows (local) and Linux
+/// (CI).
+const Set<String> _goldenPlatforms = {'linux', 'windows'};
+
+final CalendarDay _nov23 = CalendarDay(2026, 11, 23);
+
+/// "Ví" (1.000.000 ₫ at the start), "Techcombank", and the debit card
+/// "Thẻ" on Techcombank.
+final List<Account> _accounts = [
+  account(
+    bookWalletId,
+    name: 'Ví',
+    type: AccountType.cash,
+    initialBalance: vnd(1000000),
+  ),
+  account(bookBankId, name: 'Techcombank'),
+  account(
+    'card',
+    name: 'Thẻ',
+    type: AccountType.debitCard,
+    linkedAccountId: bookBankId,
+  ),
+  account('hidden', name: 'Cất đi', hidden: true, includeInTotal: false),
+  account('gone', name: 'Đã xoá', deletedAt: DateTime.utc(2026, 11)),
+];
+
+Transaction _at(Transaction tx, CalendarDay day, int hour) => tx.copyWith(
+  occurredOn: day,
+  occurredAt: localAt(day, hour),
+  createdAt: localAt(day, hour),
+  editedAt: localAt(day, hour),
+);
+
+/// 23/11: an expense of 50.000 and an income of 200.000 in "Ví", an
+/// expense of 200.000 with the card; 24/11: a transfer of 100.000 "Ví" →
+/// "Techcombank" with a fee of 3.300; 15/10 an income of 10.000; 1/6/2025
+/// an expense of 5.000. "Ví" ends at 1.051.700 ₫.
+final List<Transaction> _transactions = [
+  _at(
+    expense(
+      'chi',
+      amount: vnd(50000),
+      account: owned(bookWalletId),
+      categoryId: bookFoodId,
+      createdBy: 'test-uid',
+    ),
+    _nov23,
+    9,
+  ),
+  _at(
+    income(
+      'thu',
+      amount: vnd(200000),
+      account: owned(bookWalletId),
+      categoryId: bookSalaryId,
+      createdBy: 'test-uid',
+    ),
+    _nov23,
+    11,
+  ),
+  _at(
+    expense(
+      'card-chi',
+      amount: vnd(200000),
+      account: owned('card'),
+      categoryId: bookFoodId,
+      createdBy: 'test-uid',
+    ),
+    _nov23,
+    12,
+  ),
+  _at(
+    transfer(
+      'ck',
+      amount: vnd(100000),
+      from: owned(bookWalletId),
+      to: owned(bookBankId),
+      createdBy: 'test-uid',
+    ),
+    bookToday,
+    8,
+  ),
+  _at(
+    expense(
+      'ck-fee',
+      amount: vnd(3300),
+      account: owned(bookWalletId),
+      categoryId: bookFeeCategoryId,
+      origin: TransactionOrigin.fee,
+      feeOf: 'ck',
+      createdBy: 'test-uid',
+    ),
+    bookToday,
+    8,
+  ),
+  _at(
+    income(
+      'october',
+      amount: vnd(10000),
+      account: owned(bookWalletId),
+      categoryId: bookSalaryId,
+      createdBy: 'test-uid',
+    ),
+    CalendarDay(2026, 10, 15),
+    9,
+  ),
+  _at(
+    expense(
+      'old',
+      amount: vnd(5000),
+      account: owned(bookWalletId),
+      categoryId: bookFoodId,
+      createdBy: 'test-uid',
+    ),
+    CalendarDay(2025, 6, 1),
+    9,
+  ),
+];
+
+MemoryLedgerServer _server() {
+  final server = MemoryLedgerServer();
+  for (final item in _accounts) {
+    seedAccount(server, item);
+  }
+  for (final item in bookCategories) {
+    seedCategory(server, item);
+  }
+  for (final item in _transactions) {
+    seedTransaction(server, item);
+  }
+  return server;
+}
+
+Future<GoRouter> _pump(
+  WidgetTester tester, {
+  String location = '/household/accounts/$bookWalletId',
+  HouseholdRole role = HouseholdRole.owner,
+  int periodStartDay = 1,
+  Size size = compactSize,
+  MemoryLedgerServer? server,
+}) => pumpShell(
+  tester,
+  location: location,
+  size: size,
+  households: FakeHouseholdRepository.owner(
+    testHousehold(role: role, periodStartDay: periodStartDay),
+  ),
+  ledger: MemoryLedgerBackend(server ?? _server()),
+);
+
+String _money(int minor) => formatMoney(Money(minor, 'VND'), AppLanguage.vi);
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+Finder _day(CalendarDay day) => _key('account-detail-day-${day.iso}');
+
+Finder _row(String id) => _key('account-detail-tx-$id');
+
+Finder _rangeRow(CalendarDay first) => _key('account-detail-row-${first.iso}');
+
+String _rangeLabel(WidgetTester tester) =>
+    tester.widget<Text>(_key('account-detail-range-label')).data!;
+
+Future<void> _tapShown(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder finder) =>
+    tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find
+          .descendant(
+            of: _key('account-detail-list'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+void main() {
+  late AppLocalizations vi;
+
+  setUpAll(() async {
+    vi = await AppLocalizations.delegate.load(fallbackLocale);
+  });
+
+  testWidgets('Ngày: the current period day by day, the totals and the '
+      'balance', (tester) async {
+    await _pump(tester);
+
+    expect(find.byType(AccountDetailScreen), findsOneWidget);
+    expect(find.text('Ví'), findsWidgets);
+    expect(find.text(vi.accountTypeCash), findsOneWidget);
+    expect(find.text(vi.accountDetailCurrentBalance), findsOneWidget);
+    expect(_rangeLabel(tester), 'Tháng 11/2026');
+    final totals = _key('account-detail-totals');
+    expect(
+      find.descendant(of: totals, matching: find.text('+${_money(200000)}')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.text('$minusSign${_money(153300)}'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: totals, matching: find.text(_money(1051700))),
+      findsOneWidget,
+    );
+    // The balance now, at the top.
+    expect(
+      find.descendant(
+        of: _key('account-detail-balance'),
+        matching: find.text(_money(1051700)),
+      ),
+      findsOneWidget,
+    );
+
+    expect(_day(bookToday), findsOneWidget);
+    expect(_row('ck'), findsOneWidget);
+    // The fee is on the transfer's row, never a row of its own.
+    expect(_row('ck-fee'), findsNothing);
+    expect(find.text(vi.bookRowFee('$minusSign${_money(3300)}')), findsOne);
+    await _scrollTo(tester, _row('chi'));
+    expect(_day(_nov23), findsOneWidget);
+    expect(_row('thu'), findsOneWidget);
+    // The card's expense counts on Techcombank, not on "Ví".
+    expect(_row('card-chi'), findsNothing);
+  });
+
+  testWidgets('a day heading reads as one sentence', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+
+    final heading = dayHeadingText(
+      vi,
+      AppLanguage.vi,
+      bookToday,
+      today: bookToday,
+    );
+    expect(
+      find.bySemanticsLabel(
+        vi.accountDetailRowSpoken(
+          heading,
+          '0 đồng',
+          '103.300 đồng',
+          '1.051.700 đồng',
+        ),
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('‹ › go to the period before and after, without end', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await _tapShown(tester, _key('account-detail-previous'));
+    expect(_rangeLabel(tester), 'Tháng 10/2026');
+    expect(_row('october'), findsOneWidget);
+    expect(_row('ck'), findsNothing);
+
+    await _tapShown(tester, _key('account-detail-next'));
+    await _tapShown(tester, _key('account-detail-next'));
+    expect(_rangeLabel(tester), 'Tháng 12/2026');
+    expect(find.text(vi.accountDetailEmptyRange), findsOneWidget);
+  });
+
+  testWidgets('a period that does not start on the 1st shows its days', (
+    tester,
+  ) async {
+    await _pump(tester, periodStartDay: 25);
+
+    expect(_rangeLabel(tester), vi.homePeriodRange('25/10/2026', '24/11/2026'));
+  });
+
+  testWidgets('Tháng: the periods of the year; a tap opens Ngày there', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await _tapShown(tester, _key('account-detail-mode-month'));
+    expect(_rangeLabel(tester), 'Năm 2026');
+    expect(_rangeRow(CalendarDay(2026, 11, 1)), findsOneWidget);
+    expect(_rangeRow(CalendarDay(2026, 12, 1)), findsNothing);
+    expect(
+      find.bySemanticsLabel(
+        RegExp('^${RegExp.escape(vi.accountDetailMonthLabel('10', '2026'))}'),
+      ),
+      findsOneWidget,
+    );
+
+    await _tapShown(tester, _rangeRow(CalendarDay(2026, 10, 1)));
+    expect(_rangeLabel(tester), 'Tháng 10/2026');
+    expect(_row('october'), findsOneWidget);
+  });
+
+  testWidgets('Năm: every year; a tap opens Tháng on that year', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await _tapShown(tester, _key('account-detail-mode-year'));
+    expect(_key('account-detail-range-label'), findsNothing);
+    expect(_rangeRow(CalendarDay(2026, 1, 1)), findsOneWidget);
+    expect(_rangeRow(CalendarDay(2025, 1, 1)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _rangeRow(CalendarDay(2025, 1, 1)),
+        matching: find.text(vi.accountDetailRowClosing(_money(995000))),
+      ),
+      findsOneWidget,
+    );
+
+    await _tapShown(tester, _rangeRow(CalendarDay(2025, 1, 1)));
+    expect(_rangeLabel(tester), 'Năm 2025');
+    expect(_rangeRow(CalendarDay(2025, 12, 1)), findsOneWidget);
+    await _scrollTo(tester, _rangeRow(CalendarDay(2025, 6, 1)));
+    expect(_rangeRow(CalendarDay(2025, 6, 1)), findsOneWidget);
+  });
+
+  testWidgets('the owner has "Điều chỉnh số dư" and "Sửa"', (tester) async {
+    await _pump(tester);
+
+    expect(_key('account-detail-adjust'), findsOneWidget);
+    expect(_key('account-detail-edit'), findsOneWidget);
+  });
+
+  for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+    testWidgets('${role.name}: reads all, without "Điều chỉnh số dư" or '
+        '"Sửa"', (tester) async {
+      await _pump(tester, role: role);
+
+      expect(_row('ck'), findsOneWidget);
+      expect(_key('account-detail-totals'), findsOneWidget);
+      expect(_key('account-detail-adjust'), findsNothing);
+      expect(_key('account-detail-edit'), findsNothing);
+    });
+  }
+
+  testWidgets('a debit card: its own side, no balance, no adjustment', (
+    tester,
+  ) async {
+    await _pump(tester, location: '/household/accounts/card');
+
+    expect(find.text(vi.accountDebitCardLine('Techcombank')), findsOneWidget);
+    expect(_key('account-detail-balance'), findsNothing);
+    expect(_key('account-detail-closing'), findsNothing);
+    expect(_key('account-detail-adjust'), findsNothing);
+    expect(_key('account-detail-edit'), findsOneWidget);
+    expect(_row('card-chi'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _key('account-detail-totals'),
+        matching: find.text('$minusSign${_money(200000)}'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("the linked account counts the card's expense", (tester) async {
+    await _pump(tester, location: '/household/accounts/$bookBankId');
+
+    expect(_row('ck'), findsOneWidget);
+    await _scrollTo(tester, _row('card-chi'));
+    expect(_row('card-chi'), findsOneWidget);
+    // 100.000 in, 200.000 out.
+    expect(
+      find.descendant(
+        of: _key('account-detail-balance'),
+        matching: find.text('$minusSign${_money(100000)}'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a negative closing balance is in expense-text, by day and '
+      'by period; a positive one is not', (tester) async {
+    Color? colorOf(Finder finder) => tester.widget<Text>(finder).style!.color;
+    final colors = AppColors.light;
+
+    await _pump(tester, location: '/household/accounts/$bookBankId');
+    final dayClosing = _key('account-detail-day-closing-${bookToday.iso}');
+    expect(
+      tester.widget<Text>(dayClosing).data,
+      vi.accountDetailDayClosing('$minusSign${_money(100000)}'),
+    );
+    expect(colorOf(dayClosing), colors.expenseText);
+    await _tapShown(tester, _key('account-detail-mode-month'));
+    final novemberClosing = _key('account-detail-row-closing-2026-11-01');
+    expect(
+      tester.widget<Text>(novemberClosing).data,
+      vi.accountDetailRowClosing('$minusSign${_money(100000)}'),
+    );
+    expect(colorOf(novemberClosing), colors.expenseText);
+
+    await _pump(tester);
+    final positive = _key('account-detail-day-closing-${bookToday.iso}');
+    expect(colorOf(positive), colors.onSurfaceVariant);
+  });
+
+  testWidgets('a hidden account left out of the total has both tags', (
+    tester,
+  ) async {
+    await _pump(tester, location: '/household/accounts/hidden');
+
+    expect(find.text(vi.accountTagHidden), findsOneWidget);
+    expect(find.text(vi.accountTagNotInTotal), findsOneWidget);
+    expect(find.text(vi.accountDetailEmptyRange), findsOneWidget);
+  });
+
+  for (final id in ['gone', 'nope']) {
+    testWidgets('a ${id == 'gone' ? 'deleted' : 'missing'} account: '
+        '"Tài khoản tiền này không còn"', (tester) async {
+      await _pump(tester, location: '/household/accounts/$id');
+
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text(vi.accountDetailGoneTitle), findsOneWidget);
+    });
+  }
+
+  testWidgets('while the ledger loads: the skeleton', (tester) async {
+    await pumpBook(
+      tester,
+      location: '/household/accounts/$bookWalletId',
+      ledger: TestLedger(LedgerSnapshot(), loaded: false),
+      settle: false,
+    );
+
+    expect(find.byType(BookSkeleton), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('compact: a row opens S12 below S26; back returns to S26', (
+    tester,
+  ) async {
+    final router = await _pump(tester);
+
+    await _tapShown(tester, _row('ck'));
+    expect(
+      currentPath(router),
+      '/household/accounts/$bookWalletId/transaction/ck',
+    );
+    expect(find.byType(TransactionDetailScreen), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/accounts/$bookWalletId');
+  });
+
+  testWidgets("below Home, S12 opens below Home's S26", (tester) async {
+    final router = await _pump(tester, location: '/home/account/$bookWalletId');
+
+    await _tapShown(tester, _row('ck'));
+    expect(currentPath(router), '/home/account/$bookWalletId/transaction/ck');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/home/account/$bookWalletId');
+  });
+
+  testWidgets('expanded: a row opens the side panel', (tester) async {
+    final router = await _pump(tester, size: expandedSize);
+
+    await _tapShown(tester, _row('ck'));
+    expect(_key('transaction-detail-panel'), findsOneWidget);
+    expect(currentPath(router), '/household/accounts/$bookWalletId');
+  });
+
+  for (final mode in AccountDetailMode.values) {
+    for (final locale in const [Locale('vi'), Locale('en')]) {
+      testWidgets('${mode.name}, 200% text at 360 in ${locale.languageCode}: '
+          'no overflow', (tester) async {
+        await pumpShell(
+          tester,
+          location: '/household/accounts/$bookWalletId',
+          locale: locale,
+          textScale: 2,
+          households: FakeHouseholdRepository.owner(),
+          ledger: MemoryLedgerBackend(_server()),
+        );
+        if (mode != AccountDetailMode.day) {
+          await _tapShown(tester, _key('account-detail-mode-${mode.name}'));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('golden: S26 compact, light', (tester) async {
+    await _pump(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/account_detail_compact.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+}

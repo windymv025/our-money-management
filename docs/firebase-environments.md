@@ -716,6 +716,16 @@ read through the seventh sync channel, and never queried by a screen.
 - **Collapsed sections:** the "Đã ẩn" sections of S30 use the fixed keys
   `_hidden_categories_expense` and `_hidden_categories_income`, collapsed
   by default, kept like the collapsed account groups.
+- **Balance adjustment category (Story 3.13):** a balance adjustment is an
+  income or expense with `origin: adjustment`, filed under the system
+  category "Điều chỉnh số dư" / "Balance adjustment" of its kind. Its ID is
+  fixed per household and kind (`adjustmentCategoryId`, a UUID v5 of
+  `companion` + household ID + `adjustment-category:<kind>`), so two
+  devices create one document. The first adjustment of a kind creates it
+  (`hidden: true`, top level, last `sort_order`, named in the language
+  shown then) in the same write as the transaction; a deleted one is
+  restored. It is an ordinary category document: no new field and no rule
+  of its own.
 
 ## User settings (Story 1.7)
 

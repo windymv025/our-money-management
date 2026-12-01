@@ -113,11 +113,12 @@ String spokenAmountExpression(
 /// DESIGN `amount-input`: the amount field of the record form, the balance
 /// adjustment, budgets and rates (FR-16, FR-45).
 ///
-/// A box with the fixed label "Số tiền", the currency symbol and the typed
-/// expression of [controller] (wrapping when long, with a caret while it
-/// has focus), and under it the result "= 392.000 ₫" in the colour of
-/// [tone] (a negative result in `expense-text`), " (đã làm tròn)" when it was
-/// rounded, or a `field-error` instead when the expression is wrong.
+/// A box with the fixed [label] ("Số tiền" by default), the currency
+/// symbol and the typed expression of [controller] (wrapping when long,
+/// with a caret while it has focus), and under it the result "= 392.000 ₫"
+/// in the colour of [tone] (a negative result in `expense-text`), " (đã làm
+/// tròn)" when it was rounded, or a `field-error` instead when the
+/// expression is wrong.
 ///
 /// A tap gives it focus and calls [onTap]; it never opens the system
 /// keyboard. The numbers come from an `AmountKeypad` on the same
@@ -139,7 +140,12 @@ class AmountInput extends StatefulWidget {
     this.autofocus = false,
     this.onTap,
     this.onSubmitted,
+    this.label,
   });
+
+  /// The fixed label above the expression, "Số tiền" by default (the
+  /// balance adjustment says "Số dư thực tế").
+  final String? label;
 
   /// The expression and its value, shared with the keypad.
   final AmountInputController controller;
@@ -401,7 +407,7 @@ class _AmountInputState extends State<AmountInput> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              l10n.amountInputLabel,
+              widget.label ?? l10n.amountInputLabel,
               style: AppTypography.labelMd.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -433,7 +439,7 @@ class _AmountInputState extends State<AmountInput> {
             if (value.rounded) l10n.amountRoundedSpoken,
           ].join(', ')
         : errorMessage;
-    final label = [l10n.amountInputLabel, ?toneWord].join(', ');
+    final label = [widget.label ?? l10n.amountInputLabel, ?toneWord].join(', ');
     final spokenValue = [
       if (spokenExpression.isNotEmpty) spokenExpression,
       ?spokenOutcome,

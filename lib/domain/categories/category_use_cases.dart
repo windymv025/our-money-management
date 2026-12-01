@@ -89,6 +89,15 @@ int _nextOrder(
   return next;
 }
 
+/// The `sortOrder` a new category of [kind] takes at the level of
+/// [parentId] (the top level when `null`): after every live category
+/// there, hidden ones included; 0 when there is none.
+int nextCategoryOrder(
+  LedgerSnapshot snapshot,
+  CategoryKind kind,
+  String? parentId,
+) => _nextOrder(snapshot, kind, parentId);
+
 /// Saves a new category or the edit of one (the owner only).
 ///
 /// - The name must be 1 to [categoryNameMaxLength] characters after

@@ -439,6 +439,55 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.transactionDetailFee(amount, category));
 
   @override
+  String accountDetailDayClosing(String amount) =>
+      lengthened(_base.accountDetailDayClosing(amount));
+
+  @override
+  String accountDetailRowClosing(String amount) =>
+      lengthened(_base.accountDetailRowClosing(amount));
+
+  @override
+  String accountDetailRowSpoken(
+    String label,
+    String inflow,
+    String outflow,
+    String closing,
+  ) =>
+      lengthened(_base.accountDetailRowSpoken(label, inflow, outflow, closing));
+
+  @override
+  String accountDetailRowSpokenNoBalance(
+    String label,
+    String inflow,
+    String outflow,
+  ) =>
+      lengthened(_base.accountDetailRowSpokenNoBalance(label, inflow, outflow));
+
+  @override
+  String accountDetailMonthLabel(String month, String year) =>
+      lengthened(_base.accountDetailMonthLabel(month, year));
+
+  @override
+  String accountDetailYearLabel(String year) =>
+      lengthened(_base.accountDetailYearLabel(year));
+
+  @override
+  String balanceAdjustmentCurrent(String amount) =>
+      lengthened(_base.balanceAdjustmentCurrent(amount));
+
+  @override
+  String balanceAdjustmentDifference(String amount) =>
+      lengthened(_base.balanceAdjustmentDifference(amount));
+
+  @override
+  String balanceAdjustmentDifferenceUpSpoken(String amount) =>
+      lengthened(_base.balanceAdjustmentDifferenceUpSpoken(amount));
+
+  @override
+  String balanceAdjustmentDifferenceDownSpoken(String amount) =>
+      lengthened(_base.balanceAdjustmentDifferenceDownSpoken(amount));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

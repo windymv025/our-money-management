@@ -12,8 +12,10 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
@@ -45,6 +47,7 @@ import '../support/fake_household_repository.dart';
 import '../support/ledger_fixtures.dart';
 import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
+import '../support/record_harness.dart' show typeOnKeypad;
 import '../support/sync_issues_fixtures.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
@@ -654,6 +657,78 @@ void main() {
           routerOf(tester).go('/home');
           await tester.pumpAndSettle();
           expect(await scrollThrough(), isTrue);
+        });
+
+        testWidgets('S26 by day, by period and by year, and the balance '
+            'adjustment with a difference (Story 3.13)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+              initialBalance: vnd(-1234567890),
+            ).copyWith(hidden: true, includeInTotal: false),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            bookExpense,
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(from: owned('long')),
+            (bookFee as Expense).copyWith(account: owned('long')),
+            expense(
+              'big',
+              amount: vnd(-123456789000),
+              categoryId: bookMarketId,
+              account: owned('long'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+              origin: TransactionOrigin.adjustment,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/household/accounts/long',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(AccountDetailBody), findsOneWidget);
+          final list = find.descendant(
+            of: find.byKey(const ValueKey('account-detail-list')),
+            matching: find.byType(Scrollable),
+          );
+          for (final mode in ['month', 'year']) {
+            // From the top, where the switcher is.
+            await tester.fling(list.first, const Offset(0, 3000), 3000);
+            await tester.pumpAndSettle();
+            final switcher = find.byKey(ValueKey('account-detail-mode-$mode'));
+            await tester.ensureVisible(switcher);
+            await tester.pumpAndSettle();
+            await tester.tap(switcher);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            for (var i = 0; i < 6; i++) {
+              await tester.drag(list.first, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+          }
+
+          routerOf(tester).go('/money-account/adjust/long');
+          await tester.pumpAndSettle();
+          expect(find.byType(BalanceAdjustmentScreen), findsOneWidget);
+          await typeOnKeypad(tester, '−987654321');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('balance-adjustment-difference')),
+            findsOneWidget,
+          );
         });
 
         testWidgets('S11 editing a transfer with a fee, S12 of a deleted '

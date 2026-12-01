@@ -20,8 +20,9 @@ const double transactionDetailPanelWidth = 440;
 /// Opens S12 for transaction [transactionId]: on an expanded window the
 /// side panel on the right ([TransactionDetailPanel]); otherwise the child
 /// route of the tab open (`/home/transaction/<id>` or
-/// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), so the bottom
-/// bar keeps that tab; from the review screen ([AppRoutes.syncReview]),
+/// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), or of S26
+/// when it is open (`<S26>/transaction/<id>`), so the bottom bar keeps
+/// that tab; from the review screen ([AppRoutes.syncReview]),
 /// it goes to S12 below the book (returning `null` at once). The panel
 /// fades in and out (the default 200 ms of [showGeneralDialog]).
 ///
@@ -62,13 +63,21 @@ Future<TransactionDetailResult?> showTransactionDetail(
       );
       return null;
     }
-    final tab =
-        location == AppRoutes.book || location.startsWith('${AppRoutes.book}/')
-        ? AppDestination.book
-        : AppDestination.home;
-    result = await context.push<TransactionDetailResult>(
-      AppRoutes.transactionDetail(tab, transactionId),
-    );
+    if (AppRoutes.isAccountDetailPath(location)) {
+      // Below S26, so Back returns to it and the tab stays.
+      result = await context.push<TransactionDetailResult>(
+        AppRoutes.transactionDetailBelow(location, transactionId),
+      );
+    } else {
+      final tab =
+          location == AppRoutes.book ||
+              location.startsWith('${AppRoutes.book}/')
+          ? AppDestination.book
+          : AppDestination.home;
+      result = await context.push<TransactionDetailResult>(
+        AppRoutes.transactionDetail(tab, transactionId),
+      );
+    }
   }
   if (result != TransactionDetailResult.deleted &&
       returnFocus != null &&
