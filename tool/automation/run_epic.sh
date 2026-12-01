@@ -324,6 +324,32 @@ stop_emulator() {
   EMULATOR_PID=""
 }
 
+# In --batch mode one Emulator runs for the whole story loop: every build,
+# fix and quick-check run reuses it instead of paying a cold start for each
+# emulators:exec. epic_qa starts its own after the loop.
+start_shared_emulator() {
+  [ -n "$(next_story)" ] || return 0
+  [ -f firebase.json ] || return 0
+  local num_before=${NUM:-}
+  NUM=epic-$EPIC
+  start_emulator
+  NUM=$num_before
+  export OURMONEY_SHARED_EMULATOR=1
+  # Prepended: the prompts end with "$UNATTENDED_RULES In that case ...",
+  # which must keep following the 'Ask Vuong' sentence.
+  UNATTENDED_RULES="The Firebase Emulator Suite (demo-ourmoney, ports from firebase.json) is already running for this
+whole run and is shared by every session. Run the Functions and Rules tests directly
+(npm --prefix functions test, npm --prefix test/rules test, or one file as AGENTS.md shows) and the
+automation tests directly against it. Never run emulators:exec or emulators:start, and never stop it.
+$UNATTENDED_RULES"
+}
+
+stop_shared_emulator() {
+  [ "${OURMONEY_SHARED_EMULATOR:-}" = 1 ] || return 0
+  stop_emulator
+  unset OURMONEY_SHARED_EMULATOR
+}
+
 pre_pr_gate() {
   local device body=$LOG_DIR/$NUM-pr-body.md report=$LOG_DIR/$NUM-security-review.md
   device=$(android_device)
@@ -635,6 +661,7 @@ run_batch() {
     log "resuming open PR #$PR"
   else
     git merge -q --no-edit main || stop "merging main into $BRANCH conflicts; resolve it by hand, commit, rerun"
+    start_shared_emulator
     while :; do
       KEY=""
       STATUS=""
@@ -653,6 +680,7 @@ run_batch() {
         exit 0
       fi
     done
+    stop_shared_emulator
     [ "$(git rev-list --count main..HEAD)" -gt 0 ] || { log "epic $EPIC: nothing to merge"; exit 0; }
   fi
 
