@@ -1,6 +1,7 @@
-// Recording income and expenses (Story 3.8, FR-14): the use case behind
-// S11, and the pure functions the form reads its defaults from. Transfers
-// and their fee are in `transfer_use_cases.dart` (Story 3.9).
+// Recording, editing, deleting and restoring income and expenses (Stories
+// 3.8 and 3.11, FR-14): the use cases behind S11, S12 and the trash (S33),
+// and the pure functions the form reads its defaults from. Transfers and
+// their fee are in `transfer_use_cases.dart` (Story 3.9).
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -17,6 +18,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
 
 /// What the record form sends to record an income or an expense.
 @immutable
@@ -199,12 +201,199 @@ final class RecordTransaction {
   }
 }
 
-/// Every transaction use case (Stories 3.8 and 3.9), on one writer.
+/// Edits the stored income or expense `before` into a draft (the owner and
+/// editors; the screen and the rules check the role).
+///
+/// [InvalidDataFailure], with nothing written, when:
+///
+/// - `before` is a transfer ([UpdateTransfer] edits those) or is deleted;
+/// - the draft is of another kind: the kind never changes (AD-12);
+/// - the amount is zero, or in another currency than the account;
+/// - the account cannot take new transactions ([pickableAccount]), unless
+///   it is the account the transaction is on now and is not deleted;
+/// - the category cannot take a new transaction of the kind
+///   ([isPickableCategory]), unless it is the category the transaction has
+///   now.
+///
+/// The ID, origin, `feeOf`, creator and creation time stay; the rate stays
+/// only while the currency does. The note is trimmed, the tags trimmed
+/// without blanks and repeats. The writer stamps who edited it and when,
+/// and adds the history entry.
+final class UpdateTransaction {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Edits [before] into [draft] and returns the transaction as written.
+  Future<Result<Transaction, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transaction before,
+    required TransactionDraft draft,
+  }) async {
+    final (AccountRef? keptAccount, String? keptCategory) = switch (before) {
+      Income(:final account, :final categoryId) ||
+      Expense(:final account, :final categoryId) => (account, categoryId),
+      Transfer() => (null, null),
+    };
+    if (keptAccount == null ||
+        before.deletedAt != null ||
+        draft.kind != before.kind) {
+      return const Err(InvalidDataFailure());
+    }
+    final account = _entryAccount(snapshot, draft.accountId, keptAccount);
+    if (account == null ||
+        (draft.categoryId != keptCategory &&
+            !isPickableCategory(snapshot, draft.categoryId, draft.kind)) ||
+        draft.amount.currency != account.currency ||
+        draft.amount.minor == 0) {
+      return const Err(InvalidDataFailure());
+    }
+    final accountRef = switch (keptAccount) {
+      Owned(:final accountId) when accountId == account.id => keptAccount,
+      _ => AccountRef.owned(account.id),
+    };
+    // A rate stays only for an amount still in the currency it was for.
+    final fxToMain = draft.amount.currency == before.amount.currency
+        ? before.fxToMain
+        : null;
+    final occurredAt = draft.occurredAt.toUtc();
+    final note = draft.note.trim();
+    final tags = normalizeTags(draft.tags);
+    final after = switch (before) {
+      Income() => before.copyWith(
+        amount: draft.amount,
+        fxToMain: fxToMain,
+        occurredOn: draft.occurredOn,
+        occurredAt: occurredAt,
+        account: accountRef,
+        categoryId: draft.categoryId,
+        note: note,
+        tags: tags,
+      ),
+      Expense() => before.copyWith(
+        amount: draft.amount,
+        fxToMain: fxToMain,
+        occurredOn: draft.occurredOn,
+        occurredAt: occurredAt,
+        account: accountRef,
+        categoryId: draft.categoryId,
+        note: note,
+        tags: tags,
+      ),
+      Transfer() => before,
+    };
+    if (validateTransaction(after).isErr) {
+      return const Err(InvalidDataFailure());
+    }
+    final result = await _writer.write([
+      LedgerOperation(TransactionChange.update(before: before, after: after)),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok(:final value) => Ok(
+        RecordTransaction._written(value, after.id) ?? after,
+      ),
+    };
+  }
+
+  /// The account [id] when an income or expense may use it: a pickable
+  /// account ([pickableAccount]), or the account the transaction is on now
+  /// ([kept]) as long as it is not deleted.
+  static Account? _entryAccount(
+    LedgerSnapshot snapshot,
+    String id,
+    AccountRef kept,
+  ) {
+    final pickable = pickableAccount(snapshot, id);
+    if (pickable != null) return pickable;
+    if (kept case Owned(:final accountId) when accountId == id) {
+      final account = snapshot.account(id);
+      if (account != null && account.deletedAt == null) return account;
+    }
+    return null;
+  }
+}
+
+/// Soft-deletes a stored income or expense; it goes to the trash, where
+/// [RestoreTransaction] brings it back within [restoreWindow].
+///
+/// [InvalidDataFailure], with nothing written, when it is a transfer
+/// ([DeleteTransfer] deletes those, with their fee) or already deleted.
+final class DeleteTransaction {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Deletes [transaction] (as stored).
+  Future<Result<void, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transaction transaction,
+  }) async {
+    if (transaction is Transfer || transaction.deletedAt != null) {
+      return const Err(InvalidDataFailure());
+    }
+    final result = await _writer.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok() => const Ok(null),
+    };
+  }
+}
+
+/// Restores a deleted income or expense from the trash.
+///
+/// [InvalidDataFailure], with nothing written, when it is a transfer
+/// ([RestoreTransfer] restores those, with their fee), is not deleted, or
+/// its restore window is over at `now` ([canRestore]).
+final class RestoreTransaction {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Restores [transaction] (as stored).
+  Future<Result<void, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transaction transaction,
+    required DateTime now,
+  }) async {
+    if (transaction is Transfer || !canRestore(transaction, now)) {
+      return const Err(InvalidDataFailure());
+    }
+    final result = await _writer.write([
+      LedgerOperation(TransactionChange.restore(transaction)),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok() => const Ok(null),
+    };
+  }
+}
+
+/// Whether user [uid] may edit, delete or restore [tx]: not when one of its
+/// sides is a private fund alias and someone else created it (the rules'
+/// `creatorIfFundAlias`). The role is checked apart.
+bool canChangeTransaction(Transaction tx, String uid) {
+  final sides = switch (tx) {
+    Income(:final account) || Expense(:final account) => [account],
+    Transfer(:final from, :final to) => [from, to],
+  };
+  return !sides.any((side) => side is PrivateFundOf) || tx.createdBy == uid;
+}
+
+/// Every transaction use case (Stories 3.8, 3.9 and 3.11), on one writer.
 final class TransactionUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
   /// of new transactions (UUID v7 by default).
   new(LedgerWriter writer, {String Function()? newId})
     : record = RecordTransaction(writer, newId: newId),
+      update = UpdateTransaction(writer),
+      delete = DeleteTransaction(writer),
+      restore = RestoreTransaction(writer),
       recordTransfer = RecordTransfer(writer, newId: newId),
       updateTransfer = UpdateTransfer(writer),
       deleteTransfer = DeleteTransfer(writer),
@@ -212,6 +401,15 @@ final class TransactionUseCases {
 
   /// See [RecordTransaction].
   final RecordTransaction record;
+
+  /// See [UpdateTransaction].
+  final UpdateTransaction update;
+
+  /// See [DeleteTransaction].
+  final DeleteTransaction delete;
+
+  /// See [RestoreTransaction].
+  final RestoreTransaction restore;
 
   /// See [RecordTransfer].
   final RecordTransfer recordTransfer;

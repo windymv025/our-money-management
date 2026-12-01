@@ -21,6 +21,7 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
@@ -510,4 +511,35 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('a row deleted from the panel: the row now at its place (the '
+      'next, or the one before for the last) is selected and the table has '
+      'the focus; then the empty state', (tester) async {
+    final server = bookServer(_numbered(3));
+    await pumpRecord(tester, server, location: '/book', size: expandedSize);
+
+    Future<void> deleteRow(String note) async {
+      await tester.tap(_inTable(find.text(note)));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionDetailPanel), findsOneWidget);
+      await deleteFromDetail(tester);
+      expect(find.byType(TransactionDetailPanel), findsNothing);
+      expect(
+        find.byKey(const ValueKey('transaction-deleted-snackbar')),
+        findsOneWidget,
+      );
+    }
+
+    await deleteRow('n1');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'BookTable');
+    expect(_focusedNote(tester), 'n2');
+
+    await deleteRow('n2');
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'BookTable');
+    expect(_focusedNote(tester), 'n0');
+
+    await deleteRow('n0');
+    expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
+  });
 }

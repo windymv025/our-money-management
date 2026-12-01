@@ -708,6 +708,22 @@ describe('write protocol (AD-12)', () => {
     );
   });
 
+  it('delete wins over an edit in either order, and the document is restored after', async () => {
+    // Device B deleted at T1; device A edited at T2 > T1 and reached the server first.
+    const t1 = ago(10 * MINUTE);
+    const t2 = ago(5 * MINUTE);
+    const hid = await household('delete-wins', seedExpense(OWNER, { note: 'edited', ...stored('update', OWNER, { editedAt: t2 }) }));
+    const db = dbOf(OWNER);
+    await assertSucceeds(
+      db.doc(txPath(hid)).set({ deleted_at: t1, ...stamp('delete', OWNER, { editedAt: t1 }) }, { merge: true }),
+    );
+    // The other order: the edit at T2 reaches the server after the delete at T1.
+    await assertFails(
+      db.doc(txPath(hid)).set({ note: 'late edit', ...stamp('update', OWNER, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+    await assertSucceeds(db.doc(txPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+  });
+
   it('restore within 30 days of the deletion, not after; accounts any time', async () => {
     const deleted = (serverAt: Timestamp): Record<string, unknown> => ({
       deleted_at: serverAt,

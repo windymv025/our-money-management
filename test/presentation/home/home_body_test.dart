@@ -36,6 +36,7 @@ import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
+import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
@@ -1263,5 +1264,35 @@ void main() {
       );
       semantics.dispose();
     });
+  });
+
+  testWidgets('a recent row deleted from S12 gives the focus to the next '
+      'row, the one before for the last, then "Chưa có Giao dịch nào."', (
+    tester,
+  ) async {
+    final server = bookServer([
+      bookExpenseAt('a', bookToday, 9),
+      bookExpenseAt('b', bookToday, 8),
+      bookExpenseAt('c', bookYesterday, 7),
+    ]);
+    await pumpRecord(tester, server);
+
+    Future<void> deleteRow(String id) async {
+      final row = homeRecentRow(id);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await deleteFromDetail(tester);
+      expect(homeRecentRow(id), findsNothing);
+    }
+
+    await deleteRow('b');
+    expect(hasFocusIn(homeRecentRow('c')), isTrue);
+    await deleteRow('c');
+    expect(hasFocusIn(homeRecentRow('a')), isTrue);
+    await deleteRow('a');
+    expect(find.byKey(const ValueKey('home-recent-empty')), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
   });
 }

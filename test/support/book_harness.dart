@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -19,6 +20,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'fake_household_repository.dart';
 import 'fake_members_repository.dart';
 import 'ledger_fixtures.dart';
+import 'ledger_seed.dart';
 import 'shell_harness.dart';
 
 // Helpers of the book tests (Story 3.10).
@@ -231,3 +233,64 @@ Future<void> scrollBookTo(WidgetTester tester, Finder finder) =>
           )
           .first,
     );
+
+// Helpers of the edit, delete and trash tests (Story 3.11).
+
+/// A memory server with [bookAccounts], [bookCategories] and
+/// [transactions] (by default the matrix day).
+MemoryLedgerServer bookServer([List<Transaction>? transactions]) {
+  final server = MemoryLedgerServer();
+  for (final item in bookAccounts) {
+    seedAccount(server, item);
+  }
+  for (final item in bookCategories) {
+    seedCategory(server, item);
+  }
+  for (final item
+      in transactions ?? [bookExpense, bookIncome, bookTransfer, bookFee]) {
+    seedTransaction(server, item);
+  }
+  return server;
+}
+
+/// An expense [id] of 10.000 ₫ "Ăn uống" from "Ví" on [day] at [hour], by
+/// the user.
+Transaction bookExpenseAt(String id, CalendarDay day, int hour) => expense(
+  id,
+  amount: vnd(10000),
+  categoryId: bookFoodId,
+  account: owned(bookWalletId),
+  occurredOn: day,
+  occurredAt: localAt(day, hour),
+  note: 'Ghi chú $id',
+  createdBy: 'test-uid',
+).copyWith(createdAt: localAt(day, hour), editedAt: localAt(day, hour));
+
+/// The stored document of transaction [id] of the shared book.
+Map<String, Object?>? storedTransaction(MemoryLedgerServer server, String id) =>
+    server.document('households/$testHouseholdId/transactions/$id');
+
+/// Whether the primary focus is [finder] or inside it.
+bool hasFocusIn(Finder finder) {
+  final focused = FocusManager.instance.primaryFocus?.context;
+  if (focused == null) return false;
+  final target = finder.evaluate().single;
+  if (focused == target) return true;
+  var found = false;
+  focused.visitAncestorElements((element) {
+    found = element == target;
+    return !found;
+  });
+  return found;
+}
+
+/// Deletes the transaction open in S12: "Xoá", then "Xoá" in the dialog.
+Future<void> deleteFromDetail(WidgetTester tester) async {
+  final delete = find.byKey(const ValueKey('transaction-detail-delete'));
+  await tester.ensureVisible(delete);
+  await tester.pumpAndSettle();
+  await tester.tap(delete);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('transaction-delete-confirm')));
+  await tester.pumpAndSettle();
+}

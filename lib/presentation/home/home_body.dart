@@ -13,6 +13,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -161,8 +162,20 @@ class HomeBody extends ConsumerWidget {
 /// ([TransactionRow], the time written as "Hôm nay, 10:15" or the day and
 /// the time), each opening S12. While the ledger has its first load
 /// ([loading]), three skeleton rows; once loaded without any transaction,
-/// "Chưa có Giao dịch nào." and no "Xem tất cả".
-class _RecentTransactions extends ConsumerWidget {
+/// "Chưa có Giao dịch nào." and no "Xem tất cả". A row deleted from its
+/// details gives the focus to the next row, the one before when it was the
+/// last, or "Chưa có Giao dịch nào." ([RowFocusGroup]).
+class _RecentTransactions extends StatelessWidget {
+  const new({required this.loading});
+
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) =>
+      RowFocusGroup(child: _RecentTransactionsList(loading: loading));
+}
+
+class _RecentTransactionsList extends ConsumerWidget {
   const new({required this.loading});
 
   final bool loading;
@@ -172,14 +185,19 @@ class _RecentTransactions extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final entries = ref.watch(recentEntriesProvider) ?? const <BookEntry>[];
+    final rowFocus = RowFocusGroup.maybeOf(context)
+      ?..order = [for (final entry in entries) entry.transaction.id];
     final Widget content;
     if (loading) {
       content = const BookSkeleton.rows(rowCount: 3);
     } else if (entries.isEmpty) {
-      content = Text(
-        l10n.homeRecentEmpty,
-        key: const ValueKey('home-recent-empty'),
-        style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+      content = Focus(
+        focusNode: rowFocus?.emptyFocus,
+        child: Text(
+          l10n.homeRecentEmpty,
+          key: const ValueKey('home-recent-empty'),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        ),
       );
     } else {
       content = Column(

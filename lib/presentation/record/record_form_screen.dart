@@ -20,6 +20,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
@@ -119,15 +120,31 @@ bool _offersCategoryOf(
 /// ([RecordDraftRepository]) until the form is saved or discarded, so it
 /// survives the app being stopped; a form that opens with a draft is filled
 /// from it. Closing a form with data asks "Bỏ Giao dịch này?" first.
+///
+/// With [transactionId] it edits that saved transaction ("Sửa Giao dịch",
+/// Story 3.11): the fields start with its values (a hidden category or
+/// account it is on stays), the kind is shown but locked, nothing is read
+/// from or kept as a draft (the draft of a new transaction stays as it is),
+/// and "Lưu" writes an update ([UpdateTransaction], [UpdateTransfer]); a
+/// day and time left as they were keep the stored `occurredOn` and
+/// `occurredAt`. Closing with changes asks "Bỏ thay đổi?".
 class RecordFormScreen extends ConsumerStatefulWidget {
-  /// Creates S11 on the tab [kind].
-  const new({super.key, required this.kind, this.panel = false});
+  /// Creates S11 on the tab [kind], or editing [transactionId].
+  const new({
+    super.key,
+    required this.kind,
+    this.panel = false,
+    this.transactionId,
+  });
 
-  /// The tab it opens on (a draft wins over it).
+  /// The tab it opens on (a draft wins over it); ignored when editing.
   final TransactionKind kind;
 
   /// Whether it fills the expanded window's dialog instead of a page.
   final bool panel;
+
+  /// The saved transaction it edits, or `null` for a new one.
+  final String? transactionId;
 
   @override
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
@@ -188,10 +205,22 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeFocus.addListener(_textFieldFocusChanged);
     _amountFocus.addListener(_amountFocusChanged);
     _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
+    // Editing leaves the draft of a new transaction alone.
+    if (_editing) return;
     // A form open in this run: no draft is opened again by itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(recordDraftCheckedProvider.notifier).markChecked();
     });
+  }
+
+  /// Whether the form edits a saved transaction.
+  bool get _editing => widget.transactionId != null;
+
+  /// The transaction being edited as stored now, or `null` when it is not
+  /// in [snapshot] (or the form records a new one).
+  Transaction? _stored(LedgerSnapshot snapshot) {
+    final id = widget.transactionId;
+    return id == null ? null : snapshot.transaction(id);
   }
 
   @override
@@ -266,6 +295,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     LedgerScope scope,
     AppLanguage language,
   ) {
+    if (_editing) {
+      _initializeEdit(snapshot, household, language);
+      return;
+    }
     final draft = _draft;
     var expression = '';
     var note = '';
@@ -358,6 +391,70 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _initial = _values;
   }
 
+  /// Fills the form from the transaction it edits, once: its kind, amount,
+  /// category, account (the sides of a transfer), live fee, day and time,
+  /// note and tags, kept even when they could no longer be picked. A
+  /// transaction not in the ledger leaves the form empty; "Lưu" then says
+  /// it was deleted.
+  void _initializeEdit(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    AppLanguage language,
+  ) {
+    final tx = _stored(snapshot);
+    String? categoryId;
+    String? accountId;
+    String? toAccountId;
+    String? feeCategoryId;
+    var feeText = '';
+    var when = ref.read(appClockProvider)();
+    if (tx != null) {
+      _kind = tx.kind;
+      String? ownedId(AccountRef side) => switch (side) {
+        Owned(:final accountId) => accountId,
+        PrivateFundOf() => null,
+      };
+      switch (tx) {
+        case Income(:final account, categoryId: final category) ||
+            Expense(:final account, categoryId: final category):
+          categoryId = category;
+          accountId = ownedId(account);
+        case Transfer(:final from, :final to):
+          accountId = ownedId(from);
+          toAccountId = ownedId(to);
+          final fee = snapshot.transaction(transferFeeId(tx.id));
+          if (fee is Expense && fee.feeOf == tx.id && fee.deletedAt == null) {
+            feeText = formatMoneyNumber(fee.amount, language);
+            feeCategoryId = fee.categoryId;
+          }
+      }
+      final day = tx.occurredOn;
+      final local = tx.occurredAt.toLocal();
+      when = DateTime(day.year, day.month, day.day, local.hour, local.minute);
+    }
+    _amount = AmountInputController(
+      currency: tx?.amount.currency ?? household.mainCurrency,
+      initial: tx?.amount,
+    )..addListener(_amountChanged);
+    _categoryId = categoryId;
+    _accountId = accountId;
+    _toAccountId = toAccountId;
+    _feeCategoryId =
+        feeCategoryId ??
+        defaultFeeCategoryId(
+          snapshot,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        );
+    _feeExpanded = feeText.isNotEmpty;
+    _when = when;
+    _tags = List.unmodifiable(tx?.tags ?? const <String>[]);
+    _note.text = tx?.note ?? '';
+    _note.addListener(_textChanged);
+    _fee.text = feeText;
+    _fee.addListener(_textChanged);
+    _initial = _values;
+  }
+
   void _amountChanged() {
     setState(() {});
     _persistDraft();
@@ -402,7 +499,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Keeps the draft when the form has data, drops it when not.
   void _persistDraft({bool force = false}) {
     final scope = _scope;
-    if (scope == null || _initial == null || _closing) return;
+    if (scope == null || _initial == null || _closing || _editing) return;
     final repository = ref.read(recordDraftRepositoryProvider);
     if (_dirty) {
       final draft = _currentDraft();
@@ -419,7 +516,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   void _clearDraft() {
     final scope = _scope;
-    if (scope == null) return;
+    if (scope == null || _editing) return;
     final repository = ref.read(recordDraftRepositoryProvider);
     _draftStored = false;
     _lastSaved = null;
@@ -433,7 +530,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => ConfirmDialog(
-          title: l10n.recordDiscardTitle,
+          title: _editing
+              ? l10n.recordEditDiscardTitle
+              : l10n.recordDiscardTitle,
           body: l10n.discardChangesBody,
           actions: [
             TextButton(
@@ -667,11 +766,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// Why "Lưu" is off, the first that applies; `null` when the form can be
-  /// saved. Income and expense: the amount, the category, the account. A
-  /// transfer: the amount, an amount not above 0, the source, the
-  /// destination, a destination in another currency than the source
+  /// saved. When editing, first a transaction deleted meanwhile (deleting
+  /// wins over editing). Income and expense: the amount, the category, the
+  /// account. A transfer: the amount, an amount not above 0, the source,
+  /// the destination, a destination in another currency than the source
   /// (transfers across currencies come in Epic 7), the fee, a negative fee,
-  /// a fee without a category.
+  /// a fee without a category, and when editing a fee typed for a transfer
+  /// whose fee an earlier edit removed ([UpdateTransfer] cannot add it
+  /// back).
   String? _reason(
     AppLocalizations l10n,
     AppLanguage language,
@@ -679,6 +781,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   ) {
     final amount = _amount;
     if (amount == null) return null;
+    final stored = _stored(snapshot);
+    if (_editing && (stored == null || stored.deletedAt != null)) {
+      return l10n.transactionDeleted;
+    }
     final Money money;
     switch (amount.evaluation) {
       case Err(:final error):
@@ -704,6 +810,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       case Ok(value: final fee?):
         if (fee.minor < 0) return l10n.recordFeeNegative;
         if (_feeCategoryId == null) return l10n.recordPickFeeCategory;
+        if (stored != null) {
+          final storedFee = snapshot.transaction(transferFeeId(stored.id));
+          if (storedFee is Expense &&
+              storedFee.feeOf == stored.id &&
+              storedFee.deletedAt != null) {
+            return l10n.recordEditFeeDropped;
+          }
+        }
       case Ok():
         break;
     }
@@ -735,7 +849,23 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _failure = null;
     });
     final when = _when;
-    final occurredOn = CalendarDay(when.year, when.month, when.day);
+    var occurredOn = CalendarDay(when.year, when.month, when.day);
+    var occurredAt = when.toUtc();
+    final stored = _stored(snapshot);
+    // Never a new transaction from the edit form ("Lưu" is off then).
+    if (_editing && stored == null) {
+      setState(() {
+        _busy = false;
+        _failure = const NotFoundFailure();
+      });
+      return;
+    }
+    // A day and time left as they were keep what is stored: the day is
+    // never worked out again from the moment (AD-9).
+    if (stored != null && when == _initial?.when) {
+      occurredOn = stored.occurredOn;
+      occurredAt = stored.occurredAt;
+    }
     final Result<Transaction, Failure> result;
     if (_kind == TransactionKind.transfer) {
       final fee = switch (_feeOf(language)) {
@@ -743,35 +873,45 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         Err() => null,
       };
       final feeCategoryId = _feeCategoryId;
-      result = await useCases.recordTransfer(
-        snapshot: snapshot,
-        draft: TransferDraft(
-          amount: money,
-          fromAccountId: accountId,
-          toAccountId: _toAccountId!,
-          occurredOn: occurredOn,
-          occurredAt: when.toUtc(),
-          note: _note.text,
-          tags: _tags,
-          fee: fee == null || feeCategoryId == null
-              ? null
-              : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
-        ),
+      final draft = TransferDraft(
+        amount: money,
+        fromAccountId: accountId,
+        toAccountId: _toAccountId!,
+        occurredOn: occurredOn,
+        occurredAt: occurredAt,
+        note: _note.text,
+        tags: _tags,
+        fee: fee == null || feeCategoryId == null
+            ? null
+            : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
       );
+      result = switch (stored) {
+        null => await useCases.recordTransfer(snapshot: snapshot, draft: draft),
+        final Transfer before => await useCases.updateTransfer(
+          snapshot: snapshot,
+          before: before,
+          draft: draft,
+        ),
+        _ => const Err(InvalidDataFailure()),
+      };
     } else {
-      result = await useCases.record(
-        snapshot: snapshot,
-        draft: TransactionDraft(
-          kind: _kind,
-          amount: money,
-          categoryId: _categoryId!,
-          accountId: accountId,
-          occurredOn: occurredOn,
-          occurredAt: when.toUtc(),
-          note: _note.text,
-          tags: _tags,
-        ),
+      final draft = TransactionDraft(
+        kind: _kind,
+        amount: money,
+        categoryId: _categoryId!,
+        accountId: accountId,
+        occurredOn: occurredOn,
+        occurredAt: occurredAt,
+        note: _note.text,
+        tags: _tags,
       );
+      result = stored == null
+          ? await useCases.record(snapshot: snapshot, draft: draft)
+          : await useCases.update(
+              snapshot: snapshot,
+              before: stored,
+              draft: draft,
+            );
     }
     if (!mounted) return;
     switch (result) {
@@ -830,7 +970,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final language = ref.watch(appLanguageProvider);
     if (scope != null && _scope == null) {
       _scope = scope;
-      unawaited(_readDraft(scope));
+      if (_editing) {
+        _draftLoaded = true;
+      } else {
+        unawaited(_readDraft(scope));
+      }
     }
     final Widget body;
     if (household == null ||
@@ -857,7 +1001,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         },
       );
     }
-    final title = l10n.recordFormTitle;
+    final title = _editing ? l10n.recordEditTitle : l10n.recordFormTitle;
     return PopScope(
       canPop: !_dirty || _closing,
       onPopInvokedWithResult: (didPop, _) {
@@ -976,10 +1120,21 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 ),
             ],
             selected: {_kind},
-            onSelectionChanged: enabled
+            // The kind of a saved transaction never changes (AD-12).
+            onSelectionChanged: enabled && !_editing
                 ? (selected) => _setKind(selected.first)
                 : null,
           ),
+          if (_editing) ...[
+            const SizedBox(height: AppSpacing.spaceXs),
+            Text(
+              l10n.recordEditKindLocked,
+              key: const ValueKey('record-form-kind-locked'),
+              style: AppTypography.bodySm.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceMd),
           AmountInput(
             key: const ValueKey('record-form-amount'),

@@ -16,6 +16,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
 
 /// The fee of a transfer as the record form sends it.
 @immutable
@@ -384,7 +385,7 @@ final class DeleteTransfer {
 /// for a whole batch). A fee dropped by an earlier edit stays deleted.
 ///
 /// [InvalidDataFailure], with nothing written, when the transfer is not
-/// deleted.
+/// deleted, or its restore window is over at `now` ([canRestore]).
 final class RestoreTransfer {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -395,9 +396,12 @@ final class RestoreTransfer {
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required Transfer transfer,
+    required DateTime now,
   }) async {
     final deletedAt = transfer.deletedAt;
-    if (deletedAt == null) return const Err(InvalidDataFailure());
+    if (deletedAt == null || !canRestore(transfer, now)) {
+      return const Err(InvalidDataFailure());
+    }
     final fee = _storedFee(snapshot, transfer);
     final result = await _writer.write([
       LedgerOperation(

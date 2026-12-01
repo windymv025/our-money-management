@@ -12,6 +12,7 @@ import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -23,7 +24,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The content of the book tab, for `DestinationPage(body:)`.
 Widget bookBody(BuildContext context, EdgeInsets padding) =>
-    BookBody(padding: padding);
+    RowFocusGroup(child: BookBody(padding: padding));
 
 /// The book of the current household, current period only (FR-25).
 ///
@@ -43,6 +44,10 @@ Widget bookBody(BuildContext context, EdgeInsets padding) =>
 /// No pull to refresh, no swipe to delete. Everything comes from the
 /// household's single ledger ([bookViewProvider]), never a query of its
 /// own.
+///
+/// Inside a [RowFocusGroup], a row deleted from its details gives the
+/// focus to the next row shown (across days), the one before when it was
+/// the last, or the empty state of the period.
 class BookBody extends ConsumerWidget {
   /// Creates the book, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -88,14 +93,23 @@ class BookBody extends ConsumerWidget {
       income: view.income,
       expense: view.expense,
     );
+    final rowFocus = RowFocusGroup.maybeOf(context)
+      ?..order = [
+        for (final day in view.days)
+          for (final entry in day.entries) entry.transaction.id,
+      ];
     if (view.days.isEmpty) {
+      final empty = BookEmptyPeriod(household: current);
       return SingleChildScrollView(
         padding: scrollPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             periodCard,
-            BookEmptyPeriod(household: current),
+            if (rowFocus == null)
+              empty
+            else
+              Focus(focusNode: rowFocus.emptyFocus, child: empty),
           ],
         ),
       );

@@ -54,6 +54,8 @@ void main() {
     expect(AppRoutes.householdMembers, '/household/members');
     expect(AppRoutes.settings, '/household/settings');
     expect(AppRoutes.householdSettings, '/household/household-settings');
+    expect(AppRoutes.trash, '/household/trash');
+    expect(AppRoutes.editTransaction('tx/1'), '/transaction/edit/tx%2F1');
   });
 
   test('category form routes', () {
@@ -73,6 +75,12 @@ void main() {
       AppDestination.sidebarItems,
       isNot(contains(AppDestination.householdSettings)),
     );
+  });
+
+  test('the trash is a child of Hộ, not a sidebar item', () {
+    expect(AppDestination.trash.tab, AppDestination.household);
+    expect(AppDestination.trash.childSegment, 'trash');
+    expect(AppDestination.sidebarItems, isNot(contains(AppDestination.trash)));
   });
 
   test('icons are outlined at rest and filled when selected', () {
@@ -135,9 +143,18 @@ void main() {
       );
     });
 
+    test('the trash selects Cài đặt, where it opens from on expanded '
+        'windows', () {
+      expect(
+        sidebarDestinationFor('/household/trash'),
+        AppDestination.settings,
+      );
+    });
+
     test('routes outside the shell select nothing', () {
       expect(sidebarDestinationFor('/'), isNull);
       expect(sidebarDestinationFor('/test-edit'), isNull);
+      expect(sidebarDestinationFor('/transaction/edit/tx-1'), isNull);
     });
   });
 

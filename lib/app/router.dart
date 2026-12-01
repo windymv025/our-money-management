@@ -39,6 +39,7 @@ import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'router.g.dart';
@@ -181,8 +182,22 @@ abstract final class AppRoutes {
   static TransactionKind transactionKindOf(String? value) =>
       TransactionKind.fromWire(value) ?? TransactionKind.expense;
 
-  /// Path parameter of the transaction ID of S12 under Home and the book.
+  /// Path parameter of the transaction ID of S12 under Home and the book,
+  /// and of S11 editing a transaction ([editTransactionPath]).
   static const String transactionIdParameter = 'transactionId';
+
+  /// The route of S11 editing a saved transaction: a root route, outside
+  /// the shell, next to [newTransactionPath].
+  static const String editTransactionPath =
+      '/transaction/edit/:$transactionIdParameter';
+
+  /// The location of S11 editing transaction [id]:
+  /// `/transaction/edit/<id>`.
+  static String editTransaction(String id) =>
+      '/transaction/edit/${Uri.encodeComponent(id)}';
+
+  /// The trash (S33), under the household.
+  static final String trash = AppDestination.trash.path;
 
   /// The route of S12 relative to its tab (Home or the book).
   static const String transactionDetailSegment =
@@ -219,14 +234,16 @@ abstract final class AppRoutes {
 /// destinations are child routes of Hộ. Home, the book (S13, S14 on
 /// expanded windows), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
-/// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30) and
-/// Household settings (S23) have their screens; the other destinations
-/// show their empty state until their feature exists. S25 (the money
-/// account form, funds included) is a root route, outside the shell, at
+/// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
+/// Household settings (S23) and the trash (S33) have their screens; the
+/// other destinations show their empty state until their feature exists.
+/// S25 (the money account form, funds included) is a root route, outside
+/// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
 /// [AppRoutes.editMoneyAccount]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
-/// record form), at [AppRoutes.newTransaction]. S12 (transaction details)
+/// record form), at [AppRoutes.newTransaction] and, editing a transaction,
+/// [AppRoutes.editTransaction]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
 /// opened from.
@@ -308,6 +325,13 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.editTransactionPath,
+    builder: (_, state) => RecordFormScreen(
+      kind: TransactionKind.expense,
+      transactionId: state.pathParameters[AppRoutes.transactionIdParameter],
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.join,
     builder: (_, _) => const JoinHouseholdScreen(),
     routes: [
@@ -375,6 +399,10 @@ List<RouteBase> appRoutes() => [
                         AppDestination.householdSettings => DestinationPage(
                           destination: child,
                           body: householdSettingsBody,
+                        ),
+                        AppDestination.trash => DestinationPage(
+                          destination: child,
+                          body: trashBody,
                         ),
                         _ => DestinationPage(destination: child),
                       },

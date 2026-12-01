@@ -426,6 +426,7 @@ void main() {
       final restored = await env.useCases.restoreTransfer(
         snapshot: env.snapshot,
         transfer: env.stored(transfer.id) as Transfer,
+        now: DateTime.now().toUtc(),
       );
       expect(restored.isOk, isTrue);
       final restore = env.writer.calls.last.single;
@@ -455,6 +456,7 @@ void main() {
       await env.useCases.restoreTransfer(
         snapshot: env.snapshot,
         transfer: env.stored(first.id) as Transfer,
+        now: DateTime.now().toUtc(),
       );
       expect(env.writer.calls.last.single.companions, isEmpty);
       expect(env.doc(first.id)!['deleted_at'], isNull);
@@ -468,6 +470,7 @@ void main() {
         await env.useCases.restoreTransfer(
           snapshot: env.snapshot,
           transfer: transfer,
+          now: DateTime.now().toUtc(),
         ),
         const Err<void, Failure>(InvalidDataFailure()),
       );
@@ -485,6 +488,27 @@ void main() {
         const Err<void, Failure>(InvalidDataFailure()),
       );
     });
+  });
+
+  test('restoreTransfer after the 30 days: InvalidDataFailure, nothing '
+      'written', () async {
+    final transfer = await env.recorded(_draft(fee: _fee()));
+    await env.useCases.deleteTransfer(
+      snapshot: env.snapshot,
+      transfer: transfer,
+    );
+    final deleted = env.stored(transfer.id) as Transfer;
+    final writes = env.writer.calls.length;
+    expect(
+      await env.useCases.restoreTransfer(
+        snapshot: env.snapshot,
+        transfer: deleted,
+        now: deleted.deletedAt!.add(const Duration(days: 30)),
+      ),
+      const Err<void, Failure>(InvalidDataFailure()),
+    );
+    expect(env.writer.calls, hasLength(writes));
+    expect(env.doc(transfer.id)!['deleted_at'], isA<DateTime>());
   });
 
   group('defaultFeeCategoryId', () {

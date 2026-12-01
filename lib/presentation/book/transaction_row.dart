@@ -11,6 +11,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
+import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -182,11 +183,20 @@ class TransactionRow extends ConsumerStatefulWidget {
 
 class _TransactionRowState extends ConsumerState<TransactionRow> {
   final FocusNode _focus = FocusNode(debugLabel: 'TransactionRow');
+  RowFocusController? _group;
 
   BookEntry get entry => widget.entry;
 
   @override
+  void didUpdateWidget(TransactionRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldId = oldWidget.entry.transaction.id;
+    if (oldId != entry.transaction.id) _group?.detach(oldId, _focus);
+  }
+
+  @override
   void dispose() {
+    _group?.detach(entry.transaction.id, _focus);
     _focus.dispose();
     super.dispose();
   }
@@ -198,12 +208,20 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
   Future<void> _open() async {
     if (_opening) return;
     _opening = true;
+    final id = entry.transaction.id;
+    // The order shown now: once the row is deleted, it is gone from the
+    // list before S12 closes.
+    final group = _group;
+    final before = group?.order ?? const <String>[];
     try {
-      await showTransactionDetail(
+      final result = await showTransactionDetail(
         context,
-        transactionId: entry.transaction.id,
+        transactionId: id,
         returnFocus: _focus,
       );
+      if (result == TransactionDetailResult.deleted) {
+        group?.focusAfterDelete(id, before);
+      }
     } finally {
       _opening = false;
     }
@@ -211,6 +229,8 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
 
   @override
   Widget build(BuildContext context) {
+    _group = RowFocusGroup.maybeOf(context)
+      ?..attach(entry.transaction.id, _focus);
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final language = ref.watch(appLanguageProvider);

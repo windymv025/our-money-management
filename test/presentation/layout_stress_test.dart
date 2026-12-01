@@ -8,6 +8,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -650,6 +651,87 @@ void main() {
           routerOf(tester).go('/home');
           await tester.pumpAndSettle();
           expect(await scrollThrough(), isTrue);
+        });
+
+        testWidgets('S11 editing a transfer with a fee, S12 of a deleted '
+            'transaction and the trash (Story 3.11)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          final deletedAt = testNow.toUtc().subtract(const Duration(hours: 1));
+          final feeId = transferFeeId('tx-ck');
+          for (final transaction in [
+            (bookExpense as Expense).copyWith(note: note, deletedAt: deletedAt),
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            (bookFee as Expense).copyWith(id: feeId),
+            (bookTransfer as Transfer).copyWith(
+              id: 'tx-ck-2',
+              to: owned('long'),
+              amount: vnd(123456789000),
+              deletedAt: deletedAt,
+            ),
+            (bookFee as Expense).copyWith(
+              id: transferFeeId('tx-ck-2'),
+              feeOf: 'tx-ck-2',
+              deletedAt: deletedAt,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/transaction/edit/tx-ck',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('record-form-kind-locked')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          final feeAmount = find.byKey(
+            const ValueKey('record-form-fee-amount'),
+          );
+          await tester.ensureVisible(feeAmount);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          for (final location in [
+            '/book/transaction/tx-chi',
+            '/household/trash',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+            final scrollable = find.byType(Scrollable).first;
+            for (var i = 0; i < 8; i++) {
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: location);
+            }
+          }
+          expect(
+            find.byKey(const ValueKey('trash-restore-tx-ck-2')),
+            findsOneWidget,
+          );
         });
 
         for (final destination in AppDestination.values) {

@@ -1,14 +1,21 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
@@ -20,7 +27,9 @@ import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 
 import '../../support/book_harness.dart';
+import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
@@ -46,7 +55,7 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  Future<void> pumpDetail(
+  Future<GoRouter> pumpDetail(
     WidgetTester tester, {
     String id = 'tx-chi',
     HouseholdRole role = HouseholdRole.owner,
@@ -106,8 +115,8 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the owner and an editor see "Sửa" and "Xoá", off until 3.11; '
-      'a viewer sees neither', (tester) async {
+  testWidgets('the owner and an editor see "Sửa" and "Xoá", on; a viewer '
+      'sees neither', (tester) async {
     for (final role in [HouseholdRole.owner, HouseholdRole.editor]) {
       await pumpDetail(tester, role: role);
       for (final key in [_edit, _delete]) {
@@ -115,7 +124,7 @@ void main() {
         await tester.ensureVisible(find.byKey(key));
         expect(
           tester.widget<ButtonStyleButton>(find.byKey(key)).onPressed,
-          isNull,
+          isNotNull,
         );
       }
       expect(find.text(vi.transactionDetailEdit), findsOneWidget);
@@ -182,6 +191,7 @@ void main() {
           (bookTransfer as Transfer).copyWith(
             id: 'to-pf',
             to: const AccountRef.privateFundOf('m-lan'),
+            createdBy: 'uid-lan',
           ),
         ]),
       ),
@@ -193,7 +203,29 @@ void main() {
       findsOneWidget,
     );
     expect(_inDetail(find.text(vi.bookOthersPrivateFund)), findsOneWidget);
+    // Another member created it: only they change it (creatorIfFundAlias).
+    expect(find.byKey(_edit), findsNothing);
+    expect(find.byKey(_delete), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('a transfer with a private fund side created by the user: '
+      '"Sửa" and "Xoá"', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'to-pf',
+      ledger: TestLedger(
+        bookLedger([
+          (bookTransfer as Transfer).copyWith(
+            id: 'to-pf',
+            to: const AccountRef.privateFundOf('m-lan'),
+            createdBy: testUser.uid,
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_edit), findsOneWidget);
+    expect(find.byKey(_delete), findsOneWidget);
   });
 
   testWidgets('a transfer without a fee: "Không có phí"', (tester) async {
@@ -214,24 +246,81 @@ void main() {
     expect(_inDetail(find.byType(PendingSyncPill)), findsOneWidget);
   });
 
-  testWidgets('deleted on another device while open, or an unknown ID: "Giao '
-      'dịch này không còn trong Sổ"', (tester) async {
+  testWidgets('deleted on another device while open: "Giao dịch này đã bị '
+      'xoá", the days left and "Mở Thùng rác", which opens the trash', (
+    tester,
+  ) async {
     final ledger = TestLedger(bookLedger());
-    await pumpDetail(tester, ledger: ledger);
+    final router = await pumpDetail(tester, ledger: ledger);
     expect(_inDetail(find.text('Ăn uống › Đi chợ')), findsOneWidget);
 
     ledger.emit(
       bookLedger([
-        (bookExpense as Expense).copyWith(
-          deletedAt: DateTime.utc(2026, 11, 24),
-        ),
+        (bookExpense as Expense).copyWith(deletedAt: testNow.toUtc()),
         bookIncome,
       ]),
     );
     await tester.pumpAndSettle();
+    expect(find.text(vi.transactionDeleted), findsOneWidget);
+    expect(find.text(vi.transactionDeletedBody(30)), findsOneWidget);
+    expect(find.text(vi.transactionDetailGone), findsNothing);
+    expect(find.byKey(_edit), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('transaction-detail-open-trash')),
+    );
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/household/trash');
+    expect(find.byKey(const ValueKey('trash-row-tx-chi')), findsOneWidget);
+  });
+
+  testWidgets('expanded: "Mở Thùng rác" closes the panel first', (
+    tester,
+  ) async {
+    final ledger = TestLedger(bookLedger());
+    final router = await pumpBook(tester, size: expandedSize, ledger: ledger);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-table')),
+        matching: find.text('Ăn uống › Đi chợ'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionDetailPanel), findsOneWidget);
+
+    ledger.emit(
+      bookLedger([
+        (bookExpense as Expense).copyWith(deletedAt: testNow.toUtc()),
+        bookIncome,
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('transaction-detail-open-trash')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionDetailPanel), findsNothing);
+    expect(currentPath(router), '/household/trash');
+  });
+
+  testWidgets('deleted more than 30 days ago, or an unknown ID: "Giao dịch '
+      'này không còn trong Sổ"', (tester) async {
+    await pumpDetail(
+      tester,
+      ledger: TestLedger(
+        bookLedger([
+          (bookExpense as Expense).copyWith(
+            deletedAt: testNow.toUtc().subtract(const Duration(days: 31)),
+          ),
+        ]),
+      ),
+    );
     expect(find.text(vi.transactionDetailGone), findsOneWidget);
     expect(find.text(vi.transactionDetailGoneBody), findsOneWidget);
-    expect(find.byKey(_edit), findsNothing);
+    expect(
+      find.byKey(const ValueKey('transaction-detail-open-trash')),
+      findsNothing,
+    );
 
     await pumpDetail(tester, id: 'no-such-id');
     expect(find.text(vi.transactionDetailGone), findsOneWidget);
@@ -319,4 +408,133 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  group('delete (Story 3.11)', () {
+    const cancel = ValueKey('transaction-delete-cancel');
+    const confirm = ValueKey('transaction-delete-confirm');
+
+    testWidgets('"Xoá" asks "Xoá Giao dịch này?" with "Huỷ" focused first; '
+        '"Huỷ" writes nothing and S12 stays', (tester) async {
+      final server = bookServer();
+      final router = await pumpRecord(
+        tester,
+        server,
+        location: '/book/transaction/tx-chi',
+      );
+      await tester.ensureVisible(find.byKey(_delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_delete));
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.transactionDeleteTitle), findsOneWidget);
+      expect(find.text(vi.transactionDeleteBody), findsOneWidget);
+      expect(hasFocusIn(find.byKey(cancel)), isTrue);
+      final delete = tester.widget<TextButton>(find.byKey(confirm));
+      expect(
+        delete.style!.foregroundColor!.resolve({}),
+        Theme.of(tester.element(find.byKey(confirm))).colorScheme.error,
+      );
+
+      await tester.tap(find.byKey(cancel));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.transactionDeleteTitle), findsNothing);
+      expect(storedTransaction(server, 'tx-chi')!['deleted_at'], isNull);
+      expect(storedTransaction(server, 'tx-chi')!['write_op'], 'create');
+      expect(currentPath(router), '/book/transaction/tx-chi');
+      expect(_inDetail(find.text('Ăn uống › Đi chợ')), findsOneWidget);
+    });
+
+    testWidgets('confirmed: soft-deleted, S12 closes and says "Đã chuyển '
+        'Giao dịch vào Thùng rác."', (tester) async {
+      final server = bookServer();
+      final router = await pumpRecord(
+        tester,
+        server,
+        location: '/book/transaction/tx-chi',
+      );
+      await deleteFromDetail(tester);
+
+      final doc = storedTransaction(server, 'tx-chi')!;
+      expect(doc['deleted_at'], isA<DateTime>());
+      expect(doc['write_op'], 'delete');
+      expect(currentPath(router), '/book');
+      expect(
+        find.byKey(const ValueKey('transaction-deleted-snackbar')),
+        findsOneWidget,
+      );
+      expect(find.text(vi.transactionDeletedSnackbar), findsOneWidget);
+      expect(bookRow('tx-chi'), findsNothing);
+    });
+
+    testWidgets('a transfer with a fee: the body says the fee goes too; both '
+        'are deleted in one batch', (tester) async {
+      // The fee as the app writes it: its ID comes from the transfer's.
+      final feeId = transferFeeId('tx-ck');
+      final server = bookServer([
+        bookTransfer,
+        (bookFee as Expense).copyWith(id: feeId),
+      ]);
+      await pumpRecord(tester, server, location: '/book/transaction/tx-ck');
+      await tester.ensureVisible(find.byKey(_delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_delete));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.transactionDeleteBodyWithFee), findsOneWidget);
+
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      final transfer = storedTransaction(server, 'tx-ck')!;
+      final fee = storedTransaction(server, feeId)!;
+      expect(transfer['deleted_at'], isA<DateTime>());
+      expect(fee['deleted_at'], transfer['deleted_at']);
+      expect(fee['write_id'], transfer['write_id']);
+    });
+
+    testWidgets('a failure shows in a snackbar and S12 stays', (tester) async {
+      final server = bookServer();
+      final router = await pumpRecord(
+        tester,
+        server,
+        location: '/book/transaction/tx-chi',
+        overrides: [
+          transactionUseCasesProvider.overrideWithValue(
+            TransactionUseCases(_RefusingWriter()),
+          ),
+        ],
+      );
+      await deleteFromDetail(tester);
+      expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+      expect(currentPath(router), '/book/transaction/tx-chi');
+      expect(storedTransaction(server, 'tx-chi')!['deleted_at'], isNull);
+    });
+
+    testWidgets('"Sửa" opens S11 editing it; closing gives the focus back to '
+        '"Sửa"', (tester) async {
+      final server = bookServer();
+      final router = await pumpRecord(
+        tester,
+        server,
+        location: '/book/transaction/tx-chi',
+      );
+      await tester.ensureVisible(find.byKey(_edit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_edit));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/transaction/edit/tx-chi');
+      expect(find.text(vi.recordEditTitle), findsOneWidget);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/book/transaction/tx-chi');
+      expect(hasFocusIn(find.byKey(_edit)), isTrue);
+    });
+  });
+}
+
+/// A writer the server always refuses.
+final class _RefusingWriter implements LedgerWriter {
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) async => const Err(PermissionDeniedFailure());
 }

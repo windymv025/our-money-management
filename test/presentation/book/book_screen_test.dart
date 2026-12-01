@@ -21,6 +21,7 @@ import 'package:our_money/presentation/shell/app_top_bar.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
@@ -408,4 +409,40 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('a row deleted from S12 gives the focus to the next row '
+      '(across days), the one before for the last, then the empty state', (
+    tester,
+  ) async {
+    final server = bookServer([
+      bookExpenseAt('a', bookToday, 20),
+      bookExpenseAt('b', bookToday, 19),
+      bookExpenseAt('c', bookYesterday, 18),
+    ]);
+    await pumpRecord(tester, server, location: '/book');
+    expect(_rowIds(tester), ['a', 'b', 'c']);
+
+    Future<void> deleteRow(String id) async {
+      await scrollBookTo(tester, bookRow(id));
+      await tester.tap(bookRow(id));
+      await tester.pumpAndSettle();
+      await deleteFromDetail(tester);
+      expect(bookRow(id), findsNothing);
+      expect(
+        find.byKey(const ValueKey('transaction-deleted-snackbar')),
+        findsOneWidget,
+      );
+    }
+
+    await deleteRow('b');
+    expect(hasFocusIn(bookRow('c')), isTrue);
+
+    await deleteRow('c');
+    expect(hasFocusIn(bookRow('a')), isTrue);
+
+    await deleteRow('a');
+    expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
+    expect(storedTransaction(server, 'a')!['write_op'], 'delete');
+  });
 }

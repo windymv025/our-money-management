@@ -47,6 +47,10 @@ enum AppDestination {
     Icons.tune,
   ),
 
+  /// The trash (S33). Not a sidebar item: on expanded windows it opens
+  /// from Settings (EXPERIENCE "Settings › Trash").
+  trash('/household/trash', Icons.delete_outline, Icons.delete),
+
   /// Settings.
   settings('/household/settings', Icons.settings_outlined, Icons.settings);
 
@@ -110,6 +114,7 @@ enum AppDestination {
     categories => l10n.navCategories,
     householdMembers => l10n.navHouseholdMembers,
     householdSettings => l10n.navHouseholdSettings,
+    trash => l10n.navTrash,
     settings => l10n.navSettings,
   };
 
@@ -131,6 +136,7 @@ enum AppDestination {
     categories => l10n.emptyCategoriesTitle,
     householdMembers => l10n.emptyHouseholdMembersTitle,
     householdSettings => l10n.emptyHouseholdSettingsTitle,
+    trash => l10n.trashEmptyTitle,
     settings => l10n.emptySettingsTitle,
   };
 
@@ -145,6 +151,7 @@ enum AppDestination {
     categories => l10n.emptyCategoriesBody,
     householdMembers => l10n.emptyHouseholdMembersBody,
     householdSettings => l10n.emptyHouseholdSettingsBody,
+    trash => l10n.trashEmptyBody,
     settings => l10n.emptySettingsBody,
   };
 }
@@ -153,8 +160,9 @@ enum AppDestination {
 /// the destination whose path is the longest prefix of [location], whole
 /// segments only. The household hub (`/household`) and household settings
 /// have no sidebar item of their own and select
-/// [AppDestination.householdMembers]. `null` when no destination matches
-/// (such as the splash route).
+/// [AppDestination.householdMembers]; the trash selects
+/// [AppDestination.settings], where it opens from. `null` when no
+/// destination matches (such as the splash route).
 AppDestination? sidebarDestinationFor(String location) {
   AppDestination? best;
   for (final destination in AppDestination.values) {
@@ -166,8 +174,10 @@ AppDestination? sidebarDestinationFor(String location) {
       best = destination;
     }
   }
-  return best == AppDestination.household ||
-          best == AppDestination.householdSettings
-      ? AppDestination.householdMembers
-      : best;
+  return switch (best) {
+    AppDestination.household ||
+    AppDestination.householdSettings => AppDestination.householdMembers,
+    AppDestination.trash => AppDestination.settings,
+    _ => best,
+  };
 }

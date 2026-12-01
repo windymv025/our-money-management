@@ -2624,5 +2624,108 @@
   "transactionDetailGoneBody": "Giao dịch đã bị xoá trên máy này hoặc máy khác, hoặc không có trong Hộ này.",
   "@transactionDetailGoneBody": {
     "description": "Explanation under \"Giao dịch này không còn trong Sổ\" in the transaction details."
+  },
+  "recordEditTitle": "Sửa Giao dịch",
+  "@recordEditTitle": {
+    "description": "Title of the record form (S11) when it edits a saved transaction."
+  },
+  "recordEditKindLocked": "Không đổi được loại khi sửa.",
+  "@recordEditKindLocked": {
+    "description": "Caption under the locked Chi | Thu | Chuyển khoản selector when editing a transaction."
+  },
+  "recordEditDiscardTitle": "Bỏ thay đổi?",
+  "@recordEditDiscardTitle": {
+    "description": "Title of the dialog asked before closing the record form with unsaved edits to a saved transaction."
+  },
+  "recordEditFeeDropped": "Không thêm lại được phí đã bỏ. Xoá Chuyển khoản này rồi ghi lại.",
+  "@recordEditFeeDropped": {
+    "description": "Why Save is off when editing a transfer whose fee was removed by an earlier edit and the user typed a fee."
+  },
+  "transactionDeleted": "Giao dịch này đã bị xoá",
+  "@transactionDeleted": {
+    "description": "Shown when the transaction was deleted: title of the transaction details, and why Save is off in the edit form."
+  },
+  "transactionDeletedBody": "{days, plural, other{Khôi phục được trong Thùng rác, còn {days} ngày.}}",
+  "@transactionDeletedBody": {
+    "description": "Body under \"Giao dịch này đã bị xoá\" in the transaction details: how many days are left to restore it from the trash.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionOpenTrash": "Mở Thùng rác",
+  "@transactionOpenTrash": {
+    "description": "Button of the transaction details of a deleted transaction that opens the trash."
+  },
+  "transactionDeleteTitle": "Xoá Giao dịch này?",
+  "@transactionDeleteTitle": {
+    "description": "Title of the dialog confirming the deletion of a transaction."
+  },
+  "transactionDeleteBody": "Giao dịch sẽ vào Thùng rác và khôi phục được trong 30 ngày.",
+  "@transactionDeleteBody": {
+    "description": "Body of the dialog confirming the deletion of a transaction."
+  },
+  "transactionDeleteBodyWithFee": "Giao dịch sẽ vào Thùng rác và khôi phục được trong 30 ngày. Phí đi kèm cũng bị xoá.",
+  "@transactionDeleteBodyWithFee": {
+    "description": "Body of the dialog confirming the deletion of a transfer that has a fee."
+  },
+  "transactionDeletedSnackbar": "Đã chuyển Giao dịch vào Thùng rác.",
+  "@transactionDeletedSnackbar": {
+    "description": "Snackbar after a transaction was deleted."
+  },
+  "navTrash": "Thùng rác",
+  "@navTrash": {
+    "description": "Navigation label and screen title of the trash (S33)."
+  },
+  "trashIntro": "Giao dịch đã xoá nằm ở đây 30 ngày; trong thời gian đó khôi phục được.",
+  "@trashIntro": {
+    "description": "First line of the trash (S33): what the list is."
+  },
+  "trashDaysLeft": "{days, plural, other{Còn {days} ngày để khôi phục}}",
+  "@trashDaysLeft": {
+    "description": "Line of a trash row: how many days are left to restore the transaction.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRowSpoken": "{days, plural, other{{transaction}, còn {days} ngày để khôi phục}}",
+  "@trashRowSpoken": {
+    "description": "What a screen reader says for a trash row: the sentence of the transaction row, then the days left to restore it.",
+    "placeholders": {
+      "transaction": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestore": "Khôi phục",
+  "@trashRestore": {
+    "description": "Button of a trash row that restores the transaction."
+  },
+  "trashRestoreSpoken": "Khôi phục {transaction}",
+  "@trashRestoreSpoken": {
+    "description": "What a screen reader says for the restore button of a trash row; transaction is the kind and the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "transaction": {
+        "type": "String"
+      }
+    }
+  },
+  "trashRestored": "Đã khôi phục Giao dịch.",
+  "@trashRestored": {
+    "description": "Snackbar after a transaction was restored from the trash."
+  },
+  "trashEmptyTitle": "Thùng rác trống",
+  "@trashEmptyTitle": {
+    "description": "Title of the empty trash."
+  },
+  "trashEmptyBody": "Giao dịch đã xoá nằm ở đây 30 ngày để bạn khôi phục khi lỡ tay.",
+  "@trashEmptyBody": {
+    "description": "Body of the empty trash: what the list is for."
   }
 }

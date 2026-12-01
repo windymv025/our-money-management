@@ -14,6 +14,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
+import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -183,12 +184,28 @@ class _BookTableState extends ConsumerState<BookTable> {
     if (_opening || index < 0 || index >= _entries.length) return;
     _opening = true;
     setState(() => _select(index));
+    final group = RowFocusGroup.maybeOf(context);
+    final id = _entries[index].transaction.id;
     try {
-      await showTransactionDetail(
+      final result = await showTransactionDetail(
         context,
-        transactionId: _entries[index].transaction.id,
+        transactionId: id,
         returnFocus: _tableFocus,
       );
+      if (result == TransactionDetailResult.deleted) {
+        // Once the table has dropped the row: the selection stays at its
+        // place, so the next row, or the one before when it was the last
+        // ([build]); no row left, the empty state.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _entries.isNotEmpty) {
+            _tableFocus.requestFocus();
+            unawaited(_reveal(_selected));
+          } else {
+            group?.focusAfterDelete(id, const []);
+          }
+        });
+        WidgetsBinding.instance.scheduleFrame();
+      }
     } finally {
       _opening = false;
     }
@@ -288,9 +305,12 @@ class _BookTableState extends ConsumerState<BookTable> {
     };
     // The focused row follows its transaction; when it is gone, the row
     // now at its place.
-    _selected =
-        _indexById[_selectedId] ??
-        _selected.clamp(0, math.max(0, _entries.length - 1));
+    final kept = _indexById[_selectedId];
+    _selected = kept ?? _selected.clamp(0, math.max(0, _entries.length - 1));
+    // A selected row gone (deleted): the row now at its place is selected.
+    if (kept == null && _selectedId != null && _entries.isNotEmpty) {
+      _selectedId = _entries[_selected].transaction.id;
+    }
     final period = widget.view.period;
     final caption = l10n.bookTableCaption(
       l10n.homePeriodRange(

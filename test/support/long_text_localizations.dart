@@ -80,6 +80,21 @@ class LongTextLocalizations implements AppLocalizations {
   String signOutSyncing(int count) => lengthened(_base.signOutSyncing(count));
 
   @override
+  String transactionDeletedBody(int days) =>
+      lengthened(_base.transactionDeletedBody(days));
+
+  @override
+  String trashDaysLeft(int days) => lengthened(_base.trashDaysLeft(days));
+
+  @override
+  String trashRowSpoken(String transaction, int days) =>
+      lengthened(_base.trashRowSpoken(transaction, days));
+
+  @override
+  String trashRestoreSpoken(String transaction) =>
+      lengthened(_base.trashRestoreSpoken(transaction));
+
+  @override
   String settingsTextSizeValue(int percent) =>
       lengthened(_base.settingsTextSizeValue(percent));
 

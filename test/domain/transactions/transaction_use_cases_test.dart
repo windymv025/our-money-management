@@ -14,6 +14,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
 
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
@@ -49,7 +50,13 @@ final class _Env {
     for (final item in accounts) {
       seedAccount(server, item, householdId: _scope.householdId);
     }
-    final backend = MemoryLedgerBackend(server);
+    // Every write a millisecond later than the one before, so an edit right
+    // after a create is newer, as on a real device.
+    var now = DateTime.now().toUtc();
+    final backend = MemoryLedgerBackend(
+      server,
+      clock: () => now = now.add(const Duration(milliseconds: 1)),
+    );
     store = LedgerStore(backend.source(_scope));
     writer = _CountingWriter(
       OptimisticLedgerWriter(
@@ -93,6 +100,31 @@ final class _Env {
 
   Future<Result<Transaction, Failure>> record(TransactionDraft draft) =>
       useCases.record(snapshot: snapshot, draft: draft);
+
+  /// The stored transaction [id], as the store has it.
+  Transaction stored(String id) => store.current.snapshot.transaction(id)!;
+
+  /// Records [draft] and returns the transaction as stored.
+  Future<Transaction> recorded(TransactionDraft draft) async {
+    final result = await record(draft);
+    expect(result.isOk, isTrue, reason: '$result');
+    return stored((result as Ok<Transaction, Failure>).value.id);
+  }
+
+  /// Puts [transaction] on the server as another device wrote it, and
+  /// waits until the store has it.
+  Future<Transaction> seeded(Transaction transaction) async {
+    seedTransaction(server, transaction, householdId: _scope.householdId);
+    await store.watch().firstWhere(
+      (state) => state.snapshot.transaction(transaction.id) != null,
+    );
+    return stored(transaction.id);
+  }
+
+  Future<Result<Transaction, Failure>> update(
+    Transaction before,
+    TransactionDraft draft,
+  ) => useCases.update(snapshot: snapshot, before: before, draft: draft);
 }
 
 TransactionDraft _draft({
@@ -319,5 +351,263 @@ void main() {
 
   test('normalizeTags trims, drops blanks and repeats, keeps the order', () {
     expect(normalizeTags([' b ', 'a', '', '  ', 'b', 'a ']), ['b', 'a']);
+  });
+
+  group('UpdateTransaction', () {
+    test('edits an expense: an update with the new values; the ID, kind, '
+        'creator and creation time stay', () async {
+      final before = await env.recorded(_draft(note: 'Đi chợ'));
+      final writes = env.writer.writes;
+
+      final result = await env.update(
+        before,
+        _draft(
+          amount: vnd(400000),
+          categoryId: 'market',
+          note: '  Chợ sáng ',
+          tags: [' Tết ', 'Tết', ''],
+        ),
+      );
+
+      final after = (result as Ok<Transaction, Failure>).value;
+      expect(env.writer.writes, writes + 1);
+      expect(after.id, before.id);
+      expect(after, isA<Expense>());
+      final doc = env.doc(before.id)!;
+      expect(doc['write_op'], 'update');
+      expect(doc['kind'], 'expense');
+      expect(doc['amount'], 400000);
+      expect(doc['category_id'], 'market');
+      expect(doc['note'], 'Chợ sáng');
+      expect(doc['tags'], ['Tết']);
+      expect(doc['updated_by'], 'u1');
+      expect(doc['created_by'], before.createdBy);
+      expect(doc['created_at'], before.createdAt);
+      final stored = env.stored(before.id);
+      expect(stored.createdAt, before.createdAt);
+      expect(stored.editedAt.isAfter(before.editedAt), isTrue);
+    });
+
+    test('the day and moment are written as the draft has them', () async {
+      final before = await env.recorded(_draft());
+      final result = await env.update(
+        before,
+        TransactionDraft(
+          kind: TransactionKind.expense,
+          amount: vnd(392000),
+          categoryId: 'food',
+          accountId: 'vi',
+          occurredOn: CalendarDay(2026, 11, 24),
+          occurredAt: DateTime.utc(2026, 11, 24, 17, 30),
+        ),
+      );
+      expect(result.isOk, isTrue);
+      expect(env.doc(before.id)!['occurred_on'], '2026-11-24');
+      expect(
+        env.doc(before.id)!['occurred_at'],
+        DateTime.utc(2026, 11, 24, 17, 30),
+      );
+    });
+
+    test('a hidden account and a hidden category the transaction is on '
+        'stay allowed', () async {
+      final before = await env.seeded(
+        expense(
+          'h1',
+          amount: vnd(50000),
+          account: owned('old'),
+          categoryId: 'gift',
+        ),
+      );
+      final result = await env.update(
+        before,
+        _draft(accountId: 'old', categoryId: 'gift', note: 'Hoa'),
+      );
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.doc('h1')!['note'], 'Hoa');
+      expect(env.doc('h1')!['account_id'], 'old');
+    });
+
+    test('the origin and feeOf of a fee whose transfer is gone stay', () async {
+      final before = await env.seeded(
+        fee('f1', transferId: 'lost', amount: vnd(3300), account: owned('vi')),
+      );
+      final result = await env.update(before, _draft(amount: vnd(5000)));
+      final after = (result as Ok<Transaction, Failure>).value as Expense;
+      expect(after.origin, TransactionOrigin.fee);
+      expect(after.feeOf, 'lost');
+      expect(env.doc('f1')!['fee_of'], 'lost');
+      expect(env.doc('f1')!['origin'], 'fee');
+    });
+
+    test('the rate stays while the currency does, and goes with it', () async {
+      final before = await env.seeded(
+        expense(
+          'x1',
+          amount: usd(1000),
+          account: owned('usd'),
+          fxToMain: '25000',
+        ),
+      );
+      final same = await env.update(
+        before,
+        _draft(amount: usd(2000), accountId: 'usd'),
+      );
+      expect((same as Ok<Transaction, Failure>).value.fxToMain, '25000');
+
+      final moved = await env.update(env.stored('x1'), _draft());
+      expect((moved as Ok<Transaction, Failure>).value.fxToMain, isNull);
+      expect(env.doc('x1')!['currency'], 'VND');
+    });
+
+    test('an income stays an income', () async {
+      final before = await env.recorded(
+        _draft(kind: TransactionKind.income, categoryId: 'salary'),
+      );
+      final result = await env.update(
+        before,
+        _draft(
+          kind: TransactionKind.income,
+          categoryId: 'salary',
+          amount: vnd(6000000),
+        ),
+      );
+      expect((result as Ok<Transaction, Failure>).value, isA<Income>());
+      expect(env.doc(before.id)!['kind'], 'income');
+      expect(env.doc(before.id)!['amount'], 6000000);
+    });
+
+    test('InvalidDataFailure, nothing written: another kind, zero, another '
+        'currency, a hidden account or category it is not on, a deleted '
+        'account, a deleted or a transfer before', () async {
+      final before = await env.recorded(_draft());
+      final onDeleted = await env.seeded(
+        expense('g1', amount: vnd(1000), account: owned('gone')),
+      );
+      final writes = env.writer.writes;
+      final cases = <(Transaction, TransactionDraft)>[
+        (before, _draft(kind: TransactionKind.income, categoryId: 'salary')),
+        (before, _draft(amount: vnd(0))),
+        (before, _draft(amount: usd(1000))),
+        (before, _draft(accountId: 'old')),
+        (before, _draft(accountId: 'gone')),
+        (before, _draft(categoryId: 'gift')),
+        (before, _draft(categoryId: 'salary')),
+        (onDeleted, _draft(accountId: 'gone')),
+        (before.copyWith(deletedAt: DateTime.utc(2026, 11, 30)), _draft()),
+        (
+          transfer(
+            't1',
+            amount: vnd(1000),
+            from: owned('vi'),
+            to: owned('usd'),
+          ),
+          _draft(),
+        ),
+      ];
+      for (final (stored, draft) in cases) {
+        expect(
+          await env.update(stored, draft),
+          const Err<Transaction, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(env.writer.writes, writes);
+    });
+  });
+
+  group('DeleteTransaction and RestoreTransaction', () {
+    test(
+      'delete soft-deletes; restore brings it back within 30 days',
+      () async {
+        final before = await env.recorded(_draft());
+
+        final deleted = await env.useCases.delete(
+          snapshot: env.snapshot,
+          transaction: before,
+        );
+        expect(deleted.isOk, isTrue);
+        expect(env.doc(before.id)!['write_op'], 'delete');
+        expect(env.doc(before.id)!['deleted_at'], isA<DateTime>());
+        final gone = env.stored(before.id);
+        expect(gone.deletedAt, isNotNull);
+
+        final restored = await env.useCases.restore(
+          snapshot: env.snapshot,
+          transaction: gone,
+          now: gone.deletedAt!.add(const Duration(days: 29, hours: 23)),
+        );
+        expect(restored.isOk, isTrue);
+        expect(env.doc(before.id)!['write_op'], 'restore');
+        expect(env.doc(before.id)!['deleted_at'], isNull);
+      },
+    );
+
+    test(
+      'InvalidDataFailure, nothing written: deleting a deleted one or a '
+      'transfer; restoring a live one, a transfer, or after 30 days',
+      () async {
+        final live = await env.recorded(_draft());
+        await env.useCases.delete(snapshot: env.snapshot, transaction: live);
+        final gone = env.stored(live.id);
+        final writes = env.writer.writes;
+        final aTransfer = transfer(
+          't1',
+          amount: vnd(1000),
+          from: owned('vi'),
+          to: owned('usd'),
+          deletedAt: gone.deletedAt,
+        );
+
+        expect(
+          await env.useCases.delete(snapshot: env.snapshot, transaction: gone),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(
+          await env.useCases.delete(
+            snapshot: env.snapshot,
+            transaction: aTransfer.copyWith(deletedAt: null),
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final now = gone.deletedAt!;
+        for (final (transaction, at) in [
+          (live, now),
+          (aTransfer, now),
+          (gone, now.add(restoreWindow)),
+          (gone, now.add(const Duration(days: 31))),
+        ]) {
+          expect(
+            await env.useCases.restore(
+              snapshot: env.snapshot,
+              transaction: transaction,
+              now: at,
+            ),
+            const Err<void, Failure>(InvalidDataFailure()),
+          );
+        }
+        expect(env.writer.writes, writes);
+      },
+    );
+  });
+
+  test('canChangeTransaction: anyone on shared accounts; only the creator '
+      'when a side is a private fund alias', () {
+    final shared = expense('a', amount: vnd(1), createdBy: 'u2');
+    final privateIn = transfer(
+      'b',
+      amount: vnd(1),
+      createdBy: 'u2',
+      to: const AccountRef.privateFundOf('m2'),
+    );
+    final privateOut = transfer(
+      'c',
+      amount: vnd(1),
+      from: const AccountRef.privateFundOf('m1'),
+    );
+    expect(canChangeTransaction(shared, 'u1'), isTrue);
+    expect(canChangeTransaction(privateIn, 'u1'), isFalse);
+    expect(canChangeTransaction(privateIn, 'u2'), isTrue);
+    expect(canChangeTransaction(privateOut, 'u1'), isTrue);
+    expect(canChangeTransaction(privateOut, 'u3'), isFalse);
   });
 }

@@ -45,16 +45,46 @@ Future<void> openRecordForm(
   }
 }
 
+/// Opens S11 editing the saved transaction [transactionId] ("Sửa Giao
+/// dịch"): on an expanded window the `record-form-panel` dialog, otherwise
+/// the full-screen route [AppRoutes.editTransaction]. Once the form closes,
+/// however it closes, the focus goes back to [returnFocus] (the "Sửa"
+/// button of S12).
+Future<void> openEditForm(
+  BuildContext context, {
+  required String transactionId,
+  FocusNode? returnFocus,
+}) async {
+  if (windowClassOf(context) == WindowClass.expanded) {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => RecordFormPanel(
+        kind: TransactionKind.expense,
+        transactionId: transactionId,
+      ),
+    );
+  } else {
+    await context.push<void>(AppRoutes.editTransaction(transactionId));
+  }
+  if (returnFocus != null && returnFocus.context != null) {
+    returnFocus.requestFocus();
+  }
+}
+
 /// DESIGN `record-form-panel` as a dialog (S11 opened on an expanded
 /// window): `surface-container-lowest`, `rounded.xl` corners, `space-lg`
 /// padding and the `level-3` shadow, at most [recordFormPanelMaxWidth]
 /// wide, holding [RecordFormScreen] with `panel` on.
 class RecordFormPanel extends StatelessWidget {
-  /// Creates the dialog for a new transaction of [kind].
-  const new({super.key, required this.kind});
+  /// Creates the dialog for a new transaction of [kind], or editing
+  /// [transactionId].
+  const new({super.key, required this.kind, this.transactionId});
 
   /// The tab the form opens on.
   final TransactionKind kind;
+
+  /// The saved transaction the form edits, or `null` for a new one.
+  final String? transactionId;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +101,9 @@ class RecordFormPanel extends StatelessWidget {
         scopesRoute: true,
         namesRoute: true,
         explicitChildNodes: true,
-        label: AppLocalizations.of(context).recordFormTitle,
+        label: transactionId == null
+            ? AppLocalizations.of(context).recordFormTitle
+            : AppLocalizations.of(context).recordEditTitle,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: recordFormPanelMaxWidth,
@@ -88,7 +120,11 @@ class RecordFormPanel extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.spaceLg),
                 child: SizedBox.expand(
-                  child: RecordFormScreen(kind: kind, panel: true),
+                  child: RecordFormScreen(
+                    kind: kind,
+                    panel: true,
+                    transactionId: transactionId,
+                  ),
                 ),
               ),
             ),

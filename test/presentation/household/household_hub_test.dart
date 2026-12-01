@@ -38,12 +38,13 @@ void main() {
       AppDestination.moneyAccounts,
       AppDestination.funds,
       AppDestination.categories,
+      AppDestination.trash,
       AppDestination.settings,
     ]);
   });
 
   testWidgets('compact: "Thành viên & Lời mời", "Cài đặt Hộ", "Tài khoản '
-      'tiền", "Quỹ", "Danh mục", "Cài đặt"', (tester) async {
+      'tiền", "Quỹ", "Danh mục", "Thùng rác", "Cài đặt"', (tester) async {
     await pumpShell(tester, location: '/household');
 
     expect(find.byType(HouseholdHub), findsOneWidget);
@@ -54,6 +55,7 @@ void main() {
       vi.navMoneyAccounts,
       vi.navFunds,
       vi.navCategories,
+      vi.navTrash,
       vi.navSettings,
     ]);
     final tops = [
@@ -63,6 +65,7 @@ void main() {
         vi.navMoneyAccounts,
         vi.navFunds,
         vi.navCategories,
+        vi.navTrash,
         vi.navSettings,
       ])
         tester.getTopLeft(find.text(label)).dy,

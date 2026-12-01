@@ -1,25 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// How S12 closed, as its route or panel returns it.
+enum TransactionDetailResult {
+  /// The transaction was deleted from S12: the list that opened it moves
+  /// the focus to the next row.
+  deleted,
+}
 
 /// S12 as a route below [tab] (compact and medium windows, or a web link):
 /// a [DestinationPage] of [tab] titled "Chi tiết Giao dịch", with a back
@@ -39,8 +57,11 @@ class TransactionDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) => DestinationPage(
     destination: tab,
     title: AppLocalizations.of(context).transactionDetailTitle,
-    body: (context, padding) =>
-        TransactionDetailView(transactionId: transactionId, padding: padding),
+    body: (context, padding) => TransactionDetailView(
+      transactionId: transactionId,
+      padding: padding,
+      onClose: (result) => context.pop(result),
+    ),
   );
 }
 
@@ -56,19 +77,28 @@ class TransactionDetailScreen extends StatelessWidget {
 ///   the account, the date and time, the note and the tags; for a transfer
 ///   the source, the destination, the fee, the date and time, the note
 ///   and the tags; then who created it and who edited it last, with when;
-/// - "Sửa" and "Xoá" only for a member who may record transactions, off
-///   until Story 3.11; a viewer has neither.
+/// - "Sửa" (S11 editing it, [openEditForm]) and "Xoá" only for a member who
+///   may record transactions and may change this one
+///   ([canChangeTransaction]); a viewer has neither. "Xoá" asks "Xoá Giao
+///   dịch này?" ("Huỷ" first and focused), soft-deletes it (a transfer
+///   with its fee), closes S12 with [TransactionDetailResult.deleted] and
+///   says "Đã chuyển Giao dịch vào Thùng rác."; a failure shows in a
+///   snackbar and S12 stays.
 ///
-/// While the ledger has its first load: a skeleton. A transaction that is
-/// not there or does not show (deleted, here or on another device): "Giao
-/// dịch này không còn trong Sổ".
-class TransactionDetailView extends ConsumerWidget {
+/// While the ledger has its first load: a skeleton. A deleted transaction
+/// that may still be restored (deleted on another device while S12 is
+/// open, or a link): "Giao dịch này đã bị xoá", the days left, and "Mở
+/// Thùng rác". One that is not there, does not show or is past restoring:
+/// "Giao dịch này không còn trong Sổ".
+class TransactionDetailView extends ConsumerStatefulWidget {
   /// Creates the details of [transactionId], keeping [padding] clear of the
-  /// bars.
+  /// bars; [onClose] closes S12 with a result (by default the closest
+  /// navigator pops).
   const new({
     super.key,
     required this.transactionId,
     this.padding = EdgeInsets.zero,
+    this.onClose,
   });
 
   /// The ID of the transaction shown.
@@ -77,10 +107,115 @@ class TransactionDetailView extends ConsumerWidget {
   /// Space kept clear of the bars and the window edges.
   final EdgeInsets padding;
 
+  /// Closes S12 with a result.
+  final void Function(TransactionDetailResult? result)? onClose;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionDetailView> createState() =>
+      _TransactionDetailViewState();
+}
+
+class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
+  final FocusNode _editFocus = FocusNode(debugLabel: 'TransactionDetail edit');
+  bool _deleting = false;
+
+  @override
+  void dispose() {
+    _editFocus.dispose();
+    super.dispose();
+  }
+
+  void _close(TransactionDetailResult? result) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose(result);
+    } else {
+      Navigator.of(context).pop(result);
+    }
+  }
+
+  void _openTrash() {
+    final router = GoRouter.of(context);
+    _close(null);
+    router.go(AppRoutes.trash);
+  }
+
+  Future<void> _delete(BookEntry entry) async {
+    if (_deleting) return;
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    final transaction = entry.transaction;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.transactionDeleteTitle,
+        body: transaction is Transfer && entry.fee != null
+            ? l10n.transactionDeleteBodyWithFee
+            : l10n.transactionDeleteBody,
+        actions: [
+          TextButton(
+            key: const ValueKey('transaction-delete-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('transaction-delete-confirm'),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final useCases = ref.read(transactionUseCasesProvider);
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    final stored = snapshot?.transaction(transaction.id);
+    final Result<void, Failure> result;
+    setState(() => _deleting = true);
+    if (useCases == null || snapshot == null || stored == null) {
+      result = const Err(NotFoundFailure());
+    } else if (stored is Transfer) {
+      result = await useCases.deleteTransfer(
+        snapshot: snapshot,
+        transfer: stored,
+      );
+    } else {
+      result = await useCases.delete(snapshot: snapshot, transaction: stored);
+    }
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    switch (result) {
+      case Ok():
+        _close(TransactionDetailResult.deleted);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('transaction-deleted-snackbar'),
+              content: Text(l10n.transactionDeletedSnackbar),
+            ),
+          );
+      case Err(:final error):
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('transaction-delete-failed-snackbar'),
+              content: Text(failureMessage(l10n, error)),
+            ),
+          );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final padding = widget.padding;
+    final transactionId = widget.transactionId;
     final ledgerState = ref.watch(ledgerStateProvider);
     if (isLedgerLoading(ledgerState)) {
       return SingleChildScrollView(
@@ -94,6 +229,22 @@ class TransactionDetailView extends ConsumerWidget {
     final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
     final entry = bookEntryOf(snapshot, transactionId);
     if (entry == null) {
+      final stored = snapshot.transaction(transactionId);
+      final now = ref.watch(appClockProvider)();
+      if (stored != null && canRestore(stored, now)) {
+        return EmptyState(
+          key: const ValueKey('transaction-detail-deleted'),
+          icon: AppDestination.trash.icon,
+          title: l10n.transactionDeleted,
+          body: l10n.transactionDeletedBody(restoreDaysLeft(stored, now)),
+          padding: padding,
+          action: FilledButton.tonal(
+            key: const ValueKey('transaction-detail-open-trash'),
+            onPressed: _openTrash,
+            child: Text(l10n.transactionOpenTrash),
+          ),
+        );
+      }
       return EmptyState(
         key: const ValueKey('transaction-detail-gone'),
         icon: AppDestination.book.icon,
@@ -110,11 +261,14 @@ class TransactionDetailView extends ConsumerWidget {
       memberNames: ref.watch(memberNamesProvider).value,
     );
     final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
+    final transaction = entry.transaction;
+    final uid = ref.watch(ledgerScopeProvider)?.uid;
     final canRecord =
         shownHouseholdOf(ref.watch(currentHouseholdProvider))
             ?.can(HouseholdPermission.recordTransactions) ??
         false;
-    final transaction = entry.transaction;
+    final canChange =
+        canRecord && uid != null && canChangeTransaction(transaction, uid);
     final tags = [
       for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
       if (pending) PendingSyncPill(l10n.bookPendingSync),
@@ -223,22 +377,30 @@ class TransactionDetailView extends ConsumerWidget {
             if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
             field,
           ],
-          if (canRecord) ...[
+          if (canChange) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(
               spacing: AppSpacing.spaceSm,
               runSpacing: AppSpacing.spaceSm,
               children: [
-                // Editing and deleting come with Story 3.11.
                 OutlinedButton.icon(
                   key: const ValueKey('transaction-detail-edit'),
-                  onPressed: null,
+                  focusNode: _editFocus,
+                  onPressed: _deleting
+                      ? null
+                      : () => unawaited(
+                          openEditForm(
+                            context,
+                            transactionId: transaction.id,
+                            returnFocus: _editFocus,
+                          ),
+                        ),
                   icon: const Icon(Icons.edit_outlined),
                   label: Text(l10n.transactionDetailEdit),
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('transaction-detail-delete'),
-                  onPressed: null,
+                  onPressed: _deleting ? null : () => unawaited(_delete(entry)),
                   icon: const Icon(Icons.delete_outline),
                   label: Text(l10n.commonDelete),
                 ),

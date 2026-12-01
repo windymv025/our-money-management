@@ -11,6 +11,9 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+export 'package:our_money/presentation/book/transaction_detail.dart'
+    show TransactionDetailResult;
+
 /// Width of the side panel of S12 on an expanded window.
 const double transactionDetailPanelWidth = 440;
 
@@ -18,17 +21,22 @@ const double transactionDetailPanelWidth = 440;
 /// side panel on the right ([TransactionDetailPanel]); otherwise the child
 /// route of the tab open (`/home/transaction/<id>` or
 /// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), so the bottom
-/// bar keeps that tab. Once S12 closes, however it closes, the focus goes
-/// back to [returnFocus] (the row that opened it). The panel fades in and
-/// out (the default 200 ms of [showGeneralDialog]).
-Future<void> showTransactionDetail(
+/// bar keeps that tab. The panel fades in and out (the default 200 ms of
+/// [showGeneralDialog]).
+///
+/// Returns how S12 closed: [TransactionDetailResult.deleted] once the
+/// transaction was deleted there, otherwise `null`. Once S12 closes, the
+/// focus goes back to [returnFocus] (the row that opened it), except after
+/// a delete: the caller then moves it to the next row.
+Future<TransactionDetailResult?> showTransactionDetail(
   BuildContext context, {
   required String transactionId,
   FocusNode? returnFocus,
 }) async {
+  final TransactionDetailResult? result;
   if (windowClassOf(context) == WindowClass.expanded) {
     final l10n = AppLocalizations.of(context);
-    await showGeneralDialog<void>(
+    result = await showGeneralDialog<TransactionDetailResult>(
       context: context,
       barrierDismissible: true,
       barrierLabel: l10n.commonClose,
@@ -48,11 +56,16 @@ Future<void> showTransactionDetail(
         location == AppRoutes.book || location.startsWith('${AppRoutes.book}/')
         ? AppDestination.book
         : AppDestination.home;
-    await context.push<void>(AppRoutes.transactionDetail(tab, transactionId));
+    result = await context.push<TransactionDetailResult>(
+      AppRoutes.transactionDetail(tab, transactionId),
+    );
   }
-  if (returnFocus != null && returnFocus.context != null) {
+  if (result != TransactionDetailResult.deleted &&
+      returnFocus != null &&
+      returnFocus.context != null) {
     returnFocus.requestFocus();
   }
+  return result;
 }
 
 /// The side panel of S12 on an expanded window: as tall as the window and
@@ -135,6 +148,7 @@ class TransactionDetailPanel extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.spaceLg,
                         ),
+                        onClose: (result) => Navigator.of(context).pop(result),
                       ),
                     ),
                   ],
