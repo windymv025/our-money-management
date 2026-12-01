@@ -8,11 +8,15 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/record_draft.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
@@ -100,6 +104,35 @@ final class _LoggingLedgerSource implements LedgerSource {
   Future<void> close() {
     _log.add('ledgerClose');
     return _inner.close();
+  }
+}
+
+/// Record drafts in memory that add `clearDrafts` to [log] when cleared.
+final class _LoggingDrafts implements RecordDraftRepository {
+  new(this.log);
+
+  final List<String> log;
+  final MemoryRecordDraftRepository _inner = MemoryRecordDraftRepository();
+
+  /// The stored drafts.
+  Map<String, RecordDraft> get stored => _inner.stored;
+
+  @override
+  Future<RecordDraft?> read(String uid, String householdId) =>
+      _inner.read(uid, householdId);
+
+  @override
+  Future<void> save(String uid, String householdId, RecordDraft draft) =>
+      _inner.save(uid, householdId, draft);
+
+  @override
+  Future<void> clear(String uid, String householdId) =>
+      _inner.clear(uid, householdId);
+
+  @override
+  Future<void> clearAll() {
+    log.add('clearDrafts');
+    return _inner.clearAll();
   }
 }
 
@@ -611,6 +644,45 @@ void main() {
         'removeDeviceToken',
         'signOut',
         'clearOutbox',
+        'clear',
+        'reload',
+      ]);
+    });
+
+    testWidgets('signing out drops the record drafts of every user and '
+        'household, before the cache goes', (tester) async {
+      final ports = _Ports();
+      final drafts = _LoggingDrafts(ports.log);
+      final draft = RecordDraft(
+        kind: TransactionKind.expense,
+        expression: '5000',
+        occurredOn: CalendarDay(2026, 11, 24),
+        minuteOfDay: 600,
+      );
+      await drafts.save(testUser.uid, 'h1', draft);
+      await drafts.save('someone-else', 'h2', draft);
+      await pumpAuthApp(
+        tester,
+        auth: ports.auth,
+        consent: ports.consent,
+        settings: ports.settings,
+        localData: ports.localData,
+        pendingChanges: ports.pending,
+        push: ports.push,
+        pageReloader: ports.reloader.call,
+        recordDrafts: drafts,
+        location: '/household/settings',
+      );
+      await _openFromSettings(tester, vi);
+
+      await tester.tap(_button(vi.signOutAction));
+      await tester.pumpAndSettle();
+
+      expect(drafts.stored, isEmpty);
+      expect(ports.log, [
+        'removeDeviceToken',
+        'signOut',
+        'clearDrafts',
         'clear',
         'reload',
       ]);

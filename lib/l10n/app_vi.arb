@@ -2038,5 +2038,240 @@
   "keypadDeleteLongPressHint": "xoá hết",
   "@keypadDeleteLongPressHint": {
     "description": "Screen reader hint of a long press on the delete key of the numeric keypad."
+  },
+  "recordFormTitle": "Giao dịch mới",
+  "@recordFormTitle": {
+    "description": "Title of the record form (S11)."
+  },
+  "recordCategoryLabel": "Danh mục",
+  "@recordCategoryLabel": {
+    "description": "Label of the category field of the record form."
+  },
+  "recordAccountLabel": "Tài khoản tiền",
+  "@recordAccountLabel": {
+    "description": "Label of the money account field of the record form."
+  },
+  "recordDateLabel": "Ngày giờ",
+  "@recordDateLabel": {
+    "description": "Label of the date and time field of the record form."
+  },
+  "recordNoteLabel": "Ghi chú",
+  "@recordNoteLabel": {
+    "description": "Label of the note field of the record form."
+  },
+  "recordPickCategory": "Chọn Danh mục",
+  "@recordPickCategory": {
+    "description": "Placeholder of the empty category field, title of the category picker and reason the Save button is off."
+  },
+  "recordPickAccount": "Chọn Tài khoản tiền",
+  "@recordPickAccount": {
+    "description": "Placeholder of the empty money account field, title of the account picker and reason the Save button is off."
+  },
+  "recordFieldSemantics": "{label}, {value}",
+  "@recordFieldSemantics": {
+    "description": "Screen reader label of a picker field of the record form: its label, then its value or placeholder.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "recordHideKeypad": "Ẩn bàn phím số",
+  "@recordHideKeypad": {
+    "description": "Button above the numeric keypad that hides it."
+  },
+  "recordSaveAmount": "Lưu · {amount}",
+  "@recordSaveAmount": {
+    "description": "Save button of the record form with the worked-out amount, such as \"Lưu · 392.000 ₫\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSaveSpoken": "Lưu {amount}",
+  "@recordSaveSpoken": {
+    "description": "Screen reader label of the Save button of the record form; amount is the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSaved": "Đã lưu {kind} {amount}",
+  "@recordSaved": {
+    "description": "Snackbar after a transaction is saved online; kind is \"Chi\" or \"Thu\", amount the formatted amount.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSavedSpoken": "Đã lưu {amount}",
+  "@recordSavedSpoken": {
+    "description": "Screen reader text of the snackbar after a transaction is saved online; amount is the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSavedOffline": "Đã lưu trên máy này. Sẽ đồng bộ khi có mạng.",
+  "@recordSavedOffline": {
+    "description": "Snackbar after a transaction is saved while offline."
+  },
+  "recordSavedOfflineSpoken": "Đã lưu {amount} trên máy này, chờ đồng bộ",
+  "@recordSavedOfflineSpoken": {
+    "description": "Screen reader text of the snackbar after a transaction is saved while offline; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDiscardTitle": "Bỏ Giao dịch này?",
+  "@recordDiscardTitle": {
+    "description": "Title of the dialog asked before closing a record form with data."
+  },
+  "recordDraftRestored": "Đã khôi phục bản nháp chưa lưu",
+  "@recordDraftRestored": {
+    "description": "Status line of a record form filled from the draft kept on the device."
+  },
+  "recordDateToday": "Hôm nay, {time}",
+  "@recordDateToday": {
+    "description": "Value of the date and time field for today; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateYesterday": "Hôm qua, {time}",
+  "@recordDateYesterday": {
+    "description": "Value of the date and time field for yesterday; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateTomorrow": "Ngày mai, {time}",
+  "@recordDateTomorrow": {
+    "description": "Value of the date and time field for tomorrow; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateOther": "{day}, {time}",
+  "@recordDateOther": {
+    "description": "Value of the date and time field for another day; day is the date, time the time of day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordPreviousDay": "Lùi một ngày",
+  "@recordPreviousDay": {
+    "description": "Screen reader label of the ‹ button of the date and time field."
+  },
+  "recordNextDay": "Tiến một ngày",
+  "@recordNextDay": {
+    "description": "Screen reader label of the › button of the date and time field."
+  },
+  "recordTags": "Tag",
+  "@recordTags": {
+    "description": "The tag chip of the record form with no tag, and the title of the tag sheet."
+  },
+  "recordTagsCount": "Tag · {count}",
+  "@recordTagsCount": {
+    "description": "The tag chip of the record form with count tags.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordTagInputLabel": "Tag mới",
+  "@recordTagInputLabel": {
+    "description": "Label of the field of the tag sheet where a tag is typed."
+  },
+  "recordTagAdd": "Thêm",
+  "@recordTagAdd": {
+    "description": "Button of the tag sheet that adds the typed tag."
+  },
+  "recordTagsDone": "Xong",
+  "@recordTagsDone": {
+    "description": "Button of the tag sheet that closes it and keeps the tags."
+  },
+  "recordTagsUsed": "Tag đã dùng",
+  "@recordTagsUsed": {
+    "description": "Heading of the tags used in other transactions, on the tag sheet."
+  },
+  "recordTagRemove": "Xoá Tag {tag}",
+  "@recordTagRemove": {
+    "description": "Screen reader label of the remove button of a chosen tag.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "recordCategoryOnly": "Chỉ {category}",
+  "@recordCategoryOnly": {
+    "description": "Row of the category picker that picks the parent category without a subcategory.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordCategoryBack": "Quay lại, {category}",
+  "@recordCategoryBack": {
+    "description": "Screen reader label of the row of the category picker that goes back to the parent categories.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordNoCategoriesExpense": "Không có Danh mục Chi đang dùng",
+  "@recordNoCategoriesExpense": {
+    "description": "Title of the category picker when no expense category can be picked."
+  },
+  "recordNoCategoriesIncome": "Không có Danh mục Thu đang dùng",
+  "@recordNoCategoriesIncome": {
+    "description": "Title of the category picker when no income category can be picked."
+  },
+  "recordNoCategoriesOwnerBody": "Tạo Danh mục hoặc bật lại Danh mục đã ẩn để ghi.",
+  "@recordNoCategoriesOwnerBody": {
+    "description": "Explanation of the empty category picker, for the owner."
+  },
+  "recordNoCategoriesOthersBody": "Nhờ Chủ hộ bật lại Danh mục.",
+  "@recordNoCategoriesOthersBody": {
+    "description": "Explanation of the empty category picker, for the other members."
+  },
+  "recordOpenCategories": "Mở Danh mục",
+  "@recordOpenCategories": {
+    "description": "Button of the empty category picker that opens the categories screen (S30)."
+  },
+  "recordNoAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền nào. Nhờ Chủ hộ tạo để bắt đầu ghi.",
+  "@recordNoAccountsOthersBody": {
+    "description": "Explanation of the empty money account picker, for the members who cannot create accounts."
+  },
+  "homeQuickRecordHeading": "Ghi nhanh",
+  "@homeQuickRecordHeading": {
+    "description": "Heading of the quick record buttons on Home."
   }
 }

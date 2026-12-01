@@ -44,7 +44,7 @@ enum SignOutPhase {
 ///    see nobody signed in, so no listener reads the user's Firestore data
 ///    any more;
 /// 3. removes the data kept on the device: the outbox (nothing waits in it
-///    any more), then the Firestore cache;
+///    any more), the record drafts, then the Firestore cache;
 /// 4. reloads the page on web.
 ///
 /// The phase then stays [SignOutPhase.signingOut] until S36 has closed and
@@ -127,6 +127,13 @@ class SignOutController extends _$SignOutController {
       await ref.read(pendingChangesRepositoryProvider).clear();
     } on Object {
       // Never throws by contract.
+    }
+    if (!ref.mounted) return false;
+    try {
+      await ref.read(recordDraftRepositoryProvider).clearAll();
+    } on Object {
+      // Never throws by contract; a draft left behind must not block
+      // sign-out.
     }
     if (!ref.mounted) return false;
     try {

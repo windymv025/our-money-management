@@ -15,6 +15,7 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/connectivity_service.dart';
@@ -248,7 +249,8 @@ class FakeAuthService implements AuthService {
 /// (`dev` by default).
 ///
 /// [connectivity] (by default always online) says whether the device is
-/// online. With [ledger], the open household's ledger syncs on it.
+/// online. With [ledger], the open household's ledger syncs on it; the
+/// record drafts are kept in [recordDrafts] (by default in memory).
 Widget appWithAuth(
   AuthService auth, {
   ErrorReporter? reporter,
@@ -270,6 +272,7 @@ Widget appWithAuth(
   AppClock? clock,
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
+  RecordDraftRepository? recordDrafts,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   Widget child = const OurMoneyApp(),
@@ -315,6 +318,8 @@ Widget appWithAuth(
     if (connectivity != null)
       connectivityServiceProvider.overrideWithValue(connectivity),
     if (ledger != null) ledgerBackendProvider.overrideWithValue(ledger),
+    if (recordDrafts != null)
+      recordDraftRepositoryProvider.overrideWithValue(recordDrafts),
     flavorProvider.overrideWithValue(flavor),
     if (featureFlags != null)
       featureFlagsProvider.overrideWithValue(featureFlags),

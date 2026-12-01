@@ -21,6 +21,8 @@ import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.d
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -45,7 +47,7 @@ const List<({String name, Size size, double textScale})> _layouts = [
   (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
 ];
 
-/// Every screen of Epic 1, S36, S5, S7, S3, S20 and S21 included, at
+/// Every screen of Epic 1, S36, S5, S7, S3, S20, S21 and S11 included, at
 /// 360×800 with 200% text and at 320×640 with 100% text, with every string
 /// 40% longer, in both languages (NFR-11, DESIGN "Co giãn chữ"): nothing
 /// overflows, so nothing needs a sideways scroll. An overflow is a Flutter
@@ -471,6 +473,51 @@ void main() {
             find.text(lengthened(strings.accountFormNameEmpty)),
             findsOneWidget,
           );
+        });
+
+        testWidgets('S11 with the reason under "Lưu", the keypad hidden, '
+            'and the category picker (Story 3.8)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedCategory(
+            server,
+            category('F', name: 'Ăn uống ngoài hàng với cả gia đình'),
+          );
+          seedCategory(
+            server,
+            category(
+              'M',
+              name: 'Đi chợ cuối tuần ở chợ đầu mối',
+              parentId: 'F',
+            ),
+          );
+          seedCategory(server, category('L', name: 'Đi lại', sortOrder: 1));
+          await pumpAt(
+            tester,
+            location: '/transaction/new/expense',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('record-form-save-reason')),
+            findsOneWidget,
+          );
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final field = find.byKey(const ValueKey('record-form-category'));
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          await tester.tap(field);
+          await tester.pumpAndSettle();
+          expect(find.byType(CategoryPickerSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('category-picker-F')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
         });
 
         for (final destination in AppDestination.values) {

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -15,6 +17,7 @@ import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -241,15 +244,29 @@ void main() {
       );
     });
 
-    testWidgets('tapping [+] opens nothing and throws nothing', (tester) async {
-      final router = await pumpShell(tester);
+    testWidgets('tapping [+] opens S11 on the expense tab; ✕ comes back '
+        'Home with the focus on [+]', (tester) async {
+      final router = await pumpShell(
+        tester,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+      );
 
       await tester.tap(find.byType(FabRecord));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(currentPath(router), '/transaction/new/expense');
+      expect(find.byType(RecordFormScreen), findsOneWidget);
+      expect(find.byType(AppBottomNav), findsNothing);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
       expect(currentPath(router), '/home');
       expect(_shownDestination(tester), AppDestination.home);
+      expect(
+        tester.widget<FabRecord>(find.byType(FabRecord)).focusNode!.hasFocus,
+        isTrue,
+      );
     });
 
     testWidgets('record button is labelled and has a tooltip', (tester) async {

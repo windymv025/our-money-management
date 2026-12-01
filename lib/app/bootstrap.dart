@@ -11,6 +11,7 @@ import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
@@ -254,6 +255,12 @@ void bootstrap(
             collapsedGroupsRepositoryProvider.overrideWithValue(
               SessionAwareCollapsedGroupsRepository(
                 SharedPreferencesCollapsedGroupsRepository(),
+                keepOnDevice: firestoreKeepsDataOnDevice,
+              ),
+            ),
+            recordDraftRepositoryProvider.overrideWithValue(
+              SessionAwareRecordDraftRepository(
+                SharedPreferencesRecordDraftRepository(),
                 keepOnDevice: firestoreKeepsDataOnDevice,
               ),
             ),

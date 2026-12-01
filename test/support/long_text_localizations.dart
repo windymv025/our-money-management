@@ -270,6 +270,60 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.amountErrorTooManyDecimals(currency, count));
 
   @override
+  String recordFieldSemantics(String label, String value) =>
+      lengthened(_base.recordFieldSemantics(label, value));
+
+  @override
+  String recordSaveAmount(String amount) =>
+      lengthened(_base.recordSaveAmount(amount));
+
+  @override
+  String recordSaveSpoken(String amount) =>
+      lengthened(_base.recordSaveSpoken(amount));
+
+  @override
+  String recordSaved(String kind, String amount) =>
+      lengthened(_base.recordSaved(kind, amount));
+
+  @override
+  String recordSavedSpoken(String amount) =>
+      lengthened(_base.recordSavedSpoken(amount));
+
+  @override
+  String recordSavedOfflineSpoken(String amount) =>
+      lengthened(_base.recordSavedOfflineSpoken(amount));
+
+  @override
+  String recordDateToday(String time) =>
+      lengthened(_base.recordDateToday(time));
+
+  @override
+  String recordDateYesterday(String time) =>
+      lengthened(_base.recordDateYesterday(time));
+
+  @override
+  String recordDateTomorrow(String time) =>
+      lengthened(_base.recordDateTomorrow(time));
+
+  @override
+  String recordDateOther(String day, String time) =>
+      lengthened(_base.recordDateOther(day, time));
+
+  @override
+  String recordTagsCount(int count) => lengthened(_base.recordTagsCount(count));
+
+  @override
+  String recordTagRemove(String tag) => lengthened(_base.recordTagRemove(tag));
+
+  @override
+  String recordCategoryOnly(String category) =>
+      lengthened(_base.recordCategoryOnly(category));
+
+  @override
+  String recordCategoryBack(String category) =>
+      lengthened(_base.recordCategoryBack(category));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

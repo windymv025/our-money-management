@@ -12,6 +12,7 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
@@ -370,6 +371,10 @@ void main() {
       expect(
         container.read(collapsedGroupsRepositoryProvider),
         isA<SessionAwareCollapsedGroupsRepository>(),
+      );
+      expect(
+        container.read(recordDraftRepositoryProvider),
+        isA<SessionAwareRecordDraftRepository>(),
       );
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());

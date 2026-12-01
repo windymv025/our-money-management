@@ -300,6 +300,15 @@ describe('ledger role table (Story 3.2)', () => {
       seed,
     ],
     [
+      'create-income',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/transactions/tx-income`)
+          .set({ ...newExpense('tx-income', uid), kind: 'income', category_id: 'cat-income' }),
+      seed,
+    ],
+    [
       'update-transaction',
       RECORDERS,
       ({ db, hid, uid }) =>

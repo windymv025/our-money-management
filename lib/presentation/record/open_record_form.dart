@@ -1,0 +1,170 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// The widest the `record-form-panel` dialog gets (DESIGN
+/// `record-form-panel` `dialogMaxWidth`).
+const double recordFormPanelMaxWidth = 560;
+
+/// The tallest the `record-form-panel` dialog gets.
+const double recordFormPanelMaxHeight = 760;
+
+/// Opens S11 for a new transaction of [kind]: on an expanded window the
+/// `record-form-panel` dialog (no numeric keypad), otherwise the
+/// full-screen route [AppRoutes.newTransaction]. Once the form closes,
+/// however it closes, the focus goes back to [returnFocus] (the button that
+/// opened it).
+Future<void> openRecordForm(
+  BuildContext context, {
+  required TransactionKind kind,
+  FocusNode? returnFocus,
+}) async {
+  if (windowClassOf(context) == WindowClass.expanded) {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => RecordFormPanel(kind: kind),
+    );
+  } else {
+    await context.push<void>(AppRoutes.newTransaction(kind));
+  }
+  if (returnFocus != null && returnFocus.context != null) {
+    returnFocus.requestFocus();
+  }
+}
+
+/// DESIGN `record-form-panel` as a dialog (S11 opened on an expanded
+/// window): `surface-container-lowest`, `rounded.xl` corners, `space-lg`
+/// padding and the `level-3` shadow, at most [recordFormPanelMaxWidth]
+/// wide, holding [RecordFormScreen] with `panel` on.
+class RecordFormPanel extends StatelessWidget {
+  /// Creates the dialog for a new transaction of [kind].
+  const new({super.key, required this.kind});
+
+  /// The tab the form opens on.
+  final TransactionKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.xl));
+    return Dialog(
+      key: const ValueKey('record-form-panel'),
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(AppSpacing.spaceLg),
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: AppLocalizations.of(context).recordFormTitle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: recordFormPanelMaxWidth,
+            maxHeight: recordFormPanelMaxHeight,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLowest,
+              borderRadius: radius,
+              boxShadow: context.appElevation.level3,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.spaceLg),
+                child: SizedBox.expand(
+                  child: RecordFormScreen(kind: kind, panel: true),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens S11 by itself once per run of the app when a record draft is
+/// left on the device (the app was stopped with the form open): as soon as
+/// a ledger is open ([ledgerScopeProvider]) and the user may record
+/// transactions, it looks for the draft of that user and household once
+/// ([recordDraftCheckedProvider]) and opens the form, which fills itself
+/// from the draft. Wraps the navigation shell; [child] is shown as is.
+///
+/// A form opened in this run (a reload of `/transaction/new/...` on the
+/// web, which builds no shell) counts as the check.
+class RecordDraftResumer extends ConsumerStatefulWidget {
+  /// Creates the resumer around [child].
+  const new({super.key, required this.child});
+
+  /// The navigation shell.
+  final Widget child;
+
+  @override
+  ConsumerState<RecordDraftResumer> createState() => _RecordDraftResumerState();
+}
+
+class _RecordDraftResumerState extends ConsumerState<RecordDraftResumer> {
+  bool _scheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  /// Checks after the frame: providers do not change while widgets build.
+  void _schedule() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      _check();
+    });
+  }
+
+  void _check() {
+    if (!mounted || ref.read(recordDraftCheckedProvider)) return;
+    final scope = ref.read(ledgerScopeProvider);
+    if (scope == null) return;
+    final household = shownHouseholdOf(ref.read(currentHouseholdProvider));
+    if (household == null ||
+        household.id != scope.householdId ||
+        !household.can(HouseholdPermission.recordTransactions)) {
+      return;
+    }
+    ref.read(recordDraftCheckedProvider.notifier).markChecked();
+    unawaited(_resume(scope));
+  }
+
+  Future<void> _resume(LedgerScope scope) async {
+    final draft = await ref
+        .read(recordDraftRepositoryProvider)
+        .read(scope.uid, scope.householdId);
+    if (draft == null || !mounted) return;
+    await openRecordForm(context, kind: draft.kind);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref
+      ..listen(ledgerScopeProvider, (_, _) => _schedule())
+      ..listen(currentHouseholdProvider, (_, _) => _schedule());
+    return widget.child;
+  }
+}

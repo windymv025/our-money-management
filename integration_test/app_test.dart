@@ -35,10 +35,12 @@ import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -70,6 +72,8 @@ import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -781,6 +785,11 @@ void main() {
     // Story 3.6: two-level categories on S30, and "Danh mục con" on S23;
     // it ends on the hub.
     await _categories(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 3.8: an expense from [+], an income from Home's "Thu", and a
+    // form dropped with ✕; it ends on the hub.
+    await _recordTransactions(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -2770,6 +2779,173 @@ Future<void> _categories(
 
   // Back to the hub.
   await _tap(tester, find.byType(BackButton));
+}
+
+/// Story 3.8 on the Emulator, from the hub of [householdId] (accounts and
+/// categories made by the steps before, "Danh mục con" off): S11 from `[+]`
+/// with the keypad, the category and account pickers, saved with its
+/// snackbar and on the server; then an income from Home's "Thu"; then a
+/// form with an amount closed with ✕, asking "Bỏ Giao dịch này?".
+Future<void> _recordTransactions(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now()).iso;
+
+  /// The ID of the live category [name] of [kind], from the ledger.
+  String categoryIdOf(String name, CategoryKind kind) => container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .categories
+      .singleWhere(
+        (category) =>
+            category.name == name &&
+            category.kind == kind &&
+            category.deletedAt == null,
+      )
+      .id;
+  final walletId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == 'Ví E2E')
+      .id;
+  Future<void> typeOnKeypad(String keys) async {
+    for (final key in keys.split('')) {
+      final name = switch (key) {
+        '+' => AmountKey.plus.name,
+        'k' => AmountKey.tripleZero.name,
+        _ => AmountKey.ofDigit(int.parse(key)).name,
+      };
+      await _tap(tester, find.byKey(ValueKey('keypad-key-$name')));
+    }
+  }
+
+  Future<void> choose(Finder sheet, String name) =>
+      _tap(tester, find.descendant(of: sheet, matching: find.text(name)));
+  final categories = find.byType(CategoryPickerSheet);
+  final accounts = find.byType(AccountPickerSheet);
+
+  // 1. [+] on Home: S11 on the expense tab, with the last account used.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(find.byType(AppBottomNav), findsNothing);
+  expect(find.text(l10n.recordFormTitle), findsOneWidget);
+  expect(find.text('Ví E2E'), findsOneWidget);
+  await takeScreenshot(binding, tester, '20a-record-form');
+
+  // 2. 350000 + 42000 on the keypad, "Ăn uống", "Ví E2E", then save.
+  await typeOnKeypad('350k+42k');
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viExpenseCategories[0]);
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, accounts);
+  await choose(accounts, 'Ví E2E');
+  final save = find.byKey(const ValueKey('record-form-save'));
+  expect(find.text(l10n.recordSaveAmount(money(392000))), findsOneWidget);
+  await takeScreenshot(binding, tester, '20b-record-form-filled');
+  await _tap(tester, save);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(392000))),
+  );
+  expect(find.byType(RecordFormScreen), findsNothing);
+  expect(find.byType(HomeBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '20c-record-saved');
+  final expense = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['amount']?['integerValue'] == '392000',
+  );
+  expect(expense['kind']!['stringValue'], 'expense');
+  expect(expense['currency']!['stringValue'], 'VND');
+  expect(
+    expense['category_id']!['stringValue'],
+    categoryIdOf(_viExpenseCategories[0], CategoryKind.expense),
+  );
+  expect(expense['account_id']!['stringValue'], walletId);
+  expect(expense['occurred_on']!['stringValue'], today);
+  expect(expense['created_by']!['stringValue'], uid);
+  expect(expense['write_op']!['stringValue'], 'create');
+  expect(expense['server_updated_at']!['timestampValue'], isA<String>());
+
+  // 3. "Thu" under "Ghi nhanh": S11 on the income tab.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('quick-record-income')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await typeOnKeypad('5000k');
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viIncomeCategories[1]);
+  await takeScreenshot(binding, tester, '20d-record-income');
+  await _tap(tester, save);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindIncome, money(5000000))),
+  );
+  final income = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['amount']?['integerValue'] == '5000000',
+  );
+  expect(income['kind']!['stringValue'], 'income');
+  expect(income['created_by']!['stringValue'], uid);
+  expect(
+    income['category_id']!['stringValue'],
+    categoryIdOf(_viIncomeCategories[1], CategoryKind.income),
+  );
+  expect(income['account_id']!['stringValue'], walletId);
+  expect(income['occurred_on']!['stringValue'], today);
+
+  // 4. An amount, then ✕: "Bỏ Giao dịch này?"; "Bỏ" goes back Home.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await typeOnKeypad('5');
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
+  await takeScreenshot(binding, tester, '20e-record-discard');
+  await _tap(tester, find.text(l10n.discardChangesDiscard));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(find.byType(RecordFormScreen), findsNothing);
+
+  // Back to the hub.
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// The REST fields of the first transaction of the shared book of
+/// [householdId] on the Emulator that [test] accepts, read past the rules;
+/// fails after 20 seconds: a write the app just made may still be on its
+/// way.
+Future<Map<String, Map<String, Object?>>> _readTransactionWhere(
+  String householdId,
+  bool Function(Map<String, Map<String, Object?>> fields) test,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    final documents = await _readLedgerDocs(householdId, 'transactions', 0);
+    for (final document in documents) {
+      if (test(document)) return document;
+    }
+    if (DateTime.now().isAfter(deadline)) {
+      fail('No such transaction in $householdId');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
 }
 
 /// The REST fields of every document of [collection] in the shared book of

@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -26,13 +28,30 @@ import 'package:our_money/presentation/shell/window_class.dart';
 /// The sidebar shows the household switcher and role chip at its head, and
 /// its footer the pending-change count and the signed-in user with their
 /// role, whose account menu opens S36. The bottom bar has the record button
-/// only for a member who may record transactions (FR-5).
-class AppShell extends ConsumerWidget {
+/// only for a member who may record transactions (FR-5); it opens S11 on
+/// the expense tab ([openRecordForm]) and gets the focus back when the form
+/// closes.
+class AppShell extends ConsumerStatefulWidget {
   /// Creates the frame around [navigationShell].
   const new({super.key, required this.navigationShell});
 
   /// The branch navigators of the [StatefulShellRoute].
   final StatefulNavigationShell navigationShell;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final FocusNode _recordFocus = FocusNode(debugLabel: 'FabRecord');
+
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+
+  @override
+  void dispose() {
+    _recordFocus.dispose();
+    super.dispose();
+  }
 
   /// Goes to tab [index]; tapping the selected tab returns to its root.
   void _goTab(int index) => navigationShell.goBranch(
@@ -49,7 +68,7 @@ class AppShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     if (windowClassOf(context) == WindowClass.expanded) {
       final location = GoRouterState.of(context).uri.path;
       final account = ref.watch(
@@ -118,9 +137,16 @@ class AppShell extends ConsumerWidget {
       bottomNavigationBar: AppBottomNav(
         currentIndex: navigationShell.currentIndex,
         onTabSelected: _goTab,
-        // The record form (S11) arrives in Epic 3; until then [+] does
-        // nothing.
-        onRecord: canRecord ? () {} : null,
+        onRecord: canRecord
+            ? () => unawaited(
+                openRecordForm(
+                  context,
+                  kind: TransactionKind.expense,
+                  returnFocus: _recordFocus,
+                ),
+              )
+            : null,
+        recordFocusNode: _recordFocus,
       ),
     );
   }

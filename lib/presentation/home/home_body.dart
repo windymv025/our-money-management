@@ -9,6 +9,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
@@ -20,11 +21,13 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
 
-/// Home of the current household: "Kỳ này" with the [PeriodCard], then
-/// "Số dư". Above them, the sync status: a [PendingSyncPill] "N Giao dịch
-/// chờ đồng bộ" while changes of this household wait to sync, and nothing
-/// at 0, while the count loads or when it cannot be read (UX-DR384). While
-/// the long-unsynced warning shows ([staleSyncWarningProvider], Safari on
+/// Home of the current household: "Kỳ này" with the [PeriodCard], "Ghi
+/// nhanh" (the [QuickRecordPanel], only for a member who may record
+/// transactions), then "Số dư". Above them, the sync status: a
+/// [PendingSyncPill] "N Giao dịch chờ đồng bộ" while changes of this
+/// household wait to sync, and nothing at 0, while the count loads or when
+/// it cannot be read (UX-DR384). While the long-unsynced warning shows
+/// ([staleSyncWarningProvider], Safari on
 /// an iPhone), the warning band says it instead, so the line is hidden.
 ///
 /// "Số dư" shows the "Tổng" line and the account groups as on S24
@@ -108,6 +111,12 @@ class HomeBody extends ConsumerWidget {
             currency: current.mainCurrency,
             language: language,
           ),
+          if (current.can(HouseholdPermission.recordTransactions)) ...[
+            const SizedBox(height: AppSpacing.spaceLg),
+            _SectionHeading(l10n.homeQuickRecordHeading),
+            const SizedBox(height: AppSpacing.spaceSm),
+            const QuickRecordPanel(),
+          ],
           const SizedBox(height: AppSpacing.spaceLg),
           _SectionHeading(l10n.homeBalancesHeading),
           if (layout != null && layout.hasVisibleAccounts)

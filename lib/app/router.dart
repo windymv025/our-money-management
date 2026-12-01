@@ -9,6 +9,8 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
+import 'package:our_money/domain/transactions/transaction.dart'
+    show TransactionKind;
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
@@ -28,6 +30,8 @@ import 'package:our_money/presentation/household/household_settings_screen.dart'
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -156,6 +160,27 @@ abstract final class AppRoutes {
   static String editCategory(String id) =>
       '/category/edit/${Uri.encodeComponent(id)}';
 
+  /// Path parameter of the kind of a new transaction (`expense` or
+  /// `income`) under [newTransactionPath].
+  static const String transactionKindParameter = 'kind';
+
+  /// The route of S11, the record form of a new transaction: a root route,
+  /// outside the shell.
+  static const String newTransactionPath =
+      '/transaction/new/:$transactionKindParameter';
+
+  /// The location of S11 for a new transaction of [kind]:
+  /// `/transaction/new/<kind>`.
+  static String newTransaction(TransactionKind kind) =>
+      '/transaction/new/${kind.wireName}';
+
+  /// The kind of S11 for the path parameter [value]: income for `income`,
+  /// otherwise expense.
+  static TransactionKind transactionKindOf(String? value) =>
+      TransactionKind.fromWire(value) == TransactionKind.income
+      ? TransactionKind.income
+      : TransactionKind.expense;
+
   /// Household settings (S23), under the household.
   static final String householdSettings = AppDestination.householdSettings.path;
 
@@ -187,9 +212,11 @@ abstract final class AppRoutes {
 /// account form, funds included) is a root route, outside the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
 /// [AppRoutes.editMoneyAccount]; so is the category form, at
-/// [AppRoutes.newCategory] and [AppRoutes.editCategory].
+/// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
+/// record form), at [AppRoutes.newTransaction].
 /// The shell opens S5 once, in a Safari tab on an iPhone
-/// ([HomeScreenHintGate]).
+/// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
+/// that was stopped ([RecordDraftResumer]).
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -257,6 +284,14 @@ List<RouteBase> appRoutes() => [
     ),
   ),
   GoRoute(
+    path: AppRoutes.newTransactionPath,
+    builder: (_, state) => RecordFormScreen(
+      kind: AppRoutes.transactionKindOf(
+        state.pathParameters[AppRoutes.transactionKindParameter],
+      ),
+    ),
+  ),
+  GoRoute(
     path: AppRoutes.join,
     builder: (_, _) => const JoinHouseholdScreen(),
     routes: [
@@ -269,8 +304,11 @@ List<RouteBase> appRoutes() => [
     ],
   ),
   StatefulShellRoute.indexedStack(
-    builder: (_, _, navigationShell) =>
-        HomeScreenHintGate(child: AppShell(navigationShell: navigationShell)),
+    builder: (_, _, navigationShell) => HomeScreenHintGate(
+      child: RecordDraftResumer(
+        child: AppShell(navigationShell: navigationShell),
+      ),
+    ),
     branches: [
       for (final tab in AppDestination.bottomTabs)
         StatefulShellBranch(

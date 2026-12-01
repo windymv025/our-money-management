@@ -1,0 +1,436 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/period/day_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/presentation/theme/motion.dart';
+
+/// Minimum height of a picker field and of the date and time field (DESIGN
+/// `date-time-field` `minHeight`).
+const double recordFieldMinHeight = 56;
+
+/// Size of the ‹ › buttons of the date and time field (DESIGN
+/// `date-time-field` `stepButtonSize`); each keeps a 48 dp touch target.
+const double recordDateStepSize = 40;
+
+/// Size of the icon of the tag chip (DESIGN `input-chip` `iconSize`).
+const double recordTagChipIconSize = 18;
+
+/// The value of the date and time field for [value] (device time), with
+/// [today] the day of the device clock: "Hôm nay, 14:32", "Hôm qua, …",
+/// "Ngày mai, …", or the day in [language] (`formatDay`) and the time.
+/// [time] is the time of day as the platform writes it.
+String recordDateTimeText(
+  AppLocalizations l10n,
+  AppLanguage language, {
+  required DateTime value,
+  required DateTime today,
+  required String time,
+}) {
+  final day = DateTime.utc(value.year, value.month, value.day);
+  final now = DateTime.utc(today.year, today.month, today.day);
+  final days = day.difference(now).inDays;
+  return switch (days) {
+    0 => l10n.recordDateToday(time),
+    -1 => l10n.recordDateYesterday(time),
+    1 => l10n.recordDateTomorrow(time),
+    _ => l10n.recordDateOther(
+      formatDay(value.year, value.month, value.day, language),
+      time,
+    ),
+  };
+}
+
+/// The decoration of a field of the record form: the fixed [label] above
+/// the value, as the other text fields of the app.
+InputDecoration recordFieldDecoration(String label, {Widget? suffixIcon}) =>
+    InputDecoration(
+      labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      suffixIcon: suffixIcon,
+    );
+
+/// A field of the record form opened by a tap, such as "Danh mục" and "Tài
+/// khoản tiền": a [recordFieldDecoration] box, at least
+/// [recordFieldMinHeight] tall, with the [value] or, when it is `null`, the
+/// [placeholder] in `on-surface-variant`.
+///
+/// Screen readers read it as one button: the label, then the value or the
+/// placeholder.
+class RecordPickerField extends StatelessWidget {
+  /// Creates the field.
+  const new({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.placeholder,
+    required this.onTap,
+  });
+
+  /// The fixed label.
+  final String label;
+
+  /// The chosen value, or `null`.
+  final String? value;
+
+  /// What shows while nothing is chosen.
+  final String placeholder;
+
+  /// Opens the picker; `null` turns the field off.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final value = this.value;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: l10n.recordFieldSemantics(label, value ?? placeholder),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: recordFieldMinHeight),
+            child: InputDecorator(
+              decoration: recordFieldDecoration(
+                label,
+                suffixIcon: Icon(
+                  Icons.expand_more,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              child: Text(
+                value ?? placeholder,
+                style: AppTypography.bodyLg.copyWith(
+                  color: value == null
+                      ? colors.onSurfaceVariant
+                      : colors.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// DESIGN `date-time-field`: ‹ (a day back), the [text] ("Hôm nay, 14:32")
+/// under the fixed label "Ngày giờ", › (a day forward). Tapping the value
+/// calls [onPick] (the system date picker, then the time picker).
+class RecordDateTimeField extends StatelessWidget {
+  /// Creates the field.
+  const new({
+    super.key,
+    required this.text,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPick,
+  });
+
+  /// The value as [recordDateTimeText] writes it.
+  final String text;
+
+  /// Moves a day back, or `null` when off.
+  final VoidCallback? onPrevious;
+
+  /// Moves a day forward, or `null` when off.
+  final VoidCallback? onNext;
+
+  /// Opens the pickers, or `null` when off.
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    Widget step({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required VoidCallback? onPressed,
+    }) => IconButton(
+      key: key,
+      onPressed: onPressed,
+      tooltip: label,
+      icon: Icon(icon),
+      color: colors.onSurfaceVariant,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(recordDateStepSize),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    );
+    return Row(
+      children: [
+        step(
+          key: const ValueKey('record-form-date-prev'),
+          icon: Icons.chevron_left,
+          label: l10n.recordPreviousDay,
+          onPressed: onPrevious,
+        ),
+        Expanded(
+          child: Semantics(
+            button: true,
+            enabled: onPick != null,
+            label: l10n.recordFieldSemantics(l10n.recordDateLabel, text),
+            onTap: onPick,
+            excludeSemantics: true,
+            child: FocusRing(
+              borderRadius: radius,
+              child: InkWell(
+                key: const ValueKey('record-form-date'),
+                onTap: onPick,
+                borderRadius: radius,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: recordFieldMinHeight,
+                  ),
+                  child: InputDecorator(
+                    decoration: recordFieldDecoration(l10n.recordDateLabel)
+                        .copyWith(
+                          prefixIcon: Icon(
+                            Icons.calendar_today,
+                            color: colors.primary,
+                          ),
+                        ),
+                    child: Text(
+                      text,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        step(
+          key: const ValueKey('record-form-date-next'),
+          icon: Icons.chevron_right,
+          label: l10n.recordNextDay,
+          onPressed: onNext,
+        ),
+      ],
+    );
+  }
+}
+
+/// DESIGN `input-chip` "Tag" ("Tag · 2" with two tags): opens the tag
+/// sheet.
+class RecordTagChip extends StatelessWidget {
+  /// Creates the chip for [count] tags.
+  const new({super.key, required this.count, required this.onPressed});
+
+  /// How many tags are chosen.
+  final int count;
+
+  /// Opens the tag sheet, or `null` when off.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return ActionChip(
+      avatar: Icon(
+        Icons.sell_outlined,
+        size: recordTagChipIconSize,
+        color: colors.primary,
+      ),
+      label: Text(
+        count == 0 ? l10n.recordTags : l10n.recordTagsCount(count),
+        style: AppTypography.labelMd.copyWith(color: colors.onSurface),
+      ),
+      backgroundColor: colors.surfaceContainerLow,
+      side: BorderSide(color: colors.outline),
+      shape: const StadiumBorder(),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// Opens the tag sheet over the whole app with [tags] chosen and
+/// [suggestions] (the tags used before, `knownTags`) to add; returns the
+/// tags once "Xong" is pressed, `null` when the sheet is dismissed.
+Future<List<String>?> showRecordTagSheet(
+  BuildContext context, {
+  required List<String> tags,
+  required List<String> suggestions,
+}) => showAppModalBottomSheet<List<String>>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  constraints: pickerSheetConstraintsOf(context),
+  builder: (_) => RecordTagSheet(tags: tags, suggestions: suggestions),
+);
+
+/// The tag sheet of the record form: a field and "Thêm" (Enter adds too;
+/// trimmed, blanks and repeats skipped), the chosen tags as chips with a
+/// remove button, then the [suggestions] not chosen yet, a tap adding one.
+/// "Xong" closes it and returns the tags.
+class RecordTagSheet extends StatefulWidget {
+  /// Creates the sheet.
+  const new({super.key, required this.tags, required this.suggestions});
+
+  /// The tags chosen when it opens.
+  final List<String> tags;
+
+  /// The tags used before.
+  final List<String> suggestions;
+
+  @override
+  State<RecordTagSheet> createState() => _RecordTagSheetState();
+}
+
+class _RecordTagSheetState extends State<RecordTagSheet> {
+  late final List<String> _tags = [...widget.tags];
+  final TextEditingController _input = TextEditingController();
+  final FocusNode _inputFocus = FocusNode(debugLabel: 'RecordTagSheet input');
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _inputFocus.dispose();
+    super.dispose();
+  }
+
+  void _add(String text) {
+    final tag = text.trim();
+    setState(() {
+      if (tag.isNotEmpty && !_tags.contains(tag)) _tags.add(tag);
+      _input.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final suggestions = [
+      for (final tag in widget.suggestions)
+        if (!_tags.contains(tag)) tag,
+    ];
+    return PickerSheetFrame(
+      title: l10n.recordTags,
+      action: TextButton(
+        key: const ValueKey('record-tags-done'),
+        onPressed: () => Navigator.of(context).pop(List<String>.of(_tags)),
+        child: Text(l10n.recordTagsDone),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('record-tags-input'),
+                  controller: _input,
+                  focusNode: _inputFocus,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.recordTagInputLabel,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (text) {
+                    _add(text);
+                    _inputFocus.requestFocus();
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+                child: FilledButton.tonal(
+                  key: const ValueKey('record-tags-add'),
+                  onPressed: () => _add(_input.text),
+                  child: Text(l10n.recordTagAdd),
+                ),
+              ),
+            ],
+          ),
+          if (_tags.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceSm,
+              children: [
+                for (final tag in _tags)
+                  InputChip(
+                    key: ValueKey('record-tag-$tag'),
+                    label: Text(tag),
+                    onDeleted: () => setState(() => _tags.remove(tag)),
+                    deleteButtonTooltipMessage: l10n.recordTagRemove(tag),
+                  ),
+              ],
+            ),
+          ],
+          if (suggestions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.recordTagsUsed,
+                style: AppTypography.labelMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceSm),
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceSm,
+              children: [
+                for (final tag in suggestions)
+                  ActionChip(
+                    key: ValueKey('record-tag-suggestion-$tag'),
+                    avatar: const Icon(Icons.add),
+                    label: Text(tag),
+                    onPressed: () => setState(() => _tags.add(tag)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows the system date picker, then the time picker, from [value]; the
+/// day and time chosen, or `null` when the date picker is cancelled. A
+/// cancelled time picker keeps the time of [value] on the new day.
+Future<DateTime?> pickRecordDateTime(
+  BuildContext context,
+  DateTime value,
+) async {
+  final day = await showDatePicker(
+    context: context,
+    initialDate: value,
+    firstDate: DateTime(2000),
+    lastDate: DateTime(2100, 12, 31),
+  );
+  if (day == null || !context.mounted) return null;
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(value),
+  );
+  final chosen = time ?? TimeOfDay.fromDateTime(value);
+  return DateTime(day.year, day.month, day.day, chosen.hour, chosen.minute);
+}

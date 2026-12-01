@@ -10,6 +10,7 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
@@ -30,6 +31,8 @@ import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/record_draft.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -800,6 +803,35 @@ AccountUseCases? accountUseCases(Ref ref) {
 CategoryUseCases? categoryUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : CategoryUseCases(writer);
+}
+
+/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider]:
+/// `null` while there is no writer.
+@Riverpod(keepAlive: true)
+TransactionUseCases? transactionUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : TransactionUseCases(writer);
+}
+
+/// Where the unsaved record form is kept on this device: in memory by
+/// default; `bootstrap` overrides it with `shared_preferences` (memory only
+/// on a shared computer). Tests override it.
+@Riverpod(keepAlive: true)
+RecordDraftRepository recordDraftRepository(Ref ref) =>
+    MemoryRecordDraftRepository();
+
+/// Whether this run of the app has already looked for a record draft to
+/// open again (or opened the record form): it looks once per process, so a
+/// draft left by an app that was stopped opens S11 by itself once.
+@Riverpod(keepAlive: true)
+class RecordDraftChecked extends _$RecordDraftChecked {
+  @override
+  bool build() => false;
+
+  /// Notes that the check is done.
+  void markChecked() {
+    if (!state) state = true;
+  }
 }
 
 /// Where the collapsed account sections are kept on this device: in memory

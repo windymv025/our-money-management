@@ -19,6 +19,7 @@ import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -373,6 +374,110 @@ void main() {
       await _pumpHome(tester, textScale: 2, locale: const Locale('en'));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('"Ghi nhanh" (Story 3.8)', () {
+    for (final (name, household) in [
+      ('the owner', testHousehold()),
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+    ]) {
+      testWidgets('$name: "Ghi nhanh" with Chi and Thu, between "Kỳ này" '
+          'and "Số dư"', (tester) async {
+        await _pumpHome(tester, household: household);
+
+        double top(Finder finder) => tester.getTopLeft(finder).dy;
+        final heading = find.text(vi.homeQuickRecordHeading);
+        expect(heading, findsOneWidget);
+        expect(top(heading), greaterThan(top(find.byType(PeriodCard))));
+        expect(
+          top(find.text(vi.homeBalancesHeading)),
+          greaterThan(top(find.byType(QuickRecordPanel))),
+        );
+        final expense = find.byKey(const ValueKey('quick-record-expense'));
+        final income = find.byKey(const ValueKey('quick-record-income'));
+        expect(
+          find.descendant(
+            of: expense,
+            matching: find.text(vi.categoryKindExpense),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: income,
+            matching: find.text(vi.categoryKindIncome),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(expense).dy, tester.getTopLeft(income).dy);
+        expect(
+          tester.getTopLeft(expense).dx,
+          lessThan(tester.getTopLeft(income).dx),
+        );
+        for (final button in [expense, income]) {
+          expect(
+            tester.getSize(button).height,
+            greaterThanOrEqualTo(quickRecordButtonMinHeight),
+          );
+          final icon = tester.widget<Icon>(
+            find.descendant(of: button, matching: find.byType(Icon)),
+          );
+          expect(icon.size, quickRecordIconSize);
+        }
+        final colors = AppColors.light;
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(of: expense, matching: find.byType(Icon)),
+              )
+              .color,
+          colors.expenseText,
+        );
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(of: income, matching: find.byType(Icon)),
+              )
+              .color,
+          colors.incomeText,
+        );
+        final label = tester.widget<Text>(
+          find.descendant(
+            of: expense,
+            matching: find.text(vi.categoryKindExpense),
+          ),
+        );
+        expect(label.style?.fontSize, AppTypography.labelMd.fontSize);
+        final panel = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(QuickRecordPanel),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final gradient =
+            (panel.decoration as BoxDecoration).gradient! as LinearGradient;
+        expect(gradient.colors, [
+          colors.surfaceContainerLow,
+          colors.surfaceContainerHigh,
+        ]);
+      });
+    }
+
+    for (final (name, household) in [
+      (
+        'a locked editor',
+        testHousehold(role: HouseholdRole.editor, writeLocked: true),
+      ),
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+    ]) {
+      testWidgets('$name: no "Ghi nhanh"', (tester) async {
+        await _pumpHome(tester, household: household);
+        expect(find.text(vi.homeQuickRecordHeading), findsNothing);
+        expect(find.byType(QuickRecordPanel), findsNothing);
+      });
+    }
   });
 
   group('Số dư with money accounts (Story 3.4)', () {

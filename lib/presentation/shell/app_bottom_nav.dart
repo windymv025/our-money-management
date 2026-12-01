@@ -57,6 +57,7 @@ class AppBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onTabSelected,
     required this.onRecord,
+    this.recordFocusNode,
   });
 
   /// Index of the selected tab in [AppDestination.bottomTabs].
@@ -69,6 +70,10 @@ class AppBottomNav extends StatelessWidget {
   /// Called when the record button is pressed; `null` hides the button and
   /// its slot.
   final VoidCallback? onRecord;
+
+  /// The focus of the record button, given back to it when the record form
+  /// closes; `null` for its own.
+  final FocusNode? recordFocusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +164,11 @@ class AppBottomNav extends StatelessWidget {
                 child: Center(
                   child: Semantics(
                     sortKey: const OrdinalSortKey(2),
-                    child: FabRecord(onPressed: onRecord),
+                    child: FabRecord(
+                      key: const ValueKey('fab-record'),
+                      onPressed: onRecord,
+                      focusNode: recordFocusNode,
+                    ),
                   ),
                 ),
               ),

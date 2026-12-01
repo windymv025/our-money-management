@@ -13,6 +13,7 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
@@ -66,6 +67,7 @@ Future<GoRouter> pumpAuthApp(
   AppUpdateLauncher? appUpdateLauncher,
   ConnectivityService? connectivity,
   LedgerBackend? ledger,
+  RecordDraftRepository? recordDrafts,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
   String? location,
@@ -108,6 +110,7 @@ Future<GoRouter> pumpAuthApp(
       appUpdateLauncher: appUpdateLauncher,
       connectivity: connectivity,
       ledger: ledger,
+      recordDrafts: recordDrafts,
       flavor: flavor,
       isWeb: isWeb,
       child: longText
