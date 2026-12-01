@@ -348,6 +348,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.recordFromTemplateTitle(name));
 
   @override
+  String recordNoteSuggestionCount(int count) =>
+      lengthened(_base.recordNoteSuggestionCount(count));
+
+  @override
   String templateChipSpoken(String name, String detail) =>
       lengthened(_base.templateChipSpoken(name, detail));
 

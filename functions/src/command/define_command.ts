@@ -95,8 +95,9 @@ export interface CommandWrites {
   readonly update: (ref: DocumentReference, data: UpdateData<DocumentData>) => void;
   /**
    * Hard delete: only after a tombstone was written and synced (AD-5). The
-   * one exception is the private zone of a membership that ends in the same
-   * transaction, which no device can read any more (end_membership.ts).
+   * exceptions, both in end_membership.ts: the private zone of a membership
+   * that ends in the same transaction, which no device can read any more,
+   * and the note suggestions of the member for that household (Story 3.15).
    */
   readonly delete: (ref: DocumentReference) => void;
 }

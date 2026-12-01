@@ -1,8 +1,9 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own) and `audit_log`; each user's own settings document
-// `users/{uid}` (with `last_household_id`, Story 2.5); and the household
-// paths of Story 2.1 (`households`, `members` and their collection group,
+// `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
+// 3.12) and `note_suggestions` (Story 3.15); and the household paths of
+// Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
 // the FR-5 role table on those paths through the helper of roles.ts
 // (Story 2.2). The ledger collections (Story 3.2) are in ledger.test.ts.
@@ -543,6 +544,161 @@ describe('users/{uid}/clock/now (Story 3.12)', () => {
     await seedClock('u-clock-list');
     await assertFails(clockDoc('u-clock-list').parent.get());
     await assertFails(clockDoc('u-clock-list').parent.where('at', '>', Timestamp.fromMillis(0)).get());
+  });
+});
+
+// The note suggestions of one user (Story 3.15):
+// `users/{uid}/note_suggestions/{id}` holding exactly `id`, `household_id`,
+// `text` and `last_used_at`, listed only with a `limit` of at most 500,
+// never deleted by a client.
+describe('users/{uid}/note_suggestions (Story 3.15)', () => {
+  const HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa01';
+  const OTHER_HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa02';
+  let next = 0;
+
+  /** A new lowercase UUID v7 for a suggestion. */
+  function newSuggestionId(): string {
+    next++;
+    return `0190a0b0-0000-7000-8000-${next.toString(16).padStart(12, '0')}`;
+  }
+
+  function suggestionsOf(uid: string, as: string = uid) {
+    return testEnv.authenticatedContext(as).firestore().collection(`users/${uid}/note_suggestions`);
+  }
+
+  function suggestion(id: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      id,
+      household_id: HOUSEHOLD,
+      text: 'Đi chợ Big C',
+      last_used_at: Timestamp.fromMillis(1_700_000_000_000),
+      ...overrides,
+    };
+  }
+
+  async function seedSuggestion(uid: string, id: string = newSuggestionId()): Promise<string> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/${uid}/note_suggestions/${id}`).set(suggestion(id));
+    });
+    return id;
+  }
+
+  it('the owner creates, rewrites and reads one', async () => {
+    const id = newSuggestionId();
+    const ref = suggestionsOf('u-ns').doc(id);
+    await assertSucceeds(ref.set(suggestion(id)));
+    await assertSucceeds(
+      ref.set(suggestion(id, { text: 'đi chợ big c', last_used_at: Timestamp.fromMillis(1_800_000_000_000) })),
+    );
+    await assertSucceeds(ref.update({ text: 'Đi chợ', last_used_at: Timestamp.now() }));
+    const snapshot = await assertSucceeds(ref.get());
+    assert.equal(snapshot.get('text'), 'Đi chợ');
+  });
+
+  it('accepts text of 1 and of 500 characters', async () => {
+    const short = newSuggestionId();
+    await assertSucceeds(suggestionsOf('u-ns-size').doc(short).set(suggestion(short, { text: 'x' })));
+    const long = newSuggestionId();
+    await assertSucceeds(suggestionsOf('u-ns-size').doc(long).set(suggestion(long, { text: 'x'.repeat(500) })));
+  });
+
+  it('the owner lists them with a limit of at most 500', async () => {
+    await seedSuggestion('u-ns-list');
+    const collection = suggestionsOf('u-ns-list');
+    await assertSucceeds(
+      collection.where('household_id', '==', HOUSEHOLD).orderBy('last_used_at', 'desc').limit(500).get(),
+    );
+    await assertSucceeds(collection.limit(5).get());
+  });
+
+  it('refuses a list without a limit or with a limit above 500', async () => {
+    await seedSuggestion('u-ns-nolimit');
+    const collection = suggestionsOf('u-ns-nolimit');
+    await assertFails(collection.get());
+    await assertFails(collection.where('household_id', '==', HOUSEHOLD).orderBy('last_used_at', 'desc').get());
+    await assertFails(collection.limit(501).get());
+  });
+
+  it("refuses reading, listing or writing another user's suggestions", async () => {
+    const id = await seedSuggestion('u-ns-victim');
+    const other = suggestionsOf('u-ns-victim', 'someone-else');
+    await assertFails(other.doc(id).get());
+    await assertFails(other.limit(5).get());
+    await assertFails(other.doc(id).set(suggestion(id)));
+    await assertFails(other.doc(id).update({ text: 'x' }));
+    const fresh = newSuggestionId();
+    await assertFails(other.doc(fresh).set(suggestion(fresh)));
+  });
+
+  it('refuses a signed-out client', async () => {
+    const id = await seedSuggestion('u-ns-signed-out');
+    const collection = signedOut().firestore().collection('users/u-ns-signed-out/note_suggestions');
+    await assertFails(collection.doc(id).get());
+    await assertFails(collection.limit(5).get());
+    await assertFails(collection.doc(id).set(suggestion(id)));
+    await assertFails(collection.doc(id).delete());
+  });
+
+  it('refuses an unknown key or a missing one', async () => {
+    const id = newSuggestionId();
+    const ref = suggestionsOf('u-ns-keys').doc(id);
+    await assertFails(ref.set({ ...suggestion(id), extra: 1 }));
+    for (const key of ['id', 'household_id', 'text', 'last_used_at']) {
+      const data = suggestion(id);
+      delete data[key];
+      await assertFails(ref.set(data));
+    }
+    const seeded = await seedSuggestion('u-ns-keys');
+    const stored = suggestionsOf('u-ns-keys').doc(seeded);
+    await assertFails(stored.update({ extra: 1 }));
+    await assertFails(stored.update({ text: deleteField() }));
+  });
+
+  it('refuses empty, too long or non-string text', async () => {
+    const collection = suggestionsOf('u-ns-text');
+    for (const text of ['', 'x'.repeat(501), 42, null, ['Đi chợ']]) {
+      const id = newSuggestionId();
+      await assertFails(collection.doc(id).set(suggestion(id, { text })));
+    }
+    const seeded = await seedSuggestion('u-ns-text');
+    await assertFails(collection.doc(seeded).update({ text: '' }));
+    await assertFails(collection.doc(seeded).update({ text: 'x'.repeat(501) }));
+  });
+
+  it('refuses an id that is wrong or not the document ID', async () => {
+    const id = newSuggestionId();
+    const collection = suggestionsOf('u-ns-id');
+    await assertFails(collection.doc(id).set(suggestion(id, { id: newSuggestionId() })));
+    await assertFails(collection.doc(id).set(suggestion(id, { id: id.toUpperCase() })));
+    const v4 = '0190a0b0-0000-4000-8000-0000000000ff';
+    await assertFails(collection.doc(v4).set(suggestion(v4)));
+    await assertFails(collection.doc('not-a-uuid').set(suggestion('not-a-uuid')));
+    const seeded = await seedSuggestion('u-ns-id');
+    await assertFails(collection.doc(seeded).update({ id: newSuggestionId() }));
+  });
+
+  it('refuses a wrong household_id, and changing it', async () => {
+    const collection = suggestionsOf('u-ns-hid');
+    for (const householdId of ['not-a-uuid', HOUSEHOLD.toUpperCase(), '', 7, null]) {
+      const id = newSuggestionId();
+      await assertFails(collection.doc(id).set(suggestion(id, { household_id: householdId })));
+    }
+    const seeded = await seedSuggestion('u-ns-hid');
+    await assertFails(collection.doc(seeded).update({ household_id: OTHER_HOUSEHOLD }));
+    await assertFails(collection.doc(seeded).set(suggestion(seeded, { household_id: OTHER_HOUSEHOLD })));
+  });
+
+  it('refuses last_used_at that is not a timestamp', async () => {
+    for (const lastUsedAt of ['2026-12-02', 1_700_000_000_000, null]) {
+      const id = newSuggestionId();
+      await assertFails(suggestionsOf('u-ns-time').doc(id).set(suggestion(id, { last_used_at: lastUsedAt })));
+    }
+  });
+
+  it('nobody deletes one from a client, not even the owner', async () => {
+    const id = await seedSuggestion('u-ns-delete');
+    await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
+    await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
   });
 });
 

@@ -23,6 +23,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/templates/template_layout.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
@@ -39,6 +40,7 @@ import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
+import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
@@ -1275,16 +1277,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             onPick: enabled ? () => unawaited(_pickDateTime()) : null,
           ),
           const SizedBox(height: AppSpacing.spaceMd),
-          TextField(
-            key: const ValueKey('record-form-note'),
+          NoteSuggestionField(
             controller: _note,
             focusNode: _noteFocus,
             enabled: enabled,
-            minLines: 1,
-            maxLines: 3,
-            keyboardType: TextInputType.multiline,
-            textInputAction: TextInputAction.newline,
-            textCapitalization: TextCapitalization.sentences,
+            suggestions:
+                ref.watch(noteSuggestionsProvider).value ??
+                const <NoteSuggestion>[],
             decoration: recordFieldDecoration(l10n.recordNoteLabel),
           ),
           const SizedBox(height: AppSpacing.spaceSm),

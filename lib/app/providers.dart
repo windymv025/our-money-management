@@ -9,6 +9,7 @@ import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
@@ -37,6 +38,9 @@ import 'package:our_money/domain/sync/sync_issues.dart'
     as sync_issues
     show syncReview;
 import 'package:our_money/domain/templates/template_use_cases.dart';
+import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
+import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -962,4 +966,53 @@ BackgroundTaskRunner? backgroundTaskRunner(Ref ref) {
     lock: ref.watch(deviceLockProvider),
     householdId: scope.householdId,
   );
+}
+
+/// Where the signed-in user's note suggestions are kept (Story 3.15): in
+/// memory by default; `bootstrap` overrides it with the Firestore adapter
+/// (`users/{uid}/note_suggestions`). Tests override it.
+@Riverpod(keepAlive: true)
+NoteSuggestionRepository noteSuggestionRepository(Ref ref) =>
+    MemoryNoteSuggestionRepository();
+
+/// The signed-in user's note suggestions for the open household, used last
+/// first: empty while nobody is signed in or no household is open, then
+/// every change. Only S11 reads it; [suggestNotes] picks what to show.
+@Riverpod(keepAlive: true)
+Stream<List<NoteSuggestion>> noteSuggestions(Ref ref) {
+  final scope = ref.watch(
+    ledgerScopeProvider.select(
+      (scope) => scope == null
+          ? null
+          : (uid: scope.uid, householdId: scope.householdId),
+    ),
+  );
+  if (scope == null) return Stream.value(const []);
+  return ref
+      .watch(noteSuggestionRepositoryProvider)
+      .watch(scope.uid, scope.householdId)
+      .map((stored) => stored.items);
+}
+
+/// Keeps the note suggestions of the signed-in user in the open household
+/// up to date with its ledger ([NoteSuggestionHarvester], Story 3.15);
+/// `null` while there is no [backgroundTaskRunnerProvider]. A new household,
+/// user or sign-out disposes the old harvester.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+NoteSuggestionHarvester? noteSuggestionHarvester(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (runner == null || store == null || scope == null) return null;
+  final harvester = NoteSuggestionHarvester(
+    store: store,
+    runner: runner,
+    repository: ref.watch(noteSuggestionRepositoryProvider),
+    uid: scope.uid,
+    householdId: scope.householdId,
+  );
+  ref.onDispose(() => unawaited(harvester.dispose()));
+  return harvester;
 }

@@ -2059,6 +2059,15 @@
   "@recordNoteLabel": {
     "description": "Label of the note field of the record form."
   },
+  "recordNoteSuggestionCount": "{count, plural, other{{count} gợi ý}}",
+  "@recordNoteSuggestionCount": {
+    "description": "Read by screen readers for the list of note suggestions under the note field of the record form (Story 3.15): how many notes already used match what was typed. Never 0: the list is hidden then.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recordPickCategory": "Chọn Danh mục",
   "@recordPickCategory": {
     "description": "Placeholder of the empty category field, title of the category picker and reason the Save button is off."

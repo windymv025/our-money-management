@@ -150,6 +150,23 @@ export async function privateZoneDocs(hid: string, membershipId: string): Promis
   return paths.sort();
 }
 
+/**
+ * Seeds one note suggestion (Story 3.15) of user [uid] for household [hid]
+ * at `users/{uid}/note_suggestions/{id}`; returns its path.
+ */
+export async function seedNoteSuggestion(uid: string, hid: string, text = 'Đi chợ'): Promise<string> {
+  const id = uuidv7();
+  const ref = getFirestore().collection('users').doc(uid).collection('note_suggestions').doc(id);
+  await ref.set({ id, household_id: hid, text, last_used_at: Timestamp.now() });
+  return ref.path;
+}
+
+/** The paths of every note suggestion of user [uid], sorted. */
+export async function noteSuggestionDocs(uid: string): Promise<string[]> {
+  const snapshot = await getFirestore().collection('users').doc(uid).collection('note_suggestions').get();
+  return snapshot.docs.map((doc) => doc.ref.path).sort();
+}
+
 /** The data of `memberships/{membershipId}` of household [hid]. */
 export async function membershipOf(hid: string, membershipId: string): Promise<DocumentData | undefined> {
   return (await membershipDoc(hid, membershipId).get()).data();

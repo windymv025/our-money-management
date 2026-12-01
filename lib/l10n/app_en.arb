@@ -409,6 +409,7 @@
   "recordAccountLabel": "Money account",
   "recordDateLabel": "Date and time",
   "recordNoteLabel": "Note",
+  "recordNoteSuggestionCount": "{count, plural, =1{1 suggestion} other{{count} suggestions}}",
   "recordPickCategory": "Choose a category",
   "recordPickAccount": "Choose a money account",
   "recordFieldSemantics": "{label}, {value}",

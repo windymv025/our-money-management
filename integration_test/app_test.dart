@@ -865,6 +865,11 @@ void main() {
     await _templates(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 3.15: the note of that expense became a note suggestion on the
+    // server, and S11 offers it under the note field; it ends on the hub.
+    await _noteSuggestions(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = const Size(1280, 800) * ratio;
@@ -3767,6 +3772,100 @@ Future<void> _editHistoryAndConflict(
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.15, from the hub: the background task gathered the note "Mẫu
+/// E2E" of the expense recorded from the template (Story 3.14) into
+/// `users/{uid}/note_suggestions` on the server, with this household's
+/// `household_id`. On Home, "+" opens S11; "Mẫu" typed in the note field
+/// shows the row "Mẫu E2E" under it (`27a`); a tap puts it in the field and
+/// closes the list (`27b`); ✕ and "Bỏ" go back to Home. Ends on the hub.
+Future<void> _noteSuggestions(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  const note = 'Mẫu E2E';
+
+  // 1. The server has the suggestion, written by this device in the
+  // background, with exactly its four fields.
+  final stored = await _readNoteSuggestionWhere(
+    uid,
+    (doc) =>
+        doc['text']?['stringValue'] == note &&
+        doc['household_id']?['stringValue'] == householdId,
+  );
+  expect(
+    stored.keys,
+    unorderedEquals(['id', 'household_id', 'text', 'last_used_at']),
+  );
+  expect(stored['last_used_at']?.containsKey('timestampValue'), isTrue);
+
+  // 2. S11 for an expense: "Mẫu" in the note field shows the suggestion.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  final field = find.byKey(const ValueKey('record-form-note'));
+  await Scrollable.ensureVisible(tester.element(field), alignment: 0.3);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, 'Mẫu');
+  await tester.pumpAndSettle();
+  final list = find.byKey(const ValueKey('record-note-suggestions'));
+  final row = find.descendant(of: list, matching: find.text(note));
+  await _pumpUntilFound(tester, row);
+  await takeScreenshot(binding, tester, '27a-note-suggestions');
+
+  // 3. A tap fills the note and closes the list.
+  await _tap(tester, row);
+  expect(tester.widget<TextField>(field).controller!.text, note);
+  expect(list, findsNothing);
+  await takeScreenshot(binding, tester, '27b-note-filled');
+
+  // 4. ✕ and "Bỏ": back to Home, nothing recorded; then the hub.
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
+  await _tap(tester, find.text(l10n.discardChangesDiscard));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(find.byType(RecordFormScreen), findsNothing);
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// The REST fields of the first note suggestion of user [uid] on the
+/// Emulator that [test] accepts, read past the rules; fails after 30
+/// seconds: the background task writes a few seconds after the ledger
+/// changes.
+Future<Map<String, Map<String, Object?>>> _readNoteSuggestionWhere(
+  String uid,
+  bool Function(Map<String, Map<String, Object?>> fields) test,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 30));
+  while (true) {
+    final response = await http.get(
+      Uri.parse('$_firestoreRest/users/$uid/note_suggestions'),
+      headers: _ownerHeaders,
+    );
+    expect(response.statusCode, 200, reason: response.body);
+    final body = jsonDecode(response.body) as Map<String, Object?>;
+    final documents = (body['documents'] as List<Object?>?) ?? const [];
+    for (final document in documents.cast<Map<String, Object?>>()) {
+      final fields = (document['fields']! as Map<String, Object?>).map(
+        (key, value) => MapEntry(key, value! as Map<String, Object?>),
+      );
+      if (test(fields)) return fields;
+    }
+    if (DateTime.now().isAfter(deadline)) {
+      fail('No such note suggestion of $uid');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
 }
 
 /// Story 3.14, from the hub: Hộ › Mẫu giao dịch is empty (`26a`); "Tạo Mẫu"

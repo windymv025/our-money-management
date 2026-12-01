@@ -23,9 +23,11 @@ import {
   memberOf,
   membershipOf,
   memberVersion,
+  noteSuggestionDocs,
   privateZoneDocs,
   request,
   seedHousehold,
+  seedNoteSuggestion,
   seedPrivateZone,
   without,
   type SeededHousehold,
@@ -202,6 +204,28 @@ describe('removeMember', () => {
         assert.equal(logs[0]!.message, 'command_succeeded');
       });
     }
+
+    it("deletes the removed member's note suggestions for the household only (Story 3.15)", async () => {
+      const seeded = await seedFamily();
+      const owner = seeded.uids.owner!;
+      const target = seeded.uids.editor!;
+      const otherHousehold = uuidv7();
+      await seedNoteSuggestion(target, seeded.hid, 'Học phí Bin');
+      await seedNoteSuggestion(target, seeded.hid, 'Đi chợ');
+      const kept = await seedNoteSuggestion(target, otherHousehold, 'Đi chợ');
+      const ownerSuggestions = [await seedNoteSuggestion(owner, seeded.hid, 'Đi chợ')];
+
+      assert.deepEqual(await remove(seeded, owner, target), {});
+
+      assert.deepEqual(await noteSuggestionDocs(target), [kept]);
+      assert.deepEqual(await noteSuggestionDocs(owner), ownerSuggestions);
+      const rows = await auditRowsOf(owner);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'succeeded');
+      // The audit row and logs hold IDs only, never a note.
+      assert.ok(!JSON.stringify(rows).includes('Học phí'));
+      assert.ok(!JSON.stringify(logs).includes('Học phí'));
+    });
 
     it('removes a member who has no private zone and no membership document', async () => {
       const seeded = await seedFamily();

@@ -606,6 +606,52 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('S11 with the note suggestions open (Story 3.15)', (
+          tester,
+        ) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedCategory(server, category('L', name: 'Đi lại'));
+          const long =
+              'Đi chợ Big C Thăng Long mua đồ ăn cả tuần cho gia đình, '
+              'sữa cho Bin và rau cho bữa tối cuối tuần';
+          const notes = [long, 'Đi chợ', 'Chợ đêm', 'Học phí Bin'];
+          for (final (index, note) in notes.indexed) {
+            seedTransaction(
+              server,
+              expense(
+                'N$index',
+                amount: vnd(10000),
+                account: owned('T'),
+                categoryId: 'L',
+                note: note,
+              ),
+            );
+          }
+          await pumpAt(
+            tester,
+            location: '/transaction/new/expense',
+            ledger: MemoryLedgerBackend(server),
+          );
+          // The background task gathers the notes of the ledger.
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpAndSettle();
+          final note = find.byKey(const ValueKey('record-form-note'));
+          await tester.ensureVisible(note);
+          await tester.pumpAndSettle();
+          await tester.enterText(note, 'chợ');
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('record-note-suggestions')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('note-suggestion-2')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets('S11 on the transfer tab with the fee open, and the '
             'Đích picker with the source off (Story 3.9)', (tester) async {
           final server = MemoryLedgerServer();

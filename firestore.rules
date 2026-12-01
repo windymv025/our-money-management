@@ -135,8 +135,9 @@ service cloud.firestore {
     // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
     // client write to this document is refused (spine AD-5). Nobody deletes
     // it from a client.
-    // Sub-collections have their own rules: `clock` (below); every other
-    // sub-collection has none, so it is denied.
+    // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
+    // their own rules (below); every other sub-collection has none, so it is
+    // denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -212,6 +213,50 @@ service cloud.firestore {
         allow get: if isOwner() && docId == 'now';
         allow list: if false;
         allow create, update: if validClock();
+        allow delete: if false;
+      }
+
+      // The note suggestions of one user (Story 3.15, FR-16, AD-3): one
+      // document per distinct note the user used in one household, gathered
+      // in the background by the user's own client from the transactions
+      // they see (never the private funds of others). Fields, exactly:
+      // `id` (the document ID, a lowercase UUID v7), `household_id` (a
+      // lowercase UUID v7), `text` (1 to 500 characters) and `last_used_at`
+      // (a timestamp). The client writes whole documents (`set`, no merge).
+      // Only that user reads and writes them; a list needs a `limit` of at
+      // most 500. `id` and `household_id` never change. No client deletes
+      // one (the reset comes with Story 13.4); `leaveHousehold` and
+      // `removeMember` delete the suggestions of the household on the
+      // server.
+      match /note_suggestions/{suggestionId} {
+        function isUuidV7(value) {
+          return value is string && value.matches(
+            '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+        }
+
+        function validNoteSuggestion() {
+          let data = request.resource.data;
+          let keys = ['id', 'household_id', 'text', 'last_used_at'];
+          return isOwner()
+            && data.keys().hasOnly(keys)
+            && data.keys().hasAll(keys)
+            && data.id == suggestionId
+            && isUuidV7(data.id)
+            && isUuidV7(data.household_id)
+            && data.text is string
+            && data.text.size() >= 1
+            && data.text.size() <= 500
+            && data.last_used_at is timestamp;
+        }
+
+        allow get: if isOwner();
+        allow list: if isOwner()
+          && request.query.limit != null
+          && request.query.limit <= 500;
+        allow create: if validNoteSuggestion();
+        allow update: if validNoteSuggestion()
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.household_id == resource.data.household_id;
         allow delete: if false;
       }
     }

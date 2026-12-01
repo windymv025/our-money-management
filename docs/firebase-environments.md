@@ -117,8 +117,10 @@ falls back to a TCP loopback connection.
   user reads and writes their own settings in `users/{uid}` (Story 1.7,
   below), and the one server clock document `users/{uid}/clock/now`
   (Story 3.12: only its owner writes `{at}` equal to the server time and
-  reads it back; nobody lists or deletes it). Later stories open their own
-  paths.
+  reads it back; nobody lists or deletes it), and their own note
+  suggestions `users/{uid}/note_suggestions/{id}` (Story 3.15, below: only
+  their owner reads and writes them, lists need a `limit` of at most 500,
+  no client deletes them). Later stories open their own paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
@@ -335,7 +337,9 @@ not the owner leaves from the end of S21 ("Rời Hộ") through
 the membership in one transaction (`end_membership.ts`): `members/{uid}`
 and `memberships/{membership_id}` get `status` (`removed` or `left`) and
 `ended_at`, and the private zone `private/{membership_id}/…` is deleted
-for good. The member document stays, with its `display_name`. The owner
+for good, and so are the member's note suggestions for that household
+(`users/{uid}/note_suggestions` with its `household_id`, Story 3.15). The
+member document stays, with its `display_name`. The owner
 cannot leave (`failed-precondition`): they hand the household over first.
 The rules do not change: an ended membership already reads nothing.
 
@@ -774,6 +778,54 @@ expanded window).
   (`permission-denied`, which the sync ignores), so that channel never
   loads and the ledger stays on its first load. `dev` gets it with the
   pipeline (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Note suggestions (Story 3.15)
+
+Binding decisions: spine AD-3, AD-4, AD-6, AD-7, AD-15, AD-21. The note
+field of S11 offers, as the user types, at most 5 notes already used in the
+open household (Gợi ý ghi chú, FR-16), matched without diacritics, the
+matched part in bold.
+
+- **`users/{uid}/note_suggestions/{id}`:** one document per distinct note
+  (trimmed, case and runs of white space ignored, diacritics kept) of one
+  household, exactly `id` (a UUID v7, the document ID), `household_id`,
+  `text` (1 to 500 characters) and `last_used_at` (the `edited_at` of the
+  latest transaction with that note). The documents are not ledger data:
+  never written through `LedgerWriter`, not in the outbox.
+- **Who writes:** only the user's own client, in a background task
+  (`NoteSuggestionHarvester`, under the device lock
+  `ourmoney.{hid}.note_suggestions`). It gathers the notes of the
+  household's `LedgerStore`, so the private funds of other members are never
+  in it, and writes only once the ledger and the suggestions both came from
+  the server in the session (a session opened offline waits for the
+  network). Writes are whole documents (`set`, no merge) in batches of at
+  most 500, queued without waiting for the server, so they show at once
+  offline. Two devices may still create the same note twice; the app reads
+  them as one.
+- **Reading:** one query, `household_id ==` the open household, newest
+  `last_used_at` first, `limit(500)`.
+- **Rules:** `get` and `list` for the owner only, a list needs
+  `request.query.limit <= 500`; `create` and `update` for the owner with
+  exactly the four fields, `id` equal to the document ID and a lowercase
+  UUID v7, `household_id` a lowercase UUID v7, `text` a string of 1 to 500
+  characters, `last_used_at` a timestamp; `update` keeps `id` and
+  `household_id`; no client delete (the reset comes with Story 13.4).
+  Tests: `test/rules/firestore.test.ts`.
+- **Index:** the composite index `note_suggestions` (collection scope)
+  `household_id` ascending + `last_used_at` descending in
+  `firestore.indexes.json`. The Emulator does not check indexes; until it
+  is deployed the query fails and S11 shows no suggestion (nothing else is
+  affected).
+- **Leaving a household:** `removeMember` and `leaveHousehold` delete the
+  member's suggestions of that household in their transaction
+  (`end_membership.ts`); those of other households stay. A device still
+  offline may write a few back later; they never show, as the app reads
+  the open household's only.
+- **Deploy together:** `firestore:rules`, `firestore:indexes` and the
+  functions, for example
+  `--only firestore:rules,firestore:indexes,functions --project dev`.
+  `dev` gets them with the pipeline (`local_ci.sh deploy-dev`); `prod` only
+  on purpose (Ask Vuong).
 
 ## User settings (Story 1.7)
 
