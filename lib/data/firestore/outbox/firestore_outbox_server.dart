@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:our_money/data/firestore/ledger_writer/firestore_ledger_writer.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
+import 'package:our_money/data/firestore/sync/firestore_values.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 
 /// [OutboxServer] on Firestore: marks are read from the server
 /// (`Source.server`), a batch is sent again through the writer's own
@@ -14,6 +17,9 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// that gets no answer within [resendTimeout] reads as [OutboxUnreachable]:
 /// the SDK still holds the write, and the settle round ends instead of
 /// holding the device lock.
+///
+/// The server time is measured by writing `users/{uid}/clock/now` with the
+/// server timestamp and reading it back from the server (Story 3.12).
 final class FirestoreOutboxServer implements OutboxServer {
   /// Creates the server; [firestore] defaults to the instance of the
   /// default Firebase app, read only when needed.
@@ -123,6 +129,101 @@ final class FirestoreOutboxServer implements OutboxServer {
         }(),
     ];
   }
+
+  @override
+  Future<RejectionFacts?> readRejectionFacts(OutboxEntry entry) async {
+    const server = GetOptions(source: Source.server);
+    try {
+      final firestore = _firestore();
+      var canWrite = true;
+      try {
+        final member = await firestore
+            .doc('$householdsPath/${entry.householdId}/members/${entry.uid}')
+            .get(server)
+            .timeout(resendTimeout);
+        canWrite = memberCanWrite(member.data());
+      } on FirebaseException catch (error) {
+        if (error.code != _denied) rethrow;
+        canWrite = false;
+      }
+      var minWriteSchema = 1;
+      try {
+        final config = await firestore
+            .doc('config/app')
+            .get(server)
+            .timeout(resendTimeout);
+        final value = config.data()?['min_write_schema'];
+        if (value is int) minWriteSchema = value;
+      } on FirebaseException catch (error) {
+        if (error.code != _denied) rethrow;
+      }
+      final targets = <String, Map<String, Object?>?>{};
+      for (final mark in entry.marks) {
+        try {
+          final snapshot = await firestore
+              .doc(mark.path)
+              .get(server)
+              .timeout(resendTimeout);
+          final data = snapshot.data();
+          targets[mark.path] = data == null ? null : dataFromFirestore(data);
+        } on FirebaseException catch (error) {
+          if (error.code != _denied) rethrow;
+          // Not readable any more: the membership ended.
+          canWrite = false;
+          targets[mark.path] = null;
+        }
+      }
+      var now = await serverNow(entry.uid);
+      // Without the right to write, the time does not change the reason.
+      if (now == null && !canWrite) now = DateTime.now().toUtc();
+      if (now == null) return null;
+      return rejectionFactsOf(
+        entry,
+        canWrite: canWrite,
+        minWriteSchema: minWriteSchema,
+        targets: targets,
+        serverNow: now,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<DateTime?> serverNow(String uid) async {
+    try {
+      final firestore = _firestore();
+      final clock = firestore.doc('users/$uid/clock/now');
+      await clock
+          .set({'at': FieldValue.serverTimestamp()})
+          .timeout(resendTimeout);
+      final snapshot = await clock
+          .get(const GetOptions(source: Source.server))
+          .timeout(resendTimeout);
+      final at = snapshot.data()?['at'];
+      return at is Timestamp ? at.toDate().toUtc() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> writeRejectedVersion(
+    OutboxEntry entry,
+    List<PlannedWrite> writes,
+  ) async {
+    try {
+      final outcome = await commitPlannedWrites(
+        _firestore(),
+        writes,
+      ).timeout(resendTimeout);
+      return outcome == CommitOutcome.taken;
+    } on Object {
+      return false;
+    }
+  }
+
+  static const String _denied = 'permission-denied';
 
   /// The operations whose trace is on the document alone: a create's
   /// document exists. A delete's document has `deleted_at`, or, restored

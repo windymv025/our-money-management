@@ -81,6 +81,7 @@ final class _EmulatorOutboxHarness implements OutboxHarness {
       epoch: _epoch,
       server: FirestoreOutboxServer(),
       isOnline: () async => _online,
+      clock: () => _now,
     );
     outbox = opened;
     final backend = FirestoreLedgerBackend(
@@ -174,6 +175,14 @@ final class _EmulatorOutboxHarness implements OutboxHarness {
 
   @override
   void setClock(DateTime now) => _now = now;
+
+  @override
+  Future<void> setRole(String role) =>
+      _rest.merge('$_household/members/$uid', {'role': role});
+
+  @override
+  Future<void> setMinWriteSchema(int value) =>
+      _rest.merge('config/app', {'min_write_schema': value});
 
   @override
   Future<void> dispose() async {

@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
@@ -16,6 +18,7 @@ import '../../support/fake_auth_service.dart';
 import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 /// Operating systems with their own goldens: run `flutter test
 /// --update-goldens` on both (Linux in WSL on Windows) after an intended UI
@@ -42,6 +45,7 @@ void main() {
     FakeLocalDataRepository? localData,
     MemoryPendingChangesRepository? pendingChanges,
     HomeScreenHintService? homeScreenHint,
+    SyncIssuesRepository? syncIssues,
     Locale locale = fallbackLocale,
     double textScale = 1,
   }) async {
@@ -51,6 +55,7 @@ void main() {
       households: households,
       localData: localData,
       pendingChanges: pendingChanges,
+      syncIssues: syncIssues,
       homeScreenHint: homeScreenHint,
       locale: locale,
       textScale: textScale,
@@ -256,4 +261,38 @@ void main() {
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('changes of that household that could not sync: the notice '
+      'says how many are dropped (Story 3.12)', (tester) async {
+    final households = FakeHouseholdRepository.owner();
+    await pumpApp(
+      tester,
+      households,
+      syncIssues: MemorySyncIssuesRepository(
+        issues: SyncIssues(
+          rejected: [
+            refusedChange('w1', announced: true),
+            refusedChange('w2', announced: true),
+            refusedChange('w3', householdId: 'other', announced: true),
+            // Its version is in the edit history: dropping loses nothing.
+            refusedChange(
+              'w4',
+              reason: RejectReason.olderEdit,
+              rejectedVersionWritten: true,
+              announced: true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await end(tester, households, testHouseholdId);
+
+    expect(find.text(vi.householdExitRejectedBody(2)), findsOneWidget);
+    expect(
+      vi.householdExitRejectedBody(2),
+      '2 thay đổi không đồng bộ được sẽ bị bỏ.',
+    );
+    // The flow does not change: "Đã hiểu" as before.
+    expect(find.text(vi.householdExitConfirm), findsOneWidget);
+  });
 }

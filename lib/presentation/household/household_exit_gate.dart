@@ -16,7 +16,8 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 ///   ("… trong một Hộ" when the name is not known), why, and "Đã hiểu",
 ///   which starts the cleaning. While N changes of that household wait to
 ///   sync, it says so, and its only button is "Bỏ N thay đổi", which drops
-///   them first;
+///   them first. While changes of that household the server refused are
+///   kept on this device, it says how many will be dropped (Story 3.12);
 /// - [HouseholdExitPhase.cleaning]: a progress ring and "Đang xoá dữ liệu
 ///   Hộ khỏi máy…", with the count of changes still waiting in the other
 ///   households while it is above 0;
@@ -133,6 +134,13 @@ class _Notice extends ConsumerWidget {
               (changes) => changes.value?.of(householdId) ?? 0,
             ),
           );
+    final refused = householdId == null
+        ? 0
+        : ref.watch(
+            syncIssuesProvider.select(
+              (issues) => issues.value?.lostIfDropped(householdId) ?? 0,
+            ),
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,6 +163,17 @@ class _Notice extends ConsumerWidget {
           const SizedBox(height: AppSpacing.spaceSm),
           Text(
             l10n.householdExitPendingBody(waiting),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+        if (refused > 0) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Text(
+            l10n.householdExitRejectedBody(refused),
+            key: const ValueKey('household-exit-rejected'),
             style: AppTypography.bodyMd.copyWith(
               color: colors.onSurfaceVariant,
             ),

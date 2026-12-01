@@ -9,6 +9,8 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../support/ledger_fixtures.dart';
 
@@ -64,8 +66,15 @@ abstract interface class OutboxHarness {
   /// household).
   Future<List<String>> serverIds(String collection);
 
-  /// Sets the device clock of the writer.
+  /// Sets the device clock of the writer and the outbox.
   void setClock(DateTime now);
+
+  /// Sets the role of the signed-in user on the server (`members/{uid}`),
+  /// as a `changeRole` Command would.
+  Future<void> setRole(String role);
+
+  /// Sets `config/app.min_write_schema` on the server.
+  Future<void> setMinWriteSchema(int value);
 
   /// Closes everything and leaves the backend online.
   Future<void> dispose();
@@ -85,8 +94,9 @@ void _defaultTest(String description, Future<void> Function() body) =>
     test(description, body);
 
 /// The outbox contract: the rows of the I/O matrix of Story 3.3b from
-/// "Ghi online" to "Bị từ chối trong phiên". Each case gets a fresh harness
-/// from [create].
+/// "Ghi online" to "Bị từ chối trong phiên", and one case per reason the
+/// server refuses a batch for (Story 3.12, AD-20). Each case gets a fresh
+/// harness from [create].
 void outboxContract(
   OutboxHarnessFactory create, {
   OutboxContractTest define = _defaultTest,
@@ -418,7 +428,11 @@ void outboxContract(
       final server = await h.serverDoc('transactions/$id');
       expect(server?['note'], 'server');
       expect(server?['write_id'], isNot(update.writeId));
-      expect(await h.serverIds('history'), isEmpty);
+      // No entry of the write itself; only its losing version (Story 3.12).
+      expect(
+        await h.serverIds('history'),
+        isNot(contains(companionId(id, 'history:${update.writeId}'))),
+      );
     });
 
     define('refused in the session: rejected at once', () async {
@@ -456,6 +470,246 @@ void outboxContract(
       expect(h.outbox.current.total, 0);
       expect(_entry(h.outbox, refused.writeId)?.rejectedAt, isNotNull);
     });
+
+    define('refused, lost permission: the user is a viewer now', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final stored = await _syncedExpense(h);
+      await h.setRole('viewer');
+
+      final refused = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      expect(
+        await refused.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      await _waitForReason(h, refused.writeId, RejectReason.lostPermission);
+      expect(h.outbox.currentIssues.rejected.single.writeId, refused.writeId);
+    });
+
+    define('refused, old schema: min_write_schema above the batch', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final stored = await _syncedExpense(h);
+      await h.setMinWriteSchema(2);
+      addTearDown(() => h.setMinWriteSchema(1));
+
+      final refused = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      expect(
+        await refused.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      await _waitForReason(h, refused.writeId, RejectReason.oldSchema);
+    });
+
+    define(
+      'refused, deleted: another device deleted it (delete wins)',
+      () async {
+        final h = await create();
+        addTearDown(h.dispose);
+        final start = DateTime.now().toUtc();
+        h.setClock(start);
+        final stored = await _syncedExpense(h);
+        await h.serverWrite('transactions/${stored.id}', {
+          LedgerFields.deletedAt: start.add(const Duration(seconds: 1)),
+          LedgerFields.editedAt: start.add(const Duration(seconds: 1)),
+          LedgerFields.writeId: newId(),
+          LedgerFields.writeOp: WriteOp.delete.wireName,
+          LedgerFields.updatedBy: 'other-device',
+        });
+
+        h.setClock(start.add(const Duration(seconds: 5)));
+        final refused = await _write(
+          h,
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'mine'),
+          ),
+        );
+        expect(
+          await refused.confirmed,
+          const Err<void, Failure>(SyncRejectedFailure()),
+        );
+        await _waitForReason(h, refused.writeId, RejectReason.deleted);
+      },
+    );
+
+    define('refused, clock skew: kept on the device, then sent again with '
+        'the real time once the clock is right', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final stored = await _syncedExpense(h);
+
+      // The device clock runs 10 minutes fast.
+      h.setClock(DateTime.now().toUtc().add(const Duration(minutes: 10)));
+      final refused = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      expect(
+        await refused.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      await _waitForReason(h, refused.writeId, RejectReason.clockSkew);
+      final kept = _entry(h.outbox, refused.writeId)!;
+      expect(kept.clockOffset, isNotNull);
+      expect(
+        kept.clockOffset!.inSeconds,
+        inInclusiveRange(9 * 60, 10 * 60 + 1),
+      );
+      // Still fast: settling sends nothing.
+      await h.outbox.settle();
+      expect(_entry(h.outbox, refused.writeId)?.status, OutboxStatus.rejected);
+      expect(
+        (await h.serverDoc('transactions/${stored.id}'))?['note'],
+        isNot('mine'),
+      );
+
+      // The clock is set right: sent again as a new batch, with the time
+      // of the edit less the lead.
+      h.setClock(DateTime.now().toUtc());
+      await h.outbox.settle();
+      await _eventually(() async => _entry(h.outbox, refused.writeId) == null);
+      final again = h.outbox.entries.singleWhere(
+        (e) => e.marks.any((mark) => mark.op == WriteOp.update),
+        orElse: () => fail('no batch sent again'),
+      );
+      await _eventually(
+        () async =>
+            _entry(h.outbox, again.writeId)?.status == OutboxStatus.confirmed,
+      );
+      expect(again.editedAt, refused.editedAt.subtract(kept.clockOffset!));
+      final server = await h.serverDoc('transactions/${stored.id}');
+      expect(server?['note'], 'mine');
+      expect(server?['write_id'], again.writeId);
+      expect(server?['edited_at'], again.editedAt);
+      expect(await h.serverIds('history'), [
+        companionId(stored.id, 'history:${again.writeId}'),
+      ]);
+    });
+
+    define('refused, older edit: its version goes to the edit history as '
+        'rejected_version, and the batch is dropped once seen', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final start = DateTime.now().toUtc();
+      h.setClock(start);
+      final stored = await _syncedExpense(h);
+      await h.serverWrite('transactions/${stored.id}', _laterEdit(start));
+
+      h.setClock(start.add(const Duration(seconds: 5)));
+      final refused = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      expect(
+        await refused.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      await _waitForReason(h, refused.writeId, RejectReason.olderEdit);
+      await _eventually(
+        () async =>
+            _entry(h.outbox, refused.writeId)?.rejectedVersionWritten ?? false,
+      );
+
+      final versionId = companionId(stored.id, 'rejected:${refused.writeId}');
+      final version = await h.serverDoc('history/$versionId');
+      expect(version?['rejected_version'], isTrue);
+      expect(version?['transaction_id'], stored.id);
+      expect(version?['write_op'], WriteOp.update.wireName);
+      expect(version?['created_by'], h.uid);
+      expect(version?['created_at'], refused.editedAt);
+      expect((version?['after'] as Map?)?['note'], 'mine');
+      // The server keeps the later edit.
+      expect(
+        (await h.serverDoc('transactions/${stored.id}'))?['note'],
+        'server',
+      );
+      // The store reads it back as a losing version.
+      await _eventually(
+        () async => h.store.current.snapshot
+            .historyOf(stored.id)
+            .any(
+              (entry) => entry.rejectedVersion && entry.after.note == 'mine',
+            ),
+      );
+
+      await h.outbox.markSeen(h.householdId, stored.id);
+      expect(_entry(h.outbox, refused.writeId), isNull);
+      expect(h.outbox.currentIssues.rejected, isEmpty);
+    });
+
+    define('refused, unknown: none of the reasons holds', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final start = DateTime.now().toUtc();
+      h.setClock(start);
+      final stored = await _syncedExpense(h);
+      h.setClock(start.add(const Duration(seconds: 5)));
+      // Another write changed what never changes: the rules refuse any
+      // edit of it, for no reason the device can name.
+      await h.serverWrite('transactions/${stored.id}', {'kind': 'income'});
+
+      final refused = await _write(
+        h,
+        TransactionChange.update(
+          before: stored,
+          after: stored.copyWith(note: 'mine'),
+        ),
+      );
+      expect(
+        await refused.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      await _waitForReason(h, refused.writeId, RejectReason.unknown);
+      expect(_entry(h.outbox, refused.writeId)?.rejectedVersionWritten, false);
+    });
+  });
+}
+
+/// Creates account A and an expense in it, both synced; the expense as
+/// stored.
+Future<Transaction> _syncedExpense(OutboxHarness h) async {
+  await _addSynced(h, AccountChange.create(account('A')));
+  final created = await _addSynced(
+    h,
+    TransactionChange.create(
+      expense(newId(), amount: vnd(50000), createdBy: h.uid),
+    ),
+  );
+  return (created.changes.single as TransactionChange).after;
+}
+
+/// Waits until the refused batch [writeId] has [reason].
+Future<void> _waitForReason(
+  OutboxHarness h,
+  String writeId,
+  RejectReason reason,
+) async {
+  await _eventually(() async {
+    final entry = _entry(h.outbox, writeId);
+    if (entry?.status == OutboxStatus.rejected && entry?.reason == null) {
+      // The round the refusal started may have been skipped (lock busy).
+      await h.outbox.settle();
+    }
+    return _entry(h.outbox, writeId)?.reason == reason;
   });
 }
 

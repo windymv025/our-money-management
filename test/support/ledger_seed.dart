@@ -1,6 +1,7 @@
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -98,6 +99,59 @@ void seedTransaction(
       accountId: accountId,
       toAccountId: toAccountId,
       stamp: _stamp(transaction.id),
+    ).toMap()..remove(LedgerFields.serverUpdatedAt),
+  );
+}
+
+/// Stores the edit history entry [id] of [after] (from [before]) in the
+/// shared book of [householdId], written by [by] at [at] as operation [op]
+/// (Story 3.12); with [rejectedVersion], a version the server did not keep.
+void seedHistory(
+  MemoryLedgerServer server,
+  String id, {
+  required Transaction after,
+  required String by,
+  required DateTime at,
+  Transaction? before,
+  WriteOp op = WriteOp.update,
+  bool rejectedVersion = false,
+  String householdId = testHouseholdId,
+}) {
+  Map<String, Object?> content(Transaction transaction) {
+    final (accountId, toAccountId) = switch (transaction) {
+      Income(account: Owned(:final accountId)) ||
+      Expense(account: Owned(:final accountId)) => (accountId, null),
+      Transfer(
+        from: Owned(accountId: final from),
+        to: Owned(accountId: final to),
+      ) =>
+        (from, to),
+      _ => throw ArgumentError('a transaction on owned accounts'),
+    };
+    return TransactionDto.fromTransaction(
+      transaction,
+      accountId: accountId,
+      toAccountId: toAccountId,
+      stamp: _stamp(transaction.id),
+    ).content();
+  }
+
+  server.serverWrite(
+    _path(householdId, historyCollection, id),
+    HistoryDto(
+      id: id,
+      transactionId: after.id,
+      before: before == null ? null : content(before),
+      after: content(after),
+      createdBy: by,
+      createdAt: at,
+      stamp: WriteStamp(
+        writeOp: op,
+        writeId: 'seed-$id',
+        editedAt: at,
+        updatedBy: by,
+      ),
+      extra: {if (rejectedVersion) HistoryFields.rejectedVersion: true},
     ).toMap()..remove(LedgerFields.serverUpdatedAt),
   );
 }

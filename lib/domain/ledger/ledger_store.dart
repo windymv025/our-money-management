@@ -8,6 +8,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// One ledger collection the sync reads (AD-21): the shared book of the
@@ -32,15 +33,27 @@ enum LedgerChannel {
   sharedAccountGroups,
 
   /// `households/{hid}/categories` (Story 3.6).
-  sharedCategories;
+  sharedCategories,
+
+  /// `households/{hid}/history`: the edit history of the shared book
+  /// (Story 3.12).
+  sharedHistory,
+
+  /// `households/{hid}/private/{membershipId}/history`: the edit history of
+  /// the private zone (Story 3.12).
+  privateHistory;
 
   /// Whether the channel is in the private zone.
   bool get isPrivate => switch (this) {
     sharedAccounts ||
     sharedTransactions ||
     sharedAccountGroups ||
-    sharedCategories => false,
-    privateAccounts || privateTransactions || privateTransferSides => true,
+    sharedCategories ||
+    sharedHistory => false,
+    privateAccounts ||
+    privateTransactions ||
+    privateTransferSides ||
+    privateHistory => true,
   };
 }
 
@@ -85,6 +98,7 @@ final class LedgerSourceState {
     Map<String, EntryStamp> accountGroupStamps = const {},
     Map<String, Category> categories = const {},
     Map<String, EntryStamp> categoryStamps = const {},
+    Map<String, HistoryEntry> history = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
@@ -95,6 +109,7 @@ final class LedgerSourceState {
        accountGroupStamps = Map.unmodifiable(accountGroupStamps),
        categories = Map.unmodifiable(categories),
        categoryStamps = Map.unmodifiable(categoryStamps),
+       history = Map.unmodifiable(history),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -125,6 +140,11 @@ final class LedgerSourceState {
   /// The stamp of each category in [categories], by ID.
   final Map<String, EntryStamp> categoryStamps;
 
+  /// Every edit history entry of both zones, by entry ID (Story 3.12). An
+  /// entry has no optimistic version: the Firestore cache holds the
+  /// entries written on this device until the server has them.
+  final Map<String, HistoryEntry> history;
+
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
 
@@ -152,7 +172,7 @@ final class LedgerState {
   const new({required this.snapshot, required this.loaded});
 
   /// Every account, account group, category and transaction, deleted ones
-  /// included.
+  /// included, and every edit history entry.
   final LedgerSnapshot snapshot;
 
   /// Whether every channel delivered its first load. Before that the
@@ -421,6 +441,7 @@ final class LedgerStore {
         transactions: transactions.values,
         accountGroups: groups.values,
         categories: categories.values,
+        history: _synced.history.values,
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );

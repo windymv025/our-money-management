@@ -144,11 +144,13 @@ final class BookLabels {
   /// the kind and amount, the category or "Nguồn sang Đích", the fee of a
   /// transfer, the account of an income or expense, the creator, [moment],
   /// then the extra labels ("hoàn tiền", "giảm thu", "điều chỉnh", "chờ
-  /// đồng bộ" when [pending]).
+  /// đồng bộ" when [pending]), then [notice] (what the row says about its
+  /// sync, Story 3.12) when given.
   String spokenSentence(
     BookEntry entry, {
     required String moment,
     required bool pending,
+    String? notice,
   }) {
     final transaction = entry.transaction;
     final fee = entry.fee;
@@ -173,6 +175,7 @@ final class BookLabels {
       moment,
       ...spokenTagsOf(transaction),
       if (pending) l10n.bookPendingSpoken,
+      ?notice,
     ].join(bookSpokenSeparator);
   }
 }

@@ -13,6 +13,7 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -58,6 +59,7 @@ Future<GoRouter> pumpAuthApp(
   TextSharer? sharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
+  SyncIssuesRepository? syncIssues,
   PushService? push,
   PageReloader? pageReloader,
   LinkOpener? linkOpener,
@@ -101,6 +103,7 @@ Future<GoRouter> pumpAuthApp(
       sharer: sharer,
       localData: localData,
       pendingChanges: pendingChanges,
+      syncIssues: syncIssues,
       push: push,
       pageReloader: pageReloader,
       linkOpener: linkOpener,

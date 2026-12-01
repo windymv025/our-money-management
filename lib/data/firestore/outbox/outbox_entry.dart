@@ -1,8 +1,11 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 
 /// Where one batch of the outbox stands (AD-20).
 enum OutboxStatus {
@@ -43,6 +46,9 @@ final class OutboxMark {
   /// or `null` (a create, an account).
   final String? historyPath;
 
+  /// The ID of the changed document: the last segment of [path].
+  String get documentId => path.substring(path.lastIndexOf('/') + 1);
+
   @override
   bool operator ==(Object other) =>
       other is OutboxMark &&
@@ -59,11 +65,18 @@ final class OutboxMark {
 
 /// What the device knows of one document of a batch the server took: its
 /// path, the batch's `edited_at` and, when it was cheap to learn, the
-/// server's `server_updated_at` (AD-20).
+/// server's `server_updated_at` (AD-20); and, once another edit overwrote
+/// it (Story 3.12), when the user saw that and was told.
 @immutable
 final class OutboxReceipt {
   /// Creates a receipt.
-  const new({required this.path, required this.editedAt, this.serverUpdatedAt});
+  const new({
+    required this.path,
+    required this.editedAt,
+    this.serverUpdatedAt,
+    this.seenAt,
+    this.announcedAt,
+  });
 
   /// The path of the document.
   final String path;
@@ -75,15 +88,47 @@ final class OutboxReceipt {
   /// known.
   final DateTime? serverUpdatedAt;
 
+  /// When the user opened the details of the document since (device time),
+  /// or `null`.
+  final DateTime? seenAt;
+
+  /// When the user was told another edit overwrote it (device time), or
+  /// `null`.
+  final DateTime? announcedAt;
+
+  /// The ID of the document: the last segment of [path].
+  String get documentId => path.substring(path.lastIndexOf('/') + 1);
+
+  /// This receipt, seen by the user at [at].
+  OutboxReceipt seen(DateTime at) => OutboxReceipt(
+    path: path,
+    editedAt: editedAt,
+    serverUpdatedAt: serverUpdatedAt,
+    seenAt: at.toUtc(),
+    announcedAt: announcedAt,
+  );
+
+  /// This receipt, told to the user at [at].
+  OutboxReceipt announced(DateTime at) => OutboxReceipt(
+    path: path,
+    editedAt: editedAt,
+    serverUpdatedAt: serverUpdatedAt,
+    seenAt: seenAt,
+    announcedAt: at.toUtc(),
+  );
+
   @override
   bool operator ==(Object other) =>
       other is OutboxReceipt &&
       other.path == path &&
       other.editedAt == editedAt &&
-      other.serverUpdatedAt == serverUpdatedAt;
+      other.serverUpdatedAt == serverUpdatedAt &&
+      other.seenAt == seenAt &&
+      other.announcedAt == announcedAt;
 
   @override
-  int get hashCode => Object.hash(path, editedAt, serverUpdatedAt);
+  int get hashCode =>
+      Object.hash(path, editedAt, serverUpdatedAt, seenAt, announcedAt);
 
   @override
   String toString() => 'OutboxReceipt($editedAt, $serverUpdatedAt)';
@@ -92,6 +137,11 @@ final class OutboxReceipt {
 /// One batch of `LedgerWriter` kept on the device, outside the Firestore
 /// cache, until the server took or refused it (AD-20). Never leaves the
 /// device: it holds the batch's content.
+///
+/// A refused batch also keeps why ([reason], Story 3.12), the device clock's
+/// lead on the server when that was measured ([clockOffset]), whether its
+/// version is in the edit history ([rejectedVersionWritten]), and when the
+/// user saw it and was told about it.
 @immutable
 final class OutboxEntry {
   /// Creates an entry.
@@ -108,6 +158,11 @@ final class OutboxEntry {
     this.confirmedAt,
     this.rejectedAt,
     List<OutboxReceipt> receipts = const [],
+    this.reason,
+    this.clockOffset,
+    this.rejectedVersionWritten = false,
+    this.seenAt,
+    this.announcedAt,
   }) : writes = List.unmodifiable(writes),
        marks = List.unmodifiable(marks),
        receipts = List.unmodifiable(receipts);
@@ -172,6 +227,26 @@ final class OutboxEntry {
   /// The receipts of a confirmed batch, one per mark.
   final List<OutboxReceipt> receipts;
 
+  /// Why the server refused the batch; `null` until the device could tell
+  /// (and for a batch not refused).
+  final RejectReason? reason;
+
+  /// How far the device clock was ahead of the server when [reason] was
+  /// worked out (device time − server time); `null` when not measured.
+  final Duration? clockOffset;
+
+  /// Whether the batch's version is in the edit history on the server
+  /// (`rejected_version`, for [RejectReason.olderEdit]).
+  final bool rejectedVersionWritten;
+
+  /// When the user opened the details of one of the batch's transactions
+  /// (device time), or `null`.
+  final DateTime? seenAt;
+
+  /// When the user was told the batch was refused (device time), or
+  /// `null`.
+  final DateTime? announcedAt;
+
   /// This entry, taken by the server at [at] with [receipts].
   /// Its writes (the content) are dropped: the receipt keeps only paths
   /// and times.
@@ -190,6 +265,148 @@ final class OutboxEntry {
   /// [epoch].
   OutboxEntry inEpoch(int epoch) => _with(cacheEpoch: epoch);
 
+  /// This refused entry with the [reason] the server refused it for, and
+  /// the device clock's lead [clockOffset] measured then.
+  OutboxEntry classified(RejectReason reason, {Duration? clockOffset}) =>
+      _with(reason: reason, clockOffset: clockOffset);
+
+  /// This entry, its version written to the edit history.
+  OutboxEntry withRejectedVersion() => _with(rejectedVersionWritten: true);
+
+  /// This entry, seen by the user at [at].
+  OutboxEntry seen(DateTime at) => _with(seenAt: at.toUtc());
+
+  /// This entry, told to the user at [at].
+  OutboxEntry announced(DateTime at) => _with(announcedAt: at.toUtc());
+
+  /// This entry with its receipts as [receipts].
+  OutboxEntry withReceipts(List<OutboxReceipt> receipts) =>
+      _with(receipts: receipts);
+
+  /// The batch stamped again as the new batch [writeId] at [editedAt]
+  /// (Story 3.12: a batch refused for a fast clock, sent again once the
+  /// clock is right, with the real time of the edit): every write gets the
+  /// new `write_id` and `edited_at`, a delete its new `deleted_at`, an edit
+  /// history entry its new ID (`history:{writeId}`), `id` and `created_at`;
+  /// the marks follow. It is pending again, its reason forgotten.
+  OutboxEntry restamped({required String writeId, required DateTime editedAt}) {
+    final at = editedAt.toUtc();
+    final old = this.editedAt;
+    final renamed = <String, String>{};
+    Object? moved(Object? value) =>
+        value is DateTime && value.isAtSameMomentAs(old) ? at : value;
+    final writes = <PlannedWrite>[];
+    for (final write in this.writes) {
+      final data = <String, Object?>{...write.data};
+      data[LedgerFields.writeId] = writeId;
+      data[LedgerFields.editedAt] = at;
+      for (final key in const [
+        LedgerFields.deletedAt,
+        LedgerFields.createdAt,
+      ]) {
+        if (data.containsKey(key)) data[key] = moved(data[key]);
+      }
+      var path = write.path;
+      final segments = path.split('/');
+      final transactionId = data['transaction_id'];
+      if (segments.length >= 2 &&
+          segments[segments.length - 2] == historyCollection &&
+          transactionId is String) {
+        final id = companionId(transactionId, 'history:$writeId');
+        path = [...segments.take(segments.length - 1), id].join('/');
+        renamed[write.path] = path;
+        data[LedgerFields.id] = id;
+        for (final side in const ['before', 'after']) {
+          final content = data[side];
+          if (content is Map<String, Object?> &&
+              content.containsKey(LedgerFields.deletedAt)) {
+            data[side] = {
+              ...content,
+              LedgerFields.deletedAt: moved(content[LedgerFields.deletedAt]),
+            };
+          }
+        }
+      }
+      writes.add(PlannedWrite(path: path, data: data, merge: write.merge));
+    }
+    return OutboxEntry(
+      writeId: writeId,
+      householdId: householdId,
+      uid: uid,
+      editedAt: at,
+      cacheEpoch: cacheEpoch,
+      status: OutboxStatus.pending,
+      writes: writes,
+      marks: [
+        for (final mark in marks)
+          OutboxMark(
+            op: mark.op,
+            path: mark.path,
+            historyPath: mark.historyPath == null
+                ? null
+                : renamed[mark.historyPath] ?? mark.historyPath,
+          ),
+      ],
+      changeCount: changeCount,
+    );
+  }
+
+  /// The writes that keep the versions of this batch, refused as an older
+  /// edit, in the edit history (`rejected_version`, AD-20, Story 3.12): for
+  /// each edit history entry of the batch, a new entry in the same zone
+  /// with the ID `companionId(transactionId, 'rejected:{this.writeId}')`,
+  /// the same `transaction_id`, `before`, `after` (aliased as written),
+  /// `created_by` and `created_at` (the losing edit's `edited_at`), with
+  /// `rejected_version: true`, `write_op: update` and a new stamp: the new
+  /// batch [writeId] at device time [now]. Each is a create, so writing
+  /// them again is taken as done (AD-12).
+  List<PlannedWrite> rejectedVersionWrites({
+    required String writeId,
+    required DateTime now,
+  }) {
+    final stamp = WriteStamp(
+      writeOp: WriteOp.update,
+      writeId: writeId,
+      editedAt: now.toUtc(),
+      updatedBy: uid,
+    );
+    return [
+      for (final write in writes)
+        if (_inHistory(write.path))
+          if (HistoryDto.fromMap(write.data) case Ok(value: final entry))
+            () {
+              final id = companionId(
+                entry.transactionId,
+                'rejected:${this.writeId}',
+              );
+              final parent = write.path.substring(
+                0,
+                write.path.lastIndexOf('/'),
+              );
+              return PlannedWrite(
+                path: '$parent/$id',
+                data: HistoryDto(
+                  id: id,
+                  transactionId: entry.transactionId,
+                  before: entry.before,
+                  after: entry.after,
+                  createdBy: entry.createdBy,
+                  createdAt: entry.createdAt,
+                  stamp: stamp,
+                  extra: {...entry.extra, HistoryFields.rejectedVersion: true},
+                ).toMap(),
+                merge: false,
+              );
+            }(),
+    ];
+  }
+
+  static bool _inHistory(String path) {
+    final segments = path.split('/');
+    return segments.length >= 2 &&
+        segments[segments.length - 2] == historyCollection;
+  }
+
   OutboxEntry _with({
     OutboxStatus? status,
     int? cacheEpoch,
@@ -197,6 +414,11 @@ final class OutboxEntry {
     DateTime? rejectedAt,
     List<OutboxReceipt>? receipts,
     List<PlannedWrite>? writes,
+    RejectReason? reason,
+    Duration? clockOffset,
+    bool? rejectedVersionWritten,
+    DateTime? seenAt,
+    DateTime? announcedAt,
   }) => OutboxEntry(
     writeId: writeId,
     householdId: householdId,
@@ -210,6 +432,12 @@ final class OutboxEntry {
     confirmedAt: confirmedAt ?? this.confirmedAt,
     rejectedAt: rejectedAt ?? this.rejectedAt,
     receipts: receipts ?? this.receipts,
+    reason: reason ?? this.reason,
+    clockOffset: clockOffset ?? this.clockOffset,
+    rejectedVersionWritten:
+        rejectedVersionWritten ?? this.rejectedVersionWritten,
+    seenAt: seenAt ?? this.seenAt,
+    announcedAt: announcedAt ?? this.announcedAt,
   );
 
   /// The marks of [batch]: one per change, in order, with the path of its
@@ -254,6 +482,11 @@ final class OutboxEntry {
     'change_count': changeCount,
     'confirmed_at': confirmedAt?.microsecondsSinceEpoch,
     'rejected_at': rejectedAt?.microsecondsSinceEpoch,
+    'reason': reason?.name,
+    'clock_offset': clockOffset?.inMicroseconds,
+    'rejected_version_written': rejectedVersionWritten,
+    'seen_at': seenAt?.microsecondsSinceEpoch,
+    'announced_at': announcedAt?.microsecondsSinceEpoch,
     if (writes.isNotEmpty)
       'writes': [
         for (final write in writes)
@@ -277,6 +510,8 @@ final class OutboxEntry {
           'path': receipt.path,
           'edited_at': receipt.editedAt.microsecondsSinceEpoch,
           'server_updated_at': receipt.serverUpdatedAt?.microsecondsSinceEpoch,
+          'seen_at': receipt.seenAt?.microsecondsSinceEpoch,
+          'announced_at': receipt.announcedAt?.microsecondsSinceEpoch,
         },
     ],
   };
@@ -323,6 +558,8 @@ final class OutboxEntry {
               path: map['path']! as String,
               editedAt: _time(map['edited_at'])!,
               serverUpdatedAt: _time(map['server_updated_at']),
+              seenAt: _time(map['seen_at']),
+              announcedAt: _time(map['announced_at']),
             );
           }(),
       ];
@@ -339,6 +576,15 @@ final class OutboxEntry {
         confirmedAt: _time(json['confirmed_at']),
         rejectedAt: _time(json['rejected_at']),
         receipts: receipts,
+        reason: RejectReason.fromName(json['reason']),
+        clockOffset: switch (json['clock_offset']) {
+          null => null,
+          final int micros => Duration(microseconds: micros),
+          _ => throw const FormatException(),
+        },
+        rejectedVersionWritten: json['rejected_version_written'] == true,
+        seenAt: _time(json['seen_at']),
+        announcedAt: _time(json['announced_at']),
       );
     } on Object {
       return null;

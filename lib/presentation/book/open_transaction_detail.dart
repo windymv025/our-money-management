@@ -21,8 +21,9 @@ const double transactionDetailPanelWidth = 440;
 /// side panel on the right ([TransactionDetailPanel]); otherwise the child
 /// route of the tab open (`/home/transaction/<id>` or
 /// `/book/transaction/<id>`, [AppRoutes.transactionDetail]), so the bottom
-/// bar keeps that tab. The panel fades in and out (the default 200 ms of
-/// [showGeneralDialog]).
+/// bar keeps that tab; from the review screen ([AppRoutes.syncReview]),
+/// it goes to S12 below the book (returning `null` at once). The panel
+/// fades in and out (the default 200 ms of [showGeneralDialog]).
 ///
 /// Returns how S12 closed: [TransactionDetailResult.deleted] once the
 /// transaction was deleted there, otherwise `null`. Once S12 closes, the
@@ -51,7 +52,16 @@ Future<TransactionDetailResult?> showTransactionDetail(
       ),
     );
   } else {
-    final location = GoRouter.of(context).state.uri.path;
+    final router = GoRouter.of(context);
+    final location = router.state.uri.path;
+    if (location == AppRoutes.syncReview) {
+      // A root route above the shell: S12 opens in the book instead of on
+      // top of it, so the shell is never built twice.
+      router.go(
+        AppRoutes.transactionDetail(AppDestination.book, transactionId),
+      );
+      return null;
+    }
     final tab =
         location == AppRoutes.book || location.startsWith('${AppRoutes.book}/')
         ? AppDestination.book

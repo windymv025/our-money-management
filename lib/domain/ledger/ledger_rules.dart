@@ -4,22 +4,28 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
-/// The accounts, account groups, categories and transactions the ledger
-/// rules look things up in, by ID.
+/// The accounts, account groups, categories, transactions and edit history
+/// entries the ledger rules look things up in, by ID.
 ///
 /// Built from any lists; when two entries share an ID, the last one wins.
 @immutable
 final class LedgerSnapshot {
-  /// Creates a snapshot of [accounts], [accountGroups], [categories] and
-  /// [transactions].
+  /// Creates a snapshot of [accounts], [accountGroups], [categories],
+  /// [transactions] and [history].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
     Iterable<AccountGroup> accountGroups = const [],
     Iterable<Category> categories = const [],
-  }) : _accounts = Map.unmodifiable({
+    Iterable<HistoryEntry> history = const [],
+  }) : _history = Map.unmodifiable({
+         for (final entry in history) entry.id: entry,
+       }),
+       _historyByTransaction = _groupHistory(history),
+       _accounts = Map.unmodifiable({
          for (final account in accounts) account.id: account,
        }),
        _transactions = Map.unmodifiable({
@@ -36,6 +42,8 @@ final class LedgerSnapshot {
   final Map<String, Transaction> _transactions;
   final Map<String, AccountGroup> _accountGroups;
   final Map<String, Category> _categories;
+  final Map<String, HistoryEntry> _history;
+  final Map<String, List<HistoryEntry>> _historyByTransaction;
 
   /// Every account, one per ID.
   Iterable<Account> get accounts => _accounts.values;
@@ -61,6 +69,27 @@ final class LedgerSnapshot {
 
   /// The transaction with [id], or `null` when the snapshot does not have it.
   Transaction? transaction(String id) => _transactions[id];
+
+  /// Every edit history entry (Story 3.12), one per ID.
+  Iterable<HistoryEntry> get history => _history.values;
+
+  /// The edit history entries of transaction [transactionId] itself (not
+  /// those of its fee), in no particular order; see `transactionHistory`.
+  List<HistoryEntry> historyOf(String transactionId) =>
+      _historyByTransaction[transactionId] ?? const [];
+
+  static Map<String, List<HistoryEntry>> _groupHistory(
+    Iterable<HistoryEntry> history,
+  ) {
+    final grouped = <String, List<HistoryEntry>>{};
+    for (final entry in {for (final e in history) e.id: e}.values) {
+      grouped.putIfAbsent(entry.transactionId, () => []).add(entry);
+    }
+    return {
+      for (final MapEntry(:key, :value) in grouped.entries)
+        key: List.unmodifiable(value),
+    };
+  }
 }
 
 /// Whether a transaction shows in the book and reports (AD-11).

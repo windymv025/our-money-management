@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -12,6 +13,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
@@ -31,6 +33,7 @@ import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
@@ -107,8 +110,8 @@ void main() {
       );
     }
     expect(_inDetail(find.text('#chợ')), findsOneWidget);
-    expect(_inDetail(find.textContaining('Lan · ')), findsOneWidget);
-    expect(_inDetail(find.textContaining('Minh · ')), findsOneWidget);
+    expect(_inDetail(find.textContaining(RegExp('^Lan · '))), findsOneWidget);
+    expect(_inDetail(find.textContaining(RegExp('^Minh · '))), findsOneWidget);
     expect(_inDetail(find.text(vi.transactionDetailCreatedBy)), findsOneWidget);
     expect(_inDetail(find.text(vi.transactionDetailEditedBy)), findsOneWidget);
     expect(_inDetail(find.text(vi.recordFromLabel)), findsNothing);
@@ -527,6 +530,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(currentPath(router), '/book/transaction/tx-chi');
       expect(hasFocusIn(find.byKey(_edit)), isTrue);
+    });
+  });
+
+  group('sync issues (Story 3.12)', () {
+    testWidgets('opening S12 of a transaction whose edit was not kept marks '
+        'it seen, after the first frame', (tester) async {
+      final issues = MemorySyncIssuesRepository(
+        issues: SyncIssues(
+          rejected: [
+            refusedChange(
+              'w1',
+              reason: RejectReason.olderEdit,
+              transactions: [bookExpense],
+            ),
+          ],
+        ),
+      );
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-chi',
+        overrides: [syncIssuesOverride(issues)],
+      );
+      expect(issues.seen, [(testHouseholdId, 'tx-chi')]);
+      // Once: the batch is seen now.
+      await tester.pumpAndSettle();
+      expect(issues.seen, hasLength(1));
+    });
+
+    testWidgets('S12 of a transaction with nothing lost marks nothing', (
+      tester,
+    ) async {
+      final issues = MemorySyncIssuesRepository();
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-chi',
+        overrides: [syncIssuesOverride(issues)],
+      );
+      expect(issues.seen, isEmpty);
+    });
+
+    testWidgets('a change that could not sync: the reason as field-error and '
+        '"Xem thay đổi cần xem lại" to the review', (tester) async {
+      final issues = MemorySyncIssuesRepository(
+        issues: SyncIssues(
+          rejected: [
+            refusedChange(
+              'w1',
+              reason: RejectReason.clockSkew,
+              transactions: [bookExpense],
+            ),
+          ],
+        ),
+      );
+      final router = await pumpBook(
+        tester,
+        location: '/book/transaction/tx-chi',
+        overrides: [syncIssuesOverride(issues)],
+      );
+      final rejected = find.byKey(
+        const ValueKey('transaction-detail-rejected'),
+      );
+      expect(
+        find.descendant(
+          of: rejected,
+          matching: find.text(vi.syncReasonClockSkewTitle),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('transaction-detail-open-review')),
+      );
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/sync-review');
+      expect(find.text(vi.syncReviewTitle), findsOneWidget);
     });
   });
 }

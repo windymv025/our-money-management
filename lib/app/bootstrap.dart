@@ -252,6 +252,7 @@ void bootstrap(
                   ),
             ),
             pendingChangesRepositoryProvider.overrideWithValue(outbox),
+            syncIssuesRepositoryProvider.overrideWithValue(outbox),
             collapsedGroupsRepositoryProvider.overrideWithValue(
               SessionAwareCollapsedGroupsRepository(
                 SharedPreferencesCollapsedGroupsRepository(),

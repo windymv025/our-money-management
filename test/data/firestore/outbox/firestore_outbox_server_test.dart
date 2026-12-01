@@ -10,6 +10,7 @@ import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_outbox_server.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 
 /// A Firestore whose every document read fails with [code], and whose
 /// batches never get an answer from the server.
@@ -101,6 +102,25 @@ void main() {
         await server.readMarks(_entry(WriteOp.create)),
         isA<OutboxUnreachable>(),
       );
+    });
+  });
+
+  group('FirestoreOutboxServer.readRejectionFacts (Story 3.12)', () {
+    test('the member document cannot be read: lost permission', () async {
+      final server = FirestoreOutboxServer(
+        firestore: () => _FakeFirestore('permission-denied'),
+      );
+      final facts = await server.readRejectionFacts(_entry(WriteOp.update));
+      expect(facts, isNotNull);
+      expect(facts!.canWrite, isFalse);
+      expect(classifyRejection(facts), RejectReason.lostPermission);
+    });
+
+    test('a read that fails another way: no facts', () async {
+      final server = FirestoreOutboxServer(
+        firestore: () => _FakeFirestore('unavailable'),
+      );
+      expect(await server.readRejectionFacts(_entry(WriteOp.update)), isNull);
     });
   });
 

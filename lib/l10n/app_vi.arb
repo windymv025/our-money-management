@@ -2727,5 +2727,276 @@
   "trashEmptyBody": "Giao dịch đã xoá nằm ở đây 30 ngày để bạn khôi phục khi lỡ tay.",
   "@trashEmptyBody": {
     "description": "Body of the empty trash: what the list is for."
+  },
+  "editHistoryTitle": "Lịch sử sửa",
+  "@editHistoryTitle": {
+    "description": "Heading of the edit history section of the transaction details (S12)."
+  },
+  "editHistoryUpdate": "Sửa",
+  "@editHistoryUpdate": {
+    "description": "Edit history: the action of an entry that edited the transaction."
+  },
+  "editHistoryDelete": "Xoá",
+  "@editHistoryDelete": {
+    "description": "Edit history: the action of an entry that deleted the transaction."
+  },
+  "editHistoryRestore": "Khôi phục",
+  "@editHistoryRestore": {
+    "description": "Edit history: the action of an entry that restored the transaction."
+  },
+  "editHistoryRejected": "Bản sửa không được giữ",
+  "@editHistoryRejected": {
+    "description": "Edit history: the action of a version the server did not keep (a later edit won)."
+  },
+  "editHistoryCreate": "Tạo",
+  "@editHistoryCreate": {
+    "description": "Edit history: the last line, when the transaction was created."
+  },
+  "editHistoryHeading": "{action} · {name} · {moment}",
+  "@editHistoryHeading": {
+    "description": "Edit history: the first line of an entry; action is Sửa, Xoá, Khôi phục…, name the member, moment the device date and time.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryHeadingNoName": "{action} · {moment}",
+  "@editHistoryHeadingNoName": {
+    "description": "Edit history: the first line of an entry while the member names load.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryFeeEntry": "Phí: {heading}",
+  "@editHistoryFeeEntry": {
+    "description": "Edit history: the first line of an entry about the fee of a transfer.",
+    "placeholders": {
+      "heading": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryChange": "{field}: {before} → {after}",
+  "@editHistoryChange": {
+    "description": "Edit history: one changed field, its value before and after the edit.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryEmptyValue": "Trống",
+  "@editHistoryEmptyValue": {
+    "description": "Edit history: a field value that was empty (no note, no tag)."
+  },
+  "editHistoryAmount": "Số tiền",
+  "@editHistoryAmount": {
+    "description": "Edit history: the label of the amount field."
+  },
+  "editHistoryToAmount": "Số tiền nhận",
+  "@editHistoryToAmount": {
+    "description": "Edit history: the label of what the destination of a transfer receives in another currency."
+  },
+  "editHistoryNotKept": "Không được giữ",
+  "@editHistoryNotKept": {
+    "description": "Edit history: a tag on a version of the user that the server did not keep."
+  },
+  "syncLostEdit": "Bản sửa của bạn không được giữ — xem Lịch sử sửa",
+  "@syncLostEdit": {
+    "description": "Line on a transaction row (and the one-time notice) when a later edit of another member won over the user's edit."
+  },
+  "syncReasonLostPermissionTitle": "Bạn không còn quyền ghi ở Hộ này",
+  "@syncReasonLostPermissionTitle": {
+    "description": "Why a change could not sync: the user lost the right to record."
+  },
+  "syncReasonLostPermissionHint": "Hỏi Chủ hộ cấp lại quyền rồi ghi lại.",
+  "@syncReasonLostPermissionHint": {
+    "description": "What to do when the user lost the right to record."
+  },
+  "syncReasonOldSchemaTitle": "Bản app này đã cũ",
+  "@syncReasonOldSchemaTitle": {
+    "description": "Why a change could not sync: the app version is too old for the server."
+  },
+  "syncReasonOldSchemaHint": "Cập nhật app rồi ghi lại.",
+  "@syncReasonOldSchemaHint": {
+    "description": "What to do when the app is too old."
+  },
+  "syncReasonDeletedTitle": "Giao dịch đã bị xoá trên máy khác",
+  "@syncReasonDeletedTitle": {
+    "description": "Why a change could not sync: the transaction was deleted elsewhere (delete wins)."
+  },
+  "syncReasonDeletedHint": "Khôi phục trong Thùng rác nếu cần rồi sửa lại.",
+  "@syncReasonDeletedHint": {
+    "description": "What to do when the transaction was deleted elsewhere."
+  },
+  "syncReasonClockSkewTitle": "Kiểm tra giờ trên máy",
+  "@syncReasonClockSkewTitle": {
+    "description": "Why a change could not sync: the device clock is fast."
+  },
+  "syncReasonClockSkewHint": "Giờ trên máy này nhanh hơn giờ thật quá 5 phút. Chỉnh lại giờ; thay đổi vẫn nằm trên máy và tự gửi lại.",
+  "@syncReasonClockSkewHint": {
+    "description": "What to do when the device clock is fast."
+  },
+  "syncReasonOlderEditTitle": "Bản sửa của bạn không được giữ",
+  "@syncReasonOlderEditTitle": {
+    "description": "Why a change could not sync: a later edit won."
+  },
+  "syncReasonOlderEditHint": "Có bản sửa mới hơn. Bản của bạn nằm trong Lịch sử sửa.",
+  "@syncReasonOlderEditHint": {
+    "description": "What it means when a later edit won."
+  },
+  "syncReasonUnknownTitle": "Máy chủ không nhận thay đổi này",
+  "@syncReasonUnknownTitle": {
+    "description": "Why a change could not sync: no known reason."
+  },
+  "syncReasonUnknownHint": "Sao chép nội dung rồi ghi lại nếu cần.",
+  "@syncReasonUnknownHint": {
+    "description": "What to do when the reason is not known."
+  },
+  "syncReasonPendingTitle": "Đang tìm lý do",
+  "@syncReasonPendingTitle": {
+    "description": "A change could not sync and the app does not know why yet."
+  },
+  "syncReasonPendingHint": "App sẽ kiểm tra khi có mạng.",
+  "@syncReasonPendingHint": {
+    "description": "What happens while the reason is not known yet."
+  },
+  "syncReviewCount": "{count, plural, other{{count} thay đổi cần xem lại}}",
+  "@syncReviewCount": {
+    "description": "Home row (and the one-time notice of several changes): how many changes need a look.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReviewTitle": "Thay đổi cần xem lại",
+  "@syncReviewTitle": {
+    "description": "Title of the screen that lists the changes to review."
+  },
+  "syncReviewOverwrittenHeading": "Bản sửa không được giữ",
+  "@syncReviewOverwrittenHeading": {
+    "description": "Changes to review: heading of the transactions whose edit of the user a later edit overwrote."
+  },
+  "syncReviewRejectedHeading": "Không đồng bộ được",
+  "@syncReviewRejectedHeading": {
+    "description": "Changes to review: heading of the changes the server refused, kept on this device."
+  },
+  "syncReviewEditedAt": "Sửa lúc {moment}",
+  "@syncReviewEditedAt": {
+    "description": "Changes to review: when the refused change was made (device date and time).",
+    "placeholders": {
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "syncReviewTransaction": "{kind} {amount} · {title} · {day}",
+  "@syncReviewTransaction": {
+    "description": "Changes to review: one transaction of a refused change; kind is Thu/Chi/Chuyển khoản, title the category or \"source → destination\", day the date.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "syncReviewOthers": "{count, plural, other{và {count} thay đổi khác}}",
+  "@syncReviewOthers": {
+    "description": "Changes to review: the changes of a refused batch that are not transactions (accounts, categories).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReviewCopy": "Sao chép",
+  "@syncReviewCopy": {
+    "description": "Changes to review: button that copies the change as text."
+  },
+  "syncReviewCopied": "Đã sao chép",
+  "@syncReviewCopied": {
+    "description": "Snackbar after a refused change was copied."
+  },
+  "syncReviewOpenHistory": "Xem Lịch sử sửa",
+  "@syncReviewOpenHistory": {
+    "description": "Changes to review: button that opens the details of the transaction with its edit history."
+  },
+  "syncReviewDrop": "Bỏ",
+  "@syncReviewDrop": {
+    "description": "Changes to review: button (and dialog button) that discards a refused change."
+  },
+  "syncReviewDropTitle": "Bỏ thay đổi này?",
+  "@syncReviewDropTitle": {
+    "description": "Title of the dialog before discarding a refused change."
+  },
+  "syncReviewDropBody": "Thay đổi này chỉ nằm trên máy này. Bỏ rồi thì không lấy lại được.",
+  "@syncReviewDropBody": {
+    "description": "Body of the dialog before discarding a refused change."
+  },
+  "syncReviewEmptyTitle": "Không có gì cần xem lại",
+  "@syncReviewEmptyTitle": {
+    "description": "Changes to review: title of the empty state."
+  },
+  "syncReviewEmptyBody": "Thay đổi không đồng bộ được và bản sửa không được giữ sẽ hiện ở đây.",
+  "@syncReviewEmptyBody": {
+    "description": "Changes to review: body of the empty state."
+  },
+  "syncReviewOpen": "Xem thay đổi cần xem lại",
+  "@syncReviewOpen": {
+    "description": "Transaction details: button to the changes to review, under the reason a change of this transaction could not sync."
+  },
+  "syncIssueRefusedOne": "1 thay đổi bị từ chối: {reason}",
+  "@syncIssueRefusedOne": {
+    "description": "One-time notice when the server refused one change; reason is its title, such as \"Kiểm tra giờ trên máy\".",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutRejectedBody": "{count, plural, other{{count} thay đổi không đồng bộ được trên máy này sẽ bị bỏ khi đăng xuất.}}",
+  "@signOutRejectedBody": {
+    "description": "Sign-out dialog (S36): how many refused changes signing out discards.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "householdExitRejectedBody": "{count, plural, other{{count} thay đổi không đồng bộ được sẽ bị bỏ.}}",
+  "@householdExitRejectedBody": {
+    "description": "Removed-from-household screen: how many refused changes of that household are discarded.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

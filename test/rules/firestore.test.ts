@@ -465,6 +465,87 @@ describe('users/{uid} (settings, Story 1.7)', () => {
   });
 });
 
+// The server clock the outbox measures (Story 3.12, AD-20): one document,
+// `users/{uid}/clock/now`, holding only `at`, the server time of the write.
+describe('users/{uid}/clock/now (Story 3.12)', () => {
+  function clockDoc(uid: string, as: string = uid, docId = 'now') {
+    return testEnv.authenticatedContext(as).firestore().doc(`users/${uid}/clock/${docId}`);
+  }
+
+  async function seedClock(uid: string): Promise<void> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/${uid}/clock/now`).set({ at: Timestamp.fromMillis(1) });
+    });
+  }
+
+  it('the owner can create it with the server time, write it again and read it', async () => {
+    const ref = clockDoc('u-clock');
+    await assertSucceeds(ref.set({ at: serverTimestamp() }));
+    await assertSucceeds(ref.set({ at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ at: serverTimestamp() }));
+    await assertSucceeds(ref.set({ at: serverTimestamp() }, { merge: true }));
+    const snapshot = await assertSucceeds(ref.get());
+    assert.equal(typeof (snapshot.get('at') as Timestamp).toMillis(), 'number');
+  });
+
+  it('the owner can read it before it exists', async () => {
+    await assertSucceeds(clockDoc('u-clock-never').get());
+  });
+
+  it('refuses a time that is not the server time of the write', async () => {
+    await assertFails(clockDoc('u-clock-client').set({ at: Timestamp.fromMillis(5) }));
+    await assertFails(clockDoc('u-clock-client').set({ at: Timestamp.now() }));
+    await assertFails(clockDoc('u-clock-client').set({ at: 'now' }));
+    await assertFails(clockDoc('u-clock-client').set({ at: null }));
+    await seedClock('u-clock-client-update');
+    await assertFails(clockDoc('u-clock-client-update').update({ at: Timestamp.fromMillis(5) }));
+  });
+
+  it('refuses another key, or a missing at', async () => {
+    await assertFails(clockDoc('u-clock-shape').set({ at: serverTimestamp(), extra: 1 }));
+    await assertFails(clockDoc('u-clock-shape').set({ other: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-shape').set({}));
+    await seedClock('u-clock-shape-update');
+    const ref = clockDoc('u-clock-shape-update');
+    await assertFails(ref.update({ at: serverTimestamp(), extra: 1 }));
+    await assertFails(ref.set({ extra: 1 }, { merge: true }));
+    await assertFails(ref.set({ other: serverTimestamp() }));
+  });
+
+  it('refuses a document other than now', async () => {
+    await assertFails(clockDoc('u-clock-other', 'u-clock-other', 'later').set({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-other', 'u-clock-other', 'later').get());
+  });
+
+  it("refuses reading or writing another user's clock", async () => {
+    await seedClock('u-clock-victim');
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').get());
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').set({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').update({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-victim-new', 'someone-else').set({ at: serverTimestamp() }));
+  });
+
+  it('refuses a signed-out client', async () => {
+    await seedClock('u-clock-signed-out');
+    const ref = signedOut().firestore().doc('users/u-clock-signed-out/clock/now');
+    await assertFails(ref.get());
+    await assertFails(ref.set({ at: serverTimestamp() }));
+    await assertFails(ref.update({ at: serverTimestamp() }));
+    await assertFails(ref.delete());
+  });
+
+  it('nobody deletes it, not even the owner', async () => {
+    await seedClock('u-clock-delete');
+    await assertFails(clockDoc('u-clock-delete').delete());
+  });
+
+  it('nobody lists the clock collection, not even the owner', async () => {
+    await seedClock('u-clock-list');
+    await assertFails(clockDoc('u-clock-list').parent.get());
+    await assertFails(clockDoc('u-clock-list').parent.where('at', '>', Timestamp.fromMillis(0)).get());
+  });
+});
+
 // Household paths (Story 2.1). One live household with an owner, an editor,
 // a viewer and a member who left; one deleted household whose owner is
 // still `active`; and an outsider who belongs to neither.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +27,72 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+/// Minimum height of [SyncReviewRow] (a touch target).
+const double syncReviewRowMinHeight = 48;
+
+/// Home's row "N thay đổi cần xem lại" (Story 3.12): the `error_outline`
+/// icon in `error`, the count, and an arrow; a tap opens the review screen
+/// ([AppRoutes.syncReview]).
+class SyncReviewRow extends StatelessWidget {
+  /// Creates the row of [count] changes.
+  const new({super.key, required this.count});
+
+  /// How many changes need a look.
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('home-sync-review'),
+            borderRadius: radius,
+            onTap: () => unawaited(context.push<void>(AppRoutes.syncReview)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: syncReviewRowMinHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceSm,
+                  vertical: AppSpacing.spaceXs,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: colors.error),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    Expanded(
+                      child: Text(
+                        l10n.syncReviewCount(count),
+                        style: AppTypography.labelLg.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.chevron_right,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The content of Home, for `DestinationPage(body:)`.
 Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
@@ -38,6 +106,9 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// it cannot be read (UX-DR384). While the long-unsynced warning shows
 /// ([staleSyncWarningProvider], Safari on
 /// an iPhone), the warning band says it instead, so the line is hidden.
+/// Right after it (with the warning too), while changes of this household
+/// need a look ([syncReviewProvider], Story 3.12), the row "N thay đổi cần
+/// xem lại" ([SyncReviewRow]) opens the review screen.
 ///
 /// "Số dư" shows the "Tổng" line and the account groups as on S24
 /// ([AccountSections]: no hidden section, no management buttons, the same
@@ -90,6 +161,9 @@ class HomeBody extends ConsumerWidget {
     final warned = ref.watch(
       staleSyncWarningProvider.select((warning) => warning != null),
     );
+    final toReview = ref.watch(
+      syncReviewProvider.select((review) => review.count),
+    );
     final ledgerState = ref.watch(ledgerStateProvider);
     final ledger = ledgerState.value;
     // No state yet, or a ledger still on its first load.
@@ -118,6 +192,10 @@ class HomeBody extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: PendingSyncPill(l10n.homePendingSyncCount(pending)),
             ),
+            const SizedBox(height: AppSpacing.spaceSm),
+          ],
+          if (toReview > 0) ...[
+            SyncReviewRow(count: toReview),
             const SizedBox(height: AppSpacing.spaceSm),
           ],
           _SectionHeading(l10n.homePeriodHeading),

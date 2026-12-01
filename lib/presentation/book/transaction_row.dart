@@ -15,6 +15,7 @@ import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -159,6 +160,10 @@ class BookAmount extends StatelessWidget {
 /// - Line 3 (`body-sm`, `on-surface-variant`): "Tài khoản tiền • Người tạo
 ///   • thời điểm" (a transfer leaves out the account), [moment] saying
 ///   how the time is written.
+/// - Under it, about its sync (Story 3.12, [SyncRowNotice]): "Bản sửa của
+///   bạn không được giữ — xem Lịch sử sửa" when another edit won over the
+///   user's; the title of the reason in `field-error` when a change of it
+///   could not sync, with a 4px `error` edge on the left of the card.
 /// - Right: the amount ([BookAmount], `headline-sm` bold, never cut: it
 ///   goes under the texts when it would take too much of the width).
 ///
@@ -241,6 +246,9 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       memberNames: ref.watch(memberNamesProvider).value,
     );
     final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
+    final sync = ref.watch(
+      syncReviewProvider.select((review) => syncRowStateOf(review, entry)),
+    );
     final transaction = entry.transaction;
     // Screen readers always hear the day too (UX-DR306); the book shows
     // only the time, its day heading has the day.
@@ -296,6 +304,10 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
             ),
           ),
         Text(meta, style: secondary),
+        if (sync.any) ...[
+          const SizedBox(height: AppSpacing.spaceXs),
+          SyncRowNotice(state: sync),
+        ],
       ],
     );
     final amountStyle = AppTypography.headlineSm.copyWith(
@@ -354,6 +366,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
           entry,
           moment: dayAndTime,
           pending: pending,
+          notice: sync.text(l10n),
         ),
         onTap: () => unawaited(_open()),
         excludeSemantics: true,
@@ -363,21 +376,25 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
             borderRadius: radius,
             boxShadow: context.appElevation.level1Row,
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: FocusRing(
-              borderRadius: radius,
-              child: InkWell(
-                focusNode: _focus,
-                onTap: () => unawaited(_open()),
+          child: _RejectedEdge(
+            shown: sync.rejected,
+            radius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: FocusRing(
                 borderRadius: radius,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: transactionRowMinHeight,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.spaceMd),
-                    child: content,
+                child: InkWell(
+                  focusNode: _focus,
+                  onTap: () => unawaited(_open()),
+                  borderRadius: radius,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: transactionRowMinHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.spaceMd),
+                      child: content,
+                    ),
                   ),
                 ),
               ),
@@ -427,6 +444,40 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
     }
     return widest;
   }
+}
+
+/// [child] with, when [shown], a [syncRejectedEdgeWidth] `error` edge on
+/// its left, clipped to the card's [radius].
+class _RejectedEdge extends StatelessWidget {
+  const new({required this.shown, required this.radius, required this.child});
+
+  final bool shown;
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      // The same widgets whether shown or not, so a row that becomes
+      // refused keeps its focus; it clips only with the edge, so the focus
+      // ring outside the card shows otherwise.
+      ClipRRect(
+        borderRadius: radius,
+        clipBehavior: shown ? Clip.antiAlias : Clip.none,
+        child: DecoratedBox(
+          key: const ValueKey('sync-row-edge'),
+          decoration: BoxDecoration(
+            border: Border(
+              left: shown
+                  ? BorderSide(
+                      color: context.appColors.error,
+                      width: syncRejectedEdgeWidth,
+                    )
+                  : BorderSide.none,
+            ),
+          ),
+          child: child,
+        ),
+      );
 }
 
 /// Today on the device's calendar, by the app clock.

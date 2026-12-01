@@ -8,10 +8,14 @@ import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/data/memory/memory_outbox_server.dart';
+import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
@@ -77,6 +81,39 @@ final class _FakeServer implements OutboxServer {
   final List<OutboxEntry> resent = [];
   OutboxCheck resendAnswer = const OutboxFound([]);
   Completer<void>? holdRead;
+
+  /// The facts of each refused batch by `writeId`; none: unreachable.
+  final Map<String, RejectionFacts> facts = {};
+  final List<String> factsRead = [];
+
+  /// The server time [serverNow] answers; `null`: unreachable.
+  DateTime? serverTimeNow;
+  int clockReads = 0;
+
+  /// What [writeRejectedVersion] answers.
+  bool versionWritten = true;
+  final List<List<PlannedWrite>> versions = [];
+
+  @override
+  Future<RejectionFacts?> readRejectionFacts(OutboxEntry entry) async {
+    factsRead.add(entry.writeId);
+    return facts[entry.writeId];
+  }
+
+  @override
+  Future<DateTime?> serverNow(String uid) async {
+    clockReads++;
+    return serverTimeNow;
+  }
+
+  @override
+  Future<bool> writeRejectedVersion(
+    OutboxEntry entry,
+    List<PlannedWrite> writes,
+  ) async {
+    versions.add(writes);
+    return versionWritten;
+  }
 
   @override
   Future<bool> waitForPendingWrites(Duration timeout) async {
@@ -209,6 +246,8 @@ void main() {
 
     test('taken: confirmed with receipts; refused: rejected; failed: still '
         'pending, for settle', () async {
+      // The round a refusal starts must not settle w3 here.
+      server.drained = false;
       final box = outbox();
       await box.record('h1', 'u1', _batch('w1'));
       await box.record('h1', 'u1', _batch('w2', id: 'B'));
@@ -553,6 +592,519 @@ void main() {
       expect(box.liveWriteIds, isEmpty);
       expect(await storage.readAll(), isEmpty);
       expect(await box.watchCount().first, 0);
+    });
+  });
+
+  group('refused batches (Story 3.12)', () {
+    /// A refused update of expense t1 (note "mine") in household h1, made
+    /// at [editedAt], as [LedgerWritePlanner] plans it.
+    PlannedBatch refusedBatch(String writeId, {DateTime? editedAt}) {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        clock: () => editedAt ?? _t0,
+        newWriteId: () => writeId,
+      );
+      final stored = expense('t1', amount: vnd(5000));
+      return switch (planner.plan([
+        LedgerOperation(
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'mine'),
+          ),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+    }
+
+    OutboxEntry refusedEdit(String writeId, {DateTime? editedAt}) =>
+        OutboxEntry.fromPlanned(
+          refusedBatch(writeId, editedAt: editedAt),
+          householdId: 'h1',
+          uid: 'u1',
+          cacheEpoch: 0,
+        ).reject(_t0.add(const Duration(seconds: 1)));
+
+    RejectionFacts facts({
+      bool canWrite = true,
+      Duration ahead = Duration.zero,
+      DateTime? serverEditedAt,
+    }) => RejectionFacts(
+      canWrite: canWrite,
+      minWriteSchema: 1,
+      batchSchema: 1,
+      targetDeleted: false,
+      batchEditedAt: _t0,
+      serverNow: _t0.subtract(ahead),
+      serverEditedAt: serverEditedAt,
+      isUpdate: true,
+    );
+
+    OutboxEntry? entry(LedgerOutbox box, String id) {
+      for (final e in box.entries) {
+        if (e.writeId == id) return e;
+      }
+      return null;
+    }
+
+    test('settling tells why: the reason and the clock lead are kept; '
+        'unreachable leaves it unknown', () async {
+      await storage.write(refusedEdit('w1'));
+      await storage.write(
+        refusedEdit('w2', editedAt: _t0.add(const Duration(minutes: 1))),
+      );
+      server.facts['w1'] = facts(canWrite: false);
+      now = _t0.add(const Duration(seconds: 30));
+      final box = outbox();
+      await box.settle();
+
+      expect(entry(box, 'w1')!.reason, RejectReason.lostPermission);
+      expect(entry(box, 'w1')!.clockOffset, const Duration(seconds: 30));
+      // No facts for w2: the round stops, the reason stays unknown.
+      expect(entry(box, 'w2')!.reason, isNull);
+      final stored = await storage.readAll();
+      expect(
+        stored.singleWhere((e) => e.writeId == 'w1').reason,
+        RejectReason.lostPermission,
+      );
+      final issues = await box.watchIssues().first;
+      expect(issues.rejected.map((c) => c.reason).toSet(), {
+        RejectReason.lostPermission,
+        null,
+      });
+    });
+
+    test('offline: nothing is read', () async {
+      await storage.write(refusedEdit('w1'));
+      server.facts['w1'] = facts();
+      final box = outbox(online: false);
+      await box.settle();
+      expect(server.factsRead, isEmpty);
+      expect(entry(box, 'w1')!.reason, isNull);
+    });
+
+    test('a refusal in the session starts a round that tells why', () async {
+      final box = outbox();
+      await box.record('h1', 'u1', refusedBatch('w1'));
+      server.facts['w1'] = facts(serverEditedAt: _t0);
+      await box.committed('w1', CommitOutcome.refused);
+      await pumpEventQueue();
+      expect(entry(box, 'w1')!.reason, RejectReason.olderEdit);
+      expect(entry(box, 'w1')!.rejectedVersionWritten, isTrue);
+    });
+
+    test('an older edit: its version is written once; a failure is tried '
+        'again next round; seen and written, it is dropped', () async {
+      await storage.write(refusedEdit('w1'));
+      server
+        ..facts['w1'] = facts(
+          serverEditedAt: _t0.add(const Duration(seconds: 1)),
+        )
+        ..versionWritten = false;
+      final box = outbox();
+      await box.settle();
+      expect(entry(box, 'w1')!.reason, RejectReason.olderEdit);
+      expect(entry(box, 'w1')!.rejectedVersionWritten, isFalse);
+      expect(server.versions, hasLength(1));
+      expect(
+        server.versions.single.single.path,
+        'households/h1/history/${companionId('t1', 'rejected:w1')}',
+      );
+
+      await box.markSeen('h1', 't1');
+      expect(entry(box, 'w1')!.seenAt, isNotNull);
+
+      server.versionWritten = true;
+      await box.settle();
+      expect(server.versions, hasLength(2));
+      expect(entry(box, 'w1'), isNull);
+      expect(await storage.readAll(), isEmpty);
+      // Nothing left to do: no more writes.
+      await box.settle();
+      expect(server.versions, hasLength(2));
+    });
+
+    test('an older edit written and not seen stays until seen', () async {
+      await storage.write(refusedEdit('w1'));
+      server.facts['w1'] = facts(serverEditedAt: _t0);
+      final box = outbox();
+      await box.settle();
+      expect(entry(box, 'w1')!.rejectedVersionWritten, isTrue);
+      expect(box.currentIssues.rejected.single.rejectedVersionWritten, isTrue);
+
+      await box.markSeen('h1', 'other');
+      expect(entry(box, 'w1'), isNotNull);
+      await box.markSeen('h2', 't1');
+      expect(entry(box, 'w1'), isNotNull);
+      await box.markSeen('h1', 't1');
+      expect(entry(box, 'w1'), isNull);
+    });
+
+    test('a fast clock: kept while the clock is fast, then sent again as a '
+        'new batch with the real time; the old one is gone', () async {
+      await storage.write(refusedEdit('w1'));
+      // The device runs 10 minutes ahead of the server.
+      server
+        ..facts['w1'] = facts(ahead: const Duration(minutes: 10))
+        ..serverTimeNow = _t0.subtract(const Duration(minutes: 10));
+      var ids = 0;
+      final box = LedgerOutbox(
+        storage: storage,
+        epoch: epoch,
+        server: server,
+        clock: () => now,
+        newWriteId: () => 'new-${ids++}',
+      );
+      addTearDown(box.close);
+      await box.settle();
+      expect(entry(box, 'w1')!.reason, RejectReason.clockSkew);
+      expect(entry(box, 'w1')!.clockOffset, const Duration(minutes: 10));
+      expect(server.resent, isEmpty);
+
+      // Still 5 minutes fast: kept.
+      server.serverTimeNow = _t0.subtract(const Duration(minutes: 5));
+      await box.settle();
+      expect(server.resent, isEmpty);
+      expect(entry(box, 'w1'), isNotNull);
+
+      // 4 minutes: sent again.
+      server
+        ..serverTimeNow = _t0.subtract(const Duration(minutes: 4))
+        ..resendAnswer = const OutboxFound([]);
+      await box.settle();
+      expect(server.resent, hasLength(1));
+      final sent = server.resent.single;
+      expect(sent.writeId, 'new-0');
+      expect(sent.editedAt, _t0.subtract(const Duration(minutes: 10)));
+      expect(sent.writes.first.data[LedgerFields.writeId], 'new-0');
+      expect(entry(box, 'w1'), isNull);
+      expect(entry(box, 'new-0')!.status, OutboxStatus.confirmed);
+      expect((await storage.readAll()).map((e) => e.writeId), ['new-0']);
+    });
+
+    test(
+      'a fast clock sent again and refused again is told why again',
+      () async {
+        await storage.write(refusedEdit('w1'));
+        server
+          ..facts['w1'] = facts(ahead: const Duration(minutes: 10))
+          ..serverTimeNow = _t0
+          ..resendAnswer = const OutboxDenied()
+          ..facts['new'] = facts(
+            serverEditedAt: _t0.add(const Duration(hours: 1)),
+          );
+        final box = LedgerOutbox(
+          storage: storage,
+          epoch: epoch,
+          server: server,
+          clock: () => now,
+          newWriteId: () => 'new',
+        );
+        addTearDown(box.close);
+        await box.settle();
+
+        expect(entry(box, 'w1'), isNull);
+        expect(entry(box, 'new')!.status, OutboxStatus.rejected);
+        expect(entry(box, 'new')!.reason, RejectReason.olderEdit);
+      },
+    );
+
+    test('a clock set right before telling why: still a fast clock, the '
+        'lead from the batch, sent again with the real time', () async {
+      // Edited at real time _t0 by a clock 10 minutes fast, refused a
+      // second later; the clock was set right just before the device could
+      // tell why (device = server = _t0 + 1 s).
+      final editedAt = _t0.add(const Duration(minutes: 10));
+      await storage.write(
+        OutboxEntry.fromPlanned(
+          refusedBatch('w1', editedAt: editedAt),
+          householdId: 'h1',
+          uid: 'u1',
+          cacheEpoch: 0,
+        ).reject(editedAt.add(const Duration(seconds: 1))),
+      );
+      now = _t0.add(const Duration(seconds: 1));
+      server
+        ..facts['w1'] = RejectionFacts(
+          canWrite: true,
+          minWriteSchema: 1,
+          batchSchema: 1,
+          targetDeleted: false,
+          batchEditedAt: editedAt,
+          serverNow: now,
+          isUpdate: true,
+        )
+        ..serverTimeNow = now
+        ..resendAnswer = const OutboxFound([]);
+      final box = LedgerOutbox(
+        storage: storage,
+        epoch: epoch,
+        server: server,
+        clock: () => now,
+        newWriteId: () => 'new',
+      );
+      addTearDown(box.close);
+      await box.settle();
+
+      expect(server.resent, hasLength(1));
+      final sent = server.resent.single;
+      // The real time of the edit, give or take the second until refused.
+      expect(
+        sent.editedAt.difference(_t0).abs(),
+        lessThanOrEqualTo(const Duration(seconds: 1)),
+      );
+      expect(entry(box, 'new')!.status, OutboxStatus.confirmed);
+    });
+
+    test('told why an hour after a refusal in the session, the clock still '
+        '10 minutes fast: a fast clock', () async {
+      final editedAt = _t0.add(const Duration(minutes: 10));
+      await storage.write(
+        OutboxEntry.fromPlanned(
+          refusedBatch('w1', editedAt: editedAt),
+          householdId: 'h1',
+          uid: 'u1',
+          cacheEpoch: 0,
+        ).reject(editedAt.add(const Duration(seconds: 1))),
+      );
+      // An hour later on both clocks, the device still 10 minutes ahead.
+      now = editedAt.add(const Duration(hours: 1, seconds: 1));
+      final serverNow = now.subtract(const Duration(minutes: 10));
+      server
+        ..facts['w1'] = RejectionFacts(
+          canWrite: true,
+          minWriteSchema: 1,
+          batchSchema: 1,
+          targetDeleted: false,
+          batchEditedAt: editedAt,
+          serverNow: serverNow,
+          isUpdate: true,
+        )
+        ..serverTimeNow = serverNow;
+      final box = outbox();
+      await box.settle();
+
+      final kept = entry(box, 'w1')!;
+      expect(kept.reason, RejectReason.clockSkew);
+      expect(kept.clockOffset, const Duration(minutes: 10));
+      expect(server.resent, isEmpty);
+    });
+
+    test('rejectionFactsOf: an update of an account has no history, so it is '
+        'not an older edit', () {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        clock: () => _t0,
+        newWriteId: () => 'w1',
+      );
+      final stored = account('A');
+      final batch = switch (planner.plan([
+        LedgerOperation(
+          AccountChange.update(
+            before: stored,
+            after: stored.copyWith(name: 'New'),
+          ),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final refused = OutboxEntry.fromPlanned(
+        batch,
+        householdId: 'h1',
+        uid: 'u1',
+        cacheEpoch: 0,
+      ).reject(_t0);
+      final facts = rejectionFactsOf(
+        refused,
+        canWrite: true,
+        minWriteSchema: 1,
+        targets: {
+          'households/h1/accounts/A': {
+            LedgerFields.editedAt: _t0.add(const Duration(minutes: 1)),
+          },
+        },
+        serverNow: _t0,
+      );
+      expect(facts.isUpdate, isFalse);
+      expect(facts.serverEditedAt, isNull);
+      expect(classifyRejection(facts), RejectReason.unknown);
+    });
+
+    test('rejectionFactsOf: a restore of a deleted document is not '
+        '"deleted"; 10 minutes ahead it is a fast clock', () {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        clock: () => _t0.add(const Duration(minutes: 10)),
+        newWriteId: () => 'w1',
+      );
+      final deleted = expense('t1', amount: vnd(5), deletedAt: _t0);
+      final batch = switch (planner.plan([
+        LedgerOperation(TransactionChange.restore(deleted)),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final refused = OutboxEntry.fromPlanned(
+        batch,
+        householdId: 'h1',
+        uid: 'u1',
+        cacheEpoch: 0,
+      ).reject(_t0);
+      final facts = rejectionFactsOf(
+        refused,
+        canWrite: true,
+        minWriteSchema: 1,
+        targets: {
+          'households/h1/transactions/t1': {LedgerFields.deletedAt: _t0},
+        },
+        serverNow: _t0,
+      );
+      expect(facts.targetDeleted, isFalse);
+      expect(classifyRejection(facts), RejectReason.clockSkew);
+    });
+
+    test('an edit the server took, then overwritten by another member who '
+        'edited before it reached the server: overwritten', () async {
+      var deviceNow = _t0.subtract(const Duration(minutes: 1));
+      final memory = MemoryLedgerServer(
+        clock: () => _t0.add(const Duration(seconds: 1)),
+      );
+      final box = LedgerOutbox(
+        storage: storage,
+        epoch: epoch,
+        server: MemoryOutboxServer(memory),
+        clock: () => deviceNow,
+      );
+      addTearDown(box.close);
+      final writer = MemoryLedgerWriter(
+        server: memory,
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        outbox: box,
+        clock: () => deviceNow,
+      );
+      Future<Transaction> write(LedgerChange change) async {
+        final batch = switch (await writer.write([LedgerOperation(change)])) {
+          Ok(:final value) => value.single,
+          Err(:final error) => fail('$error'),
+        };
+        await batch.confirmed;
+        await pumpEventQueue();
+        return (batch.changes.single as TransactionChange).after;
+      }
+
+      final created = await write(
+        TransactionChange.create(expense('t1', amount: vnd(5))),
+      );
+      deviceNow = _t0;
+      final mine = await write(
+        TransactionChange.update(
+          before: created,
+          after: created.copyWith(note: 'mine'),
+        ),
+      );
+      final receipt = box.currentIssues.receipts.lastWhere(
+        (r) => r.documentId == 't1' && r.editedAt == _t0,
+      );
+      expect(receipt.serverUpdatedAt, isNotNull);
+
+      // Lan edited at _t0 + 0.5 s, before mine reached the server.
+      final lans = mine.copyWith(
+        note: 'Lan',
+        updatedBy: 'u2',
+        editedAt: _t0.add(const Duration(milliseconds: 500)),
+      );
+      final review = syncReview(
+        box.currentIssues.of('h1'),
+        LedgerSnapshot(accounts: [account('A')], transactions: [lans]),
+        'u1',
+      );
+      expect(review.overwrittenIds, ['t1']);
+      expect(review.overwrittenEdits, {'t1': _t0});
+    });
+
+    test('a refused create: its transaction, nothing else', () {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        clock: () => _t0,
+        newWriteId: () => 'w1',
+      );
+      final batch = switch (planner.plan([
+        LedgerOperation(
+          TransactionChange.create(expense('t1', amount: vnd(7), note: 'n')),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final change = rejectedChangeOf(
+        OutboxEntry.fromPlanned(
+          batch,
+          householdId: 'h1',
+          uid: 'u1',
+          cacheEpoch: 0,
+        ).reject(_t0),
+      );
+      expect(change.transactions.single.id, 't1');
+      expect(change.transactions.single.amount, vnd(7));
+      expect(change.transactions.single.note, 'n');
+      expect(change.otherCount, 0);
+      expect(change.documentIds, ['t1']);
+    });
+
+    test('markAnnounced, drop, and what a refused batch shows', () async {
+      await storage.write(refusedEdit('w1'));
+      await storage.write(
+        _earlier('c1').confirm(_t0, [
+          OutboxReceipt(
+            path: 'households/h1/transactions/t9',
+            editedAt: _t0,
+            serverUpdatedAt: _t0.add(const Duration(seconds: 2)),
+          ),
+        ]),
+      );
+      final box = outbox();
+      final first = await box.watchIssues().first;
+      final change = first.rejected.single;
+      expect(change.documentIds, ['t1']);
+      expect(change.transactions.single.note, 'mine');
+      expect(change.transactions.single.id, 't1');
+      expect(change.changeCount, 1);
+      expect(change.otherCount, 0);
+      expect(change.reason, isNull);
+      expect(first.receipts.single.documentId, 't9');
+      expect(first.receipts.single.announced, isFalse);
+
+      await box.markAnnounced('h1', {'w1', 't9'});
+      expect(box.currentIssues.rejected.single.announced, isTrue);
+      expect(box.currentIssues.receipts.single.announced, isTrue);
+
+      await box.markSeen('h1', 't9');
+      expect(box.currentIssues.receipts.single.seen, isTrue);
+
+      await box.drop('h2', 'w1');
+      expect(box.currentIssues.rejected, hasLength(1));
+      await box.drop('h1', 'c1');
+      expect(entry(box, 'c1'), isNotNull, reason: 'only refused batches');
+      await box.drop('h1', 'w1');
+      expect(box.currentIssues.rejected, isEmpty);
+      expect((await storage.readAll()).map((e) => e.writeId), ['c1']);
     });
   });
 }

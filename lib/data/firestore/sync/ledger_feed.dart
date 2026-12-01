@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -17,6 +18,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
@@ -29,6 +31,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.privateTransferSides => transferSidesCollection,
   LedgerChannel.sharedAccountGroups => accountGroupsCollection,
   LedgerChannel.sharedCategories => categoriesCollection,
+  LedgerChannel.sharedHistory ||
+  LedgerChannel.privateHistory => historyCollection,
 };
 
 /// The collection path of [channel] in [scope], from the database root.
@@ -48,8 +52,8 @@ final class LedgerReadError implements Exception {
   /// Creates the report for a document of [collection].
   const new(this.collection);
 
-  /// `accounts`, `transactions`, `transfer_sides`, `account_groups` or
-  /// `categories`.
+  /// `accounts`, `transactions`, `transfer_sides`, `account_groups`,
+  /// `categories` or `history`.
   final String collection;
 
   @override
@@ -115,7 +119,10 @@ final class ChannelSnapshot {
 ///   are [SharedVisibility], those of the private zone
 ///   `PrivateVisibility(me)`; a shared-book side `pf:me` is the fund of
 ///   `transfer_sides/{txId}` when that is known, `PrivateFundOf(me)` until
-///   then; any other `pf:{m}` is `PrivateFundOf(m)`;
+///   then; any other `pf:{m}` is `PrivateFundOf(m)`; the `before` and
+///   `after` of an edit history entry are read the same way as the
+///   transactions of its zone (an entry whose `after` cannot be read is
+///   left out; a `before` that cannot be read is `null`);
 /// - sends a [LedgerSourceState] on [states] whenever something changed.
 ///
 /// A document it cannot read is left out and reported once to [reporter]
@@ -150,6 +157,9 @@ final class LedgerFeed {
   final Map<String, EntryStamp> _groupStamps = {};
   final Map<String, Category> _categories = {};
   final Map<String, EntryStamp> _categoryStamps = {};
+  final Map<String, HistoryDto> _sharedHistoryDtos = {};
+  final Map<String, HistoryEntry> _sharedHistory = {};
+  final Map<String, HistoryEntry> _privateHistory = {};
 
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
@@ -216,6 +226,11 @@ final class LedgerFeed {
     }
     if (!snapshot.base && _loaded.add(channel)) changed = true;
     if (!snapshot.fromCache && !snapshot.hasPendingWrites) {
+      // A full read from the server never has the device's pending
+      // writes; a listener snapshot does.
+      if (!snapshot.replaceAll) {
+        changed = _dropRolledBack(channel, snapshot.docs) || changed;
+      }
       if (_serverSynced.add(channel)) changed = true;
       var highest = mark(channel);
       for (final doc in snapshot.docs) {
@@ -226,6 +241,26 @@ final class LedgerFeed {
     }
     if (changed) _publish();
     return changed;
+  }
+
+  /// Drops every document of [channel] still held as a pending write that
+  /// [docs], a whole listener snapshot from the server without pending
+  /// writes (whose results include the device's pending writes), no longer
+  /// has: the server refused that write and the SDK
+  /// rolled it back (Story 3.12: a refused edit leaves no edit history
+  /// entry of its own).
+  bool _dropRolledBack(LedgerChannel channel, List<RawLedgerDoc> docs) {
+    final held = _docs[channel]!;
+    final present = {for (final doc in docs) doc.id};
+    final gone = [
+      for (final MapEntry(:key, :value) in held.entries)
+        if (value.serverMicros == null && !present.contains(key)) key,
+    ];
+    for (final id in gone) {
+      held.remove(id);
+      _forget(channel, id);
+    }
+    return gone.isNotEmpty;
   }
 
   /// Stops sending states.
@@ -336,6 +371,7 @@ final class LedgerFeed {
         }
         // A side that comes after its transfer resolves it again.
         if (_sharedDtos.containsKey(id)) _resolveShared(id);
+        _resolveSharedHistoryOf(id);
       case LedgerChannel.sharedAccountGroups:
         final dto = sameId ? AccountGroupDto.fromMap(data) : null;
         if (dto case Ok(value: final group)) {
@@ -360,6 +396,28 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedHistory:
+        final dto = sameId ? HistoryDto.fromMap(data) : null;
+        if (dto case Ok(:final value)) {
+          _sharedHistoryDtos[id] = value;
+          _resolveSharedHistory(id);
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
+      case LedgerChannel.privateHistory:
+        final dto = sameId ? HistoryDto.fromMap(data) : null;
+        // A private zone holds real account IDs only, never an alias.
+        final entry = switch (dto) {
+          Ok(:final value) => value.toEntry(AccountRef.owned),
+          _ => null,
+        };
+        if (entry case Ok(:final value)) {
+          _privateHistory[id] = value;
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
     }
   }
 
@@ -379,33 +437,69 @@ final class LedgerFeed {
       case LedgerChannel.privateTransferSides:
         _sideFunds.remove(id);
         if (_sharedDtos.containsKey(id)) _resolveShared(id);
+        _resolveSharedHistoryOf(id);
       case LedgerChannel.sharedAccountGroups:
         _groups.remove(id);
         _groupStamps.remove(id);
       case LedgerChannel.sharedCategories:
         _categories.remove(id);
         _categoryStamps.remove(id);
+      case LedgerChannel.sharedHistory:
+        _sharedHistoryDtos.remove(id);
+        _sharedHistory.remove(id);
+      case LedgerChannel.privateHistory:
+        _privateHistory.remove(id);
     }
+  }
+
+  /// How a stored side of shared-book transaction [transactionId] reads
+  /// (AD-4): a real ID as it is; `pf:me` as the fund of its transfer side
+  /// when known, `PrivateFundOf(me)` until then; any other `pf:{m}` as
+  /// `PrivateFundOf(m)`.
+  AccountRef Function(String stored) _sharedResolver(String transactionId) {
+    final me = scope.membershipId;
+    return (stored) {
+      if (!stored.startsWith(privateFundPrefix)) {
+        return AccountRef.owned(stored);
+      }
+      final membershipId = stored.substring(privateFundPrefix.length);
+      if (membershipId != me) return AccountRef.privateFundOf(membershipId);
+      final fundId = _sideFunds[transactionId];
+      return fundId == null
+          ? AccountRef.privateFundOf(me)
+          : AccountRef.owned(fundId);
+    };
+  }
+
+  /// Builds the shared-book history entry [id] from its DTO, the sides of
+  /// its transaction resolved as those of the transaction (AD-4).
+  void _resolveSharedHistory(String id) {
+    final dto = _sharedHistoryDtos[id]!;
+    final entry = dto.toEntry(_sharedResolver(dto.transactionId));
+    switch (entry) {
+      case Ok(:final value):
+        _sharedHistory[id] = value;
+      case Err():
+        _sharedHistoryDtos.remove(id);
+        _sharedHistory.remove(id);
+        _report(LedgerChannel.sharedHistory, id);
+    }
+  }
+
+  /// Builds again every shared-book history entry of transaction
+  /// [transactionId], once its transfer side changed.
+  void _resolveSharedHistoryOf(String transactionId) {
+    [
+      for (final MapEntry(:key, :value) in _sharedHistoryDtos.entries)
+        if (value.transactionId == transactionId) key,
+    ].forEach(_resolveSharedHistory);
   }
 
   /// Builds the shared-book transaction [id] from its DTO, its `pf:` sides
   /// resolved (AD-4).
   void _resolveShared(String id) {
     final dto = _sharedDtos[id]!;
-    final me = scope.membershipId;
-    AccountRef resolve(String stored) {
-      if (!stored.startsWith(privateFundPrefix)) {
-        return AccountRef.owned(stored);
-      }
-      final membershipId = stored.substring(privateFundPrefix.length);
-      if (membershipId != me) return AccountRef.privateFundOf(membershipId);
-      final fundId = _sideFunds[id];
-      return fundId == null
-          ? AccountRef.privateFundOf(me)
-          : AccountRef.owned(fundId);
-    }
-
-    final transaction = dto.toTransaction(resolve);
+    final transaction = dto.toTransaction(_sharedResolver(id));
     switch (transaction) {
       case Ok(:final value):
         _sharedTransactions[id] = value;
@@ -461,6 +555,7 @@ final class LedgerFeed {
       accountGroupStamps: _groupStamps,
       categories: _categories,
       categoryStamps: _categoryStamps,
+      history: {..._sharedHistory, ..._privateHistory},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,
     );

@@ -168,6 +168,8 @@ void main() {
         'transfer_sides',
         'account_groups',
         'categories',
+        'history',
+        'history',
       ]),
     );
   });

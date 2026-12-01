@@ -17,6 +17,7 @@ import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -297,6 +298,7 @@ class _BookTableState extends ConsumerState<BookTable> {
       memberNames: ref.watch(memberNamesProvider).value,
     );
     final pendingIds = ref.watch(pendingIdsProvider);
+    final review = ref.watch(syncReviewProvider);
     final today = ref.watch(appClockProvider)();
     _entries = [for (final day in widget.view.days) ...day.entries];
     _indexById = {
@@ -391,6 +393,7 @@ class _BookTableState extends ConsumerState<BookTable> {
                             labels: labels,
                             language: language,
                             pending: isEntryPending(entry, pendingIds),
+                            sync: syncRowStateOf(review, entry),
                             today: today,
                             group: _columns,
                             widths: widths,
@@ -565,6 +568,7 @@ class _TableRow extends StatelessWidget {
     required this.labels,
     required this.language,
     required this.pending,
+    required this.sync,
     required this.today,
     required this.group,
     required this.widths,
@@ -577,6 +581,7 @@ class _TableRow extends StatelessWidget {
   final BookLabels labels;
   final AppLanguage language;
   final bool pending;
+  final SyncRowState sync;
   final DateTime today;
   final LinkedScrollGroup group;
   final List<double> widths;
@@ -610,6 +615,10 @@ class _TableRow extends StatelessWidget {
             if (pending) ...[
               const SizedBox(height: AppSpacing.spaceXs),
               PendingSyncPill(l10n.bookPendingSync),
+            ],
+            if (sync.any) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              SyncRowNotice(state: sync),
             ],
             for (final tag in labels.rowTagsOf(transaction)) ...[
               const SizedBox(height: AppSpacing.spaceXs),
@@ -659,6 +668,7 @@ class _TableRow extends StatelessWidget {
             today: today,
           ),
           pending: pending,
+          notice: sync.text(l10n),
         ),
         onTap: onTap,
         excludeSemantics: true,
@@ -672,11 +682,17 @@ class _TableRow extends StatelessWidget {
               onTap: onTap,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: last
-                      ? null
-                      : Border(
-                          bottom: BorderSide(color: colors.outlineVariant),
-                        ),
+                  border: Border(
+                    left: sync.rejected
+                        ? BorderSide(
+                            color: colors.error,
+                            width: syncRejectedEdgeWidth,
+                          )
+                        : BorderSide.none,
+                    bottom: last
+                        ? BorderSide.none
+                        : BorderSide(color: colors.outlineVariant),
+                  ),
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(

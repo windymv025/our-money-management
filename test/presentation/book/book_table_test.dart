@@ -4,8 +4,10 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -23,6 +25,7 @@ import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
@@ -541,5 +544,51 @@ void main() {
     await deleteRow('n0');
     expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
+  });
+
+  testWidgets('sync issues (Story 3.12): the line under the kind, as the '
+      'pending pill, and in the sentence', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpBook(
+      tester,
+      size: expandedSize,
+      overrides: [
+        syncIssuesOverride(
+          MemorySyncIssuesRepository(
+            issues: SyncIssues(
+              rejected: [
+                refusedChange(
+                  'w1',
+                  reason: RejectReason.olderEdit,
+                  transactions: [bookExpense],
+                ),
+                refusedChange(
+                  'w2',
+                  reason: RejectReason.deleted,
+                  transactions: [bookIncome],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    final lost = _inTable(find.text(vi.syncLostEdit));
+    expect(lost, findsOneWidget);
+    // Under the kind "Chi" of its row.
+    final kind = _inTable(find.text(vi.bookKindExpense)).first;
+    expect(tester.getTopLeft(lost).dy, greaterThan(tester.getTopLeft(kind).dy));
+    expect(_inTable(find.text(vi.syncReasonDeletedTitle)), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('${RegExp.escape(vi.syncLostEdit)}\$')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        RegExp('${RegExp.escape(vi.syncReasonDeletedTitle)}\$'),
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
   });
 }

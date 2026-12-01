@@ -1,10 +1,13 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 
 import '../support/fake_auth_service.dart';
@@ -12,6 +15,7 @@ import '../support/fake_connectivity_service.dart';
 import '../support/fake_home_screen_hint_service.dart';
 import '../support/fake_household_repository.dart';
 import '../support/fake_user_settings_repository.dart';
+import '../support/sync_issues_fixtures.dart';
 
 void main() {
   group('staleSyncWarningProvider', () {
@@ -204,6 +208,36 @@ void main() {
       expect(pending.settles, 1);
     });
 
+    testWidgets('settles again each time the app comes back to the '
+        'foreground (Story 3.12)', (tester) async {
+      container(withLedger: false);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(pending.settles, 1);
+      final before = pending.settles;
+
+      Future<void> go(List<AppLifecycleState> states) async {
+        for (final state in states) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+        }
+      }
+
+      await go(const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      expect(pending.settles, before);
+      await go(const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      expect(pending.settles, before + 1);
+    });
+
     test('nobody signed in: never', () async {
       auth = FakeAuthService.signedOut();
       container();
@@ -213,6 +247,52 @@ void main() {
         ..online = true;
       await pumpEventQueue();
       expect(pending.settles, 0);
+    });
+  });
+
+  group('syncReviewProvider (Story 3.12)', () {
+    test('the review of the open household only, from its ledger', () async {
+      final server = MemoryLedgerServer();
+      final issues = MemorySyncIssuesRepository(
+        issues: SyncIssues(
+          rejected: [
+            refusedChange('w1', reason: RejectReason.unknown),
+            refusedChange('w2', householdId: 'other'),
+          ],
+        ),
+      );
+      final c = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(
+            FakeAuthService.signedIn(const AuthUser(uid: 'user-a')),
+          ),
+          householdRepositoryProvider.overrideWithValue(
+            FakeHouseholdRepository.owner(),
+          ),
+          userSettingsRepositoryProvider.overrideWithValue(
+            FakeUserSettingsRepository(),
+          ),
+          ledgerBackendProvider.overrideWithValue(MemoryLedgerBackend(server)),
+          syncIssuesRepositoryProvider.overrideWithValue(issues),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(syncReviewProvider, (_, _) {});
+      await pumpEventQueue();
+
+      final review = c.read(syncReviewProvider);
+      expect(review.rejected.map((change) => change.writeId), ['w1']);
+      expect(review.count, 1);
+    });
+
+    test('nothing open: nothing to review', () {
+      final c = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(FakeAuthService.signedOut()),
+        ],
+      );
+      addTearDown(c.dispose);
+      expect(c.read(syncReviewProvider), SyncReview.none);
     });
   });
 }

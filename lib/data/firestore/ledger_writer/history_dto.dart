@@ -1,8 +1,12 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 /// Field names of a `history` document.
 abstract final class HistoryFields {
@@ -14,6 +18,11 @@ abstract final class HistoryFields {
 
   /// `after`: see [HistoryDto.after].
   static const String after = 'after';
+
+  /// `rejected_version`: `true` on a version the server did not keep, which
+  /// the outbox wrote back to the history (Story 3.12). Not one of [all]:
+  /// it stays in [HistoryDto.extra].
+  static const String rejectedVersion = 'rejected_version';
 
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
@@ -103,6 +112,60 @@ final class HistoryDto {
   /// Fields this DTO does not know, kept as read.
   final Map<String, Object?> extra;
 
+  /// Whether this entry is a version the server did not keep
+  /// (`rejected_version`).
+  bool get rejectedVersion => extra[HistoryFields.rejectedVersion] == true;
+
+  /// The entry as the domain reads it (Story 3.12), its transaction's sides
+  /// read through [resolve] as those of a transaction of the same zone
+  /// (AD-4). The `after` transaction takes the entry's writer and time as
+  /// its last edit; `before` its own creator and creation time.
+  ///
+  /// Returns [InvalidDataFailure] when `after` cannot be read; a `before`
+  /// that cannot be read is `null`.
+  Result<HistoryEntry, Failure> toEntry(
+    AccountRef Function(String stored) resolve,
+  ) {
+    final afterStamp = WriteStamp(
+      writeOp: stamp.writeOp,
+      writeId: stamp.writeId,
+      editedAt: createdAt,
+      updatedBy: createdBy,
+    );
+    final after = contentTransaction(this.after, afterStamp, resolve);
+    if (after case Err(:final error)) return Err(error);
+    final stored = before;
+    Transaction? beforeTransaction;
+    if (stored != null) {
+      final reader = FieldReader(stored);
+      final creator = reader.string(LedgerFields.createdBy);
+      final created = reader.time(LedgerFields.createdAt);
+      final read = contentTransaction(
+        stored,
+        WriteStamp(
+          writeOp: WriteOp.update,
+          writeId: stamp.writeId,
+          editedAt: created,
+          updatedBy: creator,
+        ),
+        resolve,
+      );
+      if (read case Ok(:final value)) beforeTransaction = value;
+    }
+    return Ok(
+      HistoryEntry(
+        id: id,
+        transactionId: transactionId,
+        op: stamp.writeOp,
+        before: beforeTransaction,
+        after: (after as Ok<Transaction, Failure>).value,
+        editedBy: createdBy,
+        editedAt: createdAt,
+        rejectedVersion: rejectedVersion,
+      ),
+    );
+  }
+
   /// The whole document.
   Map<String, Object?> toMap() => {
     ...extra,
@@ -115,3 +178,16 @@ final class HistoryDto {
     ...stamp.toMap(),
   };
 }
+
+/// The transaction of [content] (a transaction's content without its
+/// protocol fields, as in `before` / `after` of an edit history entry), its
+/// protocol fields taken from [stamp] and its sides read through
+/// [resolve]; [InvalidDataFailure] when it cannot be read.
+Result<Transaction, Failure> contentTransaction(
+  Map<String, Object?> content,
+  WriteStamp stamp,
+  AccountRef Function(String stored) resolve,
+) => switch (TransactionDto.fromContent(content, stamp)) {
+  Ok(:final value) => value.toTransaction(resolve),
+  Err(:final error) => Err(error),
+};

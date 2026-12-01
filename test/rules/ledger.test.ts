@@ -839,6 +839,74 @@ describe('write protocol (AD-12)', () => {
     await assertSucceeds(db.doc(`households/${hid}/history/h-r`).set(newHistory('h-r', OWNER, TX, 'restore')));
   });
 
+  // Story 3.12: an edit that lost to a later one is kept in the history,
+  // marked `rejected_version`, with the losing edit's `edited_at`.
+  describe('a rejected version in the history (Story 3.12)', () => {
+    const VIEWER = ROLE_UIDS.viewer;
+
+    function rejectedEntry(id: string, uid: string, writeId?: string): Record<string, unknown> {
+      const editedAt = ago(2 * MINUTE);
+      return {
+        ...newHistory(id, uid),
+        after: { ...expenseContent(TX, uid), note: 'Bản bị từ chối' },
+        created_at: ago(MINUTE),
+        rejected_version: true,
+        ...stamp('update', uid, { editedAt, ...(writeId === undefined ? {} : { writeId }) }),
+      };
+    }
+
+    it('can be created by the owner and by an editor in the shared book', async () => {
+      const hid = await household('rejected-shared', seedExpense(OWNER));
+      for (const uid of [OWNER, EDITOR]) {
+        const id = `h-rejected-${uid}`;
+        await assertSucceeds(dbOf(uid).doc(`households/${hid}/history/${id}`).set(rejectedEntry(id, uid)));
+      }
+    });
+
+    it("can be created in the editor's own private zone by its holder", async () => {
+      const hid = await household('rejected-private');
+      const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
+      await assertSucceeds(dbOf(EDITOR).doc(`${zone}/history/h-rejected`).set(rejectedEntry('h-rejected', EDITOR)));
+      await assertFails(dbOf(OWNER).doc(`${zone}/history/h-rejected-owner`).set(rejectedEntry('h-rejected-owner', OWNER)));
+    });
+
+    it('is refused for a viewer', async () => {
+      const hid = await household('rejected-viewer', seedExpense(OWNER));
+      await assertFails(dbOf(VIEWER).doc(`households/${hid}/history/h-rejected`).set(rejectedEntry('h-rejected', VIEWER)));
+      const zone = `households/${hid}/private/${membershipIdOf(VIEWER)}`;
+      await assertFails(dbOf(VIEWER).doc(`${zone}/history/h-rejected`).set(rejectedEntry('h-rejected', VIEWER)));
+    });
+
+    it('cannot be changed once created', async () => {
+      const hid = await household('rejected-change', seedExpense(OWNER));
+      const shared = `households/${hid}/history/h-rejected`;
+      const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}/history/h-rejected`;
+      for (const [uid, path] of [
+        [OWNER, shared],
+        [EDITOR, zone],
+      ] as const) {
+        const db = dbOf(uid);
+        const entry = rejectedEntry('h-rejected', uid, `w-rejected-${uid}`);
+        await assertSucceeds(db.doc(path).set(entry));
+        // A new write over it is refused, whatever it changes.
+        await assertFails(db.doc(path).set({ rejected_version: false, ...stamp('update', uid) }, { merge: true }));
+        await assertFails(
+          db
+            .doc(path)
+            .set({ after: expenseContent(TX, uid), ...stamp('update', uid, { editedAt: ago(0) }) }, { merge: true }),
+        );
+        await assertFails(db.doc(path).set({ ...entry, rejected_version: false, ...stamp('update', uid) }));
+        // So is the same write sent again with a change.
+        await assertFails(db.doc(path).set({ ...entry, rejected_version: false, server_updated_at: serverTimestamp() }));
+        await assertFails(
+          db.doc(path).set({ ...entry, after: expenseContent(TX, uid), server_updated_at: serverTimestamp() }),
+        );
+        // The same write sent again, unchanged, is still taken.
+        await assertSucceeds(db.doc(path).set({ ...entry, server_updated_at: serverTimestamp() }));
+      }
+    });
+  });
+
   it('a transfer side is create only', async () => {
     const hid = await household('transfer-side');
     const db = dbOf(OWNER);

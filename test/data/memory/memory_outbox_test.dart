@@ -55,6 +55,7 @@ final class _MemoryOutboxHarness implements OutboxHarness {
       epoch: epoch,
       server: MemoryOutboxServer(server),
       isOnline: () async => server.reachable,
+      clock: () => _now,
     );
     outbox = opened;
     final backend = MemoryLedgerBackend(
@@ -110,6 +111,19 @@ final class _MemoryOutboxHarness implements OutboxHarness {
 
   @override
   void setClock(DateTime now) => _now = now;
+
+  @override
+  Future<void> setRole(String role) async =>
+      server.patch('households/$_householdId/members/${_scope.uid}', {
+        'uid': _scope.uid,
+        'role': role,
+        'status': 'active',
+        'membership_id': _scope.membershipId,
+      });
+
+  @override
+  Future<void> setMinWriteSchema(int value) async =>
+      server.minWriteSchema = value;
 
   @override
   Future<void> dispose() async {

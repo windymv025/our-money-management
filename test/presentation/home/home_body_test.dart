@@ -7,6 +7,7 @@ import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -38,6 +40,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
 import '../../support/theme_harness.dart';
 
 final Finder _topBar = find.byType(AppTopBar);
@@ -1294,5 +1297,97 @@ void main() {
     await deleteRow('a');
     expect(find.byKey(const ValueKey('home-recent-empty')), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
+  });
+
+  group('"N thay đổi cần xem lại" (Story 3.12)', () {
+    MemorySyncIssuesRepository twoToReview() => MemorySyncIssuesRepository(
+      issues: SyncIssues(
+        rejected: [
+          refusedChange(
+            'w1',
+            reason: RejectReason.olderEdit,
+            transactions: [bookExpense],
+            announced: true,
+          ),
+          refusedChange(
+            'w2',
+            reason: RejectReason.unknown,
+            transactions: [bookIncome],
+            announced: true,
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('a row of at least 48dp with the error icon and the count; '
+        'a tap opens the review', (tester) async {
+      final router = await pumpBook(
+        tester,
+        location: '/home',
+        overrides: [syncIssuesOverride(twoToReview())],
+      );
+      final row = find.byKey(const ValueKey('home-sync-review'));
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text(vi.syncReviewCount(2))),
+        findsOneWidget,
+      );
+      expect(vi.syncReviewCount(2), '2 thay đổi cần xem lại');
+      expect(
+        find.descendant(of: row, matching: find.byIcon(Icons.error_outline)),
+        findsOneWidget,
+      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      // One button for screen readers, as the other tappable rows.
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+        tester.getSemantics(row),
+        isSemantics(
+          label: vi.syncReviewCount(2),
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+      // Above the first section.
+      expect(
+        tester.getBottomLeft(row).dy,
+        lessThan(tester.getTopLeft(find.text(vi.homePeriodHeading)).dy),
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/sync-review');
+    });
+
+    testWidgets('nothing to review: no row', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        overrides: [syncIssuesOverride(MemorySyncIssuesRepository())],
+      );
+      expect(find.byKey(const ValueKey('home-sync-review')), findsNothing);
+    });
+
+    testWidgets('the row shows with the Safari warning too', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        pending: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+          oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+        ),
+        overrides: [
+          syncIssuesOverride(twoToReview()),
+          homeScreenHintServiceProvider.overrideWithValue(
+            FakeHomeScreenHintService(wasShown: true),
+          ),
+        ],
+      );
+      expect(find.byType(PendingSyncPill), findsNothing);
+      expect(find.byKey(const ValueKey('home-sync-review')), findsOneWidget);
+    });
   });
 }

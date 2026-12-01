@@ -213,6 +213,15 @@ final class TransactionDto {
     return valid ? Ok(dto) : const Err(InvalidDataFailure());
   }
 
+  /// Reads the content of a transaction ([content]) without its protocol
+  /// fields, as an edit history entry keeps it in `before` / `after`: the
+  /// protocol fields come from [stamp]. Returns [InvalidDataFailure] as
+  /// [fromMap] does.
+  static Result<TransactionDto, Failure> fromContent(
+    Map<String, Object?> content,
+    WriteStamp stamp,
+  ) => fromMap({...content, ...stamp.toMap()});
+
   static final WriteStamp _emptyStamp = WriteStamp(
     writeOp: WriteOp.create,
     writeId: '',

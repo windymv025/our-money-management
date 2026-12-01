@@ -361,6 +361,8 @@ void main() {
       final outbox = container.read(pendingChangesRepositoryProvider);
       expect(outbox, isA<LedgerOutbox>());
       expect(ledger.outbox, same(outbox));
+      // The same outbox keeps the refused changes (Story 3.12).
+      expect(container.read(syncIssuesRepositoryProvider), same(outbox));
       // Kept in memory only on a shared computer (AD-15).
       expect(
         (outbox as LedgerOutbox).storage,

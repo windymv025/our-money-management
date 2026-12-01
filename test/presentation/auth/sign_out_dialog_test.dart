@@ -9,12 +9,14 @@ import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -39,6 +41,7 @@ import '../../support/fake_consent_repository.dart';
 import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_push_service.dart';
 import '../../support/fake_user_settings_repository.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 /// Operating systems with their own goldens: run `flutter test
 /// --update-goldens` on both (Linux in WSL on Windows) after an intended UI
@@ -153,6 +156,7 @@ Future<void> _pump(
   PendingChangesRepository? pendingChanges,
   LedgerBackend? ledger,
   ConnectivityService? connectivity,
+  SyncIssuesRepository? syncIssues,
 }) => pumpAuthApp(
   tester,
   auth: ports.auth,
@@ -160,6 +164,7 @@ Future<void> _pump(
   settings: ports.settings,
   localData: ports.localData,
   pendingChanges: pendingChanges ?? ports.pending,
+  syncIssues: syncIssues,
   push: ports.push,
   pageReloader: ports.reloader.call,
   ledger: ledger,
@@ -920,6 +925,50 @@ void main() {
       ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+
+  group('changes that could not sync (Story 3.12)', () {
+    testWidgets('S36 says how many refused changes signing out drops, every '
+        'household together; the flow does not change', (tester) async {
+      final ports = _Ports();
+      await _pump(
+        tester,
+        ports,
+        syncIssues: MemorySyncIssuesRepository(
+          issues: SyncIssues(
+            rejected: [
+              refusedChange('w1', announced: true),
+              refusedChange('w2', householdId: 'other', announced: true),
+              // Its version is in the edit history: dropping loses nothing.
+              refusedChange(
+                'w3',
+                reason: RejectReason.olderEdit,
+                rejectedVersionWritten: true,
+                announced: true,
+              ),
+            ],
+          ),
+        ),
+      );
+      await _openFromSettings(tester, vi);
+
+      expect(
+        _inDialog(find.text('${vi.signOutBody} ${vi.signOutRejectedBody(2)}')),
+        findsOneWidget,
+      );
+      expect(
+        vi.signOutRejectedBody(2),
+        '2 thay đổi không đồng bộ được trên máy này sẽ bị bỏ khi đăng xuất.',
+      );
+      expect(_buttonLabels(tester), [vi.commonCancel, vi.signOutAction]);
+    });
+
+    testWidgets('nothing refused: the body as before', (tester) async {
+      final ports = _Ports();
+      await _pump(tester, ports, syncIssues: MemorySyncIssuesRepository());
+      await _openFromSettings(tester, vi);
+      expect(_inDialog(find.text(vi.signOutBody)), findsOneWidget);
+    });
+  });
 }
 
 /// A pending-change count that answers only when [counts] emits.

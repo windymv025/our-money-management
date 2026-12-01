@@ -12,6 +12,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
@@ -19,15 +20,20 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/edit_history_section.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/sync/sync_reason_text.dart';
+import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -83,7 +89,15 @@ class TransactionDetailScreen extends StatelessWidget {
 ///   dịch này?" ("Huỷ" first and focused), soft-deletes it (a transfer
 ///   with its fee), closes S12 with [TransactionDetailResult.deleted] and
 ///   says "Đã chuyển Giao dịch vào Thùng rác."; a failure shows in a
-///   snackbar and S12 stays.
+///   snackbar and S12 stays;
+/// - when a change of it could not sync (Story 3.12), the title of the
+///   reason in `field-error` and "Xem thay đổi cần xem lại" (the review
+///   screen);
+/// - after the fields, "Lịch sử sửa" ([EditHistorySection]).
+///
+/// Opening it for a transaction whose edit was not kept marks that as seen
+/// (`SyncIssuesRepository.markSeen`), after the first frame: the row stops
+/// saying so.
 ///
 /// While the ledger has its first load: a skeleton. A deleted transaction
 /// that may still be restored (deleted on another device while S12 is
@@ -119,6 +133,9 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
   final FocusNode _editFocus = FocusNode(debugLabel: 'TransactionDetail edit');
   bool _deleting = false;
 
+  /// The IDs [_markSeen] was asked for, so each is asked once while lost.
+  final Set<String> _seenAsked = {};
+
   @override
   void dispose() {
     _editFocus.dispose();
@@ -132,6 +149,31 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
     } else {
       Navigator.of(context).pop(result);
     }
+  }
+
+  /// Marks [ids] (the transaction and the fee of a transfer) of the open
+  /// household as seen, after this frame.
+  void _markSeen(List<String> ids) {
+    final asked = [
+      for (final id in ids)
+        if (_seenAsked.add(id)) id,
+    ];
+    if (asked.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final householdId = ref.read(ledgerScopeProvider)?.householdId;
+      if (householdId == null) return;
+      final issues = ref.read(syncIssuesRepositoryProvider);
+      for (final id in asked) {
+        unawaited(issues.markSeen(householdId, id));
+      }
+    });
+  }
+
+  void _openReview() {
+    final router = GoRouter.of(context);
+    if (windowClassOf(context) == WindowClass.expanded) _close(null);
+    unawaited(router.push<void>(AppRoutes.syncReview));
   }
 
   void _openTrash() {
@@ -262,6 +304,15 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
     );
     final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
     final transaction = entry.transaction;
+    final review = ref.watch(syncReviewProvider);
+    final sync = syncRowStateOf(review, entry);
+    final lostIds = [
+      for (final id in [transaction.id, ?entry.fee?.id])
+        if (review.lostIds.contains(id)) id,
+    ];
+    // Lost again later (another overwrite while open): asked again.
+    _seenAsked.retainAll(lostIds);
+    if (lostIds.isNotEmpty) _markSeen(lostIds);
     final uid = ref.watch(ledgerScopeProvider)?.uid;
     final canRecord =
         shownHouseholdOf(ref.watch(currentHouseholdProvider))
@@ -372,11 +423,35 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               children: tags,
             ),
           ],
+          if (sync.rejected) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            FieldError(
+              key: const ValueKey('transaction-detail-rejected'),
+              message: syncReasonTitle(l10n, sync.reason),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('transaction-detail-open-review'),
+                onPressed: _openReview,
+                child: Text(l10n.syncReviewOpen),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceLg),
           for (final (index, field) in fields.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
             field,
           ],
+          const SizedBox(height: AppSpacing.spaceLg),
+          EditHistorySection(
+            transaction: transaction,
+            entries: transactionHistory(snapshot, transaction.id),
+            labels: labels,
+            language: language,
+            uid: uid,
+            overwrittenEdits: review.overwrittenEdits,
+          ),
           if (canChange) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(

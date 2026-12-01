@@ -8,6 +8,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 
 import '../../../support/ledger_fixtures.dart';
 
@@ -280,6 +281,166 @@ void main() {
         isNull,
       );
       expect(OutboxEntry.fromJson(good), isNotNull);
+    });
+  });
+
+  group('Story 3.12', () {
+    OutboxEntry entryOf(List<LedgerOperation> operations) =>
+        OutboxEntry.fromPlanned(
+          _plan(operations),
+          householdId: _hid,
+          uid: 'u1',
+          cacheEpoch: 0,
+        );
+
+    test('an entry written before 3.12 reads with no reason, nothing seen '
+        'or told', () {
+      final json =
+          entryOf([LedgerOperation(AccountChange.create(account('A')))])
+              .reject(DateTime.utc(2026, 12, 2))
+              .toJson()
+            ..remove('reason')
+            ..remove('clock_offset')
+            ..remove('rejected_version_written')
+            ..remove('seen_at')
+            ..remove('announced_at');
+      final back = OutboxEntry.fromJson(jsonDecode(jsonEncode(json)))!;
+      expect(back.reason, isNull);
+      expect(back.clockOffset, isNull);
+      expect(back.rejectedVersionWritten, isFalse);
+      expect(back.seenAt, isNull);
+      expect(back.announcedAt, isNull);
+    });
+
+    test('reason, clock lead, version written, seen and told come back the '
+        'same, receipts too', () {
+      final at = DateTime.utc(2026, 12, 2, 1, 2, 3, 4, 5);
+      final rejected =
+          entryOf([LedgerOperation(AccountChange.create(account('A')))])
+              .reject(at)
+              .classified(
+                RejectReason.clockSkew,
+                clockOffset: const Duration(minutes: 10, microseconds: 7),
+              )
+              .withRejectedVersion()
+              .seen(at.add(const Duration(seconds: 1)))
+              .announced(at.add(const Duration(seconds: 2)));
+      final back = OutboxEntry.fromJson(
+        jsonDecode(jsonEncode(rejected.toJson())),
+      )!;
+      expect(back.reason, RejectReason.clockSkew);
+      expect(back.clockOffset, const Duration(minutes: 10, microseconds: 7));
+      expect(back.rejectedVersionWritten, isTrue);
+      expect(back.seenAt, at.add(const Duration(seconds: 1)));
+      expect(back.announcedAt, at.add(const Duration(seconds: 2)));
+
+      final receipt = OutboxReceipt(
+        path: 'households/h1/transactions/t1',
+        editedAt: at,
+        serverUpdatedAt: at.add(const Duration(seconds: 3)),
+      ).seen(at).announced(at.add(const Duration(seconds: 1)));
+      final confirmed = entryOf([
+        LedgerOperation(AccountChange.create(account('A'))),
+      ]).confirm(at, [receipt]);
+      final backConfirmed = OutboxEntry.fromJson(
+        jsonDecode(jsonEncode(confirmed.toJson())),
+      )!;
+      expect(backConfirmed.receipts.single, receipt);
+      expect(backConfirmed.receipts.single.documentId, 't1');
+    });
+
+    test('restamped: new write_id and edited_at everywhere, a delete its '
+        'deleted_at, the history entry its new ID; pending again', () {
+      final edited = expense('t1', amount: vnd(5000));
+      final deleted = expense('t2', amount: vnd(7000));
+      final entry = entryOf([
+        LedgerOperation(
+          TransactionChange.update(
+            before: edited,
+            after: edited.copyWith(note: 'new'),
+          ),
+        ),
+        LedgerOperation(TransactionChange.delete(deleted)),
+      ]).reject(DateTime.utc(2026, 12, 2)).classified(RejectReason.clockSkew);
+      final old = entry.editedAt;
+      final at = old.subtract(const Duration(minutes: 10));
+
+      final again = entry.restamped(writeId: 'w2', editedAt: at);
+
+      expect(again.writeId, 'w2');
+      expect(again.editedAt, at);
+      expect(again.status, OutboxStatus.pending);
+      expect(again.reason, isNull);
+      expect(again.rejectedAt, isNull);
+      expect(again.writes, hasLength(entry.writes.length));
+      for (final write in again.writes) {
+        expect(write.data[LedgerFields.writeId], 'w2');
+        expect(write.data[LedgerFields.editedAt], at);
+        expect(write.data[LedgerFields.serverUpdatedAt], serverTime);
+      }
+      final deleteWrite = again.writes.singleWhere(
+        (w) => w.path == 'households/h1/transactions/t2',
+      );
+      expect(deleteWrite.data[LedgerFields.deletedAt], at);
+      final historyIds = {
+        for (final write in again.writes)
+          if (write.path.contains('/history/'))
+            write.path.split('/').last: write.data,
+      };
+      expect(historyIds.keys.toSet(), {
+        companionId('t1', 'history:w2'),
+        companionId('t2', 'history:w2'),
+      });
+      for (final MapEntry(:key, :value) in historyIds.entries) {
+        expect(value[LedgerFields.id], key);
+        expect(value[LedgerFields.createdAt], at);
+      }
+      final deleteHistory = historyIds[companionId('t2', 'history:w2')]!;
+      expect((deleteHistory['after']! as Map)[LedgerFields.deletedAt], at);
+      expect(again.marks.map((m) => m.historyPath), [
+        'households/h1/history/${companionId('t1', 'history:w2')}',
+        'households/h1/history/${companionId('t2', 'history:w2')}',
+      ]);
+      expect(again.marks.map((m) => m.path), entry.marks.map((m) => m.path));
+    });
+
+    test('rejectedVersionWrites: one new entry per history entry, same '
+        'zone, rejected_version, created_at of the losing edit', () {
+      final stored = expense('t1', amount: vnd(5000), account: owned('F'));
+      final entry = entryOf([
+        LedgerOperation(
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'mine'),
+          ),
+        ),
+      ]);
+      final now = DateTime.utc(2026, 12, 3);
+
+      final writes = entry.rejectedVersionWrites(writeId: 'w9', now: now);
+
+      final id = companionId('t1', 'rejected:w1');
+      expect(writes, hasLength(1));
+      final write = writes.single;
+      expect(write.path, 'households/h1/private/m1/history/$id');
+      expect(write.merge, isFalse);
+      expect(write.data['rejected_version'], isTrue);
+      expect(write.data[LedgerFields.id], id);
+      expect(write.data['transaction_id'], 't1');
+      expect(write.data[LedgerFields.writeOp], 'update');
+      expect(write.data[LedgerFields.writeId], 'w9');
+      expect(write.data[LedgerFields.editedAt], now);
+      expect(write.data[LedgerFields.createdBy], 'u1');
+      expect(write.data[LedgerFields.createdAt], entry.editedAt);
+      expect((write.data['after']! as Map)['note'], 'mine');
+      expect((write.data['before']! as Map)['note'], '');
+      expect(write.data[LedgerFields.serverUpdatedAt], serverTime);
+
+      expect(
+        entryOf([LedgerOperation(AccountChange.create(account('A')))])
+            .rejectedVersionWrites(writeId: 'w9', now: now),
+        isEmpty,
+      );
     });
   });
 }

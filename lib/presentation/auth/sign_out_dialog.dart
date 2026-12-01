@@ -45,6 +45,10 @@ Future<void> showSignOutDialog(BuildContext context) async {
 /// - Signing out failed: "Không đăng xuất được. Hãy thử lại." and the
 ///   buttons on again.
 ///
+/// While changes the server refused are kept on this device (every
+/// household, Story 3.12), the body adds "N thay đổi không đồng bộ được
+/// trên máy này sẽ bị bỏ khi đăng xuất.": signing out drops them.
+///
 /// The content follows the count as it changes. Show it with
 /// [showSignOutDialog].
 class SignOutDialog extends ConsumerWidget {
@@ -71,6 +75,9 @@ class SignOutDialog extends ConsumerWidget {
     final colors = context.appColors;
     final phase = ref.watch(signOutControllerProvider);
     final countValue = ref.watch(pendingChangeCountProvider).value;
+    final refused = ref.watch(
+      syncIssuesProvider.select((issues) => issues.value?.lostIfDropped() ?? 0),
+    );
     final count = countValue ?? 0;
     final pending = count > 0;
     final signingOut = phase == SignOutPhase.signingOut;
@@ -118,7 +125,10 @@ class SignOutDialog extends ConsumerWidget {
       },
       child: ConfirmDialog(
         title: pending ? l10n.signOutPendingTitle(count) : l10n.signOutTitle,
-        body: pending ? l10n.signOutPendingBody : l10n.signOutBody,
+        body: [
+          if (pending) l10n.signOutPendingBody else l10n.signOutBody,
+          if (refused > 0) l10n.signOutRejectedBody(refused),
+        ].join(' '),
         status: status,
         actions: [
           TextButton(

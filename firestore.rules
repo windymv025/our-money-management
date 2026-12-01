@@ -134,7 +134,8 @@ service cloud.firestore {
     // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
     // client write to this document is refused (spine AD-5). Nobody deletes
     // it from a client.
-    // Sub-collections have their own rules (none yet, so they are denied).
+    // Sub-collections have their own rules: `clock` (below); every other
+    // sub-collection has none, so it is denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -192,6 +193,26 @@ service cloud.firestore {
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
           request.resource.data, 'last_household_id');
+
+      // The server clock (Story 3.12, AD-20): the outbox writes
+      // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
+      // back from the server, to tell a device whose clock runs fast apart.
+      // It holds one timestamp and no personal data. Only that user reads
+      // and writes it; nobody lists or deletes it.
+      match /clock/{docId} {
+        function validClock() {
+          return isOwner()
+            && docId == 'now'
+            && request.resource.data.keys().hasOnly(['at'])
+            && request.resource.data.keys().hasAll(['at'])
+            && request.resource.data.at == request.time;
+        }
+
+        allow get: if isOwner() && docId == 'now';
+        allow list: if false;
+        allow create, update: if validClock();
+        allow delete: if false;
+      }
     }
 
     // A household (Story 2.1, AD-6). Only Commands write it (`createHousehold`

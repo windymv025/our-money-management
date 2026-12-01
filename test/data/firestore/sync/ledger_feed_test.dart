@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -546,5 +547,203 @@ void main() {
       channelPath(_scope, LedgerChannel.privateTransferSides),
       'households/h1/private/m1/transfer_sides',
     );
+  });
+
+  group('edit history (Story 3.12)', () {
+    /// The history document [id] of [after] (and [before]), its sides
+    /// stored as [accountId] / [toAccountId], by [by] at [at].
+    RawLedgerDoc historyDoc(
+      String id, {
+      required Transaction after,
+      Transaction? before,
+      String accountId = 'A',
+      String? toAccountId,
+      String by = 'u2',
+      DateTime? at,
+      WriteOp op = WriteOp.update,
+      Map<String, Object?> extra = const {},
+      Map<String, Object?>? rawBefore,
+    }) {
+      Map<String, Object?> content(Transaction transaction) =>
+          TransactionDto.fromTransaction(
+            transaction,
+            accountId: accountId,
+            toAccountId: toAccountId,
+            stamp: _stamp('w1', 100),
+          ).content();
+      return RawLedgerDoc(
+        id,
+        _withoutPlaceholder(
+          HistoryDto(
+            id: id,
+            transactionId: after.id,
+            before: rawBefore ?? (before == null ? null : content(before)),
+            after: content(after),
+            createdBy: by,
+            createdAt: at ?? _edited,
+            stamp: WriteStamp(
+              writeOp: op,
+              writeId: 'w1',
+              editedAt: at ?? _edited,
+              updatedBy: by,
+              serverUpdatedAt: DateTime.fromMicrosecondsSinceEpoch(
+                100,
+                isUtc: true,
+              ),
+            ),
+            extra: extra,
+          ).toMap(),
+        ),
+        serverMicros: 100,
+      );
+    }
+
+    test('a shared entry: before and after read, its writer and time, a '
+        'losing version marked', () {
+      final before = expense('t1', amount: vnd(392000), note: 'Đi chợ');
+      final after = expense('t1', amount: vnd(400000), note: 'Chợ sáng');
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc('h1', before: before, after: after),
+          historyDoc(
+            'h2',
+            before: before,
+            after: after,
+            extra: {'rejected_version': true},
+          ),
+        ]),
+      );
+
+      final entry = feed.state.history['h1']!;
+      expect(entry.transactionId, 't1');
+      expect(entry.op, WriteOp.update);
+      expect(entry.before!.amount, vnd(392000));
+      expect(entry.after.amount, vnd(400000));
+      expect(entry.after.note, 'Chợ sáng');
+      expect(entry.editedBy, 'u2');
+      expect(entry.editedAt, _edited);
+      expect(entry.rejectedVersion, isFalse);
+      expect(feed.state.history['h2']!.rejectedVersion, isTrue);
+    });
+
+    test('pf: sides read as those of the transaction: the fund of its '
+        'transfer side for pf:me', () {
+      final moved = transfer('t1', amount: vnd(10));
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc(
+            'h1',
+            before: moved,
+            after: moved,
+            accountId: 'pf:m1',
+            toAccountId: 'pf:m2',
+          ),
+        ]),
+      );
+      final unresolved = feed.state.history['h1']!.after as Transfer;
+      expect(unresolved.from, const AccountRef.privateFundOf('m1'));
+      expect(unresolved.to, const AccountRef.privateFundOf('m2'));
+
+      feed.apply(
+        LedgerChannel.privateTransferSides,
+        _server([_sideDoc('t1', 'F')]),
+      );
+      final resolved = feed.state.history['h1']!;
+      expect((resolved.after as Transfer).from, owned('F'));
+      expect((resolved.before! as Transfer).from, owned('F'));
+      expect(
+        (resolved.after as Transfer).to,
+        const AccountRef.privateFundOf('m2'),
+      );
+    });
+
+    test('a private entry keeps its real account IDs', () {
+      feed.apply(
+        LedgerChannel.privateHistory,
+        _server([
+          historyDoc(
+            'p1',
+            after: expense('t2', amount: vnd(5)),
+            accountId: 'F',
+            op: WriteOp.delete,
+          ),
+        ]),
+      );
+      final entry = feed.state.history['p1']!;
+      expect((entry.after as Expense).account, owned('F'));
+      expect(entry.op, WriteOp.delete);
+      expect(entry.before, isNull);
+    });
+
+    test('a before that cannot be read is null; an after that cannot be '
+        'read leaves the entry out, reported once without content', () async {
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc(
+            'h1',
+            after: expense('t1', amount: vnd(1)),
+            rawBefore: const {'note': 'secret'},
+          ),
+          const RawLedgerDoc('h2', {
+            'id': 'h2',
+            'transaction_id': 't1',
+            'after': {'note': 'secret 392000'},
+          }, serverMicros: 100),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.history.keys, ['h1']);
+      expect(feed.state.history['h1']!.before, isNull);
+      final report = reporter.recorded.single;
+      expect('${report.error}', 'LedgerReadError(history)');
+      expect('${report.error}${report.reason}', isNot(contains('secret')));
+    });
+
+    test('a pending write the server refused is rolled back: gone once a '
+        'server snapshot without pending writes lacks it', () {
+      final kept = historyDoc('h-kept', after: expense('t1', amount: vnd(1)));
+      final pending = RawLedgerDoc(
+        'h-refused',
+        historyDoc('h-refused', after: expense('t1', amount: vnd(2))).data,
+      );
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        ChannelSnapshot([kept, pending], hasPendingWrites: true),
+      );
+      expect(feed.state.history.keys.toSet(), {'h-kept', 'h-refused'});
+      // From the cache: not proof of anything.
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        ChannelSnapshot([kept], fromCache: true),
+      );
+      expect(feed.state.history.keys.toSet(), {'h-kept', 'h-refused'});
+      feed.apply(LedgerChannel.sharedHistory, _server([kept]));
+      expect(feed.state.history.keys, ['h-kept']);
+      expect(feed.count(LedgerChannel.sharedHistory), 1);
+    });
+
+    test('the history channels count for the first load', () {
+      for (final channel in LedgerChannel.values) {
+        if (channel == LedgerChannel.privateHistory) continue;
+        feed.apply(channel, _server(const []));
+      }
+      expect(
+        feed.state.loadedChannels,
+        isNot(contains(LedgerChannel.privateHistory)),
+      );
+      expect(LedgerChannel.sharedHistory.isPrivate, isFalse);
+      expect(LedgerChannel.privateHistory.isPrivate, isTrue);
+      expect(
+        channelPath(_scope, LedgerChannel.privateHistory),
+        'households/h1/private/m1/history',
+      );
+      expect(
+        channelPath(_scope, LedgerChannel.sharedHistory),
+        'households/h1/history',
+      );
+    });
   });
 }

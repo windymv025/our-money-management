@@ -2,7 +2,7 @@ import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
-    show Locale, WidgetsBinding, WidgetsBindingObserver;
+    show AppLifecycleListener, Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/app_version.dart';
@@ -11,6 +11,7 @@ import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
@@ -31,6 +32,10 @@ import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
+import 'package:our_money/domain/sync/sync_issues.dart'
+    as sync_issues
+    show syncReview;
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -541,11 +546,49 @@ StaleSyncWarning? staleSyncWarning(Ref ref) {
   return (count: pending.total, inTab: hint.inIphoneSafariTab);
 }
 
+/// The app's single [SyncIssuesRepository]: the outbox of the ledger
+/// (AD-20, Story 3.12), the same instance as the
+/// [pendingChangesRepositoryProvider], which `bootstrap` overrides it with;
+/// by default a [MemorySyncIssuesRepository], where nothing was refused.
+/// Tests override it.
+@Riverpod(keepAlive: true)
+SyncIssuesRepository syncIssuesRepository(Ref ref) =>
+    MemorySyncIssuesRepository();
+
+/// The refused batches and the receipts of this device, every household
+/// together: loading until the repository answers, then every change.
+/// S36 counts the refused batches of every household.
+@Riverpod(keepAlive: true)
+Stream<SyncIssues> syncIssues(Ref ref) =>
+    ref.watch(syncIssuesRepositoryProvider).watchIssues();
+
+/// What the open household shows of its sync issues
+/// ([sync_issues.syncReview]): the rows whose edit was not kept or was
+/// refused, the batches to review, and "N thay đổi cần xem lại".
+/// [SyncReview.none] while no household is open or the issues or the
+/// ledger load.
+@Riverpod(keepAlive: true)
+SyncReview syncReview(Ref ref) {
+  final scope = ref.watch(ledgerScopeProvider);
+  if (scope == null) return SyncReview.none;
+  final issues = ref.watch(syncIssuesProvider).value;
+  if (issues == null) return SyncReview.none;
+  final snapshot = ref.watch(ledgerStateProvider).value?.snapshot;
+  if (snapshot == null) return SyncReview.none;
+  return sync_issues.syncReview(
+    issues.of(scope.householdId),
+    snapshot,
+    scope.uid,
+  );
+}
+
 /// Runs [PendingChangesRepository.settle] while someone is signed in
 /// (AD-20): once at start, when the household shown is known (when one is
 /// open, after every channel of its [ledgerStoreProvider] had a snapshot
-/// from the server, so a lost cache was noticed first), and each time the
-/// device is online again.
+/// from the server, so a lost cache was noticed first), each time the
+/// device is online again, and each time the app comes back to the
+/// foreground (Story 3.12: a refused batch is told why, a batch refused for
+/// a fast clock goes out once the clock is right).
 ///
 /// Watched by the root widget, so it lives as long as the app.
 @Riverpod(keepAlive: true)
@@ -562,6 +605,13 @@ void outboxSettler(Ref ref) {
   ref.listen(isOnlineProvider, (previous, next) {
     if (next.value == true && previous?.value == false) settle();
   });
+
+  try {
+    final lifecycle = AppLifecycleListener(onResume: settle);
+    ref.onDispose(lifecycle.dispose);
+  } on Object {
+    // No widgets binding (a test without one): no foreground to wait for.
+  }
 
   // A store disposed before it synced (another household opened meanwhile)
   // hands over to the store open now.

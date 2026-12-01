@@ -39,6 +39,7 @@ import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/sync/sync_review_screen.dart';
 import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -199,6 +200,11 @@ abstract final class AppRoutes {
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
+  /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
+  /// and the edits it did not keep. A root route, outside the shell: Home
+  /// opens it on every window size.
+  static const String syncReview = '/sync-review';
+
   /// The route of S12 relative to its tab (Home or the book).
   static const String transactionDetailSegment =
       'transaction/:$transactionIdParameter';
@@ -243,7 +249,8 @@ abstract final class AppRoutes {
 /// [AppRoutes.editMoneyAccount]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
-/// [AppRoutes.editTransaction]. S12 (transaction details)
+/// [AppRoutes.editTransaction], and the review of the changes that could
+/// not sync, at [AppRoutes.syncReview]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
 /// opened from.
@@ -330,6 +337,10 @@ List<RouteBase> appRoutes() => [
       kind: TransactionKind.expense,
       transactionId: state.pathParameters[AppRoutes.transactionIdParameter],
     ),
+  ),
+  GoRoute(
+    path: AppRoutes.syncReview,
+    builder: (_, _) => const SyncReviewScreen(),
   ),
   GoRoute(
     path: AppRoutes.join,

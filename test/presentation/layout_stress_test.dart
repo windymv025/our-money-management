@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -43,6 +45,7 @@ import '../support/fake_household_repository.dart';
 import '../support/ledger_fixtures.dart';
 import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
+import '../support/sync_issues_fixtures.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
 const List<({String name, Size size, double textScale})> _layouts = [
@@ -732,6 +735,103 @@ void main() {
             find.byKey(const ValueKey('trash-restore-tx-ck-2')),
             findsOneWidget,
           );
+        });
+
+        testWidgets('S12 with its edit history, rows that say their sync, '
+            'Home and the review (Story 3.12)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          final edited = (bookExpense as Expense).copyWith(
+            note: note,
+            amount: vnd(123456789000),
+            account: owned('long'),
+          );
+          for (final transaction in [
+            edited,
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            bookFee,
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          seedHistory(
+            server,
+            'h-edit',
+            before: bookExpense,
+            after: edited,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 10),
+          );
+          seedHistory(
+            server,
+            'h-lost',
+            before: bookExpense,
+            after: edited.copyWith(note: 'Cũ'),
+            by: 'test-uid',
+            at: localAt(bookToday, 20, 8),
+            rejectedVersion: true,
+          );
+          final issues = MemorySyncIssuesRepository(
+            issues: SyncIssues(
+              rejected: [
+                refusedChange(
+                  'w1',
+                  reason: RejectReason.olderEdit,
+                  transactions: [edited],
+                  changeCount: 3,
+                  announced: true,
+                ),
+                refusedChange(
+                  'w2',
+                  reason: RejectReason.clockSkew,
+                  transactions: [bookIncome],
+                  announced: true,
+                ),
+              ],
+            ),
+          );
+          await pumpAuthApp(
+            tester,
+            ledger: MemoryLedgerBackend(server),
+            auth: FakeAuthService.signedIn(),
+            syncIssues: issues,
+            location: '/book/transaction/tx-chi',
+            locale: locale,
+            size: layout.size,
+            textScale: layout.textScale,
+            longText: true,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('edit-history')), findsOneWidget);
+          for (final location in [
+            '/book/transaction/tx-chi',
+            '/book',
+            '/home',
+            '/sync-review',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+            final scrollable = find.byType(Scrollable).first;
+            for (var i = 0; i < 10; i++) {
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: location);
+            }
+          }
         });
 
         for (final destination in AppDestination.values) {

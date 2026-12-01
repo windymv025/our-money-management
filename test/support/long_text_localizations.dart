@@ -95,6 +95,53 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.trashRestoreSpoken(transaction));
 
   @override
+  String editHistoryHeading(String action, String name, String moment) =>
+      lengthened(_base.editHistoryHeading(action, name, moment));
+
+  @override
+  String editHistoryHeadingNoName(String action, String moment) =>
+      lengthened(_base.editHistoryHeadingNoName(action, moment));
+
+  @override
+  String editHistoryFeeEntry(String heading) =>
+      lengthened(_base.editHistoryFeeEntry(heading));
+
+  @override
+  String editHistoryChange(String field, String before, String after) =>
+      lengthened(_base.editHistoryChange(field, before, after));
+
+  @override
+  String syncReviewCount(int count) => lengthened(_base.syncReviewCount(count));
+
+  @override
+  String syncReviewEditedAt(String moment) =>
+      lengthened(_base.syncReviewEditedAt(moment));
+
+  @override
+  String syncReviewTransaction(
+    String kind,
+    String amount,
+    String title,
+    String day,
+  ) => lengthened(_base.syncReviewTransaction(kind, amount, title, day));
+
+  @override
+  String syncReviewOthers(int count) =>
+      lengthened(_base.syncReviewOthers(count));
+
+  @override
+  String syncIssueRefusedOne(String reason) =>
+      lengthened(_base.syncIssueRefusedOne(reason));
+
+  @override
+  String signOutRejectedBody(int count) =>
+      lengthened(_base.signOutRejectedBody(count));
+
+  @override
+  String householdExitRejectedBody(int count) =>
+      lengthened(_base.householdExitRejectedBody(count));
+
+  @override
   String settingsTextSizeValue(int percent) =>
       lengthened(_base.settingsTextSizeValue(percent));
 

@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -17,12 +19,14 @@ import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/sync/sync_row_notice.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
@@ -444,5 +448,137 @@ void main() {
     expect(find.byKey(const ValueKey('book-empty-period')), findsOneWidget);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
     expect(storedTransaction(server, 'a')!['write_op'], 'delete');
+  });
+
+  group('sync issues on the rows (Story 3.12)', () {
+    MemorySyncIssuesRepository issuesWith({
+      List<RejectedChange> rejected = const [],
+    }) => MemorySyncIssuesRepository(issues: SyncIssues(rejected: rejected));
+
+    testWidgets('an edit not kept: "Bản sửa của bạn không được giữ — xem '
+        'Lịch sử sửa" under the meta line, in the sentence too', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(
+        tester,
+        overrides: [
+          syncIssuesOverride(
+            issuesWith(
+              rejected: [
+                refusedChange(
+                  'w1',
+                  reason: RejectReason.olderEdit,
+                  transactions: [bookExpense],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      final row = bookRow('tx-chi');
+      expect(
+        find.descendant(of: row, matching: find.text(vi.syncLostEdit)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(Icons.history)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: bookRow('tx-thu'),
+          matching: find.text(vi.syncLostEdit),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.bySemanticsLabel(
+            RegExp('${RegExp.escape(vi.syncLostEdit)}\$'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a change that could not sync: an error edge and the title '
+        'of its reason; the fee of a transfer counts for its row', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(
+        tester,
+        overrides: [
+          syncIssuesOverride(
+            issuesWith(
+              rejected: [
+                refusedChange(
+                  'w1',
+                  reason: RejectReason.clockSkew,
+                  transactions: [bookFee],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+      final row = bookRow('tx-ck');
+      double edgeOf(String id) {
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: bookRow(id),
+            matching: find.byKey(const ValueKey('sync-row-edge')),
+          ),
+        );
+        return ((box.decoration as BoxDecoration).border! as Border).left.width;
+      }
+
+      expect(edgeOf('tx-ck'), syncRejectedEdgeWidth);
+      // Every row keeps the same widgets; only the refused one has an edge.
+      expect(edgeOf('tx-chi'), 0);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(vi.syncReasonClockSkewTitle),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.bySemanticsLabel(
+            RegExp('${RegExp.escape(vi.syncReasonClockSkewTitle)}\$'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a refused change whose reason is not known yet: "Đang tìm '
+        'lý do"', (tester) async {
+      await pumpBook(
+        tester,
+        overrides: [
+          syncIssuesOverride(
+            issuesWith(
+              rejected: [
+                refusedChange('w1', transactions: [bookIncome]),
+              ],
+            ),
+          ),
+        ],
+      );
+      expect(
+        find.descendant(
+          of: bookRow('tx-thu'),
+          matching: find.text(vi.syncReasonPendingTitle),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

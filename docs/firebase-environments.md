@@ -115,7 +115,10 @@ falls back to a TCP loopback connection.
   the terms version, Story 1.6) and their own `consents` records (a query
   must filter on `uid ==` their uid); no client reads `audit_log`. Each
   user reads and writes their own settings in `users/{uid}` (Story 1.7,
-  below). Later stories open their own paths.
+  below), and the one server clock document `users/{uid}/clock/now`
+  (Story 3.12: only its owner writes `{at}` equal to the server time and
+  reads it back; nobody lists or deletes it). Later stories open their own
+  paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
@@ -444,12 +447,16 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** seven delta listeners, `households/{hid}/accounts`,
-  `/transactions`, `/account_groups` and `/categories` (shared book; groups
-  since Story 3.4, categories since Story 3.6), and
-  `households/{hid}/private/{membershipId}/` `accounts`,
-  `transactions` and `transfer_sides` (the signed-in member's private
-  zone). No `limit`. `history` is not read yet (Story 3.12).
+- **Channels:** nine delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups`, `/categories` and `/history` (shared
+  book; groups since Story 3.4, categories since Story 3.6, the edit
+  history since Story 3.12), and `households/{hid}/private/{membershipId}/`
+  `accounts`, `transactions`, `transfer_sides` and `history` (the
+  signed-in member's private zone). No `limit`. An edit history entry's
+  `before` / `after` read as the transactions of its zone (`pf:` resolved
+  the same way); an entry whose `after` cannot be read is left out and
+  reported once (`LedgerReadError(history)`). The history channels count
+  for the store's first load.
 - **Per channel:** first the whole collection from the cache
   (`Source.cache`, no server read), then a listener with metadata changes
   on `server_updated_at >= mark` (the whole collection at mark 0). A
@@ -566,6 +573,58 @@ device.
   on `memory/` (`test/data/memory/memory_outbox_test.dart`) and on the
   Emulator (`integration_test/outbox_contract_test.dart`, where losing the
   cache is `terminate()` + `clearPersistence()` and a new epoch).
+
+### Refused changes and edits not kept (Story 3.12)
+
+Binding decisions: spine AD-8, AD-12, AD-20. The outbox is also the app's
+`SyncIssuesRepository` (the same instance as `PendingChangesRepository`).
+
+- **Why a batch was refused:** after the pending batches, each settle round
+  reads from the server (`Source.server`) what tells why a `rejected` batch
+  without a reason was refused: the writer's `members/{uid}` (active, owner
+  or editor, writes not locked; unreadable means no right to write),
+  `config/app.min_write_schema` (1 when not set), the document of each
+  mark, and the server time. The first that holds, in order: `lostPermission`,
+  `oldSchema`, `deleted` (an update or delete of a deleted document; never
+  a restore), `clockSkew` (`edited_at` more than 5 minutes after the server
+  time), `olderEdit` (an update whose document has an `edited_at` at least
+  as late), `unknown`. The reason and the device clock's lead on the server
+  (`clock_offset`) are kept in the batch's record. Offline or unreachable:
+  no reason yet ("Đang tìm lý do"). A refusal in the session starts a
+  round; the settler also runs when the app comes back to the foreground.
+- **Server time:** `users/{uid}/clock/now` is written with
+  `{at: serverTimestamp()}` and read back from the server (only that user
+  may, `at == request.time`). It holds one timestamp.
+- **Older edit:** the batch's version is written to the edit history as a
+  new entry per `history` write of the batch, in the same zone, ID
+  `companionId(transaction_id, 'rejected:{writeId}')`, with the same
+  `transaction_id`, `before`, `after` (aliased), `created_by` and
+  `created_at` (the losing edit's `edited_at`), `rejected_version: true`,
+  `write_op: update` and a new stamp. The `rejected:` ID never reads as the
+  batch's own `history:{writeId}` trace. Refused or failed: tried again
+  next round. Once written and once the user opened the transaction's
+  details, the batch is dropped (its version is safe on the server).
+- **Clock skew:** the batch stays on the device. Once the device clock is
+  at most 4 minutes ahead of the server, it is stamped again as a new batch
+  (a new `write_id`, `edited_at` = the old one less the lead,
+  `history:{new writeId}`), replaces the old record and is sent again;
+  refused again, it is told why again.
+- **Edits the server took but another edit overwrote:** from the receipts
+  (30 days): the latest receipt of a document whose transaction is now
+  last edited by another member at a time between the receipt's
+  `edited_at` and its `server_updated_at`. Nothing more is written: the
+  user's version is the `after` of its own history entry.
+- **Seen and told:** a refused batch and a receipt keep when the user
+  opened the transaction's details (`seen_at`) and when the one-time
+  snackbar told them (`announced_at`). Records written before 3.12 read
+  with no reason and nothing seen or told.
+- **On screen:** rows (book, Home, the book table) say "Bản sửa của bạn
+  không được giữ — xem Lịch sử sửa" until seen, or show the reason of a
+  refused change with an error edge; S12 has "Lịch sử sửa"; Home shows "N
+  thay đổi cần xem lại" (refused batches kept + overwritten transactions not
+  seen), which opens `/sync-review` ("Sao chép", "Xem Lịch sử sửa", "Bỏ");
+  S36 and the removed-from-household screen say how many refused changes
+  will be dropped.
 
 ## Money accounts and groups (Story 3.4)
 

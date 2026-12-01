@@ -38,6 +38,7 @@ import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -95,6 +96,7 @@ import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/fab_record.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
+import 'package:our_money/presentation/sync/sync_review_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -305,6 +307,7 @@ void main() {
             ),
           ),
           pendingChangesRepositoryProvider.overrideWithValue(outbox),
+          syncIssuesRepositoryProvider.overrideWithValue(outbox),
           collapsedGroupsRepositoryProvider.overrideWithValue(
             SessionAwareCollapsedGroupsRepository(
               SharedPreferencesCollapsedGroupsRepository(),
@@ -826,6 +829,17 @@ void main() {
     // trash, and a transaction deleted on another device while S12 is
     // open; it ends on the hub.
     await _editDeleteRestore(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 3.12: S12's edit history, then an edit made offline that a
+    // later edit of another device beats, seen through Home, the review
+    // screen and S12; it ends on the hub.
+    await _editHistoryAndConflict(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+    );
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -3541,6 +3555,236 @@ Future<void> _editDeleteRestore(
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.12: the edit history in S12, then an edit made offline that a
+/// later edit of another device beats: the row and Home say so, a snackbar
+/// tells once, the server keeps the losing version as `rejected_version`,
+/// the review screen opens S12 at its history, and once seen Home has
+/// nothing left to review. It starts and ends on the hub.
+Future<void> _editHistoryAndConflict(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String plain(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final store = container.read(ledgerStoreProvider)!;
+  // The expense Story 3.11 edited online (392.000 → 400.000), then deleted
+  // and restored.
+  final expense = store.current.snapshot.transactions.singleWhere(
+    (t) => t.deletedAt == null && t is Expense && t.amount.minor == 400000,
+  );
+  Finder row(String id) => find.byKey(ValueKey('book-row-$id'));
+  final history = find.byKey(const ValueKey('edit-history'));
+  Future<void> showHistory() async {
+    await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+    await _pumpUntilFound(tester, history);
+    await Scrollable.ensureVisible(tester.element(history));
+    await tester.pumpAndSettle();
+  }
+
+  // 1. S12 "Lịch sử sửa": the online edit, amount before → after.
+  router.go(AppRoutes.transactionDetail(AppDestination.book, expense.id));
+  await showHistory();
+  expect(find.text(l10n.editHistoryTitle), findsOneWidget);
+  expect(
+    find.text(
+      l10n.editHistoryChange(
+        l10n.editHistoryAmount,
+        plain(392000),
+        plain(400000),
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.textContaining(RegExp('^${RegExp.escape(l10n.editHistoryCreate)} · ')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '24a-edit-history');
+
+  // 2. Offline, the user edits it; meanwhile another device saves a later
+  // edit of it. Online again, the server refuses the older edit.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await FirebaseFirestore.instance.disableNetwork();
+  final stored = store.current.snapshot.transaction(expense.id)!;
+  final written = await container.read(ledgerWriterProvider)!.write([
+    LedgerOperation(
+      TransactionChange.update(
+        before: stored,
+        after: stored.copyWith(note: 'Bản của tôi'),
+      ),
+    ),
+  ]);
+  final batch = switch (written) {
+    Ok(:final value) => value.single,
+    Err(:final error) => fail('$error'),
+  };
+  await _editTransactionOnServer(
+    householdId,
+    expense.id,
+    note: 'Bản của máy khác',
+    editedAt: batch.editedAt.add(const Duration(seconds: 30)),
+  );
+  await FirebaseFirestore.instance.enableNetwork();
+
+  // One snackbar tells it, the row says it, Home counts it.
+  await _pumpUntil(
+    tester,
+    () => container.read(syncReviewProvider).lostIds.contains(expense.id),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('sync-issue-snackbar')),
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('sync-issue-snackbar')),
+      matching: find.text(l10n.syncLostEdit),
+    ),
+    findsOneWidget,
+  );
+  final bookList = find.descendant(
+    of: find.byKey(const ValueKey('book-list')),
+    matching: find.byType(Scrollable),
+  );
+  await tester.scrollUntilVisible(
+    row(expense.id),
+    200,
+    scrollable: bookList.first,
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(
+      of: row(expense.id),
+      matching: find.text(l10n.syncLostEdit),
+    ),
+    findsOneWidget,
+  );
+  // The server keeps the losing version in the edit history.
+  final versionId = companionId(expense.id, 'rejected:${batch.writeId}');
+  await _pumpUntil(
+    tester,
+    () => store.current.snapshot.history.any(
+      (entry) => entry.id == versionId && entry.rejectedVersion,
+    ),
+    timeout: const Duration(seconds: 60),
+  );
+  final versions = await _readLedgerDocs(householdId, 'history', 0);
+  final version = versions.singleWhere(
+    (doc) => doc['id']?['stringValue'] == versionId,
+  );
+  expect(version['rejected_version']?['booleanValue'], isTrue);
+  expect(version['transaction_id']?['stringValue'], expense.id);
+  tester
+      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+      .clearSnackBars();
+  router.go(AppRoutes.home);
+  final reviewRow = find.byKey(const ValueKey('home-sync-review'));
+  await _pumpUntilFound(tester, reviewRow);
+  expect(
+    find.descendant(
+      of: reviewRow,
+      matching: find.text(l10n.syncReviewCount(1)),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '24b-not-kept');
+
+  // 3. The review screen, then "Xem Lịch sử sửa": S12 with the version that
+  // was not kept.
+  await _tap(tester, reviewRow);
+  await _pumpUntilFound(tester, find.byType(SyncReviewBody));
+  final card = find.byKey(ValueKey('sync-review-rejected-${batch.writeId}'));
+  await _pumpUntilFound(tester, card);
+  expect(
+    find.descendant(
+      of: card,
+      matching: find.text(l10n.syncReasonOlderEditTitle),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '24c-review');
+  await _tap(
+    tester,
+    find.byKey(ValueKey('sync-review-history-${batch.writeId}')),
+  );
+  await showHistory();
+  final notKept = find.textContaining(
+    RegExp('^${RegExp.escape(l10n.editHistoryRejected)} · '),
+  );
+  await _pumpUntilFound(tester, notKept);
+  await Scrollable.ensureVisible(tester.element(notKept), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(
+    find.text(
+      l10n.editHistoryChange(l10n.recordNoteLabel, 'Chợ sáng', 'Bản của tôi'),
+    ),
+    findsOneWidget,
+  );
+  expect(find.text(l10n.editHistoryNotKept), findsWidgets);
+  await takeScreenshot(binding, tester, '24d-history-not-kept');
+
+  // 4. Seen: nothing left to review on Home, the row says nothing more.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _pumpUntil(tester, () => reviewRow.evaluate().isEmpty);
+  final outbox = container.read(syncIssuesRepositoryProvider) as LedgerOutbox;
+  expect(outbox.currentIssues.rejected, isEmpty);
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Edits the note of transaction [id] of the shared book of [householdId]
+/// on the Emulator past the rules, as another device of [_syncMemberUid]
+/// would: an `update` at [editedAt].
+Future<void> _editTransactionOnServer(
+  String householdId,
+  String id, {
+  required String note,
+  required DateTime editedAt,
+}) async {
+  Map<String, Object?> text(String value) => {'stringValue': value};
+  Map<String, Object?> time(String value) => {'timestampValue': value};
+  final name =
+      'projects/$emulatorProjectId/databases/(default)/documents/'
+      '$householdsCollection/$householdId/transactions/$id';
+  final fields = {
+    'note': text(note),
+    'write_op': text('update'),
+    'write_id': text(newId()),
+    'edited_at': time(editedAt.toUtc().toIso8601String()),
+    'updated_by': text(_syncMemberUid),
+  };
+  final response = await http.post(
+    Uri.parse('$_firestoreRest:commit'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'writes': [
+        {
+          'update': {'name': name, 'fields': fields},
+          'updateMask': {'fieldPaths': fields.keys.toList()},
+          'updateTransforms': [
+            {
+              'fieldPath': 'server_updated_at',
+              'setToServerValue': 'REQUEST_TIME',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
 }
 
 /// Soft-deletes transaction [id] of the shared book of [householdId] on the

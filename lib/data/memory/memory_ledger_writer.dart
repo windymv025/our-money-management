@@ -27,9 +27,12 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// - account groups and categories live in the shared book only;
 /// - a caller writes only their own private zone.
 ///
-/// Roles, the account references of the shared book and the content checks
-/// (`kind`, a history entry's `transaction_id`, a transfer side's `side` and
-/// `fund_id`) are not checked: the rules tests cover them.
+/// A caller whose member document `households/{hid}/members/{uid}` exists
+/// writes only while it is active, as an owner or editor, with writes not
+/// locked ([memberCanWrite]); a caller without one may write (most tests
+/// have none). The account references of the shared book and the content
+/// checks (`kind`, a history entry's `transaction_id`, a transfer side's
+/// `side` and `fund_id`) are not checked: the rules tests cover them.
 ///
 /// Every stored change is announced on [changes]. While [reachable] is
 /// false, the device cannot reach the server: writers queue their batches
@@ -153,6 +156,13 @@ final class MemoryLedgerServer {
     required String membershipId,
   }) {
     final now = _stampNow();
+    if (writes.isNotEmpty) {
+      final segments = writes.first.path.split('/');
+      final member = segments.length > 1
+          ? _documents['$householdsPath/${segments[1]}/members/$uid']
+          : null;
+      if (member != null && !memberCanWrite(member)) return false;
+    }
     final staged = <String, Map<String, Object?>>{};
     for (final write in writes) {
       final stored = staged[write.path] ?? _documents[write.path];
