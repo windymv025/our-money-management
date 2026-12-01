@@ -19,6 +19,18 @@ final RecordDraft _draft = RecordDraft(
   tags: const ['Tết', 'du lịch'],
 );
 
+final RecordDraft _transfer = RecordDraft(
+  kind: TransactionKind.transfer,
+  expression: '2000000',
+  accountId: 'a1',
+  toAccountId: 'a2',
+  feeText: '3.300',
+  feeCategoryId: 'fee',
+  occurredOn: CalendarDay(2026, 11, 27),
+  minuteOfDay: 9 * 60,
+  note: 'MoMo',
+);
+
 void main() {
   test('the key names the user and the household', () {
     expect(recordDraftKey('u1', 'h1'), 'ourmoney.record_draft.u1.h1');
@@ -26,6 +38,7 @@ void main() {
 
   test('JSON round trip; anything else reads as no draft', () {
     expect(recordDraftFromJson(recordDraftToJson(_draft)), _draft);
+    expect(recordDraftFromJson(recordDraftToJson(_transfer)), _transfer);
     final noIds = RecordDraft(
       kind: TransactionKind.expense,
       expression: '',
@@ -40,7 +53,6 @@ void main() {
     for (final broken in <Object?>[
       null,
       'text',
-      changed('kind', 'transfer'),
       changed('kind', 'gift'),
       changed('expression', 5),
       changed('category_id', 5),
@@ -52,9 +64,33 @@ void main() {
       changed('note', null),
       changed('tags', ['a', 5]),
       changed('tags', 'a'),
+      changed('to_account_id', 5),
+      changed('fee_text', 3300),
+      changed('fee_category_id', false),
     ]) {
       expect(recordDraftFromJson(broken), isNull, reason: '$broken');
     }
+  });
+
+  test('a transfer draft keeps its destination, fee and fee category', () {
+    final json = recordDraftToJson(_transfer);
+    expect(json['kind'], 'transfer');
+    expect(json['to_account_id'], 'a2');
+    expect(json['fee_text'], '3.300');
+    expect(json['fee_category_id'], 'fee');
+  });
+
+  test('a draft kept before Story 3.9, without the transfer fields, reads '
+      'with their defaults', () {
+    final old = recordDraftToJson(_draft)
+      ..remove('to_account_id')
+      ..remove('fee_text')
+      ..remove('fee_category_id');
+    final read = recordDraftFromJson(old)!;
+    expect(read, _draft);
+    expect(read.toAccountId, isNull);
+    expect(read.feeText, '');
+    expect(read.feeCategoryId, isNull);
   });
 
   group('SharedPreferencesRecordDraftRepository', () {

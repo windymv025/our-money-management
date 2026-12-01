@@ -235,3 +235,50 @@ String saveLabel(WidgetTester tester) {
 /// Whether the Save button is on.
 bool saveEnabled(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byKey(recordSave)).onPressed != null;
+
+// Helpers of the transfer tests (Story 3.9).
+
+const ValueKey<String> recordFrom = ValueKey('record-form-from');
+const ValueKey<String> recordTo = ValueKey('record-form-to');
+const ValueKey<String> recordSwap = ValueKey('record-form-swap');
+const ValueKey<String> recordFee = ValueKey('record-form-fee');
+const ValueKey<String> recordFeeSummary = ValueKey('record-form-fee-summary');
+const ValueKey<String> recordFeeAmount = ValueKey('record-form-fee-amount');
+const ValueKey<String> recordFeeCategory = ValueKey('record-form-fee-category');
+const ValueKey<String> recordFeeCaption = ValueKey('record-form-fee-caption');
+const ValueKey<String> quickTransfer = ValueKey('quick-record-transfer');
+
+/// The e-wallet "MoMo", no group, nothing to start with.
+const String momoId = 'acc-momo';
+
+/// The expense category "Phí", the default fee category.
+const String feeCategoryId = 'cat-fee';
+
+/// Seeds what the transfer tests add to [seedRecordLedger]: the e-wallet
+/// "MoMo" and, unless [withFeeCategory] is false, the expense category
+/// "Phí".
+void seedTransferLedger(
+  MemoryLedgerServer server, {
+  bool withFeeCategory = true,
+}) {
+  seedRecordLedger(server);
+  seedAccount(
+    server,
+    account(momoId, name: 'MoMo', type: AccountType.eWallet, sortOrder: 1),
+  );
+  if (withFeeCategory) {
+    seedCategory(server, category(feeCategoryId, name: 'Phí', sortOrder: 3));
+  }
+}
+
+/// Chooses account [id] as the source of a transfer.
+Future<void> chooseFrom(WidgetTester tester, String id) async {
+  await tapShown(tester, find.byKey(recordFrom));
+  await tapShown(tester, find.byKey(ValueKey('account-picker-$id')));
+}
+
+/// Chooses account [id] as the destination of a transfer.
+Future<void> chooseTo(WidgetTester tester, String id) async {
+  await tapShown(tester, find.byKey(recordTo));
+  await tapShown(tester, find.byKey(ValueKey('account-picker-$id')));
+}

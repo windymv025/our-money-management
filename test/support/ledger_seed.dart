@@ -74,24 +74,29 @@ void seedCategory(
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );
 
-/// Stores [transaction], an income or expense on an owned account, in the
-/// shared book of [householdId].
+/// Stores [transaction], on owned accounts, in the shared book of
+/// [householdId].
 void seedTransaction(
   MemoryLedgerServer server,
   Transaction transaction, {
   String householdId = testHouseholdId,
 }) {
-  final accountId = switch (transaction) {
+  final (accountId, toAccountId) = switch (transaction) {
     Income(account: Owned(:final accountId)) ||
-    Expense(account: Owned(:final accountId)) => accountId,
-    _ => throw ArgumentError('an income or expense on an owned account'),
+    Expense(account: Owned(:final accountId)) => (accountId, null),
+    Transfer(
+      from: Owned(accountId: final from),
+      to: Owned(accountId: final to),
+    ) =>
+      (from, to),
+    _ => throw ArgumentError('a transaction on owned accounts'),
   };
   server.serverWrite(
     _path(householdId, transactionsCollection, transaction.id),
     TransactionDto.fromTransaction(
       transaction,
       accountId: accountId,
-      toAccountId: null,
+      toAccountId: toAccountId,
       stamp: _stamp(transaction.id),
     ).toMap()..remove(LedgerFields.serverUpdatedAt),
   );

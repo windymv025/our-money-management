@@ -2273,5 +2273,99 @@
   "homeQuickRecordHeading": "Ghi nhanh",
   "@homeQuickRecordHeading": {
     "description": "Heading of the quick record buttons on Home."
+  },
+  "recordKindTransfer": "Chuyển khoản",
+  "@recordKindTransfer": {
+    "description": "Name of the transfer kind: the third tab of the record form, the quick record button on Home and the kind in the saved snackbar."
+  },
+  "recordFromLabel": "Nguồn",
+  "@recordFromLabel": {
+    "description": "Fixed label of the source account field of a transfer in the record form."
+  },
+  "recordToLabel": "Đích",
+  "@recordToLabel": {
+    "description": "Fixed label of the destination account field of a transfer in the record form."
+  },
+  "recordPickFrom": "Chọn Nguồn",
+  "@recordPickFrom": {
+    "description": "Placeholder of the empty source field of a transfer, title of its picker, and the reason Save is off while it is empty."
+  },
+  "recordPickTo": "Chọn Đích",
+  "@recordPickTo": {
+    "description": "Placeholder of the empty destination field of a transfer, title of its picker, and the reason Save is off while it is empty."
+  },
+  "recordSwap": "Đổi chiều Nguồn và Đích",
+  "@recordSwap": {
+    "description": "Tooltip and screen reader label of the button that swaps the source and the destination of a transfer."
+  },
+  "recordToIsFrom": "Đang là Nguồn",
+  "@recordToIsFrom": {
+    "description": "Line under the account in the destination picker that is the source of the transfer, and why it cannot be chosen."
+  },
+  "recordToNeedsAnother": "Chuyển khoản cần một Tài khoản tiền khác",
+  "@recordToNeedsAnother": {
+    "description": "Sentence under the destination picker when no account other than the source can be chosen."
+  },
+  "recordFeeLabel": "Phí",
+  "@recordFeeLabel": {
+    "description": "Title of the collapsible fee field of a transfer in the record form."
+  },
+  "recordFeeNone": "Không có phí",
+  "@recordFeeNone": {
+    "description": "Summary of the collapsed fee field when the transfer has no fee."
+  },
+  "recordFeeSummary": "Phí {amount} · {category}",
+  "@recordFeeSummary": {
+    "description": "Summary of the collapsed fee field: the fee amount and its category, such as \"Phí 3.300 ₫ · Phí\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeSummaryAmount": "Phí {amount}",
+  "@recordFeeSummaryAmount": {
+    "description": "Summary of the collapsed fee field while the fee has no category yet.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeAmountLabel": "Số tiền phí",
+  "@recordFeeAmountLabel": {
+    "description": "Label of the fee amount field of a transfer."
+  },
+  "recordFeeCategoryLabel": "Danh mục phí",
+  "@recordFeeCategoryLabel": {
+    "description": "Label of the fee category field of a transfer."
+  },
+  "recordPickFeeCategory": "Chọn Danh mục phí",
+  "@recordPickFeeCategory": {
+    "description": "Placeholder of the empty fee category field, and the reason Save is off while a fee has no category."
+  },
+  "recordFeeCaption": "Ghi là khoản Chi của {account}",
+  "@recordFeeCaption": {
+    "description": "Caption under the fee fields; account is the name of the source of the transfer.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeCaptionNoSource": "Ghi là khoản Chi của Nguồn",
+  "@recordFeeCaptionNoSource": {
+    "description": "Caption under the fee fields while no source is chosen."
+  },
+  "recordFeeNegative": "Phí không được âm",
+  "@recordFeeNegative": {
+    "description": "Reason Save is off when the fee is negative."
+  },
+  "recordTransferAmountPositive": "Số tiền Chuyển khoản phải lớn hơn 0",
+  "@recordTransferAmountPositive": {
+    "description": "Reason Save is off when the amount of a transfer is not above 0."
   }
 }

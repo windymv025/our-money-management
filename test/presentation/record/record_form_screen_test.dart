@@ -822,8 +822,10 @@ void main() {
     });
   });
 
-  testWidgets('a link with another kind opens the expense tab', (tester) async {
-    await pumpRecord(tester, server, location: '/transaction/new/transfer');
+  testWidgets('a link with an unknown kind opens the expense tab', (
+    tester,
+  ) async {
+    await pumpRecord(tester, server, location: '/transaction/new/gift');
     final kind = tester.widget<SegmentedButton<TransactionKind>>(
       find.byKey(recordKind),
     );

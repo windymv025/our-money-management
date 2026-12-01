@@ -1,5 +1,6 @@
 // Recording income and expenses (Story 3.8, FR-14): the use case behind
-// S11, and the pure functions the form reads its defaults from.
+// S11, and the pure functions the form reads its defaults from. Transfers
+// and their fee are in `transfer_use_cases.dart` (Story 3.9).
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 
 /// What the record form sends to record an income or an expense.
 @immutable
@@ -197,15 +199,31 @@ final class RecordTransaction {
   }
 }
 
-/// Every transaction use case of Story 3.8, on one writer.
+/// Every transaction use case (Stories 3.8 and 3.9), on one writer.
 final class TransactionUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
   /// of new transactions (UUID v7 by default).
   new(LedgerWriter writer, {String Function()? newId})
-    : record = RecordTransaction(writer, newId: newId);
+    : record = RecordTransaction(writer, newId: newId),
+      recordTransfer = RecordTransfer(writer, newId: newId),
+      updateTransfer = UpdateTransfer(writer),
+      deleteTransfer = DeleteTransfer(writer),
+      restoreTransfer = RestoreTransfer(writer);
 
   /// See [RecordTransaction].
   final RecordTransaction record;
+
+  /// See [RecordTransfer].
+  final RecordTransfer recordTransfer;
+
+  /// See [UpdateTransfer].
+  final UpdateTransfer updateTransfer;
+
+  /// See [DeleteTransfer].
+  final DeleteTransfer deleteTransfer;
+
+  /// See [RestoreTransfer].
+  final RestoreTransfer restoreTransfer;
 }
 
 /// The account the record form starts with for user [uid]: the account of

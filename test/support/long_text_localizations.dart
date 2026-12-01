@@ -324,6 +324,18 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.recordCategoryBack(category));
 
   @override
+  String recordFeeSummary(String amount, String category) =>
+      lengthened(_base.recordFeeSummary(amount, category));
+
+  @override
+  String recordFeeSummaryAmount(String amount) =>
+      lengthened(_base.recordFeeSummaryAmount(amount));
+
+  @override
+  String recordFeeCaption(String account) =>
+      lengthened(_base.recordFeeCaption(account));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

@@ -309,6 +309,29 @@ describe('ledger role table (Story 3.2)', () => {
       seed,
     ],
     [
+      // Story 3.9: a transfer and its fee expense, one batch with one write_id.
+      'create-transfer-with-fee',
+      RECORDERS,
+      ({ db, hid, uid }) => {
+        const writeId = `w-transfer-fee-${++writeCount}`;
+        const batch = db.batch();
+        batch.set(db.doc(`households/${hid}/transactions/tx-transfer`), {
+          ...transferContent('tx-transfer', uid, ACCOUNT_A, ACCOUNT_B),
+          amount: 2000000,
+          ...stamp('create', uid, { writeId }),
+        });
+        batch.set(db.doc(`households/${hid}/transactions/tx-transfer-fee`), {
+          ...expenseContent('tx-transfer-fee', uid, ACCOUNT_A),
+          amount: 3300,
+          origin: 'fee',
+          fee_of: 'tx-transfer',
+          ...stamp('create', uid, { writeId }),
+        });
+        return batch.commit();
+      },
+      seed,
+    ],
+    [
       'update-transaction',
       RECORDERS,
       ({ db, hid, uid }) =>

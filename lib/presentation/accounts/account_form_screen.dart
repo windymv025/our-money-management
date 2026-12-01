@@ -17,6 +17,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -39,17 +40,6 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
     switch (error) {
       NameError.empty => l10n.accountFormNameEmpty,
       NameError.tooLong => l10n.accountFormNameTooLong(accountNameMaxLength),
-    };
-
-/// The message under an amount field for [error], or `null` for an empty
-/// field (which means 0 in the account form).
-String? amountErrorMessage(AppLocalizations l10n, AmountInputError error) =>
-    switch (error) {
-      AmountInputError.empty => null,
-      AmountInputError.invalid => l10n.accountFormAmountInvalid,
-      AmountInputError.tooManyFractionDigits =>
-        l10n.accountFormAmountTooManyDigits,
-      AmountInputError.tooLarge => l10n.accountFormAmountTooLarge,
     };
 
 /// S25, the form of a shared money account (FR-7): create when [accountId]

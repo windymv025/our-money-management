@@ -19,9 +19,9 @@ const double periodCardIconSize = 18;
 /// The Period card of Home (DESIGN `summary-card`): the current [period]
 /// with its days and which day today is, what remains (income minus
 /// expense), and the income and expense, all in [currency] and formatted
-/// for [language]. Always says what the figures leave out (FR-24, FR-13).
-///
-/// Until the book exists (Epic 3) the figures are 0.
+/// for [language]. Always says what the figures leave out (FR-24, FR-13):
+/// internal transfers are not in them (`incomeExpenseTotals`), their fees
+/// are in the expense.
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -42,10 +42,12 @@ class PeriodCard extends StatelessWidget {
   /// The language of the numbers and dates.
   final AppLanguage language;
 
-  /// The income of the period, in minor units of [currency].
+  /// The income of the period, in minor units of [currency]; negative
+  /// when reversals outweigh it.
   final int income;
 
-  /// The expense of the period, in minor units of [currency], not negative.
+  /// The expense of the period, in minor units of [currency]; negative
+  /// when refunds outweigh it (shown with `+`, as income).
   final int expense;
 
   @override

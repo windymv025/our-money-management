@@ -160,8 +160,8 @@ abstract final class AppRoutes {
   static String editCategory(String id) =>
       '/category/edit/${Uri.encodeComponent(id)}';
 
-  /// Path parameter of the kind of a new transaction (`expense` or
-  /// `income`) under [newTransactionPath].
+  /// Path parameter of the kind of a new transaction (`expense`, `income`
+  /// or `transfer`) under [newTransactionPath].
   static const String transactionKindParameter = 'kind';
 
   /// The route of S11, the record form of a new transaction: a root route,
@@ -174,12 +174,10 @@ abstract final class AppRoutes {
   static String newTransaction(TransactionKind kind) =>
       '/transaction/new/${kind.wireName}';
 
-  /// The kind of S11 for the path parameter [value]: income for `income`,
-  /// otherwise expense.
+  /// The kind of S11 for the path parameter [value]: the kind it names
+  /// (`income`, `transfer`), otherwise expense.
   static TransactionKind transactionKindOf(String? value) =>
-      TransactionKind.fromWire(value) == TransactionKind.income
-      ? TransactionKind.income
-      : TransactionKind.expense;
+      TransactionKind.fromWire(value) ?? TransactionKind.expense;
 
   /// Household settings (S23), under the household.
   static final String householdSettings = AppDestination.householdSettings.path;

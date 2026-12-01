@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -22,7 +23,9 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/amount/amount_form_layout.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_input_controller.dart';
@@ -47,11 +50,12 @@ AmountTone amountToneOf(TransactionKind kind) => switch (kind) {
   TransactionKind.transfer => AmountTone.transfer,
 };
 
-/// The name of [kind] ("Chi", "Thu").
+/// The name of [kind] ("Chi", "Thu", "Chuyển khoản").
 String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
     switch (kind) {
       TransactionKind.income => l10n.categoryKindIncome,
-      _ => l10n.categoryKindExpense,
+      TransactionKind.expense => l10n.categoryKindExpense,
+      TransactionKind.transfer => l10n.recordKindTransfer,
     };
 
 /// Whether category [id] is one the category picker offers for [kind].
@@ -63,6 +67,22 @@ bool _offersCategory(
 }) {
   final categoryKind = categoryKindOf(kind);
   if (categoryKind == null) return false;
+  return _offersCategoryOf(
+    snapshot,
+    id,
+    categoryKind,
+    subcategoriesEnabled: subcategoriesEnabled,
+  );
+}
+
+/// Whether category [id] is one the category picker offers for
+/// [categoryKind].
+bool _offersCategoryOf(
+  LedgerSnapshot snapshot,
+  String id,
+  CategoryKind categoryKind, {
+  required bool subcategoriesEnabled,
+}) {
   return pickableCategories(
     snapshot,
     categoryKind,
@@ -73,7 +93,8 @@ bool _offersCategory(
   );
 }
 
-/// S11, the record form of a new income or expense (FR-14, UJ-2).
+/// S11, the record form of a new income, expense or internal transfer
+/// (FR-14, UJ-2, UJ-3).
 ///
 /// On compact and medium windows it is a root route ([FullScreenPage], ✕,
 /// no bottom bar) laid out by [AmountFormLayout]: the fields scroll, the
@@ -82,12 +103,17 @@ bool _offersCategory(
 /// a dialog: a title with ✕, the same fields and the "Lưu" bar, and no
 /// numeric keypad.
 ///
-/// The fields, in display and focus order: Chi | Thu, the amount (focused
-/// first), "Danh mục", "Tài khoản tiền" (the last account the user used,
-/// [lastUsedAccountId]), "Ngày giờ" (now), "Ghi chú", the "Tag" chip, then
-/// "Lưu · 392.000 ₫". While something is missing, "Lưu" is off and says why
-/// under it. Saving writes through `LedgerWriter` (on the device first,
-/// online or not), closes the form and shows a snackbar.
+/// The fields, in display and focus order: Chi | Thu | Chuyển khoản, the
+/// amount (focused first), "Danh mục", "Tài khoản tiền" (the last account
+/// the user used, [lastUsedAccountId]), "Ngày giờ" (now), "Ghi chú", the
+/// "Tag" chip, then "Lưu · 392.000 ₫". A transfer has no category: after
+/// the amount come "Nguồn" (the last account used), ⇄, "Đích" (empty; the
+/// source shows off in its picker), "Ngày giờ", "Ghi chú", the "Tag" chip
+/// and the collapsed "Phí" (an expense of the source, in the default fee
+/// category, [defaultFeeCategoryId]). While something is missing, "Lưu" is
+/// off and says why under it. Saving writes through `LedgerWriter` (on the
+/// device first, online or not; a transfer and its fee in one batch),
+/// closes the form and shows a snackbar.
 ///
 /// What the user types is kept on the device as a draft
 /// ([RecordDraftRepository]) until the form is saved or discarded, so it
@@ -115,6 +141,9 @@ typedef _Values = ({
   DateTime when,
   String note,
   String tags,
+  String? toAccountId,
+  String feeText,
+  String? feeCategoryId,
 });
 
 class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
@@ -122,9 +151,18 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   AmountInputController? _amount;
   final FocusNode _amountFocus = FocusNode(debugLabel: 'RecordForm amount');
   final FocusNode _noteFocus = FocusNode(debugLabel: 'RecordForm note');
+  final FocusNode _feeFocus = FocusNode(debugLabel: 'RecordForm fee');
   final TextEditingController _note = TextEditingController();
+  final TextEditingController _fee = TextEditingController();
   String? _categoryId;
+
+  /// The account of an income or expense, and the source of a transfer.
   String? _accountId;
+
+  /// The destination of a transfer.
+  String? _toAccountId;
+  String? _feeCategoryId;
+  bool _feeExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
   bool _keypadOpen = true;
@@ -147,6 +185,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   void initState() {
     super.initState();
     _noteFocus.addListener(_noteFocusChanged);
+    _feeFocus.addListener(_noteFocusChanged);
     _amountFocus.addListener(_amountFocusChanged);
     _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
     // A form open in this run: no draft is opened again by itself.
@@ -161,12 +200,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _amount?.dispose();
     _amountFocus.dispose();
     _noteFocus.dispose();
+    _feeFocus.dispose();
     _note.dispose();
+    _fee.dispose();
     super.dispose();
   }
 
+  /// A text field with the platform keyboard ("Ghi chú", "Số tiền phí")
+  /// takes the focus: the numeric keypad closes.
   void _noteFocusChanged() {
-    if (_noteFocus.hasFocus && _keypadOpen) {
+    if ((_noteFocus.hasFocus || _feeFocus.hasFocus) && _keypadOpen) {
       setState(() => _keypadOpen = false);
     }
   }
@@ -207,6 +250,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     when: _when,
     note: _note.text,
     tags: _tags.join('\n'),
+    toAccountId: _toAccountId,
+    feeText: _fee.text,
+    feeCategoryId: _feeCategoryId,
   );
 
   /// Whether the form has data: something differs from when it opened, or
@@ -224,8 +270,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     var expression = '';
     var note = '';
     var tags = const <String>[];
+    var feeText = '';
     String? categoryId;
     String? accountId;
+    String? toAccountId;
+    String? feeCategoryId;
     DateTime when;
     if (draft != null) {
       _kind = draft.kind;
@@ -252,9 +301,26 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         draft.minuteOfDay ~/ 60,
         draft.minuteOfDay % 60,
       );
+      final draftTo = draft.toAccountId;
+      if (draftTo != null &&
+          draftTo != accountId &&
+          pickableAccount(snapshot, draftTo) != null) {
+        toAccountId = draftTo;
+      }
+      final draftFeeCategory = draft.feeCategoryId;
+      if (draftFeeCategory != null &&
+          _offersCategoryOf(
+            snapshot,
+            draftFeeCategory,
+            CategoryKind.expense,
+            subcategoriesEnabled: household.subcategoriesEnabled,
+          )) {
+        feeCategoryId = draftFeeCategory;
+      }
       expression = draft.expression;
       note = draft.note;
       tags = [...draft.tags];
+      feeText = draft.feeText;
       _restored = true;
       _draftStored = true;
     } else {
@@ -275,10 +341,20 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _amount = controller;
     _categoryId = categoryId;
     _accountId = accountId;
+    _toAccountId = toAccountId;
+    _feeCategoryId =
+        feeCategoryId ??
+        defaultFeeCategoryId(
+          snapshot,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        );
+    _feeExpanded = feeText.isNotEmpty;
     _when = when;
     _tags = tags;
     _note.text = note;
     _note.addListener(_noteChanged);
+    _fee.text = feeText;
+    _fee.addListener(_noteChanged);
     _initial = _values;
   }
 
@@ -307,6 +383,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     minuteOfDay: _when.hour * 60 + _when.minute,
     note: _note.text,
     tags: List.unmodifiable(_tags),
+    toAccountId: _toAccountId,
+    feeText: _fee.text,
+    feeCategoryId: _feeCategoryId,
   );
 
   void _enqueue(Future<void> Function() step) {
@@ -398,11 +477,36 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     });
   }
 
+  /// Chooses account [id] (the source of a transfer); a destination that
+  /// is the same account is dropped.
   void _setAccount(LedgerSnapshot snapshot, String id) {
     final account = snapshot.account(id);
     if (account == null) return;
-    _update(() => _accountId = id);
+    _update(() {
+      _accountId = id;
+      if (_toAccountId == id) _toAccountId = null;
+    });
     _amount?.currency = account.currency;
+  }
+
+  /// Chooses account [id] as the destination of a transfer.
+  void _setToAccount(LedgerSnapshot snapshot, String id) {
+    if (snapshot.account(id) == null || id == _accountId) return;
+    _update(() => _toAccountId = id);
+  }
+
+  /// Swaps the source and the destination of a transfer, even when one is
+  /// empty; the amount and the fee follow the currency of the new source.
+  void _swap(LedgerSnapshot snapshot, CurrentHousehold household) {
+    _update(() {
+      final from = _accountId;
+      _accountId = _toAccountId;
+      _toAccountId = from;
+    });
+    final source = _accountId;
+    _amount?.currency =
+        (source == null ? null : snapshot.account(source)?.currency) ??
+        household.mainCurrency;
   }
 
   Future<void> _pickCategory(
@@ -426,11 +530,33 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _update(() => _categoryId = id);
   }
 
+  Future<void> _pickFeeCategory(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+  ) async {
+    final router = GoRouter.of(context);
+    final id = await showCategoryPicker(
+      context,
+      snapshot: snapshot,
+      kind: CategoryKind.expense,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+      canManage: household.can(HouseholdPermission.manageAccountsAndCategories),
+      selectedId: _feeCategoryId,
+      onOpenCategories: () =>
+          unawaited(router.push<void>(AppRoutes.categories)),
+    );
+    if (!mounted || id == null) return;
+    _update(() => _feeCategoryId = id);
+  }
+
+  /// Opens the account picker for the account of an income or expense, or
+  /// the source of a transfer.
   Future<void> _pickAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
     AppLanguage language,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final id = await showAccountPicker(
       context,
       snapshot: snapshot,
@@ -438,18 +564,49 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _accountId,
+      title: _kind == TransactionKind.transfer ? l10n.recordPickFrom : null,
     );
     if (!mounted || id == null) return;
     if (id == createAccountChoice) {
-      await _createAccount(snapshot);
+      await _createAccount(snapshot, _setAccount);
     } else {
       _setAccount(snapshot, id);
     }
   }
 
+  /// Opens the account picker for the destination of a transfer: the
+  /// source shows there, off, with "Đang là Nguồn".
+  Future<void> _pickToAccount(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    AppLanguage language,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final id = await showAccountPicker(
+      context,
+      snapshot: snapshot,
+      mainCurrency: household.mainCurrency,
+      language: language,
+      canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
+      selectedId: _toAccountId,
+      title: l10n.recordPickTo,
+      disabledId: _accountId,
+      disabledReason: l10n.recordToIsFrom,
+    );
+    if (!mounted || id == null) return;
+    if (id == createAccountChoice) {
+      await _createAccount(snapshot, _setToAccount);
+    } else {
+      _setToAccount(snapshot, id);
+    }
+  }
+
   /// Opens S25; when exactly one new account a transaction may use exists
-  /// once it closes, chooses it.
-  Future<void> _createAccount(LedgerSnapshot before) async {
+  /// once it closes, chooses it with [choose].
+  Future<void> _createAccount(
+    LedgerSnapshot before,
+    void Function(LedgerSnapshot snapshot, String id) choose,
+  ) async {
     final known = {for (final account in pickableAccounts(before)) account.id};
     await context.push<void>(AppRoutes.newMoneyAccount);
     if (!mounted) return;
@@ -460,7 +617,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       for (final account in pickableAccounts(snapshot))
         if (!known.contains(account.id)) account.id,
     ];
-    if (added.length == 1) _setAccount(snapshot, added.single);
+    if (added.length == 1) choose(snapshot, added.single);
   }
 
   Future<void> _pickDateTime() async {
@@ -496,29 +653,63 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _ => null,
   };
 
-  /// Why "Lưu" is off, the first that applies: the amount, the category,
-  /// the account; `null` when the form can be saved.
-  String? _reason(AppLocalizations l10n) {
+  /// The fee of a transfer as typed in "Số tiền phí", read in the currency
+  /// of the source: `Ok(null)` when there is none (empty or 0), otherwise
+  /// the fee (negative when typed so) or why it is not an amount.
+  Result<Money?, AmountInputError> _feeOf(AppLanguage language) {
+    final amount = _amount;
+    if (amount == null) return const Ok(null);
+    return switch (parseMoneyInput(_fee.text, amount.currency, language)) {
+      Err(error: AmountInputError.empty) => const Ok(null),
+      Err(:final error) => Err(error),
+      Ok(:final value) => Ok(value.minor == 0 ? null : value),
+    };
+  }
+
+  /// Why "Lưu" is off, the first that applies; `null` when the form can be
+  /// saved. Income and expense: the amount, the category, the account. A
+  /// transfer: the amount, an amount not above 0, the source, the
+  /// destination, the fee, a negative fee, a fee without a category.
+  String? _reason(AppLocalizations l10n, AppLanguage language) {
     final amount = _amount;
     if (amount == null) return null;
-    if (amount.evaluation case Err(:final error)) {
-      return amountExpressionErrorMessage(l10n, error, amount.currency);
+    final Money money;
+    switch (amount.evaluation) {
+      case Err(:final error):
+        return amountExpressionErrorMessage(l10n, error, amount.currency);
+      case Ok(:final value):
+        money = value.money;
     }
-    if (_categoryId == null) return l10n.recordPickCategory;
-    if (_accountId == null) return l10n.recordPickAccount;
+    if (_kind != TransactionKind.transfer) {
+      if (_categoryId == null) return l10n.recordPickCategory;
+      if (_accountId == null) return l10n.recordPickAccount;
+      return null;
+    }
+    if (money.minor <= 0) return l10n.recordTransferAmountPositive;
+    if (_accountId == null) return l10n.recordPickFrom;
+    if (_toAccountId == null) return l10n.recordPickTo;
+    switch (_feeOf(language)) {
+      case Err(:final error):
+        return amountErrorMessage(l10n, error) ?? l10n.amountErrorInvalid;
+      case Ok(value: final fee?):
+        if (fee.minor < 0) return l10n.recordFeeNegative;
+        if (_feeCategoryId == null) return l10n.recordPickFeeCategory;
+      case Ok():
+        break;
+    }
     return null;
   }
 
   Future<void> _save() async {
     final money = _money;
-    final categoryId = _categoryId;
     final accountId = _accountId;
+    final language = ref.read(appLanguageProvider);
     if (_busy ||
         _closing ||
         !_canWrite ||
         money == null ||
-        categoryId == null ||
-        accountId == null) {
+        accountId == null ||
+        _reason(AppLocalizations.of(context), language) != null) {
       return;
     }
     final useCases = ref.read(transactionUseCasesProvider);
@@ -532,19 +723,44 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _failure = null;
     });
     final when = _when;
-    final result = await useCases.record(
-      snapshot: snapshot,
-      draft: TransactionDraft(
-        kind: _kind,
-        amount: money,
-        categoryId: categoryId,
-        accountId: accountId,
-        occurredOn: CalendarDay(when.year, when.month, when.day),
-        occurredAt: when.toUtc(),
-        note: _note.text,
-        tags: _tags,
-      ),
-    );
+    final occurredOn = CalendarDay(when.year, when.month, when.day);
+    final Result<Transaction, Failure> result;
+    if (_kind == TransactionKind.transfer) {
+      final fee = switch (_feeOf(language)) {
+        Ok(:final value) => value,
+        Err() => null,
+      };
+      final feeCategoryId = _feeCategoryId;
+      result = await useCases.recordTransfer(
+        snapshot: snapshot,
+        draft: TransferDraft(
+          amount: money,
+          fromAccountId: accountId,
+          toAccountId: _toAccountId!,
+          occurredOn: occurredOn,
+          occurredAt: when.toUtc(),
+          note: _note.text,
+          tags: _tags,
+          fee: fee == null || feeCategoryId == null
+              ? null
+              : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
+        ),
+      );
+    } else {
+      result = await useCases.record(
+        snapshot: snapshot,
+        draft: TransactionDraft(
+          kind: _kind,
+          amount: money,
+          categoryId: _categoryId!,
+          accountId: accountId,
+          occurredOn: occurredOn,
+          occurredAt: when.toUtc(),
+          note: _note.text,
+          tags: _tags,
+        ),
+      );
+    }
     if (!mounted) return;
     switch (result) {
       case Ok():
@@ -655,6 +871,28 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     );
   }
 
+  /// What the collapsed "Phí" says: "Phí 3.300 ₫ · Phí", "Phí 3.300 ₫"
+  /// while the fee has no category, or "Không có phí".
+  String _feeSummary(
+    AppLocalizations l10n,
+    LedgerSnapshot snapshot,
+    AppLanguage language,
+  ) {
+    final fee = switch (_feeOf(language)) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    if (fee == null || fee.minor <= 0) return l10n.recordFeeNone;
+    final amount = formatMoney(fee, language);
+    final categoryId = _feeCategoryId;
+    final category = categoryId == null
+        ? null
+        : categoryLabel(snapshot, categoryId);
+    return category == null
+        ? l10n.recordFeeSummaryAmount(amount)
+        : l10n.recordFeeSummary(amount, category);
+  }
+
   Widget _buildForm(
     BuildContext context, {
     required LedgerSnapshot snapshot,
@@ -670,28 +908,36 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final accountId = _accountId;
     final failure = _failure;
     final money = _money;
-    final reason = _reason(l10n);
+    final reason = _reason(l10n, language);
     final enabled = !_busy;
+    final transfer = _kind == TransactionKind.transfer;
+    final toAccountId = _toAccountId;
+    final sourceName = accountId == null
+        ? null
+        : snapshot.account(accountId)?.name;
 
-    final fields = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_restored) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              l10n.recordDraftRestored,
-              key: const ValueKey('record-form-restored'),
-              style: AppTypography.bodyMd.copyWith(
-                color: colors.onSurfaceVariant,
+    // Focus follows the order of the fields, not where they are on the
+    // screen: a field scrolled under the "Lưu" bar still comes before it.
+    final fields = FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_restored) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.recordDraftRestored,
+                key: const ValueKey('record-form-restored'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.spaceSm),
-        ],
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SegmentedButton<TransactionKind>(
+            const SizedBox(height: AppSpacing.spaceSm),
+          ],
+          // As wide as the form, so long labels wrap instead of overflowing.
+          SegmentedButton<TransactionKind>(
             key: const ValueKey('record-form-kind'),
             showSelectedIcon: false,
             style: SegmentedButton.styleFrom(
@@ -703,10 +949,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               for (final kind in const [
                 TransactionKind.expense,
                 TransactionKind.income,
+                TransactionKind.transfer,
               ])
                 ButtonSegment(
                   value: kind,
-                  label: Text(transactionKindLabel(l10n, kind)),
+                  label: Text(
+                    transactionKindLabel(l10n, kind),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
             ],
             selected: {_kind},
@@ -714,93 +964,145 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 ? (selected) => _setKind(selected.first)
                 : null,
           ),
-        ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        AmountInput(
-          key: const ValueKey('record-form-amount'),
-          controller: amount,
-          language: language,
-          tone: tone,
-          focusNode: _amountFocus,
-          autofocus: true,
-          onTap: () {
-            if (!_keypadOpen) setState(() => _keypadOpen = true);
-          },
-          onSubmitted: () => unawaited(_save()),
-        ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        RecordPickerField(
-          key: const ValueKey('record-form-category'),
-          label: l10n.recordCategoryLabel,
-          value: categoryId == null
-              ? null
-              : categoryLabel(snapshot, categoryId),
-          placeholder: l10n.recordPickCategory,
-          onTap: enabled
-              ? () => unawaited(_pickCategory(snapshot, household))
-              : null,
-        ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        RecordPickerField(
-          key: const ValueKey('record-form-account'),
-          label: l10n.recordAccountLabel,
-          value: accountId == null ? null : snapshot.account(accountId)?.name,
-          placeholder: l10n.recordPickAccount,
-          onTap: enabled
-              ? () => unawaited(_pickAccount(snapshot, household, language))
-              : null,
-        ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        RecordDateTimeField(
-          text: recordDateTimeText(
-            l10n,
-            language,
-            value: _when,
-            today: ref.read(appClockProvider)(),
-            time: MaterialLocalizations.of(context).formatTimeOfDay(
-              TimeOfDay.fromDateTime(_when),
-              alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
-                context,
+          const SizedBox(height: AppSpacing.spaceMd),
+          AmountInput(
+            key: const ValueKey('record-form-amount'),
+            controller: amount,
+            language: language,
+            tone: tone,
+            focusNode: _amountFocus,
+            autofocus: true,
+            onTap: () {
+              if (!_keypadOpen) setState(() => _keypadOpen = true);
+            },
+            onSubmitted: () => unawaited(_save()),
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
+          if (transfer) ...[
+            RecordPickerField(
+              key: const ValueKey('record-form-from'),
+              label: l10n.recordFromLabel,
+              value: sourceName,
+              placeholder: l10n.recordPickFrom,
+              onTap: enabled
+                  ? () => unawaited(_pickAccount(snapshot, household, language))
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
+            RecordSwapButton(
+              key: const ValueKey('record-form-swap'),
+              onPressed: enabled ? () => _swap(snapshot, household) : null,
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
+            RecordPickerField(
+              key: const ValueKey('record-form-to'),
+              label: l10n.recordToLabel,
+              value: toAccountId == null
+                  ? null
+                  : snapshot.account(toAccountId)?.name,
+              placeholder: l10n.recordPickTo,
+              onTap: enabled
+                  ? () =>
+                        unawaited(_pickToAccount(snapshot, household, language))
+                  : null,
+            ),
+          ] else ...[
+            RecordPickerField(
+              key: const ValueKey('record-form-category'),
+              label: l10n.recordCategoryLabel,
+              value: categoryId == null
+                  ? null
+                  : categoryLabel(snapshot, categoryId),
+              placeholder: l10n.recordPickCategory,
+              onTap: enabled
+                  ? () => unawaited(_pickCategory(snapshot, household))
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.spaceMd),
+            RecordPickerField(
+              key: const ValueKey('record-form-account'),
+              label: l10n.recordAccountLabel,
+              value: sourceName,
+              placeholder: l10n.recordPickAccount,
+              onTap: enabled
+                  ? () => unawaited(_pickAccount(snapshot, household, language))
+                  : null,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.spaceMd),
+          RecordDateTimeField(
+            text: recordDateTimeText(
+              l10n,
+              language,
+              value: _when,
+              today: ref.read(appClockProvider)(),
+              time: MaterialLocalizations.of(context).formatTimeOfDay(
+                TimeOfDay.fromDateTime(_when),
+                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                  context,
+                ),
               ),
             ),
+            onPrevious: enabled ? () => _moveDay(-1) : null,
+            onNext: enabled ? () => _moveDay(1) : null,
+            onPick: enabled ? () => unawaited(_pickDateTime()) : null,
           ),
-          onPrevious: enabled ? () => _moveDay(-1) : null,
-          onNext: enabled ? () => _moveDay(1) : null,
-          onPick: enabled ? () => unawaited(_pickDateTime()) : null,
-        ),
-        const SizedBox(height: AppSpacing.spaceMd),
-        TextField(
-          key: const ValueKey('record-form-note'),
-          controller: _note,
-          focusNode: _noteFocus,
-          enabled: enabled,
-          minLines: 1,
-          maxLines: 3,
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: recordFieldDecoration(l10n.recordNoteLabel),
-        ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: RecordTagChip(
-            key: const ValueKey('record-form-tags'),
-            count: _tags.length,
-            onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
-          ),
-        ),
-        if (failure != null) ...[
           const SizedBox(height: AppSpacing.spaceMd),
-          Semantics(
-            liveRegion: true,
-            child: FieldError(
-              key: const ValueKey('record-form-failure'),
-              message: failureMessage(l10n, failure),
+          TextField(
+            key: const ValueKey('record-form-note'),
+            controller: _note,
+            focusNode: _noteFocus,
+            enabled: enabled,
+            minLines: 1,
+            maxLines: 3,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: recordFieldDecoration(l10n.recordNoteLabel),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RecordTagChip(
+              key: const ValueKey('record-form-tags'),
+              count: _tags.length,
+              onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
             ),
           ),
+          if (transfer) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            RecordFeeField(
+              expanded: _feeExpanded,
+              summary: _feeSummary(l10n, snapshot, language),
+              onToggle: () => setState(() => _feeExpanded = !_feeExpanded),
+              feeController: _fee,
+              feeFocusNode: _feeFocus,
+              currency: amount.currency,
+              categoryValue: _feeCategoryId == null
+                  ? null
+                  : categoryLabel(snapshot, _feeCategoryId!),
+              categoryPlaceholder: l10n.recordPickFeeCategory,
+              onPickCategory: enabled
+                  ? () => unawaited(_pickFeeCategory(snapshot, household))
+                  : null,
+              caption: sourceName == null
+                  ? l10n.recordFeeCaptionNoSource
+                  : l10n.recordFeeCaption(sourceName),
+              enabled: enabled,
+            ),
+          ],
+          if (failure != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            Semantics(
+              liveRegion: true,
+              child: FieldError(
+                key: const ValueKey('record-form-failure'),
+                message: failureMessage(l10n, failure),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
 
     final bigText = amountTextScaleOf(context) >= amountLargeTextScale;

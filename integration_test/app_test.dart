@@ -49,6 +49,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -72,6 +73,7 @@ import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -790,6 +792,11 @@ void main() {
     // Story 3.8: an expense from [+], an income from Home's "Thu", and a
     // form dropped with ✕; it ends on the hub.
     await _recordTransactions(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
+    // on the hub.
+    await _recordTransfer(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -2921,6 +2928,150 @@ Future<void> _recordTransactions(
   await _tap(tester, find.text(l10n.discardChangesDiscard));
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(find.byType(RecordFormScreen), findsNothing);
+
+  // Back to the hub.
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.9 on the Emulator, from the hub of [householdId] (the accounts
+/// of the steps before, "Ví E2E" the last one used): Home's "Chuyển khoản"
+/// opens S11 on the transfer tab; 2.000.000 on the keypad, "Nguồn" "Ví
+/// E2E", "Đích" Techcombank (with "Ví E2E" off in its picker), ⇄ twice,
+/// then a fee of 3.300 in the default fee category "Phí"; saved with its
+/// snackbar, the transfer and its fee expense on the server in one batch.
+Future<void> _recordTransfer(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String money(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  String accountIdOf(String name) =>
+      snapshot.accounts.singleWhere((account) => account.name == name).id;
+  final walletId = accountIdOf('Ví E2E');
+  final bankId = accountIdOf('Techcombank');
+  final feeCategoryId = snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == 'Phí' &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  String fieldValue(String key) {
+    final field = tester.widget<RecordPickerField>(find.byKey(ValueKey(key)));
+    return field.value ?? field.placeholder;
+  }
+
+  final accounts = find.byType(AccountPickerSheet);
+  Finder row(String id) => find.byKey(ValueKey('account-picker-$id'));
+
+  // 1. "Chuyển khoản" under "Ghi nhanh": S11 on the transfer tab, the last
+  // account used as "Nguồn", no "Đích" yet.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(
+    tester
+        .widget<SegmentedButton<TransactionKind>>(
+          find.byKey(const ValueKey('record-form-kind')),
+        )
+        .selected,
+    {TransactionKind.transfer},
+  );
+  expect(find.byKey(const ValueKey('record-form-category')), findsNothing);
+  expect(fieldValue('record-form-from'), 'Ví E2E');
+  expect(fieldValue('record-form-to'), l10n.recordPickTo);
+  await takeScreenshot(binding, tester, '21a-transfer-form');
+
+  // 2. 2.000.000 on the keypad; "Nguồn" "Ví E2E"; in the "Đích" picker
+  // "Ví E2E" is off, then Techcombank.
+  for (final key in '2000k'.split('')) {
+    final name = key == 'k'
+        ? AmountKey.tripleZero.name
+        : AmountKey.ofDigit(int.parse(key)).name;
+    await _tap(tester, find.byKey(ValueKey('keypad-key-$name')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-from')));
+  await _pumpUntilFound(tester, accounts);
+  await _tap(tester, row(walletId));
+  await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+  await _pumpUntilFound(tester, accounts);
+  expect(tester.widget<PickerRow>(row(walletId)).enabled, isFalse);
+  expect(
+    find.descendant(
+      of: row(walletId),
+      matching: find.text(l10n.recordToIsFrom),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '21b-transfer-to-picker');
+  await _tap(tester, row(bankId));
+  expect(fieldValue('record-form-to'), 'Techcombank');
+
+  // 3. ⇄ twice: back where it was.
+  final swap = find.byKey(const ValueKey('record-form-swap'));
+  await _tap(tester, swap);
+  expect(fieldValue('record-form-from'), 'Techcombank');
+  expect(fieldValue('record-form-to'), 'Ví E2E');
+  await _tap(tester, swap);
+  expect(fieldValue('record-form-from'), 'Ví E2E');
+  expect(fieldValue('record-form-to'), 'Techcombank');
+
+  // 4. "Phí" opened: 3.300, its category already "Phí".
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-fee')));
+  final feeAmount = find.byKey(const ValueKey('record-form-fee-amount'));
+  await Scrollable.ensureVisible(tester.element(feeAmount), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.enterText(feeAmount, '3300');
+  await tester.pumpAndSettle();
+  expect(fieldValue('record-form-fee-category'), 'Phí');
+  expect(find.text(l10n.recordFeeCaption('Ví E2E')), findsOneWidget);
+  expect(find.text(l10n.recordFeeSummary(money(3300), 'Phí')), findsOneWidget);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  final save = find.byKey(const ValueKey('record-form-save'));
+  expect(find.text(l10n.recordSaveAmount(money(2000000))), findsOneWidget);
+  await takeScreenshot(binding, tester, '21c-transfer-fee');
+
+  // 5. Saved: the snackbar, then both documents on the server, one batch.
+  await _tap(tester, save);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.recordKindTransfer, money(2000000))),
+  );
+  expect(find.byType(RecordFormScreen), findsNothing);
+  await takeScreenshot(binding, tester, '21d-transfer-saved');
+  final transfer = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['kind']?['stringValue'] == 'transfer',
+  );
+  final transferId = transfer['id']!['stringValue']! as String;
+  expect(transfer['amount']!['integerValue'], '2000000');
+  expect(transfer['account_id']!['stringValue'], walletId);
+  expect(transfer['to_account_id']!['stringValue'], bankId);
+  expect(transfer['category_id'], {'nullValue': null});
+  final fee = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['fee_of']?['stringValue'] == transferId,
+  );
+  expect(fee['id']!['stringValue'], transferFeeId(transferId));
+  expect(fee['kind']!['stringValue'], 'expense');
+  expect(fee['origin']!['stringValue'], 'fee');
+  expect(fee['amount']!['integerValue'], '3300');
+  expect(fee['category_id']!['stringValue'], feeCategoryId);
+  expect(fee['account_id']!['stringValue'], walletId);
+  expect(fee['write_id']!['stringValue'], transfer['write_id']!['stringValue']);
 
   // Back to the hub.
   container.read(routerProvider).go(AppRoutes.household);

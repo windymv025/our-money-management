@@ -12,6 +12,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -476,8 +477,134 @@ void main() {
         await _pumpHome(tester, household: household);
         expect(find.text(vi.homeQuickRecordHeading), findsNothing);
         expect(find.byType(QuickRecordPanel), findsNothing);
+        expect(
+          find.byKey(const ValueKey('quick-record-transfer')),
+          findsNothing,
+        );
       });
     }
+  });
+
+  group('"Chuyển khoản" in "Ghi nhanh" (Story 3.9)', () {
+    for (final (name, household) in [
+      ('the owner', testHousehold()),
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+    ]) {
+      testWidgets('$name: the third button, after Thu, with the neutral '
+          'swap icon', (tester) async {
+        await _pumpHome(tester, household: household);
+        final income = find.byKey(const ValueKey('quick-record-income'));
+        final transfer = find.byKey(const ValueKey('quick-record-transfer'));
+        expect(
+          find.descendant(
+            of: transfer,
+            matching: find.text(vi.recordKindTransfer),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(transfer).dy, tester.getTopLeft(income).dy);
+        expect(
+          tester.getTopLeft(transfer).dx,
+          greaterThan(tester.getTopLeft(income).dx),
+        );
+        expect(
+          tester.getSize(transfer).height,
+          greaterThanOrEqualTo(quickRecordButtonMinHeight),
+        );
+        final icon = tester.widget<Icon>(
+          find.descendant(of: transfer, matching: find.byType(Icon)),
+        );
+        expect(icon.icon, Icons.swap_horiz);
+        expect(icon.size, quickRecordIconSize);
+        expect(icon.color, AppColors.light.transfer);
+        // Opening S11 on the transfer tab: record_transfer_test.dart.
+      });
+    }
+
+    testWidgets('200% text at 360, in both languages: the three buttons do '
+        'not overflow', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pumpHome(tester, locale: locale, textScale: 2);
+        expect(tester.takeException(), isNull, reason: '$locale');
+        expect(
+          find.byKey(const ValueKey('quick-record-transfer')),
+          findsOneWidget,
+        );
+      }
+    });
+  });
+
+  group('the Period card totals (Story 3.9)', () {
+    testWidgets('income and expense of the period without transfers; the '
+        'fee is an expense; deleted ones and those of a deleted account are '
+        'out', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A', name: 'Techcombank'));
+      seedAccount(server, account('B', name: 'MoMo'));
+      seedAccount(
+        server,
+        account('gone', name: 'Cũ', deletedAt: DateTime.utc(2026, 11, 20)),
+      );
+      final day = CalendarDay(2026, 11, 15);
+      for (final transaction in [
+        income('salary', amount: vnd(10000000), occurredOn: day),
+        expense('food', amount: vnd(392000), occurredOn: day),
+        expense('refund', amount: vnd(-25000), occurredOn: day),
+        transfer('t', amount: vnd(2000000), occurredOn: day),
+        fee('t-fee', transferId: 't', amount: vnd(3300)),
+        expense(
+          'deleted',
+          amount: vnd(50000),
+          occurredOn: day,
+          deletedAt: DateTime.utc(2026, 11, 16),
+        ),
+        expense(
+          'on-gone',
+          amount: vnd(70000),
+          occurredOn: day,
+          account: owned('gone'),
+        ),
+        expense(
+          'last-period',
+          amount: vnd(90000),
+          occurredOn: CalendarDay(2026, 10, 31),
+        ),
+      ]) {
+        seedTransaction(server, transaction);
+      }
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+
+      final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+      expect(card.income, 10000000);
+      expect(card.expense, 370300);
+      expect(
+        _inPeriodCard(find.text(formatMoney(vnd(9629700), AppLanguage.vi))),
+        findsOneWidget,
+      );
+      expect(
+        _inPeriodCard(find.text(vi.homePeriodScopeTransfers)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a transfer alone leaves both at 0', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A', name: 'Techcombank'));
+      seedAccount(server, account('B', name: 'MoMo'));
+      seedTransaction(server, transfer('t', amount: vnd(2000000)));
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+      expect(card.income, 0);
+      expect(card.expense, 0);
+    });
   });
 
   group('Số dư with money accounts (Story 3.4)', () {

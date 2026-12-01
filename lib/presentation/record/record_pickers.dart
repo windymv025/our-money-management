@@ -124,6 +124,10 @@ class PickerSheetFrame extends StatelessWidget {
 /// an optional [subtitle] (`body-sm`, `on-surface-variant`), an optional
 /// [trailing], and a `primary` check when [selected] (never colour alone).
 /// One button for screen readers, with its selected state.
+///
+/// A row that is not [enabled] still shows, its title and [trailing] in the
+/// disabled colour, but a tap does nothing and screen readers read it as a
+/// disabled button; its [subtitle] should say why.
 class PickerRow extends StatelessWidget {
   /// Creates a row.
   const new({
@@ -135,6 +139,7 @@ class PickerRow extends StatelessWidget {
     this.trailing,
     this.selected = false,
     this.semanticsLabel,
+    this.enabled = true,
   });
 
   /// The main text.
@@ -158,12 +163,16 @@ class PickerRow extends StatelessWidget {
   /// The screen reader label instead of the texts, or `null`.
   final String? semanticsLabel;
 
+  /// Whether a tap chooses the row.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final subtitle = this.subtitle;
     final leading = this.leading;
     final trailing = this.trailing;
+    final onTap = enabled ? this.onTap : null;
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
     final row = Material(
       type: MaterialType.transparency,
@@ -189,7 +198,11 @@ class PickerRow extends StatelessWidget {
                         Text(
                           title,
                           style: AppTypography.bodyLg.copyWith(
-                            color: colors.onSurface,
+                            color: enabled
+                                ? colors.onSurface
+                                : colors.onSurface.withValues(
+                                    alpha: disabledOpacity,
+                                  ),
                             fontWeight: selected ? FontWeight.w700 : null,
                           ),
                         ),
@@ -205,7 +218,10 @@ class PickerRow extends StatelessWidget {
                   ),
                   if (trailing != null) ...[
                     const SizedBox(width: AppSpacing.spaceSm),
-                    trailing,
+                    if (enabled)
+                      trailing
+                    else
+                      Opacity(opacity: disabledOpacity, child: trailing),
                   ],
                   if (selected) ...[
                     const SizedBox(width: AppSpacing.spaceSm),
@@ -224,6 +240,7 @@ class PickerRow extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: enabled,
         selected: selected,
         label: label,
         excludeSemantics: label != null,
@@ -554,6 +571,10 @@ class _CategoryTile extends StatelessWidget {
 /// balance. Returns the chosen account ID, [createAccountChoice] when the
 /// owner ([canCreate]) chooses "Tạo Tài khoản tiền" in the empty state, or
 /// `null` when it is closed.
+///
+/// [title] is the title of the sheet ("Chọn Tài khoản tiền" by default).
+/// The account [disabledId] (the source, in the destination picker of a
+/// transfer) shows but cannot be chosen, with [disabledReason] under it.
 Future<String?> showAccountPicker(
   BuildContext context, {
   required LedgerSnapshot snapshot,
@@ -561,6 +582,9 @@ Future<String?> showAccountPicker(
   required AppLanguage language,
   required bool canCreate,
   String? selectedId,
+  String? title,
+  String? disabledId,
+  String? disabledReason,
 }) => showAppModalBottomSheet<String>(
   context: context,
   useRootNavigator: true,
@@ -573,6 +597,9 @@ Future<String?> showAccountPicker(
     language: language,
     canCreate: canCreate,
     selectedId: selectedId,
+    title: title,
+    disabledId: disabledId,
+    disabledReason: disabledReason,
   ),
 );
 
@@ -581,6 +608,11 @@ Future<String?> showAccountPicker(
 /// group heading each, then one row per account: its name, its type line
 /// and its balance (a debit card shows its linked account's). Funds are in
 /// their group like any account.
+///
+/// The account [disabledId] shows, off, with [disabledReason] as its line
+/// (the source of a transfer in its destination picker). When it is the
+/// only account, a sentence under the list says a transfer needs another
+/// one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
 class AccountPickerSheet extends StatelessWidget {
   /// Creates the picker.
   const new({
@@ -590,6 +622,9 @@ class AccountPickerSheet extends StatelessWidget {
     required this.language,
     required this.canCreate,
     this.selectedId,
+    this.title,
+    this.disabledId,
+    this.disabledReason,
   });
 
   /// The ledger.
@@ -606,6 +641,15 @@ class AccountPickerSheet extends StatelessWidget {
 
   /// The account chosen now, or `null`.
   final String? selectedId;
+
+  /// The title, or `null` for "Chọn Tài khoản tiền".
+  final String? title;
+
+  /// The account that shows but cannot be chosen, or `null`.
+  final String? disabledId;
+
+  /// Why [disabledId] cannot be chosen.
+  final String? disabledReason;
 
   @override
   Widget build(BuildContext context) {
@@ -665,8 +709,11 @@ class AccountPickerSheet extends StatelessWidget {
               PickerRow(
                 key: ValueKey('account-picker-${entry.account.id}'),
                 title: entry.account.name,
-                subtitle: _typeLine(l10n, entry),
+                subtitle: entry.account.id == disabledId
+                    ? disabledReason ?? _typeLine(l10n, entry)
+                    : _typeLine(l10n, entry),
                 selected: entry.account.id == selectedId,
+                enabled: entry.account.id != disabledId,
                 trailing: MoneyText(
                   balanceOf(entry),
                   language: language,
@@ -676,10 +723,39 @@ class AccountPickerSheet extends StatelessWidget {
                 onTap: () => Navigator.of(context).pop(entry.account.id),
               ),
           ],
+          if (sections.every(
+            (section) => section.entries.every(
+              (entry) => entry.account.id == disabledId,
+            ),
+          )) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            Text(
+              l10n.recordToNeedsAnother,
+              key: const ValueKey('account-picker-needs-another'),
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            if (canCreate) ...[
+              const SizedBox(height: AppSpacing.spaceSm),
+              Center(
+                child: FilledButton(
+                  key: const ValueKey('account-picker-create'),
+                  onPressed: () =>
+                      Navigator.of(context).pop(createAccountChoice),
+                  child: Text(l10n.homeCreateMoneyAccount),
+                ),
+              ),
+            ],
+          ],
         ],
       );
     }
-    return PickerSheetFrame(title: l10n.recordPickAccount, child: content);
+    return PickerSheetFrame(
+      title: title ?? l10n.recordPickAccount,
+      child: content,
+    );
   }
 
   static String _typeLine(AppLocalizations l10n, AccountEntry entry) {

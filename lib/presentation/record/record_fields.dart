@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -222,6 +224,224 @@ class RecordDateTimeField extends StatelessWidget {
           icon: Icons.chevron_right,
           label: l10n.recordNextDay,
           onPressed: onNext,
+        ),
+      ],
+    );
+  }
+}
+
+/// Size of the round swap button between "Nguồn" and "Đích" (DESIGN
+/// `swap-button` `visualSize`); it keeps a 48 dp touch target.
+const double recordSwapButtonSize = 40;
+
+/// Minimum height of the header row of a collapsible field (DESIGN
+/// `collapsible-field` `headerMinHeight`).
+const double recordCollapsibleHeaderMinHeight = 48;
+
+/// DESIGN `swap-button`: the round ⇄ between the source and the destination
+/// of a transfer, `primary` `swap_vert` on `surface-container-high`, centred
+/// between the two rows. One tap swaps them ([onPressed]); its tooltip and
+/// screen reader label are "Đổi chiều Nguồn và Đích".
+class RecordSwapButton extends StatelessWidget {
+  /// Creates the button.
+  const new({super.key, required this.onPressed});
+
+  /// Swaps the source and the destination, or `null` when off.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return Center(
+      child: IconButton(
+        onPressed: onPressed,
+        tooltip: l10n.recordSwap,
+        icon: const Icon(Icons.swap_vert),
+        color: colors.primary,
+        disabledColor: colors.outline,
+        style: IconButton.styleFrom(
+          backgroundColor: colors.surfaceContainerHigh,
+          disabledBackgroundColor: colors.surfaceContainerHigh,
+          fixedSize: const Size.square(recordSwapButtonSize),
+          minimumSize: const Size.square(recordSwapButtonSize),
+          shape: const CircleBorder(),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+    );
+  }
+}
+
+/// DESIGN `collapsible-field` "Phí" of a transfer: a header row (at least
+/// [recordCollapsibleHeaderMinHeight] tall) with "Phí" (`label-lg`), the
+/// [summary] under it (`body-sm`, `on-surface-variant`) and `expand_more`,
+/// turned while [expanded]. Tapping it calls [onToggle], leaving the focus
+/// where it is; screen readers read it as a button with its expanded state.
+///
+/// Open, it shows "Số tiền phí", a plain amount field ([feeController], the
+/// keyboard of the platform, never the numeric keypad of the form) in
+/// [currency], "Danh mục phí" ([categoryValue] or [categoryPlaceholder];
+/// [onPickCategory] opens the picker), and the [caption] ("Ghi là khoản Chi
+/// của Techcombank").
+class RecordFeeField extends StatelessWidget {
+  /// Creates the field.
+  const new({
+    super.key,
+    required this.expanded,
+    required this.summary,
+    required this.onToggle,
+    required this.feeController,
+    required this.feeFocusNode,
+    required this.currency,
+    required this.categoryValue,
+    required this.categoryPlaceholder,
+    required this.onPickCategory,
+    required this.caption,
+    this.enabled = true,
+  });
+
+  /// Whether the fields show.
+  final bool expanded;
+
+  /// What the header says the fee is now ("Phí 3.300 ₫ · Phí").
+  final String summary;
+
+  /// Opens or closes the field, or `null` when off.
+  final VoidCallback? onToggle;
+
+  /// The text of "Số tiền phí".
+  final TextEditingController feeController;
+
+  /// The focus of "Số tiền phí".
+  final FocusNode feeFocusNode;
+
+  /// The ISO 4217 code of the fee: the currency of the source.
+  final String currency;
+
+  /// The name of the fee category, or `null`.
+  final String? categoryValue;
+
+  /// What "Danh mục phí" shows while no category is chosen.
+  final String categoryPlaceholder;
+
+  /// Opens the fee category picker, or `null` when off.
+  final VoidCallback? onPickCategory;
+
+  /// The line under the fields.
+  final String caption;
+
+  /// Whether the fee amount takes input.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final label = l10n.recordFeeLabel;
+    final header = Semantics(
+      button: true,
+      enabled: onToggle != null,
+      expanded: expanded,
+      label: l10n.recordFieldSemantics(label, summary),
+      onTap: onToggle,
+      excludeSemantics: true,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          key: const ValueKey('record-form-fee'),
+          onTap: onToggle,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: recordCollapsibleHeaderMinHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          summary,
+                          key: const ValueKey('record-form-fee-summary'),
+                          style: AppTypography.bodySm.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(
+                      Icons.expand_more,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!expanded) return header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Padding(
+          // DESIGN `collapsible-field` `contentPadding`.
+          padding: const EdgeInsets.only(
+            top: AppSpacing.spaceSm,
+            bottom: AppSpacing.spaceMd,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const ValueKey('record-form-fee-amount'),
+                controller: feeController,
+                focusNode: feeFocusNode,
+                enabled: enabled,
+                keyboardType: TextInputType.numberWithOptions(
+                  decimal: minorDigitsOf(currency) > 0,
+                ),
+                textInputAction: TextInputAction.done,
+                decoration: recordFieldDecoration(l10n.recordFeeAmountLabel)
+                    .copyWith(suffixText: currencySymbolOf(currency)),
+              ),
+              const SizedBox(height: AppSpacing.spaceMd),
+              RecordPickerField(
+                key: const ValueKey('record-form-fee-category'),
+                label: l10n.recordFeeCategoryLabel,
+                value: categoryValue,
+                placeholder: categoryPlaceholder,
+                onTap: onPickCategory,
+              ),
+              const SizedBox(height: AppSpacing.spaceXs),
+              Text(
+                caption,
+                key: const ValueKey('record-form-fee-caption'),
+                style: AppTypography.bodySm.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

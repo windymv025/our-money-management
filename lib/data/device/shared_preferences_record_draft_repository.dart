@@ -23,10 +23,15 @@ Map<String, Object?> recordDraftToJson(RecordDraft draft) => {
   'minute_of_day': draft.minuteOfDay,
   'note': draft.note,
   'tags': draft.tags,
+  'to_account_id': draft.toAccountId,
+  'fee_text': draft.feeText,
+  'fee_category_id': draft.feeCategoryId,
 };
 
 /// The draft kept as [json], or `null` when it is not one (any field
-/// missing or of the wrong type, a transfer, a day or time out of range).
+/// missing or of the wrong type, a day or time out of range). The fields of
+/// a transfer (Story 3.9) may be missing, as in a draft kept before them:
+/// they read as their defaults.
 RecordDraft? recordDraftFromJson(Object? json) {
   if (json is! Map<String, Object?>) return null;
   final kind = TransactionKind.fromWire(json['kind']);
@@ -37,9 +42,14 @@ RecordDraft? recordDraftFromJson(Object? json) {
   final minuteOfDay = json['minute_of_day'];
   final note = json['note'];
   final tags = json['tags'];
-  if (kind == null || kind == TransactionKind.transfer) return null;
+  final toAccountId = json['to_account_id'];
+  final feeText = json['fee_text'] ?? '';
+  final feeCategoryId = json['fee_category_id'];
+  if (kind == null) return null;
   if (expression is! String || note is! String) return null;
   if (categoryId is! String? || accountId is! String?) return null;
+  if (toAccountId is! String? || feeCategoryId is! String?) return null;
+  if (feeText is! String) return null;
   final day = occurredOn is String ? CalendarDay.tryParse(occurredOn) : null;
   if (day == null) return null;
   if (minuteOfDay is! int || minuteOfDay < 0 || minuteOfDay >= 24 * 60) {
@@ -57,6 +67,9 @@ RecordDraft? recordDraftFromJson(Object? json) {
     minuteOfDay: minuteOfDay,
     note: note,
     tags: List.unmodifiable(tags.cast<String>()),
+    toAccountId: toAccountId,
+    feeText: feeText,
+    feeCategoryId: feeCategoryId,
   );
 }
 

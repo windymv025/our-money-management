@@ -520,6 +520,57 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('S11 on the transfer tab with the fee open, and the '
+            'Đích picker with the source off (Story 3.9)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedAccount(
+            server,
+            account('M', name: 'Ví MoMo của cả nhà', sortOrder: 1),
+          );
+          seedCategory(server, category('P', name: 'Phí'));
+          seedTransaction(
+            server,
+            expense(
+              'last',
+              amount: vnd(1000),
+              account: owned('T'),
+              categoryId: 'P',
+              createdBy: testUser.uid,
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/transaction/new/transfer',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          final fee = find.byKey(const ValueKey('record-form-fee'));
+          await tester.ensureVisible(fee);
+          await tester.pumpAndSettle();
+          await tester.tap(fee);
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('record-form-fee-amount')),
+            '3300',
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final to = find.byKey(const ValueKey('record-form-to'));
+          await tester.ensureVisible(to);
+          await tester.pumpAndSettle();
+          await tester.tap(to);
+          await tester.pumpAndSettle();
+          expect(find.byType(AccountPickerSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
         for (final destination in AppDestination.values) {
           testWidgets('${destination.name} (${destination.path})', (
             tester,

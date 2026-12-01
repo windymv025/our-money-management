@@ -19,9 +19,12 @@ final class RecordDraft {
     this.accountId,
     this.note = '',
     this.tags = const [],
+    this.toAccountId,
+    this.feeText = '',
+    this.feeCategoryId,
   });
 
-  /// The tab of the form: income or expense.
+  /// The tab of the form: income, expense or transfer.
   final TransactionKind kind;
 
   /// The amount expression as typed (`350000+42000`).
@@ -30,8 +33,17 @@ final class RecordDraft {
   /// The chosen category, or `null`.
   final String? categoryId;
 
-  /// The chosen account, or `null`.
+  /// The chosen account (the source of a transfer), or `null`.
   final String? accountId;
+
+  /// The chosen destination of a transfer, or `null`.
+  final String? toAccountId;
+
+  /// The transfer fee as typed in its field (`3.300`), or empty.
+  final String feeText;
+
+  /// The chosen category of the transfer fee, or `null`.
+  final String? feeCategoryId;
 
   /// The chosen day.
   final CalendarDay occurredOn;
@@ -56,7 +68,10 @@ final class RecordDraft {
       other.occurredOn == occurredOn &&
       other.minuteOfDay == minuteOfDay &&
       other.note == note &&
-      _sameList(other.tags, tags);
+      _sameList(other.tags, tags) &&
+      other.toAccountId == toAccountId &&
+      other.feeText == feeText &&
+      other.feeCategoryId == feeCategoryId;
 
   @override
   int get hashCode => Object.hash(
@@ -68,6 +83,9 @@ final class RecordDraft {
     minuteOfDay,
     note,
     Object.hashAll(tags),
+    toAccountId,
+    feeText,
+    feeCategoryId,
   );
 
   @override

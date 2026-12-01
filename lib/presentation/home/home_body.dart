@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -36,10 +38,11 @@ Widget homeBody(BuildContext context, EdgeInsets padding) =>
 /// then it is the "Chưa có Tài khoản tiền" empty state: the owner gets
 /// "Tạo Tài khoản tiền" (to the money accounts screen), the other members
 /// "Chủ hộ chưa tạo Tài khoản tiền"; while the ledger loads, the block is
-/// left empty. The Period card still shows 0 until
-/// the book's reports come (Story 3.8 on). While the
-/// household loads there is a progress ring; when there is none or it
-/// cannot be read ([shownHouseholdOf]), Home's own empty state.
+/// left empty. The Period card shows the income and expense of the current
+/// period without transfers ([incomeExpenseTotals]; 0 while the ledger
+/// loads). While the household loads there is a progress ring; when there
+/// is none or it cannot be read ([shownHouseholdOf]), Home's own empty
+/// state.
 class HomeBody extends ConsumerWidget {
   /// Creates Home's content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -89,6 +92,14 @@ class HomeBody extends ConsumerWidget {
     final layout = ledger == null
         ? null
         : accountLayout(ledger.snapshot, current.mainCurrency);
+    final totals = ledger == null
+        ? (income: 0, expense: 0)
+        : incomeExpenseTotals(
+            ledger.snapshot,
+            from: _dayOf(period.start),
+            to: _dayOf(period.end),
+            mainCurrency: current.mainCurrency,
+          );
     return SingleChildScrollView(
       padding: padding.copyWith(
         top: padding.top + AppSpacing.spaceSmMd,
@@ -110,6 +121,8 @@ class HomeBody extends ConsumerWidget {
             period: period,
             currency: current.mainCurrency,
             language: language,
+            income: totals.income,
+            expense: totals.expense,
           ),
           if (current.can(HouseholdPermission.recordTransactions)) ...[
             const SizedBox(height: AppSpacing.spaceLg),
@@ -180,3 +193,6 @@ class _NoMoneyAccounts extends StatelessWidget {
     );
   }
 }
+
+/// The calendar day of [day], a UTC midnight of a [Period].
+CalendarDay _dayOf(DateTime day) => CalendarDay(day.year, day.month, day.day);
