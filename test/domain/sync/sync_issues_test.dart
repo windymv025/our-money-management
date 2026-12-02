@@ -378,6 +378,31 @@ void main() {
       expect(review.toAnnounce.map((a) => a.key), ['w1', 'w2', 'w3']);
     });
 
+    test('a document refused twice keeps the reason of its latest '
+        'refusal', () {
+      final review = syncReview(
+        SyncIssues(
+          rejected: [
+            _rejected(
+              'w1',
+              reason: RejectReason.lostPermission,
+              documentIds: ['t1'],
+            ),
+            _rejected(
+              'w2',
+              reason: RejectReason.clockSkew,
+              documentIds: ['t1'],
+              editedAt: _t0.add(const Duration(minutes: 1)),
+            ),
+          ],
+        ),
+        LedgerSnapshot(),
+        'minh',
+      );
+
+      expect(review.rejectedIds, {'t1': RejectReason.clockSkew});
+    });
+
     test('a batch told already is not told again', () {
       final review = syncReview(
         SyncIssues(

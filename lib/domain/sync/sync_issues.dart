@@ -496,8 +496,9 @@ SyncReview syncReview(SyncIssues issues, LedgerSnapshot snapshot, String uid) {
     if (change.reason == RejectReason.olderEdit) {
       if (!change.seen) lostIds.addAll(change.documentIds);
     } else {
+      // Newest first: a document keeps the reason of its latest refusal.
       for (final id in change.documentIds) {
-        rejectedIds[id] = change.reason;
+        rejectedIds.putIfAbsent(id, () => change.reason);
       }
     }
   }
