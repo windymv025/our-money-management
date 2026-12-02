@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -333,6 +334,58 @@ void main() {
       tester.widget<FilledButton>(_key('balance-adjustment-save')).onPressed,
       isNull,
     );
+  });
+
+  testWidgets('Enter in the amount field saves like Lưu', (tester) async {
+    final server = _server();
+    final router = await _pump(tester, server, location: _adjustPath);
+
+    await typeOnKeypad(tester, '1100k');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_transactions(server).single['origin'], 'adjustment');
+    expect(currentPath(router), _detailPath);
+  });
+
+  testWidgets('an editor pressing Enter records nothing', (tester) async {
+    final server = _server();
+    final router = await _pump(
+      tester,
+      server,
+      location: _adjustPath,
+      role: HouseholdRole.editor,
+    );
+
+    await typeOnKeypad(tester, '1100k');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_transactions(server), isEmpty);
+    expect(currentPath(router), _adjustPath);
+  });
+
+  testWidgets('a negative current balance is in expense-text, with `−`', (
+    tester,
+  ) async {
+    final server = MemoryLedgerServer();
+    seedAccount(
+      server,
+      account(
+        bookWalletId,
+        name: 'Ví',
+        type: AccountType.cash,
+        initialBalance: vnd(-20000),
+      ),
+    );
+    await _pump(tester, server, location: _adjustPath);
+
+    final current = tester.widget<Text>(_key('balance-adjustment-current'));
+    expect(
+      current.data,
+      vi.balanceAdjustmentCurrent('$minusSign${_money(20000)}'),
+    );
+    expect(current.style!.color, AppColors.light.expenseText);
   });
 
   testWidgets('a debit card cannot be adjusted', (tester) async {

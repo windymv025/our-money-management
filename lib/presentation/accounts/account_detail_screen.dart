@@ -828,6 +828,7 @@ class _DayHeading extends StatelessWidget {
                   color: closing < 0
                       ? colors.expenseText
                       : colors.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -919,6 +920,9 @@ class _RangeRow extends StatelessWidget {
                                   color: closing < 0
                                       ? colors.expenseText
                                       : colors.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                           ],

@@ -282,7 +282,16 @@ class _BalanceAdjustmentScreenState
           semanticsLabel: l10n.balanceAdjustmentCurrent(
             spokenMoney(l10n, language, balance),
           ),
-          style: AppTypography.bodyLg.copyWith(color: colors.onSurfaceVariant),
+          style: AppTypography.bodyLg.copyWith(
+            // A negative balance has its `−` in `expense-text`.
+            color: moneyColor(
+              colors,
+              balance,
+              AmountTone.neutral,
+              neutral: colors.onSurfaceVariant,
+            ),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         AmountInput(
