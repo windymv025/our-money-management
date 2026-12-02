@@ -37,6 +37,7 @@ import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -62,6 +63,7 @@ import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
@@ -872,6 +874,16 @@ void main() {
     // Story 3.15: the note of that expense became a note suggestion on the
     // server, and S11 offers it under the note field; it ends on the hub.
     await _noteSuggestions(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 3.16: "Ví E2E", which has the transfer of Story 3.9, deleted
+    // from S25 and restored from S28; it ends on the hub.
+    await _deleteAndRestoreAccount(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+    );
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -3840,6 +3852,130 @@ Future<void> _noteSuggestions(
   await _tap(tester, find.text(l10n.discardChangesDiscard));
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(find.byType(RecordFormScreen), findsNothing);
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›
+/// "Xoá Tài khoản tiền": the dialog says how many transactions and names
+/// Techcombank (the transfer of Story 3.9); "Xoá" goes to S24, where the
+/// account is gone and "Tài khoản tiền đã xoá (N)" ends the screen, and the
+/// server has `deleted_at`. That row opens S28; "Khôi phục" brings the
+/// account back to S24 and clears `deleted_at` on the server. Ends on the
+/// hub.
+Future<void> _deleteAndRestoreAccount(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final wallet = store.current.snapshot.accounts.singleWhere(
+    (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+  );
+  final impact = accountDeletionImpact(store.current.snapshot, wallet.id);
+  expect(impact.transactionCount, greaterThan(0));
+  final accountPath =
+      '$householdsCollection/$householdId/accounts/${wallet.id}';
+  final card = find.byKey(ValueKey('account-card-${wallet.id}'));
+  final entry = find.byKey(const ValueKey('deleted-accounts-entry'));
+
+  Future<Map<String, Map<String, Object?>>> serverAccountWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final fields = await _readDocument(accountPath);
+      if (test(fields) || DateTime.now().isAfter(deadline)) return fields;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  // 1. S24 › "Ví E2E" (S26) › "Sửa": S25 with "Xoá Tài khoản tiền".
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navMoneyAccounts),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, card);
+  await _tap(tester, card);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  final delete = find.byKey(const ValueKey('account-form-delete'));
+  await tester.ensureVisible(delete);
+  await tester.pumpAndSettle();
+
+  // 2. The dialog: the count and Techcombank, the other side of the
+  // transfer.
+  await _tap(tester, delete);
+  await _pumpUntilFound(tester, find.text(l10n.accountDeleteTitle('Ví E2E')));
+  expect(
+    find.text(l10n.accountDeleteBody(impact.transactionCount)),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('account-delete-impact')),
+      matching: find.text('Techcombank'),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '28a-account-delete-confirm');
+
+  // 3. "Xoá": S24 without it, the entry to S28 at the end, the server has
+  // deleted_at.
+  await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  expect(router.state.uri.path, AppRoutes.moneyAccounts);
+  expect(card, findsNothing);
+  final deleted = deletedAccounts(store.current.snapshot);
+  expect(deleted.map((account) => account.id), contains(wallet.id));
+  await tester.scrollUntilVisible(
+    entry,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  expect(find.text(l10n.deletedAccountsEntry(deleted.length)), findsOneWidget);
+  await takeScreenshot(binding, tester, '28b-account-deleted');
+  final stored = await serverAccountWhere(
+    (fields) => fields['deleted_at']?.containsKey('timestampValue') ?? false,
+  );
+  expect(stored['deleted_at']?.containsKey('timestampValue'), isTrue);
+  expect(stored['write_op']?['stringValue'], 'delete');
+
+  // 4. S28 › "Khôi phục": back on S24, deleted_at cleared on the server.
+  await _tap(tester, entry);
+  await _pumpUntilFound(tester, find.byType(DeletedAccountsScreen));
+  expect(router.state.uri.path, AppRoutes.deletedMoneyAccounts);
+  final restore = find.byKey(ValueKey('deleted-account-restore-${wallet.id}'));
+  await _pumpUntilFound(tester, restore);
+  await takeScreenshot(binding, tester, '28c-deleted-accounts');
+  await _tap(tester, restore);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-restored-snackbar')),
+  );
+  expect(find.byKey(ValueKey('deleted-account-${wallet.id}')), findsNothing);
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, card);
+  await takeScreenshot(binding, tester, '28d-account-restored');
+  final restored = await serverAccountWhere(
+    (fields) => fields['deleted_at']?.containsKey('nullValue') ?? false,
+  );
+  expect(restored['deleted_at']?.containsKey('nullValue'), isTrue);
+  expect(restored['write_op']?['stringValue'], 'restore');
+
+  // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

@@ -78,7 +78,8 @@ void seedCategory(
 );
 
 /// Stores [transaction], on owned accounts, in the shared book of
-/// [householdId].
+/// [householdId]; the destination of a transfer may also be the private
+/// fund of a member (its `pf:` alias).
 void seedTransaction(
   MemoryLedgerServer server,
   Transaction transaction, {
@@ -92,6 +93,11 @@ void seedTransaction(
       to: Owned(accountId: final to),
     ) =>
       (from, to),
+    Transfer(
+      from: Owned(accountId: final from),
+      to: PrivateFundOf(:final membershipId),
+    ) =>
+      (from, '$privateFundPrefix$membershipId'),
     _ => throw ArgumentError('a transaction on owned accounts'),
   };
   server.serverWrite(

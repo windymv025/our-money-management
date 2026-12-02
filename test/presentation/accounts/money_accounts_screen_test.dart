@@ -18,6 +18,7 @@ import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -633,6 +634,88 @@ void main() {
       expect(find.text(vi.accountUnhide), findsNothing);
     });
   }
+
+  group('the entry to S28 (Story 3.16)', () {
+    final entry = find.byKey(const ValueKey('deleted-accounts-entry'));
+
+    MemoryLedgerServer withDeleted() {
+      final server = _seeded();
+      for (final id in ['X', 'Y']) {
+        seedAccount(
+          server,
+          account(id, name: 'Đã xoá $id', deletedAt: DateTime.utc(2026, 11)),
+        );
+      }
+      return server;
+    }
+
+    testWidgets('none while nothing is deleted', (tester) async {
+      await _pump(tester, _seeded());
+      expect(entry, findsNothing);
+    });
+
+    testWidgets('the owner\'s last row, "(N)", at least 48 high, read as a '
+        'button; it opens S28', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final router = await _pump(tester, withDeleted());
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.deletedAccountsEntry(2)), findsOneWidget);
+      expect(_card('X'), findsNothing);
+      expect(
+        tester.getTopLeft(entry).dy,
+        greaterThan(tester.getTopLeft(_header(hiddenSectionKey)).dy),
+      );
+      expect(tester.getSize(entry).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(entry),
+        matchesSemantics(
+          label: vi.deletedAccountsEntry(2),
+          isButton: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/money-account/deleted');
+      expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('under the empty state too', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('Z', deletedAt: DateTime.utc(2026, 11, 2)));
+      await _pump(tester, server);
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text(vi.deletedAccountsEntry(1)), findsOneWidget);
+      expect(
+        tester.getTopLeft(entry).dy,
+        greaterThan(tester.getTopLeft(find.byType(EmptyState)).dy),
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+    });
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('${role.name}: no entry', (tester) async {
+        await _pump(tester, withDeleted(), role: role);
+        await tester.scrollUntilVisible(
+          _header(hiddenSectionKey),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(entry, findsNothing);
+      });
+    }
+  });
 
   testWidgets('no live account: the empty state, with the button for the '
       'owner only', (tester) async {

@@ -16,6 +16,7 @@ import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
@@ -850,6 +851,72 @@ void main() {
             find.byKey(const ValueKey('balance-adjustment-difference')),
             findsOneWidget,
           );
+        });
+
+        testWidgets('the delete dialog of S25 and S28 with a blocked card '
+            '(Story 3.16)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final item in [
+            account(
+              'T',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+            account(
+              'D',
+              name: 'Thẻ ghi nợ Techcombank chi nhánh Hà Nội',
+              type: AccountType.debitCard,
+              linkedAccountId: 'T',
+            ),
+            account('V', name: 'Vietcombank chi nhánh Thành phố Hồ Chí Minh'),
+            account(
+              'N',
+              name: 'Ngân hàng đã xoá chi nhánh Đà Nẵng',
+              deletedAt: DateTime.utc(2026, 11, 20, 12),
+            ),
+            account(
+              'C',
+              name: 'Thẻ ghi nợ của ngân hàng đã xoá chi nhánh Đà Nẵng',
+              type: AccountType.debitCard,
+              linkedAccountId: 'N',
+              deletedAt: DateTime.utc(2026, 11, 20, 12),
+            ),
+          ]) {
+            seedAccount(server, item);
+          }
+          for (final transaction in [
+            transfer('t1', amount: vnd(5000), from: owned('T'), to: owned('V')),
+            expense('d1', amount: vnd(5000), account: owned('D')),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/money-account/edit/T',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final delete = find.byKey(const ValueKey('account-form-delete'));
+          await tester.ensureVisible(delete);
+          await tester.pumpAndSettle();
+          await tester.tap(delete);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('account-delete-impact')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('account-delete-cancel')));
+          await tester.pumpAndSettle();
+
+          routerOf(tester).go('/money-account/deleted');
+          await tester.pumpAndSettle();
+          expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('deleted-account-blocked-C')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(tester.takeException(), isNull);
         });
 
         testWidgets('S11 editing a transfer with a fee, S12 of a deleted '

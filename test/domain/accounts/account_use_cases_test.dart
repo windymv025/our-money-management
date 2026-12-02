@@ -10,8 +10,12 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/reports/balances.dart';
+import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/reports/income_expense_totals.dart';
 
 import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
 
 const LedgerScope _scope = LedgerScope(
   householdId: 'h1',
@@ -35,9 +39,11 @@ final class _RecordingWriter implements LedgerWriter {
   }
 }
 
-/// The use cases on a memory backend, through the app's optimistic writer.
+/// The use cases on a memory backend, through the app's optimistic writer;
+/// `seed` puts documents on the server first.
 final class _Env {
-  new() {
+  new({void Function(MemoryLedgerServer server)? seed}) {
+    seed?.call(server);
     // Every write a millisecond later than the one before, so an edit right
     // after a create is newer, as on a real device.
     var now = DateTime.now().toUtc();
@@ -62,6 +68,16 @@ final class _Env {
   late final AccountUseCases useCases;
 
   LedgerSnapshot get snapshot => store.current.snapshot;
+
+  /// Waits for the first snapshot of every collection.
+  Future<void> loaded() => store.watch().firstWhere((state) => state.loaded);
+
+  /// The stored transaction documents, by path.
+  Map<String, Map<String, Object?>> get transactionDocs => {
+    for (final path in server.paths)
+      if (path.startsWith('households/h1/transactions/'))
+        path: Map.of(server.document(path)!),
+  };
 
   Map<String, Object?>? doc(String path) =>
       server.document('households/h1/$path');
@@ -656,6 +672,245 @@ void main() {
         await env.useCases.reorderGroups(env.snapshot, [ids[0], ids[1]]),
         const Err<void, Failure>(InvalidDataFailure()),
       );
+    });
+  });
+
+  group('delete and restore (Story 3.16)', () {
+    final earlier = DateTime.utc(2026, 10);
+
+    /// Cash C (3 expenses, 1 income, a transfer to bank B with a fee),
+    /// bank N with a live debit card D (one expense) and a card D2 deleted
+    /// before, and an account deleted 400 days ago.
+    void seedLedger(MemoryLedgerServer server) {
+      for (final item in [
+        account(
+          'C',
+          name: 'Tiền mặt',
+          type: AccountType.cash,
+          initialBalance: vnd(1000000),
+        ),
+        account(
+          'B',
+          name: 'Ngân hàng B',
+          sortOrder: 1,
+          initialBalance: vnd(500000),
+        ),
+        account(
+          'N',
+          name: 'Ngân hàng N',
+          sortOrder: 2,
+          initialBalance: vnd(2000000),
+        ),
+        account(
+          'D',
+          name: 'Thẻ D',
+          type: AccountType.debitCard,
+          linkedAccountId: 'N',
+        ),
+        account(
+          'D2',
+          name: 'Thẻ D2',
+          type: AccountType.debitCard,
+          linkedAccountId: 'N',
+          deletedAt: earlier,
+        ),
+        account(
+          'old',
+          name: 'Cũ',
+          deletedAt: DateTime.now().toUtc().subtract(const Duration(days: 400)),
+        ),
+      ]) {
+        seedAccount(server, item, householdId: 'h1');
+      }
+      for (final item in [
+        for (var i = 0; i < 3; i++)
+          expense('e$i', amount: vnd(10000), account: owned('C')),
+        income('i1', amount: vnd(50000), account: owned('C')),
+        transfer('t1', amount: vnd(1000000), from: owned('C'), to: owned('B')),
+        fee('t1-fee', transferId: 't1', amount: vnd(3300), account: owned('C')),
+        expense('d1', amount: vnd(200000), account: owned('D')),
+      ]) {
+        seedTransaction(server, item, householdId: 'h1');
+      }
+    }
+
+    setUp(() async {
+      await env.store.dispose();
+      env = _Env(seed: seedLedger);
+      await env.loaded();
+    });
+
+    ({int income, int expense}) totals() => incomeExpenseTotals(
+      env.snapshot,
+      from: fixedDay,
+      to: fixedDay,
+      mainCurrency: 'VND',
+    );
+
+    Set<String> bookIds() => {
+      for (final day in bookDays(
+        env.snapshot,
+        from: fixedDay,
+        to: fixedDay,
+        mainCurrency: 'VND',
+      ))
+        for (final entry in day.entries) ...[
+          entry.transaction.id,
+          ?entry.fee?.id,
+        ],
+    };
+
+    int balanceOf(String id) => accountBalances(env.snapshot)[id]!.minor;
+
+    test('deleting an account with a transfer: one write of the account '
+        'only; its income and expenses leave the book and the totals, the '
+        'transfer stays on the other side with its balance; restoring '
+        'brings them back', () async {
+      final docs = env.transactionDocs;
+      expect(totals(), (income: 50000, expense: 233300));
+      expect(bookIds(), {'e0', 'e1', 'e2', 'i1', 't1', 't1-fee', 'd1'});
+      expect(balanceOf('B'), 1500000);
+
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'C'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls, hasLength(1));
+      expect(env.lastChanges, hasLength(1));
+      expect(env.lastChanges.single.op, WriteOp.delete);
+      expect(env.lastChanges.single.id, 'C');
+      final stored = env.doc('accounts/C')!;
+      expect(stored['deleted_at'], isA<DateTime>());
+      expect(stored['write_op'], 'delete');
+      expect(stored['name'], 'Tiền mặt');
+      expect(env.snapshot.account('C')!.deletedAt, isNotNull);
+      // Nothing is written to a transaction (AD-11).
+      expect(env.transactionDocs, docs);
+      expect(totals(), (income: 0, expense: 200000));
+      expect(bookIds(), {'t1', 'd1'});
+      expect(balanceOf('B'), 1500000);
+
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'C'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls, hasLength(2));
+      expect(env.lastChanges.single.op, WriteOp.restore);
+      expect(env.doc('accounts/C')!['deleted_at'], isNull);
+      expect(env.doc('accounts/C')!['write_op'], 'restore');
+      expect(env.transactionDocs, docs);
+      expect(totals(), (income: 50000, expense: 233300));
+      expect(bookIds(), {'e0', 'e1', 'e2', 'i1', 't1', 't1-fee', 'd1'});
+      expect(balanceOf('B'), 1500000);
+    });
+
+    test('a bank account goes with its live debit card in one batch, the '
+        'same deletedAt; the card deleted before stays as it was; restoring '
+        'the bank brings back only that card', () async {
+      final d2 = env.doc('accounts/D2');
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'N'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls, hasLength(1));
+      expect(env.writer.calls.single, hasLength(1));
+      expect(
+        [for (final change in env.lastChanges) (change.op, change.id)],
+        [(WriteOp.delete, 'N'), (WriteOp.delete, 'D')],
+      );
+      final bank = env.doc('accounts/N')!;
+      final card = env.doc('accounts/D')!;
+      expect(bank['deleted_at'], isA<DateTime>());
+      expect(card['deleted_at'], bank['deleted_at']);
+      expect(card['write_id'], bank['write_id']);
+      expect(env.doc('accounts/D2'), d2);
+      // The card's expense hides with it.
+      expect(totals().expense, 33300);
+      expect(bookIds(), isNot(contains('d1')));
+
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'N'),
+        const Ok<void, Failure>(null),
+      );
+      expect(
+        [for (final change in env.lastChanges) (change.op, change.id)],
+        [(WriteOp.restore, 'N'), (WriteOp.restore, 'D')],
+      );
+      expect(env.doc('accounts/N')!['deleted_at'], isNull);
+      expect(env.doc('accounts/D')!['deleted_at'], isNull);
+      expect(env.doc('accounts/D2'), d2);
+      expect(totals().expense, 233300);
+    });
+
+    test('a debit card deleted alone: its expense hides and its bank goes '
+        'up by it', () async {
+      expect(balanceOf('N'), 1800000);
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'D'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.lastChanges.map((change) => change.id), ['D']);
+      expect(balanceOf('N'), 2000000);
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'D'),
+        const Ok<void, Failure>(null),
+      );
+      expect(balanceOf('N'), 1800000);
+    });
+
+    test('a card waits for its deleted bank', () async {
+      await env.useCases.deleteAccount(env.snapshot, 'N');
+      final calls = env.writer.calls.length;
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'D'),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'D2'),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(env.writer.calls, hasLength(calls));
+      expect(env.doc('accounts/D')!['deleted_at'], isA<DateTime>());
+    });
+
+    test('a hidden account is deleted as usual', () async {
+      await env.useCases.setHidden(env.snapshot, 'B', hidden: true);
+      expect(env.snapshot.account('B')!.hidden, isTrue);
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'B'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.snapshot.account('B')!.deletedAt, isNotNull);
+      expect(env.doc('accounts/B')!['write_op'], 'delete');
+    });
+
+    test('restores an account deleted 400 days ago', () async {
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'old'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.doc('accounts/old')!['deleted_at'], isNull);
+      expect(env.snapshot.account('old')!.deletedAt, isNull);
+    });
+
+    test('the wrong state writes nothing', () async {
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'D2'),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, 'missing'),
+        const Err<void, Failure>(NotFoundFailure()),
+      );
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'C'),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'missing'),
+        const Err<void, Failure>(NotFoundFailure()),
+      );
+      expect(env.writer.calls, isEmpty);
     });
   });
 }

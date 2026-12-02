@@ -3312,5 +3312,119 @@
         "type": "String"
       }
     }
+  },
+  "accountDelete": "Xoá Tài khoản tiền",
+  "@accountDelete": {
+    "description": "Owner's button at the end of the money account form (S25) that deletes the account."
+  },
+  "accountDeleteTitle": "Xoá {account}?",
+  "@accountDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a money account; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteBody": "{count, plural, =0{Tài khoản tiền này chưa có Giao dịch nào. Thu/Chi của nó sẽ ẩn khỏi sổ và báo cáo tới khi khôi phục; khôi phục được bất cứ lúc nào ở Tài khoản tiền đã xoá.} other{{count} Giao dịch có Tài khoản tiền này. Thu/Chi của nó sẽ ẩn khỏi sổ và báo cáo tới khi khôi phục; khôi phục được bất cứ lúc nào ở Tài khoản tiền đã xoá.}}",
+  "@accountDeleteBody": {
+    "description": "Body of the dialog that confirms deleting a money account: how many shown transactions use it (incomes, expenses with fees, transfers), what deleting does, and that it can be restored at any time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteTransfersIntro": "Chuyển khoản với các Tài khoản tiền sau vẫn hiện và vẫn tính vào Số dư của chúng:",
+  "@accountDeleteTransfersIntro": {
+    "description": "Delete account dialog: line before the list of the other money accounts that have transfers with the deleted one."
+  },
+  "accountDeleteLinkedCards": "Thẻ ghi nợ liên kết cũng bị xoá: {cards}",
+  "@accountDeleteLinkedCards": {
+    "description": "Delete account dialog for a bank account: the debit cards linked to it, deleted with it; cards is their names joined by commas.",
+    "placeholders": {
+      "cards": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteDebitCardNote": "Chi bằng thẻ này sẽ không còn trừ vào {bank} tới khi khôi phục.",
+  "@accountDeleteDebitCardNote": {
+    "description": "Delete account dialog for a debit card: its expenses stop drawing on its linked bank account until it is restored; bank is that account's name.",
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleted": "Đã xoá {account}.",
+  "@accountDeleted": {
+    "description": "Snackbar after a money account was deleted; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountRestored": "Đã khôi phục {account}.",
+  "@accountRestored": {
+    "description": "Snackbar after a deleted money account was restored; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsEntry": "{count, plural, other{Tài khoản tiền đã xoá ({count})}}",
+  "@deletedAccountsEntry": {
+    "description": "Owner's row at the end of the money accounts screen (S24) that opens the deleted accounts screen (S28), with how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedAccountsTitle": "Tài khoản tiền đã xoá",
+  "@deletedAccountsTitle": {
+    "description": "Title of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsIntro": "Khôi phục để Tài khoản tiền và Thu/Chi của nó trở lại sổ và báo cáo. Chuyển khoản với Tài khoản tiền còn dùng vẫn hiện ở phía còn dùng.",
+  "@deletedAccountsIntro": {
+    "description": "Line at the top of the deleted money accounts screen (S28): what restoring does."
+  },
+  "deletedAccountsEmptyTitle": "Không có Tài khoản tiền nào đã xoá",
+  "@deletedAccountsEmptyTitle": {
+    "description": "Title of the empty state of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsEmptyBody": "Tài khoản tiền bạn xoá sẽ nằm ở đây để khôi phục.",
+  "@deletedAccountsEmptyBody": {
+    "description": "Line of the empty state of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsDeletedOn": "Đã xoá {date}",
+  "@deletedAccountsDeletedOn": {
+    "description": "Line of a deleted money account (S28): the day it was deleted, in the device time zone; date is a formatted day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsRestoreFirst": "Khôi phục {bank} trước",
+  "@deletedAccountsRestoreFirst": {
+    "description": "Line of a deleted debit card (S28) whose bank account is deleted too, instead of its restore button; bank is that account's name.",
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsRestoreLabel": "Khôi phục {account}",
+  "@deletedAccountsRestoreLabel": {
+    "description": "What a screen reader says for the restore button of a deleted money account (S28); account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
   }
 }

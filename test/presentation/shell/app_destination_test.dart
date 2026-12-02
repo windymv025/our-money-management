@@ -56,6 +56,7 @@ void main() {
     expect(AppRoutes.householdSettings, '/household/household-settings');
     expect(AppRoutes.trash, '/household/trash');
     expect(AppRoutes.editTransaction('tx/1'), '/transaction/edit/tx%2F1');
+    expect(AppRoutes.deletedMoneyAccounts, '/money-account/deleted');
   });
 
   test('category form routes', () {

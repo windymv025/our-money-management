@@ -508,6 +508,46 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.balanceAdjustmentDifferenceDownSpoken(amount));
 
   @override
+  String accountDeleteTitle(String account) =>
+      lengthened(_base.accountDeleteTitle(account));
+
+  @override
+  String accountDeleteBody(int count) =>
+      lengthened(_base.accountDeleteBody(count));
+
+  @override
+  String accountDeleteLinkedCards(String cards) =>
+      lengthened(_base.accountDeleteLinkedCards(cards));
+
+  @override
+  String accountDeleteDebitCardNote(String bank) =>
+      lengthened(_base.accountDeleteDebitCardNote(bank));
+
+  @override
+  String accountDeleted(String account) =>
+      lengthened(_base.accountDeleted(account));
+
+  @override
+  String accountRestored(String account) =>
+      lengthened(_base.accountRestored(account));
+
+  @override
+  String deletedAccountsEntry(int count) =>
+      lengthened(_base.deletedAccountsEntry(count));
+
+  @override
+  String deletedAccountsDeletedOn(String date) =>
+      lengthened(_base.deletedAccountsDeletedOn(date));
+
+  @override
+  String deletedAccountsRestoreFirst(String bank) =>
+      lengthened(_base.deletedAccountsRestoreFirst(bank));
+
+  @override
+  String deletedAccountsRestoreLabel(String account) =>
+      lengthened(_base.deletedAccountsRestoreLabel(account));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

@@ -628,5 +628,21 @@
   "recordFromTemplateTitle": "Template: {name}",
   "templateChipSpoken": "{name}, {detail}",
   "templateDetailAmountAccount": "{amount} · {account}",
-  "templateDetailTransfer": "{from} → {to}"
+  "templateDetailTransfer": "{from} → {to}",
+  "accountDelete": "Delete money account",
+  "accountDeleteTitle": "Delete {account}?",
+  "accountDeleteBody": "{count, plural, =0{This money account has no transactions yet. Its income and expenses will be hidden from the book and reports until it is restored; you can restore it at any time from Deleted money accounts.} =1{1 transaction uses this money account. Its income and expenses will be hidden from the book and reports until it is restored; you can restore it at any time from Deleted money accounts.} other{{count} transactions use this money account. Its income and expenses will be hidden from the book and reports until it is restored; you can restore it at any time from Deleted money accounts.}}",
+  "accountDeleteTransfersIntro": "Transfers with these money accounts still show and still count in their balances:",
+  "accountDeleteLinkedCards": "Linked debit cards are deleted too: {cards}",
+  "accountDeleteDebitCardNote": "Expenses with this card will no longer draw on {bank} until it is restored.",
+  "accountDeleted": "{account} deleted.",
+  "accountRestored": "{account} restored.",
+  "deletedAccountsEntry": "{count, plural, other{Deleted money accounts ({count})}}",
+  "deletedAccountsTitle": "Deleted money accounts",
+  "deletedAccountsIntro": "Restore a money account to bring it and its income and expenses back to the book and reports. Transfers with money accounts still in use keep showing on that side.",
+  "deletedAccountsEmptyTitle": "No deleted money accounts",
+  "deletedAccountsEmptyBody": "Money accounts you delete stay here so you can restore them.",
+  "deletedAccountsDeletedOn": "Deleted {date}",
+  "deletedAccountsRestoreFirst": "Restore {bank} first",
+  "deletedAccountsRestoreLabel": "Restore {account}"
 }

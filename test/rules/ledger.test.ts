@@ -308,6 +308,16 @@ describe('ledger role table (Story 3.2)', () => {
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
     }
   };
+  /** Seeds an account deleted 400 days ago, on top of [seed] (Story 3.16). */
+  const seedDeletedAccount = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seed(admin, hid);
+    await admin.doc(`households/${hid}/accounts/acc-gone`).set({
+      ...newAccount('acc-gone', OWNER),
+      created_at: ago(500 * DAY),
+      deleted_at: ago(400 * DAY),
+      ...stored('delete', OWNER, { serverAt: ago(400 * DAY), editedAt: ago(400 * DAY) }),
+    });
+  };
   /** Seeds a shared fund in the shared book, on top of [seed]. */
   const seedSharedFund = async (admin: AdminDb, hid: string): Promise<void> => {
     await seed(admin, hid);
@@ -401,6 +411,23 @@ describe('ledger role table (Story 3.2)', () => {
           .doc(`households/${hid}/accounts/${ACCOUNT_A}`)
           .set({ name: 'Ví mới', ...stamp('update', uid) }, { merge: true }),
       seed,
+    ],
+    // Delete and restore a money account (Story 3.16): the owner only.
+    [
+      'soft-delete-account',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/accounts/${ACCOUNT_A}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'restore-account',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/accounts/acc-gone`).set({ deleted_at: null, ...stamp('restore', uid) }, { merge: true }),
+      seedDeletedAccount,
     ],
     // Shared funds (Story 3.5): accounts of type fund; archiving is hiding.
     [
@@ -1038,6 +1065,87 @@ describe('account groups (Story 3.4)', () => {
     await assertFails(db.doc(groupPath(hid)).set({ name: 'x', ...stamp('update', OWNER) }, { merge: true }));
     await assertFails(db.doc(groupPath(hid, 'g-old')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
     await assertSucceeds(db.doc(groupPath(hid)).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+  });
+});
+
+describe('money accounts delete and restore (Story 3.16)', () => {
+  const accountPath = (hid: string, id = ACCOUNT_A): string => `households/${hid}/accounts/${id}`;
+  const CARD = 'card-1';
+  const seedCard = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(accountPath(hid, CARD)).set({
+      ...newAccount(CARD, OWNER),
+      name: 'Thẻ',
+      type: 'debit_card',
+      linked_account_id: ACCOUNT_A,
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
+
+  it('the owner deletes an account with its debit card in one batch, changing only deleted_at, then restores both', async () => {
+    const hid = await household('account-delete', seedCard);
+    const db = dbOf(OWNER);
+    // A delete that changes another field is refused.
+    await assertFails(
+      db.doc(accountPath(hid)).set({ deleted_at: ago(0), name: 'x', ...stamp('delete', OWNER) }, { merge: true }),
+    );
+    const deletedAt = ago(0);
+    const deleteId = `w-delete-group-${++writeCount}`;
+    const deletion = db.batch();
+    for (const id of [ACCOUNT_A, CARD]) {
+      deletion.set(
+        db.doc(accountPath(hid, id)),
+        { deleted_at: deletedAt, ...stamp('delete', OWNER, { writeId: deleteId, editedAt: deletedAt }) },
+        { merge: true },
+      );
+    }
+    await assertSucceeds(deletion.commit());
+    const restoreId = `w-restore-group-${++writeCount}`;
+    const restore = db.batch();
+    for (const id of [ACCOUNT_A, CARD]) {
+      restore.set(
+        db.doc(accountPath(hid, id)),
+        { deleted_at: null, ...stamp('restore', OWNER, { writeId: restoreId }) },
+        { merge: true },
+      );
+    }
+    await assertSucceeds(restore.commit());
+  });
+
+  it('a deleted account refuses an update, and a restore that changes another field', async () => {
+    const hid = await household('account-deleted', async (admin, id) => {
+      await admin
+        .doc(accountPath(id, 'acc-gone'))
+        .set({ ...newAccount('acc-gone', OWNER), deleted_at: ago(DAY), ...stored('delete', OWNER, { serverAt: ago(DAY) }) });
+    });
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(accountPath(hid, 'acc-gone')).set({ name: 'x', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(
+      db.doc(accountPath(hid, 'acc-gone')).set({ deleted_at: null, hidden: true, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(db.doc(accountPath(hid, 'acc-gone')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }));
+  });
+
+  it('restores an account deleted 400 days ago', async () => {
+    const hid = await household('account-old', async (admin, id) => {
+      await admin.doc(accountPath(id, 'acc-old')).set({
+        ...newAccount('acc-old', OWNER),
+        deleted_at: ago(400 * DAY),
+        ...stored('delete', OWNER, { serverAt: ago(400 * DAY), editedAt: ago(400 * DAY) }),
+      });
+    });
+    await assertSucceeds(
+      dbOf(OWNER).doc(accountPath(hid, 'acc-old')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+  });
+
+  it('an editor neither deletes nor restores', async () => {
+    const hid = await household('account-editor', async (admin, id) => {
+      await admin.doc(accountPath(id, 'acc-gone')).set({ ...newAccount('acc-gone', OWNER), deleted_at: ago(DAY), ...stored('delete', OWNER) });
+    });
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(accountPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    await assertFails(db.doc(accountPath(hid, 'acc-gone')).set({ deleted_at: null, ...stamp('restore', EDITOR) }, { merge: true }));
   });
 });
 

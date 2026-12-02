@@ -11,6 +11,7 @@ import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
@@ -739,6 +740,337 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+  });
+
+  group('delete (Story 3.16)', () {
+    const delete = ValueKey<String>('account-form-delete');
+    const cancel = ValueKey<String>('account-delete-cancel');
+    const confirm = ValueKey<String>('account-delete-confirm');
+    const impact = ValueKey<String>('account-delete-impact');
+
+    /// Ví (cash: 3 expenses, 1 income, a transfer to Techcombank with a
+    /// fee), Techcombank with the debit card Thẻ TCB (one expense), and
+    /// the shared fund Quỹ nhà.
+    MemoryLedgerServer seeded() {
+      final server = MemoryLedgerServer();
+      seedGroup(server, accountGroup('G', name: 'Ngân hàng'));
+      seedGroup(server, accountGroup('W', name: 'Tiền mặt', sortOrder: 1));
+      seedAccount(
+        server,
+        account(
+          'C',
+          name: 'Ví',
+          type: AccountType.cash,
+          groupId: 'W',
+          initialBalance: vnd(1000000),
+        ),
+      );
+      seedAccount(
+        server,
+        account(
+          'B',
+          name: 'Techcombank',
+          groupId: 'G',
+          initialBalance: vnd(500000),
+        ),
+      );
+      seedAccount(
+        server,
+        account(
+          'D',
+          name: 'Thẻ TCB',
+          type: AccountType.debitCard,
+          groupId: 'G',
+          sortOrder: 1,
+          linkedAccountId: 'B',
+        ),
+      );
+      seedAccount(
+        server,
+        account('F', name: 'Quỹ nhà', type: AccountType.fund, groupId: 'W'),
+      );
+      for (final transaction in [
+        for (var i = 0; i < 3; i++)
+          expense('e$i', amount: vnd(10000), account: owned('C')),
+        income('i1', amount: vnd(50000), account: owned('C')),
+        transfer('t1', amount: vnd(1000000), from: owned('C'), to: owned('B')),
+        fee('t1-fee', transferId: 't1', amount: vnd(3300), account: owned('C')),
+        expense('d1', amount: vnd(200000), account: owned('D')),
+      ]) {
+        seedTransaction(server, transaction);
+      }
+      return server;
+    }
+
+    Future<void> openDialog(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(delete));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(delete));
+      await tester.pumpAndSettle();
+    }
+
+    String impactText(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(of: find.byKey(impact), matching: find.byType(Text)),
+      ))
+        text.data,
+    ].join('\n');
+
+    testWidgets('only an edit has "Xoá Tài khoản tiền", at the end of the '
+        'fields', (tester) async {
+      final server = seeded();
+      await _pumpAccounts(tester, server, location: '/money-account/new');
+      expect(find.byKey(delete), findsNothing);
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      expect(find.text(vi.accountDelete), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(delete)).dy,
+        greaterThan(tester.getTopLeft(find.byKey(_hidden)).dy),
+      );
+    });
+
+    testWidgets('the dialog says how many transactions and which accounts '
+        'keep their transfers; "Huỷ" has the focus and writes nothing', (
+      tester,
+    ) async {
+      final server = seeded();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      await openDialog(tester);
+
+      expect(find.text(vi.accountDeleteTitle('Ví')), findsOneWidget);
+      expect(find.text(vi.accountDeleteBody(6)), findsOneWidget);
+      expect(
+        impactText(tester),
+        '${vi.accountDeleteTransfersIntro}\nTechcombank',
+      );
+      expect(
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<TextButton>(),
+        same(tester.widget<TextButton>(find.byKey(cancel))),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(cancel)).dx,
+        lessThan(tester.getTopLeft(find.byKey(confirm)).dx),
+      );
+
+      await tester.tap(find.byKey(cancel));
+      await tester.pumpAndSettle();
+      expect(find.byKey(impact), findsNothing);
+      expect(find.byType(AccountFormScreen), findsOneWidget);
+      expect(_doc(server, 'accounts/C')!['deleted_at'], isNull);
+      expect(_doc(server, 'accounts/C')!['write_op'], 'create');
+    });
+
+    testWidgets('a bank names its debit card; a debit card says its '
+        'expenses stop drawing on its bank', (tester) async {
+      final server = seeded();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/B');
+      await openDialog(tester);
+      // The transfer and the card's expense.
+      expect(find.text(vi.accountDeleteBody(2)), findsOneWidget);
+      expect(
+        impactText(tester),
+        '${vi.accountDeleteTransfersIntro}\nVí\n'
+        '${vi.accountDeleteLinkedCards('Thẻ TCB')}',
+      );
+      await tester.tap(find.byKey(cancel));
+      await tester.pumpAndSettle();
+
+      await _pumpAccounts(tester, server, location: '/money-account/edit/D');
+      await openDialog(tester);
+      expect(find.text(vi.accountDeleteBody(1)), findsOneWidget);
+      expect(impactText(tester), vi.accountDeleteDebitCardNote('Techcombank'));
+    });
+
+    testWidgets('a transfer with the private fund of another member names '
+        'it as such', (tester) async {
+      final server = seeded();
+      seedTransaction(
+        server,
+        transfer(
+          't2',
+          amount: vnd(1000),
+          from: owned('C'),
+          to: const AccountRef.privateFundOf('m-other'),
+        ),
+      );
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      await openDialog(tester);
+      expect(find.text(vi.accountDeleteBody(7)), findsOneWidget);
+      expect(
+        impactText(tester),
+        '${vi.accountDeleteTransfersIntro}\nTechcombank\n'
+        '${vi.bookOthersPrivateFund}',
+      );
+    });
+
+    testWidgets('offline: S24 drops the account at once, the server gets '
+        'the delete later', (tester) async {
+      final server = seeded();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      server.reachable = false;
+      await openDialog(tester);
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      expect(find.byType(MoneyAccountsBody), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-card-C')), findsNothing);
+      expect(_doc(server, 'accounts/C')!['deleted_at'], isNull);
+      server.reachable = true;
+      await tester.pumpAndSettle();
+      expect(_doc(server, 'accounts/C')!['deleted_at'], isA<DateTime>());
+    });
+
+    testWidgets('transfers to the private funds of two other members name '
+        'that label once', (tester) async {
+      final server = seeded();
+      for (final (id, membershipId) in [
+        ('t-pf1', 'm-other'),
+        ('t-pf2', 'm-third'),
+      ]) {
+        seedTransaction(
+          server,
+          transfer(
+            id,
+            amount: vnd(5000),
+            from: owned('C'),
+            to: AccountRef.privateFundOf(membershipId),
+          ),
+        );
+      }
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      await openDialog(tester);
+      expect(find.text(vi.accountDeleteBody(8)), findsOneWidget);
+      expect(
+        impactText(tester),
+        '${vi.accountDeleteTransfersIntro}\nTechcombank\n'
+        '${vi.bookOthersPrivateFund}',
+      );
+    });
+
+    testWidgets('an account with no transaction: no impact lines', (
+      tester,
+    ) async {
+      await _pumpAccounts(tester, seeded(), location: '/money-account/edit/F');
+      await openDialog(tester);
+      expect(find.text(vi.accountDeleteBody(0)), findsOneWidget);
+      expect(find.byKey(impact), findsNothing);
+    });
+
+    testWidgets('"Xoá" from S26: back to S24 (not S26), the account gone, '
+        '"Đã xoá Ví.", deleted on the server with its transactions '
+        'untouched', (tester) async {
+      final server = seeded();
+      final transactions = _docs(server, 'transactions');
+      final router = await _pumpAccounts(tester, server);
+      await tester.tap(find.byKey(const ValueKey('account-card-C')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-detail-edit')));
+      await tester.pumpAndSettle();
+      await openDialog(tester);
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+
+      expect(currentPath(router), '/household/accounts');
+      expect(find.byType(MoneyAccountsBody), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-card-C')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('account-deleted-snackbar')),
+        findsOneWidget,
+      );
+      expect(find.text(vi.accountDeleted('Ví')), findsOneWidget);
+      final stored = _doc(server, 'accounts/C')!;
+      expect(stored['deleted_at'], isA<DateTime>());
+      expect(stored['write_op'], 'delete');
+      expect(_docs(server, 'transactions'), transactions);
+    });
+
+    testWidgets('deleting a fund goes to S29', (tester) async {
+      final router = await _pumpAccounts(
+        tester,
+        seeded(),
+        location: '/money-account/edit/F',
+      );
+      await openDialog(tester);
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/household/funds');
+      expect(find.byType(FundsBody), findsOneWidget);
+      expect(find.text(vi.accountDeleted('Quỹ nhà')), findsOneWidget);
+    });
+
+    testWidgets('deleted meanwhile on another device: the failure shows in '
+        'a snackbar', (tester) async {
+      final server = seeded();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/C');
+      await openDialog(tester);
+      seedAccount(
+        server,
+        account(
+          'C',
+          name: 'Ví',
+          type: AccountType.cash,
+          groupId: 'W',
+          initialBalance: vnd(1000000),
+          deletedAt: DateTime.utc(2026, 11),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(confirm));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('account-delete-failed-snackbar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('account-deleted-snackbar')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a viewer who opens the edit by link cannot delete', (
+      tester,
+    ) async {
+      await _pumpAccounts(
+        tester,
+        seeded(),
+        role: HouseholdRole.viewer,
+        location: '/money-account/edit/C',
+      );
+      expect(find.byType(WriteAccessLostBand), findsOneWidget);
+      expect(
+        tester.widget<OutlinedButton>(find.byKey(delete)).onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('200% text at 360, in both languages: the dialog does not '
+        'overflow', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pumpAccounts(
+          tester,
+          seeded(),
+          location: '/money-account/edit/B',
+          textScale: 2,
+          locale: locale,
+        );
+        await openDialog(tester);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(cancel));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('the delete dialog, compact light golden', (tester) async {
+      await _pumpAccounts(tester, seeded(), location: '/money-account/edit/B');
+      await openDialog(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/'
+          'account_delete_dialog_compact.png',
+        ),
+      );
+    }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
   });
 
   testWidgets('S25 compact light golden', (tester) async {

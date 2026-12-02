@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -437,6 +438,90 @@ final class SetAccountHidden {
   }
 }
 
+/// Deletes (softly) a live account (the owner only, Story 3.16), with the
+/// live debit cards linked to it when it is a bank account
+/// ([deletionGroupOf]): one operation, so one batch and the same
+/// `deletedAt`. Nothing is written to its transactions (AD-11):
+/// `ledgerVisibility` hides its incomes and expenses until it is restored.
+///
+/// [NotFoundFailure] for an account the snapshot does not have,
+/// [InvalidDataFailure] for one already deleted; nothing is written then.
+final class DeleteAccount {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Deletes account [accountId].
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String accountId,
+  ) async {
+    final Account account;
+    switch (_liveAccount(snapshot, accountId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        account = value;
+    }
+    return await _write(_writer, [
+      LedgerOperation(
+        AccountChange.delete(account),
+        companions: [
+          for (final card in deletionGroupOf(snapshot, accountId).skip(1))
+            AccountChange.delete(card),
+        ],
+      ),
+    ]);
+  }
+}
+
+/// Restores a deleted account (the owner only, Story 3.16), at any time
+/// after its deletion (FR-7), with the debit cards linked to it that were
+/// deleted with it (the same `deletedAt`); cards deleted on their own stay
+/// deleted.
+///
+/// [NotFoundFailure] for an account the snapshot does not have;
+/// [InvalidDataFailure] for a live one, and for a debit card whose bank is
+/// still deleted ([restoreBlockerOf]). Nothing is written then.
+final class RestoreAccount {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Restores account [accountId].
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String accountId,
+  ) async {
+    final account = snapshot.account(accountId);
+    if (account == null) return const Err(NotFoundFailure());
+    final deletedAt = account.deletedAt;
+    if (deletedAt == null) return const Err(InvalidDataFailure());
+    if (restoreBlockerOf(snapshot, account) != null) {
+      return const Err(InvalidDataFailure());
+    }
+    final cards =
+        snapshot.accounts
+            .where(
+              (card) =>
+                  card.id != accountId &&
+                  card.type == AccountType.debitCard &&
+                  card.linkedAccountId == accountId &&
+                  card.deletedAt == deletedAt,
+            )
+            .toList()
+          ..sort(compareAccounts);
+    return await _write(_writer, [
+      LedgerOperation(
+        AccountChange.restore(account),
+        companions: [for (final card in cards) AccountChange.restore(card)],
+      ),
+    ]);
+  }
+}
+
 /// Moves a live account to the end of a live group
 /// (the owner only).
 final class MoveAccountToGroup {
@@ -554,7 +639,8 @@ bool _sameIds(List<String> ordered, Iterable<String> ids) {
       expected.containsAll(ordered);
 }
 
-/// Every account use case of Story 3.4, on one writer.
+/// Every account use case of Story 3.4, with delete and restore of
+/// Story 3.16, on one writer.
 final class AccountUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
   /// of new accounts and groups (UUID v7 by default).
@@ -566,7 +652,9 @@ final class AccountUseCases {
       setHidden = SetAccountHidden(writer),
       moveToGroup = MoveAccountToGroup(writer),
       reorderAccounts = ReorderAccounts(writer),
-      reorderGroups = ReorderAccountGroups(writer);
+      reorderGroups = ReorderAccountGroups(writer),
+      deleteAccount = DeleteAccount(writer),
+      restoreAccount = RestoreAccount(writer);
 
   /// See [SaveAccount].
   final SaveAccount saveAccount;
@@ -591,4 +679,10 @@ final class AccountUseCases {
 
   /// See [ReorderAccountGroups].
   final ReorderAccountGroups reorderGroups;
+
+  /// See [DeleteAccount].
+  final DeleteAccount deleteAccount;
+
+  /// See [RestoreAccount].
+  final RestoreAccount restoreAccount;
 }

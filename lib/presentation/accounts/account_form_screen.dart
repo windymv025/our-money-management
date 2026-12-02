@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -20,6 +21,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
+import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
@@ -67,6 +69,17 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// from, online or not (S29 for a fund, otherwise S24, when there is
 /// nothing to pop); a failure shows its message. Closing with unsaved
 /// changes asks "Bỏ thay đổi?" first.
+///
+/// Editing, the owner also gets "Xoá Tài khoản tiền" at the end of the
+/// fields (Story 3.16). It asks first ([ConfirmDialog], "Huỷ" focused):
+/// how many shown transactions use the account, that its incomes and
+/// expenses hide until it is restored at any time from S28, the accounts
+/// whose transfers with it keep showing and counting there, the debit
+/// cards deleted with a bank account, and, for a debit card, that its
+/// expenses stop drawing on its bank ([accountDeletionImpact]). Deleting
+/// goes to S24 (S29 for a fund), never back to S26, which shows nothing
+/// any more, and says "Đã xoá {tên}."; a failure shows in a snackbar and
+/// the form stays.
 class AccountFormScreen extends ConsumerStatefulWidget {
   /// Creates S25 for a new account of [initialType], or for account
   /// [accountId].
@@ -263,6 +276,137 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         _leave();
       case Err(:final error):
         setState(() => _failure = error);
+    }
+  }
+
+  Future<void> _delete() async {
+    final id = widget.accountId;
+    if (id == null || _busy || _closing) return;
+    final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
+    final account = snapshot?.account(id);
+    if (snapshot == null || account == null) return;
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final language = ref.read(appLanguageProvider);
+    final impact = accountDeletionImpact(snapshot, id);
+    final labels = BookLabels(
+      l10n: l10n,
+      language: language,
+      snapshot: snapshot,
+      memberNames: null,
+    );
+    final linkedId = account.linkedAccountId;
+    final bank = account.type == AccountType.debitCard && linkedId != null
+        ? snapshot.account(linkedId)
+        : null;
+    final textStyle = AppTypography.bodyMd.copyWith(color: colors.onSurface);
+    final blocks = <Widget>[
+      if (impact.transferSides.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.accountDeleteTransfersIntro, style: textStyle),
+            // The private funds of other members share one label: once.
+            for (final name in {
+              for (final side in impact.transferSides) labels.accountName(side),
+            })
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.spaceMd,
+                  top: AppSpacing.spaceXs,
+                ),
+                child: Text(
+                  name,
+                  style: AppTypography.labelLg.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      if (impact.linkedCards.isNotEmpty)
+        Text(
+          l10n.accountDeleteLinkedCards(
+            impact.linkedCards.map((card) => card.name).join(', '),
+          ),
+          style: textStyle,
+        ),
+      if (bank != null)
+        Text(l10n.accountDeleteDebitCardNote(bank.name), style: textStyle),
+    ];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.accountDeleteTitle(account.name),
+        body: l10n.accountDeleteBody(impact.transactionCount),
+        status: blocks.isEmpty
+            ? null
+            : Column(
+                key: const ValueKey('account-delete-impact'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, block) in blocks.indexed) ...[
+                    if (i > 0) const SizedBox(height: AppSpacing.spaceSm),
+                    block,
+                  ],
+                ],
+              ),
+        actions: [
+          TextButton(
+            key: const ValueKey('account-delete-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('account-delete-confirm'),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final useCases = ref.read(accountUseCasesProvider);
+    // The ledger as it is now: it may have changed while the dialog was
+    // open.
+    final current = ref.read(ledgerStateProvider).value?.snapshot;
+    final messenger = ScaffoldMessenger.of(context);
+    final Result<void, Failure> result;
+    setState(() => _busy = true);
+    if (useCases == null || current == null) {
+      result = const Err(NotFoundFailure());
+    } else {
+      result = await useCases.deleteAccount(current, id);
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (result) {
+      case Ok():
+        _closing = true;
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('account-deleted-snackbar'),
+              content: Text(l10n.accountDeleted(account.name)),
+            ),
+          );
+        context.go(
+          account.type == AccountType.fund
+              ? AppRoutes.funds
+              : AppRoutes.moneyAccounts,
+        );
+      case Err(:final error):
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const ValueKey('account-delete-failed-snackbar'),
+              content: Text(failureMessage(l10n, error)),
+            ),
+          );
     }
   }
 
@@ -574,6 +718,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
+      if (_editing) ...[
+        const SizedBox(height: AppSpacing.spaceLg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            key: const ValueKey('account-form-delete'),
+            style: OutlinedButton.styleFrom(foregroundColor: colors.error),
+            onPressed: canWrite && !_busy ? () => unawaited(_delete()) : null,
+            icon: const Icon(Icons.delete_outline),
+            label: Text(l10n.accountDelete),
+          ),
+        ),
+      ],
       if (failure != null) ...[
         const SizedBox(height: AppSpacing.spaceMd),
         Semantics(

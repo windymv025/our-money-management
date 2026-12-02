@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
@@ -51,6 +52,11 @@ String accountGroupNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// only. Editors and viewers only read: no button. A tap on a card, hidden
 /// ones included, opens its details (S26, [AppRoutes.accountDetail]) for
 /// every member; S25 opens from there.
+///
+/// When some account is deleted, the owner also gets a last row, "Tài
+/// khoản tiền đã xoá (N)" ([DeletedAccountsEntry]), that opens S28
+/// ([AppRoutes.deletedMoneyAccounts]), under the empty state too; only the
+/// owner may restore, so editors and viewers do not get it.
 ///
 /// A progress ring shows until the ledger has loaded; with no live
 /// account, the "Chưa có Tài khoản tiền" empty state, as on Home.
@@ -147,6 +153,9 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
 
   void _openNew() => unawaited(context.push(AppRoutes.newMoneyAccount));
 
+  void _openDeleted() =>
+      unawaited(context.push(AppRoutes.deletedMoneyAccounts));
+
   void _openDetail(AccountEntry entry) => context.go(
     AppRoutes.accountDetail(AppDestination.moneyAccounts, entry.account.id),
   );
@@ -172,8 +181,14 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
     final layout = current == null || state == null
         ? null
         : accountLayout(state.snapshot, current.mainCurrency);
+    final deletedCount = canManage && state != null
+        ? deletedAccounts(state.snapshot).length
+        : 0;
+    final deletedEntry = deletedCount == 0
+        ? null
+        : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);
     if (layout == null || layout.isEmpty) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: AppDestination.moneyAccounts.icon,
         title: l10n.emptyMoneyAccountsTitle,
         body: canManage
@@ -185,7 +200,21 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                 child: Text(l10n.homeCreateMoneyAccount),
               )
             : null,
-        padding: padding,
+        padding: deletedEntry == null ? padding : padding.copyWith(bottom: 0),
+      );
+      if (deletedEntry == null) return empty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: empty),
+          Padding(
+            padding: padding.copyWith(
+              top: 0,
+              bottom: padding.bottom + AppSpacing.spaceMd,
+            ),
+            child: deletedEntry,
+          ),
+        ],
       );
     }
     final language = ref.watch(appLanguageProvider);
@@ -271,7 +300,70 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                   )
                 : null,
           ),
+          if (deletedEntry != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            deletedEntry,
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// The owner's last row of S24 when some account is deleted: a trash
+/// icon, "Tài khoản tiền đã xoá ([count])" and a chevron, at least 48 high,
+/// read as one button; [onTap] opens S28.
+class DeletedAccountsEntry extends StatelessWidget {
+  /// Creates the row for [count] deleted accounts.
+  const new({super.key, required this.count, required this.onTap});
+
+  /// How many shared accounts are deleted.
+  final int count;
+
+  /// Opens S28.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    return Material(
+      type: MaterialType.transparency,
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            key: const ValueKey('deleted-accounts-entry'),
+            onTap: onTap,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceSm,
+                  vertical: AppSpacing.spaceSm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, color: colors.onSurfaceVariant),
+                    const SizedBox(width: AppSpacing.spaceSmMd),
+                    Expanded(
+                      child: Text(
+                        l10n.deletedAccountsEntry(count),
+                        style: AppTypography.bodyLg.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.spaceSm),
+                    Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

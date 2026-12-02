@@ -14,6 +14,7 @@ import 'package:our_money/domain/transactions/transaction.dart'
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
@@ -119,6 +120,10 @@ abstract final class AppRoutes {
   /// S25 for a new shared fund (type chosen: fund): a root route, outside
   /// the shell. A fund is edited at [editMoneyAccount].
   static const String newFund = '/fund/new';
+
+  /// S28, the deleted money accounts (Story 3.16): a root route, outside
+  /// the shell, next to S25.
+  static const String deletedMoneyAccounts = '/money-account/deleted';
 
   /// Path parameter of the account ID of S25 under [editMoneyAccountPath].
   static const String moneyAccountIdParameter = 'accountId';
@@ -321,8 +326,9 @@ abstract final class AppRoutes {
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
-/// [AppRoutes.editMoneyAccount], and so is the balance adjustment, at
-/// [AppRoutes.balanceAdjustment]; so is the category form, at
+/// [AppRoutes.editMoneyAccount], and so are the balance adjustment, at
+/// [AppRoutes.balanceAdjustment], and S28 (the deleted money accounts), at
+/// [AppRoutes.deletedMoneyAccounts]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], the template form,
 /// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
@@ -377,6 +383,10 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.newFund,
     builder: (_, _) => const AccountFormScreen(initialType: AccountType.fund),
+  ),
+  GoRoute(
+    path: AppRoutes.deletedMoneyAccounts,
+    builder: (_, _) => const DeletedAccountsScreen(),
   ),
   GoRoute(
     path: AppRoutes.editMoneyAccountPath,

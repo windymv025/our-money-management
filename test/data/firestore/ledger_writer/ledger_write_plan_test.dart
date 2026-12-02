@@ -262,6 +262,57 @@ void main() {
       );
     });
 
+    test('account companions are only the debit cards of a bank deleted or '
+        'restored with it (Story 3.16)', () {
+      final bank = account('N');
+      final card = account(
+        'D',
+        type: AccountType.debitCard,
+        linkedAccountId: 'N',
+      );
+      final otherCard = account(
+        'E',
+        type: AccountType.debitCard,
+        linkedAccountId: 'X',
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.delete(bank),
+            companions: [AccountChange.delete(otherCard)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.delete(bank),
+            companions: [AccountChange.restore(card)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.delete(bank),
+            companions: [AccountChange.delete(account('C'))],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.create(bank),
+            companions: [AccountChange.create(card)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
     test('an operation that costs more than 20 lookups', () {
       // 5 for the transfer, 4 for each fee.
       expect(
@@ -423,6 +474,44 @@ void main() {
   });
 
   group('protocol and companions', () {
+    test('a bank account deleted or restored with its debit cards: one '
+        'batch, the same deleted_at (Story 3.16)', () {
+      final bank = account('N');
+      final cards = [
+        for (final id in ['D', 'E'])
+          account(id, type: AccountType.debitCard, linkedAccountId: 'N'),
+      ];
+      final deleted = _plan([
+        LedgerOperation(
+          AccountChange.delete(bank),
+          companions: [for (final card in cards) AccountChange.delete(card)],
+        ),
+      ]).single;
+      expect(deleted.writes.map((write) => write.path), [
+        '$_book/accounts/N',
+        '$_book/accounts/D',
+        '$_book/accounts/E',
+      ]);
+      for (final write in deleted.writes) {
+        expect(write.merge, isTrue);
+        expect(write.data['write_op'], 'delete');
+        expect(write.data['deleted_at'], _nowMs);
+      }
+      final restored = _plan([
+        LedgerOperation(
+          AccountChange.restore(bank.copyWith(deletedAt: _nowMs)),
+          companions: [
+            for (final card in cards)
+              AccountChange.restore(card.copyWith(deletedAt: _nowMs)),
+          ],
+        ),
+      ]).single;
+      for (final write in restored.writes) {
+        expect(write.data['write_op'], 'restore');
+        expect(write.data['deleted_at'], isNull);
+      }
+    });
+
     test('every write of a batch has the same write_id and edited_at', () {
       final batch = _plan([
         _transferWithFee('t1'),

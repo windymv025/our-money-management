@@ -154,19 +154,7 @@ final class LedgerWritePlanner {
   Result<_ResolvedOperation, Failure> _resolveOperation(
     LedgerOperation operation,
   ) {
-    final primary = operation.primary;
-    if (operation.companions.isNotEmpty) {
-      if (primary is! TransactionChange || primary.after is! Transfer) {
-        return const Err(InvalidDataFailure());
-      }
-      for (final companion in operation.companions) {
-        final isFee =
-            companion is TransactionChange &&
-            companion.after is Expense &&
-            (companion.after as Expense).feeOf == primary.id;
-        if (!isFee) return const Err(InvalidDataFailure());
-      }
-    }
+    if (!_validCompanions(operation)) return const Err(InvalidDataFailure());
     final changes = <_ResolvedChange>[];
     for (final change in operation.changes) {
       final result = _resolveChange(change);
@@ -188,6 +176,34 @@ final class LedgerWritePlanner {
       return const Err(InvalidDataFailure());
     }
     return Ok(_ResolvedOperation(changes, operationCost));
+  }
+
+  /// Whether the companions of [operation] may go with its primary change:
+  /// the fee expense of a transfer, or the debit cards linked to a bank
+  /// account deleted or restored with it (Story 3.16), with the same
+  /// operation.
+  static bool _validCompanions(LedgerOperation operation) {
+    if (operation.companions.isEmpty) return true;
+    final primary = operation.primary;
+    if (primary is TransactionChange && primary.after is Transfer) {
+      return operation.companions.every(
+        (companion) =>
+            companion is TransactionChange &&
+            companion.after is Expense &&
+            (companion.after as Expense).feeOf == primary.id,
+      );
+    }
+    if (primary is AccountChange &&
+        (primary.op == WriteOp.delete || primary.op == WriteOp.restore)) {
+      return operation.companions.every(
+        (companion) =>
+            companion is AccountChange &&
+            companion.op == primary.op &&
+            companion.after.type == AccountType.debitCard &&
+            companion.after.linkedAccountId == primary.id,
+      );
+    }
+    return false;
   }
 
   Result<_ResolvedChange, Failure> _resolveChange(LedgerChange change) {

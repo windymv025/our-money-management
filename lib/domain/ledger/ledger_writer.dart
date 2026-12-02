@@ -357,8 +357,10 @@ final class LedgerOperation {
   /// The main change.
   final LedgerChange primary;
 
-  /// Changes to the companion records of [primary]: for now only the fee
-  /// expense of a transfer (`feeOf` set to the transfer's ID).
+  /// Changes to the companion records of [primary]: the fee expense of a
+  /// transfer (`feeOf` set to the transfer's ID), or the debit cards
+  /// linked to a bank account that is deleted or restored (Story 3.16),
+  /// with the same operation.
   final List<LedgerChange> companions;
 
   /// [primary] followed by [companions].
