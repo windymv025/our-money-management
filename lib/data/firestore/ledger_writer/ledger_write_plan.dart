@@ -48,6 +48,13 @@ final class PlannedWrite {
   /// Whether this write creates its document.
   bool get creates => !merge;
 
+  /// Whether the server document [stored] shows this write was taken: a
+  /// create's document is there (a deterministic ID created before counts,
+  /// AD-12), any other write's carries its `write_id`.
+  bool isTakenIn(Map<String, Object?>? stored) =>
+      stored != null &&
+      (creates || stored[LedgerFields.writeId] == data[LedgerFields.writeId]);
+
   @override
   String toString() => 'PlannedWrite($path, merge: $merge)';
 }

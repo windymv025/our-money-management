@@ -97,9 +97,10 @@ final class FirestoreLedgerWriter implements LedgerWriter {
 /// outbox sending one again). The batch is in the cache once this returns;
 /// the future completes when the server answers.
 ///
-/// [CommitOutcome.taken] when the server took it, or refused a batch that
-/// only creates documents which the server already has every one of (the
-/// same deterministic ID created before, AD-7, AD-12);
+/// [CommitOutcome.taken] when the server took it, or refused a batch it
+/// already has: every created document is there (the same deterministic ID
+/// created before, AD-7, AD-12) and every other document carries the
+/// batch's `write_id` (the batch was sent again);
 /// [CommitOutcome.refused] for any other `permission-denied`;
 /// [CommitOutcome.failed] for any other error. Never completes with an
 /// error.
@@ -136,13 +137,12 @@ Future<CommitOutcome> _afterRefusal(
 ) async {
   final code = error is FirebaseException ? error.code : null;
   if (code != _denied) return CommitOutcome.failed;
-  if (!writes.every((write) => write.creates)) return CommitOutcome.refused;
   try {
     for (final write in writes) {
       final snapshot = await firestore
           .doc(write.path)
           .get(const GetOptions(source: Source.server));
-      if (!snapshot.exists) return CommitOutcome.refused;
+      if (!write.isTakenIn(snapshot.data())) return CommitOutcome.refused;
     }
     return CommitOutcome.taken;
   } on Object {

@@ -350,6 +350,67 @@ void outboxContract(
       expect(await h.serverIds('transactions'), [incomeId]);
     });
 
+    define('taken, then the cache lost: a batch that edits a transfer and '
+        'creates its fee is confirmed when sent again', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final start = DateTime.now().toUtc();
+      h.setClock(start);
+      await _addSynced(h, AccountChange.create(account('A')));
+      await _addSynced(h, AccountChange.create(account('B')));
+      final transferId = newId();
+      final created = await _addSynced(
+        h,
+        TransactionChange.create(
+          transfer(transferId, amount: vnd(1000), createdBy: h.uid),
+        ),
+      );
+      final stored = (created.changes.single as TransactionChange).after;
+
+      await h.goOffline();
+      h.setClock(start.add(const Duration(seconds: 5)));
+      final feeId = newId();
+      final batch = switch (await h.writer.write([
+        LedgerOperation(
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'mine'),
+          ),
+          companions: [
+            TransactionChange.create(
+              fee(
+                feeId,
+                transferId: transferId,
+                amount: vnd(10),
+                createdBy: h.uid,
+              ),
+            ),
+          ],
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('expected the write to be planned: $error'),
+      };
+      await h.reopen();
+      await h.goOnline();
+      // The SDK sends it; the app is closed again before it settles.
+      await _eventually(
+        () async =>
+            (await h.serverDoc('transactions/$transferId'))?['write_id'] ==
+            batch.writeId,
+      );
+      await h.goOffline();
+      await h.loseCache();
+      await h.reopen();
+      await h.goOnline();
+      await h.outbox.settle();
+      await _waitForTotal(h.outbox, 0);
+
+      expect(_entry(h.outbox, batch.writeId)?.status, OutboxStatus.confirmed);
+      expect((await h.serverDoc('transactions/$transferId'))?['note'], 'mine');
+      expect((await h.serverDoc('transactions/$feeId'))?['fee_of'], transferId);
+    });
+
     define('the cache lost and the batch refused when sent again: '
         'rejected', () async {
       final h = await create();

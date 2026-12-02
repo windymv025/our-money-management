@@ -424,8 +424,8 @@ final class MemoryLedgerWriter implements LedgerWriter {
 
 /// Sends [writes] of [uid], holding [membershipId], to [server] as one
 /// batch: at once, or once the server is reachable again, in order. A
-/// create-only batch refused because every document is already there was
-/// created before, and counts as taken (AD-12).
+/// batch refused because the server already has it counts as taken
+/// ([PlannedWrite.isTakenIn], AD-12).
 Future<CommitOutcome> sendToMemoryServer(
   MemoryLedgerServer server,
   List<PlannedWrite> writes, {
@@ -434,7 +434,7 @@ Future<CommitOutcome> sendToMemoryServer(
 }) => server.whenReachable(() {
   final taken = server.apply(writes, uid: uid, membershipId: membershipId);
   final alreadyThere =
-      writes.every((write) => write.creates) &&
-      writes.every((write) => server.document(write.path) != null);
+      !taken &&
+      writes.every((write) => write.isTakenIn(server.document(write.path)));
   return taken || alreadyThere ? CommitOutcome.taken : CommitOutcome.refused;
 });
