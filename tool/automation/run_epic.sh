@@ -352,6 +352,7 @@ start_shared_emulator() {
   start_emulator
   NUM=$num_before
   export OURMONEY_SHARED_EMULATOR=1
+  BASE_UNATTENDED_RULES=$UNATTENDED_RULES
   # Prepended: the prompts end with "$UNATTENDED_RULES In that case ...",
   # which must keep following the 'Ask Vuong' sentence.
   UNATTENDED_RULES="The Firebase Emulator Suite (demo-ourmoney, ports from firebase.json) is already running for this
@@ -393,6 +394,8 @@ stop_shared_emulator() {
   stop_emulator
   free_emulator_ports
   unset OURMONEY_SHARED_EMULATOR
+  # The review, QA and CI-fix sessions after the loop have no shared Emulator.
+  UNATTENDED_RULES=$BASE_UNATTENDED_RULES
 }
 
 pre_pr_gate() {
