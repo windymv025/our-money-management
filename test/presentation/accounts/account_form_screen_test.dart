@@ -1037,10 +1037,7 @@ void main() {
         location: '/money-account/edit/C',
       );
       expect(find.byType(WriteAccessLostBand), findsOneWidget);
-      expect(
-        tester.widget<OutlinedButton>(find.byKey(delete)).onPressed,
-        isNull,
-      );
+      expect(find.byKey(delete), findsNothing);
     });
 
     testWidgets('200% text at 360, in both languages: the dialog does not '

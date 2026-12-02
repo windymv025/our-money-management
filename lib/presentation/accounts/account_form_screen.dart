@@ -718,14 +718,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
-      if (_editing) ...[
+      // Only the owner deletes: others get no button at all (Story 3.16).
+      if (_editing && canWrite) ...[
         const SizedBox(height: AppSpacing.spaceLg),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton.icon(
             key: const ValueKey('account-form-delete'),
             style: OutlinedButton.styleFrom(foregroundColor: colors.error),
-            onPressed: canWrite && !_busy ? () => unawaited(_delete()) : null,
+            onPressed: _busy ? null : () => unawaited(_delete()),
             icon: const Icon(Icons.delete_outline),
             label: Text(l10n.accountDelete),
           ),
