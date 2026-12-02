@@ -151,6 +151,32 @@ void main() {
       },
     );
 
+    test('a hidden debit card goes with its bank too', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('N', name: 'Ngân hàng N'),
+          account(
+            'H',
+            name: 'Thẻ H',
+            type: AccountType.debitCard,
+            linkedAccountId: 'N',
+            hidden: true,
+          ),
+        ],
+      );
+      expect(deletionGroupOf(snapshot, 'N').map((account) => account.id), [
+        'N',
+        'H',
+      ]);
+      expect(
+        accountDeletionImpact(
+          snapshot,
+          'N',
+        ).linkedCards.map((account) => account.id),
+        ['H'],
+      );
+    });
+
     test('a bank account goes with its live debit cards: their expenses '
         'count, a transfer between them does not list a side', () {
       final snapshot = LedgerSnapshot(

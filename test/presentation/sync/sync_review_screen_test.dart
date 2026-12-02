@@ -247,6 +247,26 @@ void main() {
     expect(currentPath(router), '/book/transaction/tx-thu');
   });
 
+  testWidgets('"Xem Lịch sử sửa" of a refused fee edit opens S12 of its '
+      'transfer', (tester) async {
+    final router = await pumpReview(
+      tester,
+      issues(
+        rejected: [
+          refusedChange(
+            'w-fee',
+            reason: RejectReason.olderEdit,
+            transactions: [bookFee],
+            announced: true,
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('sync-review-history-w-fee')));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/book/transaction/${bookTransfer.id}');
+  });
+
   testWidgets('back returns to where it was opened from', (tester) async {
     final router = await pumpBook(
       tester,
