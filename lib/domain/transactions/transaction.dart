@@ -177,13 +177,22 @@ int compareByOccurrence(Transaction a, Transaction b) {
   return a.id.compareTo(b.id);
 }
 
+/// The longest note of a transaction or template, in characters; the
+/// Firestore Rules refuse a longer one.
+const int maxNoteLength = 1000;
+
+/// The most tags a transaction or template holds; the Firestore Rules
+/// refuse more.
+const int maxTagCount = 20;
+
 /// Returns [transaction] when its shape is valid, otherwise
 /// [InvalidDataFailure].
 ///
 /// Valid means:
 ///
 /// - the amount is at most [maxMinorAmount] minor units either way;
-/// - no tag is blank, and `fxToMain` is a valid rate when set;
+/// - no tag is blank, at most [maxTagCount] tags and a note of at most
+///   [maxNoteLength] characters, and `fxToMain` is a valid rate when set;
 /// - income and expense: a non-blank category, and an [Owned] account (a
 ///   private fund alias appears only on transfers);
 /// - an expense has `feeOf` exactly when its origin is
@@ -201,6 +210,8 @@ bool _isValid(Transaction transaction) {
   // No abs(): it overflows for the smallest 64-bit int on the VM.
   if (minor > maxMinorAmount || minor < -maxMinorAmount) return false;
   if (transaction.tags.any((tag) => tag.trim().isEmpty)) return false;
+  if (transaction.tags.length > maxTagCount) return false;
+  if (transaction.note.length > maxNoteLength) return false;
   final fxToMain = transaction.fxToMain;
   if (fxToMain != null && !isValidRate(fxToMain)) return false;
   return switch (transaction) {
