@@ -131,7 +131,8 @@ final class NoteSuggestionMatch {
   int get hashCode => Object.hash(text, matchStart, matchEnd);
 
   @override
-  String toString() => 'NoteSuggestionMatch($text, $matchStart, $matchEnd)';
+  // The note stays out: logs and reports never carry notes.
+  String toString() => 'NoteSuggestionMatch($matchStart, $matchEnd)';
 }
 
 /// At most [noteSuggestionShown] suggestions from [stored] for [query], the
