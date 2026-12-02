@@ -212,12 +212,19 @@ class LeaveHouseholdSection extends ConsumerWidget {
               (changes) => changes.value?.of(household.id) ?? 0,
             ),
           );
+          // Refused changes of this household go too (Story 3.12).
+          final refused = ref.watch(
+            syncIssuesProvider.select(
+              (issues) => issues.value?.lostIfDropped(household.id) ?? 0,
+            ),
+          );
           return ConfirmDialog(
             title: l10n.leaveHouseholdTitle(household.name),
-            body: waiting > 0
-                ? '${l10n.leaveHouseholdBody}\n\n'
-                      '${l10n.leaveHouseholdPendingBody(waiting)}'
-                : l10n.leaveHouseholdBody,
+            body: [
+              l10n.leaveHouseholdBody,
+              if (waiting > 0) l10n.leaveHouseholdPendingBody(waiting),
+              if (refused > 0) l10n.householdExitRejectedBody(refused),
+            ].join('\n\n'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -229,7 +236,7 @@ class LeaveHouseholdSection extends ConsumerWidget {
                 ),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
                 child: Text(
-                  waiting > 0
+                  waiting > 0 || refused > 0
                       ? l10n.leaveHouseholdDiscardAndLeave
                       : l10n.leaveHouseholdAction,
                 ),

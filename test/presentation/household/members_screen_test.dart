@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
@@ -23,6 +25,7 @@ import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_members_repository.dart';
 import '../../support/offline_command_repositories.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
 
 /// Operating systems with their own goldens: run `flutter test
 /// --update-goldens` on both (Linux in WSL on Windows) after an intended UI
@@ -726,6 +729,43 @@ void main() {
       pending.setCount(MemoryPendingChangesRepository.someHousehold, 0);
       await tester.pumpAndSettle();
       expect(localData.clears, 1);
+    });
+
+    testWidgets('refused changes of this household: the dialog says how '
+        'many are dropped (Story 3.12)', (tester) async {
+      await pumpShell(
+        tester,
+        location: _membersPath,
+        members: FakeMembersRepository(
+          members: membersAs(HouseholdRole.editor),
+        ),
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+        overrides: [
+          syncIssuesOverride(
+            MemorySyncIssuesRepository(
+              issues: SyncIssues(
+                rejected: [
+                  refusedChange('w1', announced: true),
+                  refusedChange('w2', announced: true),
+                  refusedChange('w3', householdId: 'other', announced: true),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      await tapLeave(tester, vi);
+      expect(
+        inDialog(find.textContaining(vi.householdExitRejectedBody(2))),
+        findsOneWidget,
+      );
+      expect(
+        inDialog(find.text(vi.leaveHouseholdDiscardAndLeave)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a leave that fails drops nothing', (tester) async {

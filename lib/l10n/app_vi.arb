@@ -3001,7 +3001,7 @@
   },
   "householdExitRejectedBody": "{count, plural, other{{count} thay đổi không đồng bộ được sẽ bị bỏ.}}",
   "@householdExitRejectedBody": {
-    "description": "Removed-from-household screen: how many refused changes of that household are discarded.",
+    "description": "Removed-from-household screen and the leave household dialog: how many refused changes of that household are discarded.",
     "placeholders": {
       "count": {
         "type": "int"
