@@ -229,7 +229,8 @@ class RefusedChangeCard extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
+    // The card may be gone meanwhile (the change synced or was dropped).
+    if (confirmed != true || !context.mounted) return;
     await ref
         .read(syncIssuesRepositoryProvider)
         .drop(change.householdId, change.writeId);
