@@ -21,9 +21,11 @@ import {
   memberOf,
   membershipOf,
   memberVersion,
+  noteSuggestionDocs,
   privateZoneDocs,
   request,
   seedHousehold,
+  seedNoteSuggestion,
   seedPrivateZone,
   without,
   type SeededHousehold,
@@ -165,6 +167,26 @@ describe('leaveHousehold', () => {
         assert.equal(logs[0]!.message, 'command_succeeded');
       });
     }
+
+    it("deletes the leaving member's note suggestions for the household only (Story 3.15)", async () => {
+      const seeded = await seedFamily();
+      const caller = seeded.uids.editor!;
+      const owner = seeded.uids.owner!;
+      const otherHousehold = uuidv7();
+      await seedNoteSuggestion(caller, seeded.hid, 'Học phí Bin');
+      const kept = await seedNoteSuggestion(caller, otherHousehold, 'Đi chợ');
+      const ownerSuggestions = [await seedNoteSuggestion(owner, seeded.hid, 'Học phí Bin')];
+
+      assert.deepEqual(await leave(seeded, caller), {});
+
+      assert.deepEqual(await noteSuggestionDocs(caller), [kept]);
+      assert.deepEqual(await noteSuggestionDocs(owner), ownerSuggestions);
+      const rows = await auditRowsOf(caller);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'succeeded');
+      assert.ok(!JSON.stringify(rows).includes('Học phí'));
+      assert.ok(!JSON.stringify(logs).includes('Học phí'));
+    });
 
     it('leaving twice: the second call is permission-denied', async () => {
       const seeded = await seedFamily();

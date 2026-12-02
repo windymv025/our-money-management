@@ -2,15 +2,30 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/home/quick_record.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
@@ -19,8 +34,15 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
+import '../../support/book_harness.dart';
+import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
+import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/sync_issues_fixtures.dart';
+import '../../support/theme_harness.dart';
 
 final Finder _topBar = find.byType(AppTopBar);
 final Finder _sidebar = find.byType(AppSidebarNav);
@@ -70,7 +92,10 @@ void main() {
     testWidgets('2 changes waiting: "2 Giao dịch chờ đồng bộ" first, as one '
         'labelled node; gone again at 0', (tester) async {
       final semantics = tester.ensureSemantics();
-      final pending = MemoryPendingChangesRepository(count: 2);
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      );
       await pumpShell(tester, pendingChanges: pending);
 
       final line = find.text(vi.homePendingSyncCount(2));
@@ -99,7 +124,10 @@ void main() {
       await pumpShell(
         tester,
         size: expandedSize,
-        pendingChanges: MemoryPendingChangesRepository(count: 2),
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+        ),
       );
 
       expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
@@ -120,11 +148,59 @@ void main() {
         tester,
         locale: const Locale('en'),
         textScale: 2,
-        pendingChanges: MemoryPendingChangesRepository(count: 2),
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+        ),
       );
 
       expect(find.text(en.homePendingSyncCount(2)), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Home counts only the household shown; the sidebar counts '
+        'every household', (tester) async {
+      final pending = MemoryPendingChangesRepository()
+        ..setCount('019b0000-0000-7000-8000-000000000009', 3);
+      await pumpShell(tester, size: expandedSize, pendingChanges: pending);
+
+      expect(find.byType(HomeBody), findsOneWidget);
+      expect(find.text(vi.homePendingSyncCount(3)), findsNothing);
+      expect(
+        find.descendant(
+          of: _sidebar,
+          matching: find.text(vi.pendingSyncCount(3)),
+        ),
+        findsOneWidget,
+      );
+
+      pending.setCount(testHouseholdId, 2);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _sidebar,
+          matching: find.text(vi.pendingSyncCount(5)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('in Safari on an iPhone, a change waiting for over a day: '
+        'the warning band says it, and Home has no line', (tester) async {
+      await pumpShell(
+        tester,
+        pendingChanges: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+          oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+        ),
+        homeScreenHint: FakeHomeScreenHintService(wasShown: true),
+      );
+
+      expect(find.text(vi.homePendingSyncCount(2)), findsNothing);
+      expect(find.byType(PendingSyncPill), findsNothing);
+      expect(find.textContaining(vi.staleSyncWarning(2)), findsOneWidget);
     });
   });
 
@@ -211,6 +287,54 @@ void main() {
       expect(figure.style!.color, AppColors.light.primary);
     });
 
+    testWidgets('the income and expense tiles: an unsigned 0 in on-surface, '
+        'read after the tile label once', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpHome(tester);
+
+      final zeros = tester
+          .widgetList<Text>(
+            _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))),
+          )
+          .toList();
+      expect(zeros, hasLength(3));
+      // The remaining figure first, then the two tiles.
+      for (final tile in zeros.skip(1)) {
+        expect(tile.style!.color, AppColors.light.onSurface);
+      }
+      expect(find.semantics.byLabel(RegExp(r'^Thu\s+0 đồng$')), findsOneWidget);
+      expect(find.semantics.byLabel(RegExp(r'^Chi\s+0 đồng$')), findsOneWidget);
+      expect(find.semantics.byLabel(RegExp('₫')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('income has + in income-text, expense − in expense-text', (
+      tester,
+    ) async {
+      setUpTestView(tester);
+      await tester.pumpWidget(
+        themedApp(
+          home: Scaffold(
+            body: PeriodCard(
+              period: currentPeriod(
+                startDay: 1,
+                today: DateTime.utc(2026, 11, 24),
+              ),
+              currency: 'VND',
+              language: AppLanguage.vi,
+              income: 5000000,
+              expense: 392000,
+            ),
+          ),
+        ),
+      );
+      Color colorOf(String text) =>
+          tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
+      expect(colorOf('+5.000.000 ₫'), AppColors.light.incomeText);
+      expect(colorOf('−392.000 ₫'), AppColors.light.expenseText);
+      expect(colorOf('4.608.000 ₫'), AppColors.light.primary);
+    });
+
     testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '
         'tiền", which opens the money accounts', (tester) async {
       final router = await pumpShell(
@@ -258,6 +382,392 @@ void main() {
       expect(tester.takeException(), isNull);
       await _pumpHome(tester, textScale: 2, locale: const Locale('en'));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('"Ghi nhanh" (Story 3.8)', () {
+    for (final (name, household) in [
+      ('the owner', testHousehold()),
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+    ]) {
+      testWidgets('$name: "Ghi nhanh" with Chi and Thu, between "Kỳ này" '
+          'and "Số dư"', (tester) async {
+        await _pumpHome(tester, household: household);
+
+        double top(Finder finder) => tester.getTopLeft(finder).dy;
+        final heading = find.text(vi.homeQuickRecordHeading);
+        expect(heading, findsOneWidget);
+        expect(top(heading), greaterThan(top(find.byType(PeriodCard))));
+        expect(
+          top(find.text(vi.homeBalancesHeading)),
+          greaterThan(top(find.byType(QuickRecordPanel))),
+        );
+        final expense = find.byKey(const ValueKey('quick-record-expense'));
+        final income = find.byKey(const ValueKey('quick-record-income'));
+        expect(
+          find.descendant(
+            of: expense,
+            matching: find.text(vi.categoryKindExpense),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: income,
+            matching: find.text(vi.categoryKindIncome),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(expense).dy, tester.getTopLeft(income).dy);
+        expect(
+          tester.getTopLeft(expense).dx,
+          lessThan(tester.getTopLeft(income).dx),
+        );
+        for (final button in [expense, income]) {
+          expect(
+            tester.getSize(button).height,
+            greaterThanOrEqualTo(quickRecordButtonMinHeight),
+          );
+          final icon = tester.widget<Icon>(
+            find.descendant(of: button, matching: find.byType(Icon)),
+          );
+          expect(icon.size, quickRecordIconSize);
+        }
+        final colors = AppColors.light;
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(of: expense, matching: find.byType(Icon)),
+              )
+              .color,
+          colors.expenseText,
+        );
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(of: income, matching: find.byType(Icon)),
+              )
+              .color,
+          colors.incomeText,
+        );
+        final label = tester.widget<Text>(
+          find.descendant(
+            of: expense,
+            matching: find.text(vi.categoryKindExpense),
+          ),
+        );
+        expect(label.style?.fontSize, AppTypography.labelMd.fontSize);
+        final panel = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(QuickRecordPanel),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final gradient =
+            (panel.decoration as BoxDecoration).gradient! as LinearGradient;
+        expect(gradient.colors, [
+          colors.surfaceContainerLow,
+          colors.surfaceContainerHigh,
+        ]);
+      });
+    }
+
+    for (final (name, household) in [
+      (
+        'a locked editor',
+        testHousehold(role: HouseholdRole.editor, writeLocked: true),
+      ),
+      ('a viewer', testHousehold(role: HouseholdRole.viewer)),
+    ]) {
+      testWidgets('$name: no "Ghi nhanh"', (tester) async {
+        await _pumpHome(tester, household: household);
+        expect(find.text(vi.homeQuickRecordHeading), findsNothing);
+        expect(find.byType(QuickRecordPanel), findsNothing);
+        expect(
+          find.byKey(const ValueKey('quick-record-transfer')),
+          findsNothing,
+        );
+      });
+    }
+  });
+
+  group('"Chuyển khoản" in "Ghi nhanh" (Story 3.9)', () {
+    for (final (name, household) in [
+      ('the owner', testHousehold()),
+      ('an editor', testHousehold(role: HouseholdRole.editor)),
+    ]) {
+      testWidgets('$name: the third button, after Thu, with the neutral '
+          'swap icon', (tester) async {
+        await _pumpHome(tester, household: household);
+        final income = find.byKey(const ValueKey('quick-record-income'));
+        final transfer = find.byKey(const ValueKey('quick-record-transfer'));
+        expect(
+          find.descendant(
+            of: transfer,
+            matching: find.text(vi.recordKindTransfer),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(transfer).dy, tester.getTopLeft(income).dy);
+        expect(
+          tester.getTopLeft(transfer).dx,
+          greaterThan(tester.getTopLeft(income).dx),
+        );
+        expect(
+          tester.getSize(transfer).height,
+          greaterThanOrEqualTo(quickRecordButtonMinHeight),
+        );
+        final icon = tester.widget<Icon>(
+          find.descendant(of: transfer, matching: find.byType(Icon)),
+        );
+        expect(icon.icon, Icons.swap_horiz);
+        expect(icon.size, quickRecordIconSize);
+        expect(icon.color, AppColors.light.transfer);
+        // Opening S11 on the transfer tab: record_transfer_test.dart.
+      });
+    }
+
+    testWidgets('200% text at 360, in both languages: the three buttons do '
+        'not overflow', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pumpHome(tester, locale: locale, textScale: 2);
+        expect(tester.takeException(), isNull, reason: '$locale');
+        expect(
+          find.byKey(const ValueKey('quick-record-transfer')),
+          findsOneWidget,
+        );
+      }
+    });
+  });
+
+  group('the Period card totals (Story 3.9)', () {
+    testWidgets('income and expense of the period without transfers; the '
+        'fee is an expense; deleted ones and those of a deleted account are '
+        'out', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A', name: 'Techcombank'));
+      seedAccount(server, account('B', name: 'MoMo'));
+      seedAccount(
+        server,
+        account('gone', name: 'Cũ', deletedAt: DateTime.utc(2026, 11, 20)),
+      );
+      final day = CalendarDay(2026, 11, 15);
+      for (final transaction in [
+        income('salary', amount: vnd(10000000), occurredOn: day),
+        expense('food', amount: vnd(392000), occurredOn: day),
+        expense('refund', amount: vnd(-25000), occurredOn: day),
+        transfer('t', amount: vnd(2000000), occurredOn: day),
+        fee('t-fee', transferId: 't', amount: vnd(3300)),
+        expense(
+          'deleted',
+          amount: vnd(50000),
+          occurredOn: day,
+          deletedAt: DateTime.utc(2026, 11, 16),
+        ),
+        expense(
+          'on-gone',
+          amount: vnd(70000),
+          occurredOn: day,
+          account: owned('gone'),
+        ),
+        expense(
+          'last-period',
+          amount: vnd(90000),
+          occurredOn: CalendarDay(2026, 10, 31),
+        ),
+      ]) {
+        seedTransaction(server, transaction);
+      }
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+
+      final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+      expect(card.income, 10000000);
+      expect(card.expense, 370300);
+      expect(
+        _inPeriodCard(find.text(formatMoney(vnd(9629700), AppLanguage.vi))),
+        findsOneWidget,
+      );
+      expect(
+        _inPeriodCard(find.text(vi.homePeriodScopeTransfers)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a transfer alone leaves both at 0', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('A', name: 'Techcombank'));
+      seedAccount(server, account('B', name: 'MoMo'));
+      seedTransaction(server, transfer('t', amount: vnd(2000000)));
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
+      expect(card.income, 0);
+      expect(card.expense, 0);
+    });
+  });
+
+  group('Số dư with money accounts (Story 3.4)', () {
+    MemoryLedgerServer seeded() {
+      final server = MemoryLedgerServer();
+      seedGroup(
+        server,
+        accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+      );
+      seedGroup(server, accountGroup('E', name: 'Trống', sortOrder: 1));
+      seedAccount(
+        server,
+        account(
+          'T',
+          name: 'Techcombank',
+          groupId: 'G',
+          initialBalance: vnd(1000000),
+        ),
+      );
+      seedAccount(
+        server,
+        account(
+          'M',
+          name: 'MoMo',
+          groupId: 'G',
+          hidden: true,
+          initialBalance: vnd(300000),
+        ),
+      );
+      return server;
+    }
+
+    testWidgets('the total and the groups as on S24: no hidden section, no '
+        'empty group, no button, after the Period card', (tester) async {
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(seeded()),
+      );
+      expect(find.byType(AccountSections), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
+      // The hidden MoMo still counts in the total.
+      expect(
+        find.text(formatMoney(vnd(1300000), AppLanguage.vi)),
+        findsOneWidget,
+      );
+      expect(find.text('Ngân hàng'), findsOneWidget);
+      expect(find.text('Techcombank'), findsOneWidget);
+      expect(find.text('MoMo'), findsNothing);
+      expect(find.text(vi.accountSectionHidden(1)), findsNothing);
+      expect(find.text('Trống'), findsNothing);
+      expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+      expect(
+        tester.getTopLeft(find.byType(AccountSections)).dy,
+        greaterThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
+      );
+    });
+
+    for (final role in HouseholdRole.values) {
+      testWidgets('${role.name}: a card opens S26 below Home (Story 3.13)', (
+        tester,
+      ) async {
+        final router = await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+          ledger: MemoryLedgerBackend(seeded()),
+        );
+        await tester.ensureVisible(find.text('Techcombank'));
+        await tester.tap(find.text('Techcombank'));
+        await tester.pumpAndSettle();
+        expect(currentPath(router), '/home/account/T');
+        expect(find.byType(AccountDetailScreen), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('account-detail-adjust')),
+          role == HouseholdRole.owner ? findsOneWidget : findsNothing,
+        );
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(currentPath(router), '/home');
+      });
+    }
+
+    testWidgets('shares the collapsed groups of S24', (tester) async {
+      final collapsed = MemoryCollapsedGroupsRepository()
+        ..stored['test-uid/$testHouseholdId'] = {'G'};
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(seeded()),
+        collapsedGroups: collapsed,
+      );
+      expect(find.text('Ngân hàng'), findsOneWidget);
+      expect(find.text('Techcombank'), findsNothing);
+      await tester.ensureVisible(find.text('Ngân hàng'));
+      await tester.tap(find.text('Ngân hàng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Techcombank'), findsOneWidget);
+      expect(collapsed.stored['test-uid/$testHouseholdId'], isEmpty);
+    });
+
+    testWidgets('only hidden accounts: the empty state', (tester) async {
+      final server = MemoryLedgerServer();
+      seedAccount(server, account('M', name: 'MoMo', hidden: true));
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsOneWidget);
+    });
+
+    testWidgets('before the ledger state emits at all: neither the groups '
+        'nor the empty state', (tester) async {
+      final never = StreamController<LedgerState?>();
+      addTearDown(never.close);
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        overrides: [ledgerStateProvider.overrideWith((ref) => never.stream)],
+      );
+      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsNothing);
+      expect(find.text(vi.homeCreateMoneyAccount), findsNothing);
+    });
+
+    testWidgets('while the ledger loads: neither the groups nor the empty '
+        'state', (tester) async {
+      final server = seeded()..reachable = false;
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      expect(find.byType(AccountSections), findsNothing);
+      expect(find.text(vi.emptyMoneyAccountsTitle), findsNothing);
+      server.reachable = true;
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountSections), findsOneWidget);
+    });
+
+    testWidgets('200% text at 360: nothing overflows', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await pumpShell(
+          tester,
+          households: FakeHouseholdRepository.owner(),
+          ledger: MemoryLedgerBackend(seeded()),
+          textScale: 2,
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 
@@ -613,5 +1123,297 @@ void main() {
         }
       });
     }
+  });
+
+  group('"Giao dịch gần đây" (UX-DR124)', () {
+    Finder recentRows() => find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('home-recent-') &&
+          widget is TransactionRow,
+    );
+
+    List<String> recentIds(WidgetTester tester) => [
+      for (final row in tester.widgetList<TransactionRow>(recentRows()))
+        row.entry.transaction.id,
+    ];
+
+    Future<void> scrollToRecent(WidgetTester tester) async {
+      await tester.ensureVisible(find.text(vi.homeRecentHeading));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('after "Số dư": the 5 newest rows (a fee is not a row), the '
+        'time as "Hôm nay, 10:15", and "Xem tất cả trong Sổ" to the book', (
+      tester,
+    ) async {
+      final router = await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(
+          bookLedger([
+            bookExpense,
+            bookIncome,
+            bookTransfer,
+            bookFee,
+            expense(
+              'now',
+              amount: vnd(15000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 10, 15),
+              createdBy: 'test-uid',
+            ),
+            expense(
+              'yesterday',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 12),
+            ),
+            expense(
+              'older',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: CalendarDay(2026, 11, 2),
+              occurredAt: localAt(CalendarDay(2026, 11, 2), 12),
+            ),
+            expense(
+              'oldest',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: CalendarDay(2026, 10, 2),
+              occurredAt: localAt(CalendarDay(2026, 10, 2), 12),
+            ),
+          ]),
+        ),
+      );
+      await scrollToRecent(tester);
+
+      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(vi.homeRecentHeading)).dy,
+        greaterThan(tester.getTopLeft(find.text(vi.homeBalancesHeading)).dy),
+      );
+      expect(recentIds(tester), [
+        'tx-chi',
+        'tx-ck',
+        'now',
+        'tx-thu',
+        'yesterday',
+      ]);
+      expect(homeRecentRow('tx-ck-fee'), findsNothing);
+      expect(
+        find.descendant(
+          of: homeRecentRow('now'),
+          matching: find.text('Ví • Minh • Hôm nay, 10:15'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: homeRecentRow('yesterday'),
+          matching: find.textContaining('Hôm qua, 12:00'),
+        ),
+        findsOneWidget,
+      );
+
+      final seeAll = find.byKey(const ValueKey('home-recent-see-all'));
+      expect(seeAll, findsOneWidget);
+      expect(find.text(vi.homeRecentSeeAll), findsOneWidget);
+      expect(
+        find.descendant(of: seeAll, matching: find.byIcon(Icons.arrow_forward)),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(seeAll);
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/book');
+    });
+
+    testWidgets('a household without transactions: "Chưa có Giao dịch nào." '
+        'and no "Xem tất cả"', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(bookLedger(const [])),
+      );
+      await scrollToRecent(tester);
+
+      expect(find.text(vi.homeRecentEmpty), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-recent-see-all')), findsNothing);
+      expect(recentRows(), findsNothing);
+    });
+
+    testWidgets('while the ledger loads: three skeleton rows, no progress '
+        'ring', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        ledger: TestLedger(bookLedger(), loaded: false),
+        settle: false,
+      );
+      await tester.pump(const Duration(seconds: 6));
+
+      final skeleton = tester.widget<BookSkeleton>(find.byType(BookSkeleton));
+      expect(skeleton.rowCount, 3);
+      expect(skeleton.withHeader, isFalse);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('home-recent-see-all')), findsNothing);
+    });
+
+    testWidgets('a waiting row has the pending pill; a row read as one '
+        'sentence', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(
+        tester,
+        location: '/home',
+        pending: MemoryPendingChangesRepository()
+          ..setPendingIds(testHouseholdId, {'tx-chi'}),
+      );
+      await scrollToRecent(tester);
+
+      expect(
+        find.descendant(
+          of: homeRecentRow('tx-chi'),
+          matching: find.byType(PendingSyncPill),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Chi 392.000 đồng, Ăn uống › Đi chợ, Ví, Lan, Hôm nay, 20:05, '
+          'chờ đồng bộ',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('a recent row deleted from S12 gives the focus to the next '
+      'row, the one before for the last, then "Chưa có Giao dịch nào."', (
+    tester,
+  ) async {
+    final server = bookServer([
+      bookExpenseAt('a', bookToday, 9),
+      bookExpenseAt('b', bookToday, 8),
+      bookExpenseAt('c', bookYesterday, 7),
+    ]);
+    await pumpRecord(tester, server);
+
+    Future<void> deleteRow(String id) async {
+      final row = homeRecentRow(id);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await deleteFromDetail(tester);
+      expect(homeRecentRow(id), findsNothing);
+    }
+
+    await deleteRow('b');
+    expect(hasFocusIn(homeRecentRow('c')), isTrue);
+    await deleteRow('c');
+    expect(hasFocusIn(homeRecentRow('a')), isTrue);
+    await deleteRow('a');
+    expect(find.byKey(const ValueKey('home-recent-empty')), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'RowFocus empty');
+  });
+
+  group('"N thay đổi cần xem lại" (Story 3.12)', () {
+    MemorySyncIssuesRepository twoToReview() => MemorySyncIssuesRepository(
+      issues: SyncIssues(
+        rejected: [
+          refusedChange(
+            'w1',
+            reason: RejectReason.olderEdit,
+            transactions: [bookExpense],
+            announced: true,
+          ),
+          refusedChange(
+            'w2',
+            reason: RejectReason.unknown,
+            transactions: [bookIncome],
+            announced: true,
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('a row of at least 48dp with the error icon and the count; '
+        'a tap opens the review', (tester) async {
+      final router = await pumpBook(
+        tester,
+        location: '/home',
+        overrides: [syncIssuesOverride(twoToReview())],
+      );
+      final row = find.byKey(const ValueKey('home-sync-review'));
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text(vi.syncReviewCount(2))),
+        findsOneWidget,
+      );
+      expect(vi.syncReviewCount(2), '2 thay đổi cần xem lại');
+      expect(
+        find.descendant(of: row, matching: find.byIcon(Icons.error_outline)),
+        findsOneWidget,
+      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      // One button for screen readers, as the other tappable rows.
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+        tester.getSemantics(row),
+        isSemantics(
+          label: vi.syncReviewCount(2),
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+      // Above the first section.
+      expect(
+        tester.getBottomLeft(row).dy,
+        lessThan(tester.getTopLeft(find.text(vi.homePeriodHeading)).dy),
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/sync-review');
+    });
+
+    testWidgets('nothing to review: no row', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        overrides: [syncIssuesOverride(MemorySyncIssuesRepository())],
+      );
+      expect(find.byKey(const ValueKey('home-sync-review')), findsNothing);
+    });
+
+    testWidgets('the row shows with the Safari warning too', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/home',
+        pending: MemoryPendingChangesRepository(
+          count: 2,
+          householdId: testHouseholdId,
+          oldestPendingAt: testNow.subtract(const Duration(hours: 25)),
+        ),
+        overrides: [
+          syncIssuesOverride(twoToReview()),
+          homeScreenHintServiceProvider.overrideWithValue(
+            FakeHomeScreenHintService(wasShown: true),
+          ),
+        ],
+      );
+      expect(find.byType(PendingSyncPill), findsNothing);
+      expect(find.byKey(const ValueKey('home-sync-review')), findsOneWidget);
+    });
   });
 }

@@ -3,14 +3,23 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
+import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -189,7 +198,7 @@ void main() {
     });
 
     testWidgets('content uses the 16 margin', (tester) async {
-      await pumpShell(tester, location: '/book');
+      await pumpShell(tester, location: '/reports');
 
       final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(emptyState.padding.left, AppSpacing.margin);
@@ -237,15 +246,29 @@ void main() {
       );
     });
 
-    testWidgets('tapping [+] opens nothing and throws nothing', (tester) async {
-      final router = await pumpShell(tester);
+    testWidgets('tapping [+] opens S11 on the expense tab; ✕ comes back '
+        'Home with the focus on [+]', (tester) async {
+      final router = await pumpShell(
+        tester,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+      );
 
       await tester.tap(find.byType(FabRecord));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(currentPath(router), '/transaction/new/expense');
+      expect(find.byType(RecordFormScreen), findsOneWidget);
+      expect(find.byType(AppBottomNav), findsNothing);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
       expect(currentPath(router), '/home');
       expect(_shownDestination(tester), AppDestination.home);
+      expect(
+        tester.widget<FabRecord>(find.byType(FabRecord)).focusNode!.hasFocus,
+        isTrue,
+      );
     });
 
     testWidgets('record button is labelled and has a tooltip', (tester) async {
@@ -309,7 +332,7 @@ void main() {
     });
 
     testWidgets('medium centres 680 between the system insets', (tester) async {
-      await pumpShell(tester, location: '/book', size: const Size(800, 800));
+      await pumpShell(tester, location: '/reports', size: const Size(800, 800));
       tester.view
         ..padding = const FakeViewPadding(left: 48)
         ..viewPadding = const FakeViewPadding(left: 48);
@@ -327,7 +350,7 @@ void main() {
     testWidgets('medium limits the content to 680, centred, margin 24', (
       tester,
     ) async {
-      await pumpShell(tester, location: '/book', size: const Size(700, 800));
+      await pumpShell(tester, location: '/reports', size: const Size(700, 800));
 
       expect(_topBar, findsOneWidget);
       expect(_bottomNav, findsOneWidget);
@@ -471,7 +494,9 @@ void main() {
     testWidgets('footer shows the signed-in user and the pending count', (
       tester,
     ) async {
-      final pending = MemoryPendingChangesRepository();
+      final pending = MemoryPendingChangesRepository(
+        householdId: testHouseholdId,
+      );
       await pumpShell(tester, size: expandedSize, pendingChanges: pending);
 
       final footer = tester.widget<SidebarFooter>(find.byType(SidebarFooter));
@@ -809,6 +834,14 @@ void main() {
                 expect(find.byType(EmptyState), findsNothing);
                 continue;
               }
+              if (destination == AppDestination.book) {
+                // The book since Story 3.10: no ledger here, so the Period
+                // card at 0 and the empty period.
+                expect(find.byType(BookBody), findsOneWidget);
+                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.text(l10n.bookEmptyPeriodTitle), findsOneWidget);
+                continue;
+              }
               if (destination == AppDestination.home) {
                 // Home of the household since Story 2.1.
                 expect(find.byType(HomeBody), findsOneWidget);
@@ -819,6 +852,40 @@ void main() {
                 // The hub since Story 2.3.
                 expect(find.byType(HouseholdHub), findsOneWidget);
                 expect(find.byType(EmptyState), findsNothing);
+                continue;
+              }
+              if (destination == AppDestination.moneyAccounts) {
+                // S24 since Story 3.4: no ledger here, so its own empty
+                // state, with the owner's button.
+                expect(find.byType(MoneyAccountsBody), findsOneWidget);
+                expect(find.text(l10n.emptyMoneyAccountsTitle), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.funds) {
+                // S29 since Story 3.5: no ledger here, so its own empty
+                // state, with the owner's button.
+                expect(find.byType(FundsBody), findsOneWidget);
+                expect(find.text(l10n.emptyFundsTitle), findsOneWidget);
+                expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.categories) {
+                // S30 since Story 3.6: no ledger here, so the empty state
+                // of the expense tab, with the owner's button.
+                expect(find.byType(CategoriesBody), findsOneWidget);
+                expect(
+                  find.text(l10n.emptyCategoriesExpenseTitle),
+                  findsOneWidget,
+                );
+                continue;
+              }
+              if (destination == AppDestination.householdSettings) {
+                // S23 since Story 3.6.
+                expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+                expect(
+                  find.text(l10n.householdSettingsSubcategories),
+                  findsOneWidget,
+                );
                 continue;
               }
               if (destination == AppDestination.householdMembers) {

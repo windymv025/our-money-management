@@ -13,6 +13,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -167,6 +168,43 @@ void main() {
           matching: find.text(vi.navSettings),
         ),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('on a wide window, the link to the trash (S33), which keeps '
+        'Cài đặt selected', (tester) async {
+      await _pumpSettings(
+        tester,
+        settings: FakeUserSettingsRepository(),
+        size: const Size(1280, 800),
+      );
+      final link = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is HubLinkRow &&
+              widget.destination == AppDestination.trash,
+        ),
+      );
+      expect(link, findsOneWidget);
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), '/household/trash');
+      expect(sidebarDestinationFor(pathOf(tester)), AppDestination.settings);
+    });
+
+    testWidgets('on a phone, no link to the trash in S34: the hub has it', (
+      tester,
+    ) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+      expect(
+        find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.byType(HubLinkRow),
+        ),
+        findsNothing,
       );
     });
   });

@@ -1,0 +1,810 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
+import 'package:our_money/data/firestore/sync/ledger_feed.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../../../support/fake_error_reporter.dart';
+import '../../../support/ledger_fixtures.dart';
+
+const LedgerScope _scope = LedgerScope(
+  householdId: 'h1',
+  uid: 'u1',
+  membershipId: 'm1',
+);
+
+final DateTime _edited = DateTime.utc(2026, 11, 30, 4);
+
+WriteStamp _stamp(String writeId, int? micros) => WriteStamp(
+  writeOp: WriteOp.create,
+  writeId: writeId,
+  editedAt: _edited,
+  updatedBy: 'u1',
+  serverUpdatedAt: micros == null
+      ? null
+      : DateTime.fromMicrosecondsSinceEpoch(micros, isUtc: true),
+);
+
+/// The stored document of [transaction], its sides stored as [accountId]
+/// and [toAccountId], at server time [micros] (`null`: pending).
+RawLedgerDoc _txDoc(
+  Transaction transaction, {
+  int? micros = 100,
+  String accountId = 'A',
+  String? toAccountId,
+  String writeId = 'w1',
+}) => RawLedgerDoc(
+  transaction.id,
+  _withoutPlaceholder(
+    TransactionDto.fromTransaction(
+      transaction,
+      accountId: accountId,
+      toAccountId: toAccountId,
+      stamp: _stamp(writeId, micros),
+    ).toMap(),
+  ),
+  serverMicros: micros,
+);
+
+RawLedgerDoc _accountDoc(Account account, {int? micros = 100}) => RawLedgerDoc(
+  account.id,
+  _withoutPlaceholder(
+    AccountDto.fromAccount(
+      account,
+      stamp: _stamp('w1', micros),
+      createdBy: 'u1',
+      createdAt: _edited,
+    ).toMap(),
+  ),
+  serverMicros: micros,
+);
+
+RawLedgerDoc _sideDoc(String transferId, String fundId) => RawLedgerDoc(
+  transferId,
+  TransferSideDto(
+    id: transferId,
+    side: TransferSide.source,
+    fundId: fundId,
+    createdBy: 'u1',
+    createdAt: _edited,
+    stamp: _stamp('w1', 100),
+  ).toMap(),
+  serverMicros: 100,
+);
+
+/// A pending write has `server_updated_at` null when read back.
+Map<String, Object?> _withoutPlaceholder(Map<String, Object?> map) => {
+  for (final entry in map.entries)
+    entry.key: entry.value is ServerTime ? null : entry.value,
+};
+
+ChannelSnapshot _server(List<RawLedgerDoc> docs) => ChannelSnapshot(docs);
+
+void main() {
+  late LedgerFeed feed;
+  late RecordingErrorReporter reporter;
+  late List<LedgerSourceState> emitted;
+
+  setUp(() {
+    reporter = RecordingErrorReporter();
+    feed = LedgerFeed(_scope, reporter: reporter);
+    emitted = [];
+    feed.states.listen(emitted.add);
+  });
+
+  tearDown(() => feed.close());
+
+  group('dedup', () {
+    test('the same (id, server_updated_at) again sends nothing', () async {
+      final doc = _txDoc(expense('e1', amount: vnd(1)));
+      expect(
+        feed.apply(LedgerChannel.sharedTransactions, _server([doc])),
+        isTrue,
+      );
+      expect(
+        feed.apply(LedgerChannel.sharedTransactions, _server([doc])),
+        isFalse,
+      );
+      await pumpEventQueue();
+      expect(emitted, hasLength(1));
+    });
+
+    test('a newer server time, or another pending write, is taken', () {
+      const channel = LedgerChannel.sharedTransactions;
+      feed.apply(channel, _server([_txDoc(expense('e1', amount: vnd(1)))]));
+      expect(
+        feed.apply(
+          channel,
+          _server([_txDoc(expense('e1', amount: vnd(2)), micros: 200)]),
+        ),
+        isTrue,
+      );
+      expect(feed.state.transactions['e1']!.amount, vnd(2));
+      expect(
+        feed.apply(
+          channel,
+          _server([_txDoc(expense('e1', amount: vnd(3)), micros: null)]),
+        ),
+        isTrue,
+      );
+      expect(
+        feed.apply(
+          channel,
+          _server([
+            _txDoc(expense('e1', amount: vnd(4)), micros: null, writeId: 'w2'),
+          ]),
+        ),
+        isTrue,
+      );
+      expect(feed.state.transactions['e1']!.amount, vnd(4));
+      expect(feed.state.transactionStamps['e1'], EntryStamp('w2', _edited));
+    });
+  });
+
+  group('mark', () {
+    const channel = LedgerChannel.sharedTransactions;
+
+    test('moves only on a snapshot from the server without pending writes, '
+        'to its highest server_updated_at', () {
+      final docs = [
+        _txDoc(expense('e1', amount: vnd(1)), micros: 300),
+        _txDoc(expense('e2', amount: vnd(1)), micros: 500),
+      ];
+      feed.apply(channel, ChannelSnapshot(docs, fromCache: true));
+      expect(feed.mark(channel), 0);
+      feed.apply(channel, ChannelSnapshot(docs, hasPendingWrites: true));
+      expect(feed.mark(channel), 0);
+      feed.apply(channel, ChannelSnapshot(docs));
+      expect(feed.mark(channel), 500);
+    });
+
+    test('never goes back', () {
+      feed
+        ..startFrom(channel, 900)
+        ..startFrom(channel, 100)
+        ..apply(
+          channel,
+          _server([_txDoc(expense('e1', amount: vnd(1)), micros: 400)]),
+        );
+      expect(feed.mark(channel), 900);
+    });
+
+    test('the base from the cache neither loads nor moves the mark', () {
+      feed.apply(
+        channel,
+        ChannelSnapshot(
+          [_txDoc(expense('e1', amount: vnd(1)))],
+          fromCache: true,
+          base: true,
+        ),
+      );
+      expect(feed.state.transactions, contains('e1'));
+      expect(feed.state.loadedChannels, isEmpty);
+      expect(feed.count(channel), 1);
+    });
+
+    test('a cache snapshot loads the channel, a server one syncs it', () {
+      feed.apply(channel, const ChannelSnapshot([], fromCache: true));
+      expect(feed.state.loadedChannels, {channel});
+      expect(feed.state.serverSyncedChannels, isEmpty);
+      expect(feed.isServerSynced(channel), isFalse);
+      feed.apply(channel, const ChannelSnapshot([]));
+      expect(feed.state.serverSyncedChannels, {channel});
+    });
+  });
+
+  group('entities (AD-4)', () {
+    test('accounts take the visibility of their zone', () {
+      feed
+        ..apply(
+          LedgerChannel.sharedAccounts,
+          _server([_accountDoc(account('A'))]),
+        )
+        ..apply(
+          LedgerChannel.privateAccounts,
+          _server([_accountDoc(account('F', type: AccountType.fund))]),
+        );
+      expect(
+        feed.state.accounts['A']!.visibility,
+        const AccountVisibility.shared(),
+      );
+      expect(
+        feed.state.accounts['F']!.visibility,
+        const AccountVisibility.private('m1'),
+      );
+      expect(feed.state.accountStamps['A'], EntryStamp('w1', _edited));
+    });
+
+    test('pf:me is the fund of its transfer side once it comes, '
+        'PrivateFundOf(me) until then', () {
+      final shared = _txDoc(
+        transfer('t1', amount: vnd(10), from: owned('F'), to: owned('A')),
+        accountId: 'pf:m1',
+        toAccountId: 'A',
+      );
+      feed.apply(LedgerChannel.sharedTransactions, _server([shared]));
+      expect(
+        (feed.state.transactions['t1']! as Transfer).from,
+        const AccountRef.privateFundOf('m1'),
+      );
+      feed.apply(
+        LedgerChannel.privateTransferSides,
+        _server([_sideDoc('t1', 'F')]),
+      );
+      final resolved = feed.state.transactions['t1']! as Transfer;
+      expect(resolved.from, owned('F'));
+      expect(resolved.to, owned('A'));
+    });
+
+    test("another member's pf: stays PrivateFundOf", () {
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        _server([
+          _txDoc(transfer('t1', amount: vnd(10)), toAccountId: 'pf:m2'),
+        ]),
+      );
+      expect(
+        (feed.state.transactions['t1']! as Transfer).to,
+        const AccountRef.privateFundOf('m2'),
+      );
+    });
+
+    test('a transaction in both zones: the live one wins', () {
+      final moment = DateTime.utc(2026);
+      feed
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(1), deletedAt: moment))]),
+        )
+        ..apply(
+          LedgerChannel.privateTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(2)))]),
+        );
+      expect(feed.state.transactions['e1']!.amount, vnd(2));
+      feed.apply(
+        LedgerChannel.privateTransactions,
+        _server([
+          _txDoc(expense('e1', amount: vnd(2), deletedAt: moment), micros: 200),
+        ]),
+      );
+      expect(feed.state.transactions['e1']!.amount, vnd(2));
+    });
+  });
+
+  group('unreadable documents', () {
+    test('are left out and reported once, with the collection only', () async {
+      const broken = RawLedgerDoc('secret-id', {
+        'id': 'secret-id',
+        'note': 'Lan lunch 392000',
+      }, serverMicros: 100);
+      final good = _txDoc(expense('e1', amount: vnd(1)));
+      feed
+        ..apply(LedgerChannel.sharedTransactions, _server([broken, good]))
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([RawLedgerDoc(broken.id, broken.data, serverMicros: 200)]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.transactions.keys, ['e1']);
+      expect(feed.count(LedgerChannel.sharedTransactions), 2);
+      final report = reporter.recorded.single;
+      expect(report.error, isA<LedgerReadError>());
+      expect('${report.error}', 'LedgerReadError(transactions)');
+      expect(report.reason, ledgerReadErrorReason);
+      expect('${report.error}${report.reason}', isNot(contains('secret')));
+    });
+
+    test('a document whose id field differs from its ID is unreadable', () {
+      final doc = _txDoc(expense('e1', amount: vnd(1)));
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        _server([RawLedgerDoc('other', doc.data, serverMicros: 100)]),
+      );
+      expect(feed.state.transactions, isEmpty);
+    });
+  });
+
+  group('account groups (Story 3.4)', () {
+    const channel = LedgerChannel.sharedAccountGroups;
+
+    RawLedgerDoc groupDoc(
+      String id, {
+      required int micros,
+      int sortOrder = 0,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        AccountGroupDto.fromGroup(
+          accountGroup(id, sortOrder: sortOrder),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads groups with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([groupDoc('G', micros: 100)]));
+      expect(feed.state.accountGroups['G'], accountGroup('G'));
+      expect(feed.state.accountGroupStamps['G'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([groupDoc('G', micros: 200, sortOrder: 3, writeId: 'w2')]),
+      );
+      expect(feed.state.accountGroups['G']!.sortOrder, 3);
+      expect(feed.state.accountGroupStamps['G'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable group is left out and reported with the collection '
+        'only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('G', {'id': 'G', 'name': 'Vàng'}, serverMicros: 1),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.accountGroups, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(account_groups)',
+      );
+    });
+
+    test('a known group that turns unreadable is removed with its stamp', () {
+      feed
+        ..apply(channel, _server([groupDoc('G', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('G', {
+              'id': 'G',
+              'name': 'Vàng',
+            }, serverMicros: 200),
+          ]),
+        );
+      expect(feed.state.accountGroups, isEmpty);
+      expect(feed.state.accountGroupStamps, isEmpty);
+    });
+
+    test('a full reload without a known group removes it', () {
+      feed
+        ..apply(channel, _server([groupDoc('G', micros: 100)]))
+        ..apply(
+          channel,
+          ChannelSnapshot([groupDoc('H', micros: 300)], replaceAll: true),
+        );
+      expect(feed.state.accountGroups.keys, ['H']);
+      expect(feed.state.accountGroupStamps.keys, ['H']);
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/account_groups');
+      expect(channelCollection(channel), 'account_groups');
+    });
+  });
+
+  group('categories (Story 3.6)', () {
+    const channel = LedgerChannel.sharedCategories;
+
+    RawLedgerDoc categoryDoc(
+      String id, {
+      required int micros,
+      int sortOrder = 0,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        CategoryDto.fromCategory(
+          category(id, sortOrder: sortOrder),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads categories with their stamps; a later version replaces '
+        'one', () {
+      feed.apply(channel, _server([categoryDoc('C', micros: 100)]));
+      expect(feed.state.categories['C'], category('C'));
+      expect(feed.state.categoryStamps['C'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([categoryDoc('C', micros: 200, sortOrder: 3, writeId: 'w2')]),
+      );
+      expect(feed.state.categories['C']!.sortOrder, 3);
+      expect(feed.state.categoryStamps['C'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('a document without the write protocol (a seed made before Story '
+        '3.6) is left out and reported with the collection only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('C', {
+            'id': 'C',
+            'name': 'Ăn uống',
+            'kind': 'expense',
+          }, serverMicros: 1),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.categories, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(categories)',
+      );
+    });
+
+    test('a known category that turns unreadable, or is missing from a full '
+        'reload, is removed with its stamp', () {
+      feed
+        ..apply(channel, _server([categoryDoc('C', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('C', {'id': 'C'}, serverMicros: 200),
+          ]),
+        );
+      expect(feed.state.categories, isEmpty);
+      expect(feed.state.categoryStamps, isEmpty);
+      feed
+        ..apply(channel, _server([categoryDoc('D', micros: 300)]))
+        ..apply(
+          channel,
+          ChannelSnapshot([categoryDoc('E', micros: 400)], replaceAll: true),
+        );
+      expect(feed.state.categories.keys, ['E']);
+      expect(feed.state.categoryStamps.keys, ['E']);
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/categories');
+      expect(channelCollection(channel), 'categories');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('templates (Story 3.14)', () {
+    const channel = LedgerChannel.sharedTemplates;
+
+    RawLedgerDoc templateDoc(
+      String id, {
+      required int micros,
+      String name = 'Đi chợ',
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        TemplateDto.fromTemplate(
+          template(id, name: name),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads templates with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([templateDoc('T', micros: 100)]));
+      expect(feed.state.templates['T'], template('T', name: 'Đi chợ'));
+      expect(feed.state.templateStamps['T'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([templateDoc('T', micros: 200, name: 'Cà phê', writeId: 'w2')]),
+      );
+      expect(feed.state.templates['T']!.name, 'Cà phê');
+      expect(feed.state.templateStamps['T'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable template is left out, reported with the collection '
+        'only, and removes a known one', () async {
+      feed
+        ..apply(channel, _server([templateDoc('T', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('T', {
+              'id': 'T',
+              'name': 'Đi chợ',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.templates, isEmpty);
+      expect(feed.state.templateStamps, isEmpty);
+      expect('${reporter.recorded.single.error}', 'LedgerReadError(templates)');
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/templates');
+      expect(channelCollection(channel), 'templates');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('replaceAll', () {
+    const channel = LedgerChannel.sharedTransactions;
+
+    test('replaces the channel, keeping what is newer than the read', () {
+      feed
+        ..apply(
+          channel,
+          _server([
+            _txDoc(expense('old', amount: vnd(1))),
+            _txDoc(expense('changed', amount: vnd(1))),
+            _txDoc(expense('pending', amount: vnd(1)), micros: null),
+            _txDoc(expense('later', amount: vnd(1)), micros: 900),
+            _txDoc(expense('newer', amount: vnd(5)), micros: 800),
+          ]),
+        )
+        ..apply(
+          channel,
+          ChannelSnapshot([
+            _txDoc(expense('changed', amount: vnd(2)), micros: 300),
+            _txDoc(expense('missed', amount: vnd(3)), micros: 50),
+            _txDoc(expense('newer', amount: vnd(4)), micros: 500),
+          ], replaceAll: true),
+        );
+      final transactions = feed.state.transactions;
+      expect(transactions.keys.toSet(), {
+        'changed',
+        'missed',
+        'pending',
+        'later',
+        'newer',
+      });
+      expect(transactions['changed']!.amount, vnd(2));
+      expect(transactions['newer']!.amount, vnd(5));
+      expect(feed.count(channel), 5);
+    });
+  });
+
+  test('watch sends the state first, then every change', () async {
+    feed.apply(
+      LedgerChannel.sharedAccounts,
+      _server([_accountDoc(account('A'))]),
+    );
+    final seen = <LedgerSourceState>[];
+    final subscription = feed.watch().listen(seen.add);
+    await pumpEventQueue();
+    feed.apply(
+      LedgerChannel.sharedAccounts,
+      _server([_accountDoc(account('B'))]),
+    );
+    await pumpEventQueue();
+    await subscription.cancel();
+    expect(seen.map((s) => s.accounts.keys.toSet()), [
+      {'A'},
+      {'A', 'B'},
+    ]);
+  });
+
+  test('channel paths follow the zone', () {
+    expect(
+      channelPath(_scope, LedgerChannel.sharedTransactions),
+      'households/h1/transactions',
+    );
+    expect(
+      channelPath(_scope, LedgerChannel.privateTransferSides),
+      'households/h1/private/m1/transfer_sides',
+    );
+  });
+
+  group('edit history (Story 3.12)', () {
+    /// The history document [id] of [after] (and [before]), its sides
+    /// stored as [accountId] / [toAccountId], by [by] at [at].
+    RawLedgerDoc historyDoc(
+      String id, {
+      required Transaction after,
+      Transaction? before,
+      String accountId = 'A',
+      String? toAccountId,
+      String by = 'u2',
+      DateTime? at,
+      WriteOp op = WriteOp.update,
+      Map<String, Object?> extra = const {},
+      Map<String, Object?>? rawBefore,
+    }) {
+      Map<String, Object?> content(Transaction transaction) =>
+          TransactionDto.fromTransaction(
+            transaction,
+            accountId: accountId,
+            toAccountId: toAccountId,
+            stamp: _stamp('w1', 100),
+          ).content();
+      return RawLedgerDoc(
+        id,
+        _withoutPlaceholder(
+          HistoryDto(
+            id: id,
+            transactionId: after.id,
+            before: rawBefore ?? (before == null ? null : content(before)),
+            after: content(after),
+            createdBy: by,
+            createdAt: at ?? _edited,
+            stamp: WriteStamp(
+              writeOp: op,
+              writeId: 'w1',
+              editedAt: at ?? _edited,
+              updatedBy: by,
+              serverUpdatedAt: DateTime.fromMicrosecondsSinceEpoch(
+                100,
+                isUtc: true,
+              ),
+            ),
+            extra: extra,
+          ).toMap(),
+        ),
+        serverMicros: 100,
+      );
+    }
+
+    test('a shared entry: before and after read, its writer and time, a '
+        'losing version marked', () {
+      final before = expense('t1', amount: vnd(392000), note: 'Đi chợ');
+      final after = expense('t1', amount: vnd(400000), note: 'Chợ sáng');
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc('h1', before: before, after: after),
+          historyDoc(
+            'h2',
+            before: before,
+            after: after,
+            extra: {'rejected_version': true},
+          ),
+        ]),
+      );
+
+      final entry = feed.state.history['h1']!;
+      expect(entry.transactionId, 't1');
+      expect(entry.op, WriteOp.update);
+      expect(entry.before!.amount, vnd(392000));
+      expect(entry.after.amount, vnd(400000));
+      expect(entry.after.note, 'Chợ sáng');
+      expect(entry.editedBy, 'u2');
+      expect(entry.editedAt, _edited);
+      expect(entry.rejectedVersion, isFalse);
+      expect(feed.state.history['h2']!.rejectedVersion, isTrue);
+    });
+
+    test('pf: sides read as those of the transaction: the fund of its '
+        'transfer side for pf:me', () {
+      final moved = transfer('t1', amount: vnd(10));
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc(
+            'h1',
+            before: moved,
+            after: moved,
+            accountId: 'pf:m1',
+            toAccountId: 'pf:m2',
+          ),
+        ]),
+      );
+      final unresolved = feed.state.history['h1']!.after as Transfer;
+      expect(unresolved.from, const AccountRef.privateFundOf('m1'));
+      expect(unresolved.to, const AccountRef.privateFundOf('m2'));
+
+      feed.apply(
+        LedgerChannel.privateTransferSides,
+        _server([_sideDoc('t1', 'F')]),
+      );
+      final resolved = feed.state.history['h1']!;
+      expect((resolved.after as Transfer).from, owned('F'));
+      expect((resolved.before! as Transfer).from, owned('F'));
+      expect(
+        (resolved.after as Transfer).to,
+        const AccountRef.privateFundOf('m2'),
+      );
+    });
+
+    test('a private entry keeps its real account IDs', () {
+      feed.apply(
+        LedgerChannel.privateHistory,
+        _server([
+          historyDoc(
+            'p1',
+            after: expense('t2', amount: vnd(5)),
+            accountId: 'F',
+            op: WriteOp.delete,
+          ),
+        ]),
+      );
+      final entry = feed.state.history['p1']!;
+      expect((entry.after as Expense).account, owned('F'));
+      expect(entry.op, WriteOp.delete);
+      expect(entry.before, isNull);
+    });
+
+    test('a before that cannot be read is null; an after that cannot be '
+        'read leaves the entry out, reported once without content', () async {
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        _server([
+          historyDoc(
+            'h1',
+            after: expense('t1', amount: vnd(1)),
+            rawBefore: const {'note': 'secret'},
+          ),
+          const RawLedgerDoc('h2', {
+            'id': 'h2',
+            'transaction_id': 't1',
+            'after': {'note': 'secret 392000'},
+          }, serverMicros: 100),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.history.keys, ['h1']);
+      expect(feed.state.history['h1']!.before, isNull);
+      final report = reporter.recorded.single;
+      expect('${report.error}', 'LedgerReadError(history)');
+      expect('${report.error}${report.reason}', isNot(contains('secret')));
+    });
+
+    test('a pending write the server refused is rolled back: gone once a '
+        'server snapshot without pending writes lacks it', () {
+      final kept = historyDoc('h-kept', after: expense('t1', amount: vnd(1)));
+      final pending = RawLedgerDoc(
+        'h-refused',
+        historyDoc('h-refused', after: expense('t1', amount: vnd(2))).data,
+      );
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        ChannelSnapshot([kept, pending], hasPendingWrites: true),
+      );
+      expect(feed.state.history.keys.toSet(), {'h-kept', 'h-refused'});
+      // From the cache: not proof of anything.
+      feed.apply(
+        LedgerChannel.sharedHistory,
+        ChannelSnapshot([kept], fromCache: true),
+      );
+      expect(feed.state.history.keys.toSet(), {'h-kept', 'h-refused'});
+      feed.apply(LedgerChannel.sharedHistory, _server([kept]));
+      expect(feed.state.history.keys, ['h-kept']);
+      expect(feed.count(LedgerChannel.sharedHistory), 1);
+    });
+
+    test('the history channels count for the first load', () {
+      for (final channel in LedgerChannel.values) {
+        if (channel == LedgerChannel.privateHistory) continue;
+        feed.apply(channel, _server(const []));
+      }
+      expect(
+        feed.state.loadedChannels,
+        isNot(contains(LedgerChannel.privateHistory)),
+      );
+      expect(LedgerChannel.sharedHistory.isPrivate, isFalse);
+      expect(LedgerChannel.privateHistory.isPrivate, isTrue);
+      expect(
+        channelPath(_scope, LedgerChannel.privateHistory),
+        'households/h1/private/m1/history',
+      );
+      expect(
+        channelPath(_scope, LedgerChannel.sharedHistory),
+        'households/h1/history',
+      );
+    });
+  });
+}

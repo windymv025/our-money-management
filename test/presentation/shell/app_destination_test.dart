@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
@@ -52,6 +53,35 @@ void main() {
     expect(AppRoutes.categories, '/household/categories');
     expect(AppRoutes.householdMembers, '/household/members');
     expect(AppRoutes.settings, '/household/settings');
+    expect(AppRoutes.householdSettings, '/household/household-settings');
+    expect(AppRoutes.trash, '/household/trash');
+    expect(AppRoutes.editTransaction('tx/1'), '/transaction/edit/tx%2F1');
+    expect(AppRoutes.deletedMoneyAccounts, '/money-account/deleted');
+  });
+
+  test('category form routes', () {
+    expect(
+      AppRoutes.newCategory(CategoryKind.expense),
+      '/category/new/expense',
+    );
+    expect(
+      AppRoutes.newCategory(CategoryKind.income, parentId: 'p 1'),
+      '/category/new/income?parent=p+1',
+    );
+    expect(AppRoutes.editCategory('c/1'), '/category/edit/c%2F1');
+  });
+
+  test('household settings is not a sidebar item', () {
+    expect(
+      AppDestination.sidebarItems,
+      isNot(contains(AppDestination.householdSettings)),
+    );
+  });
+
+  test('the trash is a child of Hộ, not a sidebar item', () {
+    expect(AppDestination.trash.tab, AppDestination.household);
+    expect(AppDestination.trash.childSegment, 'trash');
+    expect(AppDestination.sidebarItems, isNot(contains(AppDestination.trash)));
   });
 
   test('icons are outlined at rest and filled when selected', () {
@@ -107,9 +137,25 @@ void main() {
       );
     });
 
+    test('household settings select Hộ & Thành viên (UX-DR127)', () {
+      expect(
+        sidebarDestinationFor('/household/household-settings'),
+        AppDestination.householdMembers,
+      );
+    });
+
+    test('the trash selects Cài đặt, where it opens from on expanded '
+        'windows', () {
+      expect(
+        sidebarDestinationFor('/household/trash'),
+        AppDestination.settings,
+      );
+    });
+
     test('routes outside the shell select nothing', () {
       expect(sidebarDestinationFor('/'), isNull);
       expect(sidebarDestinationFor('/test-edit'), isNull);
+      expect(sidebarDestinationFor('/transaction/edit/tx-1'), isNull);
     });
   });
 
@@ -147,5 +193,25 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     expect(l10n.pendingSyncCount(1), '1 change pending sync');
     expect(l10n.pendingSyncCount(3), '3 changes pending sync');
+  });
+
+  test('S12 is below Home and the book; the sidebar keeps the tab', () {
+    expect(
+      AppRoutes.transactionDetail(AppDestination.book, 'tx-1'),
+      '/book/transaction/tx-1',
+    );
+    expect(
+      AppRoutes.transactionDetail(AppDestination.home, 'a b'),
+      '/home/transaction/a%20b',
+    );
+    expect(AppRoutes.transactionDetailSegment, 'transaction/:transactionId');
+    expect(
+      sidebarDestinationFor('/book/transaction/tx-1'),
+      AppDestination.book,
+    );
+    expect(
+      sidebarDestinationFor('/home/transaction/tx-1'),
+      AppDestination.home,
+    );
   });
 }

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:our_money/data/firestore/cache_clear_marker.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/error_reporter.dart';
 
@@ -47,6 +49,11 @@ final class ClearLocalDataFailedError implements Exception {
 /// `clearPersistence` created, with the persistent cache: in that session
 /// the shared-computer choice cannot switch to a memory cache.
 ///
+/// Before clearing the cache, both [clear] and [clearLeftovers] remove
+/// every ledger sync mark from [marks] (AD-21): a mark must never outlive
+/// the cache it describes. They also move the cache [epoch] on (AD-20): the
+/// SDK's pending writes go with the cache.
+///
 /// Never throws: a failure goes to [reporter] once as a
 /// [ClearLocalDataFailedError] with the error code only, and sign-out goes
 /// on.
@@ -58,6 +65,8 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
     this.reporter,
     FirebaseFirestore? firestore,
     CacheClearMarker? marker,
+    this.marks,
+    this.epoch,
     this.isWeb = kIsWeb,
   }) : _firestoreOverride = firestore,
        marker = marker ?? createCacheClearMarker();
@@ -71,6 +80,12 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
   /// Remembers that the cache still has to be cleared.
   final CacheClearMarker marker;
 
+  /// The ledger sync marks, removed before the cache is cleared.
+  final SyncMarks? marks;
+
+  /// The cache epoch, moved on when the cache is cleared.
+  final CacheEpoch? epoch;
+
   /// Whether the app runs on web, where a failed [clear] leaves the
   /// [marker].
   final bool isWeb;
@@ -80,6 +95,7 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
 
   @override
   Future<void> clear() async {
+    await _clearMarks();
     final code = await _attempt(() async {
       final firestore = _firestore;
       await firestore.terminate();
@@ -93,6 +109,7 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
   @override
   Future<bool> clearLeftovers() async {
     if (!marker.isSet) return false;
+    await _clearMarks();
     final code = await _attempt(() => _firestore.clearPersistence());
     if (code != null) {
       _report(code);
@@ -102,6 +119,22 @@ class FirestoreLocalDataRepository implements LocalDataRepository {
     // A mark that could not be removed would clear and reload at every
     // start: go on without the reload instead.
     return !marker.isSet;
+  }
+
+  /// Removes every ledger sync mark and moves the cache epoch on; never
+  /// throws.
+  Future<void> _clearMarks() async {
+    try {
+      await marks?.clearAll();
+    } on Object {
+      // Never throws by contract; a mark left behind is not used once the
+      // cache holds fewer documents than its count.
+    }
+    try {
+      await epoch?.bump();
+    } on Object {
+      // Never throws by contract.
+    }
   }
 
   /// Runs [action]; returns `null` when it worked, otherwise the error code

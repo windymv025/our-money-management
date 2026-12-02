@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -39,14 +40,22 @@ Future<void> takeScreenshot(
       await shot;
     } else {
       // Android screenshots are not part of the CI GIF (web): a stuck one
-      // must not hang the whole run.
-      await shot.timeout(
-        androidScreenshotTimeout,
-        onTimeout: () {
-          debugPrint('Screenshot "$name" timed out; continuing without it.');
-          return const <int>[];
-        },
-      );
+      // must not hang the whole run, and one the device fails to copy
+      // ("Could not copy the pixels", a PixelCopy timeout) must not fail it.
+      try {
+        await shot.timeout(
+          androidScreenshotTimeout,
+          onTimeout: () {
+            debugPrint('Screenshot "$name" timed out; continuing without it.');
+            return const <int>[];
+          },
+        );
+      } on PlatformException catch (error) {
+        debugPrint(
+          'Screenshot "$name" failed (${error.message}); continuing '
+          'without it.',
+        );
+      }
     }
   } finally {
     frames.cancel();

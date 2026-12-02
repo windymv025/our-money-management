@@ -23,10 +23,14 @@ const double fabRecordOffsetY = -20;
 /// has keyboard focus.
 class FabRecord extends StatelessWidget {
   /// Creates the record button.
-  const new({super.key, required this.onPressed});
+  const new({super.key, required this.onPressed, this.focusNode});
 
   /// Called when the button is pressed.
   final VoidCallback onPressed;
+
+  /// The focus of the button, or `null` for its own: the record form gives
+  /// the focus back to it when it closes.
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,7 @@ class FabRecord extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onPressed,
+                  focusNode: focusNode,
                   customBorder: shape,
                   focusColor: Colors.transparent,
                   child: SizedBox.square(

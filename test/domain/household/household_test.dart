@@ -101,13 +101,38 @@ void main() {
       },
       Map<String, Object?>? period = const {'start_day': 5},
       Map<String, Object?>? currency = const {'main_currency': 'USD'},
+      Map<String, Object?>? display,
     }) => currentHouseholdFrom(
       householdId: 'h1',
       household: household,
       member: member,
       period: period,
       currency: currency,
+      display: display,
     );
+
+    test('subcategories are on unless settings/display turns them off '
+        '(Story 3.6)', () {
+      expect(read()!.subcategoriesEnabled, isTrue);
+      for (final display in <Map<String, Object?>>[
+        const {},
+        const {'subcategories_enabled': null},
+        const {'subcategories_enabled': 'false'},
+        const {'subcategories_enabled': 0},
+        const {'subcategories_enabled': true},
+      ]) {
+        expect(
+          read(display: display)!.subcategoriesEnabled,
+          isTrue,
+          reason: '$display',
+        );
+      }
+      final off = read(display: const {'subcategories_enabled': false})!;
+      expect(off.subcategoriesEnabled, isFalse);
+      // Part of equality, so a change reaches the screens.
+      expect(off, isNot(read()));
+      expect(off.hashCode, isNot(read()!.hashCode));
+    });
 
     test('reads the household, the role and both settings', () {
       expect(

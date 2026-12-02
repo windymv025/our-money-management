@@ -11,12 +11,24 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
+import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
-import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -72,6 +84,22 @@ class _FakeBackend implements BackendInitializer {
   }
 }
 
+/// A memory ledger backend that records the scope of every source made.
+final class _RecordingLedgerBackend implements LedgerBackend {
+  final MemoryLedgerBackend _inner = MemoryLedgerBackend(MemoryLedgerServer());
+  final List<LedgerScope> sources = [];
+
+  @override
+  LedgerSource source(LedgerScope scope) {
+    sources.add(scope);
+    return _inner.source(scope);
+  }
+
+  @override
+  LedgerWriter writer(LedgerScope scope, AccountLookup accounts) =>
+      _inner.writer(scope, accounts);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -107,6 +135,7 @@ void main() {
       final members = FakeMembersRepository();
       final connectivity = FakeConnectivityService();
       final reloads = FakePageReloader();
+      final ledger = _RecordingLedgerBackend();
       bootstrap(
         Flavor.dev,
         target: target,
@@ -119,10 +148,21 @@ void main() {
         analytics: analytics,
         settings: settings,
         localData: localData,
+        ledger: ledger,
         connectivity: connectivity,
         reload: reloads.call,
       );
       await tester.pumpAndSettle();
+
+      // The root widget alone started the sync of the household shown,
+      // before this test read any ledger provider.
+      expect(ledger.sources, [
+        const LedgerScope(
+          householdId: testHouseholdId,
+          uid: 'test-uid',
+          membershipId: 'm-$testHouseholdId',
+        ),
+      ]);
 
       // Nothing was left to clear: the app runs, without a reload.
       expect(localData.leftoverClears, 1);
@@ -142,8 +182,18 @@ void main() {
       expect(container.read(userSettingsRepositoryProvider), same(settings));
       expect(container.read(localDataRepositoryProvider), same(localData));
       expect(container.read(householdRepositoryProvider), same(households));
+      // Household settings (S23) write through the Firestore adapter.
+      expect(
+        container.read(householdSettingsRepositoryProvider),
+        isA<FirestoreHouseholdSettingsRepository>(),
+      );
       expect(container.read(membersRepositoryProvider), same(members));
       expect(container.read(connectivityServiceProvider), same(connectivity));
+      // One ledger store for the household shown, on the backend given.
+      expect(container.read(ledgerBackendProvider), same(ledger));
+      expect(container.read(ledgerStoreProvider), isNotNull);
+      expect(ledger.sources, hasLength(1));
+      expect(container.read(deviceLockProvider), isA<InProcessDeviceLock>());
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
       addTearDown(LicenseRegistry.reset);
@@ -192,6 +242,7 @@ void main() {
         analytics: FakeAnalyticsService(),
         settings: FakeUserSettingsRepository(),
         localData: localData,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
         isWeb: false,
       );
       await tester.pumpAndSettle();
@@ -237,6 +288,7 @@ void main() {
         consent: FakeConsentRepository.accepted(),
         analytics: FakeAnalyticsService(),
         localData: localData,
+        ledger: MemoryLedgerBackend(MemoryLedgerServer()),
         connectivity: FakeConnectivityService(),
         reload: reloads.call,
         isWeb: true,
@@ -296,6 +348,49 @@ void main() {
       expect(localData, isA<FirestoreLocalDataRepository>());
       localData as FirestoreLocalDataRepository;
       expect(localData.reporter, same(reporter));
+      // The note suggestions are kept in `users/{uid}/note_suggestions`
+      // (Story 3.15).
+      final noteSuggestions = container.read(noteSuggestionRepositoryProvider);
+      expect(noteSuggestions, isA<FirestoreNoteSuggestionRepository>());
+      noteSuggestions as FirestoreNoteSuggestionRepository;
+      expect(noteSuggestions.reporter, same(reporter));
+      // The ledger syncs on Firestore, its marks cleared with the cache.
+      final ledger = container.read(ledgerBackendProvider)!;
+      expect(ledger, isA<FirestoreLedgerBackend>());
+      ledger as FirestoreLedgerBackend;
+      expect(ledger.reporter, same(reporter));
+      expect(ledger.marks, isNotNull);
+      expect(ledger.marks, same(localData.marks));
+      // One cache epoch, moved on by the local data and the sources, and
+      // one outbox: the writers' and the pending-change count's.
+      expect(ledger.epoch, isNotNull);
+      expect(ledger.epoch, same(localData.epoch));
+      final outbox = container.read(pendingChangesRepositoryProvider);
+      expect(outbox, isA<LedgerOutbox>());
+      expect(ledger.outbox, same(outbox));
+      // The same outbox keeps the refused changes (Story 3.12).
+      expect(container.read(syncIssuesRepositoryProvider), same(outbox));
+      // Kept in memory only on a shared computer (AD-15).
+      expect(
+        (outbox as LedgerOutbox).storage,
+        isA<SessionAwareOutboxStorage>(),
+      );
+      // It settles under the app's device lock, only while online.
+      expect(outbox.lock, same(container.read(deviceLockProvider)));
+      expect(
+        outbox.isOnline,
+        container.read(connectivityServiceProvider).isOnline,
+      );
+      // The collapsed account groups stay on this device, in memory only
+      // on a shared computer (Story 3.4).
+      expect(
+        container.read(collapsedGroupsRepositoryProvider),
+        isA<SessionAwareCollapsedGroupsRepository>(),
+      );
+      expect(
+        container.read(recordDraftRepositoryProvider),
+        isA<SessionAwareRecordDraftRepository>(),
+      );
       final households = container.read(householdRepositoryProvider);
       expect(households, isA<FirestoreHouseholdRepository>());
       households as FirestoreHouseholdRepository;
@@ -316,12 +411,8 @@ void main() {
         container.read(homeScreenHintServiceProvider),
         isA<NoHomeScreenHintService>(),
       );
-      // Sign-out has no push notifications and no pending changes yet.
+      // Sign-out has no push notifications yet.
       expect(container.read(pushServiceProvider), isA<NoopPushService>());
-      expect(
-        container.read(pendingChangesRepositoryProvider),
-        isA<MemoryPendingChangesRepository>(),
-      );
       // Tests run on the VM, as Android does; web gets the no-op service.
       expect(
         container.read(analyticsServiceProvider),

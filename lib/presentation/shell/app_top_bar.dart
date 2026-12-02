@@ -43,6 +43,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.leading = AppTopBarLeading.none,
     this.titleWidget,
+    this.onLeadingPressed,
   });
 
   /// The title.
@@ -54,6 +55,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// The button before the title.
   final AppTopBarLeading leading;
 
+  /// What the back or close button does; `null` pops the route.
+  final VoidCallback? onLeadingPressed;
+
   @override
   Size get preferredSize => const Size.fromHeight(double.maxFinite);
 
@@ -63,8 +67,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     final highContrast = MediaQuery.highContrastOf(context);
     final button = switch (leading) {
       AppTopBarLeading.none => null,
-      AppTopBarLeading.back => const BackButton(),
-      AppTopBarLeading.close => const CloseButton(),
+      AppTopBarLeading.back => BackButton(onPressed: onLeadingPressed),
+      AppTopBarLeading.close => CloseButton(onPressed: onLeadingPressed),
     };
     final bar = SafeArea(
       bottom: false,

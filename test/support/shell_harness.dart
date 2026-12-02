@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,15 +7,20 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/services/connectivity_service.dart';
+import 'package:our_money/services/home_screen_hint_service.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_household_repository.dart';
+import 'fake_household_settings_repository.dart';
 import 'fake_local_data_repository.dart';
 import 'fake_members_repository.dart';
 import 'fake_user_settings_repository.dart';
@@ -44,7 +50,13 @@ const Size expandedSize = Size(1280, 800);
 /// one that opens) and invite links at [inviteOrigin] (by default
 /// [testInviteOrigin]; none unless [withInviteOrigin]), with the user
 /// settings of [settings] (by default a [FakeUserSettingsRepository]),
-/// online or not as [connectivity] says (by default always online). Lets
+/// online or not as [connectivity] says (by default always online), in
+/// the browser [homeScreenHint] describes (by default none), with the
+/// ledger of [ledger] (by default none) and the collapsed account groups
+/// of [collapsedGroups] (by default kept in memory), the household
+/// settings written through [householdSettings] (by default a
+/// [FakeHouseholdSettingsRepository] on [households] when it is a fake),
+/// and [overrides] on top of them. Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
@@ -64,8 +76,14 @@ Future<GoRouter> pumpShell(
   Uri? inviteOrigin,
   bool withInviteOrigin = true,
   ConnectivityService? connectivity,
+  HomeScreenHintService? homeScreenHint,
+  LedgerBackend? ledger,
+  CollapsedGroupsRepository? collapsedGroups,
+  HouseholdSettingsRepository? householdSettings,
+  List<Override> overrides = const [],
   bool settle = true,
 }) async {
+  final householdRepository = households ?? FakeHouseholdRepository.owner();
   setUpTestView(
     tester,
     size: size,
@@ -102,8 +120,14 @@ Future<GoRouter> pumpShell(
           pendingChanges ?? MemoryPendingChangesRepository(),
         ),
         pageReloaderProvider.overrideWithValue(FakePageReloader().call),
-        householdRepositoryProvider.overrideWithValue(
-          households ?? FakeHouseholdRepository.owner(),
+        householdRepositoryProvider.overrideWithValue(householdRepository),
+        householdSettingsRepositoryProvider.overrideWithValue(
+          householdSettings ??
+              FakeHouseholdSettingsRepository(
+                householdRepository is FakeHouseholdRepository
+                    ? householdRepository
+                    : null,
+              ),
         ),
         appClockProvider.overrideWithValue(testClock),
         membersRepositoryProvider.overrideWithValue(
@@ -115,6 +139,12 @@ Future<GoRouter> pumpShell(
         ),
         if (connectivity != null)
           connectivityServiceProvider.overrideWithValue(connectivity),
+        if (homeScreenHint != null)
+          homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
+        if (ledger != null) ledgerBackendProvider.overrideWithValue(ledger),
+        if (collapsedGroups != null)
+          collapsedGroupsRepositoryProvider.overrideWithValue(collapsedGroups),
+        ...overrides,
       ],
       child: MaterialApp.router(
         routerConfig: router,

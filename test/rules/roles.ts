@@ -101,6 +101,12 @@ export const RECORDERS = holdersOf('record_transactions');
  */
 export const ACCOUNT_MANAGERS = holdersOf('manage_accounts_and_categories');
 
+/**
+ * Roles that manage their own private funds (`manage_own_private_funds`),
+ * which is also who writes their own private zone (Story 3.2).
+ */
+export const PRIVATE_FUND_MANAGERS = holdersOf('manage_own_private_funds');
+
 /** Roles that manage members (`manage_members`): the owner only. */
 export const OWNER_ONLY = holdersOf('manage_members');
 
@@ -191,11 +197,22 @@ export async function seedRoleHousehold(
     }
     batch.set(db.doc(`households/${hid}/settings/period`), { start_day: 1, server_updated_at: at });
     batch.set(db.doc(`households/${hid}/settings/currency`), { main_currency: 'VND', server_updated_at: at });
+    // As `createHousehold` seeds it: with the write protocol (Story 3.6).
     batch.set(db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`), {
       id: ROLE_CATEGORY_ID,
       name: 'Ăn uống',
       kind: 'expense',
+      parent_id: null,
+      sort_order: 0,
+      hidden: false,
       deleted_at: null,
+      created_by: ROLE_UIDS.owner,
+      created_at: at,
+      write_op: 'create',
+      write_id: 'w-seed',
+      edited_at: at,
+      updated_by: ROLE_UIDS.owner,
+      schema_version: 1,
       server_updated_at: at,
     });
     await batch.commit();

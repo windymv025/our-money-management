@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/cache_clear_marker.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
 
 import '../../support/fake_error_reporter.dart';
 
@@ -126,6 +128,91 @@ void main() {
     await expectLater(broken.clear(), completes);
   });
 
+  group('ledger sync marks (AD-21)', () {
+    test('clear removes every ledger mark before the cache', () async {
+      final marks = _OrderedMarks(firestore.calls);
+      await marks.write(
+        ledgerMarkKey('h1', sharedZone, 'transactions'),
+        const SyncMark(500, 3),
+      );
+      await marks.write(
+        ledgerMarkKey('h1', 'm1', 'accounts'),
+        const SyncMark(400, 1),
+      );
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marks: marks,
+      ).clear();
+
+      expect(firestore.calls, [
+        'clearAllMarks',
+        'terminate',
+        'clearPersistence',
+      ]);
+      expect(marks.marks, isEmpty);
+    });
+
+    test('clear moves the cache epoch on before the cache goes', () async {
+      final epoch = _OrderedEpoch(firestore.calls);
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marks: _OrderedMarks(firestore.calls),
+        epoch: epoch,
+      ).clear();
+
+      expect(firestore.calls, [
+        'clearAllMarks',
+        'bumpEpoch',
+        'terminate',
+        'clearPersistence',
+      ]);
+      expect(await epoch.read(), 1);
+    });
+
+    test('clearLeftovers moves the epoch on only when it clears', () async {
+      final epoch = _OrderedEpoch(firestore.calls);
+      final marker = _FakeMarker();
+      final repository = FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marker: marker,
+        epoch: epoch,
+        isWeb: true,
+      );
+      expect(await repository.clearLeftovers(), isFalse);
+      expect(await epoch.read(), 0);
+
+      marker.set();
+      expect(await repository.clearLeftovers(), isTrue);
+      expect(firestore.calls, ['bumpEpoch', 'clearPersistence']);
+      expect(await epoch.read(), 1);
+    });
+
+    test('an epoch that cannot move on does not stop the clearing', () async {
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        epoch: _ThrowingEpoch(),
+      ).clear();
+
+      expect(firestore.calls, ['terminate', 'clearPersistence']);
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('marks that cannot be removed do not stop the clearing', () async {
+      await FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marks: _ThrowingMarks(),
+      ).clear();
+
+      expect(firestore.calls, ['terminate', 'clearPersistence']);
+      expect(reporter.recorded, isEmpty);
+    });
+  });
+
   test('without a Firebase app nothing throws; the code is reported', () async {
     await expectLater(
       FirestoreLocalDataRepository(reporter: reporter).clear(),
@@ -243,6 +330,26 @@ void main() {
       expect(stuck.isSet, isTrue);
     });
 
+    test('clearLeftovers removes the ledger marks before the cache', () async {
+      marker.set();
+      final marks = _OrderedMarks(firestore.calls);
+      await marks.write(
+        ledgerMarkKey('h1', sharedZone, 'transactions'),
+        const SyncMark(500, 3),
+      );
+      final repository = FirestoreLocalDataRepository(
+        reporter: reporter,
+        firestore: firestore,
+        marker: marker,
+        marks: marks,
+        isWeb: true,
+      );
+
+      expect(await repository.clearLeftovers(), isTrue);
+      expect(firestore.calls, ['clearAllMarks', 'clearPersistence']);
+      expect(marks.marks, isEmpty);
+    });
+
     test('outside the web, the default mark is never set', () async {
       final repository = FirestoreLocalDataRepository(firestore: firestore);
       expect(repository.marker.isSet, isFalse);
@@ -262,4 +369,66 @@ class _ThrowingErrorReporter extends RecordingErrorReporter {
     bool fatal = false,
     String? reason,
   }) => throw StateError('reporter broken');
+}
+
+/// [SyncMarks] in memory that writes `clearAllMarks` into [calls] when
+/// cleared, to check the order against Firestore.
+class _OrderedMarks implements SyncMarks {
+  new(this.calls);
+
+  final List<String> calls;
+  final MemorySyncMarks _inner = MemorySyncMarks();
+
+  Map<String, SyncMark> get marks => _inner.marks;
+
+  @override
+  Future<SyncMark?> read(String key) => _inner.read(key);
+
+  @override
+  Future<void> write(String key, SyncMark mark) => _inner.write(key, mark);
+
+  @override
+  Future<void> clearAll() async {
+    calls.add('clearAllMarks');
+    await _inner.clearAll();
+  }
+}
+
+/// [SyncMarks] whose clearing throws, against the contract.
+class _ThrowingMarks implements SyncMarks {
+  @override
+  Future<SyncMark?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, SyncMark mark) async {}
+
+  @override
+  Future<void> clearAll() async => throw StateError('broken');
+}
+
+/// [CacheEpoch] in memory that writes `bumpEpoch` into [calls] when moved
+/// on, to check the order against Firestore.
+class _OrderedEpoch implements CacheEpoch {
+  new(this.calls);
+
+  final List<String> calls;
+  final MemoryCacheEpoch _inner = MemoryCacheEpoch();
+
+  @override
+  Future<int> read() => _inner.read();
+
+  @override
+  Future<void> bump() async {
+    calls.add('bumpEpoch');
+    await _inner.bump();
+  }
+}
+
+/// [CacheEpoch] whose bump throws, against the contract.
+class _ThrowingEpoch implements CacheEpoch {
+  @override
+  Future<int> read() async => 0;
+
+  @override
+  Future<void> bump() async => throw StateError('broken');
 }

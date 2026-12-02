@@ -20,6 +20,9 @@ import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/destination_page.dart'
+    show HubLinkRow;
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -86,6 +89,8 @@ String inviteShareMessage(
 ///   "Thu hồi", which asks first ([ConfirmDialog]). For anyone else both
 ///   are hidden, not greyed out, and the invites are not read
 ///   ([pendingInvitesProvider]); they go as soon as the role changes.
+/// - On expanded windows (no household hub), a row at the top opens
+///   household settings (S23).
 /// - At the end, once the members are read, "Rời Hộ" as [leaveOptionOf]
 ///   the user's role and the number of active members says
 ///   ([LeaveHouseholdSection]).
@@ -113,6 +118,10 @@ class MembersScreenBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Expanded windows have no household hub: household settings
+              // open from here (UX-DR127, "Household & members").
+              if (windowClassOf(context) == WindowClass.expanded)
+                const HubLinkRow(destination: AppDestination.householdSettings),
               if (canManage)
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -163,8 +172,10 @@ class MembersScreenBody extends ConsumerWidget {
 /// - [LeaveOption.leave]: "Rời Hộ" (in `error`) asks first: the user can
 ///   no longer read or write the book, their transactions stay, their
 ///   private funds here are deleted for good (nobody can see or restore
-///   them, the user included), so export to a file first. "Rời Hộ" then
-///   calls [HouseholdExitController.leave]: while it runs the button is
+///   them, the user included), so export to a file first. While N changes
+///   of this household wait to sync, it also says they will be dropped, and
+///   its button is "Bỏ thay đổi và rời Hộ". "Rời Hộ" then calls
+///   [HouseholdExitController.leave]: while it runs the button is
 ///   off with a progress ring; done, the app clears the device and opens
 ///   another household or S3. With no connection the snackbar says "Cần
 ///   mạng để rời Hộ" with "Thử lại"; any other failure shows its message.
@@ -194,22 +205,45 @@ class LeaveHouseholdSection extends ConsumerWidget {
     final controller = ref.read(householdExitControllerProvider.notifier);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => ConfirmDialog(
-        title: l10n.leaveHouseholdTitle(household.name),
-        body: l10n.leaveHouseholdBody,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: dialogContext.appColors.error,
+      builder: (dialogContext) => Consumer(
+        builder: (dialogContext, ref, _) {
+          final waiting = ref.watch(
+            pendingChangesProvider.select(
+              (changes) => changes.value?.of(household.id) ?? 0,
             ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.leaveHouseholdAction),
-          ),
-        ],
+          );
+          // Refused changes of this household go too (Story 3.12).
+          final refused = ref.watch(
+            syncIssuesProvider.select(
+              (issues) => issues.value?.lostIfDropped(household.id) ?? 0,
+            ),
+          );
+          return ConfirmDialog(
+            title: l10n.leaveHouseholdTitle(household.name),
+            body: [
+              l10n.leaveHouseholdBody,
+              if (waiting > 0) l10n.leaveHouseholdPendingBody(waiting),
+              if (refused > 0) l10n.householdExitRejectedBody(refused),
+            ].join('\n\n'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.commonCancel),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: dialogContext.appColors.error,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(
+                  waiting > 0 || refused > 0
+                      ? l10n.leaveHouseholdDiscardAndLeave
+                      : l10n.leaveHouseholdAction,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (!(confirmed ?? false) || !context.mounted) return;

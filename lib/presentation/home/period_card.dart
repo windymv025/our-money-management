@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
-import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -18,9 +19,9 @@ const double periodCardIconSize = 18;
 /// The Period card of Home (DESIGN `summary-card`): the current [period]
 /// with its days and which day today is, what remains (income minus
 /// expense), and the income and expense, all in [currency] and formatted
-/// for [language]. Always says what the figures leave out (FR-24, FR-13).
-///
-/// Until the book exists (Epic 3) the figures are 0.
+/// for [language]. Always says what the figures leave out (FR-24, FR-13):
+/// internal transfers are not in them (`incomeExpenseTotals`), their fees
+/// are in the expense.
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -41,10 +42,12 @@ class PeriodCard extends StatelessWidget {
   /// The language of the numbers and dates.
   final AppLanguage language;
 
-  /// The income of the period, in minor units of [currency].
+  /// The income of the period, in minor units of [currency]; negative
+  /// when reversals outweigh it.
   final int income;
 
-  /// The expense of the period, in minor units of [currency], not negative.
+  /// The expense of the period, in minor units of [currency]; negative
+  /// when refunds outweigh it (shown with `+`, as income).
   final int expense;
 
   @override
@@ -124,10 +127,11 @@ class PeriodCard extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            Text(
-              formatMoney(Money(remaining, currency), language),
+            MoneyText(
+              Money(remaining, currency),
+              language: language,
               style: AppTypography.currencyDisplay.copyWith(
-                color: remaining < 0 ? colors.expenseText : colors.primary,
+                color: colors.primary,
               ),
             ),
             Text(l10n.homePeriodScopeTransfers, style: caption),
@@ -141,8 +145,9 @@ class PeriodCard extends StatelessWidget {
                     icon: Icons.arrow_downward,
                     iconColor: colors.income,
                     label: l10n.homePeriodIncome,
-                    figure: formatMoney(Money(income, currency), language),
-                    figureColor: colors.incomeText,
+                    figure: Money(income, currency),
+                    tone: AmountTone.income,
+                    language: language,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.spaceSm),
@@ -151,8 +156,9 @@ class PeriodCard extends StatelessWidget {
                     icon: Icons.arrow_upward,
                     iconColor: colors.expense,
                     label: l10n.homePeriodExpense,
-                    figure: formatMoney(Money(expense, currency), language),
-                    figureColor: colors.expenseText,
+                    figure: Money(expense, currency),
+                    tone: AmountTone.expense,
+                    language: language,
                   ),
                 ),
               ],
@@ -167,21 +173,25 @@ class PeriodCard extends StatelessWidget {
       formatDay(day.year, day.month, day.day, language);
 }
 
-/// One `summary-card` tile: a tinted icon circle, a label and a figure.
+/// One `summary-card` tile: a tinted icon circle, a label and a figure
+/// signed and coloured by [tone]. The label already says "Thu" or "Chi", so
+/// the figure reads as the amount alone.
 class _PeriodTile extends StatelessWidget {
   const new({
     required this.icon,
     required this.iconColor,
     required this.label,
     required this.figure,
-    required this.figureColor,
+    required this.tone,
+    required this.language,
   });
 
   final IconData icon;
   final Color iconColor;
   final String label;
-  final String figure;
-  final Color figureColor;
+  final Money figure;
+  final AmountTone tone;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -223,9 +233,16 @@ class _PeriodTile extends StatelessWidget {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
-                    Text(
+                    MoneyText(
                       figure,
-                      style: AppTypography.labelLg.copyWith(color: figureColor),
+                      language: language,
+                      tone: tone,
+                      style: AppTypography.labelLg,
+                      semanticsLabel: spokenMoney(
+                        AppLocalizations.of(context),
+                        language,
+                        figure,
+                      ),
                     ),
                   ],
                 ),

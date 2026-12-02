@@ -36,8 +36,24 @@ enum AppDestination {
   /// Categories.
   categories('/household/categories', Icons.category_outlined, Icons.category),
 
+  /// Transaction templates (S31, Story 3.14). Not a sidebar item: on
+  /// expanded windows it opens from Settings, like the trash.
+  templates('/household/templates', Icons.bolt_outlined, Icons.bolt),
+
   /// Household and members.
   householdMembers('/household/members', Icons.people_outline, Icons.people),
+
+  /// Household settings (S23). Not a sidebar item: on expanded windows it
+  /// opens from Household and members (UX-DR127).
+  householdSettings(
+    '/household/household-settings',
+    Icons.tune_outlined,
+    Icons.tune,
+  ),
+
+  /// The trash (S33). Not a sidebar item: on expanded windows it opens
+  /// from Settings (EXPERIENCE "Settings › Trash").
+  trash('/household/trash', Icons.delete_outline, Icons.delete),
 
   /// Settings.
   settings('/household/settings', Icons.settings_outlined, Icons.settings);
@@ -100,7 +116,10 @@ enum AppDestination {
     moneyAccounts => l10n.navMoneyAccounts,
     funds => l10n.navFunds,
     categories => l10n.navCategories,
+    templates => l10n.navTemplates,
     householdMembers => l10n.navHouseholdMembers,
+    householdSettings => l10n.navHouseholdSettings,
+    trash => l10n.navTrash,
     settings => l10n.navSettings,
   };
 
@@ -120,7 +139,10 @@ enum AppDestination {
     moneyAccounts => l10n.emptyMoneyAccountsTitle,
     funds => l10n.emptyFundsTitle,
     categories => l10n.emptyCategoriesTitle,
+    templates => l10n.templatesEmptyTitle,
     householdMembers => l10n.emptyHouseholdMembersTitle,
+    householdSettings => l10n.emptyHouseholdSettingsTitle,
+    trash => l10n.trashEmptyTitle,
     settings => l10n.emptySettingsTitle,
   };
 
@@ -133,15 +155,20 @@ enum AppDestination {
     moneyAccounts => l10n.emptyMoneyAccountsBody,
     funds => l10n.emptyFundsBody,
     categories => l10n.emptyCategoriesBody,
+    templates => l10n.templatesEmptyBody,
     householdMembers => l10n.emptyHouseholdMembersBody,
+    householdSettings => l10n.emptyHouseholdSettingsBody,
+    trash => l10n.trashEmptyBody,
     settings => l10n.emptySettingsBody,
   };
 }
 
 /// The sidebar item to show as selected for the route [location] (a path):
 /// the destination whose path is the longest prefix of [location], whole
-/// segments only. The household hub (`/household`) has no sidebar item of
-/// its own and selects [AppDestination.householdMembers]. `null` when no
+/// segments only. The household hub (`/household`) and household settings
+/// have no sidebar item of their own and select
+/// [AppDestination.householdMembers]; the trash and the templates select
+/// [AppDestination.settings], where it opens from. `null` when no
 /// destination matches (such as the splash route).
 AppDestination? sidebarDestinationFor(String location) {
   AppDestination? best;
@@ -154,7 +181,10 @@ AppDestination? sidebarDestinationFor(String location) {
       best = destination;
     }
   }
-  return best == AppDestination.household
-      ? AppDestination.householdMembers
-      : best;
+  return switch (best) {
+    AppDestination.household ||
+    AppDestination.householdSettings => AppDestination.householdMembers,
+    AppDestination.trash || AppDestination.templates => AppDestination.settings,
+    _ => best,
+  };
 }

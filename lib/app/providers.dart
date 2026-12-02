@@ -1,26 +1,48 @@
-import 'dart:async' show Completer, StreamSubscription, unawaited;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart'
-    show Locale, WidgetsBinding, WidgetsBindingObserver;
+    show AppLifecycleListener, Locale, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:our_money/app/app_version.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/page_reload.dart';
+import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
+import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
+import 'package:our_money/domain/sync/sync_issues.dart'
+    as sync_issues
+    show syncReview;
+import 'package:our_money/domain/templates/template_use_cases.dart';
+import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
+import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/record_draft.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/backend_target.dart';
@@ -98,6 +120,14 @@ Stream<ConsentState?> consentState(Ref ref) {
 @Riverpod(keepAlive: true)
 HouseholdRepository householdRepository(Ref ref) =>
     throw UnimplementedError('householdRepositoryProvider must be overridden.');
+
+/// The app's single [HouseholdSettingsRepository] (S23, Story 3.6).
+/// Overridden in `bootstrap` with the Firestore adapter.
+@Riverpod(keepAlive: true)
+HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
+    throw UnimplementedError(
+      'householdSettingsRepositoryProvider must be overridden.',
+    );
 
 /// Every household membership of the signed-in user, whatever its status:
 /// `null` while nobody is signed in, loading until the server answered,
@@ -468,18 +498,155 @@ void authEmailLanguage(Ref ref) {
   );
 }
 
-/// The app's single [PendingChangesRepository]: a count that stays 0 until
-/// the outbox connects its real count (Epic 3). Tests override it.
+/// The app's single [PendingChangesRepository]: the outbox of the ledger
+/// (AD-20), which `bootstrap` overrides it with; by default a
+/// [MemoryPendingChangesRepository], where nothing waits. Tests override
+/// it.
 @Riverpod(keepAlive: true)
 PendingChangesRepository pendingChangesRepository(Ref ref) =>
     MemoryPendingChangesRepository();
 
-/// How many changes on this device are not on the server yet: loading until
-/// the repository answers, then every change. Sign-out waits for 0; the
-/// sidebar footer shows it.
+/// The changes on this device that are not on the server yet, by household:
+/// loading until the repository answers, then every change. Home shows the
+/// count of the household open; the long-unsynced warning reads the age of
+/// the oldest.
+@Riverpod(keepAlive: true)
+Stream<PendingChanges> pendingChanges(Ref ref) =>
+    ref.watch(pendingChangesRepositoryProvider).watch();
+
+/// How many changes on this device, in every household, are not on the
+/// server yet: loading until the repository answers, then every change.
+/// Sign-out waits for 0; the sidebar footer shows it.
 @Riverpod(keepAlive: true)
 Stream<int> pendingChangeCount(Ref ref) =>
     ref.watch(pendingChangesRepositoryProvider).watchCount();
+
+/// How long the oldest change may wait before Safari on an iPhone warns
+/// about it (EXPERIENCE §Đồng bộ, N = 24 hours).
+const Duration staleSyncAfter = Duration(hours: 24);
+
+/// The long-unsynced warning: how many changes wait (`count`) and whether
+/// the app runs in a Safari tab (`inTab`), where Safari may delete them.
+typedef StaleSyncWarning = ({int count, bool inTab});
+
+/// The long-unsynced warning of Safari on an iPhone (AD-18): non-`null`
+/// while the app runs in Safari on an iPhone (a tab or the Home Screen)
+/// and the oldest change waiting is at least [staleSyncAfter] old by the
+/// [appClockProvider]. It is worked out again right when the oldest change
+/// crosses that age.
+@Riverpod(keepAlive: true)
+StaleSyncWarning? staleSyncWarning(Ref ref) {
+  final hint = ref.watch(homeScreenHintServiceProvider);
+  if (!hint.onIphoneSafari) return null;
+  final pending = ref.watch(pendingChangesProvider).value;
+  final oldest = pending?.oldestPendingAt;
+  if (pending == null || oldest == null || pending.total == 0) return null;
+  final now = ref.watch(appClockProvider)();
+  final due = oldest.add(staleSyncAfter);
+  if (now.isBefore(due)) {
+    final timer = Timer(due.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+    return null;
+  }
+  return (count: pending.total, inTab: hint.inIphoneSafariTab);
+}
+
+/// The app's single [SyncIssuesRepository]: the outbox of the ledger
+/// (AD-20, Story 3.12), the same instance as the
+/// [pendingChangesRepositoryProvider], which `bootstrap` overrides it with;
+/// by default a [MemorySyncIssuesRepository], where nothing was refused.
+/// Tests override it.
+@Riverpod(keepAlive: true)
+SyncIssuesRepository syncIssuesRepository(Ref ref) =>
+    MemorySyncIssuesRepository();
+
+/// The refused batches and the receipts of this device, every household
+/// together: loading until the repository answers, then every change.
+/// S36 counts the refused batches of every household.
+@Riverpod(keepAlive: true)
+Stream<SyncIssues> syncIssues(Ref ref) =>
+    ref.watch(syncIssuesRepositoryProvider).watchIssues();
+
+/// What the open household shows of its sync issues
+/// ([sync_issues.syncReview]): the rows whose edit was not kept or was
+/// refused, the batches to review, and "N thay đổi cần xem lại".
+/// [SyncReview.none] while no household is open or the issues or the
+/// ledger load.
+@Riverpod(keepAlive: true)
+SyncReview syncReview(Ref ref) {
+  final scope = ref.watch(ledgerScopeProvider);
+  if (scope == null) return SyncReview.none;
+  final issues = ref.watch(syncIssuesProvider).value;
+  if (issues == null) return SyncReview.none;
+  final snapshot = ref.watch(ledgerStateProvider).value?.snapshot;
+  if (snapshot == null) return SyncReview.none;
+  return sync_issues.syncReview(
+    issues.of(scope.householdId),
+    snapshot,
+    scope.uid,
+  );
+}
+
+/// Runs [PendingChangesRepository.settle] while someone is signed in
+/// (AD-20): once at start, when the household shown is known (when one is
+/// open, after every channel of its [ledgerStoreProvider] had a snapshot
+/// from the server, so a lost cache was noticed first), each time the
+/// device is online again, and each time the app comes back to the
+/// foreground (Story 3.12: a refused batch is told why, a batch refused for
+/// a fast clock goes out once the clock is right).
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+void outboxSettler(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return;
+  final outbox = ref.watch(pendingChangesRepositoryProvider);
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  void settle() {
+    if (!disposed) unawaited(outbox.settle());
+  }
+
+  ref.listen(isOnlineProvider, (previous, next) {
+    if (next.value == true && previous?.value == false) settle();
+  });
+
+  try {
+    final lifecycle = AppLifecycleListener(onResume: settle);
+    ref.onDispose(lifecycle.dispose);
+  } on Object {
+    // No widgets binding (a test without one): no foreground to wait for.
+  }
+
+  // A store disposed before it synced (another household opened meanwhile)
+  // hands over to the store open now.
+  void settleOnceSynced() {
+    // Signed out meanwhile: nothing to settle for this user.
+    if (disposed || ref.read(authStateProvider).value?.uid != uid) return;
+    final store = ref.read(ledgerStoreProvider);
+    if (store == null) {
+      settle();
+      return;
+    }
+    unawaited(
+      store.serverSynced(LedgerChannel.values.toSet()).then((synced) {
+        if (disposed) return;
+        if (synced) {
+          settle();
+        } else {
+          settleOnceSynced();
+        }
+      }),
+    );
+  }
+
+  var started = false;
+  ref.listen(currentHouseholdIdProvider, (_, next) {
+    if (started || next.isLoading) return;
+    started = true;
+    settleOnceSynced();
+  }, fireImmediately: true);
+}
 
 /// The app's single [ConnectivityService]: [AlwaysOnlineConnectivityService]
 /// unless `bootstrap` overrides it with the platform's (`connectivity_plus`).
@@ -588,4 +755,264 @@ AppUpdateLauncher appUpdateLauncher(Ref ref) {
   final listing = playStoreListing(ref.watch(flavorProvider));
   final open = ref.watch(linkOpenerProvider);
   return () => open(listing);
+}
+
+/// The ledger's data adapter (AD-14). `null` by default, so no ledger is
+/// read; `bootstrap` overrides it with the Firestore adapter (its sync marks
+/// shared with the [localDataRepositoryProvider]), tests with the memory
+/// one.
+@Riverpod(keepAlive: true)
+LedgerBackend? ledgerBackend(Ref ref) => null;
+
+/// The lock that keeps a background task from running twice at once on this
+/// device (AD-21). [InProcessDeviceLock] by default; `bootstrap` overrides
+/// it with the platform's (Web Locks on web).
+@Riverpod(keepAlive: true)
+DeviceLock deviceLock(Ref ref) => InProcessDeviceLock();
+
+/// Whose ledger is open: the signed-in user, the household the app shows
+/// ([currentHouseholdIdProvider]) and their `active` membership in it;
+/// `null` while any of them is missing or loading.
+@Riverpod(keepAlive: true)
+LedgerScope? ledgerScope(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return null;
+  final householdId = ref.watch(
+    currentHouseholdIdProvider.select((id) => id.value),
+  );
+  if (householdId == null) return null;
+  final membershipId = ref.watch(
+    householdMembershipsProvider.select((memberships) {
+      for (final membership
+          in memberships.value ?? const <HouseholdMembership>[]) {
+        if (membership.householdId == householdId &&
+            membership.uid == uid &&
+            membership.isActive) {
+          return membership.membershipId;
+        }
+      }
+      return null;
+    }),
+  );
+  if (membershipId == null) return null;
+  return LedgerScope(
+    householdId: householdId,
+    uid: uid,
+    membershipId: membershipId,
+  );
+}
+
+/// The single [LedgerStore] of the open household (AD-2): `null` without a
+/// [ledgerBackendProvider] or a [ledgerScopeProvider]. A new scope (another
+/// household, user or membership, or sign-out) disposes the old store, which
+/// closes every listener and timer of its sync.
+///
+/// Watched by the root widget, so the sync runs while a household is open.
+@Riverpod(keepAlive: true)
+LedgerStore? ledgerStore(Ref ref) {
+  final backend = ref.watch(ledgerBackendProvider);
+  if (backend == null) return null;
+  final scope = ref.watch(ledgerScopeProvider);
+  if (scope == null) return null;
+  final store = LedgerStore(backend.source(scope));
+  ref.onDispose(() => unawaited(store.dispose()));
+  return store;
+}
+
+/// The ledger of the open household: `null` while there is no
+/// [ledgerStoreProvider], then the store's state and every change.
+@Riverpod(keepAlive: true)
+Stream<LedgerState?> ledgerState(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  if (store == null) return Stream.value(null);
+  return store.watch();
+}
+
+/// The [LedgerWriter] use cases write the open household's ledger through:
+/// the backend's writer behind an [OptimisticLedgerWriter], so each batch
+/// shows in the [ledgerStoreProvider] at once, and finding accounts
+/// (deleted ones too) in that store. `null` while there is no store.
+@Riverpod(keepAlive: true)
+LedgerWriter? ledgerWriter(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  final backend = ref.watch(ledgerBackendProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (store == null || backend == null || scope == null) return null;
+  return OptimisticLedgerWriter(
+    backend.writer(scope, (id) => store.current.snapshot.account(id)),
+    store,
+  );
+}
+
+/// The account use cases (Story 3.4) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+AccountUseCases? accountUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : AccountUseCases(writer);
+}
+
+/// The category use cases (Story 3.6) on the [ledgerWriterProvider]:
+/// `null` while there is no writer.
+@Riverpod(keepAlive: true)
+CategoryUseCases? categoryUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : CategoryUseCases(writer);
+}
+
+/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider]:
+/// `null` while there is no writer.
+@Riverpod(keepAlive: true)
+TransactionUseCases? transactionUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : TransactionUseCases(writer);
+}
+
+/// The transaction template use cases (Story 3.14) on the
+/// [ledgerWriterProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+TemplateUseCases? templateUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : TemplateUseCases(writer);
+}
+
+/// Where the unsaved record form is kept on this device: in memory by
+/// default; `bootstrap` overrides it with `shared_preferences` (memory only
+/// on a shared computer). Tests override it.
+@Riverpod(keepAlive: true)
+RecordDraftRepository recordDraftRepository(Ref ref) =>
+    MemoryRecordDraftRepository();
+
+/// Whether this run of the app has already looked for a record draft to
+/// open again (or opened the record form): it looks once per process, so a
+/// draft left by an app that was stopped opens S11 by itself once.
+@Riverpod(keepAlive: true)
+class RecordDraftChecked extends _$RecordDraftChecked {
+  @override
+  bool build() => false;
+
+  /// Notes that the check is done.
+  void markChecked() {
+    if (!state) state = true;
+  }
+}
+
+/// Where the collapsed account sections are kept on this device: in memory
+/// by default; `bootstrap` overrides it with `shared_preferences` (memory
+/// only on a shared computer). Tests override it.
+@Riverpod(keepAlive: true)
+CollapsedGroupsRepository collapsedGroupsRepository(Ref ref) =>
+    MemoryCollapsedGroupsRepository();
+
+/// The account sections whose collapsed state differs from the default
+/// ([isSectionCollapsed]) for the signed-in user in the open household,
+/// shared by S24 and Home: empty until the device answers, and while nobody
+/// is signed in or no household is open. [toggle] keeps the change on this
+/// device only (FR-7).
+@Riverpod(keepAlive: true)
+class CollapsedGroups extends _$CollapsedGroups {
+  String? _uid;
+  String? _householdId;
+  bool _changed = false;
+
+  @override
+  Set<String> build() {
+    final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+    final householdId = ref.watch(
+      currentHouseholdIdProvider.select((id) => id.value),
+    );
+    _uid = uid;
+    _householdId = householdId;
+    _changed = false;
+    if (uid != null && householdId != null) {
+      unawaited(
+        ref.read(collapsedGroupsRepositoryProvider).read(uid, householdId).then(
+          (keys) {
+            // A toggle before the device answered wins.
+            if (!ref.mounted || _changed) return;
+            if (_uid == uid && _householdId == householdId) state = keys;
+          },
+        ),
+      );
+    }
+    return const {};
+  }
+
+  /// Collapses section [key] when it is open, opens it when collapsed.
+  void toggle(String key) {
+    final uid = _uid;
+    final householdId = _householdId;
+    if (uid == null || householdId == null) return;
+    _changed = true;
+    final next = {...state};
+    if (!next.remove(key)) next.add(key);
+    state = next;
+    unawaited(
+      ref.read(collapsedGroupsRepositoryProvider).save(uid, householdId, next),
+    );
+  }
+}
+
+/// Runs the open household's background tasks after the server snapshots
+/// they need, under the [deviceLockProvider]; `null` while there is no
+/// [ledgerStoreProvider].
+@Riverpod(keepAlive: true)
+BackgroundTaskRunner? backgroundTaskRunner(Ref ref) {
+  final store = ref.watch(ledgerStoreProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (store == null || scope == null) return null;
+  return BackgroundTaskRunner(
+    store: store,
+    lock: ref.watch(deviceLockProvider),
+    householdId: scope.householdId,
+  );
+}
+
+/// Where the signed-in user's note suggestions are kept (Story 3.15): in
+/// memory by default; `bootstrap` overrides it with the Firestore adapter
+/// (`users/{uid}/note_suggestions`). Tests override it.
+@Riverpod(keepAlive: true)
+NoteSuggestionRepository noteSuggestionRepository(Ref ref) =>
+    MemoryNoteSuggestionRepository();
+
+/// The signed-in user's note suggestions for the open household, used last
+/// first: empty while nobody is signed in or no household is open, then
+/// every change. Only S11 reads it; [suggestNotes] picks what to show.
+@Riverpod(keepAlive: true)
+Stream<List<NoteSuggestion>> noteSuggestions(Ref ref) {
+  final scope = ref.watch(
+    ledgerScopeProvider.select(
+      (scope) => scope == null
+          ? null
+          : (uid: scope.uid, householdId: scope.householdId),
+    ),
+  );
+  if (scope == null) return Stream.value(const []);
+  return ref
+      .watch(noteSuggestionRepositoryProvider)
+      .watch(scope.uid, scope.householdId)
+      .map((stored) => stored.items);
+}
+
+/// Keeps the note suggestions of the signed-in user in the open household
+/// up to date with its ledger ([NoteSuggestionHarvester], Story 3.15);
+/// `null` while there is no [backgroundTaskRunnerProvider]. A new household,
+/// user or sign-out disposes the old harvester.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+NoteSuggestionHarvester? noteSuggestionHarvester(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  if (runner == null || store == null || scope == null) return null;
+  final harvester = NoteSuggestionHarvester(
+    store: store,
+    runner: runner,
+    repository: ref.watch(noteSuggestionRepositoryProvider),
+    uid: scope.uid,
+    householdId: scope.householdId,
+  );
+  ref.onDispose(() => unawaited(harvester.dispose()));
+  return harvester;
 }

@@ -10,6 +10,11 @@ abstract interface class HomeScreenHintService {
   /// Whether the app runs in a Safari tab on an iPhone or iPod touch.
   bool get inIphoneSafariTab;
 
+  /// Whether the app runs in Safari on an iPhone or iPod touch, in a tab or
+  /// opened from the Home Screen: where Safari may delete data that is not
+  /// synced yet (the long-unsynced warning, AD-18).
+  bool get onIphoneSafari;
+
   /// Whether S5 was shown on this device already.
   bool get wasShown;
 
@@ -47,6 +52,9 @@ class NoHomeScreenHintService implements HomeScreenHintService {
 
   @override
   bool get inIphoneSafariTab => false;
+
+  @override
+  bool get onIphoneSafari => false;
 
   @override
   bool get wasShown => false;

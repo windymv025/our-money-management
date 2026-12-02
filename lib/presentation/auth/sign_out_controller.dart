@@ -33,15 +33,18 @@ enum SignOutPhase {
 /// AD-15), from S36.
 ///
 /// Never drops unsynced changes: while the pending-change count is above 0
-/// (or not known yet), [signOut] waits, without a time limit, until it is 0.
-/// Then, in order:
+/// (or not known yet), [signOut] waits, without a time limit, until it is 0;
+/// while it waits, it asks the outbox to settle
+/// (`PendingChangesRepository.settle`) whenever the device is online, at
+/// once and each time it is online again. Then, in order:
 ///
 /// 1. removes this device's push token, while still signed in;
 /// 2. signs out through the `AuthService`; on failure it stops in
 ///    [SignOutPhase.failed] with nothing cleared; then waits for the app to
 ///    see nobody signed in, so no listener reads the user's Firestore data
 ///    any more;
-/// 3. removes the data kept on the device (the Firestore cache);
+/// 3. removes the data kept on the device: the outbox (nothing waits in it
+///    any more), the record drafts, then the Firestore cache;
 /// 4. reloads the page on web.
 ///
 /// The phase then stays [SignOutPhase.signingOut] until S36 has closed and
@@ -52,6 +55,7 @@ enum SignOutPhase {
 @Riverpod(keepAlive: true)
 class SignOutController extends _$SignOutController {
   ProviderSubscription<AsyncValue<int>>? _waiting;
+  ProviderSubscription<AsyncValue<bool>>? _online;
   Completer<bool>? _waitResult;
 
   @override
@@ -78,6 +82,12 @@ class SignOutController extends _$SignOutController {
       _stopWaiting();
       unawaited(_run().then(result.complete));
     });
+    // Changes of an earlier session reach 0 only once the outbox settles.
+    _online = ref.listen(isOnlineProvider, (previous, next) {
+      if (next.value != true || previous?.value == true) return;
+      if (!identical(_waitResult, result)) return;
+      unawaited(ref.read(pendingChangesRepositoryProvider).settle());
+    }, fireImmediately: true);
     return result.future;
   }
 
@@ -114,6 +124,19 @@ class SignOutController extends _$SignOutController {
     await _settleSignedOut();
     if (!ref.mounted) return false;
     try {
+      await ref.read(pendingChangesRepositoryProvider).clear();
+    } on Object {
+      // Never throws by contract.
+    }
+    if (!ref.mounted) return false;
+    try {
+      await ref.read(recordDraftRepositoryProvider).clearAll();
+    } on Object {
+      // Never throws by contract; a draft left behind must not block
+      // sign-out.
+    }
+    if (!ref.mounted) return false;
+    try {
       await ref.read(localDataRepositoryProvider).clear();
     } on Object {
       // Never throws by contract (the adapter reports its failures); the
@@ -143,7 +166,8 @@ class SignOutController extends _$SignOutController {
     // Reading a provider waiting to rebuild rebuilds it now.
     ref
       ..read(consentStateProvider)
-      ..read(userSettingsProvider);
+      ..read(userSettingsProvider)
+      ..read(ledgerStoreProvider);
   }
 
   /// Stops listening to the count; completes the waiting [signOut] with
@@ -151,6 +175,8 @@ class SignOutController extends _$SignOutController {
   void _stopWaiting({bool? result}) {
     _waiting?.close();
     _waiting = null;
+    _online?.close();
+    _online = null;
     final waitResult = _waitResult;
     _waitResult = null;
     if (result != null && waitResult != null && !waitResult.isCompleted) {

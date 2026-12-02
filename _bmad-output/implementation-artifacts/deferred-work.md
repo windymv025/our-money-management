@@ -15,3 +15,24 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-hai-moi-truong-firebase-va-emulator.md`
   summary: `AGENTS.md` cần ghi pipeline tự động giờ cần thêm `npx`, `java`, `curl`, và bỏ chữ "which must be running" vì lệnh đi kèm là `emulators:exec` (tự bật/tắt Emulator).
   evidence: Sửa file hướng dẫn agent nên để Vuong quyết (review BH10, BH17).
+
+## Deferred from: code review of epic 3 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-13-chi-tiet-tai-khoan-tien-va-dieu-chinh-so-du.md`
+  summary: ID Danh mục điều chỉnh là UUID v5 (`companionId(householdId, 'adjustment-category:<kind>')`) ngoài các trường hợp AD-7 cho phép.
+  evidence: Spine AD-7 chỉ cho v5 với bản ghi định kỳ, import, ngân sách và companion `(primary_id, role)`; cần thêm ca vào spine hoặc đổi cách đặt ID — để Vuong quyết.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-cong-ghi-duy-nhat-ledgerwriter-va-giao-thuc-ghi.md`
+  summary: Rules sổ chỉ kiểm giao thức ghi: không kiểm `amount` là int, `currency`, dạng `occurred_on`, độ dài `note`/`tags`, `categories.parent_id` (hai cấp, cùng loại), và mục `history` không gắn với Giao dịch hay kiểm tham chiếu tài khoản trong `before/after` (AD-4).
+  evidence: Review epic 3 (blind data, acceptance data) và security review "dưới ngưỡng"; một client tự chế có thể làm document biến khỏi `LedgerStore` của mọi thành viên hoặc làm giả Lịch sử sửa trong Hộ.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-cong-ghi-duy-nhat-ledgerwriter-va-giao-thuc-ghi.md`
+  summary: DTO bỏ cả document khi gặp giá trị enum chưa biết (`type` tài khoản, `origin`/`kind` Giao dịch) và ảnh chụp `before/after` của Lịch sử sửa bỏ trường chưa biết.
+  evidence: Trái AD-12/AD-20 (thay đổi schema chỉ thêm, DTO giữ trường chưa biết); quan trọng trước Epic 7 (loại tài khoản mới, origin AI).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-15-goi-y-ghi-chu.md`
+  summary: Gợi ý ghi chú không có xoá/tỉa, hai máy offline tạo trùng khoá (ID UUID v7), máy offline sau khi rời Hộ vẫn ghi lại, `endMembership` xoá không giới hạn trong một transaction.
+  evidence: Review epic 3 (blind data, edge data); cần ID v5 theo khoá hoặc Command dọn dẹp theo trang.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-6-danh-muc-hai-cap.md`
+  summary: `settings/display` ghi thẳng Firestore, không qua outbox: đổi offline không được đếm và lần từ chối sau khi mở lại app không được báo.
+  evidence: `lib/data/firestore/firestore_household_settings_repository.dart`; review epic 3 (blind data).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dong-bo-so-va-kho-so-tren-may.md`
+  summary: Test Web Locks (`test/services/impl/device_lock_web_test.dart`, `@TestOn('browser')`) không chạy trong CI hay local CI.
+  evidence: Cần thêm bước `flutter test --platform chrome …` vào `.github/workflows/ci.yml` và `tool/automation/local_ci.sh`; phiên tự động không được sửa `.github/`.

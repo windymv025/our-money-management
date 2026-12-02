@@ -4,27 +4,48 @@ import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:go_router/go_router.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart' show AccountType;
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
+import 'package:our_money/domain/transactions/transaction.dart'
+    show TransactionKind;
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/funds_screen.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/categories/categories_screen.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/sync/sync_review_screen.dart';
+import 'package:our_money/presentation/templates/template_form_screen.dart';
+import 'package:our_money/presentation/templates/templates_screen.dart';
+import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'router.g.dart';
@@ -93,11 +114,187 @@ abstract final class AppRoutes {
   /// Money accounts, under the household.
   static final String moneyAccounts = AppDestination.moneyAccounts.path;
 
+  /// S25 for a new money account: a root route, outside the shell.
+  static const String newMoneyAccount = '/money-account/new';
+
+  /// S25 for a new shared fund (type chosen: fund): a root route, outside
+  /// the shell. A fund is edited at [editMoneyAccount].
+  static const String newFund = '/fund/new';
+
+  /// S28, the deleted money accounts (Story 3.16): a root route, outside
+  /// the shell, next to S25.
+  static const String deletedMoneyAccounts = '/money-account/deleted';
+
+  /// Path parameter of the account ID of S25 under [editMoneyAccountPath].
+  static const String moneyAccountIdParameter = 'accountId';
+
+  /// The route of S25 for an existing money account.
+  static const String editMoneyAccountPath =
+      '/money-account/edit/:$moneyAccountIdParameter';
+
+  /// The location of S25 for account [id]: `/money-account/edit/<id>`.
+  static String editMoneyAccount(String id) =>
+      '/money-account/edit/${Uri.encodeComponent(id)}';
+
+  /// The route of the balance adjustment of a money account (Story 3.13):
+  /// a root route, outside the shell, next to [editMoneyAccountPath].
+  static const String balanceAdjustmentPath =
+      '/money-account/adjust/:$moneyAccountIdParameter';
+
+  /// The location of the balance adjustment of account [id]:
+  /// `/money-account/adjust/<id>`.
+  static String balanceAdjustment(String id) =>
+      '/money-account/adjust/${Uri.encodeComponent(id)}';
+
+  /// The route of S26 (money account details) relative to Home.
+  static const String homeAccountDetailSegment =
+      'account/:$moneyAccountIdParameter';
+
+  /// The location of S26 for account [id] below [tab]: under the money
+  /// accounts (`/household/accounts/<id>`) or Home (`/home/account/<id>`),
+  /// so the bottom bar and the sidebar keep the tab it opened from.
+  static String accountDetail(AppDestination tab, String id) {
+    final encoded = Uri.encodeComponent(id);
+    return tab == AppDestination.home
+        ? '${tab.path}/account/$encoded'
+        : '${AppDestination.moneyAccounts.path}/$encoded';
+  }
+
+  /// Whether [path] is S26 ([accountDetail]) itself, not a route below it.
+  static bool isAccountDetailPath(String path) {
+    for (final prefix in [
+      '${AppDestination.moneyAccounts.path}/',
+      '${AppDestination.home.path}/account/',
+    ]) {
+      if (path.startsWith(prefix)) {
+        final rest = path.substring(prefix.length);
+        return rest.isNotEmpty && !rest.contains('/');
+      }
+    }
+    return false;
+  }
+
   /// Funds, under the household.
   static final String funds = AppDestination.funds.path;
 
   /// Categories, under the household.
   static final String categories = AppDestination.categories.path;
+
+  /// Path parameter of the kind of a new category (`expense` or `income`)
+  /// under [newCategoryPath].
+  static const String categoryKindParameter = 'kind';
+
+  /// Query parameter of the parent of a new subcategory.
+  static const String categoryParentParameter = 'parent';
+
+  /// The route of the category form for a new category: a root route,
+  /// outside the shell.
+  static const String newCategoryPath = '/category/new/:$categoryKindParameter';
+
+  /// The location of the category form for a new category of [kind], under
+  /// [parentId] when given: `/category/new/<kind>[?parent=<id>]`.
+  static String newCategory(CategoryKind kind, {String? parentId}) => Uri(
+    path: '/category/new/${kind.wireName}',
+    queryParameters: parentId == null
+        ? null
+        : {categoryParentParameter: parentId},
+  ).toString();
+
+  /// Path parameter of the category ID under [editCategoryPath].
+  static const String categoryIdParameter = 'categoryId';
+
+  /// The route of the category form for an existing category.
+  static const String editCategoryPath = '/category/edit/:$categoryIdParameter';
+
+  /// The location of the category form for category [id]:
+  /// `/category/edit/<id>`.
+  static String editCategory(String id) =>
+      '/category/edit/${Uri.encodeComponent(id)}';
+
+  /// Path parameter of the kind of a new transaction (`expense`, `income`
+  /// or `transfer`) under [newTransactionPath].
+  static const String transactionKindParameter = 'kind';
+
+  /// The route of S11, the record form of a new transaction: a root route,
+  /// outside the shell.
+  static const String newTransactionPath =
+      '/transaction/new/:$transactionKindParameter';
+
+  /// Query parameter of the template S11 starts from (Story 3.14).
+  static const String transactionTemplateParameter = 'template';
+
+  /// The location of S11 for a new transaction of [kind], filled from
+  /// template [templateId] when given:
+  /// `/transaction/new/<kind>[?template=<id>]`.
+  static String newTransaction(TransactionKind kind, {String? templateId}) =>
+      Uri(
+        path: '/transaction/new/${kind.wireName}',
+        queryParameters: templateId == null
+            ? null
+            : {transactionTemplateParameter: templateId},
+      ).toString();
+
+  /// The kind of S11 for the path parameter [value]: the kind it names
+  /// (`income`, `transfer`), otherwise expense.
+  static TransactionKind transactionKindOf(String? value) =>
+      TransactionKind.fromWire(value) ?? TransactionKind.expense;
+
+  /// Path parameter of the transaction ID of S12 under Home and the book,
+  /// and of S11 editing a transaction ([editTransactionPath]).
+  static const String transactionIdParameter = 'transactionId';
+
+  /// The route of S11 editing a saved transaction: a root route, outside
+  /// the shell, next to [newTransactionPath].
+  static const String editTransactionPath =
+      '/transaction/edit/:$transactionIdParameter';
+
+  /// The location of S11 editing transaction [id]:
+  /// `/transaction/edit/<id>`.
+  static String editTransaction(String id) =>
+      '/transaction/edit/${Uri.encodeComponent(id)}';
+
+  /// The transaction templates (S31, Story 3.14), under the household.
+  static final String templates = AppDestination.templates.path;
+
+  /// The route of the template form for a new template: a root route,
+  /// outside the shell.
+  static const String newTemplate = '/template/new';
+
+  /// Path parameter of the template ID under [editTemplatePath].
+  static const String templateIdParameter = 'templateId';
+
+  /// The route of the template form for an existing template.
+  static const String editTemplatePath = '/template/edit/:$templateIdParameter';
+
+  /// The location of the template form for template [id]:
+  /// `/template/edit/<id>`.
+  static String editTemplate(String id) =>
+      '/template/edit/${Uri.encodeComponent(id)}';
+
+  /// The trash (S33), under the household.
+  static final String trash = AppDestination.trash.path;
+
+  /// "Thay đổi cần xem lại" (Story 3.12): the changes the server refused
+  /// and the edits it did not keep. A root route, outside the shell: Home
+  /// opens it on every window size.
+  static const String syncReview = '/sync-review';
+
+  /// The route of S12 relative to its tab (Home or the book).
+  static const String transactionDetailSegment =
+      'transaction/:$transactionIdParameter';
+
+  /// The location of S12 for transaction [id] below [tab] (Home or the
+  /// book): `/home/transaction/<id>` or `/book/transaction/<id>`.
+  static String transactionDetail(AppDestination tab, String id) =>
+      '${tab.path}/transaction/${Uri.encodeComponent(id)}';
+
+  /// The location of S12 for transaction [id] below the page at [path]
+  /// (S26, `<path>/transaction/<id>`).
+  static String transactionDetailBelow(String path, String id) =>
+      '$path/transaction/${Uri.encodeComponent(id)}';
+
+  /// Household settings (S23), under the household.
+  static final String householdSettings = AppDestination.householdSettings.path;
 
   /// Household and members, under the household.
   static final String householdMembers = AppDestination.householdMembers.path;
@@ -119,12 +316,32 @@ abstract final class AppRoutes {
 /// `/join`, with the code of an invite link at `/join/<code>`), and the
 /// navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
-/// destinations are child routes of Hộ. Home, the household hub (S20),
+/// destinations are child routes of Hộ. Home, the book (S13, S14 on
+/// expanded windows), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
-/// Settings (S34) have their screens; the other destinations show their
-/// empty state until their feature exists.
+/// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
+/// Household settings (S23), the templates (S31) and the trash (S33) have
+/// their screens; the
+/// other destinations show their empty state until their feature exists.
+/// S25 (the money account form, funds included) is a root route, outside
+/// the shell, at
+/// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
+/// [AppRoutes.editMoneyAccount], and so are the balance adjustment, at
+/// [AppRoutes.balanceAdjustment], and S28 (the deleted money accounts), at
+/// [AppRoutes.deletedMoneyAccounts]; so is the category form, at
+/// [AppRoutes.newCategory] and [AppRoutes.editCategory], the template form,
+/// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], and S11 (the
+/// record form), at [AppRoutes.newTransaction] and, editing a transaction,
+/// [AppRoutes.editTransaction], and the review of the changes that could
+/// not sync, at [AppRoutes.syncReview]. S12 (transaction details)
+/// is a child route of Home and of the book
+/// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
+/// opened from. S26 (money account details) is a child route of the money
+/// accounts and of Home ([AppRoutes.accountDetail]), each with S12 below
+/// it.
 /// The shell opens S5 once, in a Safari tab on an iPhone
-/// ([HomeScreenHintGate]).
+/// ([HomeScreenHintGate]), and S11 once when a draft was left by an app
+/// that was stopped ([RecordDraftResumer]).
 ///
 /// The email screens take an email to fill in as the route's `extra`, never
 /// in the URL.
@@ -160,6 +377,79 @@ List<RouteBase> appRoutes() => [
     builder: (_, _) => const CreateHouseholdScreen(),
   ),
   GoRoute(
+    path: AppRoutes.newMoneyAccount,
+    builder: (_, _) => const AccountFormScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.newFund,
+    builder: (_, _) => const AccountFormScreen(initialType: AccountType.fund),
+  ),
+  GoRoute(
+    path: AppRoutes.deletedMoneyAccounts,
+    builder: (_, _) => const DeletedAccountsScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.editMoneyAccountPath,
+    builder: (_, state) => AccountFormScreen(
+      accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.balanceAdjustmentPath,
+    builder: (_, state) => BalanceAdjustmentScreen(
+      accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newCategoryPath,
+    builder: (_, state) => CategoryFormScreen(
+      initialKind:
+          CategoryKind.fromWire(
+            state.pathParameters[AppRoutes.categoryKindParameter],
+          ) ??
+          CategoryKind.expense,
+      initialParentId:
+          state.uri.queryParameters[AppRoutes.categoryParentParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editCategoryPath,
+    builder: (_, state) => CategoryFormScreen(
+      categoryId: state.pathParameters[AppRoutes.categoryIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newTemplate,
+    builder: (_, _) => const TemplateFormScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.editTemplatePath,
+    builder: (_, state) => TemplateFormScreen(
+      templateId: state.pathParameters[AppRoutes.templateIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newTransactionPath,
+    builder: (_, state) => RecordFormScreen(
+      kind: AppRoutes.transactionKindOf(
+        state.pathParameters[AppRoutes.transactionKindParameter],
+      ),
+      templateId:
+          state.uri.queryParameters[AppRoutes.transactionTemplateParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editTransactionPath,
+    builder: (_, state) => RecordFormScreen(
+      kind: TransactionKind.expense,
+      transactionId: state.pathParameters[AppRoutes.transactionIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.syncReview,
+    builder: (_, _) => const SyncReviewScreen(),
+  ),
+  GoRoute(
     path: AppRoutes.join,
     builder: (_, _) => const JoinHouseholdScreen(),
     routes: [
@@ -172,8 +462,11 @@ List<RouteBase> appRoutes() => [
     ],
   ),
   StatefulShellRoute.indexedStack(
-    builder: (_, _, navigationShell) =>
-        HomeScreenHintGate(child: AppShell(navigationShell: navigationShell)),
+    builder: (_, _, navigationShell) => HomeScreenHintGate(
+      child: RecordDraftResumer(
+        child: AppShell(navigationShell: navigationShell),
+      ),
+    ),
     branches: [
       for (final tab in AppDestination.bottomTabs)
         StatefulShellBranch(
@@ -184,11 +477,19 @@ List<RouteBase> appRoutes() => [
                 destination: tab,
                 body: switch (tab) {
                   AppDestination.home => homeBody,
+                  AppDestination.book => bookBody,
                   AppDestination.household => householdHubBody,
                   _ => null,
                 },
               ),
               routes: [
+                if (tab == AppDestination.home || tab == AppDestination.book)
+                  _transactionDetailRoute(tab),
+                if (tab == AppDestination.home)
+                  _accountDetailRoute(
+                    AppDestination.home,
+                    AppRoutes.homeAccountDetailSegment,
+                  ),
                 for (final child in AppDestination.values)
                   if (!child.isTabRoot && child.tab == tab)
                     GoRoute(
@@ -199,9 +500,38 @@ List<RouteBase> appRoutes() => [
                           destination: child,
                           body: membersBody,
                         ),
+                        AppDestination.moneyAccounts => DestinationPage(
+                          destination: child,
+                          body: moneyAccountsBody,
+                        ),
+                        AppDestination.funds => DestinationPage(
+                          destination: child,
+                          body: fundsBody,
+                        ),
+                        AppDestination.categories => DestinationPage(
+                          destination: child,
+                          body: categoriesBody,
+                        ),
+                        AppDestination.householdSettings => DestinationPage(
+                          destination: child,
+                          body: householdSettingsBody,
+                        ),
+                        AppDestination.templates => DestinationPage(
+                          destination: child,
+                          body: templatesBody,
+                        ),
+                        AppDestination.trash => DestinationPage(
+                          destination: child,
+                          body: trashBody,
+                        ),
                         _ => DestinationPage(destination: child),
                       },
                       routes: [
+                        if (child == AppDestination.moneyAccounts)
+                          _accountDetailRoute(
+                            child,
+                            ':${AppRoutes.moneyAccountIdParameter}',
+                          ),
                         if (child == AppDestination.householdMembers)
                           GoRoute(
                             path: ':${AppRoutes.memberUidParameter}',
@@ -220,6 +550,27 @@ List<RouteBase> appRoutes() => [
     ],
   ),
 ];
+
+/// S12 below [tab], at [AppRoutes.transactionDetailSegment] of the route
+/// it is put under.
+GoRoute _transactionDetailRoute(AppDestination tab) => GoRoute(
+  path: AppRoutes.transactionDetailSegment,
+  builder: (_, state) => TransactionDetailScreen(
+    tab: tab,
+    transactionId: state.pathParameters[AppRoutes.transactionIdParameter]!,
+  ),
+);
+
+/// S26 below [tab] at [path], with S12 below it, so Back from S12 returns
+/// to S26.
+GoRoute _accountDetailRoute(AppDestination tab, String path) => GoRoute(
+  path: path,
+  builder: (_, state) => AccountDetailScreen(
+    tab: tab,
+    accountId: state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+  ),
+  routes: [_transactionDetailRoute(tab)],
+);
 
 String? _emailExtra(GoRouterState state) => switch (state.extra) {
   final String email => email,

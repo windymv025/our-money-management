@@ -1,0 +1,290 @@
+// The category use cases of the owner (Story 3.6, FR-12): create, edit,
+// hide and reorder. Categories are never deleted from the app.
+
+import 'package:meta/meta.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+
+/// The longest category name, in characters after trimming.
+const int categoryNameMaxLength = 50;
+
+/// What the category form sends to save a category.
+@immutable
+final class CategoryDraft {
+  /// Creates a draft.
+  const new({
+    required this.kind,
+    required this.name,
+    this.parentId,
+    this.hidden = false,
+  });
+
+  /// Income or expense; fixed once the category exists.
+  final CategoryKind kind;
+
+  /// The name as typed; trimmed when saved. Two categories may share a
+  /// name.
+  final String name;
+
+  /// The parent category, or `null` for a top-level category.
+  final String? parentId;
+
+  /// Whether the category is hidden from the pickers.
+  final bool hidden;
+}
+
+Future<Result<void, Failure>> _write(
+  LedgerWriter writer,
+  List<LedgerOperation> operations,
+) async {
+  if (operations.isEmpty) return const Ok(null);
+  final result = await writer.write(operations);
+  return result.map((_) {});
+}
+
+/// The live category [id] of [snapshot]: [NotFoundFailure] when there is
+/// none, [InvalidDataFailure] when it is deleted.
+Result<Category, Failure> _liveCategory(LedgerSnapshot snapshot, String id) {
+  final category = snapshot.category(id);
+  if (category == null) return const Err(NotFoundFailure());
+  if (category.deletedAt != null) return const Err(InvalidDataFailure());
+  return Ok(category);
+}
+
+/// The live categories of [kind] at one level: the top-level ones when
+/// [parentId] is `null`, otherwise the subcategories of [parentId]. Hidden
+/// ones included unless [shownOnly].
+Iterable<Category> _level(
+  LedgerSnapshot snapshot,
+  CategoryKind kind,
+  String? parentId, {
+  bool shownOnly = false,
+}) => snapshot.categories.where(
+  (category) =>
+      category.deletedAt == null &&
+      category.kind == kind &&
+      (!shownOnly || !category.hidden) &&
+      parentOf(snapshot, category)?.id == parentId,
+);
+
+/// The next `sortOrder` at one level: after every live category in it,
+/// hidden ones included; 0 when there is none.
+int _nextOrder(
+  LedgerSnapshot snapshot,
+  CategoryKind kind,
+  String? parentId, {
+  String? except,
+}) {
+  var next = 0;
+  for (final category in _level(snapshot, kind, parentId)) {
+    if (category.id == except) continue;
+    if (category.sortOrder + 1 > next) next = category.sortOrder + 1;
+  }
+  return next;
+}
+
+/// The `sortOrder` a new category of [kind] takes at the level of
+/// [parentId] (the top level when `null`): after every live category
+/// there, hidden ones included; 0 when there is none.
+int nextCategoryOrder(
+  LedgerSnapshot snapshot,
+  CategoryKind kind,
+  String? parentId,
+) => _nextOrder(snapshot, kind, parentId);
+
+/// Saves a new category or the edit of one (the owner only).
+///
+/// - The name must be 1 to [categoryNameMaxLength] characters after
+///   trimming; two categories may share a name.
+/// - The kind never changes.
+/// - A parent must be a live category of the same kind shown as top-level
+///   (`parentOf` gives none), not the category itself; a category with live
+///   subcategories takes no parent.
+/// - A new category, or one moved to another level, goes last there.
+///
+/// [InvalidDataFailure] for anything not valid, [NotFoundFailure] for an ID
+/// the snapshot does not have. Nothing is written on a failure, nor when
+/// nothing changed.
+final class SaveCategory {
+  /// Creates the use case writing through [_writer]; [newId] makes the IDs
+  /// of new categories (UUID v7 by default).
+  const new(this._writer, {this._newId});
+
+  final LedgerWriter _writer;
+  final String Function()? _newId;
+
+  /// Saves [draft] as a new category ([categoryId] `null`) or as the edit
+  /// of category [categoryId].
+  Future<Result<void, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required CategoryDraft draft,
+    String? categoryId,
+  }) async {
+    if (validateName(draft.name, categoryNameMaxLength) != null) {
+      return const Err(InvalidDataFailure());
+    }
+    final name = draft.name.trim();
+
+    Category? before;
+    if (categoryId != null) {
+      switch (_liveCategory(snapshot, categoryId)) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          before = value;
+      }
+      if (before.kind != draft.kind) return const Err(InvalidDataFailure());
+    }
+
+    final parentId = draft.parentId;
+    if (parentId != null) {
+      final parent = snapshot.category(parentId);
+      if (parent == null) return const Err(NotFoundFailure());
+      if (parent.id == categoryId ||
+          parent.deletedAt != null ||
+          parent.kind != draft.kind ||
+          parentOf(snapshot, parent) != null) {
+        return const Err(InvalidDataFailure());
+      }
+      if (categoryId != null && hasLiveChildren(snapshot, categoryId)) {
+        return const Err(InvalidDataFailure());
+      }
+    }
+
+    if (before == null) {
+      final category = Category(
+        id: (_newId ?? newId)(),
+        name: name,
+        kind: draft.kind,
+        parentId: parentId,
+        sortOrder: _nextOrder(snapshot, draft.kind, parentId),
+        hidden: draft.hidden,
+      );
+      return await _write(_writer, [
+        LedgerOperation(CategoryChange.create(category)),
+      ]);
+    }
+
+    final movesLevel = parentOf(snapshot, before)?.id != parentId;
+    final after = before.copyWith(
+      name: name,
+      parentId: parentId,
+      hidden: draft.hidden,
+      sortOrder: movesLevel
+          ? _nextOrder(snapshot, draft.kind, parentId, except: before.id)
+          : before.sortOrder,
+    );
+    if (after == before) return const Ok(null);
+    return await _write(_writer, [
+      LedgerOperation(CategoryChange.update(before: before, after: after)),
+    ]);
+  }
+}
+
+/// Hides or shows a live category (the owner only). A hidden category
+/// leaves the pickers, and so do the subcategories of a hidden parent; the
+/// `hidden` flag of those subcategories does not change. Transactions keep
+/// the category and are never written.
+final class SetCategoryHidden {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Sets `hidden` to [hidden].
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String categoryId, {
+    required bool hidden,
+  }) async {
+    final Category before;
+    switch (_liveCategory(snapshot, categoryId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        before = value;
+    }
+    if (before.hidden == hidden) return const Ok(null);
+    return await _write(_writer, [
+      LedgerOperation(
+        CategoryChange.update(
+          before: before,
+          after: before.copyWith(hidden: hidden),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Puts the shown categories of one level in a new order (the owner only):
+/// numbers them 0 to n − 1 and writes only the ones whose `sortOrder`
+/// changes.
+///
+/// The level is the top-level categories of a kind when the parent is
+/// `null`, otherwise the subcategories of that parent. The ordered IDs
+/// must be exactly the shown (not hidden) live categories of that level:
+/// `InvalidDataFailure` otherwise; `NotFoundFailure` when the parent is
+/// unknown.
+final class ReorderCategories {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Reorders the level.
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    CategoryKind kind,
+    String? parentId,
+    List<String> orderedIds,
+  ) async {
+    if (parentId != null && snapshot.category(parentId) == null) {
+      return const Err(NotFoundFailure());
+    }
+    final inLevel = {
+      for (final category in _level(snapshot, kind, parentId, shownOnly: true))
+        category.id: category,
+    };
+    final expected = inLevel.keys.toSet();
+    final sameIds =
+        orderedIds.length == expected.length &&
+        orderedIds.toSet().length == orderedIds.length &&
+        expected.containsAll(orderedIds);
+    if (!sameIds) return const Err(InvalidDataFailure());
+    return await _write(_writer, [
+      for (final (i, id) in orderedIds.indexed)
+        if (inLevel[id]!.sortOrder != i)
+          LedgerOperation(
+            CategoryChange.update(
+              before: inLevel[id]!,
+              after: inLevel[id]!.copyWith(sortOrder: i),
+            ),
+          ),
+    ]);
+  }
+}
+
+/// Every category use case of Story 3.6, on one writer.
+final class CategoryUseCases {
+  /// Creates the use cases writing through [writer]; [newId] makes the IDs
+  /// of new categories (UUID v7 by default).
+  new(LedgerWriter writer, {String Function()? newId})
+    : save = SaveCategory(writer, newId: newId),
+      setHidden = SetCategoryHidden(writer),
+      reorder = ReorderCategories(writer);
+
+  /// See [SaveCategory].
+  final SaveCategory save;
+
+  /// See [SetCategoryHidden].
+  final SetCategoryHidden setHidden;
+
+  /// See [ReorderCategories].
+  final ReorderCategories reorder;
+}

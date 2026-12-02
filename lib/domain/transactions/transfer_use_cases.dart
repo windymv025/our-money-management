@@ -1,0 +1,420 @@
+// Internal transfers and their fee (Story 3.9, FR-14): the use cases that
+// record, edit, delete and restore a transfer together with its fee
+// expense, always in one batch, and the default fee category.
+
+import 'package:meta/meta.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
+
+/// The fee of a transfer as the record form sends it.
+@immutable
+final class TransferFeeDraft {
+  /// Creates a fee draft.
+  const new({required this.amount, required this.categoryId});
+
+  /// The fee, above zero, in the currency of the source.
+  final Money amount;
+
+  /// The expense category of the fee.
+  final String categoryId;
+}
+
+/// What the record form sends to record or edit an internal transfer.
+@immutable
+final class TransferDraft {
+  /// Creates a draft.
+  const new({
+    required this.amount,
+    required this.fromAccountId,
+    required this.toAccountId,
+    required this.occurredOn,
+    required this.occurredAt,
+    this.note = '',
+    this.tags = const [],
+    this.fee,
+  });
+
+  /// The amount moved, above zero, in the currency of both accounts.
+  final Money amount;
+
+  /// The source (Nguồn).
+  final String fromAccountId;
+
+  /// The destination (Đích).
+  final String toAccountId;
+
+  /// The calendar day the user picked.
+  final CalendarDay occurredOn;
+
+  /// The moment the user picked, for sorting only (stored in UTC).
+  final DateTime occurredAt;
+
+  /// The note as typed; trimmed when recorded.
+  final String note;
+
+  /// The tags as typed; trimmed, blanks and repeats dropped when recorded.
+  final List<String> tags;
+
+  /// The fee, or `null` when there is none.
+  final TransferFeeDraft? fee;
+}
+
+/// The ID of the fee expense of transfer [transferId]: a UUID v5 of the
+/// transfer and the role `fee` (AD-7), so a transfer has at most one fee.
+String transferFeeId(String transferId) => companionId(transferId, 'fee');
+
+/// The default category of a transfer fee for [snapshot]: the first
+/// category the expense picker offers ([pickableCategories], parents
+/// before their children, in display order) named "Phí" or "Fee" (the
+/// default category the household was created with, in its language),
+/// without regard to case or surrounding spaces; `null` when there is none
+/// (renamed or hidden), so the user picks one.
+String? defaultFeeCategoryId(
+  LedgerSnapshot snapshot, {
+  required bool subcategoriesEnabled,
+}) {
+  bool isFee(Category category) =>
+      _feeCategoryNames.contains(category.name.trim().toLowerCase());
+  for (final entry in pickableCategories(
+    snapshot,
+    CategoryKind.expense,
+    subcategoriesEnabled: subcategoriesEnabled,
+  )) {
+    if (isFee(entry.parent)) return entry.parent.id;
+    for (final child in entry.children) {
+      if (isFee(child)) return child.id;
+    }
+  }
+  return null;
+}
+
+const Set<String> _feeCategoryNames = {'phí', 'fee'};
+
+/// The fee transaction of [transfer] in [snapshot], or `null` when it has
+/// none.
+Expense? _storedFee(LedgerSnapshot snapshot, Transfer transfer) {
+  final stored = snapshot.transaction(transferFeeId(transfer.id));
+  return stored is Expense && stored.feeOf == transfer.id ? stored : null;
+}
+
+/// The account [id] when a transfer may use it as one side: a pickable
+/// account ([pickableAccount]), or, when editing, the account the side is
+/// on now ([kept]) as long as it is not deleted.
+Account? _sideAccount(LedgerSnapshot snapshot, String id, AccountRef? kept) {
+  final pickable = pickableAccount(snapshot, id);
+  if (pickable != null) return pickable;
+  if (kept case Owned(:final accountId) when accountId == id) {
+    final account = snapshot.account(id);
+    if (account != null && account.deletedAt == null) return account;
+  }
+  return null;
+}
+
+/// Checks [draft] against [snapshot]; [before] is the stored transfer when
+/// editing, whose sides and fee category stay allowed. Returns the source
+/// account, or `null` when the draft is not valid.
+Account? _checkDraft(
+  LedgerSnapshot snapshot,
+  TransferDraft draft, {
+  Transfer? before,
+}) {
+  final from = _sideAccount(snapshot, draft.fromAccountId, before?.from);
+  final to = _sideAccount(snapshot, draft.toAccountId, before?.to);
+  if (from == null || to == null || from.id == to.id) return null;
+  final amount = draft.amount;
+  if (amount.minor <= 0 ||
+      amount.currency != from.currency ||
+      amount.currency != to.currency) {
+    return null;
+  }
+  final fee = draft.fee;
+  if (fee != null) {
+    if (fee.amount.minor <= 0 || fee.amount.currency != from.currency) {
+      return null;
+    }
+    final storedCategory = before == null
+        ? null
+        : _storedFee(snapshot, before)?.categoryId;
+    if (fee.categoryId != storedCategory &&
+        !isPickableCategory(
+          snapshot,
+          fee.categoryId,
+          TransactionKind.expense,
+        )) {
+      return null;
+    }
+  }
+  return from;
+}
+
+/// The fee expense of [transfer] for [fee]: an expense of the source, on
+/// the day and at the moment of the transfer, with no note or tags.
+Expense _feeExpense(Transfer transfer, TransferFeeDraft fee) =>
+    Transaction.expense(
+      id: transferFeeId(transfer.id),
+      amount: fee.amount,
+      occurredOn: transfer.occurredOn,
+      occurredAt: transfer.occurredAt,
+      account: transfer.from,
+      categoryId: fee.categoryId,
+      createdBy: '',
+      createdAt: transfer.occurredAt,
+      updatedBy: '',
+      editedAt: transfer.occurredAt,
+      origin: TransactionOrigin.fee,
+      feeOf: transfer.id,
+    ) as Expense;
+
+/// Whether every transaction in [transactions] has a valid shape.
+bool _allValid(Iterable<Transaction> transactions) =>
+    transactions.every((transaction) => validateTransaction(transaction).isOk);
+
+/// The transaction [id] as the writer stamped it in [batches].
+Transaction? _written(List<LedgerBatch> batches, String id) {
+  for (final batch in batches) {
+    for (final change in batch.changes) {
+      if (change is TransactionChange && change.id == id) return change.after;
+    }
+  }
+  return null;
+}
+
+/// Records an internal transfer and its fee, if any (the owner and
+/// editors; the screen and the rules check the role).
+///
+/// [InvalidDataFailure], with nothing written, when:
+///
+/// - a side cannot take new transactions ([pickableAccount]), or both
+///   sides are the same account;
+/// - the amount is not above zero, or its currency is not the one of both
+///   accounts (transfers across currencies come in Epic 7);
+/// - the fee is not above zero, is in another currency than the source, or
+///   its category cannot take a new expense ([isPickableCategory]).
+///
+/// The fee is an expense of the source with the ID [transferFeeId], `origin`
+/// fee and `feeOf` the transfer, written in the same batch as the transfer.
+final class RecordTransfer {
+  /// Creates the use case writing through [_writer]; [newId] makes the IDs
+  /// of new transfers (UUID v7 by default).
+  const new(this._writer, {this._newId});
+
+  final LedgerWriter _writer;
+  final String Function()? _newId;
+
+  /// Records [draft] and returns the transfer as written.
+  Future<Result<Transfer, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required TransferDraft draft,
+  }) async {
+    final from = _checkDraft(snapshot, draft);
+    if (from == null) return const Err(InvalidDataFailure());
+    final occurredAt = draft.occurredAt.toUtc();
+    // The writer stamps who and when; these only fill the fields.
+    final transfer = Transaction.transfer(
+      id: (_newId ?? newId)(),
+      amount: draft.amount,
+      occurredOn: draft.occurredOn,
+      occurredAt: occurredAt,
+      from: AccountRef.owned(from.id),
+      to: AccountRef.owned(draft.toAccountId),
+      createdBy: '',
+      createdAt: occurredAt,
+      updatedBy: '',
+      editedAt: occurredAt,
+      note: draft.note.trim(),
+      tags: normalizeTags(draft.tags),
+    ) as Transfer;
+    final fee = draft.fee;
+    final feeExpense = fee == null ? null : _feeExpense(transfer, fee);
+    if (!_allValid([transfer, ?feeExpense])) {
+      return const Err(InvalidDataFailure());
+    }
+    // One operation is one batch: a transfer and its fee never part.
+    final result = await _writer.write([
+      LedgerOperation(
+        TransactionChange.create(transfer),
+        companions: [
+          if (feeExpense != null) TransactionChange.create(feeExpense),
+        ],
+      ),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok(:final value) => Ok(
+        (_written(value, transfer.id) as Transfer?) ?? transfer,
+      ),
+    };
+  }
+}
+
+/// Edits the stored transfer `before` into a draft, its fee following in
+/// the same batch: a live fee is updated (the new source, day, moment,
+/// amount and category) or deleted when the draft has none; a fee is
+/// created when the transfer had none.
+///
+/// [InvalidDataFailure], with nothing written, for the cases of
+/// [RecordTransfer] (the sides and the fee category the transfer has now
+/// stay allowed even when they could not be picked any more, as long as
+/// the account is not deleted), when `before` is deleted, or when the draft
+/// has a fee while the stored fee is soft-deleted: the rules cannot bring
+/// it back and change it in the same write, and its ID is fixed (AD-7).
+final class UpdateTransfer {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Edits [before] into [draft] and returns the transfer as written.
+  Future<Result<Transfer, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transfer before,
+    required TransferDraft draft,
+  }) async {
+    if (before.deletedAt != null) return const Err(InvalidDataFailure());
+    final from = _checkDraft(snapshot, draft, before: before);
+    if (from == null) return const Err(InvalidDataFailure());
+    final occurredAt = draft.occurredAt.toUtc();
+    // A rate stays only for an amount still in the currency it was for.
+    final sameCurrency = draft.amount.currency == before.amount.currency;
+    final after = before.copyWith(
+      amount: draft.amount,
+      fxToMain: sameCurrency ? before.fxToMain : null,
+      occurredOn: draft.occurredOn,
+      occurredAt: occurredAt,
+      from: _keptOrOwned(before.from, from.id),
+      to: _keptOrOwned(before.to, draft.toAccountId),
+      note: draft.note.trim(),
+      tags: normalizeTags(draft.tags),
+      toAmount: null,
+      toFxToMain: null,
+    );
+    final stored = _storedFee(snapshot, before);
+    final fee = draft.fee;
+    final TransactionChange? feeChange;
+    if (stored == null) {
+      feeChange = fee == null
+          ? null
+          : TransactionChange.create(_feeExpense(after, fee));
+    } else if (stored.deletedAt != null) {
+      if (fee != null) return const Err(InvalidDataFailure());
+      feeChange = null;
+    } else {
+      feeChange = fee == null
+          ? TransactionChange.delete(stored)
+          : TransactionChange.update(
+              before: stored,
+              after: stored.copyWith(
+                amount: fee.amount,
+                fxToMain: fee.amount.currency == stored.amount.currency
+                    ? stored.fxToMain
+                    : null,
+                categoryId: fee.categoryId,
+                account: after.from,
+                occurredOn: after.occurredOn,
+                occurredAt: after.occurredAt,
+              ),
+            );
+    }
+    if (!_allValid([after, ?feeChange?.after])) {
+      return const Err(InvalidDataFailure());
+    }
+    final result = await _writer.write([
+      LedgerOperation(
+        TransactionChange.update(before: before, after: after),
+        companions: [?feeChange],
+      ),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok(:final value) => Ok((_written(value, after.id) as Transfer?) ?? after),
+    };
+  }
+
+  /// [kept] when it is the account [id], otherwise [id] as an owned side.
+  static AccountRef _keptOrOwned(AccountRef kept, String id) =>
+      kept is Owned && kept.accountId == id ? kept : AccountRef.owned(id);
+}
+
+/// Soft-deletes a stored transfer and its live fee in one batch.
+///
+/// [InvalidDataFailure], with nothing written, when the transfer is
+/// already deleted.
+final class DeleteTransfer {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Deletes [transfer] (as stored) and its fee.
+  Future<Result<void, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transfer transfer,
+  }) async {
+    if (transfer.deletedAt != null) return const Err(InvalidDataFailure());
+    final fee = _storedFee(snapshot, transfer);
+    final result = await _writer.write([
+      LedgerOperation(
+        TransactionChange.delete(transfer),
+        companions: [
+          if (fee != null && fee.deletedAt == null)
+            TransactionChange.delete(fee),
+        ],
+      ),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok() => const Ok(null),
+    };
+  }
+}
+
+/// Restores a deleted transfer in one batch with its fee, when the fee was
+/// deleted together with it (the same `deletedAt`: the writer stamps one
+/// for a whole batch). A fee dropped by an earlier edit stays deleted.
+///
+/// [InvalidDataFailure], with nothing written, when the transfer is not
+/// deleted, or its restore window is over at `now` ([canRestore]).
+final class RestoreTransfer {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Restores [transfer] (as stored) and its fee.
+  Future<Result<void, Failure>> call({
+    required LedgerSnapshot snapshot,
+    required Transfer transfer,
+    required DateTime now,
+  }) async {
+    final deletedAt = transfer.deletedAt;
+    if (deletedAt == null || !canRestore(transfer, now)) {
+      return const Err(InvalidDataFailure());
+    }
+    final fee = _storedFee(snapshot, transfer);
+    final result = await _writer.write([
+      LedgerOperation(
+        TransactionChange.restore(transfer),
+        companions: [
+          if (fee != null && fee.deletedAt == deletedAt)
+            TransactionChange.restore(fee),
+        ],
+      ),
+    ]);
+    return switch (result) {
+      Err(:final error) => Err(error),
+      Ok() => const Ok(null),
+    };
+  }
+}

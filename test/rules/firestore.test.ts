@@ -1,11 +1,12 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own) and `audit_log`; each user's own settings document
-// `users/{uid}` (with `last_household_id`, Story 2.5); and the household
-// paths of Story 2.1 (`households`, `members` and their collection group,
+// `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
+// 3.12) and `note_suggestions` (Story 3.15); and the household paths of
+// Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
 // the FR-5 role table on those paths through the helper of roles.ts
-// (Story 2.2).
+// (Story 2.2). The ledger collections (Story 3.2) are in ledger.test.ts.
 // "Admin SDK" cases run with the rules disabled, as the Commands do.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -32,6 +33,7 @@ import {
   RECORDERS,
   ROLE_CATEGORY_ID,
   ROLE_UIDS,
+  seedRoleHousehold,
   type AdminDb,
   type RoleActor,
   type RoleAttempt,
@@ -52,9 +54,11 @@ const AUDIT_ROW = 'audit-row-1';
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/devices/d1',
-  'households/h1/transactions/t1',
+  'households/h1/budgets/b1',
   'households/h1/server/plan',
-  'households/h1/private/m1/accounts/a1',
+  // The private zone document itself; its ledger collections have rules
+  // (ledger.test.ts).
+  'households/h1/private/m1',
   'config/other',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the
@@ -462,6 +466,251 @@ describe('users/{uid} (settings, Story 1.7)', () => {
   });
 });
 
+// The server clock the outbox measures (Story 3.12, AD-20): one document,
+// `users/{uid}/clock/now`, holding only `at`, the server time of the write.
+describe('users/{uid}/clock/now (Story 3.12)', () => {
+  function clockDoc(uid: string, as: string = uid, docId = 'now') {
+    return testEnv.authenticatedContext(as).firestore().doc(`users/${uid}/clock/${docId}`);
+  }
+
+  async function seedClock(uid: string): Promise<void> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/${uid}/clock/now`).set({ at: Timestamp.fromMillis(1) });
+    });
+  }
+
+  it('the owner can create it with the server time, write it again and read it', async () => {
+    const ref = clockDoc('u-clock');
+    await assertSucceeds(ref.set({ at: serverTimestamp() }));
+    await assertSucceeds(ref.set({ at: serverTimestamp() }));
+    await assertSucceeds(ref.update({ at: serverTimestamp() }));
+    await assertSucceeds(ref.set({ at: serverTimestamp() }, { merge: true }));
+    const snapshot = await assertSucceeds(ref.get());
+    assert.equal(typeof (snapshot.get('at') as Timestamp).toMillis(), 'number');
+  });
+
+  it('the owner can read it before it exists', async () => {
+    await assertSucceeds(clockDoc('u-clock-never').get());
+  });
+
+  it('refuses a time that is not the server time of the write', async () => {
+    await assertFails(clockDoc('u-clock-client').set({ at: Timestamp.fromMillis(5) }));
+    await assertFails(clockDoc('u-clock-client').set({ at: Timestamp.now() }));
+    await assertFails(clockDoc('u-clock-client').set({ at: 'now' }));
+    await assertFails(clockDoc('u-clock-client').set({ at: null }));
+    await seedClock('u-clock-client-update');
+    await assertFails(clockDoc('u-clock-client-update').update({ at: Timestamp.fromMillis(5) }));
+  });
+
+  it('refuses another key, or a missing at', async () => {
+    await assertFails(clockDoc('u-clock-shape').set({ at: serverTimestamp(), extra: 1 }));
+    await assertFails(clockDoc('u-clock-shape').set({ other: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-shape').set({}));
+    await seedClock('u-clock-shape-update');
+    const ref = clockDoc('u-clock-shape-update');
+    await assertFails(ref.update({ at: serverTimestamp(), extra: 1 }));
+    await assertFails(ref.set({ extra: 1 }, { merge: true }));
+    await assertFails(ref.set({ other: serverTimestamp() }));
+  });
+
+  it('refuses a document other than now', async () => {
+    await assertFails(clockDoc('u-clock-other', 'u-clock-other', 'later').set({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-other', 'u-clock-other', 'later').get());
+  });
+
+  it("refuses reading or writing another user's clock", async () => {
+    await seedClock('u-clock-victim');
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').get());
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').set({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-victim', 'someone-else').update({ at: serverTimestamp() }));
+    await assertFails(clockDoc('u-clock-victim-new', 'someone-else').set({ at: serverTimestamp() }));
+  });
+
+  it('refuses a signed-out client', async () => {
+    await seedClock('u-clock-signed-out');
+    const ref = signedOut().firestore().doc('users/u-clock-signed-out/clock/now');
+    await assertFails(ref.get());
+    await assertFails(ref.set({ at: serverTimestamp() }));
+    await assertFails(ref.update({ at: serverTimestamp() }));
+    await assertFails(ref.delete());
+  });
+
+  it('nobody deletes it, not even the owner', async () => {
+    await seedClock('u-clock-delete');
+    await assertFails(clockDoc('u-clock-delete').delete());
+  });
+
+  it('nobody lists the clock collection, not even the owner', async () => {
+    await seedClock('u-clock-list');
+    await assertFails(clockDoc('u-clock-list').parent.get());
+    await assertFails(clockDoc('u-clock-list').parent.where('at', '>', Timestamp.fromMillis(0)).get());
+  });
+});
+
+// The note suggestions of one user (Story 3.15):
+// `users/{uid}/note_suggestions/{id}` holding exactly `id`, `household_id`,
+// `text` and `last_used_at`, listed only with a `limit` of at most 500,
+// never deleted by a client.
+describe('users/{uid}/note_suggestions (Story 3.15)', () => {
+  const HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa01';
+  const OTHER_HOUSEHOLD = '0190a0b0-0000-7000-8000-00000000aa02';
+  let next = 0;
+
+  /** A new lowercase UUID v7 for a suggestion. */
+  function newSuggestionId(): string {
+    next++;
+    return `0190a0b0-0000-7000-8000-${next.toString(16).padStart(12, '0')}`;
+  }
+
+  function suggestionsOf(uid: string, as: string = uid) {
+    return testEnv.authenticatedContext(as).firestore().collection(`users/${uid}/note_suggestions`);
+  }
+
+  function suggestion(id: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      id,
+      household_id: HOUSEHOLD,
+      text: 'Đi chợ Big C',
+      last_used_at: Timestamp.fromMillis(1_700_000_000_000),
+      ...overrides,
+    };
+  }
+
+  async function seedSuggestion(uid: string, id: string = newSuggestionId()): Promise<string> {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin.firestore().doc(`users/${uid}/note_suggestions/${id}`).set(suggestion(id));
+    });
+    return id;
+  }
+
+  it('the owner creates, rewrites and reads one', async () => {
+    const id = newSuggestionId();
+    const ref = suggestionsOf('u-ns').doc(id);
+    await assertSucceeds(ref.set(suggestion(id)));
+    await assertSucceeds(
+      ref.set(suggestion(id, { text: 'đi chợ big c', last_used_at: Timestamp.fromMillis(1_800_000_000_000) })),
+    );
+    await assertSucceeds(ref.update({ text: 'Đi chợ', last_used_at: Timestamp.now() }));
+    const snapshot = await assertSucceeds(ref.get());
+    assert.equal(snapshot.get('text'), 'Đi chợ');
+  });
+
+  it('accepts text of 1 and of 500 characters', async () => {
+    const short = newSuggestionId();
+    await assertSucceeds(suggestionsOf('u-ns-size').doc(short).set(suggestion(short, { text: 'x' })));
+    const long = newSuggestionId();
+    await assertSucceeds(suggestionsOf('u-ns-size').doc(long).set(suggestion(long, { text: 'x'.repeat(500) })));
+  });
+
+  it('counts precomposed Vietnamese letters as one character each, as the app does', async () => {
+    // 'ệ' (U+1EC7) is one UTF-16 code unit, the length the app checks.
+    const collection = suggestionsOf('u-ns-size-vi');
+    const fits = newSuggestionId();
+    await assertSucceeds(collection.doc(fits).set(suggestion(fits, { text: 'ệ'.repeat(500) })));
+    const tooLong = newSuggestionId();
+    await assertFails(collection.doc(tooLong).set(suggestion(tooLong, { text: 'ệ'.repeat(501) })));
+  });
+
+  it('the owner lists them with a limit of at most 500', async () => {
+    await seedSuggestion('u-ns-list');
+    const collection = suggestionsOf('u-ns-list');
+    await assertSucceeds(
+      collection.where('household_id', '==', HOUSEHOLD).orderBy('last_used_at', 'desc').limit(500).get(),
+    );
+    await assertSucceeds(collection.limit(5).get());
+  });
+
+  it('refuses a list without a limit or with a limit above 500', async () => {
+    await seedSuggestion('u-ns-nolimit');
+    const collection = suggestionsOf('u-ns-nolimit');
+    await assertFails(collection.get());
+    await assertFails(collection.where('household_id', '==', HOUSEHOLD).orderBy('last_used_at', 'desc').get());
+    await assertFails(collection.limit(501).get());
+  });
+
+  it("refuses reading, listing or writing another user's suggestions", async () => {
+    const id = await seedSuggestion('u-ns-victim');
+    const other = suggestionsOf('u-ns-victim', 'someone-else');
+    await assertFails(other.doc(id).get());
+    await assertFails(other.limit(5).get());
+    await assertFails(other.doc(id).set(suggestion(id)));
+    await assertFails(other.doc(id).update({ text: 'x' }));
+    const fresh = newSuggestionId();
+    await assertFails(other.doc(fresh).set(suggestion(fresh)));
+  });
+
+  it('refuses a signed-out client', async () => {
+    const id = await seedSuggestion('u-ns-signed-out');
+    const collection = signedOut().firestore().collection('users/u-ns-signed-out/note_suggestions');
+    await assertFails(collection.doc(id).get());
+    await assertFails(collection.limit(5).get());
+    await assertFails(collection.doc(id).set(suggestion(id)));
+    await assertFails(collection.doc(id).delete());
+  });
+
+  it('refuses an unknown key or a missing one', async () => {
+    const id = newSuggestionId();
+    const ref = suggestionsOf('u-ns-keys').doc(id);
+    await assertFails(ref.set({ ...suggestion(id), extra: 1 }));
+    for (const key of ['id', 'household_id', 'text', 'last_used_at']) {
+      const data = suggestion(id);
+      delete data[key];
+      await assertFails(ref.set(data));
+    }
+    const seeded = await seedSuggestion('u-ns-keys');
+    const stored = suggestionsOf('u-ns-keys').doc(seeded);
+    await assertFails(stored.update({ extra: 1 }));
+    await assertFails(stored.update({ text: deleteField() }));
+  });
+
+  it('refuses empty, too long or non-string text', async () => {
+    const collection = suggestionsOf('u-ns-text');
+    for (const text of ['', 'x'.repeat(501), 42, null, ['Đi chợ']]) {
+      const id = newSuggestionId();
+      await assertFails(collection.doc(id).set(suggestion(id, { text })));
+    }
+    const seeded = await seedSuggestion('u-ns-text');
+    await assertFails(collection.doc(seeded).update({ text: '' }));
+    await assertFails(collection.doc(seeded).update({ text: 'x'.repeat(501) }));
+  });
+
+  it('refuses an id that is wrong or not the document ID', async () => {
+    const id = newSuggestionId();
+    const collection = suggestionsOf('u-ns-id');
+    await assertFails(collection.doc(id).set(suggestion(id, { id: newSuggestionId() })));
+    await assertFails(collection.doc(id).set(suggestion(id, { id: id.toUpperCase() })));
+    const v4 = '0190a0b0-0000-4000-8000-0000000000ff';
+    await assertFails(collection.doc(v4).set(suggestion(v4)));
+    await assertFails(collection.doc('not-a-uuid').set(suggestion('not-a-uuid')));
+    const seeded = await seedSuggestion('u-ns-id');
+    await assertFails(collection.doc(seeded).update({ id: newSuggestionId() }));
+  });
+
+  it('refuses a wrong household_id, and changing it', async () => {
+    const collection = suggestionsOf('u-ns-hid');
+    for (const householdId of ['not-a-uuid', HOUSEHOLD.toUpperCase(), '', 7, null]) {
+      const id = newSuggestionId();
+      await assertFails(collection.doc(id).set(suggestion(id, { household_id: householdId })));
+    }
+    const seeded = await seedSuggestion('u-ns-hid');
+    await assertFails(collection.doc(seeded).update({ household_id: OTHER_HOUSEHOLD }));
+    await assertFails(collection.doc(seeded).set(suggestion(seeded, { household_id: OTHER_HOUSEHOLD })));
+  });
+
+  it('refuses last_used_at that is not a timestamp', async () => {
+    for (const lastUsedAt of ['2026-12-02', 1_700_000_000_000, null]) {
+      const id = newSuggestionId();
+      await assertFails(suggestionsOf('u-ns-time').doc(id).set(suggestion(id, { last_used_at: lastUsedAt })));
+    }
+  });
+
+  it('nobody deletes one from a client, not even the owner', async () => {
+    const id = await seedSuggestion('u-ns-delete');
+    await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
+    await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+  });
+});
+
 // Household paths (Story 2.1). One live household with an owner, an editor,
 // a viewer and a member who left; one deleted household whose owner is
 // still `active`; and an outsider who belongs to neither.
@@ -855,6 +1104,69 @@ describe('households/{hid}/settings/{id} (Story 2.1)', () => {
   });
 });
 
+// The "Danh mục con" switch (Story 3.6): `settings/display` has no document
+// until the owner first changes it.
+describe('households/{hid}/settings/display (Story 3.6)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `display-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function display(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/display`);
+  }
+  const value = (enabled: unknown): Record<string, unknown> => ({
+    subcategories_enabled: enabled,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner creates it and then changes it, with merge as the app writes it', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    await assertSucceeds(display(owner, hid).set(value(true), { merge: true }));
+    await assertSucceeds(display(owner, hid).update(value(false)));
+  });
+
+  it('an editor or a viewer neither creates nor changes it', async () => {
+    const hid = await freshHousehold();
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(false), { merge: true }));
+    }
+    await assertSucceeds(display(ROLE_UIDS.owner, hid).set(value(false), { merge: true }));
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(value(true), { merge: true }));
+      await assertSucceeds(display(uid, hid).get());
+    }
+  });
+
+  it('refuses other keys, a value that is not a bool and a missing server time', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of ['false', 0, null]) {
+      await assertFails(display(owner, hid).set(value(bad), { merge: true }));
+    }
+    await assertFails(display(owner, hid).set({ ...value(false), extra: 1 }, { merge: true }));
+    await assertFails(display(owner, hid).set({ subcategories_enabled: false }, { merge: true }));
+    await assertFails(
+      display(owner, hid).set({ subcategories_enabled: false, server_updated_at: Timestamp.fromMillis(5) }),
+    );
+    await assertSucceeds(display(owner, hid).set(value(false), { merge: true }));
+    for (const bad of ['true', 1, null]) {
+      await assertFails(display(owner, hid).update(value(bad)));
+    }
+    await assertFails(display(owner, hid).update({ ...value(true), extra: 1 }));
+    await assertFails(display(owner, hid).update({ subcategories_enabled: true }));
+  });
+
+  it('nobody deletes it', async () => {
+    const hid = await freshHousehold();
+    await assertSucceeds(display(ROLE_UIDS.owner, hid).set(value(false), { merge: true }));
+    await assertFails(display(ROLE_UIDS.owner, hid).delete());
+  });
+});
+
 describe('households/{hid}/categories/{id} (Story 2.1)', () => {
   before(seedHouseholds);
 
@@ -874,7 +1186,9 @@ describe('households/{hid}/categories/{id} (Story 2.1)', () => {
     await assertFails(as(DELETED_OWNER).collection(`households/${DELETED}/categories`).get());
   });
 
-  it('no client writes a category yet, not even the owner', async () => {
+  // Writes that follow the write protocol (Story 3.6) are tested in
+  // ledger.test.ts; a write without it is refused for everyone.
+  it('a category write without the write protocol is refused, even for the owner', async () => {
     for (const uid of [OWNER, EDITOR, OUTSIDER]) {
       const db = as(uid);
       await assertFails(
@@ -1159,6 +1473,12 @@ describe('households/{hid}/invites/{id} (Story 2.3)', () => {
 // collection-group query on `members` cannot be expressed with the role sets;
 // the Story 2.1 tests above keep covering them.
 describe('role table (Story 2.2)', () => {
+  const seedDisplaySettings = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin
+      .doc(`households/${hid}/settings/display`)
+      .set({ subcategories_enabled: false, server_updated_at: Timestamp.fromMillis(1) });
+  };
+
   const settingsUpdate =
     (setting: 'period' | 'currency') =>
     ({ db, hid }: RoleAttempt) =>
@@ -1209,14 +1529,16 @@ describe('role table (Story 2.2)', () => {
       ({ db, hid, uid }) =>
         db.doc(`households/${hid}/memberships/m-new-${uid}`).set({ id: `m-new-${uid}`, uid, status: 'active' }),
     ],
+    // Category writes without the write protocol; with it, see the ledger
+    // role table in ledger.test.ts (Story 3.6).
     [
-      'create-category',
+      'create-category-without-protocol',
       NOBODY,
       ({ db, hid }) =>
         db.doc(`households/${hid}/categories/c-new`).set({ id: 'c-new', name: 'Xăng', kind: 'expense' }),
     ],
     [
-      'update-category',
+      'update-category-without-protocol',
       NOBODY,
       ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).update({ name: 'Ăn' }),
     ],
@@ -1288,6 +1610,30 @@ describe('role table (Story 2.2)', () => {
     // Household settings: those who manage accounts and categories.
     ['update-settings-period', ACCOUNT_MANAGERS, settingsUpdate('period')],
     ['update-settings-currency', ACCOUNT_MANAGERS, settingsUpdate('currency')],
+    // `settings/display` (Story 3.6): the owner creates it on the first change.
+    [
+      'create-settings-display',
+      ACCOUNT_MANAGERS,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/settings/display`)
+          .set({ subcategories_enabled: false, server_updated_at: serverTimestamp() }, { merge: true }),
+    ],
+    [
+      'update-settings-display',
+      ACCOUNT_MANAGERS,
+      ({ db, hid }) =>
+        db
+          .doc(`households/${hid}/settings/display`)
+          .set({ subcategories_enabled: true, server_updated_at: serverTimestamp() }, { merge: true }),
+      seedDisplaySettings,
+    ],
+    [
+      'delete-settings-display',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/settings/display`).delete(),
+      seedDisplaySettings,
+    ],
     // Invites (Story 2.3): those who manage members; nobody deletes one.
     [
       'get-invite',

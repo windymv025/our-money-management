@@ -37,6 +37,32 @@ int _powerOfTen(int digits) {
   return result;
 }
 
+/// The number of [money] as the user reads it in [language], without sign
+/// or symbol: the absolute value, grouped by thousands, with as many
+/// decimals as the currency has ([minorDigitsOf]).
+///
+/// - Vietnamese: `20.000`, `1.500,50`;
+/// - English: `20,000`, `1,500.50`.
+///
+/// With [trimZeroFraction], a fraction of only zeros is left out (`1.500`
+/// rather than `1.500,00`), as screen readers say it. Only whole numbers are
+/// used, never a `double`.
+String formatMoneyNumber(
+  Money money,
+  AppLanguage language, {
+  bool trimZeroFraction = false,
+}) {
+  final digits = minorDigitsOf(money.currency);
+  final format = NumberFormat.decimalPattern(_numberLocale(language));
+  final unit = _powerOfTen(digits);
+  final amount = money.minor.abs();
+  final whole = format.format(amount ~/ unit);
+  final fraction = amount % unit;
+  if (digits == 0 || (trimZeroFraction && fraction == 0)) return whole;
+  return '$whole${format.symbols.DECIMAL_SEP}'
+      '${fraction.toString().padLeft(digits, '0')}';
+}
+
 /// [money] as the user reads it in [language] (FR-45), whatever the main
 /// currency of the household:
 ///
@@ -44,19 +70,11 @@ int _powerOfTen(int digits) {
 ///   before the symbol);
 /// - English: `₫20,000`, `US$1,500.50`, `−US$50.00`.
 ///
-/// The number of decimals comes from the currency ([minorDigitsOf]), the
-/// symbol from [currencySymbolOf], and a negative amount starts with
-/// [minusSign]. Only whole numbers are used, never a `double`.
+/// The number comes from [formatMoneyNumber], the symbol from
+/// [currencySymbolOf], and a negative amount starts with [minusSign]. Only
+/// whole numbers are used, never a `double`.
 String formatMoney(Money money, AppLanguage language) {
-  final digits = minorDigitsOf(money.currency);
-  final format = NumberFormat.decimalPattern(_numberLocale(language));
-  final unit = _powerOfTen(digits);
-  final amount = money.minor.abs();
-  final whole = format.format(amount ~/ unit);
-  final number = digits == 0
-      ? whole
-      : '$whole${format.symbols.DECIMAL_SEP}'
-            '${(amount % unit).toString().padLeft(digits, '0')}';
+  final number = formatMoneyNumber(money, language);
   final symbol = currencySymbolOf(money.currency);
   final body = switch (language) {
     AppLanguage.vi => '$number$_noBreakSpace$symbol',

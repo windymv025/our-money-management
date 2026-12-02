@@ -1,0 +1,89 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:our_money/domain/money/money.dart';
+
+part 'account.freezed.dart';
+
+/// The kind of an account (Tài khoản tiền, FR-7). A shared fund (Quỹ chung)
+/// is an account of type [fund].
+enum AccountType {
+  /// Cash.
+  cash('cash'),
+
+  /// A bank account.
+  bank('bank'),
+
+  /// A debit card, linked to a bank account ([Account.linkedAccountId]).
+  debitCard('debit_card'),
+
+  /// An e-wallet.
+  eWallet('e_wallet'),
+
+  /// A fund (Quỹ).
+  fund('fund');
+
+  new(this.wireName);
+
+  /// The value stored in the `type` field.
+  final String wireName;
+
+  /// The type stored as [value], or `null` when [value] is not one.
+  static AccountType? fromWire(Object? value) {
+    for (final type in values) {
+      if (type.wireName == value) return type;
+    }
+    return null;
+  }
+}
+
+/// Who can see an account (AD-4).
+@freezed
+sealed class AccountVisibility with _$AccountVisibility {
+  /// In the shared book: every member sees it.
+  const factory shared() = SharedVisibility;
+
+  /// A private fund: only the member with membership [membershipId] sees it.
+  const factory private(String membershipId) = PrivateVisibility;
+}
+
+/// An account (Tài khoản tiền), including funds (FR-7).
+///
+/// It has no balance field: a balance is always computed from the
+/// transactions (AD-11), see `accountBalances`.
+@freezed
+abstract class Account with _$Account {
+  /// Creates an account.
+  const factory({
+    required String id,
+    required String name,
+    required AccountType type,
+
+    /// The balance before any transaction, in the account's currency.
+    required Money initialBalance,
+    required AccountVisibility visibility,
+
+    /// The account group the account is shown in, if any.
+    String? groupId,
+
+    /// For a debit card: the bank account its transactions draw on.
+    String? linkedAccountId,
+
+    /// Whether the balance counts in the household's total assets.
+    @Default(true) bool includeInTotal,
+
+    /// Whether the account is hidden from the pickers for new transactions.
+    /// Its transactions still show and still count.
+    @Default(false) bool hidden,
+
+    /// Where the account shows in its group: accounts sort by
+    /// (`sortOrder`, name, id). Every member sees the same order.
+    @Default(0) int sortOrder,
+
+    /// When the account was deleted (soft delete), or `null`.
+    DateTime? deletedAt,
+  }) = _Account;
+
+  const new _();
+
+  /// The ISO 4217 code of the account's currency.
+  String get currency => initialBalance.currency;
+}

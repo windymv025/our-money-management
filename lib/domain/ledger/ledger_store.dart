@@ -1,0 +1,536 @@
+import 'dart:async';
+
+import 'package:meta/meta.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/templates/template.dart';
+import 'package:our_money/domain/transactions/edit_history.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+/// One ledger collection the sync reads (AD-21): the shared book of the
+/// household, or the private zone of the signed-in membership (AD-3).
+enum LedgerChannel {
+  /// `households/{hid}/accounts`.
+  sharedAccounts,
+
+  /// `households/{hid}/transactions`.
+  sharedTransactions,
+
+  /// `households/{hid}/private/{membershipId}/accounts`.
+  privateAccounts,
+
+  /// `households/{hid}/private/{membershipId}/transactions`.
+  privateTransactions,
+
+  /// `households/{hid}/private/{membershipId}/transfer_sides`.
+  privateTransferSides,
+
+  /// `households/{hid}/account_groups` (Story 3.4).
+  sharedAccountGroups,
+
+  /// `households/{hid}/categories` (Story 3.6).
+  sharedCategories,
+
+  /// `households/{hid}/history`: the edit history of the shared book
+  /// (Story 3.12).
+  sharedHistory,
+
+  /// `households/{hid}/private/{membershipId}/history`: the edit history of
+  /// the private zone (Story 3.12).
+  privateHistory,
+
+  /// `households/{hid}/templates`: the transaction templates of the shared
+  /// book (Story 3.14).
+  sharedTemplates;
+
+  /// Whether the channel is in the private zone.
+  bool get isPrivate => switch (this) {
+    sharedAccounts ||
+    sharedTransactions ||
+    sharedAccountGroups ||
+    sharedCategories ||
+    sharedHistory ||
+    sharedTemplates => false,
+    privateAccounts ||
+    privateTransactions ||
+    privateTransferSides ||
+    privateHistory => true,
+  };
+}
+
+/// The write protocol fields of one stored ledger document that the store
+/// compares with its optimistic changes: `write_id` and `edited_at`.
+@immutable
+final class EntryStamp {
+  /// Creates a stamp.
+  const new(this.writeId, this.editedAt);
+
+  /// The UUID v7 of the batch of the last write.
+  final String writeId;
+
+  /// The device time of the last write, UTC.
+  final DateTime editedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EntryStamp &&
+      other.writeId == writeId &&
+      other.editedAt == editedAt;
+
+  @override
+  int get hashCode => Object.hash(writeId, editedAt);
+
+  @override
+  String toString() => 'EntryStamp($writeId, $editedAt)';
+}
+
+/// What a [LedgerSource] has read so far: the entities as the signed-in
+/// member sees them (the `pf:` alias already resolved, AD-4), with the
+/// stamp of each, and how far each channel got.
+@immutable
+final class LedgerSourceState {
+  /// Creates a state.
+  new({
+    Map<String, Account> accounts = const {},
+    Map<String, Transaction> transactions = const {},
+    Map<String, EntryStamp> accountStamps = const {},
+    Map<String, EntryStamp> transactionStamps = const {},
+    Map<String, AccountGroup> accountGroups = const {},
+    Map<String, EntryStamp> accountGroupStamps = const {},
+    Map<String, Category> categories = const {},
+    Map<String, EntryStamp> categoryStamps = const {},
+    Map<String, HistoryEntry> history = const {},
+    Map<String, TransactionTemplate> templates = const {},
+    Map<String, EntryStamp> templateStamps = const {},
+    Set<LedgerChannel> loadedChannels = const {},
+    Set<LedgerChannel> serverSyncedChannels = const {},
+  }) : accounts = Map.unmodifiable(accounts),
+       transactions = Map.unmodifiable(transactions),
+       accountStamps = Map.unmodifiable(accountStamps),
+       transactionStamps = Map.unmodifiable(transactionStamps),
+       accountGroups = Map.unmodifiable(accountGroups),
+       accountGroupStamps = Map.unmodifiable(accountGroupStamps),
+       categories = Map.unmodifiable(categories),
+       categoryStamps = Map.unmodifiable(categoryStamps),
+       history = Map.unmodifiable(history),
+       templates = Map.unmodifiable(templates),
+       templateStamps = Map.unmodifiable(templateStamps),
+       loadedChannels = Set.unmodifiable(loadedChannels),
+       serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
+
+  /// A state with nothing read yet.
+  static final LedgerSourceState empty = LedgerSourceState();
+
+  /// Every account and fund, deleted ones included, by ID.
+  final Map<String, Account> accounts;
+
+  /// Every transaction, deleted ones included, by ID.
+  final Map<String, Transaction> transactions;
+
+  /// The stamp of each account in [accounts], by ID.
+  final Map<String, EntryStamp> accountStamps;
+
+  /// The stamp of each transaction in [transactions], by ID.
+  final Map<String, EntryStamp> transactionStamps;
+
+  /// Every account group, deleted ones included, by ID.
+  final Map<String, AccountGroup> accountGroups;
+
+  /// The stamp of each group in [accountGroups], by ID.
+  final Map<String, EntryStamp> accountGroupStamps;
+
+  /// Every category, deleted ones included, by ID.
+  final Map<String, Category> categories;
+
+  /// The stamp of each category in [categories], by ID.
+  final Map<String, EntryStamp> categoryStamps;
+
+  /// Every edit history entry of both zones, by entry ID (Story 3.12). An
+  /// entry has no optimistic version: the Firestore cache holds the
+  /// entries written on this device until the server has them.
+  final Map<String, HistoryEntry> history;
+
+  /// Every transaction template, deleted ones included, by ID (Story 3.14).
+  final Map<String, TransactionTemplate> templates;
+
+  /// The stamp of each template in [templates], by ID.
+  final Map<String, EntryStamp> templateStamps;
+
+  /// The channels that delivered their first load.
+  final Set<LedgerChannel> loadedChannels;
+
+  /// The channels that delivered a snapshot from the server.
+  final Set<LedgerChannel> serverSyncedChannels;
+}
+
+/// Where a [LedgerStore] gets the synced ledger from: the sync of the data
+/// adapter (AD-21), for one household and one signed-in membership.
+abstract interface class LedgerSource {
+  /// The current state first, then every change. Starts reading on the
+  /// first listen; never fails.
+  Stream<LedgerSourceState> watch();
+
+  /// Stops every listener and timer. Never throws.
+  Future<void> close();
+}
+
+/// What the screens and reports read (AD-2): every account and transaction
+/// of the household the signed-in member sees, with the changes written on
+/// this device that the sync has not delivered yet.
+@immutable
+final class LedgerState {
+  /// Creates a state.
+  const new({required this.snapshot, required this.loaded});
+
+  /// Every account, account group, category and transaction, deleted ones
+  /// included, and every edit history entry.
+  final LedgerSnapshot snapshot;
+
+  /// Whether every channel delivered its first load. Before that the
+  /// snapshot may still miss data (a screen shows a skeleton).
+  final bool loaded;
+}
+
+/// The single in-memory ledger of one open household (AD-2, AD-21): the
+/// synced ledger of a [LedgerSource] plus an optimistic layer of the
+/// batches [LedgerWriter] applied on this device ([applyBatches]).
+///
+/// The optimistic version of a document goes away once:
+///
+/// - the synced document has the same `write_id`, or a later `edited_at`;
+/// - its batch was refused (`confirmed` is an [Err]);
+/// - its batch created the document, was taken (`confirmed` is [Ok]) and the
+///   synced ledger has that ID (a second create of a deterministic ID keeps
+///   the first one, AD-12).
+final class LedgerStore {
+  /// Creates the store of [_source] and starts reading it.
+  new(this._source) {
+    _subscription = _source.watch().listen(
+      _onSource,
+      onError: (Object _, StackTrace _) {},
+    );
+  }
+
+  final LedgerSource _source;
+  late final StreamSubscription<LedgerSourceState> _subscription;
+  final StreamController<LedgerState> _changes =
+      StreamController<LedgerState>.broadcast();
+  final Map<String, _Overlay<Account>> _accountOverlays = {};
+  final Map<String, _Overlay<Transaction>> _transactionOverlays = {};
+  final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
+  final Map<String, _Overlay<Category>> _categoryOverlays = {};
+  final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
+  final List<_SyncWaiter> _waiters = [];
+  LedgerSourceState _synced = LedgerSourceState.empty;
+  bool _disposed = false;
+  LedgerState _current = LedgerState(snapshot: LedgerSnapshot(), loaded: false);
+
+  /// The ledger now.
+  LedgerState get current => _current;
+
+  /// Whether [dispose] was called.
+  bool get isDisposed => _disposed;
+
+  /// [current] first, then every change, until [dispose].
+  Stream<LedgerState> watch() {
+    late final StreamController<LedgerState> controller;
+    StreamSubscription<LedgerState>? changes;
+    controller = StreamController<LedgerState>(
+      onListen: () {
+        controller.add(_current);
+        if (_disposed) {
+          unawaited(controller.close());
+          return;
+        }
+        changes = _changes.stream.listen(
+          controller.add,
+          onDone: controller.close,
+        );
+      },
+      onCancel: () => changes?.cancel(),
+    );
+    return controller.stream;
+  }
+
+  /// Shows the changes of [batches] at once, before the sync delivers them.
+  /// [OptimisticLedgerWriter] calls it with every batch it wrote.
+  void applyBatches(List<LedgerBatch> batches) {
+    if (_disposed) return;
+    for (final batch in batches) {
+      for (final change in batch.changes) {
+        switch (change) {
+          case TransactionChange(:final after):
+            _transactionOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case AccountChange(:final after):
+            _accountOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case AccountGroupChange(:final after):
+            _groupOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case CategoryChange(:final after):
+            _categoryOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case TemplateChange(:final after):
+            _templateOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+        }
+      }
+      unawaited(
+        batch.confirmed.then(
+          (result) => _onConfirmed(batch, result),
+          onError: (Object _) => _onConfirmed(
+            batch,
+            const Err<void, Failure>(SyncRejectedFailure()),
+          ),
+        ),
+      );
+    }
+    _dropSettled();
+    _publish();
+  }
+
+  /// Completes with `true` once every channel in [channels] delivered a
+  /// snapshot from the server, or with `false` when the store is disposed
+  /// first.
+  Future<bool> serverSynced(Set<LedgerChannel> channels) {
+    if (_disposed) return Future.value(false);
+    if (_synced.serverSyncedChannels.containsAll(channels)) {
+      return Future.value(true);
+    }
+    final waiter = _SyncWaiter(channels);
+    _waiters.add(waiter);
+    return waiter.done.future;
+  }
+
+  /// Stops the source (every listener and timer), ends [watch] and answers
+  /// `false` to every [serverSynced] still waiting. Never throws.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    // The source first, before any await: no listener may act once the
+    // store is gone (for example save a mark while the cache is cleared).
+    Future<void> sourceClosed;
+    try {
+      sourceClosed = _source.close();
+    } on Object {
+      sourceClosed = Future.value();
+    }
+    for (final waiter in _waiters) {
+      waiter.done.complete(false);
+    }
+    _waiters.clear();
+    try {
+      await _subscription.cancel();
+      await sourceClosed;
+    } on Object {
+      // Never throws by contract.
+    }
+    await _changes.close();
+  }
+
+  void _onSource(LedgerSourceState state) {
+    if (_disposed) return;
+    _synced = state;
+    _dropSettled();
+    _publish();
+    _waiters.removeWhere((waiter) {
+      if (!state.serverSyncedChannels.containsAll(waiter.channels)) {
+        return false;
+      }
+      waiter.done.complete(true);
+      return true;
+    });
+  }
+
+  void _onConfirmed(LedgerBatch batch, Result<void, Failure> result) {
+    if (_disposed) return;
+    var changed = false;
+    for (final change in batch.changes) {
+      final overlays = switch (change) {
+        TransactionChange() => _transactionOverlays,
+        AccountChange() => _accountOverlays,
+        AccountGroupChange() => _groupOverlays,
+        CategoryChange() => _categoryOverlays,
+        TemplateChange() => _templateOverlays,
+      };
+      final overlay = overlays[change.id];
+      if (overlay == null || overlay.writeId != batch.writeId) continue;
+      if (result is Err) {
+        overlays.remove(change.id);
+        changed = true;
+      } else {
+        overlay.confirmedOk = true;
+      }
+    }
+    final dropped = _dropSettled();
+    if (changed || dropped) _publish();
+  }
+
+  /// Drops every overlay the synced ledger made useless; returns whether
+  /// it dropped any.
+  bool _dropSettled() {
+    bool settled<T>(_Overlay<T> overlay, EntryStamp? stamp, bool present) =>
+        (stamp != null &&
+            (stamp.writeId == overlay.writeId ||
+                stamp.editedAt.isAfter(overlay.editedAt))) ||
+        (overlay.confirmedOk && overlay.op == WriteOp.create && present);
+
+    int count() =>
+        _accountOverlays.length +
+        _transactionOverlays.length +
+        _groupOverlays.length +
+        _categoryOverlays.length +
+        _templateOverlays.length;
+    final before = count();
+    _accountOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.accountStamps[id],
+        _synced.accounts.containsKey(id),
+      ),
+    );
+    _transactionOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.transactionStamps[id],
+        _synced.transactions.containsKey(id),
+      ),
+    );
+    _groupOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.accountGroupStamps[id],
+        _synced.accountGroups.containsKey(id),
+      ),
+    );
+    _categoryOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.categoryStamps[id],
+        _synced.categories.containsKey(id),
+      ),
+    );
+    _templateOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.templateStamps[id],
+        _synced.templates.containsKey(id),
+      ),
+    );
+    return count() != before;
+  }
+
+  void _publish() {
+    if (_disposed) return;
+    final accounts = <String, Account>{
+      ..._synced.accounts,
+      for (final MapEntry(:key, :value) in _accountOverlays.entries)
+        key: value.value,
+    };
+    final transactions = <String, Transaction>{
+      ..._synced.transactions,
+      for (final MapEntry(:key, :value) in _transactionOverlays.entries)
+        key: value.value,
+    };
+    final groups = <String, AccountGroup>{
+      ..._synced.accountGroups,
+      for (final MapEntry(:key, :value) in _groupOverlays.entries)
+        key: value.value,
+    };
+    final categories = <String, Category>{
+      ..._synced.categories,
+      for (final MapEntry(:key, :value) in _categoryOverlays.entries)
+        key: value.value,
+    };
+    final templates = <String, TransactionTemplate>{
+      ..._synced.templates,
+      for (final MapEntry(:key, :value) in _templateOverlays.entries)
+        key: value.value,
+    };
+    _current = LedgerState(
+      snapshot: LedgerSnapshot(
+        accounts: accounts.values,
+        transactions: transactions.values,
+        accountGroups: groups.values,
+        categories: categories.values,
+        history: _synced.history.values,
+        templates: templates.values,
+      ),
+      loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
+    );
+    _changes.add(_current);
+  }
+}
+
+/// The optimistic version of one document, from a batch written on this
+/// device.
+final class _Overlay<T> {
+  new({
+    required this.op,
+    required this.writeId,
+    required this.editedAt,
+    required this.value,
+  });
+
+  final WriteOp op;
+  final String writeId;
+  final DateTime editedAt;
+  final T value;
+
+  /// Whether the server took the batch.
+  bool confirmedOk = false;
+}
+
+final class _SyncWaiter {
+  new(this.channels);
+
+  final Set<LedgerChannel> channels;
+  final Completer<bool> done = Completer<bool>();
+}
+
+/// The [LedgerWriter] the app uses: writes through [_inner], then shows
+/// every batch in [_store] at once ([LedgerStore.applyBatches]), so a write
+/// made offline shows in the book right away (AD-21).
+final class OptimisticLedgerWriter implements LedgerWriter {
+  /// Creates the writer that writes through [_inner] and shows the batches
+  /// in [_store].
+  const new(this._inner, this._store);
+
+  final LedgerWriter _inner;
+  final LedgerStore _store;
+
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) async {
+    final result = await _inner.write(operations);
+    if (result case Ok(:final value)) _store.applyBatches(value);
+    return result;
+  }
+}

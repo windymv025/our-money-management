@@ -115,7 +115,12 @@ falls back to a TCP loopback connection.
   the terms version, Story 1.6) and their own `consents` records (a query
   must filter on `uid ==` their uid); no client reads `audit_log`. Each
   user reads and writes their own settings in `users/{uid}` (Story 1.7,
-  below). Later stories open their own paths.
+  below), and the one server clock document `users/{uid}/clock/now`
+  (Story 3.12: only its owner writes `{at}` equal to the server time and
+  reads it back; nobody lists or deletes it), and their own note
+  suggestions `users/{uid}/note_suggestions/{id}` (Story 3.15, below: only
+  their owner reads and writes them, lists need a `limit` of at most 500,
+  no client deletes them). Later stories open their own paths.
 - `storage.rules`: default deny on every object until the receipt photo story
   (AD-19).
 - `functions/` (TypeScript, Node 24, region `asia-southeast1`): every Command
@@ -332,7 +337,9 @@ not the owner leaves from the end of S21 ("Rời Hộ") through
 the membership in one transaction (`end_membership.ts`): `members/{uid}`
 and `memberships/{membership_id}` get `status` (`removed` or `left`) and
 `ended_at`, and the private zone `private/{membership_id}/…` is deleted
-for good. The member document stays, with its `display_name`. The owner
+for good, and so are the member's note suggestions for that household
+(`users/{uid}/note_suggestions` with its `household_id`, Story 3.15). The
+member document stays, with its `display_name`. The owner
 cannot leave (`failed-precondition`): they hand the household over first.
 The rules do not change: an ended membership already reads nothing.
 
@@ -435,6 +442,390 @@ Manual offline checks (Vuong):
   start clears what was left.
 - [ ] Safari on iPhone, opened from the Home Screen: open the household
   online, then flight mode and reopen: the household opens with the banner.
+
+## Ledger sync (Story 3.3)
+
+Binding decisions: spine AD-2, AD-4, AD-15, AD-21. While a household is
+open, the app keeps one `LedgerStore` for it (`ledgerStoreProvider`, scoped
+to the signed-in user, the household shown and their `active` membership);
+another household, another user or sign-out disposes it, which closes every
+listener and timer. Screens and reports will read only this store.
+
+- **Channels:** ten delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups`, `/categories`, `/history` and
+  `/templates` (shared book; groups since Story 3.4, categories since
+  Story 3.6, the edit history since Story 3.12, transaction templates
+  since Story 3.14), and `households/{hid}/private/{membershipId}/`
+  `accounts`, `transactions`, `transfer_sides` and `history` (the
+  signed-in member's private zone). No `limit`. An edit history entry's
+  `before` / `after` read as the transactions of its zone (`pf:` resolved
+  the same way); an entry whose `after` cannot be read is left out and
+  reported once (`LedgerReadError(history)`). The history channels count
+  for the store's first load.
+- **Per channel:** first the whole collection from the cache
+  (`Source.cache`, no server read), then a listener with metadata changes
+  on `server_updated_at >= mark` (the whole collection at mark 0). A
+  document already held at the same `(id, server_updated_at)` is skipped;
+  `removed` changes are ignored (the ledger only soft-deletes).
+- **Mark:** the highest `server_updated_at` (microseconds, read straight
+  from the `Timestamp`) of a snapshot neither from the cache nor with
+  pending writes; it never goes back. It is saved after each such snapshot
+  in `shared_preferences` (`localStorage` on web) under
+  `ourmoney.ledger_mark.{hid}.{zone}.{collection}` (`zone` is `shared` or
+  the membership ID) as `{micros}:{count}`, where `count` is the number of
+  documents the channel held. No user data.
+- **Mark back to 0:** `FirestoreLocalDataRepository.clear()` and
+  `clearLeftovers()` remove every `ourmoney.ledger_mark.` key **before**
+  clearing the cache. At start, a cache holding fewer documents than the
+  saved `count` (a cleared cache, or the memory cache of "Máy dùng chung")
+  starts the channel from 0.
+- **Reconciling:** after a channel's first snapshot from the server, then
+  every hour, when its last snapshot had no pending writes: the server's
+  `count()` is compared with the channel's; when they differ, the whole
+  collection is read from the server (`Source.server`) and replaces the
+  channel (a pending write, or a version newer than the read, stays).
+  Offline or on any error the round is skipped, without a report.
+- **Aliases (AD-4):** only the adapter resolves them, when reading:
+  `pf:{me}` is the fund of `transfer_sides/{txId}` once that side is read,
+  `PrivateFundOf(me)` until then; `pf:{other}` stays `PrivateFundOf(other)`.
+  A document that cannot be read is left out and reported once as
+  `LedgerReadError(collection)` (no ID, no content); a listener that stops
+  on an error other than `permission-denied` is reported as
+  `LedgerSyncError(collection, code)`.
+- **Optimistic layer:** `ledgerWriterProvider` is an
+  `OptimisticLedgerWriter`: every batch shows in the store at once (a write
+  made offline shows right away), until the synced document has the same
+  `write_id` or a later `edited_at`, the batch is refused, or a taken create
+  finds its ID synced. The writer finds accounts (deleted ones too) in the
+  store.
+- **Background tasks:** `BackgroundTaskRunner.run(name, needs:, task:)`
+  waits until the channels in `needs` had a snapshot from the server, then
+  runs the task under the device lock `ourmoney.{hid}.{name}`; when the lock
+  is held (another tab, or the previous run) the run is skipped. On web the
+  lock is Web Locks (`navigator.locks.request(name, {ifAvailable: true})`),
+  shared by every tab; a browser without it, and Android, use a lock inside
+  the process. No real task exists yet (recurring, pinning, uploads and
+  clean-up come with their stories).
+- **Tests:** the same contract (`test/contract/ledger_store_contract.dart`)
+  runs on `memory/` (`flutter test`) and on the Emulator
+  (`integration_test/ledger_store_contract_test.dart`, which adds opening
+  again offline from the cache with the saved mark, and reconciling a
+  document stamped before the mark). The Web Locks test is
+  `flutter test --platform chrome test/services/impl/device_lock_web_test.dart`.
+
+## Outbox (Story 3.3b)
+
+Binding decisions: spine AD-15, AD-18, AD-20. The outbox (`LedgerOutbox`,
+`lib/data/firestore/outbox/`) keeps every batch of `LedgerWriter` on the
+device, outside the Firestore cache, until the server took or refused it,
+and is the app's `PendingChangesRepository`. Nothing in it ever leaves the
+device.
+
+- **Keys:** one per batch in `shared_preferences` (`localStorage` on web):
+  `ourmoney.outbox.{hid}.{writeId}`, holding JSON (`write_id`, household,
+  uid, `edited_at`, cache epoch, status, every planned write with moments
+  and the server time tagged, the marks, the change count, receipts). It
+  is written (awaited) **before** `commit()`; when it cannot be kept, it is
+  reported once as `OutboxStorageError(write)` and the batch is committed
+  all the same. A record that is not a batch is skipped and reported once
+  as `OutboxStorageError(broken)`. No key or content is ever reported.
+- **Statuses:** `pending` → `confirmed` when `commit()` works (a create
+  already on the server counts, AD-12), `rejected` on `permission-denied`;
+  any other failure (`unavailable`, a terminated instance) stays `pending`
+  for settling. A `rejected` batch is never sent again and stays until the
+  user drops it (leaving a household) or signs out. A `confirmed` batch is
+  kept 30 days as a receipt (path, `edited_at`, `server_updated_at` when
+  cheap: the cache after the commit, the server read when settling), then
+  dropped when the outbox loads or settles.
+- **Settling** (`settle()`, never throws): under the device lock
+  `ourmoney.outbox.settle` (held by another tab: skipped), only online, after
+  `waitForPendingWrites` (over 30 seconds: skipped), the `pending` batches
+  of every household whose commit does not run in this process, oldest
+  first. Of another cache epoch: sent again as they were (same IDs,
+  `write_id`, `edited_at`, a new server time), then treated as a commit of
+  this session. Of this epoch: their marks are read from the server
+  (`Source.server`): a create's document exists, a delete's has
+  `deleted_at`, any other operation has its `history:{writeId}` entry or
+  its document carries the batch's `write_id`. Every mark found:
+  `confirmed`; one missing or a `permission-denied` read: `rejected`; a
+  network error ends the round. It runs once at start (after every channel
+  of the open household synced, or as soon as the household shown is
+  known when none is open) and each time the device is online again
+  (`outboxSettlerProvider`), and from S36 and the household-exit cleaning
+  while they wait.
+- **Cache epoch:** an integer at `ourmoney.cache_epoch`, moved on by
+  `FirestoreLocalDataRepository.clear()` / `clearLeftovers()` (with the
+  marks, before the cache goes) and by a ledger channel that finds fewer
+  documents in the cache than its saved mark counted (a lost cache, or the
+  memory cache of "Máy dùng chung"). Known limit: a household with no
+  document yet cannot show a lost memory cache.
+- **Counts:** pending changes = the sum of the change counts of the
+  `pending` batches (one Thu/Chi is 1; a transfer with a fee is 2); the
+  oldest = the smallest `edited_at` among them. Home shows the household
+  open ("N Giao dịch chờ đồng bộ"), the sidebar and S36 every household
+  ("N thay đổi chờ đồng bộ"); hidden at 0. In Safari on an iPhone, an
+  oldest change of 24 hours or more turns the `offline-banner` into its
+  warning variant on every screen, online too (in a tab with the 7-day
+  sentence and "Thêm vào màn hình chính"), and Home hides its line.
+- **Sign-out and households:** S36 waits for 0 (offline: "Đang chờ có
+  mạng…"), then signs out, clears the outbox, then the cache. Leaving a
+  household with N changes waiting asks "Bỏ thay đổi và rời Hộ" and drops
+  them once it left; being removed shows N and "Bỏ N thay đổi". The cache is
+  cleared only once nothing waits in the other households.
+- **Known limit:** each tab of the web app reads the outbox once, at
+  start; a tab does not see the batches another tab wrote after that.
+- **Tests:** the same contract (`test/contract/outbox_contract.dart`) runs
+  on `memory/` (`test/data/memory/memory_outbox_test.dart`) and on the
+  Emulator (`integration_test/outbox_contract_test.dart`, where losing the
+  cache is `terminate()` + `clearPersistence()` and a new epoch).
+
+### Refused changes and edits not kept (Story 3.12)
+
+Binding decisions: spine AD-8, AD-12, AD-20. The outbox is also the app's
+`SyncIssuesRepository` (the same instance as `PendingChangesRepository`).
+
+- **Why a batch was refused:** after the pending batches, each settle round
+  reads from the server (`Source.server`) what tells why a `rejected` batch
+  without a reason was refused: the writer's `members/{uid}` (active, owner
+  or editor, writes not locked; unreadable means no right to write),
+  `config/app.min_write_schema` (1 when not set), the document of each
+  mark, and the server time. The first that holds, in order: `lostPermission`,
+  `oldSchema`, `deleted` (an update or delete of a deleted document; never
+  a restore), `clockSkew` (`edited_at` more than 5 minutes after the server
+  time), `olderEdit` (an update whose document has an `edited_at` at least
+  as late), `unknown`. The reason and the device clock's lead on the server
+  (`clock_offset`) are kept in the batch's record. Offline or unreachable:
+  no reason yet ("Đang tìm lý do"). A refusal in the session starts a
+  round; the settler also runs when the app comes back to the foreground.
+- **Server time:** `users/{uid}/clock/now` is written with
+  `{at: serverTimestamp()}` and read back from the server (only that user
+  may, `at == request.time`). It holds one timestamp.
+- **Older edit:** the batch's version is written to the edit history as a
+  new entry per `history` write of the batch, in the same zone, ID
+  `companionId(transaction_id, 'rejected:{writeId}')`, with the same
+  `transaction_id`, `before`, `after` (aliased), `created_by` and
+  `created_at` (the losing edit's `edited_at`), `rejected_version: true`,
+  `write_op: update` and a new stamp. The `rejected:` ID never reads as the
+  batch's own `history:{writeId}` trace. Refused or failed: tried again
+  next round. Once written and once the user opened the transaction's
+  details, the batch is dropped (its version is safe on the server).
+- **Clock skew:** the batch stays on the device. Once the device clock is
+  at most 4 minutes ahead of the server, it is stamped again as a new batch
+  (a new `write_id`, `edited_at` = the old one less the lead,
+  `history:{new writeId}`), replaces the old record and is sent again;
+  refused again, it is told why again.
+- **Edits the server took but another edit overwrote:** from the receipts
+  (30 days): the latest receipt of a document whose transaction is now
+  last edited by another member at a time between the receipt's
+  `edited_at` and its `server_updated_at`. Nothing more is written: the
+  user's version is the `after` of its own history entry.
+- **Seen and told:** a refused batch and a receipt keep when the user
+  opened the transaction's details (`seen_at`) and when the one-time
+  snackbar told them (`announced_at`). Records written before 3.12 read
+  with no reason and nothing seen or told.
+- **On screen:** rows (book, Home, the book table) say "Bản sửa của bạn
+  không được giữ — xem Lịch sử sửa" until seen, or show the reason of a
+  refused change with an error edge; S12 has "Lịch sử sửa"; Home shows "N
+  thay đổi cần xem lại" (refused batches kept + overwritten transactions not
+  seen), which opens `/sync-review` ("Sao chép", "Xem Lịch sử sửa", "Bỏ");
+  S36 and the removed-from-household screen say how many refused changes
+  will be dropped.
+
+## Money accounts and groups (Story 3.4)
+
+Binding decisions: spine AD-2, AD-11, AD-12, AD-20. Groups are ledger
+documents like accounts: written only through `LedgerWriter` (a
+`AccountGroupChange`, in the outbox, shown at once by the optimistic layer),
+read through the sixth sync channel, and never queried by a screen.
+
+- **`households/{hid}/account_groups/{id}`** (shared book only): `id`,
+  `name`, `sort_order` (int), `default_for_type` (`cash`, `bank`,
+  `debit_card`, `e_wallet`, `fund`, or `null` for a group the owner
+  made), `deleted_at`, `created_by`, `created_at` and the write protocol
+  fields. No edit history. The DTO keeps fields it does not know; a type it
+  does not know reads as `null` and an update leaves the stored one alone.
+- **Rules:** every active member reads; the owner creates
+  (`validCreate(groupId, ['create'])`) and updates (`validChange(false)`:
+  a later `edited_at`, soft delete, restore within 30 days); a real delete
+  is refused. Tests: `test/rules/ledger.test.ts` (each role, and the write
+  protocol). The `accounts` rules are unchanged.
+- **`accounts.sort_order`** (int) is new; a document written before it
+  reads as 0. Accounts and groups sort by (`sort_order`, name, id), so
+  every member sees the same order. A new account, or one moved to another
+  group, takes the highest `sort_order` of that group (hidden accounts
+  included) plus 1; a reorder numbers the section 0..n−1 and writes only the
+  documents whose number changed.
+- **Default groups:** the default group of a type is the first live group
+  (in display order) whose `default_for_type` is that type. Saving the
+  first account of a type with none creates the group, named in the app's
+  language at that moment (Tiền mặt / Ngân hàng / Thẻ ghi nợ / Ví điện tử /
+  Quỹ), in the same `write` call, before the account. Two devices offline
+  may each make one; the owner moves the accounts and deletes the empty
+  group. A group is deleted (softly) only when no live account, hidden ones
+  included, is in it.
+- **Collapsed groups:** kept on the device only, per user and household,
+  in `shared_preferences` under `ourmoney.collapsed_groups.{uid}.{hid}`
+  (a list of group IDs, or the fixed keys `_hidden` / `_ungrouped`, of
+  the sections whose state differs from the default: groups open, "Đã ẩn"
+  collapsed). No name, no amount. On a shared computer
+  (`firestoreKeepsDataOnDevice() == false`) it is kept in memory only. A
+  storage error reads as the defaults.
+- **Totals:** computed on the device (`accountLayout`), never stored: a
+  section adds the balances of its accounts that count in the total and are
+  in the main currency; a debit card adds nothing (its spending is on its
+  linked bank account); the total adds every section, hidden accounts
+  included.
+- **Shared funds (Story 3.5):** a shared fund is an `accounts` document with
+  `type: fund` in the shared book; it goes to the "Quỹ" group
+  (`default_for_type: fund`) by default, and the owner may pick any group;
+  archiving a fund sets `hidden: true` (no new
+  field), so the rules and the write protocol are those of `accounts`.
+  S29 lists the shared funds; the collapsed "Đã lưu trữ" section uses the
+  fixed key `_archived_funds`, collapsed by default.
+
+## Categories and household settings (Story 3.6)
+
+Binding decisions: spine AD-2, AD-6, AD-11, AD-12, AD-20. Categories are
+ledger documents like account groups: written only through `LedgerWriter`
+(a `CategoryChange`, in the outbox, shown at once by the optimistic layer),
+read through the seventh sync channel, and never queried by a screen.
+
+- **`households/{hid}/categories/{id}`** (shared book only): `id`, `name`,
+  `kind` (`income` or `expense`, never changes), `parent_id` (`null` for a
+  top-level category), `sort_order` (int), `hidden` (bool), `deleted_at`,
+  `created_by`, `created_at` and the write protocol fields. No edit
+  history. A missing `sort_order` reads as 0, `hidden` as `false`,
+  `parent_id` as `null`; the DTO keeps fields it does not know. Two levels
+  only: a category whose parent is missing, deleted, of the other kind or
+  itself a subcategory shows as top-level. The app creates, edits, hides
+  and reorders categories; it never deletes one (FR-12).
+- **Seed:** `createHousehold` writes the default categories with
+  `hidden: false` and the write protocol (`write_op: create`, one
+  `write_id` for the whole seed, `updated_by`), so the sync reads them. A
+  household created before Story 3.6 (on `dev` or the Emulator only) has
+  seed documents without these fields: the sync skips them and reports
+  each once (`LedgerReadError(categories)`); create a new household.
+- **Rules:** every active member reads; the owner creates
+  (`validCreate(categoryId, ['create'])`, `kind` in `income`/`expense`) and
+  updates (`validChange(false)`, which keeps `kind`); a real delete is
+  refused. Tests: `test/rules/ledger.test.ts` (each role, and the write
+  protocol); a write without the protocol is refused for everyone
+  (`test/rules/firestore.test.ts`).
+- **`settings/display`** holds `subcategories_enabled` (bool, "Danh mục
+  con", on when the document or the field is missing). The owner creates
+  or updates it from S23 (`set` with merge of that field and
+  `server_updated_at`); the rules allow only those two keys, a bool, and no
+  delete. The app reads it with the household (`CurrentHousehold`); when
+  off, the record form's pickers offer top-level categories only, and no
+  transaction or category is written.
+- **Collapsed sections:** the "Đã ẩn" sections of S30 use the fixed keys
+  `_hidden_categories_expense` and `_hidden_categories_income`, collapsed
+  by default, kept like the collapsed account groups.
+- **Balance adjustment category (Story 3.13):** a balance adjustment is an
+  income or expense with `origin: adjustment`, filed under the system
+  category "Điều chỉnh số dư" / "Balance adjustment" of its kind. Its ID is
+  fixed per household and kind (`adjustmentCategoryId`, a UUID v5 of
+  `companion` + household ID + `adjustment-category:<kind>`), so two
+  devices create one document. The first adjustment of a kind creates it
+  (`hidden: true`, top level, last `sort_order`, named in the language
+  shown then) in the same write as the transaction; a deleted one is
+  restored. It is an ordinary category document: no new field and no rule
+  of its own.
+
+## Transaction templates (Story 3.14)
+
+Binding decisions: spine AD-2, AD-3, AD-4, AD-6, AD-12, AD-20. Templates
+(Mẫu giao dịch, FR-16) are ledger documents like categories: written only
+through `LedgerWriter` (a `TemplateChange`, in the outbox, shown at once by
+the optimistic layer), read through the tenth sync channel, and never
+queried by a screen. S31 (`/household/templates`) lists them, the template
+form is a root route (`/template/new`, `/template/edit/<id>`), Home shows
+a row of template chips, and a chip opens S11 filled in
+(`/transaction/new/<kind>?template=<id>`, or the record-form-panel on an
+expanded window).
+
+- **`households/{hid}/templates/{id}`** (shared book only): `id`, `name`,
+  `kind` (`income`, `expense` or `transfer`, never changes), `amount` and
+  `currency` (both `null` when the template has no amount), `account_id`
+  (the account of an income or expense, the source of a transfer),
+  `to_account_id` (the destination of a transfer, `null` otherwise),
+  `category_id` (`null` for a transfer), `note`, `tags`, `sort_order`
+  (int, last on create), `deleted_at`, `created_by`, `created_at` and the
+  write protocol fields. No edit history, no trash, no restore in the app.
+  Account fields hold real IDs of `accounts` only, never a `pf:` alias
+  (templates on private funds come with Story 6.2, in the private zone).
+  The DTO keeps fields it does not know.
+- **Who writes:** the owner and editors whose writes are not locked
+  (`canRecord()`, like transactions), for any template, whoever made it;
+  every active member reads. Delete is soft (`deleted_at`).
+- **Rules:** create `canRecord() && stampedWrite() && validCreate(id,
+  ['create']) && validKind() && validTemplateRefs(true)`; update
+  `canRecord() && stampedWrite() && validChange(false) &&
+  validTemplateRefs(false)` (`kind` kept); a real delete is refused.
+  `validTemplateRefs` checks `account_id` (and `to_account_id` of a
+  transfer) with `accountExists` when new or changed, and refuses a
+  `to_account_id` on income and expense. Each account checked costs one
+  lookup, as for a shared-book transaction. Tests:
+  `test/rules/ledger.test.ts` (each role, references, the write protocol).
+- **Recording from a template:** S11 takes only what a new transaction
+  may still use (a category the picker offers, a live account that is not
+  hidden, the amount only in the currency of that account); the rest stays
+  empty with its reason under "Lưu". The transaction is an ordinary one
+  (`origin: normal`); nothing links it to the template.
+- **Deploy:** the `firestore:rules` deploy with the `templates` rule must
+  reach a project before (or with) an app build that has the
+  `sharedTemplates` channel: without the rule the listener is refused
+  (`permission-denied`, which the sync ignores), so that channel never
+  loads and the ledger stays on its first load. `dev` gets it with the
+  pipeline (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Note suggestions (Story 3.15)
+
+Binding decisions: spine AD-3, AD-4, AD-6, AD-7, AD-15, AD-21. The note
+field of S11 offers, as the user types, at most 5 notes already used in the
+open household (Gợi ý ghi chú, FR-16), matched without diacritics, the
+matched part in bold.
+
+- **`users/{uid}/note_suggestions/{id}`:** one document per distinct note
+  (trimmed, case and runs of white space ignored, diacritics kept) of one
+  household, exactly `id` (a UUID v7, the document ID), `household_id`,
+  `text` (1 to 500 characters) and `last_used_at` (the `edited_at` of the
+  latest transaction with that note). The documents are not ledger data:
+  never written through `LedgerWriter`, not in the outbox.
+- **Who writes:** only the user's own client, in a background task
+  (`NoteSuggestionHarvester`, under the device lock
+  `ourmoney.{hid}.note_suggestions`). It gathers the notes of the
+  household's `LedgerStore`, so the private funds of other members are never
+  in it, and writes only once the ledger and the suggestions both came from
+  the server in the session (a session opened offline waits for the
+  network). Writes are whole documents (`set`, no merge) in batches of at
+  most 500, queued without waiting for the server, so they show at once
+  offline. Two devices may still create the same note twice; the app reads
+  them as one.
+- **Reading:** one query, `household_id ==` the open household, newest
+  `last_used_at` first, `limit(500)`.
+- **Rules:** `get` and `list` for the owner only, a list needs
+  `request.query.limit <= 500`; `create` and `update` for the owner with
+  exactly the four fields, `id` equal to the document ID and a lowercase
+  UUID v7, `household_id` a lowercase UUID v7, `text` a string of 1 to 500
+  characters, `last_used_at` a timestamp; `update` keeps `id` and
+  `household_id`; no client delete (the reset comes with Story 13.4).
+  Tests: `test/rules/firestore.test.ts`.
+- **Index:** the composite index `note_suggestions` (collection scope)
+  `household_id` ascending + `last_used_at` descending in
+  `firestore.indexes.json`. The Emulator does not check indexes; until it
+  is deployed the query fails and S11 shows no suggestion (nothing else is
+  affected).
+- **Leaving a household:** `removeMember` and `leaveHousehold` delete the
+  member's suggestions of that household in their transaction
+  (`end_membership.ts`); those of other households stay. A device still
+  offline may write a few back later; they never show, as the app reads
+  the open household's only.
+- **Deploy together:** `firestore:rules`, `firestore:indexes` and the
+  functions, for example
+  `--only firestore:rules,firestore:indexes,functions --project dev`.
+  `dev` gets them with the pipeline (`local_ci.sh deploy-dev`); `prod` only
+  on purpose (Ask Vuong).
 
 ## User settings (Story 1.7)
 

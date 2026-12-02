@@ -32,6 +32,10 @@ const String periodSettingsId = 'period';
 /// ID of the currency settings document (`main_currency`).
 const String currencySettingsId = 'currency';
 
+/// ID of the display settings document (`subcategories_enabled`, Story
+/// 3.6). It does not exist until the owner first changes a display setting.
+const String displaySettingsId = 'display';
+
 /// Name of the Command that creates a household.
 const String createHouseholdCommand = 'createHousehold';
 
@@ -232,16 +236,16 @@ final class HouseholdReadFailedError implements Exception {
   String toString() => 'HouseholdReadFailedError($code)';
 }
 
-/// The [CurrentHousehold] of [householdId] from the streams of its four
+/// The [CurrentHousehold] of [householdId] from the streams of its five
 /// documents: the [household], the user's own [member] document and the
-/// [period] and [currency] settings, each giving the document's data, or
-/// `null` while it does not exist.
+/// [period], [currency] and [display] settings, each giving the document's
+/// data, or `null` while it does not exist.
 ///
-/// - Gives nothing until all four answered, then the household on every
+/// - Gives nothing until all five answered, then the household on every
 ///   change, never the same value twice in a row.
-/// - The first error of any stream stops all four (the others are
+/// - The first error of any stream stops all five (the others are
 ///   cancelled) and goes on as the only error of the result.
-/// - Cancelling the result cancels all four.
+/// - Cancelling the result cancels all five.
 ///
 /// Pure: it knows nothing of Firestore, so it is tested with plain streams.
 Stream<CurrentHousehold?> combineHouseholdDocuments({
@@ -250,9 +254,10 @@ Stream<CurrentHousehold?> combineHouseholdDocuments({
   required Stream<Map<String, Object?>?> member,
   required Stream<Map<String, Object?>?> period,
   required Stream<Map<String, Object?>?> currency,
+  required Stream<Map<String, Object?>?> display,
 }) {
   late final StreamController<CurrentHousehold?> controller;
-  final sources = [household, member, period, currency];
+  final sources = [household, member, period, currency, display];
   final subscriptions = <StreamSubscription<Object?>>[];
   // The data of each document once it answered; `null` inside for a
   // document that does not exist.
@@ -276,6 +281,7 @@ Stream<CurrentHousehold?> combineHouseholdDocuments({
       member: answers[1],
       period: answers[2],
       currency: answers[3],
+      display: answers[4],
     );
     if (emitted && value == last) return;
     emitted = true;
@@ -453,6 +459,7 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
         member: dataOf(householdRef.collection(membersCollection).doc(uid)),
         period: dataOf(settings.doc(periodSettingsId)),
         currency: dataOf(settings.doc(currencySettingsId)),
+        display: dataOf(settings.doc(displaySettingsId)),
       );
     } on Object catch (error, stack) {
       // Firebase did not start: the household cannot be read.

@@ -1241,5 +1241,2190 @@
         "type": "int"
       }
     }
+  },
+  "signOutWaitingForNetwork": "{count, plural, other{Đang chờ có mạng để đồng bộ {count} thay đổi. App sẽ đăng xuất khi xong.}}",
+  "@signOutWaitingForNetwork": {
+    "description": "Sign-out dialog progress line while waiting for the remaining changes to sync and the device is offline: it waits for a connection.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveHouseholdPendingBody": "{count, plural, other{Còn {count} thay đổi trong Hộ này chưa đồng bộ. Rời Hộ bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@leaveHouseholdPendingBody": {
+    "description": "Added to the dialog that confirms leaving when changes made in this household on this device are not on the server yet: leaving now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveHouseholdDiscardAndLeave": "Bỏ thay đổi và rời Hộ",
+  "@leaveHouseholdDiscardAndLeave": {
+    "description": "Confirm button of the leave dialog while changes of this household wait to sync: drops them and leaves."
+  },
+  "householdExitPendingBody": "{count, plural, other{{count} thay đổi trong Hộ này chưa đồng bộ và không thể lên máy chủ nữa.}}",
+  "@householdExitPendingBody": {
+    "description": "Screen shown when the user's membership ended, when changes made in that household on this device never reached the server: they can no longer sync.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "householdExitDiscard": "{count, plural, other{Bỏ {count} thay đổi}}",
+  "@householdExitDiscard": {
+    "description": "Only button of the screen shown when the membership ended, while changes of that household wait to sync: drops them, then removes the household's data from the device.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staleSyncWarning": "{count, plural, other{{count} Giao dịch chưa đồng bộ hơn 1 ngày. Mở OurMoney khi có mạng để đồng bộ.}}",
+  "@staleSyncWarning": {
+    "description": "Warning band on every screen in Safari on an iPhone when the oldest change waiting to sync is at least a day old; count is every change waiting.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "staleSyncWarningInTab": "Safari có thể xoá dữ liệu nếu 7 ngày không mở.",
+  "@staleSyncWarningInTab": {
+    "description": "Second sentence of the long-unsynced warning, only in a Safari tab (not from the Home Screen): Safari may delete the data after 7 days without a visit."
+  },
+  "staleSyncAddToHomeScreen": "Thêm vào màn hình chính",
+  "@staleSyncAddToHomeScreen": {
+    "description": "Button of the long-unsynced warning in a Safari tab: opens the steps to add OurMoney to the iPhone Home Screen."
+  },
+  "commonSave": "Lưu",
+  "@commonSave": {
+    "description": "Generic save button."
+  },
+  "commonDelete": "Xoá",
+  "@commonDelete": {
+    "description": "Generic delete button."
+  },
+  "accountTypeCash": "Tiền mặt",
+  "@accountTypeCash": {
+    "description": "Money account type: cash (type line of an account card, type choice in the account form)."
+  },
+  "accountTypeBank": "Tài khoản ngân hàng",
+  "@accountTypeBank": {
+    "description": "Money account type: bank account."
+  },
+  "accountTypeDebitCard": "Thẻ ghi nợ",
+  "@accountTypeDebitCard": {
+    "description": "Money account type: debit card, linked to a bank account."
+  },
+  "accountTypeEWallet": "Ví điện tử",
+  "@accountTypeEWallet": {
+    "description": "Money account type: e-wallet."
+  },
+  "accountTypeFund": "Quỹ chung",
+  "@accountTypeFund": {
+    "description": "Money account type: shared fund."
+  },
+  "accountGroupDefaultCash": "Tiền mặt",
+  "@accountGroupDefaultCash": {
+    "description": "Name of the default group of cash accounts, created with the first cash account."
+  },
+  "accountGroupDefaultBank": "Ngân hàng",
+  "@accountGroupDefaultBank": {
+    "description": "Name of the default group of bank accounts, created with the first bank account."
+  },
+  "accountGroupDefaultDebitCard": "Thẻ ghi nợ",
+  "@accountGroupDefaultDebitCard": {
+    "description": "Name of the default group of debit cards, created with the first debit card."
+  },
+  "accountGroupDefaultEWallet": "Ví điện tử",
+  "@accountGroupDefaultEWallet": {
+    "description": "Name of the default group of e-wallets, created with the first e-wallet."
+  },
+  "accountGroupDefaultFund": "Quỹ",
+  "@accountGroupDefaultFund": {
+    "description": "Name of the default group of shared funds."
+  },
+  "moneyAccountsTotal": "Tổng",
+  "@moneyAccountsTotal": {
+    "description": "Label of the total of every money account, at the top of the money accounts screen and of the Balances block on Home."
+  },
+  "accountSectionUngrouped": "Chưa xếp nhóm",
+  "@accountSectionUngrouped": {
+    "description": "Section of the money accounts whose group is missing or deleted."
+  },
+  "accountSectionHidden": "Đã ẩn ({count})",
+  "@accountSectionHidden": {
+    "description": "Section of the hidden money accounts, at the end of the list, with how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountSectionExpanded": "đã mở",
+  "@accountSectionExpanded": {
+    "description": "Screen reader state of an account group header whose accounts show."
+  },
+  "accountSectionCollapsed": "đã thu gọn",
+  "@accountSectionCollapsed": {
+    "description": "Screen reader state of an account group header whose accounts are hidden."
+  },
+  "accountSectionEmpty": "Nhóm này chưa có Tài khoản tiền.",
+  "@accountSectionEmpty": {
+    "description": "Line under an empty account group, shown to the owner only."
+  },
+  "accountTagNotInTotal": "Không tính vào tổng",
+  "@accountTagNotInTotal": {
+    "description": "Tag on a money account card whose balance does not count in the totals."
+  },
+  "accountDebitCardLine": "Thẻ ghi nợ · Trừ vào {account}",
+  "@accountDebitCardLine": {
+    "description": "Type line of a debit card: the bank account its spending is taken from. A debit card shows no balance of its own.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyAccountsActions": "Thao tác khác",
+  "@moneyAccountsActions": {
+    "description": "Tooltip of the menu button of the money accounts screen (owner only)."
+  },
+  "accountGroupCreate": "Tạo nhóm",
+  "@accountGroupCreate": {
+    "description": "Action and dialog title: create an account group."
+  },
+  "accountGroupRename": "Đổi tên nhóm",
+  "@accountGroupRename": {
+    "description": "Action and dialog title: rename an account group."
+  },
+  "accountGroupDelete": "Xoá nhóm",
+  "@accountGroupDelete": {
+    "description": "Action: delete an empty account group."
+  },
+  "accountGroupActions": "Thao tác với nhóm {group}",
+  "@accountGroupActions": {
+    "description": "Tooltip of the menu button of an account group header (owner only).",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupNameLabel": "Tên nhóm",
+  "@accountGroupNameLabel": {
+    "description": "Label of the name field of the account group dialog."
+  },
+  "accountGroupNameEmpty": "Nhập tên nhóm.",
+  "@accountGroupNameEmpty": {
+    "description": "Error under the group name field when it is empty."
+  },
+  "accountGroupNameTooLong": "Tên nhóm dài tối đa {max} ký tự.",
+  "@accountGroupNameTooLong": {
+    "description": "Error under the group name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupDeleteTitle": "Xoá nhóm {group}?",
+  "@accountGroupDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting an empty account group.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountGroupDeleteBody": "Nhóm không còn Tài khoản tiền nào nên xoá được.",
+  "@accountGroupDeleteBody": {
+    "description": "Body of the dialog that confirms deleting an empty account group."
+  },
+  "moneyAccountsReorder": "Sắp xếp",
+  "@moneyAccountsReorder": {
+    "description": "Action: enter the mode to reorder account groups and accounts (owner only)."
+  },
+  "moneyAccountsReorderDone": "Xong",
+  "@moneyAccountsReorderDone": {
+    "description": "Button that leaves the reorder mode."
+  },
+  "reorderMoveUp": "Lên",
+  "@reorderMoveUp": {
+    "description": "Button in reorder mode: move the row one place up."
+  },
+  "reorderMoveDown": "Xuống",
+  "@reorderMoveDown": {
+    "description": "Button in reorder mode: move the row one place down."
+  },
+  "reorderMoveUpLabel": "Đưa {item} lên",
+  "@reorderMoveUpLabel": {
+    "description": "Screen reader label of the Up button of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "reorderMoveDownLabel": "Đưa {item} xuống",
+  "@reorderMoveDownLabel": {
+    "description": "Screen reader label of the Down button of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "reorderDragHandle": "Kéo để đổi chỗ {item}",
+  "@reorderDragHandle": {
+    "description": "Screen reader label of the drag handle of a row in reorder mode.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveToGroup": "Chuyển tới nhóm…",
+  "@accountMoveToGroup": {
+    "description": "Button in reorder mode: move the money account to another group."
+  },
+  "accountMoveToGroupTitle": "Chuyển {account} tới nhóm",
+  "@accountMoveToGroupTitle": {
+    "description": "Title of the list of groups to move a money account to.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountUnhide": "Bỏ ẩn",
+  "@accountUnhide": {
+    "description": "Button on a hidden money account: show it again in its group and in the pickers."
+  },
+  "accountUnhideLabel": "Bỏ ẩn {account}",
+  "@accountUnhideLabel": {
+    "description": "Screen reader label of the Unhide button of a hidden money account.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormEditTitle": "Sửa Tài khoản tiền",
+  "@accountFormEditTitle": {
+    "description": "Title of the money account form when editing an account."
+  },
+  "accountFormTypeLabel": "Loại",
+  "@accountFormTypeLabel": {
+    "description": "Label of the account type choice of the money account form."
+  },
+  "accountFormTypeFixed": "Không đổi được loại sau khi tạo.",
+  "@accountFormTypeFixed": {
+    "description": "Helper under the account type when editing an account."
+  },
+  "accountFormNameLabel": "Tên",
+  "@accountFormNameLabel": {
+    "description": "Label of the name field of the money account form."
+  },
+  "accountFormNameEmpty": "Nhập tên Tài khoản tiền.",
+  "@accountFormNameEmpty": {
+    "description": "Error under the account name field when it is empty."
+  },
+  "accountFormNameTooLong": "Tên dài tối đa {max} ký tự.",
+  "@accountFormNameTooLong": {
+    "description": "Error under the account name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "accountFormCurrencyLabel": "Tiền tệ",
+  "@accountFormCurrencyLabel": {
+    "description": "Label of the read-only currency field of the money account form."
+  },
+  "accountFormCurrencyMain": "Tiền chính của Hộ.",
+  "@accountFormCurrencyMain": {
+    "description": "Helper under the currency of a new account: it is the main currency."
+  },
+  "accountFormCurrencyLinked": "Theo tài khoản liên kết.",
+  "@accountFormCurrencyLinked": {
+    "description": "Helper under the currency of a debit card: it follows its linked account."
+  },
+  "accountFormCurrencyFixed": "Không đổi được tiền tệ sau khi tạo.",
+  "@accountFormCurrencyFixed": {
+    "description": "Helper under the currency when editing an account."
+  },
+  "accountFormInitialBalanceLabel": "Số dư ban đầu",
+  "@accountFormInitialBalanceLabel": {
+    "description": "Label of the opening balance field of the money account form."
+  },
+  "accountFormInitialBalanceHelper": "Để trống là 0. Được nhập số âm.",
+  "@accountFormInitialBalanceHelper": {
+    "description": "Helper under the opening balance field."
+  },
+  "accountFormAmountInvalid": "Số tiền chưa đúng.",
+  "@accountFormAmountInvalid": {
+    "description": "Error under an amount field when the text is not an amount."
+  },
+  "accountFormAmountTooManyDigits": "Quá nhiều chữ số sau dấu thập phân.",
+  "@accountFormAmountTooManyDigits": {
+    "description": "Error under an amount field with more decimals than the currency has."
+  },
+  "accountFormAmountTooLarge": "Số tiền quá lớn.",
+  "@accountFormAmountTooLarge": {
+    "description": "Error under an amount field when the amount is too large."
+  },
+  "accountFormGroupLabel": "Nhóm",
+  "@accountFormGroupLabel": {
+    "description": "Label of the group choice of the money account form."
+  },
+  "accountFormNewGroup": "Nhóm mới: {group}",
+  "@accountFormNewGroup": {
+    "description": "Group choice that creates the default group of the account type when the account is saved.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormIncludeInTotal": "Tính vào tổng",
+  "@accountFormIncludeInTotal": {
+    "description": "Switch of the money account form: the balance counts in the totals."
+  },
+  "accountFormIncludeInTotalHelper": "Tắt thì Số dư không cộng vào tổng. Giao dịch vẫn hiện.",
+  "@accountFormIncludeInTotalHelper": {
+    "description": "Helper of the Count in total switch."
+  },
+  "accountFormHidden": "Ẩn",
+  "@accountFormHidden": {
+    "description": "Switch of the money account form: hide the account from the pickers."
+  },
+  "accountFormHiddenHelper": "Không có trong bộ chọn khi ghi mới. Giao dịch cũ và Số dư giữ nguyên.",
+  "@accountFormHiddenHelper": {
+    "description": "Helper of the Hide switch."
+  },
+  "accountFormLinkedLabel": "Tài khoản liên kết",
+  "@accountFormLinkedLabel": {
+    "description": "Label of the linked bank account choice of a debit card."
+  },
+  "accountFormLinkedHelper": "Chi bằng thẻ sẽ trừ vào tài khoản này.",
+  "@accountFormLinkedHelper": {
+    "description": "Helper of the linked account choice of a debit card."
+  },
+  "accountFormLinkedEmpty": "Chọn tài khoản liên kết.",
+  "@accountFormLinkedEmpty": {
+    "description": "Error under the linked account choice when none is chosen."
+  },
+  "accountFormNoBankAccount": "Hộ chưa có tài khoản ngân hàng. Hãy tạo một tài khoản ngân hàng trước, rồi gắn thẻ ghi nợ vào đó.",
+  "@accountFormNoBankAccount": {
+    "description": "Shown instead of the linked account choice when the household has no bank account; the save button is off."
+  },
+  "discardChangesTitle": "Bỏ thay đổi?",
+  "@discardChangesTitle": {
+    "description": "Title of the dialog when closing a form with unsaved changes."
+  },
+  "discardChangesBody": "Những gì bạn vừa nhập sẽ không được lưu.",
+  "@discardChangesBody": {
+    "description": "Body of the dialog when closing a form with unsaved changes."
+  },
+  "discardChangesDiscard": "Bỏ",
+  "@discardChangesDiscard": {
+    "description": "Button that closes the form without saving."
+  },
+  "discardChangesKeepEditing": "Tiếp tục sửa",
+  "@discardChangesKeepEditing": {
+    "description": "Button that keeps the form open."
+  },
+  "accountTypeChoiceFund": "Quỹ",
+  "@accountTypeChoiceFund": {
+    "description": "Account form type choice for a shared fund (the account card's type line says 'Quỹ chung')."
+  },
+  "fundCreate": "Tạo Quỹ",
+  "@fundCreate": {
+    "description": "Button on the funds screen, and title of the account form when creating a fund."
+  },
+  "fundFormEditTitle": "Sửa Quỹ",
+  "@fundFormEditTitle": {
+    "description": "Title of the account form when editing a fund."
+  },
+  "fundFormScopeLabel": "Phạm vi",
+  "@fundFormScopeLabel": {
+    "description": "Label of the read-only scope field of the fund form."
+  },
+  "fundFormScopeShared": "Chung",
+  "@fundFormScopeShared": {
+    "description": "Value of the scope field of the fund form: a shared fund."
+  },
+  "fundFormScopeHelper": "Mọi Thành viên thấy Quỹ chung, Số dư và Giao dịch của nó.",
+  "@fundFormScopeHelper": {
+    "description": "Helper under the scope field of the fund form."
+  },
+  "fundFormArchive": "Lưu trữ",
+  "@fundFormArchive": {
+    "description": "Switch of the fund form that archives the fund (hides it from the pickers)."
+  },
+  "fundFormArchiveHelper": "Không ghi được Giao dịch mới vào, ra hay trong Quỹ này. Giao dịch cũ và Số dư giữ nguyên.",
+  "@fundFormArchiveHelper": {
+    "description": "Helper under the archive switch of the fund form."
+  },
+  "fundsArchivedSection": "Đã lưu trữ ({count})",
+  "@fundsArchivedSection": {
+    "description": "Header of the section of archived funds on the funds screen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fundUnarchive": "Bỏ lưu trữ",
+  "@fundUnarchive": {
+    "description": "Button on an archived fund: bring it back to the list and the pickers."
+  },
+  "fundUnarchiveLabel": "Bỏ lưu trữ {fund}",
+  "@fundUnarchiveLabel": {
+    "description": "Screen reader label of the Unarchive button of an archived fund.",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
+  "fundsAllArchived": "Mọi Quỹ đều đã lưu trữ.",
+  "@fundsAllArchived": {
+    "description": "Line on the funds screen when every shared fund is archived."
+  },
+  "emptyFundsOwnerBody": "Tạo Quỹ chung như \"Quỹ chi tiêu nhà\" để cả nhà thấy Số dư của từng quỹ và ghi chi thẳng từ quỹ.",
+  "@emptyFundsOwnerBody": {
+    "description": "Funds screen empty state body for the owner."
+  },
+  "emptyFundsOthersBody": "Chủ hộ chưa tạo Quỹ chung.",
+  "@emptyFundsOthersBody": {
+    "description": "Funds screen empty state body for members who are not the owner."
+  },
+  "navHouseholdSettings": "Cài đặt Hộ",
+  "@navHouseholdSettings": {
+    "description": "Navigation label and title of the household settings screen (S23)."
+  },
+  "emptyHouseholdSettingsTitle": "Cài đặt Hộ",
+  "@emptyHouseholdSettingsTitle": {
+    "description": "Title of the household settings empty state (not shown while the screen has content)."
+  },
+  "emptyHouseholdSettingsBody": "Các cài đặt chung của Hộ sẽ hiện ở đây.",
+  "@emptyHouseholdSettingsBody": {
+    "description": "Body of the household settings empty state (not shown while the screen has content)."
+  },
+  "householdSettingsSubcategories": "Danh mục con",
+  "@householdSettingsSubcategories": {
+    "description": "Label of the subcategories setting on the household settings screen."
+  },
+  "householdSettingsSubcategoriesHelper": "Khi tắt, lúc ghi Giao dịch chỉ chọn được Danh mục cha. Giao dịch cũ giữ nguyên Danh mục con.",
+  "@householdSettingsSubcategoriesHelper": {
+    "description": "Helper under the subcategories setting."
+  },
+  "settingOn": "Bật",
+  "@settingOn": {
+    "description": "Value of a setting that is on, shown to members who cannot change it."
+  },
+  "settingOff": "Tắt",
+  "@settingOff": {
+    "description": "Value of a setting that is off, shown to members who cannot change it."
+  },
+  "categoryKindExpense": "Chi",
+  "@categoryKindExpense": {
+    "description": "Expense categories: the tab of the categories screen and the kind on the category form."
+  },
+  "categoryKindIncome": "Thu",
+  "@categoryKindIncome": {
+    "description": "Income categories: the tab of the categories screen and the kind on the category form."
+  },
+  "categoriesSubcategoriesOff": "Danh mục con đang tắt trong Cài đặt Hộ: khi ghi chỉ chọn được Danh mục cha.",
+  "@categoriesSubcategoriesOff": {
+    "description": "Line on the categories screen while subcategories are off."
+  },
+  "categoryCreate": "Tạo Danh mục",
+  "@categoryCreate": {
+    "description": "Button that opens the category form for a new category; also the title of that form."
+  },
+  "categoryAddChild": "Thêm Danh mục con",
+  "@categoryAddChild": {
+    "description": "Button on a top-level category that opens the form for a new subcategory of it."
+  },
+  "emptyCategoriesExpenseTitle": "Chưa có Danh mục Chi",
+  "@emptyCategoriesExpenseTitle": {
+    "description": "Categories screen empty state title on the expense tab."
+  },
+  "emptyCategoriesIncomeTitle": "Chưa có Danh mục Thu",
+  "@emptyCategoriesIncomeTitle": {
+    "description": "Categories screen empty state title on the income tab."
+  },
+  "emptyCategoriesExpenseOwnerBody": "Tạo Danh mục để phân loại các khoản Chi.",
+  "@emptyCategoriesExpenseOwnerBody": {
+    "description": "Categories screen empty state body for the owner on the expense tab."
+  },
+  "emptyCategoriesIncomeOwnerBody": "Tạo Danh mục để phân loại các khoản Thu.",
+  "@emptyCategoriesIncomeOwnerBody": {
+    "description": "Categories screen empty state body for the owner on the income tab."
+  },
+  "emptyCategoriesOthersBody": "Chủ hộ chưa tạo Danh mục nào.",
+  "@emptyCategoriesOthersBody": {
+    "description": "Categories screen empty state body for members who are not the owner."
+  },
+  "categoriesAllHiddenExpense": "Mọi Danh mục Chi đều đã ẩn.",
+  "@categoriesAllHiddenExpense": {
+    "description": "Line on the expense tab when every expense category is hidden."
+  },
+  "categoriesAllHiddenIncome": "Mọi Danh mục Thu đều đã ẩn.",
+  "@categoriesAllHiddenIncome": {
+    "description": "Line on the income tab when every income category is hidden."
+  },
+  "categoryFormEditTitle": "Sửa Danh mục",
+  "@categoryFormEditTitle": {
+    "description": "Title of the category form when editing a category."
+  },
+  "categoryFormNameEmpty": "Nhập tên Danh mục.",
+  "@categoryFormNameEmpty": {
+    "description": "Error under the category name field when it is empty."
+  },
+  "categoryFormParentLabel": "Danh mục cha",
+  "@categoryFormParentLabel": {
+    "description": "Label of the parent choice of the category form."
+  },
+  "categoryFormNoParent": "Không có (cấp cha)",
+  "@categoryFormNoParent": {
+    "description": "Choice of the parent field: the category is a top-level category."
+  },
+  "categoryFormHasChildren": "Danh mục này có Danh mục con nên luôn ở cấp cha.",
+  "@categoryFormHasChildren": {
+    "description": "Helper under the disabled parent field of a category that has subcategories."
+  },
+  "categoryFormHiddenHelper": "Không chọn được khi ghi Giao dịch mới. Giao dịch cũ giữ tên và vẫn tính trong báo cáo.",
+  "@categoryFormHiddenHelper": {
+    "description": "Helper under the Hidden switch of the category form."
+  },
+  "categoryAddChildLabel": "Thêm Danh mục con vào {category}",
+  "@categoryAddChildLabel": {
+    "description": "Screen reader label of the Add subcategory button of a category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryUnhideLabel": "Bỏ ẩn {category}",
+  "@categoryUnhideLabel": {
+    "description": "Screen reader label of the Unhide button of a hidden category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "amountInputLabel": "Số tiền",
+  "@amountInputLabel": {
+    "description": "Visible and spoken label of the amount field."
+  },
+  "amountToneIncome": "Thu",
+  "@amountToneIncome": {
+    "description": "Kind of the amount field, spoken after its label: income."
+  },
+  "amountToneExpense": "Chi",
+  "@amountToneExpense": {
+    "description": "Kind of the amount field, spoken after its label: expense."
+  },
+  "amountToneTransfer": "Chuyển khoản",
+  "@amountToneTransfer": {
+    "description": "Kind of the amount field, spoken after its label: transfer."
+  },
+  "amountSpokenIncome": "Thu {amount}",
+  "@amountSpokenIncome": {
+    "description": "Screen reader label of an income amount; amount is the spoken amount, such as \"5.000.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenIncomeReversal": "Giảm thu {amount}",
+  "@amountSpokenIncomeReversal": {
+    "description": "Screen reader label of a negative income amount; amount is the spoken absolute amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenExpense": "Chi {amount}",
+  "@amountSpokenExpense": {
+    "description": "Screen reader label of an expense amount; amount is the spoken amount, such as \"392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenRefund": "Hoàn tiền {amount}",
+  "@amountSpokenRefund": {
+    "description": "Screen reader label of a negative expense amount (a refund); amount is the spoken absolute amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenTransfer": "Chuyển khoản {amount}",
+  "@amountSpokenTransfer": {
+    "description": "Screen reader label of a transfer amount; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountSpokenNegative": "âm {amount}",
+  "@amountSpokenNegative": {
+    "description": "Screen reader text of a negative amount or number; amount is the spoken absolute value.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenVnd": "{number} đồng",
+  "@moneySpokenVnd": {
+    "description": "Spoken amount in Vietnamese đồng; number is the grouped number, such as \"392.000\".",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenUsd": "{number} đô la Mỹ",
+  "@moneySpokenUsd": {
+    "description": "Spoken amount in US dollars; number is the grouped number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenEur": "{number} euro",
+  "@moneySpokenEur": {
+    "description": "Spoken amount in euros; number is the grouped number.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "moneySpokenOther": "{number} {currency}",
+  "@moneySpokenOther": {
+    "description": "Spoken amount in another currency; number is the grouped number and currency its ISO 4217 code.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "amountResultRounded": "(đã làm tròn)",
+  "@amountResultRounded": {
+    "description": "Shown after the result of the amount field when the result was rounded to the currency unit."
+  },
+  "amountResultSpoken": "bằng {amount}",
+  "@amountResultSpoken": {
+    "description": "Screen reader text of the result line of the amount field; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "amountRoundedSpoken": "đã làm tròn",
+  "@amountRoundedSpoken": {
+    "description": "Screen reader text after the result of the amount field when it was rounded."
+  },
+  "amountErrorEmpty": "Nhập số tiền",
+  "@amountErrorEmpty": {
+    "description": "Why an amount cannot be saved yet: nothing is typed."
+  },
+  "amountErrorIncomplete": "Chưa xong — bỏ dấu {operator} ở cuối hoặc gõ tiếp",
+  "@amountErrorIncomplete": {
+    "description": "Error of the amount field: the expression ends with an operator; operator is +, −, × or ÷.",
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      }
+    }
+  },
+  "amountErrorStartsWith": "Không thể bắt đầu bằng {operator}",
+  "@amountErrorStartsWith": {
+    "description": "Error of the amount field: the expression starts with an operator; operator is +, × or ÷.",
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      }
+    }
+  },
+  "amountErrorDivideByZero": "Không chia được cho 0",
+  "@amountErrorDivideByZero": {
+    "description": "Error of the amount field: a division by zero."
+  },
+  "amountErrorZero": "Số tiền phải khác 0",
+  "@amountErrorZero": {
+    "description": "Error of the amount field: the result is zero."
+  },
+  "amountErrorTooLarge": "Số tiền quá lớn",
+  "@amountErrorTooLarge": {
+    "description": "Error of the amount field: the result is too large."
+  },
+  "amountErrorTooManyDecimals": "{count, plural, =0{{currency} không có phần thập phân} other{{currency} chỉ có {count} chữ số sau dấu phẩy}}",
+  "@amountErrorTooManyDecimals": {
+    "description": "Error of the amount field: a number has more decimals than the currency; currency is the currency symbol, such as US$, and count its number of decimals.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "amountErrorInvalid": "Số tiền chưa đúng",
+  "@amountErrorInvalid": {
+    "description": "Error of the amount field: the text is not an amount."
+  },
+  "amountClearAll": "Xoá hết",
+  "@amountClearAll": {
+    "description": "Screen reader action of the amount field that clears it."
+  },
+  "keypadLabel": "Bàn phím số",
+  "@keypadLabel": {
+    "description": "Screen reader label of the numeric keypad of the amount field."
+  },
+  "keypadPlus": "cộng",
+  "@keypadPlus": {
+    "description": "Screen reader label of the + key of the numeric keypad, also the word for + when the expression is read."
+  },
+  "keypadMinus": "trừ",
+  "@keypadMinus": {
+    "description": "Screen reader label of the − key of the numeric keypad, also the word for − when the expression is read."
+  },
+  "keypadTimes": "nhân",
+  "@keypadTimes": {
+    "description": "Screen reader label of the × key of the numeric keypad, also the word for × when the expression is read."
+  },
+  "keypadDivide": "chia",
+  "@keypadDivide": {
+    "description": "Screen reader label of the ÷ key of the numeric keypad, also the word for ÷ when the expression is read."
+  },
+  "keypadTripleZero": "ba số không",
+  "@keypadTripleZero": {
+    "description": "Screen reader label of the 000 key of the numeric keypad."
+  },
+  "keypadDelete": "xoá",
+  "@keypadDelete": {
+    "description": "Screen reader label of the delete key of the numeric keypad."
+  },
+  "keypadDecimal": "dấu phẩy",
+  "@keypadDecimal": {
+    "description": "Screen reader label of the decimal mark key of the numeric keypad."
+  },
+  "keypadDeleteLongPressHint": "xoá hết",
+  "@keypadDeleteLongPressHint": {
+    "description": "Screen reader hint of a long press on the delete key of the numeric keypad."
+  },
+  "recordFormTitle": "Giao dịch mới",
+  "@recordFormTitle": {
+    "description": "Title of the record form (S11)."
+  },
+  "recordCategoryLabel": "Danh mục",
+  "@recordCategoryLabel": {
+    "description": "Label of the category field of the record form."
+  },
+  "recordAccountLabel": "Tài khoản tiền",
+  "@recordAccountLabel": {
+    "description": "Label of the money account field of the record form."
+  },
+  "recordDateLabel": "Ngày giờ",
+  "@recordDateLabel": {
+    "description": "Label of the date and time field of the record form."
+  },
+  "recordNoteLabel": "Ghi chú",
+  "@recordNoteLabel": {
+    "description": "Label of the note field of the record form."
+  },
+  "recordNoteSuggestionCount": "{count, plural, other{{count} gợi ý}}",
+  "@recordNoteSuggestionCount": {
+    "description": "Read by screen readers for the list of note suggestions under the note field of the record form (Story 3.15): how many notes already used match what was typed. Never 0: the list is hidden then.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordPickCategory": "Chọn Danh mục",
+  "@recordPickCategory": {
+    "description": "Placeholder of the empty category field, title of the category picker and reason the Save button is off."
+  },
+  "recordPickAccount": "Chọn Tài khoản tiền",
+  "@recordPickAccount": {
+    "description": "Placeholder of the empty money account field, title of the account picker and reason the Save button is off."
+  },
+  "recordFieldSemantics": "{label}, {value}",
+  "@recordFieldSemantics": {
+    "description": "Screen reader label of a picker field of the record form: its label, then its value or placeholder.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "recordHideKeypad": "Ẩn bàn phím số",
+  "@recordHideKeypad": {
+    "description": "Button above the numeric keypad that hides it."
+  },
+  "recordSaveAmount": "Lưu · {amount}",
+  "@recordSaveAmount": {
+    "description": "Save button of the record form with the worked-out amount, such as \"Lưu · 392.000 ₫\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSaveSpoken": "Lưu {amount}",
+  "@recordSaveSpoken": {
+    "description": "Screen reader label of the Save button of the record form; amount is the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSaved": "Đã lưu {kind} {amount}",
+  "@recordSaved": {
+    "description": "Snackbar after a transaction is saved online; kind is \"Chi\" or \"Thu\", amount the formatted amount.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSavedSpoken": "Đã lưu {amount}",
+  "@recordSavedSpoken": {
+    "description": "Screen reader text of the snackbar after a transaction is saved online; amount is the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordSavedOffline": "Đã lưu trên máy này. Sẽ đồng bộ khi có mạng.",
+  "@recordSavedOffline": {
+    "description": "Snackbar after a transaction is saved while offline."
+  },
+  "recordSavedOfflineSpoken": "Đã lưu {amount} trên máy này, chờ đồng bộ",
+  "@recordSavedOfflineSpoken": {
+    "description": "Screen reader text of the snackbar after a transaction is saved while offline; amount is the spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDiscardTitle": "Bỏ Giao dịch này?",
+  "@recordDiscardTitle": {
+    "description": "Title of the dialog asked before closing a record form with data."
+  },
+  "recordDraftRestored": "Đã khôi phục bản nháp chưa lưu",
+  "@recordDraftRestored": {
+    "description": "Status line of a record form filled from the draft kept on the device."
+  },
+  "recordDateToday": "Hôm nay, {time}",
+  "@recordDateToday": {
+    "description": "Value of the date and time field for today; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateYesterday": "Hôm qua, {time}",
+  "@recordDateYesterday": {
+    "description": "Value of the date and time field for yesterday; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateTomorrow": "Ngày mai, {time}",
+  "@recordDateTomorrow": {
+    "description": "Value of the date and time field for tomorrow; time is the time of day.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordDateOther": "{day}, {time}",
+  "@recordDateOther": {
+    "description": "Value of the date and time field for another day; day is the date, time the time of day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recordPreviousDay": "Lùi một ngày",
+  "@recordPreviousDay": {
+    "description": "Screen reader label of the ‹ button of the date and time field."
+  },
+  "recordNextDay": "Tiến một ngày",
+  "@recordNextDay": {
+    "description": "Screen reader label of the › button of the date and time field."
+  },
+  "recordTags": "Tag",
+  "@recordTags": {
+    "description": "The tag chip of the record form with no tag, and the title of the tag sheet."
+  },
+  "recordTagsCount": "Tag · {count}",
+  "@recordTagsCount": {
+    "description": "The tag chip of the record form with count tags.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordTagInputLabel": "Tag mới",
+  "@recordTagInputLabel": {
+    "description": "Label of the field of the tag sheet where a tag is typed."
+  },
+  "recordTagAdd": "Thêm",
+  "@recordTagAdd": {
+    "description": "Button of the tag sheet that adds the typed tag."
+  },
+  "recordTagsDone": "Xong",
+  "@recordTagsDone": {
+    "description": "Button of the tag sheet that closes it and keeps the tags."
+  },
+  "recordTagsUsed": "Tag đã dùng",
+  "@recordTagsUsed": {
+    "description": "Heading of the tags used in other transactions, on the tag sheet."
+  },
+  "recordTagRemove": "Xoá Tag {tag}",
+  "@recordTagRemove": {
+    "description": "Screen reader label of the remove button of a chosen tag.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "recordCategoryOnly": "Chỉ {category}",
+  "@recordCategoryOnly": {
+    "description": "Row of the category picker that picks the parent category without a subcategory.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordCategoryBack": "Quay lại, {category}",
+  "@recordCategoryBack": {
+    "description": "Screen reader label of the row of the category picker that goes back to the parent categories.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordNoCategoriesExpense": "Không có Danh mục Chi đang dùng",
+  "@recordNoCategoriesExpense": {
+    "description": "Title of the category picker when no expense category can be picked."
+  },
+  "recordNoCategoriesIncome": "Không có Danh mục Thu đang dùng",
+  "@recordNoCategoriesIncome": {
+    "description": "Title of the category picker when no income category can be picked."
+  },
+  "recordNoCategoriesOwnerBody": "Tạo Danh mục hoặc bật lại Danh mục đã ẩn để ghi.",
+  "@recordNoCategoriesOwnerBody": {
+    "description": "Explanation of the empty category picker, for the owner."
+  },
+  "recordNoCategoriesOthersBody": "Nhờ Chủ hộ bật lại Danh mục.",
+  "@recordNoCategoriesOthersBody": {
+    "description": "Explanation of the empty category picker, for the other members."
+  },
+  "recordOpenCategories": "Mở Danh mục",
+  "@recordOpenCategories": {
+    "description": "Button of the empty category picker that opens the categories screen (S30)."
+  },
+  "recordNoAccountsOthersBody": "Chủ hộ chưa tạo Tài khoản tiền nào. Nhờ Chủ hộ tạo để bắt đầu ghi.",
+  "@recordNoAccountsOthersBody": {
+    "description": "Explanation of the empty money account picker, for the members who cannot create accounts."
+  },
+  "homeQuickRecordHeading": "Ghi nhanh",
+  "@homeQuickRecordHeading": {
+    "description": "Heading of the quick record buttons on Home."
+  },
+  "recordKindTransfer": "Chuyển khoản",
+  "@recordKindTransfer": {
+    "description": "Name of the transfer kind: the third tab of the record form, the quick record button on Home and the kind in the saved snackbar."
+  },
+  "recordFromLabel": "Nguồn",
+  "@recordFromLabel": {
+    "description": "Fixed label of the source account field of a transfer in the record form."
+  },
+  "recordToLabel": "Đích",
+  "@recordToLabel": {
+    "description": "Fixed label of the destination account field of a transfer in the record form."
+  },
+  "recordPickFrom": "Chọn Nguồn",
+  "@recordPickFrom": {
+    "description": "Placeholder of the empty source field of a transfer, title of its picker, and the reason Save is off while it is empty."
+  },
+  "recordPickTo": "Chọn Đích",
+  "@recordPickTo": {
+    "description": "Placeholder of the empty destination field of a transfer, title of its picker, and the reason Save is off while it is empty."
+  },
+  "recordSwap": "Đổi chiều Nguồn và Đích",
+  "@recordSwap": {
+    "description": "Tooltip and screen reader label of the button that swaps the source and the destination of a transfer."
+  },
+  "recordToIsFrom": "Đang là Nguồn",
+  "@recordToIsFrom": {
+    "description": "Line under the account in the destination picker that is the source of the transfer, and why it cannot be chosen."
+  },
+  "recordToNeedsAnother": "Chuyển khoản cần một Tài khoản tiền khác",
+  "@recordToNeedsAnother": {
+    "description": "Sentence under the destination picker when no account other than the source can be chosen."
+  },
+  "recordFeeLabel": "Phí",
+  "@recordFeeLabel": {
+    "description": "Title of the collapsible fee field of a transfer in the record form."
+  },
+  "recordFeeNone": "Không có phí",
+  "@recordFeeNone": {
+    "description": "Summary of the collapsed fee field when the transfer has no fee."
+  },
+  "recordFeeSummary": "Phí {amount} · {category}",
+  "@recordFeeSummary": {
+    "description": "Summary of the collapsed fee field: the fee amount and its category, such as \"Phí 3.300 ₫ · Phí\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeSummaryAmount": "Phí {amount}",
+  "@recordFeeSummaryAmount": {
+    "description": "Summary of the collapsed fee field while the fee has no category yet.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeAmountLabel": "Số tiền phí",
+  "@recordFeeAmountLabel": {
+    "description": "Label of the fee amount field of a transfer."
+  },
+  "recordFeeCategoryLabel": "Danh mục phí",
+  "@recordFeeCategoryLabel": {
+    "description": "Label of the fee category field of a transfer."
+  },
+  "recordPickFeeCategory": "Chọn Danh mục phí",
+  "@recordPickFeeCategory": {
+    "description": "Placeholder of the empty fee category field, and the reason Save is off while a fee has no category."
+  },
+  "recordFeeCaption": "Ghi là khoản Chi của {account}",
+  "@recordFeeCaption": {
+    "description": "Caption under the fee fields; account is the name of the source of the transfer.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "recordFeeCaptionNoSource": "Ghi là khoản Chi của Nguồn",
+  "@recordFeeCaptionNoSource": {
+    "description": "Caption under the fee fields while no source is chosen."
+  },
+  "recordFeeNegative": "Phí không được âm",
+  "@recordFeeNegative": {
+    "description": "Reason Save is off when the fee is negative."
+  },
+  "recordTransferAmountPositive": "Số tiền Chuyển khoản phải lớn hơn 0",
+  "@recordTransferAmountPositive": {
+    "description": "Reason Save is off when the amount of a transfer is not above 0."
+  },
+  "recordTransferSameCurrency": "Nguồn và Đích cần cùng tiền tệ",
+  "@recordTransferSameCurrency": {
+    "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
+  },
+  "homeRecentHeading": "Giao dịch gần đây",
+  "@homeRecentHeading": {
+    "description": "Heading of the recent transactions block on Home."
+  },
+  "homeRecentSeeAll": "Xem tất cả trong Sổ",
+  "@homeRecentSeeAll": {
+    "description": "Button next to the recent transactions heading on Home that opens the book tab."
+  },
+  "homeRecentEmpty": "Chưa có Giao dịch nào.",
+  "@homeRecentEmpty": {
+    "description": "Sentence of the recent transactions block on Home when the household has no transaction."
+  },
+  "bookWeekday": "{weekday, select, 1{Thứ Hai} 2{Thứ Ba} 3{Thứ Tư} 4{Thứ Năm} 5{Thứ Sáu} 6{Thứ Bảy} 7{Chủ Nhật} other{}}",
+  "@bookWeekday": {
+    "description": "Name of a day of the week; weekday is 1 (Monday) to 7 (Sunday).",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayHeading": "{weekday}, {day}",
+  "@bookDayHeading": {
+    "description": "Heading of a day of the book: the day of the week and the date, such as \"Thứ Tư, 25/11/2026\".",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayToday": "{day} · Hôm nay",
+  "@bookDayToday": {
+    "description": "Heading of today in the book: the day heading followed by \"Hôm nay\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayTotalsSpoken": "Thu {income}, Chi {expense}",
+  "@bookDayTotalsSpoken": {
+    "description": "What a screen reader says for the totals of a day of the book; income and expense are spoken amounts.",
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferTag": "Chuyển khoản nội bộ",
+  "@bookTransferTag": {
+    "description": "Tag of a transfer row in the book, and the kind of a transfer in the book table and transaction details."
+  },
+  "bookRefundTag": "Hoàn",
+  "@bookRefundTag": {
+    "description": "Tag of a negative expense (a refund) in the book."
+  },
+  "bookIncomeReversalTag": "Giảm thu",
+  "@bookIncomeReversalTag": {
+    "description": "Tag of a negative income in the book."
+  },
+  "bookAdjustmentTag": "Điều chỉnh",
+  "@bookAdjustmentTag": {
+    "description": "Tag of a balance adjustment transaction in the book."
+  },
+  "bookPendingSync": "Chờ đồng bộ",
+  "@bookPendingSync": {
+    "description": "Pill of a transaction recorded on this device that has not reached the server yet."
+  },
+  "bookRowFee": "Phí {amount}",
+  "@bookRowFee": {
+    "description": "Line under the amount of a transfer row with a fee, such as \"Phí −3.300 ₫\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferSides": "{from} → {to}",
+  "@bookTransferSides": {
+    "description": "The two sides of a transfer on a row, such as \"Techcombank → MoMo\".",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTransferSidesSpoken": "{from} sang {to}",
+  "@bookTransferSidesSpoken": {
+    "description": "What a screen reader says for the two sides of a transfer, such as \"Techcombank sang MoMo\".",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "bookFeeSpoken": "phí {amount}",
+  "@bookFeeSpoken": {
+    "description": "What a screen reader says for the fee of a transfer row; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRefundSpoken": "hoàn tiền",
+  "@bookRefundSpoken": {
+    "description": "Last part of the screen reader sentence of a refund row."
+  },
+  "bookIncomeReversalSpoken": "giảm thu",
+  "@bookIncomeReversalSpoken": {
+    "description": "Last part of the screen reader sentence of a negative income row."
+  },
+  "bookAdjustmentSpoken": "điều chỉnh",
+  "@bookAdjustmentSpoken": {
+    "description": "Last part of the screen reader sentence of a balance adjustment row."
+  },
+  "bookPendingSpoken": "chờ đồng bộ",
+  "@bookPendingSpoken": {
+    "description": "Last part of the screen reader sentence of a row waiting to sync."
+  },
+  "bookFormerMember": "Thành viên cũ",
+  "@bookFormerMember": {
+    "description": "Name shown for the creator of a transaction who is no longer known in the household."
+  },
+  "bookOthersPrivateFund": "Quỹ riêng của Thành viên khác",
+  "@bookOthersPrivateFund": {
+    "description": "Name shown for the private fund of another member on a transfer; never the fund's name."
+  },
+  "bookMissingAccount": "Tài khoản tiền không còn",
+  "@bookMissingAccount": {
+    "description": "Name shown for a money account the household no longer has."
+  },
+  "bookMissingCategory": "Danh mục không còn",
+  "@bookMissingCategory": {
+    "description": "Name shown for a category the household no longer has."
+  },
+  "bookLoading": "Đang tải Sổ",
+  "@bookLoading": {
+    "description": "Screen reader label of the book while it loads for the first time."
+  },
+  "bookEmptyPeriodTitle": "Kỳ này chưa có Giao dịch",
+  "@bookEmptyPeriodTitle": {
+    "description": "Title of the book when the current period has no transaction."
+  },
+  "bookEmptyPeriodBody": "Giao dịch của Kỳ hiện ra ở đây, xếp theo ngày.",
+  "@bookEmptyPeriodBody": {
+    "description": "Explanation of the book when the current period has no transaction."
+  },
+  "bookRecordTransaction": "Ghi Giao dịch",
+  "@bookRecordTransaction": {
+    "description": "Button of the empty book that opens the record form."
+  },
+  "bookKindExpense": "Chi",
+  "@bookKindExpense": {
+    "description": "Kind of an expense in the book table and transaction details."
+  },
+  "bookKindIncome": "Thu",
+  "@bookKindIncome": {
+    "description": "Kind of an income in the book table and transaction details."
+  },
+  "bookTableCaption": "Giao dịch · {range} · mới nhất trước",
+  "@bookTableCaption": {
+    "description": "Caption of the book table; range is the period, such as \"05/11/2026 – 04/12/2026\".",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookColumnDate": "Ngày",
+  "@bookColumnDate": {
+    "description": "Column heading of the date in the book table."
+  },
+  "bookColumnAmount": "Số tiền",
+  "@bookColumnAmount": {
+    "description": "Column heading of the amount in the book table."
+  },
+  "bookNoCategory": "Không có Danh mục",
+  "@bookNoCategory": {
+    "description": "What a screen reader says for the empty category cell of a transfer in the book table."
+  },
+  "transactionDetailTitle": "Chi tiết Giao dịch",
+  "@transactionDetailTitle": {
+    "description": "Title of the transaction details screen and side panel."
+  },
+  "transactionDetailKind": "Loại",
+  "@transactionDetailKind": {
+    "description": "Label of the kind of the transaction in the transaction details, and column heading of the book table."
+  },
+  "transactionDetailCreatedBy": "Người tạo",
+  "@transactionDetailCreatedBy": {
+    "description": "Label of who created the transaction in the transaction details, and column heading of the book table."
+  },
+  "transactionDetailEditedBy": "Người sửa cuối",
+  "@transactionDetailEditedBy": {
+    "description": "Label of who last edited the transaction in the transaction details."
+  },
+  "transactionDetailBy": "{name} · {moment}",
+  "@transactionDetailBy": {
+    "description": "Who created or last edited a transaction and when, such as \"Lan · 25/11/2026, 20:05\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailNoNote": "Không có ghi chú",
+  "@transactionDetailNoNote": {
+    "description": "Value of the note field in the transaction details when the transaction has no note."
+  },
+  "transactionDetailNoTags": "Không có Tag",
+  "@transactionDetailNoTags": {
+    "description": "Value of the tags field in the transaction details when the transaction has no tag."
+  },
+  "transactionDetailFee": "{amount} · {category}",
+  "@transactionDetailFee": {
+    "description": "Value of the fee field of a transfer in the transaction details, such as \"3.300 ₫ · Phí\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailEdit": "Sửa",
+  "@transactionDetailEdit": {
+    "description": "Button of the transaction details that edits the transaction."
+  },
+  "transactionDetailGone": "Giao dịch này không còn trong Sổ",
+  "@transactionDetailGone": {
+    "description": "Title of the transaction details when the transaction was deleted or cannot be found."
+  },
+  "transactionDetailGoneBody": "Giao dịch đã bị xoá trên máy này hoặc máy khác, hoặc không có trong Hộ này.",
+  "@transactionDetailGoneBody": {
+    "description": "Explanation under \"Giao dịch này không còn trong Sổ\" in the transaction details."
+  },
+  "recordEditTitle": "Sửa Giao dịch",
+  "@recordEditTitle": {
+    "description": "Title of the record form (S11) when it edits a saved transaction."
+  },
+  "recordEditKindLocked": "Không đổi được loại khi sửa.",
+  "@recordEditKindLocked": {
+    "description": "Caption under the locked Chi | Thu | Chuyển khoản selector when editing a transaction."
+  },
+  "recordEditDiscardTitle": "Bỏ thay đổi?",
+  "@recordEditDiscardTitle": {
+    "description": "Title of the dialog asked before closing the record form with unsaved edits to a saved transaction."
+  },
+  "recordEditFeeDropped": "Không thêm lại được phí đã bỏ. Xoá Chuyển khoản này rồi ghi lại.",
+  "@recordEditFeeDropped": {
+    "description": "Why Save is off when editing a transfer whose fee was removed by an earlier edit and the user typed a fee."
+  },
+  "transactionDeleted": "Giao dịch này đã bị xoá",
+  "@transactionDeleted": {
+    "description": "Shown when the transaction was deleted: title of the transaction details, and why Save is off in the edit form."
+  },
+  "transactionDeletedBody": "{days, plural, other{Khôi phục được trong Thùng rác, còn {days} ngày.}}",
+  "@transactionDeletedBody": {
+    "description": "Body under \"Giao dịch này đã bị xoá\" in the transaction details: how many days are left to restore it from the trash.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionOpenTrash": "Mở Thùng rác",
+  "@transactionOpenTrash": {
+    "description": "Button of the transaction details of a deleted transaction that opens the trash."
+  },
+  "transactionDeleteTitle": "Xoá Giao dịch này?",
+  "@transactionDeleteTitle": {
+    "description": "Title of the dialog confirming the deletion of a transaction."
+  },
+  "transactionDeleteBody": "Giao dịch sẽ vào Thùng rác và khôi phục được trong 30 ngày.",
+  "@transactionDeleteBody": {
+    "description": "Body of the dialog confirming the deletion of a transaction."
+  },
+  "transactionDeleteBodyWithFee": "Giao dịch sẽ vào Thùng rác và khôi phục được trong 30 ngày. Phí đi kèm cũng bị xoá.",
+  "@transactionDeleteBodyWithFee": {
+    "description": "Body of the dialog confirming the deletion of a transfer that has a fee."
+  },
+  "transactionDeletedSnackbar": "Đã chuyển Giao dịch vào Thùng rác.",
+  "@transactionDeletedSnackbar": {
+    "description": "Snackbar after a transaction was deleted."
+  },
+  "navTrash": "Thùng rác",
+  "@navTrash": {
+    "description": "Navigation label and screen title of the trash (S33)."
+  },
+  "trashIntro": "Giao dịch đã xoá nằm ở đây 30 ngày; trong thời gian đó khôi phục được.",
+  "@trashIntro": {
+    "description": "First line of the trash (S33): what the list is."
+  },
+  "trashDaysLeft": "{days, plural, other{Còn {days} ngày để khôi phục}}",
+  "@trashDaysLeft": {
+    "description": "Line of a trash row: how many days are left to restore the transaction.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRowSpoken": "{days, plural, other{{transaction}, còn {days} ngày để khôi phục}}",
+  "@trashRowSpoken": {
+    "description": "What a screen reader says for a trash row: the sentence of the transaction row, then the days left to restore it.",
+    "placeholders": {
+      "transaction": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestore": "Khôi phục",
+  "@trashRestore": {
+    "description": "Button of a trash row that restores the transaction."
+  },
+  "trashRestoreSpoken": "Khôi phục {transaction}",
+  "@trashRestoreSpoken": {
+    "description": "What a screen reader says for the restore button of a trash row; transaction is the kind and the spoken amount, such as \"Chi 392.000 đồng\".",
+    "placeholders": {
+      "transaction": {
+        "type": "String"
+      }
+    }
+  },
+  "trashRestored": "Đã khôi phục Giao dịch.",
+  "@trashRestored": {
+    "description": "Snackbar after a transaction was restored from the trash."
+  },
+  "trashEmptyTitle": "Thùng rác trống",
+  "@trashEmptyTitle": {
+    "description": "Title of the empty trash."
+  },
+  "trashEmptyBody": "Giao dịch đã xoá nằm ở đây 30 ngày để bạn khôi phục khi lỡ tay.",
+  "@trashEmptyBody": {
+    "description": "Body of the empty trash: what the list is for."
+  },
+  "editHistoryTitle": "Lịch sử sửa",
+  "@editHistoryTitle": {
+    "description": "Heading of the edit history section of the transaction details (S12)."
+  },
+  "editHistoryUpdate": "Sửa",
+  "@editHistoryUpdate": {
+    "description": "Edit history: the action of an entry that edited the transaction."
+  },
+  "editHistoryDelete": "Xoá",
+  "@editHistoryDelete": {
+    "description": "Edit history: the action of an entry that deleted the transaction."
+  },
+  "editHistoryRestore": "Khôi phục",
+  "@editHistoryRestore": {
+    "description": "Edit history: the action of an entry that restored the transaction."
+  },
+  "editHistoryRejected": "Bản sửa không được giữ",
+  "@editHistoryRejected": {
+    "description": "Edit history: the action of a version the server did not keep (a later edit won)."
+  },
+  "editHistoryCreate": "Tạo",
+  "@editHistoryCreate": {
+    "description": "Edit history: the last line, when the transaction was created."
+  },
+  "editHistoryHeading": "{action} · {name} · {moment}",
+  "@editHistoryHeading": {
+    "description": "Edit history: the first line of an entry; action is Sửa, Xoá, Khôi phục…, name the member, moment the device date and time.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryHeadingNoName": "{action} · {moment}",
+  "@editHistoryHeadingNoName": {
+    "description": "Edit history: the first line of an entry while the member names load.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryFeeEntry": "Phí: {heading}",
+  "@editHistoryFeeEntry": {
+    "description": "Edit history: the first line of an entry about the fee of a transfer.",
+    "placeholders": {
+      "heading": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryChange": "{field}: {before} → {after}",
+  "@editHistoryChange": {
+    "description": "Edit history: one changed field, its value before and after the edit.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryEmptyValue": "Trống",
+  "@editHistoryEmptyValue": {
+    "description": "Edit history: a field value that was empty (no note, no tag)."
+  },
+  "editHistoryAmount": "Số tiền",
+  "@editHistoryAmount": {
+    "description": "Edit history: the label of the amount field."
+  },
+  "editHistoryToAmount": "Số tiền nhận",
+  "@editHistoryToAmount": {
+    "description": "Edit history: the label of what the destination of a transfer receives in another currency."
+  },
+  "editHistoryNotKept": "Không được giữ",
+  "@editHistoryNotKept": {
+    "description": "Edit history: a tag on a version of the user that the server did not keep."
+  },
+  "syncLostEdit": "Bản sửa của bạn không được giữ — xem Lịch sử sửa",
+  "@syncLostEdit": {
+    "description": "Line on a transaction row (and the one-time notice) when a later edit of another member won over the user's edit."
+  },
+  "syncReasonLostPermissionTitle": "Bạn không còn quyền ghi ở Hộ này",
+  "@syncReasonLostPermissionTitle": {
+    "description": "Why a change could not sync: the user lost the right to record."
+  },
+  "syncReasonLostPermissionHint": "Hỏi Chủ hộ cấp lại quyền rồi ghi lại.",
+  "@syncReasonLostPermissionHint": {
+    "description": "What to do when the user lost the right to record."
+  },
+  "syncReasonOldSchemaTitle": "Bản app này đã cũ",
+  "@syncReasonOldSchemaTitle": {
+    "description": "Why a change could not sync: the app version is too old for the server."
+  },
+  "syncReasonOldSchemaHint": "Cập nhật app rồi ghi lại.",
+  "@syncReasonOldSchemaHint": {
+    "description": "What to do when the app is too old."
+  },
+  "syncReasonDeletedTitle": "Giao dịch đã bị xoá trên máy khác",
+  "@syncReasonDeletedTitle": {
+    "description": "Why a change could not sync: the transaction was deleted elsewhere (delete wins)."
+  },
+  "syncReasonDeletedHint": "Khôi phục trong Thùng rác nếu cần rồi sửa lại.",
+  "@syncReasonDeletedHint": {
+    "description": "What to do when the transaction was deleted elsewhere."
+  },
+  "syncReasonClockSkewTitle": "Kiểm tra giờ trên máy",
+  "@syncReasonClockSkewTitle": {
+    "description": "Why a change could not sync: the device clock is fast."
+  },
+  "syncReasonClockSkewHint": "Giờ trên máy này nhanh hơn giờ thật quá 5 phút. Chỉnh lại giờ; thay đổi vẫn nằm trên máy và tự gửi lại.",
+  "@syncReasonClockSkewHint": {
+    "description": "What to do when the device clock is fast."
+  },
+  "syncReasonOlderEditTitle": "Bản sửa của bạn không được giữ",
+  "@syncReasonOlderEditTitle": {
+    "description": "Why a change could not sync: a later edit won."
+  },
+  "syncReasonOlderEditHint": "Có bản sửa mới hơn. Bản của bạn nằm trong Lịch sử sửa.",
+  "@syncReasonOlderEditHint": {
+    "description": "What it means when a later edit won."
+  },
+  "syncReasonUnknownTitle": "Máy chủ không nhận thay đổi này",
+  "@syncReasonUnknownTitle": {
+    "description": "Why a change could not sync: no known reason."
+  },
+  "syncReasonUnknownHint": "Sao chép nội dung rồi ghi lại nếu cần.",
+  "@syncReasonUnknownHint": {
+    "description": "What to do when the reason is not known."
+  },
+  "syncReasonPendingTitle": "Đang tìm lý do",
+  "@syncReasonPendingTitle": {
+    "description": "A change could not sync and the app does not know why yet."
+  },
+  "syncReasonPendingHint": "App sẽ kiểm tra khi có mạng.",
+  "@syncReasonPendingHint": {
+    "description": "What happens while the reason is not known yet."
+  },
+  "syncReviewCount": "{count, plural, other{{count} thay đổi cần xem lại}}",
+  "@syncReviewCount": {
+    "description": "Home row (and the one-time notice of several changes): how many changes need a look.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReviewTitle": "Thay đổi cần xem lại",
+  "@syncReviewTitle": {
+    "description": "Title of the screen that lists the changes to review."
+  },
+  "syncReviewOverwrittenHeading": "Bản sửa không được giữ",
+  "@syncReviewOverwrittenHeading": {
+    "description": "Changes to review: heading of the transactions whose edit of the user a later edit overwrote."
+  },
+  "syncReviewRejectedHeading": "Không đồng bộ được",
+  "@syncReviewRejectedHeading": {
+    "description": "Changes to review: heading of the changes the server refused, kept on this device."
+  },
+  "syncReviewEditedAt": "Sửa lúc {moment}",
+  "@syncReviewEditedAt": {
+    "description": "Changes to review: when the refused change was made (device date and time).",
+    "placeholders": {
+      "moment": {
+        "type": "String"
+      }
+    }
+  },
+  "syncReviewTransaction": "{kind} {amount} · {title} · {day}",
+  "@syncReviewTransaction": {
+    "description": "Changes to review: one transaction of a refused change; kind is Thu/Chi/Chuyển khoản, title the category or \"source → destination\", day the date.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "syncReviewOthers": "{count, plural, other{và {count} thay đổi khác}}",
+  "@syncReviewOthers": {
+    "description": "Changes to review: the changes of a refused batch that are not transactions (accounts, categories).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncReviewCopy": "Sao chép",
+  "@syncReviewCopy": {
+    "description": "Changes to review: button that copies the change as text."
+  },
+  "syncReviewCopied": "Đã sao chép",
+  "@syncReviewCopied": {
+    "description": "Snackbar after a refused change was copied."
+  },
+  "syncReviewOpenHistory": "Xem Lịch sử sửa",
+  "@syncReviewOpenHistory": {
+    "description": "Changes to review: button that opens the details of the transaction with its edit history."
+  },
+  "syncReviewDrop": "Bỏ",
+  "@syncReviewDrop": {
+    "description": "Changes to review: button (and dialog button) that discards a refused change."
+  },
+  "syncReviewDropTitle": "Bỏ thay đổi này?",
+  "@syncReviewDropTitle": {
+    "description": "Title of the dialog before discarding a refused change."
+  },
+  "syncReviewDropBody": "Thay đổi này chỉ nằm trên máy này. Bỏ rồi thì không lấy lại được.",
+  "@syncReviewDropBody": {
+    "description": "Body of the dialog before discarding a refused change."
+  },
+  "syncReviewEmptyTitle": "Không có gì cần xem lại",
+  "@syncReviewEmptyTitle": {
+    "description": "Changes to review: title of the empty state."
+  },
+  "syncReviewEmptyBody": "Thay đổi không đồng bộ được và bản sửa không được giữ sẽ hiện ở đây.",
+  "@syncReviewEmptyBody": {
+    "description": "Changes to review: body of the empty state."
+  },
+  "syncReviewOpen": "Xem thay đổi cần xem lại",
+  "@syncReviewOpen": {
+    "description": "Transaction details: button to the changes to review, under the reason a change of this transaction could not sync."
+  },
+  "syncIssueRefusedOne": "1 thay đổi bị từ chối: {reason}",
+  "@syncIssueRefusedOne": {
+    "description": "One-time notice when the server refused one change; reason is its title, such as \"Kiểm tra giờ trên máy\".",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutRejectedBody": "{count, plural, other{{count} thay đổi không đồng bộ được trên máy này sẽ bị bỏ khi đăng xuất.}}",
+  "@signOutRejectedBody": {
+    "description": "Sign-out dialog (S36): how many refused changes signing out discards.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "householdExitRejectedBody": "{count, plural, other{{count} thay đổi không đồng bộ được sẽ bị bỏ.}}",
+  "@householdExitRejectedBody": {
+    "description": "Removed-from-household screen and the leave household dialog: how many refused changes of that household are discarded.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDetailViewDay": "Ngày",
+  "@accountDetailViewDay": {
+    "description": "Money account details (S26): the switcher choice showing one period day by day."
+  },
+  "accountDetailViewMonth": "Tháng",
+  "@accountDetailViewMonth": {
+    "description": "Money account details (S26): the switcher choice showing one year period by period."
+  },
+  "accountDetailViewYear": "Năm",
+  "@accountDetailViewYear": {
+    "description": "Money account details (S26): the switcher choice showing every year."
+  },
+  "accountDetailViewSwitcher": "Xem theo",
+  "@accountDetailViewSwitcher": {
+    "description": "Money account details (S26): screen reader label of the Day / Month / Year switcher."
+  },
+  "accountDetailCurrentBalance": "Số dư hiện tại",
+  "@accountDetailCurrentBalance": {
+    "description": "Money account details (S26): label above the account's balance now."
+  },
+  "accountDetailInflow": "Tiền vào",
+  "@accountDetailInflow": {
+    "description": "Money account details (S26): what came into the account over the range shown."
+  },
+  "accountDetailOutflow": "Tiền ra",
+  "@accountDetailOutflow": {
+    "description": "Money account details (S26): what went out of the account over the range shown."
+  },
+  "accountDetailClosingBalance": "Số dư cuối kỳ",
+  "@accountDetailClosingBalance": {
+    "description": "Money account details (S26): the balance at the end of the range shown."
+  },
+  "accountDetailDayClosing": "Số dư cuối ngày: {amount}",
+  "@accountDetailDayClosing": {
+    "description": "Money account details (S26): under a day heading, the balance at the end of that day; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowClosing": "Số dư cuối: {amount}",
+  "@accountDetailRowClosing": {
+    "description": "Money account details (S26): on a period or year row, the balance at its end; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowSpoken": "{label}. Tiền vào {inflow}, Tiền ra {outflow}, Số dư cuối {closing}",
+  "@accountDetailRowSpoken": {
+    "description": "Money account details (S26): what a screen reader says for a day heading or a period or year row; label is the day, period or year, the others spoken amounts.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "inflow": {
+        "type": "String"
+      },
+      "outflow": {
+        "type": "String"
+      },
+      "closing": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailRowSpokenNoBalance": "{label}. Tiền vào {inflow}, Tiền ra {outflow}",
+  "@accountDetailRowSpokenNoBalance": {
+    "description": "Money account details (S26) of a debit card, which has no balance: what a screen reader says for a day heading or a period or year row.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "inflow": {
+        "type": "String"
+      },
+      "outflow": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailMonthLabel": "Tháng {month}/{year}",
+  "@accountDetailMonthLabel": {
+    "description": "Money account details (S26): a period that starts on the 1st, such as \"Tháng 11/2026\".",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailYearLabel": "Năm {year}",
+  "@accountDetailYearLabel": {
+    "description": "Money account details (S26): a year, such as \"Năm 2026\".",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDetailPreviousPeriod": "Kỳ trước",
+  "@accountDetailPreviousPeriod": {
+    "description": "Money account details (S26): button to the period before (Day view)."
+  },
+  "accountDetailNextPeriod": "Kỳ sau",
+  "@accountDetailNextPeriod": {
+    "description": "Money account details (S26): button to the period after (Day view)."
+  },
+  "accountDetailPreviousYear": "Năm trước",
+  "@accountDetailPreviousYear": {
+    "description": "Money account details (S26): button to the year before (Month view)."
+  },
+  "accountDetailNextYear": "Năm sau",
+  "@accountDetailNextYear": {
+    "description": "Money account details (S26): button to the year after (Month view)."
+  },
+  "accountDetailEmptyRange": "Không có Giao dịch trong khoảng này",
+  "@accountDetailEmptyRange": {
+    "description": "Money account details (S26): the range shown has no transaction of the account."
+  },
+  "accountDetailGoneTitle": "Tài khoản tiền này không còn",
+  "@accountDetailGoneTitle": {
+    "description": "Money account details (S26): the account is missing or deleted."
+  },
+  "accountDetailGoneBody": "Có thể nó đã bị xoá.",
+  "@accountDetailGoneBody": {
+    "description": "Money account details (S26): body under the title when the account is missing or deleted."
+  },
+  "accountDetailEdit": "Sửa",
+  "@accountDetailEdit": {
+    "description": "Money account details (S26): the owner's button to edit the account (S25)."
+  },
+  "accountTagHidden": "Đã ẩn",
+  "@accountTagHidden": {
+    "description": "Tag of a hidden money account on its details (S26)."
+  },
+  "balanceAdjustmentTitle": "Điều chỉnh số dư",
+  "@balanceAdjustmentTitle": {
+    "description": "Title of the balance adjustment screen, and the owner's button to it on the money account details (S26)."
+  },
+  "balanceAdjustmentCurrent": "Số dư hiện tại: {amount}",
+  "@balanceAdjustmentCurrent": {
+    "description": "Balance adjustment: the balance now; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentActualLabel": "Số dư thực tế",
+  "@balanceAdjustmentActualLabel": {
+    "description": "Balance adjustment: label of the amount field where the owner enters the real balance."
+  },
+  "balanceAdjustmentDifference": "Chênh lệch: {amount}",
+  "@balanceAdjustmentDifference": {
+    "description": "Balance adjustment: the actual balance minus the balance now, signed; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentDifferenceUpSpoken": "Chênh lệch: tăng {amount}",
+  "@balanceAdjustmentDifferenceUpSpoken": {
+    "description": "Balance adjustment: what a screen reader says for a difference above zero; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentDifferenceDownSpoken": "Chênh lệch: giảm {amount}",
+  "@balanceAdjustmentDifferenceDownSpoken": {
+    "description": "Balance adjustment: what a screen reader says for a difference below zero; amount is a spoken amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAdjustmentMatches": "Số dư đã khớp, không cần điều chỉnh.",
+  "@balanceAdjustmentMatches": {
+    "description": "Balance adjustment: the entered balance is the balance now, so Save is off."
+  },
+  "balanceAdjustmentCategoryName": "Điều chỉnh số dư",
+  "@balanceAdjustmentCategoryName": {
+    "description": "Name of the hidden system category that balance adjustments are filed under, in the language shown when it is created."
+  },
+  "navTemplates": "Mẫu giao dịch",
+  "@navTemplates": {
+    "description": "Navigation label and title of the transaction templates screen (S31)."
+  },
+  "templatesEmptyTitle": "Chưa có Mẫu nào",
+  "@templatesEmptyTitle": {
+    "description": "Title of the empty state of the transaction templates screen."
+  },
+  "templatesEmptyBody": "Mẫu giúp ghi nhanh khoản hay lặp, như đi chợ.",
+  "@templatesEmptyBody": {
+    "description": "The one sentence of the empty state of the transaction templates screen."
+  },
+  "templateCreate": "Tạo Mẫu",
+  "@templateCreate": {
+    "description": "Button that opens the form of a new transaction template."
+  },
+  "templateFormNewTitle": "Mẫu mới",
+  "@templateFormNewTitle": {
+    "description": "Title of the form of a new transaction template."
+  },
+  "templateFormEditTitle": "Sửa Mẫu",
+  "@templateFormEditTitle": {
+    "description": "Title of the form editing a transaction template."
+  },
+  "templateFormNameLabel": "Tên Mẫu",
+  "@templateFormNameLabel": {
+    "description": "Label of the name field of the template form."
+  },
+  "templateFormNameEmpty": "Nhập tên Mẫu",
+  "@templateFormNameEmpty": {
+    "description": "Why Save is off on the template form: the name is empty."
+  },
+  "templateFormAmountLabel": "Số tiền (không bắt buộc)",
+  "@templateFormAmountLabel": {
+    "description": "Label of the amount field of the template form; the amount may be left empty."
+  },
+  "templateDelete": "Xoá Mẫu",
+  "@templateDelete": {
+    "description": "Button of the template form that deletes the template."
+  },
+  "templateDeleteTitle": "Xoá Mẫu này?",
+  "@templateDeleteTitle": {
+    "description": "Title of the dialog confirming that a template is deleted."
+  },
+  "templateDeleteBody": "Giao dịch đã ghi từ Mẫu này vẫn giữ nguyên.",
+  "@templateDeleteBody": {
+    "description": "Body of the dialog confirming that a template is deleted."
+  },
+  "templateNotFoundTitle": "Mẫu này không còn",
+  "@templateNotFoundTitle": {
+    "description": "Shown when the template a form opens for no longer exists or was deleted."
+  },
+  "templateNotFoundBody": "Có thể ai đó trong Hộ đã xoá Mẫu này.",
+  "@templateNotFoundBody": {
+    "description": "Explanation under \"This template is gone\"."
+  },
+  "templatesEdit": "Sửa",
+  "@templatesEdit": {
+    "description": "Text button next to the templates heading on Home; opens the templates screen."
+  },
+  "templatesPrevious": "Mẫu trước",
+  "@templatesPrevious": {
+    "description": "Button scrolling the Home template row back by one view (expanded windows)."
+  },
+  "templatesNext": "Mẫu sau",
+  "@templatesNext": {
+    "description": "Button scrolling the Home template row forward by one view (expanded windows)."
+  },
+  "recordFromTemplateTitle": "Mẫu: {name}",
+  "@recordFromTemplateTitle": {
+    "description": "Title of the record form opened from a template; name is the template name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "templateChipSpoken": "{name}, {detail}",
+  "@templateChipSpoken": {
+    "description": "What a screen reader says for a template chip or row: its name and its detail line.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "templateDetailAmountAccount": "{amount} · {account}",
+  "@templateDetailAmountAccount": {
+    "description": "Detail line of a template: its amount and its money account.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "templateDetailTransfer": "{from} → {to}",
+  "@templateDetailTransfer": {
+    "description": "Accounts of a transfer template: source and destination.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDelete": "Xoá Tài khoản tiền",
+  "@accountDelete": {
+    "description": "Owner's button at the end of the money account form (S25) that deletes the account."
+  },
+  "accountDeleteTitle": "Xoá {account}?",
+  "@accountDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a money account; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteBody": "{count, plural, =0{Tài khoản tiền này chưa có Giao dịch nào. Thu/Chi của nó sẽ ẩn khỏi sổ và báo cáo tới khi khôi phục; khôi phục được bất cứ lúc nào ở Tài khoản tiền đã xoá.} other{{count} Giao dịch có Tài khoản tiền này. Thu/Chi của nó sẽ ẩn khỏi sổ và báo cáo tới khi khôi phục; khôi phục được bất cứ lúc nào ở Tài khoản tiền đã xoá.}}",
+  "@accountDeleteBody": {
+    "description": "Body of the dialog that confirms deleting a money account: how many shown transactions use it (incomes, expenses with fees, transfers), what deleting does, and that it can be restored at any time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountDeleteTransfersIntro": "Chuyển khoản với các Tài khoản tiền sau vẫn hiện và vẫn tính vào Số dư của chúng:",
+  "@accountDeleteTransfersIntro": {
+    "description": "Delete account dialog: line before the list of the other money accounts that have transfers with the deleted one."
+  },
+  "accountDeleteLinkedCards": "Thẻ ghi nợ liên kết cũng bị xoá: {cards}",
+  "@accountDeleteLinkedCards": {
+    "description": "Delete account dialog for a bank account: the debit cards linked to it, deleted with it; cards is their names joined by commas.",
+    "placeholders": {
+      "cards": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleteDebitCardNote": "Chi bằng thẻ này sẽ không còn trừ vào {bank} tới khi khôi phục.",
+  "@accountDeleteDebitCardNote": {
+    "description": "Delete account dialog for a debit card: its expenses stop drawing on its linked bank account until it is restored; bank is that account's name.",
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "accountDeleted": "Đã xoá {account}.",
+  "@accountDeleted": {
+    "description": "Snackbar after a money account was deleted; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountRestored": "Đã khôi phục {account}.",
+  "@accountRestored": {
+    "description": "Snackbar after a deleted money account was restored; account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsEntry": "{count, plural, other{Tài khoản tiền đã xoá ({count})}}",
+  "@deletedAccountsEntry": {
+    "description": "Owner's row at the end of the money accounts screen (S24) that opens the deleted accounts screen (S28), with how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedAccountsTitle": "Tài khoản tiền đã xoá",
+  "@deletedAccountsTitle": {
+    "description": "Title of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsIntro": "Khôi phục để Tài khoản tiền và Thu/Chi của nó trở lại sổ và báo cáo. Chuyển khoản với Tài khoản tiền còn dùng vẫn hiện ở phía còn dùng.",
+  "@deletedAccountsIntro": {
+    "description": "Line at the top of the deleted money accounts screen (S28): what restoring does."
+  },
+  "deletedAccountsEmptyTitle": "Không có Tài khoản tiền nào đã xoá",
+  "@deletedAccountsEmptyTitle": {
+    "description": "Title of the empty state of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsEmptyBody": "Tài khoản tiền bạn xoá sẽ nằm ở đây để khôi phục.",
+  "@deletedAccountsEmptyBody": {
+    "description": "Line of the empty state of the deleted money accounts screen (S28)."
+  },
+  "deletedAccountsDeletedOn": "Đã xoá {date}",
+  "@deletedAccountsDeletedOn": {
+    "description": "Line of a deleted money account (S28): the day it was deleted, in the device time zone; date is a formatted day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsRestoreFirst": "Khôi phục {bank} trước",
+  "@deletedAccountsRestoreFirst": {
+    "description": "Line of a deleted debit card (S28) whose bank account is deleted too, instead of its restore button; bank is that account's name.",
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedAccountsRestoreLabel": "Khôi phục {account}",
+  "@deletedAccountsRestoreLabel": {
+    "description": "What a screen reader says for the restore button of a deleted money account (S28); account is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
   }
 }

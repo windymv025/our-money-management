@@ -10,10 +10,15 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 ///
 /// Only the items that have a screen are listed; the others are left out
 /// until their story adds the screen, at their place in that order:
-/// household settings, money accounts, funds, categories, templates,
-/// recurring transactions and the trash.
+/// recurring transactions.
 const List<AppDestination> householdHubItems = [
   AppDestination.householdMembers,
+  AppDestination.householdSettings,
+  AppDestination.moneyAccounts,
+  AppDestination.funds,
+  AppDestination.categories,
+  AppDestination.templates,
+  AppDestination.trash,
   AppDestination.settings,
 ];
 

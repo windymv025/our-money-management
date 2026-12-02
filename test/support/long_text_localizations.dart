@@ -80,6 +80,68 @@ class LongTextLocalizations implements AppLocalizations {
   String signOutSyncing(int count) => lengthened(_base.signOutSyncing(count));
 
   @override
+  String transactionDeletedBody(int days) =>
+      lengthened(_base.transactionDeletedBody(days));
+
+  @override
+  String trashDaysLeft(int days) => lengthened(_base.trashDaysLeft(days));
+
+  @override
+  String trashRowSpoken(String transaction, int days) =>
+      lengthened(_base.trashRowSpoken(transaction, days));
+
+  @override
+  String trashRestoreSpoken(String transaction) =>
+      lengthened(_base.trashRestoreSpoken(transaction));
+
+  @override
+  String editHistoryHeading(String action, String name, String moment) =>
+      lengthened(_base.editHistoryHeading(action, name, moment));
+
+  @override
+  String editHistoryHeadingNoName(String action, String moment) =>
+      lengthened(_base.editHistoryHeadingNoName(action, moment));
+
+  @override
+  String editHistoryFeeEntry(String heading) =>
+      lengthened(_base.editHistoryFeeEntry(heading));
+
+  @override
+  String editHistoryChange(String field, String before, String after) =>
+      lengthened(_base.editHistoryChange(field, before, after));
+
+  @override
+  String syncReviewCount(int count) => lengthened(_base.syncReviewCount(count));
+
+  @override
+  String syncReviewEditedAt(String moment) =>
+      lengthened(_base.syncReviewEditedAt(moment));
+
+  @override
+  String syncReviewTransaction(
+    String kind,
+    String amount,
+    String title,
+    String day,
+  ) => lengthened(_base.syncReviewTransaction(kind, amount, title, day));
+
+  @override
+  String syncReviewOthers(int count) =>
+      lengthened(_base.syncReviewOthers(count));
+
+  @override
+  String syncIssueRefusedOne(String reason) =>
+      lengthened(_base.syncIssueRefusedOne(reason));
+
+  @override
+  String signOutRejectedBody(int count) =>
+      lengthened(_base.signOutRejectedBody(count));
+
+  @override
+  String householdExitRejectedBody(int count) =>
+      lengthened(_base.householdExitRejectedBody(count));
+
+  @override
   String settingsTextSizeValue(int percent) =>
       lengthened(_base.settingsTextSizeValue(percent));
 
@@ -148,6 +210,342 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String inviteRemainingHours(int hours) =>
       lengthened(_base.inviteRemainingHours(hours));
+
+  @override
+  String accountSectionHidden(int count) =>
+      lengthened(_base.accountSectionHidden(count));
+
+  @override
+  String fundsArchivedSection(int count) =>
+      lengthened(_base.fundsArchivedSection(count));
+
+  @override
+  String fundUnarchiveLabel(String fund) =>
+      lengthened(_base.fundUnarchiveLabel(fund));
+
+  @override
+  String categoryAddChildLabel(String category) =>
+      lengthened(_base.categoryAddChildLabel(category));
+
+  @override
+  String categoryUnhideLabel(String category) =>
+      lengthened(_base.categoryUnhideLabel(category));
+
+  @override
+  String accountDebitCardLine(String account) =>
+      lengthened(_base.accountDebitCardLine(account));
+
+  @override
+  String accountGroupActions(String group) =>
+      lengthened(_base.accountGroupActions(group));
+
+  @override
+  String accountGroupNameTooLong(int max) =>
+      lengthened(_base.accountGroupNameTooLong(max));
+
+  @override
+  String accountGroupDeleteTitle(String group) =>
+      lengthened(_base.accountGroupDeleteTitle(group));
+
+  @override
+  String reorderMoveUpLabel(String item) =>
+      lengthened(_base.reorderMoveUpLabel(item));
+
+  @override
+  String reorderMoveDownLabel(String item) =>
+      lengthened(_base.reorderMoveDownLabel(item));
+
+  @override
+  String reorderDragHandle(String item) =>
+      lengthened(_base.reorderDragHandle(item));
+
+  @override
+  String accountMoveToGroupTitle(String account) =>
+      lengthened(_base.accountMoveToGroupTitle(account));
+
+  @override
+  String accountUnhideLabel(String account) =>
+      lengthened(_base.accountUnhideLabel(account));
+
+  @override
+  String accountFormNameTooLong(int max) =>
+      lengthened(_base.accountFormNameTooLong(max));
+
+  @override
+  String accountFormNewGroup(String group) =>
+      lengthened(_base.accountFormNewGroup(group));
+
+  @override
+  String amountSpokenIncome(String amount) =>
+      lengthened(_base.amountSpokenIncome(amount));
+
+  @override
+  String amountSpokenIncomeReversal(String amount) =>
+      lengthened(_base.amountSpokenIncomeReversal(amount));
+
+  @override
+  String amountSpokenExpense(String amount) =>
+      lengthened(_base.amountSpokenExpense(amount));
+
+  @override
+  String amountSpokenRefund(String amount) =>
+      lengthened(_base.amountSpokenRefund(amount));
+
+  @override
+  String amountSpokenTransfer(String amount) =>
+      lengthened(_base.amountSpokenTransfer(amount));
+
+  @override
+  String amountSpokenNegative(String amount) =>
+      lengthened(_base.amountSpokenNegative(amount));
+
+  @override
+  String moneySpokenVnd(String number) =>
+      lengthened(_base.moneySpokenVnd(number));
+
+  @override
+  String moneySpokenUsd(String number) =>
+      lengthened(_base.moneySpokenUsd(number));
+
+  @override
+  String moneySpokenEur(String number) =>
+      lengthened(_base.moneySpokenEur(number));
+
+  @override
+  String moneySpokenOther(String number, String currency) =>
+      lengthened(_base.moneySpokenOther(number, currency));
+
+  @override
+  String amountResultSpoken(String amount) =>
+      lengthened(_base.amountResultSpoken(amount));
+
+  @override
+  String amountErrorIncomplete(String operator) =>
+      lengthened(_base.amountErrorIncomplete(operator));
+
+  @override
+  String amountErrorStartsWith(String operator) =>
+      lengthened(_base.amountErrorStartsWith(operator));
+
+  @override
+  String amountErrorTooManyDecimals(String currency, int count) =>
+      lengthened(_base.amountErrorTooManyDecimals(currency, count));
+
+  @override
+  String recordFieldSemantics(String label, String value) =>
+      lengthened(_base.recordFieldSemantics(label, value));
+
+  @override
+  String recordSaveAmount(String amount) =>
+      lengthened(_base.recordSaveAmount(amount));
+
+  @override
+  String recordSaveSpoken(String amount) =>
+      lengthened(_base.recordSaveSpoken(amount));
+
+  @override
+  String recordFromTemplateTitle(String name) =>
+      lengthened(_base.recordFromTemplateTitle(name));
+
+  @override
+  String recordNoteSuggestionCount(int count) =>
+      lengthened(_base.recordNoteSuggestionCount(count));
+
+  @override
+  String templateChipSpoken(String name, String detail) =>
+      lengthened(_base.templateChipSpoken(name, detail));
+
+  @override
+  String templateDetailAmountAccount(String amount, String account) =>
+      lengthened(_base.templateDetailAmountAccount(amount, account));
+
+  @override
+  String templateDetailTransfer(String from, String to) =>
+      lengthened(_base.templateDetailTransfer(from, to));
+
+  @override
+  String recordSaved(String kind, String amount) =>
+      lengthened(_base.recordSaved(kind, amount));
+
+  @override
+  String recordSavedSpoken(String amount) =>
+      lengthened(_base.recordSavedSpoken(amount));
+
+  @override
+  String recordSavedOfflineSpoken(String amount) =>
+      lengthened(_base.recordSavedOfflineSpoken(amount));
+
+  @override
+  String recordDateToday(String time) =>
+      lengthened(_base.recordDateToday(time));
+
+  @override
+  String recordDateYesterday(String time) =>
+      lengthened(_base.recordDateYesterday(time));
+
+  @override
+  String recordDateTomorrow(String time) =>
+      lengthened(_base.recordDateTomorrow(time));
+
+  @override
+  String recordDateOther(String day, String time) =>
+      lengthened(_base.recordDateOther(day, time));
+
+  @override
+  String recordTagsCount(int count) => lengthened(_base.recordTagsCount(count));
+
+  @override
+  String recordTagRemove(String tag) => lengthened(_base.recordTagRemove(tag));
+
+  @override
+  String recordCategoryOnly(String category) =>
+      lengthened(_base.recordCategoryOnly(category));
+
+  @override
+  String recordCategoryBack(String category) =>
+      lengthened(_base.recordCategoryBack(category));
+
+  @override
+  String recordFeeSummary(String amount, String category) =>
+      lengthened(_base.recordFeeSummary(amount, category));
+
+  @override
+  String recordFeeSummaryAmount(String amount) =>
+      lengthened(_base.recordFeeSummaryAmount(amount));
+
+  @override
+  String recordFeeCaption(String account) =>
+      lengthened(_base.recordFeeCaption(account));
+
+  @override
+  String bookWeekday(String weekday) => lengthened(_base.bookWeekday(weekday));
+
+  @override
+  String bookDayHeading(String weekday, String day) =>
+      lengthened(_base.bookDayHeading(weekday, day));
+
+  @override
+  String bookDayToday(String day) => lengthened(_base.bookDayToday(day));
+
+  @override
+  String bookDayTotalsSpoken(String income, String expense) =>
+      lengthened(_base.bookDayTotalsSpoken(income, expense));
+
+  @override
+  String bookRowFee(String amount) => lengthened(_base.bookRowFee(amount));
+
+  @override
+  String bookTransferSides(String from, String to) =>
+      lengthened(_base.bookTransferSides(from, to));
+
+  @override
+  String bookTransferSidesSpoken(String from, String to) =>
+      lengthened(_base.bookTransferSidesSpoken(from, to));
+
+  @override
+  String bookFeeSpoken(String amount) =>
+      lengthened(_base.bookFeeSpoken(amount));
+
+  @override
+  String bookTableCaption(String range) =>
+      lengthened(_base.bookTableCaption(range));
+
+  @override
+  String transactionDetailBy(String name, String moment) =>
+      lengthened(_base.transactionDetailBy(name, moment));
+
+  @override
+  String transactionDetailFee(String amount, String category) =>
+      lengthened(_base.transactionDetailFee(amount, category));
+
+  @override
+  String accountDetailDayClosing(String amount) =>
+      lengthened(_base.accountDetailDayClosing(amount));
+
+  @override
+  String accountDetailRowClosing(String amount) =>
+      lengthened(_base.accountDetailRowClosing(amount));
+
+  @override
+  String accountDetailRowSpoken(
+    String label,
+    String inflow,
+    String outflow,
+    String closing,
+  ) =>
+      lengthened(_base.accountDetailRowSpoken(label, inflow, outflow, closing));
+
+  @override
+  String accountDetailRowSpokenNoBalance(
+    String label,
+    String inflow,
+    String outflow,
+  ) =>
+      lengthened(_base.accountDetailRowSpokenNoBalance(label, inflow, outflow));
+
+  @override
+  String accountDetailMonthLabel(String month, String year) =>
+      lengthened(_base.accountDetailMonthLabel(month, year));
+
+  @override
+  String accountDetailYearLabel(String year) =>
+      lengthened(_base.accountDetailYearLabel(year));
+
+  @override
+  String balanceAdjustmentCurrent(String amount) =>
+      lengthened(_base.balanceAdjustmentCurrent(amount));
+
+  @override
+  String balanceAdjustmentDifference(String amount) =>
+      lengthened(_base.balanceAdjustmentDifference(amount));
+
+  @override
+  String balanceAdjustmentDifferenceUpSpoken(String amount) =>
+      lengthened(_base.balanceAdjustmentDifferenceUpSpoken(amount));
+
+  @override
+  String balanceAdjustmentDifferenceDownSpoken(String amount) =>
+      lengthened(_base.balanceAdjustmentDifferenceDownSpoken(amount));
+
+  @override
+  String accountDeleteTitle(String account) =>
+      lengthened(_base.accountDeleteTitle(account));
+
+  @override
+  String accountDeleteBody(int count) =>
+      lengthened(_base.accountDeleteBody(count));
+
+  @override
+  String accountDeleteLinkedCards(String cards) =>
+      lengthened(_base.accountDeleteLinkedCards(cards));
+
+  @override
+  String accountDeleteDebitCardNote(String bank) =>
+      lengthened(_base.accountDeleteDebitCardNote(bank));
+
+  @override
+  String accountDeleted(String account) =>
+      lengthened(_base.accountDeleted(account));
+
+  @override
+  String accountRestored(String account) =>
+      lengthened(_base.accountRestored(account));
+
+  @override
+  String deletedAccountsEntry(int count) =>
+      lengthened(_base.deletedAccountsEntry(count));
+
+  @override
+  String deletedAccountsDeletedOn(String date) =>
+      lengthened(_base.deletedAccountsDeletedOn(date));
+
+  @override
+  String deletedAccountsRestoreFirst(String bank) =>
+      lengthened(_base.deletedAccountsRestoreFirst(bank));
+
+  @override
+  String deletedAccountsRestoreLabel(String account) =>
+      lengthened(_base.deletedAccountsRestoreLabel(account));
 
   @override
   Object? noSuchMethod(Invocation invocation) {

@@ -1,0 +1,530 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/categories/category_use_cases.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_group_header.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart'
+    show categoryKindLabel;
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+
+/// The content of S30, for `DestinationPage(body:)`.
+Widget categoriesBody(BuildContext context, EdgeInsets padding) =>
+    CategoriesBody(padding: padding);
+
+/// Minimum height of a category row.
+const double categoryRowMinHeight = 48;
+
+/// S30, the categories of the household (FR-12), in two levels: "Chi" and
+/// "Thu" tabs (expense first), each listing the shown top-level categories
+/// with their shown subcategories indented under them ([categoryTree]),
+/// then the collapsed "Đã ẩn (N)" section. While the household turned
+/// subcategories off, a line says so.
+///
+/// The owner (manage_accounts_and_categories) also gets "Tạo Danh mục",
+/// "Sắp xếp" (a mode with drag handles and Lên / Xuống buttons; a
+/// subcategory moves only within its parent), "Thêm Danh mục con" on each
+/// top-level category, rows that open the category form, and "Bỏ ẩn" on
+/// hidden categories. Editors and viewers only read: no button, and a tap
+/// on a row does nothing. Categories are never deleted here (FR-12).
+///
+/// A progress ring shows until the ledger has loaded; a kind with no live
+/// category shows an empty state.
+class CategoriesBody extends ConsumerStatefulWidget {
+  /// Creates S30's content, keeping [padding] clear of the bars.
+  const new({super.key, this.padding = EdgeInsets.zero});
+
+  /// Space kept clear of the bars and the window edges.
+  final EdgeInsets padding;
+
+  @override
+  ConsumerState<CategoriesBody> createState() => _CategoriesBodyState();
+}
+
+class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
+  CategoryKind _kind = CategoryKind.expense;
+  bool _reordering = false;
+
+  /// Runs [action] with the category use cases and the ledger now, and
+  /// shows the failure in a snackbar.
+  Future<void> _run(
+    Future<Result<void, Failure>> Function(
+      CategoryUseCases useCases,
+      LedgerSnapshot snapshot,
+    )
+    action,
+  ) async {
+    final useCases = ref.read(categoryUseCasesProvider);
+    final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
+    final Result<void, Failure> result;
+    if (useCases == null || snapshot == null) {
+      result = const Err(NotFoundFailure());
+    } else {
+      result = await action(useCases, snapshot);
+    }
+    if (!mounted) return;
+    if (result case Err(:final error)) {
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, error))));
+    }
+  }
+
+  void _openNew({String? parentId}) =>
+      unawaited(context.push(AppRoutes.newCategory(_kind, parentId: parentId)));
+
+  void _openEdit(Category category) =>
+      unawaited(context.push(AppRoutes.editCategory(category.id)));
+
+  void _unhide(Category category) => unawaited(
+    _run(
+      (useCases, snapshot) =>
+          useCases.setHidden(snapshot, category.id, hidden: false),
+    ),
+  );
+
+  void _reorder(String? parentId, List<String> ids) => unawaited(
+    _run(
+      (useCases, snapshot) => useCases.reorder(snapshot, _kind, parentId, ids),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final padding = widget.padding;
+    final household = ref.watch(currentHouseholdProvider);
+    final ledger = ref.watch(ledgerStateProvider);
+    final state = ledger.value;
+    if (household.isLoading ||
+        ledger.isLoading ||
+        (state != null && !state.loaded)) {
+      return Padding(
+        padding: padding,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final current = shownHouseholdOf(household);
+    final canManage =
+        current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
+    final subcategoriesEnabled = current?.subcategoriesEnabled ?? true;
+    final tree = state == null
+        ? const CategoryTree(active: [], hidden: [])
+        : categoryTree(state.snapshot, _kind);
+    if (_reordering && canManage && tree.active.isNotEmpty) {
+      return _ReorderView(
+        tree: tree,
+        padding: padding,
+        onDone: () => setState(() => _reordering = false),
+        onReorder: _reorder,
+      );
+    }
+
+    final header = <Widget>[
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SegmentedButton<CategoryKind>(
+          key: const ValueKey('categories-kind'),
+          showSelectedIcon: false,
+          segments: [
+            for (final kind in const [
+              CategoryKind.expense,
+              CategoryKind.income,
+            ])
+              ButtonSegment(
+                value: kind,
+                label: Text(categoryKindLabel(l10n, kind)),
+              ),
+          ],
+          selected: {_kind},
+          onSelectionChanged: (selected) =>
+              setState(() => _kind = selected.first),
+        ),
+      ),
+      if (!subcategoriesEnabled)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.spaceSm),
+          child: Text(
+            l10n.categoriesSubcategoriesOff,
+            key: const ValueKey('categories-subcategories-off'),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+    ];
+
+    if (tree.isEmpty) {
+      final isExpense = _kind == CategoryKind.expense;
+      // The empty state sits under the tabs and scrolls with them.
+      return SingleChildScrollView(
+        padding: padding.copyWith(
+          top: padding.top + AppSpacing.spaceSmMd,
+          bottom: padding.bottom + AppSpacing.spaceXl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...header,
+            EmptyState(
+              icon: AppDestination.categories.icon,
+              title: isExpense
+                  ? l10n.emptyCategoriesExpenseTitle
+                  : l10n.emptyCategoriesIncomeTitle,
+              body: !canManage
+                  ? l10n.emptyCategoriesOthersBody
+                  : isExpense
+                  ? l10n.emptyCategoriesExpenseOwnerBody
+                  : l10n.emptyCategoriesIncomeOwnerBody,
+              action: canManage
+                  ? FilledButton(
+                      onPressed: _openNew,
+                      child: Text(l10n.categoryCreate),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final toggled = ref.watch(collapsedGroupsProvider);
+    final language = ref.watch(appLanguageProvider);
+    final hiddenKey = hiddenCategoriesKeyOf(_kind);
+    final hiddenCollapsed = isSectionCollapsed(hiddenKey, toggled);
+    VoidCallback? editOf(Category category) =>
+        canManage ? () => _openEdit(category) : null;
+    // A subcategory reads as "Parent › Child" to screen readers, as it does
+    // in a transaction; tapping it still opens the form.
+    Widget childRow(Category parent, Category child) {
+      final onTap = editOf(child);
+      return Semantics(
+        key: ValueKey('category-row-${child.id}'),
+        label: '${parent.name}$categoryLabelSeparator${child.name}',
+        button: onTap != null,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: CategoryRow(title: child.name, child: true, onTap: onTap),
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: padding.copyWith(
+        top: padding.top + AppSpacing.spaceSmMd,
+        bottom: padding.bottom + AppSpacing.spaceXl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...header,
+          if (canManage) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            Wrap(
+              spacing: AppSpacing.spaceSm,
+              runSpacing: AppSpacing.spaceXs,
+              children: [
+                FilledButton.icon(
+                  key: const ValueKey('categories-create'),
+                  onPressed: _openNew,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.categoryCreate),
+                ),
+                if (tree.active.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const ValueKey('categories-reorder'),
+                    onPressed: () => setState(() => _reordering = true),
+                    icon: const Icon(Icons.swap_vert),
+                    label: Text(l10n.moneyAccountsReorder),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.spaceSm),
+          if (tree.active.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.spaceXs,
+                vertical: AppSpacing.spaceSm,
+              ),
+              child: Text(
+                _kind == CategoryKind.expense
+                    ? l10n.categoriesAllHiddenExpense
+                    : l10n.categoriesAllHiddenIncome,
+                key: const ValueKey('categories-all-hidden'),
+                style: AppTypography.bodyMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          for (final node in tree.active) ...[
+            CategoryRow(
+              key: ValueKey('category-row-${node.parent.id}'),
+              title: node.parent.name,
+              onTap: editOf(node.parent),
+              action: canManage
+                  ? TextButton(
+                      key: ValueKey('category-add-child-${node.parent.id}'),
+                      onPressed: () => _openNew(parentId: node.parent.id),
+                      child: Text(
+                        l10n.categoryAddChild,
+                        semanticsLabel: l10n.categoryAddChildLabel(
+                          node.parent.name,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            for (final child in node.children) childRow(node.parent, child),
+          ],
+          if (tree.hidden.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            AccountGroupHeader(
+              key: ValueKey('account-group-header-$hiddenKey'),
+              title: l10n.accountSectionHidden(tree.hidden.length),
+              language: language,
+              collapsed: hiddenCollapsed,
+              onToggle: () =>
+                  ref.read(collapsedGroupsProvider.notifier).toggle(hiddenKey),
+            ),
+            if (!hiddenCollapsed)
+              for (final entry in tree.hidden) ...[
+                CategoryRow(
+                  key: ValueKey('category-row-${entry.category.id}'),
+                  title: entry.parent == null
+                      ? entry.category.name
+                      : '${entry.parent!.name}'
+                            '$categoryLabelSeparator'
+                            '${entry.category.name}',
+                  onTap: editOf(entry.category),
+                  action: canManage
+                      ? TextButton(
+                          key: ValueKey('category-unhide-${entry.category.id}'),
+                          onPressed: () => _unhide(entry.category),
+                          child: Text(
+                            l10n.accountUnhide,
+                            semanticsLabel: l10n.categoryUnhideLabel(
+                              entry.category.name,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                for (final child in entry.children)
+                  childRow(entry.category, child),
+              ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One category in the S30 list: its [title] (`body-lg`), indented when it
+/// is a subcategory ([child]), and [action] at the end. A tap calls
+/// [onTap]; with no [onTap] the row is plain text.
+class CategoryRow extends StatelessWidget {
+  /// Creates the row.
+  const new({
+    super.key,
+    required this.title,
+    this.child = false,
+    this.onTap,
+    this.action,
+  });
+
+  /// The category name, or "Parent › Child".
+  final String title;
+
+  /// Whether the row is a subcategory, indented under its parent.
+  final bool child;
+
+  /// Opens the category form, or `null`.
+  final VoidCallback? onTap;
+
+  /// A button after the name (outside the row's button), or `null`.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final onTap = this.onTap;
+    final action = this.action;
+    final text = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: child ? AppSpacing.spaceLg : AppSpacing.spaceXs,
+          end: AppSpacing.spaceXs,
+          top: AppSpacing.spaceSm,
+          bottom: AppSpacing.spaceSm,
+        ),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            title,
+            style: (child ? AppTypography.bodyMd : AppTypography.bodyLg)
+                .copyWith(color: colors.onSurface),
+          ),
+        ),
+      ),
+    );
+    final row = onTap == null
+        ? text
+        : MergeSemantics(
+            child: Semantics(
+              button: true,
+              child: Material(
+                type: MaterialType.transparency,
+                child: FocusRing(
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppRadius.base),
+                  ),
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(AppRadius.base),
+                    ),
+                    child: text,
+                  ),
+                ),
+              ),
+            ),
+          );
+    if (action == null) return row;
+    // The button takes at most half the width; its text wraps beyond that.
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: row),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+            child: action,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The reorder mode of S30: each shown top-level category of the kind with
+/// a drag handle and Lên / Xuống, each with its shown subcategories (handle,
+/// Lên / Xuống, only within that parent). "Xong" leaves the mode. Each move
+/// writes only the categories whose `sort_order` changes.
+class _ReorderView extends StatelessWidget {
+  const new({
+    required this.tree,
+    required this.padding,
+    required this.onDone,
+    required this.onReorder,
+  });
+
+  final CategoryTree tree;
+  final EdgeInsets padding;
+  final VoidCallback onDone;
+  final void Function(String? parentId, List<String> orderedIds) onReorder;
+
+  void _move(String? parentId, List<Category> items, int from, int to) {
+    final ids = [for (final item in items) item.id];
+    if (to < 0 || to >= ids.length || from == to) return;
+    ids.insert(to, ids.removeAt(from));
+    onReorder(parentId, ids);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final parents = [for (final node in tree.active) node.parent];
+    return ReorderableListView(
+      buildDefaultDragHandles: false,
+      padding: padding.copyWith(
+        top: padding.top + AppSpacing.spaceSmMd,
+        bottom: padding.bottom + AppSpacing.spaceXl,
+      ),
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l10n.moneyAccountsReorder,
+                  style: AppTypography.labelLg.copyWith(
+                    color: context.appColors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            FilledButton(
+              key: const ValueKey('categories-reorder-done'),
+              onPressed: onDone,
+              child: Text(l10n.moneyAccountsReorderDone),
+            ),
+          ],
+        ),
+      ),
+      onReorderItem: (from, to) => _move(null, parents, from, to),
+      children: [
+        for (final (index, node) in tree.active.indexed)
+          Column(
+            key: ValueKey('reorder-category-${node.parent.id}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ReorderRow(
+                index: index,
+                count: parents.length,
+                title: node.parent.name,
+                heading: true,
+                onMove: (from, to) => _move(null, parents, from, to),
+              ),
+              if (node.children.isNotEmpty)
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: (from, to) =>
+                      _move(node.parent.id, node.children, from, to),
+                  children: [
+                    for (final (childIndex, child) in node.children.indexed)
+                      Padding(
+                        key: ValueKey('reorder-category-${child.id}'),
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppSpacing.spaceMd,
+                        ),
+                        child: ReorderRow(
+                          index: childIndex,
+                          count: node.children.length,
+                          title: child.name,
+                          onMove: (from, to) =>
+                              _move(node.parent.id, node.children, from, to),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}

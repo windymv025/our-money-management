@@ -42,8 +42,8 @@ JoinAnswer testJoinAnswer(
 typedef InviteCall = ({String code, bool join});
 
 /// A household named [name] where the user has [role] (locked when
-/// [writeLocked]), with periods from day [periodStartDay] and
-/// [mainCurrency].
+/// [writeLocked]), with periods from day [periodStartDay], [mainCurrency]
+/// and subcategories on unless [subcategoriesEnabled] is false.
 CurrentHousehold testHousehold({
   String id = testHouseholdId,
   String name = testHouseholdName,
@@ -51,6 +51,7 @@ CurrentHousehold testHousehold({
   bool writeLocked = false,
   int periodStartDay = defaultPeriodStartDay,
   String mainCurrency = defaultMainCurrency,
+  bool subcategoriesEnabled = true,
 }) => CurrentHousehold(
   id: id,
   name: name,
@@ -58,6 +59,7 @@ CurrentHousehold testHousehold({
   writeLocked: writeLocked,
   periodStartDay: periodStartDay,
   mainCurrency: mainCurrency,
+  subcategoriesEnabled: subcategoriesEnabled,
 );
 
 /// The membership of [uid] in [household], active unless [status] says

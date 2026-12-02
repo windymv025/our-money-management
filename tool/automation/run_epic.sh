@@ -214,6 +214,8 @@ run_claude() {
 last_line() { printf '%s\n' "$CLAUDE_RESULT" | sed '/^[[:space:]]*$/d' | tail -1 | tr -d '\r'; }
 
 UNATTENDED_RULES="This is an unattended run: no human will answer questions, so never wait for input.
+Run subagents and long commands in the foreground and wait for them in the same turn: this session ends
+as soon as your turn ends, so never end it to wait for a background task's notification.
 Follow AGENTS.md. Never push, never open, edit or merge pull requests, never switch branches.
 If the work needs anything from the AGENTS.md 'Ask Vuong' list or a manual step outside the repo
 (creating cloud or Firebase projects, consoles, secrets, billing, store uploads), stop and report it."
@@ -258,6 +260,21 @@ $UNATTENDED_RULES In that case HALT with status blocked and name the manual step
   SPEC=$(find_spec)
   [ -n "$SPEC" ] || stop "bmad-build-auto left no spec for story $LABEL; see $LOG_DIR/$NUM-build.json and any bmad-build-auto-result-*.md in $SPEC_DIR"
   status=$(spec_field "$SPEC" status)
+
+  # A -p session ends when its turn ends, even while a background subagent
+  # is still working ("waiting for the subagent's report"). The spec keeps
+  # its place, so a new session resumes from it.
+  local resume=0
+  while [ "$status" = in-progress ] || [ "$status" = in-review ]; do
+    resume=$((resume + 1))
+    [ "$resume" -le 2 ] || break
+    log "story $LABEL is '$status' after the build session; resuming ($resume/2)"
+    run_claude "build-resume-$resume" "/bmad-build-auto $SPEC
+
+$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition.
+Run subagents synchronously and wait for them in this same turn; this session ends when your turn ends."
+    status=$(spec_field "$SPEC" status)
+  done
   if [ "$status" != done ]; then
     stop "story $LABEL ended with status '$status': $(grep -m1 -i 'blocking condition' "$SPEC" || echo "see $SPEC")"
   fi
@@ -322,6 +339,63 @@ stop_emulator() {
   fi
   wait "$EMULATOR_PID" 2>/dev/null || true
   EMULATOR_PID=""
+}
+
+# In --batch mode one Emulator runs for the whole story loop: every build,
+# fix and quick-check run reuses it instead of paying a cold start for each
+# emulators:exec. epic_qa starts its own after the loop.
+start_shared_emulator() {
+  [ -n "$(next_story)" ] || return 0
+  [ -f firebase.json ] || return 0
+  local num_before=${NUM:-}
+  NUM=epic-$EPIC
+  start_emulator
+  NUM=$num_before
+  export OURMONEY_SHARED_EMULATOR=1
+  BASE_UNATTENDED_RULES=$UNATTENDED_RULES
+  # Prepended: the prompts end with "$UNATTENDED_RULES In that case ...",
+  # which must keep following the 'Ask Vuong' sentence.
+  UNATTENDED_RULES="The Firebase Emulator Suite (demo-ourmoney, ports from firebase.json) is already running for this
+whole run and is shared by every session. Run the Functions and Rules tests directly
+(npm --prefix functions test, npm --prefix test/rules test, or one file as AGENTS.md shows) and the
+automation tests directly against it. Never run emulators:exec or emulators:start, and never stop it.
+$UNATTENDED_RULES"
+}
+
+# A fresh Emulator for each build and each quick-check run: a test killed
+# mid-transaction can leave Firestore locks behind ("Transaction lock
+# timeout"), and then clearFirestore fails with HTTP 500 for every later run.
+restart_shared_emulator() {
+  [ "${OURMONEY_SHARED_EMULATOR:-}" = 1 ] || return 0
+  local num_before=${NUM:-} port waited=0
+  stop_emulator
+  free_emulator_ports
+  for port in $EMULATOR_PORTS; do
+    while port_answers "$port"; do
+      sleep 2
+      waited=$((waited + 2))
+      [ "$waited" -lt 60 ] || stop "port $port is still in use after stopping the Emulator"
+    done
+  done
+  NUM=epic-$EPIC
+  start_emulator
+  NUM=$num_before
+}
+
+# Under Git Bash the Java emulators can outlive the npx tree that started
+# them; kill whatever still listens on the Emulator ports.
+free_emulator_ports() {
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -Command "Get-NetTCPConnection -State Listen -LocalPort 4000,4400,4500,5001,8080,9099,9150,9199 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { taskkill /T /F /PID \$_ 2>\$null | Out-Null }" >/dev/null 2>&1 || true
+}
+
+stop_shared_emulator() {
+  [ "${OURMONEY_SHARED_EMULATOR:-}" = 1 ] || return 0
+  stop_emulator
+  free_emulator_ports
+  unset OURMONEY_SHARED_EMULATOR
+  # The review, QA and CI-fix sessions after the loop have no shared Emulator.
+  UNATTENDED_RULES=$BASE_UNATTENDED_RULES
 }
 
 pre_pr_gate() {
@@ -515,6 +589,7 @@ quick_gate() {
   local attempt=0 out
   while :; do
     out=$LOG_DIR/$NUM-quick-$attempt.log
+    restart_shared_emulator
     log "quick checks for story $LABEL (log: $out)"
     if bash "$LOCAL_CI_SCRIPT" quick >"$out" 2>&1; then
       require_clean_tree
@@ -635,6 +710,7 @@ run_batch() {
     log "resuming open PR #$PR"
   else
     git merge -q --no-edit main || stop "merging main into $BRANCH conflicts; resolve it by hand, commit, rerun"
+    start_shared_emulator
     while :; do
       KEY=""
       STATUS=""
@@ -644,6 +720,7 @@ run_batch() {
       LABEL=${NUM/-/.}
       log "next story: $LABEL ($STATUS) on $BRANCH"
       [ "$STATUS" != review ] || stop "story $LABEL is 'review': finish it by hand and mark it done"
+      restart_shared_emulator
       build_story
       quick_gate
       mark_story_done
@@ -653,6 +730,7 @@ run_batch() {
         exit 0
       fi
     done
+    stop_shared_emulator
     [ "$(git rev-list --count main..HEAD)" -gt 0 ] || { log "epic $EPIC: nothing to merge"; exit 0; }
   fi
 

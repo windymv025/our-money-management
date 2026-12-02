@@ -10,14 +10,26 @@ import 'package:our_money/app/licenses.dart';
 import 'package:our_money/app/page_reload.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/web_semantics.dart';
+import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
+import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
+import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
+import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
+import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
+import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
+import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
+import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
+import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
+import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -29,6 +41,7 @@ import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/impl/connectivity/connectivity_plus_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
+import 'package:our_money/services/impl/device_lock/device_lock.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_auth_service.dart';
 import 'package:our_money/services/impl/firebase/firebase_backend_initializer.dart';
@@ -97,6 +110,25 @@ const Duration backendInitTimeout = Duration(seconds: 15);
 /// start, so screen readers find the app without Flutter's "Enable
 /// accessibility" button.
 ///
+/// The open household's ledger is read and written through [ledger], by
+/// default the Firestore adapter (delta listeners, AD-21), created after the
+/// backend is initialized; it reports unreadable documents and failed
+/// listeners to the same [ErrorReporter]. Its sync marks are kept in
+/// `shared_preferences`, in the same [SharedPreferencesSyncMarks] the
+/// default [localData] clears with the cache. Background tasks lock with
+/// `createDeviceLock()` (Web Locks on web).
+///
+/// The outbox of the ledger (AD-20), a [LedgerOutbox] in `shared_preferences`
+/// on Firestore, keeps every batch of the default [ledger] writer until the
+/// server answers (in memory only on a shared computer, where the
+/// Firestore cache is in memory too), and is the app's
+/// `PendingChangesRepository`: it counts
+/// the changes waiting to sync. One [SharedPreferencesCacheEpoch] is moved
+/// on by the default [localData] when it clears the cache and by the
+/// default [ledger] sources when they find it lost. The outbox settles
+/// under the same device lock, only while [connectivity] says online, and
+/// reports to the same [ErrorReporter].
+///
 /// The app's `ProviderScope` sits in an [AppRestartScope], which can drop
 /// and build it again (on web, reload the page) to clear the Firestore
 /// cache once a membership ended (AD-15).
@@ -122,8 +154,10 @@ void bootstrap(
   AnalyticsService? analytics,
   UserSettingsRepository? settings,
   HouseholdRepository? households,
+  HouseholdSettingsRepository? householdSettings,
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
+  LedgerBackend? ledger,
   FeatureFlags? featureFlags,
   ConnectivityService? connectivity,
   void Function() reload = reloadPage,
@@ -142,13 +176,32 @@ void bootstrap(
       registerFontLicenses();
       installErrorHandlers(errorReporter);
       await initializeBackend(backendInitializer, backendTarget, errorReporter);
+      final syncMarks = SharedPreferencesSyncMarks();
+      final cacheEpoch = SharedPreferencesCacheEpoch();
       final localDataRepository =
-          localData ?? FirestoreLocalDataRepository(reporter: errorReporter);
+          localData ??
+          FirestoreLocalDataRepository(
+            reporter: errorReporter,
+            marks: syncMarks,
+            epoch: cacheEpoch,
+          );
       if (await clearLeftovers(localDataRepository)) {
         reload();
         return;
       }
       final connectivityService = connectivity ?? ConnectivityPlusService();
+      final deviceLock = createDeviceLock();
+      final outbox = LedgerOutbox(
+        storage: SessionAwareOutboxStorage(
+          SharedPreferencesOutboxStorage(reporter: errorReporter),
+          keepOnDevice: firestoreKeepsDataOnDevice,
+        ),
+        epoch: cacheEpoch,
+        server: FirestoreOutboxServer(),
+        lock: deviceLock,
+        reporter: errorReporter,
+        isOnline: connectivityService.isOnline,
+      );
       runApp(
         AppRestartScope(
           isWeb: isWeb,
@@ -171,12 +224,19 @@ void bootstrap(
               settings ??
                   FirestoreUserSettingsRepository(reporter: errorReporter),
             ),
+            noteSuggestionRepositoryProvider.overrideWithValue(
+              FirestoreNoteSuggestionRepository(reporter: errorReporter),
+            ),
             householdRepositoryProvider.overrideWithValue(
               households ??
                   FirestoreHouseholdRepository(
                     reporter: errorReporter,
                     connectivity: connectivityService,
                   ),
+            ),
+            householdSettingsRepositoryProvider.overrideWithValue(
+              householdSettings ??
+                  FirestoreHouseholdSettingsRepository(reporter: errorReporter),
             ),
             membersRepositoryProvider.overrideWithValue(
               members ??
@@ -186,6 +246,30 @@ void bootstrap(
                   ),
             ),
             localDataRepositoryProvider.overrideWithValue(localDataRepository),
+            ledgerBackendProvider.overrideWithValue(
+              ledger ??
+                  FirestoreLedgerBackend(
+                    marks: syncMarks,
+                    reporter: errorReporter,
+                    outbox: outbox,
+                    epoch: cacheEpoch,
+                  ),
+            ),
+            pendingChangesRepositoryProvider.overrideWithValue(outbox),
+            syncIssuesRepositoryProvider.overrideWithValue(outbox),
+            collapsedGroupsRepositoryProvider.overrideWithValue(
+              SessionAwareCollapsedGroupsRepository(
+                SharedPreferencesCollapsedGroupsRepository(),
+                keepOnDevice: firestoreKeepsDataOnDevice,
+              ),
+            ),
+            recordDraftRepositoryProvider.overrideWithValue(
+              SessionAwareRecordDraftRepository(
+                SharedPreferencesRecordDraftRepository(),
+                keepOnDevice: firestoreKeepsDataOnDevice,
+              ),
+            ),
+            deviceLockProvider.overrideWithValue(deviceLock),
             featureFlagsProvider.overrideWithValue(
               featureFlags ??
                   (backendTarget.usesEmulator

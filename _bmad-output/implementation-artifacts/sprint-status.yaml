@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 11-30-2026 16:47
+last_updated: 12-02-2026 10:22
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -60,24 +60,24 @@ development_status:
   2-8-dữ-liệu-hộ-đồng-bộ-nhanh-và-xem-được-khi-mất-mạng: done
   epic-2-retrospective: done
 
-  epic-3: backlog
-  3-1-lõi-domain-tiền-ngày-và-giao-dịch: backlog
-  3-2-cổng-ghi-duy-nhất-ledgerwriter-và-giao-thức-ghi: backlog
-  3-3-đồng-bộ-sổ-và-kho-sổ-trên-máy: backlog
-  3-3b-outbox-giữ-xác-nhận-và-chỉ-báo-chờ-đồng-bộ: backlog
-  3-4-tài-khoản-tiền-và-nhóm: backlog
-  3-5-quỹ-chung: backlog
-  3-6-danh-mục-hai-cấp: backlog
-  3-7-ô-số-tiền-và-bàn-phím-số: backlog
-  3-8-ghi-thu-và-chi: backlog
-  3-9-chuyển-khoản-nội-bộ-và-phí: backlog
-  3-10-sổ-theo-ngày-và-chi-tiết-giao-dịch: backlog
-  3-11-sửa-xoá-và-khôi-phục-giao-dịch: backlog
-  3-12-lịch-sử-sửa-xung-đột-và-thay-đổi-bị-từ-chối: backlog
-  3-13-chi-tiết-tài-khoản-tiền-và-điều-chỉnh-số-dư: backlog
-  3-14-mẫu-giao-dịch-và-ghi-nhanh-từ-mẫu: backlog
-  3-15-gợi-ý-ghi-chú: backlog
-  3-16-xoá-và-khôi-phục-tài-khoản-tiền: backlog
+  epic-3: in-progress
+  3-1-lõi-domain-tiền-ngày-và-giao-dịch: done
+  3-2-cổng-ghi-duy-nhất-ledgerwriter-và-giao-thức-ghi: done
+  3-3-đồng-bộ-sổ-và-kho-sổ-trên-máy: done
+  3-3b-outbox-giữ-xác-nhận-và-chỉ-báo-chờ-đồng-bộ: done
+  3-4-tài-khoản-tiền-và-nhóm: done
+  3-5-quỹ-chung: done
+  3-6-danh-mục-hai-cấp: done
+  3-7-ô-số-tiền-và-bàn-phím-số: done
+  3-8-ghi-thu-và-chi: done
+  3-9-chuyển-khoản-nội-bộ-và-phí: done
+  3-10-sổ-theo-ngày-và-chi-tiết-giao-dịch: done
+  3-11-sửa-xoá-và-khôi-phục-giao-dịch: done
+  3-12-lịch-sử-sửa-xung-đột-và-thay-đổi-bị-từ-chối: done
+  3-13-chi-tiết-tài-khoản-tiền-và-điều-chỉnh-số-dư: done
+  3-14-mẫu-giao-dịch-và-ghi-nhanh-từ-mẫu: done
+  3-15-gợi-ý-ghi-chú: done
+  3-16-xoá-và-khôi-phục-tài-khoản-tiền: done
   epic-3-retrospective: optional
 
   epic-4: backlog

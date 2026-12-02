@@ -1,0 +1,613 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
+
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
+
+const LedgerScope _scope = LedgerScope(
+  householdId: 'h1',
+  uid: 'u1',
+  membershipId: 'm1',
+);
+
+/// Counts the writes it passes on.
+final class _CountingWriter implements LedgerWriter {
+  new(this._inner);
+
+  final LedgerWriter _inner;
+  int writes = 0;
+
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) {
+    writes++;
+    return _inner.write(operations);
+  }
+}
+
+/// The use cases on a memory backend, through the app's optimistic writer,
+/// with "Ví" (VND), "Chase" (USD), the hidden "Cũ", the deleted "Xoá";
+/// the expense categories "Ăn uống" › "Đi chợ", the hidden "Quà" with its
+/// child "Hoa", the deleted "Bỏ"; the income category "Lương".
+final class _Env {
+  new() {
+    for (final item in accounts) {
+      seedAccount(server, item, householdId: _scope.householdId);
+    }
+    // Every write a millisecond later than the one before, so an edit right
+    // after a create is newer, as on a real device.
+    var now = DateTime.now().toUtc();
+    final backend = MemoryLedgerBackend(
+      server,
+      clock: () => now = now.add(const Duration(milliseconds: 1)),
+    );
+    store = LedgerStore(backend.source(_scope));
+    writer = _CountingWriter(
+      OptimisticLedgerWriter(
+        backend.writer(_scope, (id) => store.current.snapshot.account(id)),
+        store,
+      ),
+    );
+    var count = 0;
+    useCases = TransactionUseCases(writer, newId: () => 'tx${++count}');
+  }
+
+  final MemoryLedgerServer server = MemoryLedgerServer();
+  late final LedgerStore store;
+  late final _CountingWriter writer;
+  late final TransactionUseCases useCases;
+
+  final List<Account> accounts = [
+    account('vi', type: AccountType.cash),
+    account('usd', initialBalance: usd(0)),
+    account('old', hidden: true),
+    account('gone', deletedAt: DateTime.utc(2026)),
+  ];
+
+  LedgerSnapshot get snapshot => LedgerSnapshot(
+    accounts: accounts,
+    categories: [
+      category('food', name: 'Ăn uống'),
+      category('market', name: 'Đi chợ', parentId: 'food'),
+      category('gift', name: 'Quà', hidden: true),
+      category('flowers', name: 'Hoa', parentId: 'gift'),
+      category('dropped', deletedAt: DateTime.utc(2026)),
+      category('salary', kind: CategoryKind.income),
+    ],
+  );
+
+  /// Waits until the store has read the server.
+  Future<void> loaded() => store.watch().firstWhere((state) => state.loaded);
+
+  Map<String, Object?>? doc(String id) =>
+      server.document('households/h1/transactions/$id');
+
+  Future<Result<Transaction, Failure>> record(TransactionDraft draft) =>
+      useCases.record(snapshot: snapshot, draft: draft);
+
+  /// The stored transaction [id], as the store has it.
+  Transaction stored(String id) => store.current.snapshot.transaction(id)!;
+
+  /// Records [draft] and returns the transaction as stored.
+  Future<Transaction> recorded(TransactionDraft draft) async {
+    final result = await record(draft);
+    expect(result.isOk, isTrue, reason: '$result');
+    return stored((result as Ok<Transaction, Failure>).value.id);
+  }
+
+  /// Puts [transaction] on the server as another device wrote it, and
+  /// waits until the store has it.
+  Future<Transaction> seeded(Transaction transaction) async {
+    seedTransaction(server, transaction, householdId: _scope.householdId);
+    await store.watch().firstWhere(
+      (state) => state.snapshot.transaction(transaction.id) != null,
+    );
+    return stored(transaction.id);
+  }
+
+  Future<Result<Transaction, Failure>> update(
+    Transaction before,
+    TransactionDraft draft,
+  ) => useCases.update(snapshot: snapshot, before: before, draft: draft);
+}
+
+TransactionDraft _draft({
+  TransactionKind kind = TransactionKind.expense,
+  Money? amount,
+  String categoryId = 'food',
+  String accountId = 'vi',
+  String note = '',
+  List<String> tags = const [],
+}) => TransactionDraft(
+  kind: kind,
+  amount: amount ?? vnd(392000),
+  categoryId: categoryId,
+  accountId: accountId,
+  occurredOn: CalendarDay(2026, 11, 30),
+  occurredAt: DateTime(2026, 11, 30, 14, 32),
+  note: note,
+  tags: tags,
+);
+
+void main() {
+  late _Env env;
+
+  setUp(() async {
+    env = _Env();
+    await env.loaded();
+  });
+
+  group('RecordTransaction', () {
+    test('records an expense: the document has its fields, the creator '
+        'and the stamps of the writer', () async {
+      final result = await env.record(
+        _draft(note: '  Chợ sáng ', tags: [' du lịch ', '', 'Tết', 'du lịch']),
+      );
+
+      final transaction = (result as Ok<Transaction, Failure>).value;
+      expect(transaction, isA<Expense>());
+      expect(transaction.id, 'tx1');
+      expect(transaction.createdBy, 'u1');
+      expect(transaction.updatedBy, 'u1');
+      final doc = env.doc('tx1')!;
+      expect(doc['kind'], 'expense');
+      expect(doc['amount'], 392000);
+      expect(doc['currency'], 'VND');
+      expect(doc['category_id'], 'food');
+      expect(doc['account_id'], 'vi');
+      expect(doc['occurred_on'], '2026-11-30');
+      expect(doc['occurred_at'], DateTime(2026, 11, 30, 14, 32).toUtc());
+      expect(doc['note'], 'Chợ sáng');
+      expect(doc['tags'], ['du lịch', 'Tết']);
+      expect(doc['origin'], 'normal');
+      expect(doc['created_by'], 'u1');
+      expect(doc['updated_by'], 'u1');
+      expect(doc['write_op'], 'create');
+    });
+
+    test('records an income on a subcategory-free income category', () async {
+      final result = await env.record(
+        _draft(
+          kind: TransactionKind.income,
+          categoryId: 'salary',
+          amount: vnd(5000000),
+        ),
+      );
+      expect(result.isOk, isTrue);
+      expect(env.doc('tx1')!['kind'], 'income');
+      expect(env.doc('tx1')!['amount'], 5000000);
+    });
+
+    test('a negative amount (a refund) is kept as is', () async {
+      final result = await env.record(_draft(amount: vnd(-25000)));
+      expect(result.isOk, isTrue);
+      expect(env.doc('tx1')!['amount'], -25000);
+    });
+
+    test('a subcategory and an account in another currency', () async {
+      final result = await env.record(
+        _draft(categoryId: 'market', accountId: 'usd', amount: usd(1550)),
+      );
+      expect(result.isOk, isTrue);
+      expect(env.doc('tx1')!['category_id'], 'market');
+      expect(env.doc('tx1')!['currency'], 'USD');
+    });
+
+    final invalid = <String, TransactionDraft>{
+      'a transfer': _draft(kind: TransactionKind.transfer),
+      'a hidden account': _draft(accountId: 'old'),
+      'a deleted account': _draft(accountId: 'gone'),
+      'an unknown account': _draft(accountId: 'nope'),
+      'a category of the other kind': _draft(categoryId: 'salary'),
+      'an income on an expense category': _draft(kind: TransactionKind.income),
+      'a hidden category': _draft(categoryId: 'gift'),
+      'a subcategory of a hidden parent': _draft(categoryId: 'flowers'),
+      'a deleted category': _draft(categoryId: 'dropped'),
+      'an unknown category': _draft(categoryId: 'nope'),
+      'another currency than the account': _draft(amount: usd(1000)),
+      'zero': _draft(amount: vnd(0)),
+      'too large': _draft(amount: vnd(9007199254740992)),
+    };
+    for (final MapEntry(key: name, value: draft) in invalid.entries) {
+      test('$name: InvalidDataFailure, nothing written', () async {
+        final result = await env.record(draft);
+        expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+        expect(env.writer.writes, 0);
+        expect(env.doc('tx1'), isNull);
+      });
+    }
+  });
+
+  group('lastUsedAccountId', () {
+    Transaction mine(
+      String id, {
+      required String account,
+      required DateTime createdAt,
+      String createdBy = 'u1',
+      DateTime? deletedAt,
+    }) => Transaction.expense(
+      id: id,
+      amount: vnd(1000),
+      occurredOn: CalendarDay(2026, 11, 2),
+      occurredAt: DateTime.utc(2026, 11, 2),
+      account: AccountRef.owned(account),
+      categoryId: 'food',
+      createdBy: createdBy,
+      createdAt: createdAt,
+      updatedBy: createdBy,
+      editedAt: createdAt,
+      deletedAt: deletedAt,
+    );
+
+    final accounts = [
+      account('vi'),
+      account('bank'),
+      account('old', hidden: true),
+      account('gone', deletedAt: DateTime.utc(2026)),
+    ];
+
+    test('the account of the latest transaction of the user', () {
+      final snapshot = LedgerSnapshot(
+        accounts: accounts,
+        transactions: [
+          mine('a', account: 'vi', createdAt: DateTime.utc(2026, 11, 2)),
+          mine('b', account: 'bank', createdAt: DateTime.utc(2026, 11, 3)),
+          mine(
+            'c',
+            account: 'vi',
+            createdAt: DateTime.utc(2026, 11, 5),
+            createdBy: 'someone',
+          ),
+          mine(
+            'd',
+            account: 'vi',
+            createdAt: DateTime.utc(2026, 11, 6),
+            deletedAt: DateTime.utc(2026, 11, 7),
+          ),
+        ],
+      );
+      expect(lastUsedAccountId(snapshot, 'u1'), 'bank');
+    });
+
+    test('skips an account now hidden or deleted for the next one', () {
+      final snapshot = LedgerSnapshot(
+        accounts: accounts,
+        transactions: [
+          mine('a', account: 'vi', createdAt: DateTime.utc(2026, 11, 2)),
+          mine('b', account: 'old', createdAt: DateTime.utc(2026, 11, 3)),
+          mine('c', account: 'gone', createdAt: DateTime.utc(2026, 11, 4)),
+        ],
+      );
+      expect(lastUsedAccountId(snapshot, 'u1'), 'vi');
+    });
+
+    test('the source of a transfer; ties go to the later moment', () {
+      final created = DateTime.utc(2026, 11, 2);
+      final snapshot = LedgerSnapshot(
+        accounts: accounts,
+        transactions: [
+          mine('a', account: 'vi', createdAt: created),
+          Transaction.transfer(
+            id: 't',
+            amount: vnd(1000),
+            occurredOn: CalendarDay(2026, 11, 2),
+            occurredAt: DateTime.utc(2026, 11, 2, 9),
+            from: const AccountRef.owned('bank'),
+            to: const AccountRef.owned('vi'),
+            createdBy: 'u1',
+            createdAt: created,
+            updatedBy: 'u1',
+            editedAt: created,
+          ),
+        ],
+      );
+      expect(lastUsedAccountId(snapshot, 'u1'), 'bank');
+    });
+
+    test('none: no transaction of the user, or no account left', () {
+      expect(lastUsedAccountId(LedgerSnapshot(accounts: accounts), 'u1'), null);
+      final snapshot = LedgerSnapshot(
+        accounts: [account('old', hidden: true)],
+        transactions: [
+          mine('a', account: 'old', createdAt: DateTime.utc(2026, 11, 2)),
+        ],
+      );
+      expect(lastUsedAccountId(snapshot, 'u1'), null);
+    });
+  });
+
+  test('knownTags: live transactions only, each once, sorted without '
+      'regard to case', () {
+    final snapshot = LedgerSnapshot(
+      transactions: [
+        expense('a', amount: vnd(1), tags: ['Tết', 'cà phê']),
+        expense('b', amount: vnd(1), tags: ['cà phê', 'Ăn sáng', 'an']),
+        expense(
+          'c',
+          amount: vnd(1),
+          tags: ['xoá'],
+          deletedAt: DateTime.utc(2026),
+        ),
+      ],
+    );
+    expect(knownTags(snapshot), ['an', 'cà phê', 'Tết', 'Ăn sáng']);
+  });
+
+  test('normalizeTags trims, drops blanks and repeats, keeps the order', () {
+    expect(normalizeTags([' b ', 'a', '', '  ', 'b', 'a ']), ['b', 'a']);
+  });
+
+  group('UpdateTransaction', () {
+    test('edits an expense: an update with the new values; the ID, kind, '
+        'creator and creation time stay', () async {
+      final before = await env.recorded(_draft(note: 'Đi chợ'));
+      final writes = env.writer.writes;
+
+      final result = await env.update(
+        before,
+        _draft(
+          amount: vnd(400000),
+          categoryId: 'market',
+          note: '  Chợ sáng ',
+          tags: [' Tết ', 'Tết', ''],
+        ),
+      );
+
+      final after = (result as Ok<Transaction, Failure>).value;
+      expect(env.writer.writes, writes + 1);
+      expect(after.id, before.id);
+      expect(after, isA<Expense>());
+      final doc = env.doc(before.id)!;
+      expect(doc['write_op'], 'update');
+      expect(doc['kind'], 'expense');
+      expect(doc['amount'], 400000);
+      expect(doc['category_id'], 'market');
+      expect(doc['note'], 'Chợ sáng');
+      expect(doc['tags'], ['Tết']);
+      expect(doc['updated_by'], 'u1');
+      expect(doc['created_by'], before.createdBy);
+      expect(doc['created_at'], before.createdAt);
+      final stored = env.stored(before.id);
+      expect(stored.createdAt, before.createdAt);
+      expect(stored.editedAt.isAfter(before.editedAt), isTrue);
+    });
+
+    test('the day and moment are written as the draft has them', () async {
+      final before = await env.recorded(_draft());
+      final result = await env.update(
+        before,
+        TransactionDraft(
+          kind: TransactionKind.expense,
+          amount: vnd(392000),
+          categoryId: 'food',
+          accountId: 'vi',
+          occurredOn: CalendarDay(2026, 11, 24),
+          occurredAt: DateTime.utc(2026, 11, 24, 17, 30),
+        ),
+      );
+      expect(result.isOk, isTrue);
+      expect(env.doc(before.id)!['occurred_on'], '2026-11-24');
+      expect(
+        env.doc(before.id)!['occurred_at'],
+        DateTime.utc(2026, 11, 24, 17, 30),
+      );
+    });
+
+    test('a hidden account and a hidden category the transaction is on '
+        'stay allowed', () async {
+      final before = await env.seeded(
+        expense(
+          'h1',
+          amount: vnd(50000),
+          account: owned('old'),
+          categoryId: 'gift',
+        ),
+      );
+      final result = await env.update(
+        before,
+        _draft(accountId: 'old', categoryId: 'gift', note: 'Hoa'),
+      );
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.doc('h1')!['note'], 'Hoa');
+      expect(env.doc('h1')!['account_id'], 'old');
+    });
+
+    test('the origin and feeOf of a fee whose transfer is gone stay', () async {
+      final before = await env.seeded(
+        fee('f1', transferId: 'lost', amount: vnd(3300), account: owned('vi')),
+      );
+      final result = await env.update(before, _draft(amount: vnd(5000)));
+      final after = (result as Ok<Transaction, Failure>).value as Expense;
+      expect(after.origin, TransactionOrigin.fee);
+      expect(after.feeOf, 'lost');
+      expect(env.doc('f1')!['fee_of'], 'lost');
+      expect(env.doc('f1')!['origin'], 'fee');
+    });
+
+    test('the rate stays while the currency does, and goes with it', () async {
+      final before = await env.seeded(
+        expense(
+          'x1',
+          amount: usd(1000),
+          account: owned('usd'),
+          fxToMain: '25000',
+        ),
+      );
+      final same = await env.update(
+        before,
+        _draft(amount: usd(2000), accountId: 'usd'),
+      );
+      expect((same as Ok<Transaction, Failure>).value.fxToMain, '25000');
+
+      final moved = await env.update(env.stored('x1'), _draft());
+      expect((moved as Ok<Transaction, Failure>).value.fxToMain, isNull);
+      expect(env.doc('x1')!['currency'], 'VND');
+    });
+
+    test('an income stays an income', () async {
+      final before = await env.recorded(
+        _draft(kind: TransactionKind.income, categoryId: 'salary'),
+      );
+      final result = await env.update(
+        before,
+        _draft(
+          kind: TransactionKind.income,
+          categoryId: 'salary',
+          amount: vnd(6000000),
+        ),
+      );
+      expect((result as Ok<Transaction, Failure>).value, isA<Income>());
+      expect(env.doc(before.id)!['kind'], 'income');
+      expect(env.doc(before.id)!['amount'], 6000000);
+    });
+
+    test('InvalidDataFailure, nothing written: another kind, zero, another '
+        'currency, a hidden account or category it is not on, a deleted '
+        'account, a deleted or a transfer before', () async {
+      final before = await env.recorded(_draft());
+      final onDeleted = await env.seeded(
+        expense('g1', amount: vnd(1000), account: owned('gone')),
+      );
+      final writes = env.writer.writes;
+      final cases = <(Transaction, TransactionDraft)>[
+        (before, _draft(kind: TransactionKind.income, categoryId: 'salary')),
+        (before, _draft(amount: vnd(0))),
+        (before, _draft(amount: usd(1000))),
+        (before, _draft(accountId: 'old')),
+        (before, _draft(accountId: 'gone')),
+        (before, _draft(categoryId: 'gift')),
+        (before, _draft(categoryId: 'salary')),
+        (onDeleted, _draft(accountId: 'gone')),
+        (before.copyWith(deletedAt: DateTime.utc(2026, 11, 30)), _draft()),
+        (
+          transfer(
+            't1',
+            amount: vnd(1000),
+            from: owned('vi'),
+            to: owned('usd'),
+          ),
+          _draft(),
+        ),
+      ];
+      for (final (stored, draft) in cases) {
+        expect(
+          await env.update(stored, draft),
+          const Err<Transaction, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(env.writer.writes, writes);
+    });
+  });
+
+  group('DeleteTransaction and RestoreTransaction', () {
+    test(
+      'delete soft-deletes; restore brings it back within 30 days',
+      () async {
+        final before = await env.recorded(_draft());
+
+        final deleted = await env.useCases.delete(
+          snapshot: env.snapshot,
+          transaction: before,
+        );
+        expect(deleted.isOk, isTrue);
+        expect(env.doc(before.id)!['write_op'], 'delete');
+        expect(env.doc(before.id)!['deleted_at'], isA<DateTime>());
+        final gone = env.stored(before.id);
+        expect(gone.deletedAt, isNotNull);
+
+        final restored = await env.useCases.restore(
+          snapshot: env.snapshot,
+          transaction: gone,
+          now: gone.deletedAt!.add(const Duration(days: 29, hours: 23)),
+        );
+        expect(restored.isOk, isTrue);
+        expect(env.doc(before.id)!['write_op'], 'restore');
+        expect(env.doc(before.id)!['deleted_at'], isNull);
+      },
+    );
+
+    test(
+      'InvalidDataFailure, nothing written: deleting a deleted one or a '
+      'transfer; restoring a live one, a transfer, or after 30 days',
+      () async {
+        final live = await env.recorded(_draft());
+        await env.useCases.delete(snapshot: env.snapshot, transaction: live);
+        final gone = env.stored(live.id);
+        final writes = env.writer.writes;
+        final aTransfer = transfer(
+          't1',
+          amount: vnd(1000),
+          from: owned('vi'),
+          to: owned('usd'),
+          deletedAt: gone.deletedAt,
+        );
+
+        expect(
+          await env.useCases.delete(snapshot: env.snapshot, transaction: gone),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(
+          await env.useCases.delete(
+            snapshot: env.snapshot,
+            transaction: aTransfer.copyWith(deletedAt: null),
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final now = gone.deletedAt!;
+        for (final (transaction, at) in [
+          (live, now),
+          (aTransfer, now),
+          (gone, now.add(restoreWindow)),
+          (gone, now.add(const Duration(days: 31))),
+        ]) {
+          expect(
+            await env.useCases.restore(
+              snapshot: env.snapshot,
+              transaction: transaction,
+              now: at,
+            ),
+            const Err<void, Failure>(InvalidDataFailure()),
+          );
+        }
+        expect(env.writer.writes, writes);
+      },
+    );
+  });
+
+  test('canChangeTransaction: anyone on shared accounts; only the creator '
+      'when a side is a private fund alias', () {
+    final shared = expense('a', amount: vnd(1), createdBy: 'u2');
+    final privateIn = transfer(
+      'b',
+      amount: vnd(1),
+      createdBy: 'u2',
+      to: const AccountRef.privateFundOf('m2'),
+    );
+    final privateOut = transfer(
+      'c',
+      amount: vnd(1),
+      from: const AccountRef.privateFundOf('m1'),
+    );
+    expect(canChangeTransaction(shared, 'u1'), isTrue);
+    expect(canChangeTransaction(privateIn, 'u1'), isFalse);
+    expect(canChangeTransaction(privateIn, 'u2'), isTrue);
+    expect(canChangeTransaction(privateOut, 'u1'), isTrue);
+    expect(canChangeTransaction(privateOut, 'u3'), isFalse);
+  });
+}

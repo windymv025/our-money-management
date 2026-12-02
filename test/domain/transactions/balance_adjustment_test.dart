@@ -1,0 +1,271 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/reports/balances.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
+
+const LedgerScope _scope = LedgerScope(
+  householdId: 'h1',
+  uid: 'u1',
+  membershipId: 'm1',
+);
+
+final CalendarDay _today = CalendarDay(2026, 11, 25);
+final DateTime _now = DateTime.utc(2026, 11, 25, 3, 15);
+
+/// Keeps the changes of each write it passes on, in order.
+final class _CountingWriter implements LedgerWriter {
+  new(this._inner);
+
+  final LedgerWriter _inner;
+  final List<List<LedgerChange>> calls = [];
+
+  int get writes => calls.length;
+
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) {
+    calls.add([for (final operation in operations) ...operation.changes]);
+    return _inner.write(operations);
+  }
+}
+
+/// [AdjustBalance] on a memory backend, through the app's optimistic
+/// writer, with "Ví" (VND, 1.046.700 ₫ at the start), "Chase" (USD), the
+/// debit card "Thẻ" on "Ví", the deleted "Xoá", and the income categories
+/// "Lương" (order 0) and "Thưởng" (order 2).
+final class _Env {
+  new({List<Category> categories = const []}) {
+    for (final item in accounts) {
+      seedAccount(server, item, householdId: _scope.householdId);
+    }
+    for (final item in [..._categories, ...categories]) {
+      seedCategory(server, item, householdId: _scope.householdId);
+    }
+    var now = DateTime.now().toUtc();
+    final backend = MemoryLedgerBackend(
+      server,
+      clock: () => now = now.add(const Duration(milliseconds: 1)),
+    );
+    store = LedgerStore(backend.source(_scope));
+    writer = _CountingWriter(
+      OptimisticLedgerWriter(
+        backend.writer(_scope, (id) => store.current.snapshot.account(id)),
+        store,
+      ),
+    );
+    adjust = AdjustBalance(writer, newId: () => 'adj1');
+  }
+
+  final MemoryLedgerServer server = MemoryLedgerServer();
+  late final LedgerStore store;
+  late final _CountingWriter writer;
+  late final AdjustBalance adjust;
+
+  final List<Account> accounts = [
+    account('vi', type: AccountType.cash, initialBalance: vnd(1046700)),
+    account('usd', initialBalance: usd(0)),
+    account('card', type: AccountType.debitCard, linkedAccountId: 'vi'),
+    account('gone', deletedAt: DateTime.utc(2026)),
+  ];
+
+  static final List<Category> _categories = [
+    category('salary', kind: CategoryKind.income),
+    category('bonus', kind: CategoryKind.income, sortOrder: 2),
+  ];
+
+  Future<LedgerSnapshot> loaded() async =>
+      (await store.watch().firstWhere((state) => state.loaded)).snapshot;
+
+  Future<Result<Transaction, Failure>> call(
+    String accountId,
+    Money actual,
+  ) async => await adjust(
+    snapshot: await loaded(),
+    householdId: _scope.householdId,
+    accountId: accountId,
+    actual: actual,
+    today: _today,
+    now: _now,
+    categoryName: 'Điều chỉnh số dư',
+  );
+
+  Map<String, Object?>? categoryDoc(String id) =>
+      server.document('households/h1/categories/$id');
+
+  Money balanceOf(String id) {
+    final snapshot = store.current.snapshot;
+    return accountBalance(snapshot.account(id)!, snapshot);
+  }
+}
+
+void main() {
+  test('adjustmentCategoryId is fixed by household and kind', () {
+    expect(
+      adjustmentCategoryId('h1', CategoryKind.income),
+      adjustmentCategoryId('h1', CategoryKind.income),
+    );
+    expect(
+      adjustmentCategoryId('h1', CategoryKind.income),
+      isNot(adjustmentCategoryId('h1', CategoryKind.expense)),
+    );
+    expect(
+      adjustmentCategoryId('h1', CategoryKind.income),
+      isNot(adjustmentCategoryId('h2', CategoryKind.income)),
+    );
+  });
+
+  test('adjustmentDifference: the entered balance minus the balance', () {
+    final wallet = account('vi', initialBalance: vnd(1046700));
+    final snapshot = LedgerSnapshot(accounts: [wallet]);
+
+    expect(adjustmentDifference(snapshot, wallet, vnd(1100000)), vnd(53300));
+    expect(adjustmentDifference(snapshot, wallet, vnd(-20000)), vnd(-1066700));
+    expect(adjustmentDifference(snapshot, wallet, usd(100)), isNull);
+  });
+
+  test(
+    'up: the hidden income category, then the income, in two writes',
+    () async {
+      final env = _Env();
+
+      final result = await env('vi', vnd(1100000));
+
+      expect(result.isOk, isTrue, reason: '$result');
+      final written = (result as Ok<Transaction, Failure>).value;
+      final categoryId = adjustmentCategoryId('h1', CategoryKind.income);
+      // Apart, so a category another device created at the same time never
+      // takes the transaction down with its refused batch.
+      expect(env.writer.writes, 2);
+      expect(env.writer.calls[0].single, isA<CategoryChange>());
+      expect(env.writer.calls[0].single.op, WriteOp.create);
+      expect(env.writer.calls[0].single.id, categoryId);
+      expect(env.writer.calls[1].single, isA<TransactionChange>());
+      expect(env.writer.calls[1].single.id, 'adj1');
+      expect(written, isA<Income>());
+      expect(written.id, 'adj1');
+      expect(written.amount, vnd(53300));
+      expect(written.origin, TransactionOrigin.adjustment);
+      expect(written.occurredOn, _today);
+      expect(written.occurredAt, _now);
+      expect(written.note, '');
+      expect(written.tags, isEmpty);
+      expect((written as Income).account, const AccountRef.owned('vi'));
+      expect(written.categoryId, categoryId);
+      final stored = env.store.current.snapshot.category(categoryId)!;
+      expect(stored.name, 'Điều chỉnh số dư');
+      expect(stored.kind, CategoryKind.income);
+      expect(stored.hidden, isTrue);
+      expect(stored.parentId, isNull);
+      expect(stored.sortOrder, 3);
+      expect(env.categoryDoc(categoryId), isNotNull);
+      expect(env.balanceOf('vi'), vnd(1100000));
+    },
+  );
+
+  test('down below zero: an expense of the difference', () async {
+    final env = _Env();
+
+    final result = await env('vi', vnd(-20000));
+
+    final written = (result as Ok<Transaction, Failure>).value;
+    expect(written, isA<Expense>());
+    expect(written.amount, vnd(1066700));
+    expect(written.origin, TransactionOrigin.adjustment);
+    expect(
+      (written as Expense).categoryId,
+      adjustmentCategoryId('h1', CategoryKind.expense),
+    );
+    final stored = env.store.current.snapshot.category(written.categoryId)!;
+    expect(stored.kind, CategoryKind.expense);
+    expect(stored.sortOrder, 0);
+    expect(env.balanceOf('vi'), vnd(-20000));
+  });
+
+  test('a live adjustment category is used as it is', () async {
+    final id = adjustmentCategoryId('h1', CategoryKind.expense);
+    final env = _Env(categories: [category(id, name: 'Renamed')]);
+
+    final result = await env('vi', vnd(1000000));
+
+    expect(result.isOk, isTrue);
+    expect(env.writer.writes, 1);
+    final stored = env.store.current.snapshot.category(id)!;
+    expect(stored.name, 'Renamed');
+    expect(stored.hidden, isFalse);
+    expect(env.balanceOf('vi'), vnd(1000000));
+  });
+
+  test('a deleted adjustment category is restored with its ID', () async {
+    final id = adjustmentCategoryId('h1', CategoryKind.expense);
+    final env = _Env(
+      categories: [
+        category(
+          id,
+          hidden: true,
+          deletedAt: DateTime.now().toUtc().subtract(const Duration(days: 1)),
+        ),
+      ],
+    );
+
+    final result = await env('vi', vnd(1000000));
+
+    expect(result.isOk, isTrue, reason: '$result');
+    expect(env.writer.writes, 2);
+    expect(env.writer.calls[0].single.op, WriteOp.restore);
+    expect(env.writer.calls[0].single.id, id);
+    expect(env.writer.calls[1].single, isA<TransactionChange>());
+    expect(env.store.current.snapshot.category(id)!.deletedAt, isNull);
+    expect(env.categoryDoc(id)!['deleted_at'], isNull);
+    final written = (result as Ok<Transaction, Failure>).value as Expense;
+    expect(written.categoryId, id);
+  });
+
+  test('nothing is written when the balance already matches', () async {
+    final env = _Env();
+
+    final result = await env('vi', vnd(1046700));
+
+    expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+    expect(env.writer.writes, 0);
+  });
+
+  test('nothing is written for a debit card, a deleted or missing account, '
+      'another currency or a difference beyond the limit', () async {
+    final env = _Env();
+
+    for (final (accountId, actual) in [
+      ('card', vnd(1000)),
+      ('gone', vnd(1000)),
+      ('missing', vnd(1000)),
+      ('vi', usd(1000)),
+      ('usd', vnd(1000)),
+      ('vi', vnd(-maxMinorAmount)),
+    ]) {
+      final result = await env(accountId, actual);
+      expect(
+        result,
+        const Err<Transaction, Failure>(InvalidDataFailure()),
+        reason: '$accountId $actual',
+      );
+    }
+    expect(env.writer.writes, 0);
+  });
+}

@@ -21,16 +21,21 @@ service cloud.firestore {
     // functions:
     // - read the book (every active role): isActiveMember(hid);
     // - household settings writes (manage_accounts_and_categories, the owner
-    //   only): isHouseholdOwner(hid);
+    //   only): isHouseholdOwner(hid), including `settings/display`
+    //   (Story 3.6);
     // - invites (manage_members, the owner only; Story 2.3): reading,
     //   creating and revoking them, isHouseholdOwner(hid);
-    // - categories, money accounts, shared funds and members (except a
-    //   member's own public fields) are written only by Commands for now; a
-    //   later client rule for any of them must use isHouseholdOwner(hid);
-    // - record transactions (owner, editor) and manage one's own private
-    //   funds: no rule yet. The function added with the first of those
-    //   collections must also refuse an editor whose `write_locked` is true
-    //   (Người ghi tạm khoá).
+    // - members (except a member's own public fields) are written only by
+    //   Commands;
+    // - money accounts, shared funds (Story 3.2), account groups
+    //   (Story 3.4) and categories (Story 3.6): isHouseholdOwner(hid);
+    // - record transactions (owner, editor; Story 3.2): canRecord(), which
+    //   also refuses an editor whose `write_locked` is true (Người ghi tạm
+    //   khoá); transaction templates (Story 3.14) are written under
+    //   canRecord() too;
+    // - manage one's own private funds (owner, editor; Story 3.2):
+    //   canWriteZone() in `private/{membershipId}`, only for the holder of
+    //   that membership, the owner included, and not when `write_locked`.
     // Buying a plan (P3) goes through a Command, never these rules. The rules
     // tests check the household paths for every role with test/rules/roles.ts,
     // except a member's own member document and the collection-group query
@@ -130,7 +135,9 @@ service cloud.firestore {
     // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
     // client write to this document is refused (spine AD-5). Nobody deletes
     // it from a client.
-    // Sub-collections have their own rules (none yet, so they are denied).
+    // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
+    // their own rules (below); every other sub-collection has none, so it is
+    // denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -188,6 +195,70 @@ service cloud.firestore {
         && unchangedOrValid(
           request.resource.data.diff(resource.data).affectedKeys(),
           request.resource.data, 'last_household_id');
+
+      // The server clock (Story 3.12, AD-20): the outbox writes
+      // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
+      // back from the server, to tell a device whose clock runs fast apart.
+      // It holds one timestamp and no personal data. Only that user reads
+      // and writes it; nobody lists or deletes it.
+      match /clock/{docId} {
+        function validClock() {
+          return isOwner()
+            && docId == 'now'
+            && request.resource.data.keys().hasOnly(['at'])
+            && request.resource.data.keys().hasAll(['at'])
+            && request.resource.data.at == request.time;
+        }
+
+        allow get: if isOwner() && docId == 'now';
+        allow list: if false;
+        allow create, update: if validClock();
+        allow delete: if false;
+      }
+
+      // The note suggestions of one user (Story 3.15, FR-16, AD-3): one
+      // document per distinct note the user used in one household, gathered
+      // in the background by the user's own client from the transactions
+      // they see (never the private funds of others). Fields, exactly:
+      // `id` (the document ID, a lowercase UUID v7), `household_id` (a
+      // lowercase UUID v7), `text` (1 to 500 characters) and `last_used_at`
+      // (a timestamp). The client writes whole documents (`set`, no merge).
+      // Only that user reads and writes them; a list needs a `limit` of at
+      // most 500. `id` and `household_id` never change. No client deletes
+      // one (the reset comes with Story 13.4); `leaveHousehold` and
+      // `removeMember` delete the suggestions of the household on the
+      // server.
+      match /note_suggestions/{suggestionId} {
+        function isUuidV7(value) {
+          return value is string && value.matches(
+            '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+        }
+
+        function validNoteSuggestion() {
+          let data = request.resource.data;
+          let keys = ['id', 'household_id', 'text', 'last_used_at'];
+          return isOwner()
+            && data.keys().hasOnly(keys)
+            && data.keys().hasAll(keys)
+            && data.id == suggestionId
+            && isUuidV7(data.id)
+            && isUuidV7(data.household_id)
+            && data.text is string
+            && data.text.size() >= 1
+            && data.text.size() <= 500
+            && data.last_used_at is timestamp;
+        }
+
+        allow get: if isOwner();
+        allow list: if isOwner()
+          && request.query.limit != null
+          && request.query.limit <= 500;
+        allow create: if validNoteSuggestion();
+        allow update: if validNoteSuggestion()
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.household_id == resource.data.household_id;
+        allow delete: if false;
+      }
     }
 
     // A household (Story 2.1, AD-6). Only Commands write it (`createHousehold`
@@ -249,12 +320,22 @@ service cloud.firestore {
       }
 
       // Household settings, one small document each (AD-6): `period`
-      // (`start_day`, 1 to 28) and `currency` (`main_currency`). The
-      // `createHousehold` Command creates them; afterwards only the owner
-      // changes them, one known field at a time, with `server_updated_at`.
-      // No client creates or deletes a settings document.
+      // (`start_day`, 1 to 28), `currency` (`main_currency`) and `display`
+      // (`subcategories_enabled`, Story 3.6). The `createHousehold` Command
+      // creates `period` and `currency`; afterwards only the owner changes
+      // them, one known field at a time, with `server_updated_at`. `display`
+      // has no document until the owner first changes it, so the owner may
+      // also create it, with only its known field. No client deletes a
+      // settings document.
       match /settings/{settingId} {
         allow get, list: if isActiveMember(hid);
+
+        allow create: if isHouseholdOwner(hid)
+          && stampedNow()
+          && settingId == 'display'
+          && request.resource.data.keys()
+            .hasOnly(['subcategories_enabled', 'server_updated_at'])
+          && request.resource.data.subcategories_enabled is bool;
 
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
@@ -266,15 +347,368 @@ service cloud.firestore {
             || (settingId == 'currency'
               && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
               && request.resource.data.main_currency is string
-              && request.resource.data.main_currency in ['VND', 'USD', 'EUR']));
+              && request.resource.data.main_currency in ['VND', 'USD', 'EUR'])
+            || (settingId == 'display'
+              && changedKeys()
+                .hasOnly(['subcategories_enabled', 'server_updated_at'])
+              && request.resource.data.subcategories_enabled is bool));
       }
 
-      // Categories (Story 2.1 creates the defaults through `createHousehold`).
-      // Active members read them; editing them arrives with Story 3.6, so no
-      // client writes them yet.
+      // ---- The ledger (Story 3.2; AD-3, AD-4, AD-12, AD-20) ----
+      //
+      // Only `LedgerWriter` in the app writes these collections. Every write
+      // follows the write protocol of AD-12 (stampedWrite, then validCreate
+      // or validChange). Nobody deletes a ledger document from a client: the
+      // app soft-deletes with `deleted_at`, and only Commands delete for
+      // real.
+      //
+      // Lookup cost, matched by the writer's batch planning
+      // (lib/data/firestore/ledger_writer/ledger_write_plan.dart; change
+      // both together): every document costs 3 (`households/{hid}`, the
+      // caller's member document, `config/app`); a shared-book transaction
+      // that is created or changes an account field costs 1 more per real
+      // account ID (`existsAfter`, so an account created in the same batch
+      // counts) and per `pf:` destination of another member (`memberships`
+      // read). A transaction template (Story 3.14) that is created or
+      // changes an account field costs 1 more per real account ID
+      // (`account_id`, and `to_account_id` of a transfer); it never holds a
+      // `pf:` alias. The writer counts those on every create and update,
+      // since only the server knows whether an update changes an account
+      // field. A batch may cost at most 20.
+
+      function myMember() {
+        return get(memberDoc(hid, request.auth.uid)).data;
+      }
+
+      // Record transactions: an active owner or editor whose writes are not
+      // locked.
+      function canRecord() {
+        return isActiveMember(hid)
+          && myMember().role in ['owner', 'editor']
+          && myMember().get('write_locked', false) != true;
+      }
+
+      function protocolKeys() {
+        return ['write_op', 'write_id', 'edited_at', 'updated_by',
+          'schema_version', 'server_updated_at'];
+      }
+
+      // Every ledger write (AD-12): the server time, the caller as
+      // `updated_by`, an `edited_at` at most 5 minutes ahead of the server
+      // (on create too, so a device with a fast clock cannot lock a
+      // document), and a `schema_version` at least `min_write_schema`.
+      function stampedWrite() {
+        let data = request.resource.data;
+        return stampedNow()
+          && data.updated_by == request.auth.uid
+          && data.edited_at is timestamp
+          && data.edited_at <= request.time + duration.value(5, 'm')
+          && data.schema_version is int
+          && data.schema_version >= get(/databases/$(database)/documents/config/app)
+            .data.get('min_write_schema', 1);
+      }
+
+      // A new document: `id` is the document ID, the caller is the creator,
+      // and it is not deleted. `ops` is `['create']`, or the operations a
+      // history entry records.
+      function validCreate(docId, ops) {
+        let data = request.resource.data;
+        return data.write_op in ops
+          && data.id == docId
+          && data.created_by == request.auth.uid
+          && data.created_at is timestamp
+          && data.get('deleted_at', null) == null;
+      }
+
+      // `id`, `created_by`, `created_at` and `kind` never change, even on a
+      // deleted document, and `schema_version` never goes back.
+      function keepsIdentity() {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return data.get('id', null) == stored.get('id', null)
+          && data.get('created_by', null) == stored.get('created_by', null)
+          && data.get('created_at', null) == stored.get('created_at', null)
+          && data.get('kind', null) == stored.get('kind', null)
+          && data.schema_version >= stored.get('schema_version', 0);
+      }
+
+      // The same write sent again (by the SDK or the outbox): same
+      // `write_id`, `edited_at` and `write_op` as stored.
+      function isResend() {
+        let data = request.resource.data;
+        return data.write_id == resource.data.get('write_id', null)
+          && data.edited_at == resource.data.get('edited_at', null)
+          && data.write_op == resource.data.get('write_op', null);
+      }
+
+      function isAlive() {
+        return resource.data.get('deleted_at', null) == null;
+      }
+
+      function changesOnlyDeletion() {
+        return changedKeys().hasOnly(protocolKeys().concat(['deleted_at']));
+      }
+
+      // A write to an existing document (AD-12):
+      // - update: a live document, a later `edited_at` (the later edit
+      //   wins);
+      // - delete: any live document, only `deleted_at` and the protocol
+      //   fields (delete wins over edit);
+      // - restore: a deleted document within 30 days of its deletion
+      //   (`restoreAnyTime` for accounts), only `deleted_at` and the
+      //   protocol fields;
+      // - the same write sent again is taken, only unchanged: it may
+      //   differ from the stored document only in `server_updated_at`.
+      function validChange(restoreAnyTime) {
+        let data = request.resource.data;
+        let op = data.write_op;
+        return keepsIdentity()
+          && op in ['update', 'delete', 'restore']
+          && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+            || (op == 'update' && isAlive()
+              && data.get('deleted_at', null) == null
+              && data.edited_at > resource.data.edited_at)
+            || (op == 'delete' && isAlive()
+              && data.deleted_at is timestamp
+              && changesOnlyDeletion())
+            || (op == 'restore' && !isAlive()
+              && data.get('deleted_at', null) == null
+              && changesOnlyDeletion()
+              && (restoreAnyTime
+                || request.time < resource.data.server_updated_at
+                  + duration.value(30, 'd'))));
+      }
+
+      function validKind() {
+        return request.resource.data.kind in ['income', 'expense', 'transfer'];
+      }
+
+      // A private fund alias `pf:{membership_id}` (AD-4).
+      function isFundAlias(ref) {
+        return ref is string && ref.matches('^pf:[^/:]+$');
+      }
+
+      function hasFundAlias(data) {
+        return isFundAlias(data.get('account_id', null))
+          || isFundAlias(data.get('to_account_id', null));
+      }
+
+      function accountExists(ref) {
+        return ref is string && ref.matches('^[^/:]+$')
+          && existsAfter(/databases/$(database)/documents/households/$(hid)/accounts/$(ref));
+      }
+
+      // The source of a shared-book transfer: a shared account, or the
+      // caller's own fund (only a fund's owner moves money out of it).
+      function validSource(ref) {
+        return isFundAlias(ref)
+          ? ref.split(':')[1] == myMember().membership_id
+          : accountExists(ref);
+      }
+
+      // The destination of a shared-book transfer: a shared account, the
+      // caller's own fund, or the fund of another active membership.
+      function validDest(ref) {
+        return isFundAlias(ref)
+          ? (ref.split(':')[1] == myMember().membership_id
+            || get(/databases/$(database)/documents/households/$(hid)/memberships/$(ref.split(':')[1]))
+              .data.status == 'active')
+          : accountExists(ref);
+      }
+
+      // The account fields of a shared-book transaction (AD-4), checked when
+      // it is created or when they change: a real account of
+      // `households/{hid}/accounts` or a `pf:` alias, the alias only on a
+      // transfer.
+      function validSharedRefs(isNew) {
+        let data = request.resource.data;
+        let accountChanged = isNew
+          || data.get('account_id', null) != resource.data.get('account_id', null);
+        let toChanged = isNew
+          || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+        return data.kind == 'transfer'
+          ? ((!accountChanged || validSource(data.account_id))
+            && (!toChanged || validDest(data.to_account_id)))
+          : ((!accountChanged || accountExists(data.account_id))
+            && data.get('to_account_id', null) == null);
+      }
+
+      // The account fields of a transaction template (Story 3.14), checked
+      // when it is created or when they change: real accounts of
+      // `households/{hid}/accounts` only, never a `pf:` alias; a transfer
+      // needs `to_account_id`, income and expense have none.
+      function validTemplateRefs(isNew) {
+        let data = request.resource.data;
+        let accountChanged = isNew
+          || data.get('account_id', null) != resource.data.get('account_id', null);
+        let toChanged = isNew
+          || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+        return (!accountChanged || accountExists(data.get('account_id', null)))
+          && (data.kind == 'transfer'
+            ? (!toChanged || accountExists(data.get('to_account_id', null)))
+            : data.get('to_account_id', null) == null);
+      }
+
+      // Only the creator updates, deletes or restores a transfer with a
+      // `pf:` side (AD-3).
+      function creatorIfFundAlias() {
+        return !(hasFundAlias(resource.data) || hasFundAlias(request.resource.data))
+          || resource.data.created_by == request.auth.uid;
+      }
+
+      // Transactions of the shared book (AD-3): every active member reads;
+      // the owner and unlocked editors write.
+      match /transactions/{transactionId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(transactionId, ['create'])
+          && validKind()
+          && validSharedRefs(true);
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && creatorIfFundAlias()
+          && validSharedRefs(false);
+        allow delete: if false;
+      }
+
+      // Edit history of the shared book (AD-8): the writer creates one entry
+      // per update, delete or restore in the batch of that write. The rule
+      // checks only the entry's shape, and that it never changes afterwards
+      // except by the same write sent again, unchanged.
+      match /history/{entryId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(entryId, ['update', 'delete', 'restore'])
+          && request.resource.data.transaction_id is string;
+        allow update: if canRecord() && stampedWrite()
+          && isResend()
+          && changedKeys().hasOnly(['server_updated_at']);
+        allow delete: if false;
+      }
+
+      // Money accounts and shared funds (manage_accounts_and_categories,
+      // the owner only). A deleted account may be restored at any time
+      // (FR-7).
+      match /accounts/{accountId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(accountId, ['create']);
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validChange(true);
+        allow delete: if false;
+      }
+
+      // Account groups (Story 3.4; manage_accounts_and_categories, the
+      // owner only), shared book only. A group holds no money; deleting is
+      // soft, and a deleted group may be restored within 30 days like other
+      // ledger documents (the app has no restore screen for it).
+      match /account_groups/{groupId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(groupId, ['create']);
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validChange(false);
+        allow delete: if false;
+      }
+
+      // The private zone of one membership (AD-3): only the member holding
+      // `membershipId`, while active, reads it; they write it when they are
+      // an owner or editor whose writes are not locked
+      // (manage_own_private_funds). The owner of the household has no
+      // exception. The zone document itself has no rule yet.
+      match /private/{membershipId} {
+        function holdsZone() {
+          return isActiveMember(hid)
+            && myMember().get('membership_id', null) == membershipId;
+        }
+
+        function canWriteZone() {
+          return holdsZone()
+            && myMember().role in ['owner', 'editor']
+            && myMember().get('write_locked', false) != true;
+        }
+
+        // Private transactions use real account IDs, never an alias.
+        match /transactions/{transactionId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(transactionId, ['create'])
+            && validKind()
+            && !hasFundAlias(request.resource.data);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && !hasFundAlias(request.resource.data);
+          allow delete: if false;
+        }
+
+        // Edit history of the private zone: as the shared `history` above,
+        // the writer creates each entry in the batch of its write; the rule
+        // checks only its shape, and that it never changes afterwards
+        // except by the same write sent again, unchanged.
+        match /history/{entryId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(entryId, ['update', 'delete', 'restore'])
+            && request.resource.data.transaction_id is string;
+          allow update: if canWriteZone() && stampedWrite()
+            && isResend()
+            && changedKeys().hasOnly(['server_updated_at']);
+          allow delete: if false;
+        }
+
+        // Private funds; a deleted fund may be restored at any time.
+        match /accounts/{accountId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(accountId, ['create']);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(true);
+          allow delete: if false;
+        }
+
+        // The fund behind the `pf:` side of a shared-book transfer, with
+        // the transfer's ID. Create only: a fund changes only by `repin`
+        // (Epic 6).
+        match /transfer_sides/{transactionId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(transactionId, ['create'])
+            && request.resource.data.side in ['source', 'dest']
+            && request.resource.data.fund_id is string;
+          allow update, delete: if false;
+        }
+      }
+
+      // Categories (Story 3.6; manage_accounts_and_categories, the owner
+      // only), shared book only. `createHousehold` seeds the defaults with
+      // the write protocol. Two levels (`parent_id`); the `kind` (`income`
+      // or `expense`) never changes (validChange keeps it). Deleting is
+      // soft; the app only hides a category.
       match /categories/{categoryId} {
         allow get, list: if isActiveMember(hid);
-        allow write: if false;
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(categoryId, ['create'])
+          && request.resource.data.kind in ['income', 'expense'];
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validChange(false);
+        allow delete: if false;
+      }
+
+      // Transaction templates (Story 3.14, FR-16): shared book only (private
+      // templates come with Story 6.2). Every active member reads; the owner
+      // and unlocked editors (canRecord) create, edit and soft-delete any
+      // template, like transactions. `kind` never changes (keepsIdentity).
+      // Account fields hold real IDs of `accounts` only, never a `pf:` alias.
+      match /templates/{templateId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(templateId, ['create'])
+          && validKind()
+          && validTemplateRefs(true);
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validTemplateRefs(false);
+        allow delete: if false;
       }
 
       // Invites (Story 2.3, FR-4; manage_members, so the owner only). The

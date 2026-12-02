@@ -785,14 +785,15 @@ void main() {
 
     tearDown(() => subscription.cancel());
 
-    test('gives nothing until all four documents answered', () async {
+    test('gives nothing until all five documents answered', () async {
       sources.household.add(_householdDoc);
       sources.member.add(_member());
       sources.period.add({'start_day': 5});
+      sources.currency.add({'main_currency': 'USD'});
       await pumpEventQueue();
       expect(values, isEmpty);
 
-      sources.currency.add({'main_currency': 'USD'});
+      sources.display.add(null);
       await pumpEventQueue();
       expect(values, [
         const CurrentHousehold(
@@ -810,11 +811,28 @@ void main() {
       sources.member.add(_member());
       sources.period.add(null);
       sources.currency.add(null);
+      sources.display.add(null);
       await pumpEventQueue();
 
       expect(values, hasLength(1));
       expect(values.single?.periodStartDay, defaultPeriodStartDay);
       expect(values.single?.mainCurrency, defaultMainCurrency);
+      expect(values.single?.subcategoriesEnabled, isTrue);
+    });
+
+    test('the display settings turn subcategories off and on', () async {
+      sources.answerAll();
+      await pumpEventQueue();
+      expect(values.single?.subcategoriesEnabled, isTrue);
+
+      sources.display.add({'subcategories_enabled': false});
+      await pumpEventQueue();
+      expect(values.map((h) => h?.subcategoriesEnabled), [true, false]);
+
+      // Not a bool: the default.
+      sources.display.add({'subcategories_enabled': 'no'});
+      await pumpEventQueue();
+      expect(values.map((h) => h?.subcategoriesEnabled), [true, false, true]);
     });
 
     test(
@@ -851,7 +869,7 @@ void main() {
       expect(values.last?.name, 'Nhà Minh');
     });
 
-    test('the first error stops all four and is the only error', () async {
+    test('the first error stops all five and is the only error', () async {
       sources.answerAll();
       await pumpEventQueue();
       expect(sources.listened, everyElement(isTrue));
@@ -869,7 +887,7 @@ void main() {
       expect(errors, hasLength(1));
     });
 
-    test('an error before all four answered stops all four too', () async {
+    test('an error before all five answered stops all five too', () async {
       sources.household.addError(StateError('x'));
       await pumpEventQueue();
 
@@ -878,7 +896,7 @@ void main() {
       expect(sources.cancelled, everyElement(isTrue));
     });
 
-    test('cancelling the result cancels all four', () async {
+    test('cancelling the result cancels all five', () async {
       sources.answerAll();
       await pumpEventQueue();
 
@@ -1003,11 +1021,11 @@ const Map<String, Object?> _householdDoc = {
   'deleted_at': null,
 };
 
-/// The four document streams of [combineHouseholdDocuments], recording
+/// The five document streams of [combineHouseholdDocuments], recording
 /// whether each was listened to and cancelled.
 class _Sources {
   new() {
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       _controllers.add(
         StreamController<Map<String, Object?>?>(
           onListen: () => listened[i] = true,
@@ -1019,17 +1037,18 @@ class _Sources {
 
   final List<StreamController<Map<String, Object?>?>> _controllers = [];
 
-  /// Whether each stream (household, member, period, currency) was
-  /// listened to.
-  final List<bool> listened = List.filled(4, false);
+  /// Whether each stream (household, member, period, currency, display)
+  /// was listened to.
+  final List<bool> listened = List.filled(5, false);
 
   /// Whether each stream was cancelled.
-  final List<bool> cancelled = List.filled(4, false);
+  final List<bool> cancelled = List.filled(5, false);
 
   StreamController<Map<String, Object?>?> get household => _controllers[0];
   StreamController<Map<String, Object?>?> get member => _controllers[1];
   StreamController<Map<String, Object?>?> get period => _controllers[2];
   StreamController<Map<String, Object?>?> get currency => _controllers[3];
+  StreamController<Map<String, Object?>?> get display => _controllers[4];
 
   Stream<CurrentHousehold?> combined() => combineHouseholdDocuments(
     householdId: 'h1',
@@ -1037,15 +1056,17 @@ class _Sources {
     member: member.stream,
     period: period.stream,
     currency: currency.stream,
+    display: display.stream,
   );
 
-  /// Answers all four: the owner's active household, periods from day 1,
-  /// VND.
+  /// Answers all five: the owner's active household, periods from day 1,
+  /// VND, no display settings.
   void answerAll() {
     household.add(_householdDoc);
     member.add(_member());
     period.add({'start_day': 1});
     currency.add({'main_currency': 'VND'});
+    display.add(null);
   }
 }
 

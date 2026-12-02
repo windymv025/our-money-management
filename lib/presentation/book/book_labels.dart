@@ -1,0 +1,220 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/record/record_fields.dart';
+
+/// How the parts of the screen reader sentence of a row are joined.
+const String bookSpokenSeparator = ', ';
+
+/// How the parts of the meta line of a row are joined (DESIGN
+/// `transaction-row`: "Tài khoản tiền • Người tạo • giờ").
+const String bookMetaSeparator = ' • ';
+
+/// What the cell of a missing value shows in the book table.
+const String bookTableNoValue = '—';
+
+/// The names and labels of the transactions of the book, as the rows
+/// (S13, Home), the book table (S14) and the details (S12) show and read
+/// them, from [snapshot] and the household's member names.
+///
+/// - An account goes by its name, deleted or hidden ones included; one the
+///   snapshot does not have is "Tài khoản tiền không còn"; the private
+///   fund of another member is "Quỹ riêng của Thành viên khác", never the
+///   fund's name.
+/// - A category goes by its label ("Cha › Con", [categoryLabel]), or
+///   "Danh mục không còn".
+/// - A member goes by the name of their member document, whatever its
+///   status (FR-6 keeps the name of a member who left); a document without
+///   a name is "Thành viên chưa đặt tên", a uid without a document "Thành
+///   viên cũ". While the members load ([memberNames] is `null`), there is
+///   no name.
+final class BookLabels {
+  /// Creates the labels in [l10n] and [language].
+  const new({
+    required this.l10n,
+    required this.language,
+    required this.snapshot,
+    required this.memberNames,
+  });
+
+  /// The strings.
+  final AppLocalizations l10n;
+
+  /// The language of amounts and dates.
+  final AppLanguage language;
+
+  /// The ledger names are looked up in.
+  final LedgerSnapshot snapshot;
+
+  /// The name of every member document by uid (`null` for one without a
+  /// name), or `null` while the members load.
+  final Map<String, String?>? memberNames;
+
+  /// The name of the side [side].
+  String accountName(AccountRef side) => switch (side) {
+    Owned(:final accountId) =>
+      snapshot.account(accountId)?.name ?? l10n.bookMissingAccount,
+    PrivateFundOf() => l10n.bookOthersPrivateFund,
+  };
+
+  /// The label of category [id].
+  String categoryName(String id) =>
+      categoryLabel(snapshot, id) ?? l10n.bookMissingCategory;
+
+  /// The name of the category of [transaction], or `null` for a transfer.
+  String? categoryOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) ||
+    Expense(:final categoryId) => categoryName(categoryId),
+    Transfer() => null,
+  };
+
+  /// The own name of the category of [transaction] (without its parent),
+  /// for its round icon; empty when the snapshot does not have it, `null`
+  /// for a transfer.
+  String? categoryIconNameOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) ||
+    Expense(:final categoryId) => snapshot.category(categoryId)?.name ?? '',
+    Transfer() => null,
+  };
+
+  /// The account of an income or an expense, or `null` for a transfer.
+  String? accountOf(Transaction transaction) => switch (transaction) {
+    Income(:final account) || Expense(:final account) => accountName(account),
+    Transfer() => null,
+  };
+
+  /// "Nguồn → Đích" of a transfer.
+  String sidesOf(Transfer transfer) => l10n.bookTransferSides(
+    accountName(transfer.from),
+    accountName(transfer.to),
+  );
+
+  /// The first line of a row: the category, or "Nguồn → Đích".
+  String titleOf(Transaction transaction) => switch (transaction) {
+    final Transfer transfer => sidesOf(transfer),
+    _ => categoryOf(transaction)!,
+  };
+
+  /// The name of member [uid], or `null` while the members load.
+  String? memberName(String uid) {
+    final names = memberNames;
+    if (names == null) return null;
+    if (!names.containsKey(uid)) return l10n.bookFormerMember;
+    return names[uid] ?? l10n.membersUnnamed;
+  }
+
+  /// "Chi", "Thu" or "Chuyển khoản nội bộ".
+  String kindOf(Transaction transaction) => switch (transaction) {
+    Expense() => l10n.bookKindExpense,
+    Income() => l10n.bookKindIncome,
+    Transfer() => l10n.bookTransferTag,
+  };
+
+  /// The `row-tag`s of [transaction] besides the transfer tag: "Hoàn" for
+  /// a negative expense, "Giảm thu" for a negative income, "Điều chỉnh" for
+  /// a balance adjustment.
+  List<String> rowTagsOf(Transaction transaction) => [
+    if (transaction is Expense && transaction.amount.minor < 0)
+      l10n.bookRefundTag,
+    if (transaction is Income && transaction.amount.minor < 0)
+      l10n.bookIncomeReversalTag,
+    if (transaction.origin == TransactionOrigin.adjustment)
+      l10n.bookAdjustmentTag,
+  ];
+
+  /// What a screen reader says for the tags of [rowTagsOf].
+  List<String> spokenTagsOf(Transaction transaction) => [
+    if (transaction is Expense && transaction.amount.minor < 0)
+      l10n.bookRefundSpoken,
+    if (transaction is Income && transaction.amount.minor < 0)
+      l10n.bookIncomeReversalSpoken,
+    if (transaction.origin == TransactionOrigin.adjustment)
+      l10n.bookAdjustmentSpoken,
+  ];
+
+  /// The sentence a screen reader says for the row of [entry] (UX-DR306):
+  /// the kind and amount, the category or "Nguồn sang Đích", the fee of a
+  /// transfer, the account of an income or expense, the creator, [moment],
+  /// then the extra labels ("hoàn tiền", "giảm thu", "điều chỉnh", "chờ
+  /// đồng bộ" when [pending]), then [notice] (what the row says about its
+  /// sync, Story 3.12) when given.
+  String spokenSentence(
+    BookEntry entry, {
+    required String moment,
+    required bool pending,
+    String? notice,
+  }) {
+    final transaction = entry.transaction;
+    final fee = entry.fee;
+    return [
+      amountSpokenLabel(
+        l10n,
+        language,
+        transaction.amount,
+        amountToneOfTransaction(transaction),
+      ),
+      switch (transaction) {
+        final Transfer transfer => l10n.bookTransferSidesSpoken(
+          accountName(transfer.from),
+          accountName(transfer.to),
+        ),
+        _ => categoryOf(transaction)!,
+      },
+      if (fee != null)
+        l10n.bookFeeSpoken(spokenMoney(l10n, language, fee.amount)),
+      ?accountOf(transaction),
+      ?memberName(transaction.createdBy),
+      moment,
+      ...spokenTagsOf(transaction),
+      if (pending) l10n.bookPendingSpoken,
+      ?notice,
+    ].join(bookSpokenSeparator);
+  }
+}
+
+/// How the amount of [transaction] is signed, coloured and read.
+AmountTone amountToneOfTransaction(Transaction transaction) =>
+    switch (transaction) {
+      Income() => AmountTone.income,
+      Expense() => AmountTone.expense,
+      Transfer() => AmountTone.transfer,
+    };
+
+/// The time of day of [moment] (device time) as the platform writes it.
+String timeOfDayText(BuildContext context, DateTime moment) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(moment.toLocal()),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
+/// The day [day] and the time of [moment] as Home writes them: "Hôm nay,
+/// 10:15", "Hôm qua, …", or the day and the time ([recordDateTimeText]).
+/// The day is [day] (`occurredOn`), never derived from [moment].
+String dayAndTimeText(
+  BuildContext context,
+  AppLocalizations l10n,
+  AppLanguage language, {
+  required CalendarDay day,
+  required DateTime moment,
+  required DateTime today,
+}) => recordDateTimeText(
+  l10n,
+  language,
+  value: DateTime(day.year, day.month, day.day),
+  today: today,
+  time: timeOfDayText(context, moment),
+);
+
+/// Whether the row of [entry] waits to sync: its transaction or the fee of
+/// its transfer is in [pendingIds].
+bool isEntryPending(BookEntry entry, Set<String> pendingIds) =>
+    pendingIds.contains(entry.transaction.id) ||
+    (entry.fee != null && pendingIds.contains(entry.fee!.id));

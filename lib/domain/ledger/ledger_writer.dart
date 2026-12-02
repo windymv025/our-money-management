@@ -1,0 +1,414 @@
+import 'package:meta/meta.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/templates/template.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+
+/// What one write does to a ledger document (AD-12), stored in `write_op`.
+enum WriteOp {
+  /// Creates a document that does not exist yet.
+  create('create'),
+
+  /// Changes a live document; the later `edited_at` wins.
+  update('update'),
+
+  /// Soft-deletes a live document (`deleted_at`).
+  delete('delete'),
+
+  /// Brings a soft-deleted document back.
+  restore('restore'),
+
+  /// Pins a private-fund side of a transfer to another fund (Epic 6).
+  repin('repin'),
+
+  /// Moves a transaction out of its zone (AD-22, Epic 6).
+  moveOut('move_out'),
+
+  /// Moves a transaction into a zone (AD-22, Epic 6).
+  moveIn('move_in');
+
+  new(this.wireName);
+
+  /// The value stored in the `write_op` field.
+  final String wireName;
+
+  /// The operation stored as [value], or `null` when [value] is not one.
+  static WriteOp? fromWire(Object? value) {
+    for (final op in values) {
+      if (op.wireName == value) return op;
+    }
+    return null;
+  }
+}
+
+/// Finds the account with an ID among the accounts the writer can see, or
+/// returns `null` when there is none.
+///
+/// It must also return soft-deleted accounts: deleting or restoring a
+/// transaction of a deleted account still resolves its sides through it.
+typedef AccountLookup = Account? Function(String accountId);
+
+/// One change to one ledger document, as a use case asks for it.
+///
+/// `LedgerWriter` stamps the fields it owns (`editedAt`, `updatedBy`,
+/// `deletedAt`, and on a transaction create `createdBy` and `createdAt`)
+/// itself; the values a use case passes for them are ignored. On any other
+/// transaction change, `createdBy` and `createdAt` come from `before`.
+@immutable
+sealed class LedgerChange {
+  const new();
+
+  /// What the change does.
+  WriteOp get op;
+
+  /// The ID of the document the change writes.
+  String get id;
+}
+
+/// A change to a transaction (Giao dịch).
+final class TransactionChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics (`repin`, `move_out`, `move_in`),
+  /// which the writer refuses for now.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [transaction].
+  const new create(Transaction transaction)
+    : op = WriteOp.create,
+      after = transaction,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Transaction this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [transaction] (as stored).
+  const new delete(Transaction transaction)
+    : op = WriteOp.delete,
+      after = transaction,
+      before = null;
+
+  /// Restores the deleted [transaction] (as stored).
+  const new restore(Transaction transaction)
+    : op = WriteOp.restore,
+      after = transaction,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored transaction an update starts from; `null` for other
+  /// operations.
+  final Transaction? before;
+
+  /// The transaction to write: the new one for create and update, the
+  /// stored one for delete and restore.
+  final Transaction after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransactionChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'TransactionChange(${op.wireName}, $id)';
+}
+
+/// A change to an account (Tài khoản tiền), including funds.
+final class AccountChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses for now.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [account].
+  const new create(Account account)
+    : op = WriteOp.create,
+      after = account,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Account this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [account] (as stored).
+  const new delete(Account account)
+    : op = WriteOp.delete,
+      after = account,
+      before = null;
+
+  /// Restores the deleted [account] (as stored).
+  const new restore(Account account)
+    : op = WriteOp.restore,
+      after = account,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored account an update starts from; `null` for other operations.
+  final Account? before;
+
+  /// The account to write: the new one for create and update, the stored
+  /// one for delete and restore.
+  final Account after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'AccountChange(${op.wireName}, $id)';
+}
+
+/// A change to an account group (Story 3.4), always in the shared book.
+final class AccountGroupChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [group].
+  const new create(AccountGroup group)
+    : op = WriteOp.create,
+      after = group,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required AccountGroup this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [group] (as stored).
+  const new delete(AccountGroup group)
+    : op = WriteOp.delete,
+      after = group,
+      before = null;
+
+  /// Restores the deleted [group] (as stored).
+  const new restore(AccountGroup group)
+    : op = WriteOp.restore,
+      after = group,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored group an update starts from; `null` for other operations.
+  final AccountGroup? before;
+
+  /// The group to write: the new one for create and update, the stored one
+  /// for delete and restore.
+  final AccountGroup after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountGroupChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'AccountGroupChange(${op.wireName}, $id)';
+}
+
+/// A change to a category (Story 3.6), always in the shared book.
+final class CategoryChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [category].
+  const new create(Category category)
+    : op = WriteOp.create,
+      after = category,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Category this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [category] (as stored).
+  const new delete(Category category)
+    : op = WriteOp.delete,
+      after = category,
+      before = null;
+
+  /// Restores the deleted [category] (as stored).
+  const new restore(Category category)
+    : op = WriteOp.restore,
+      after = category,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored category an update starts from; `null` for other
+  /// operations.
+  final Category? before;
+
+  /// The category to write: the new one for create and update, the stored
+  /// one for delete and restore.
+  final Category after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CategoryChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'CategoryChange(${op.wireName}, $id)';
+}
+
+/// A change to a transaction template (Story 3.14), always in the shared
+/// book. The app creates, updates and deletes templates; there is no
+/// restore screen.
+final class TemplateChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [template].
+  const new create(TransactionTemplate template)
+    : op = WriteOp.create,
+      after = template,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({
+    required TransactionTemplate this.before,
+    required this.after,
+  }) : op = WriteOp.update;
+
+  /// Soft-deletes [template] (as stored).
+  const new delete(TransactionTemplate template)
+    : op = WriteOp.delete,
+      after = template,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored template an update starts from; `null` for other
+  /// operations.
+  final TransactionTemplate? before;
+
+  /// The template to write: the new one for create and update, the stored
+  /// one for delete.
+  final TransactionTemplate after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TemplateChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'TemplateChange(${op.wireName}, $id)';
+}
+
+/// A main change and the companion records that must be written in the
+/// same batch (AD-8), for example a transfer and its fee expense.
+///
+/// The writer never splits one operation over two batches.
+@immutable
+final class LedgerOperation {
+  /// Creates an operation of [primary] with its [companions].
+  const new(this.primary, {this.companions = const []});
+
+  /// The main change.
+  final LedgerChange primary;
+
+  /// Changes to the companion records of [primary]: the fee expense of a
+  /// transfer (`feeOf` set to the transfer's ID), or the debit cards
+  /// linked to a bank account that is deleted or restored (Story 3.16),
+  /// with the same operation.
+  final List<LedgerChange> companions;
+
+  /// [primary] followed by [companions].
+  List<LedgerChange> get changes => [primary, ...companions];
+}
+
+/// One batch the writer applied on the device: every document in it
+/// carries the same [writeId] and [editedAt] (AD-12, AD-20).
+@immutable
+final class LedgerBatch {
+  /// Creates a batch.
+  const new({
+    required this.writeId,
+    required this.editedAt,
+    required this.changes,
+    required this.confirmed,
+  });
+
+  /// The UUID v7 of the batch, in `write_id` of each of its documents.
+  final String writeId;
+
+  /// The device time of the batch, in `edited_at` of each of its documents.
+  final DateTime editedAt;
+
+  /// The changes of the batch with the fields the writer stamped
+  /// (`editedAt`, `updatedBy`, `deletedAt`), in the order they were asked.
+  final List<LedgerChange> changes;
+
+  /// Completes once the server took the batch ([Ok]) or refused it
+  /// (`Err(SyncRejectedFailure())`). It never completes with an error.
+  final Future<Result<void, Failure>> confirmed;
+}
+
+/// The single gate for every ledger write (AD-20).
+///
+/// It picks the zone (shared book or the writer's private zone) and the
+/// `pf:` alias (AD-4), adds the companion records (edit history, transfer
+/// side; AD-8), stamps the fields of the write protocol (AD-12) and splits
+/// the operations into batches that fit the lookup limit of the rules.
+abstract interface class LedgerWriter {
+  /// Writes [operations] in order.
+  ///
+  /// Completes once every batch is applied on the device, without waiting
+  /// for the server; each [LedgerBatch.confirmed] tells what the server
+  /// did. On a failure nothing is written: [NotFoundFailure] for an account
+  /// it cannot find, [PermissionDeniedFailure] for another member's private
+  /// fund, [InvalidDataFailure] for anything else that is not valid.
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  );
+}

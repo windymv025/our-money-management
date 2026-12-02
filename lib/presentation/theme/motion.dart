@@ -164,6 +164,7 @@ Future<T?> showAppModalBottomSheet<T>({
   bool useSafeArea = false,
   bool useRootNavigator = false,
   RouteSettings? routeSettings,
+  BoxConstraints? constraints,
 }) {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
@@ -195,6 +196,7 @@ Future<T?> showAppModalBottomSheet<T>({
       showDragHandle: showDragHandle,
       useSafeArea: useSafeArea,
       settings: routeSettings,
+      constraints: constraints,
       sheetAnimationStyle: reduce ? _reducedMotionSheetStyle : null,
     ),
   );
@@ -221,6 +223,7 @@ class _AppModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.showDragHandle,
     super.useSafeArea,
     super.settings,
+    super.constraints,
     super.sheetAnimationStyle,
   }) : super(transitionAnimationController: fadeController);
 

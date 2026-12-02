@@ -37,12 +37,17 @@ Future<void> showSignOutDialog(BuildContext context) async {
 /// - Every change synced: "Đăng xuất khỏi máy này?", "Huỷ" and "Đăng xuất".
 /// - Some changes not synced: "Còn N thay đổi chưa đồng bộ", "Huỷ" and
 ///   "Đồng bộ rồi đăng xuất" only. Choosing it shows "Đang đồng bộ, còn N
-///   thay đổi…" with a progress ring and keeps "Huỷ"; at 0 it signs out by
-///   itself, however long that takes.
+///   thay đổi…" (offline: "Đang chờ có mạng để đồng bộ N thay đổi…") with a
+///   progress ring and keeps "Huỷ"; at 0 it signs out by itself, however
+///   long that takes.
 /// - Signing out: "Đang đăng xuất…" with a progress ring, both buttons off,
 ///   and the dialog cannot be closed.
 /// - Signing out failed: "Không đăng xuất được. Hãy thử lại." and the
 ///   buttons on again.
+///
+/// While changes the server refused are kept on this device (every
+/// household, Story 3.12), the body adds "N thay đổi không đồng bộ được
+/// trên máy này sẽ bị bỏ khi đăng xuất.": signing out drops them.
 ///
 /// The content follows the count as it changes. Show it with
 /// [showSignOutDialog].
@@ -70,13 +75,23 @@ class SignOutDialog extends ConsumerWidget {
     final colors = context.appColors;
     final phase = ref.watch(signOutControllerProvider);
     final countValue = ref.watch(pendingChangeCountProvider).value;
+    final refused = ref.watch(
+      syncIssuesProvider.select((issues) => issues.value?.lostIfDropped() ?? 0),
+    );
     final count = countValue ?? 0;
     final pending = count > 0;
     final signingOut = phase == SignOutPhase.signingOut;
     final waiting = phase == SignOutPhase.waitingForSync;
+    final offline = ref.watch(
+      isOnlineProvider.select((online) => online.value == false),
+    );
     final status = switch (phase) {
       SignOutPhase.idle => null,
-      SignOutPhase.waitingForSync => _ProgressLine(l10n.signOutSyncing(count)),
+      SignOutPhase.waitingForSync => _ProgressLine(
+        offline
+            ? l10n.signOutWaitingForNetwork(count)
+            : l10n.signOutSyncing(count),
+      ),
       SignOutPhase.signingOut => _ProgressLine(l10n.signOutInProgress),
       SignOutPhase.failed => Semantics(
         liveRegion: true,
@@ -110,7 +125,10 @@ class SignOutDialog extends ConsumerWidget {
       },
       child: ConfirmDialog(
         title: pending ? l10n.signOutPendingTitle(count) : l10n.signOutTitle,
-        body: pending ? l10n.signOutPendingBody : l10n.signOutBody,
+        body: [
+          if (pending) l10n.signOutPendingBody else l10n.signOutBody,
+          if (refused > 0) l10n.signOutRejectedBody(refused),
+        ].join(' '),
         status: status,
         actions: [
           TextButton(

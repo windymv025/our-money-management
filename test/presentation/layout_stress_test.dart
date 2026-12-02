@@ -1,31 +1,56 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/sync/sync_issues.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
+import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
+import 'package:our_money/presentation/templates/template_form_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
+import '../support/book_harness.dart';
 import '../support/fake_auth_service.dart';
 import '../support/fake_consent_repository.dart';
 import '../support/fake_feature_flags.dart';
 import '../support/fake_home_screen_hint_service.dart';
 import '../support/fake_household_repository.dart';
+import '../support/ledger_fixtures.dart';
+import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
+import '../support/record_harness.dart' show typeOnKeypad;
+import '../support/sync_issues_fixtures.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
 const List<({String name, Size size, double textScale})> _layouts = [
@@ -35,7 +60,7 @@ const List<({String name, Size size, double textScale})> _layouts = [
   (name: '320×640, 100% text', size: Size(320, 640), textScale: 1),
 ];
 
-/// Every screen of Epic 1, S36, S5, S7, S3, S20 and S21 included, at
+/// Every screen of Epic 1, S36, S5, S7, S3, S20, S21 and S11 included, at
 /// 360×800 with 200% text and at 320×640 with 100% text, with every string
 /// 40% longer, in both languages (NFR-11, DESIGN "Co giãn chữ"): nothing
 /// overflows, so nothing needs a sideways scroll. An overflow is a Flutter
@@ -74,10 +99,12 @@ void main() {
           FakeHouseholdRepository? households,
           MemoryPendingChangesRepository? pendingChanges,
           FakeHomeScreenHintService? homeScreenHint,
+          LedgerBackend? ledger,
           bool settle = true,
         }) async {
           await pumpAuthApp(
             tester,
+            ledger: ledger,
             auth: auth ?? FakeAuthService.signedIn(),
             consent: consent,
             households: households,
@@ -268,6 +295,807 @@ void main() {
             }
           });
         }
+
+        testWidgets('S24 and Home with money accounts, the hidden section '
+            'open, then the reorder mode (Story 3.4)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedGroup(server, accountGroup('G', name: 'Ngân hàng Việt Nam'));
+          seedGroup(server, accountGroup('E', name: 'Trống', sortOrder: 1));
+          seedAccount(
+            server,
+            account(
+              'T',
+              name: 'Techcombank chi nhánh Hà Nội',
+              groupId: 'G',
+              initialBalance: vnd(-1234567890),
+            ).copyWith(includeInTotal: false),
+          );
+          seedAccount(
+            server,
+            account(
+              'D',
+              name: 'Thẻ ghi nợ Techcombank',
+              type: AccountType.debitCard,
+              linkedAccountId: 'T',
+              groupId: 'G',
+              sortOrder: 1,
+            ),
+          );
+          seedAccount(
+            server,
+            account('M', name: 'Ví MoMo', hidden: true, groupId: 'G'),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(tester, location: '/home', ledger: ledger);
+          expect(find.byType(AccountSections), findsOneWidget);
+          routerOf(tester).go('/household/accounts');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          await tester.scrollUntilVisible(
+            find.text(lengthened(strings.accountSectionHidden(1))),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(
+            find.text(lengthened(strings.accountSectionHidden(1))),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          // Back to the top, where the owner's buttons are.
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 5000),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(lengthened(strings.moneyAccountsReorderDone)),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('S29 with funds, the archived section open, and S25 '
+            'for a fund (Story 3.5)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account(
+              'F',
+              name: 'Quỹ chi tiêu nhà cho cả gia đình',
+              type: AccountType.fund,
+              initialBalance: vnd(-1234567890),
+            ),
+          );
+          seedAccount(
+            server,
+            account(
+              'A',
+              name: 'Quỹ du lịch đã lưu trữ',
+              type: AccountType.fund,
+              hidden: true,
+              sortOrder: 1,
+            ),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(tester, location: '/household/funds', ledger: ledger);
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          final archived = find.text(
+            lengthened(strings.fundsArchivedSection(1)),
+          );
+          await tester.scrollUntilVisible(
+            archived,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(archived);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/fund/new');
+          await tester.pumpAndSettle();
+          expect(find.byType(AccountFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S30 with two levels, the hidden section open, the '
+            'subcategories line, the reorder mode, and the category form '
+            '(Story 3.6)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedCategory(
+            server,
+            category('F', name: 'Ăn uống ngoài hàng với cả gia đình'),
+          );
+          seedCategory(
+            server,
+            category(
+              'M',
+              name: 'Đi chợ cuối tuần ở chợ đầu mối',
+              parentId: 'F',
+            ),
+          );
+          seedCategory(
+            server,
+            category('H', name: 'Nhà cửa', parentId: 'F', hidden: true),
+          );
+          final ledger = MemoryLedgerBackend(server);
+          await pumpAt(
+            tester,
+            location: '/household/categories',
+            ledger: ledger,
+            households: FakeHouseholdRepository.owner(
+              testHousehold(subcategoriesEnabled: false),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final strings = lookupAppLocalizations(locale);
+          final hidden = find.text(lengthened(strings.accountSectionHidden(1)));
+          await tester.scrollUntilVisible(
+            hidden,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(hidden);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 5000),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/category/edit/M');
+          await tester.pumpAndSettle();
+          expect(find.byType(CategoryFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/household/household-settings');
+          await tester.pumpAndSettle();
+          expect(find.byType(HouseholdSettingsBody), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('Home with the template row, S31 with templates, the '
+            'template form on the transfer tab with its reason, and S11 from '
+            'a template (Story 3.14)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account('W', name: 'Ví tiền mặt của cả gia đình'),
+          );
+          seedAccount(server, account('B', name: 'Tài khoản ngân hàng chính'));
+          seedAccount(
+            server,
+            account('U', name: 'Tài khoản đô la Mỹ', initialBalance: usd(0)),
+          );
+          seedCategory(
+            server,
+            category('F', name: 'Đi chợ cuối tuần ở chợ đầu mối'),
+          );
+          seedTemplate(
+            server,
+            template(
+              'T1',
+              name: 'Đi chợ cuối tuần cho cả nhà ăn',
+              amount: vnd(1234567890),
+              accountId: 'W',
+              categoryId: 'F',
+            ),
+          );
+          seedTemplate(
+            server,
+            template(
+              'T2',
+              name: 'Rút tiền',
+              kind: TransactionKind.transfer,
+              accountId: 'B',
+              // Another currency: the transfer tab shows its reason.
+              toAccountId: 'U',
+              sortOrder: 1,
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/home',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final chip = find.byKey(const ValueKey('template-chip-T1'));
+          await tester.scrollUntilVisible(
+            chip,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          routerOf(tester).go('/transaction/new/expense?template=T1');
+          await tester.pumpAndSettle();
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          for (final location in [
+            '/household/templates',
+            '/template/edit/T2',
+            '/template/new',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+            if (location == '/template/edit/T2') {
+              expect(
+                find.byKey(const ValueKey('template-form-save-reason')),
+                findsOneWidget,
+              );
+            }
+          }
+          expect(find.byType(TemplateFormScreen), findsOneWidget);
+        });
+
+        testWidgets('S25 for a debit card, with its field errors '
+            '(Story 3.4)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          await pumpAt(
+            tester,
+            location: '/money-account/new',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(AccountFormScreen), findsOneWidget);
+          final strings = lookupAppLocalizations(locale);
+          await tester.tap(find.byKey(const ValueKey('account-form-type')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(lengthened(strings.accountTypeDebitCard)).last,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('account-form-save')),
+          );
+          await tester.tap(find.byKey(const ValueKey('account-form-save')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(lengthened(strings.accountFormNameEmpty)),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('S11 with the reason under "Lưu", the keypad hidden, '
+            'and the category picker (Story 3.8)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedCategory(
+            server,
+            category('F', name: 'Ăn uống ngoài hàng với cả gia đình'),
+          );
+          seedCategory(
+            server,
+            category(
+              'M',
+              name: 'Đi chợ cuối tuần ở chợ đầu mối',
+              parentId: 'F',
+            ),
+          );
+          seedCategory(server, category('L', name: 'Đi lại', sortOrder: 1));
+          await pumpAt(
+            tester,
+            location: '/transaction/new/expense',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('record-form-save-reason')),
+            findsOneWidget,
+          );
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final field = find.byKey(const ValueKey('record-form-category'));
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          await tester.tap(field);
+          await tester.pumpAndSettle();
+          expect(find.byType(CategoryPickerSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('category-picker-F')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S11 with the note suggestions open (Story 3.15)', (
+          tester,
+        ) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedCategory(server, category('L', name: 'Đi lại'));
+          const long =
+              'Đi chợ Big C Thăng Long mua đồ ăn cả tuần cho gia đình, '
+              'sữa cho Bin và rau cho bữa tối cuối tuần';
+          const notes = [long, 'Đi chợ', 'Chợ đêm', 'Học phí Bin'];
+          for (final (index, note) in notes.indexed) {
+            seedTransaction(
+              server,
+              expense(
+                'N$index',
+                amount: vnd(10000),
+                account: owned('T'),
+                categoryId: 'L',
+                note: note,
+              ),
+            );
+          }
+          await pumpAt(
+            tester,
+            location: '/transaction/new/expense',
+            ledger: MemoryLedgerBackend(server),
+          );
+          // The background task gathers the notes of the ledger.
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpAndSettle();
+          final note = find.byKey(const ValueKey('record-form-note'));
+          await tester.ensureVisible(note);
+          await tester.pumpAndSettle();
+          await tester.enterText(note, 'chợ');
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('record-note-suggestions')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('note-suggestion-2')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S11 on the transfer tab with the fee open, and the '
+            'Đích picker with the source off (Story 3.9)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('T', name: 'Techcombank'));
+          seedAccount(
+            server,
+            account('M', name: 'Ví MoMo của cả nhà', sortOrder: 1),
+          );
+          seedCategory(server, category('P', name: 'Phí'));
+          seedTransaction(
+            server,
+            expense(
+              'last',
+              amount: vnd(1000),
+              account: owned('T'),
+              categoryId: 'P',
+              createdBy: testUser.uid,
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/transaction/new/transfer',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          final fee = find.byKey(const ValueKey('record-form-fee'));
+          await tester.ensureVisible(fee);
+          await tester.pumpAndSettle();
+          await tester.tap(fee);
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('record-form-fee-amount')),
+            '3300',
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final to = find.byKey(const ValueKey('record-form-to'));
+          await tester.ensureVisible(to);
+          await tester.pumpAndSettle();
+          await tester.tap(to);
+          await tester.pumpAndSettle();
+          expect(find.byType(AccountPickerSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S13, S12 (an expense, a transfer with a fee) and Home '
+            'with recent transactions (Story 3.10)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          for (final transaction in [
+            (bookExpense as Expense).copyWith(note: note),
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            bookFee,
+            expense(
+              'big',
+              amount: vnd(-123456789000),
+              categoryId: bookMarketId,
+              account: owned('long'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+              origin: TransactionOrigin.adjustment,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          final ledger = MemoryLedgerBackend(server);
+          final pending = MemoryPendingChangesRepository()
+            ..setPendingIds(testHouseholdId, {'tx-chi', 'big'});
+
+          // Scrolls to the end; whether a transaction row was built on
+          // the way.
+          Future<bool> scrollThrough() async {
+            final scrollable = find.byType(Scrollable).first;
+            var sawRow = false;
+            for (var i = 0; i < 12; i++) {
+              sawRow |= find.byType(TransactionRow).evaluate().isNotEmpty;
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+            return sawRow;
+          }
+
+          await pumpAt(
+            tester,
+            location: '/book',
+            ledger: ledger,
+            pendingChanges: pending,
+          );
+          expect(await scrollThrough(), isTrue);
+
+          for (final id in ['tx-chi', 'tx-ck', 'big']) {
+            routerOf(tester).go('/book/transaction/$id');
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            expect(
+              find.byType(TransactionDetailView),
+              findsOneWidget,
+              reason: id,
+            );
+            await scrollThrough();
+          }
+
+          routerOf(tester).go('/home');
+          await tester.pumpAndSettle();
+          expect(await scrollThrough(), isTrue);
+        });
+
+        testWidgets('S26 by day, by period and by year, and the balance '
+            'adjustment with a difference (Story 3.13)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+              initialBalance: vnd(-1234567890),
+            ).copyWith(hidden: true, includeInTotal: false),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            bookExpense,
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(from: owned('long')),
+            (bookFee as Expense).copyWith(account: owned('long')),
+            expense(
+              'big',
+              amount: vnd(-123456789000),
+              categoryId: bookMarketId,
+              account: owned('long'),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+              origin: TransactionOrigin.adjustment,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/household/accounts/long',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(AccountDetailBody), findsOneWidget);
+          final list = find.descendant(
+            of: find.byKey(const ValueKey('account-detail-list')),
+            matching: find.byType(Scrollable),
+          );
+          for (final mode in ['month', 'year']) {
+            // From the top, where the switcher is.
+            await tester.fling(list.first, const Offset(0, 3000), 3000);
+            await tester.pumpAndSettle();
+            final switcher = find.byKey(ValueKey('account-detail-mode-$mode'));
+            await tester.ensureVisible(switcher);
+            await tester.pumpAndSettle();
+            await tester.tap(switcher);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            for (var i = 0; i < 6; i++) {
+              await tester.drag(list.first, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+          }
+
+          routerOf(tester).go('/money-account/adjust/long');
+          await tester.pumpAndSettle();
+          expect(find.byType(BalanceAdjustmentScreen), findsOneWidget);
+          await typeOnKeypad(tester, '−987654321');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('balance-adjustment-difference')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('the delete dialog of S25 and S28 with a blocked card '
+            '(Story 3.16)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final item in [
+            account(
+              'T',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+            account(
+              'D',
+              name: 'Thẻ ghi nợ Techcombank chi nhánh Hà Nội',
+              type: AccountType.debitCard,
+              linkedAccountId: 'T',
+            ),
+            account('V', name: 'Vietcombank chi nhánh Thành phố Hồ Chí Minh'),
+            account(
+              'N',
+              name: 'Ngân hàng đã xoá chi nhánh Đà Nẵng',
+              deletedAt: DateTime.utc(2026, 11, 20, 12),
+            ),
+            account(
+              'C',
+              name: 'Thẻ ghi nợ của ngân hàng đã xoá chi nhánh Đà Nẵng',
+              type: AccountType.debitCard,
+              linkedAccountId: 'N',
+              deletedAt: DateTime.utc(2026, 11, 20, 12),
+            ),
+          ]) {
+            seedAccount(server, item);
+          }
+          for (final transaction in [
+            transfer('t1', amount: vnd(5000), from: owned('T'), to: owned('V')),
+            expense('d1', amount: vnd(5000), account: owned('D')),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/money-account/edit/T',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final delete = find.byKey(const ValueKey('account-form-delete'));
+          await tester.ensureVisible(delete);
+          await tester.pumpAndSettle();
+          await tester.tap(delete);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('account-delete-impact')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('account-delete-cancel')));
+          await tester.pumpAndSettle();
+
+          routerOf(tester).go('/money-account/deleted');
+          await tester.pumpAndSettle();
+          expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('deleted-account-blocked-C')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('S11 editing a transfer with a fee, S12 of a deleted '
+            'transaction and the trash (Story 3.11)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          final deletedAt = testNow.toUtc().subtract(const Duration(hours: 1));
+          final feeId = transferFeeId('tx-ck');
+          for (final transaction in [
+            (bookExpense as Expense).copyWith(note: note, deletedAt: deletedAt),
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            (bookFee as Expense).copyWith(id: feeId),
+            (bookTransfer as Transfer).copyWith(
+              id: 'tx-ck-2',
+              to: owned('long'),
+              amount: vnd(123456789000),
+              deletedAt: deletedAt,
+            ),
+            (bookFee as Expense).copyWith(
+              id: transferFeeId('tx-ck-2'),
+              feeOf: 'tx-ck-2',
+              deletedAt: deletedAt,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/transaction/edit/tx-ck',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(find.byType(RecordFormScreen), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('record-form-kind-locked')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          final hide = find.byKey(const ValueKey('record-form-hide-keypad'));
+          await tester.ensureVisible(hide);
+          await tester.pumpAndSettle();
+          await tester.tap(hide);
+          await tester.pumpAndSettle();
+          final feeAmount = find.byKey(
+            const ValueKey('record-form-fee-amount'),
+          );
+          await tester.ensureVisible(feeAmount);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          for (final location in [
+            '/book/transaction/tx-chi',
+            '/household/trash',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+            final scrollable = find.byType(Scrollable).first;
+            for (var i = 0; i < 8; i++) {
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: location);
+            }
+          }
+          expect(
+            find.byKey(const ValueKey('trash-restore-tx-ck-2')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('S12 with its edit history, rows that say their sync, '
+            'Home and the review (Story 3.12)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          const note =
+              'Đi chợ cuối tuần mua rau, thịt, cá và trái cây cho cả nhà';
+          final edited = (bookExpense as Expense).copyWith(
+            note: note,
+            amount: vnd(123456789000),
+            account: owned('long'),
+          );
+          for (final transaction in [
+            edited,
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            bookFee,
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          seedHistory(
+            server,
+            'h-edit',
+            before: bookExpense,
+            after: edited,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 10),
+          );
+          seedHistory(
+            server,
+            'h-lost',
+            before: bookExpense,
+            after: edited.copyWith(note: 'Cũ'),
+            by: 'test-uid',
+            at: localAt(bookToday, 20, 8),
+            rejectedVersion: true,
+          );
+          final issues = MemorySyncIssuesRepository(
+            issues: SyncIssues(
+              rejected: [
+                refusedChange(
+                  'w1',
+                  reason: RejectReason.olderEdit,
+                  transactions: [edited],
+                  changeCount: 3,
+                  announced: true,
+                ),
+                refusedChange(
+                  'w2',
+                  reason: RejectReason.clockSkew,
+                  transactions: [bookIncome],
+                  announced: true,
+                ),
+              ],
+            ),
+          );
+          await pumpAuthApp(
+            tester,
+            ledger: MemoryLedgerBackend(server),
+            auth: FakeAuthService.signedIn(),
+            syncIssues: issues,
+            location: '/book/transaction/tx-chi',
+            locale: locale,
+            size: layout.size,
+            textScale: layout.textScale,
+            longText: true,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('edit-history')), findsOneWidget);
+          for (final location in [
+            '/book/transaction/tx-chi',
+            '/book',
+            '/home',
+            '/sync-review',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+            final scrollable = find.byType(Scrollable).first;
+            for (var i = 0; i < 10; i++) {
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: location);
+            }
+          }
+        });
 
         for (final destination in AppDestination.values) {
           testWidgets('${destination.name} (${destination.path})', (

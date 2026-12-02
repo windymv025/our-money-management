@@ -41,8 +41,9 @@ int snapTextScalePercent(double scale) {
 }
 
 /// S34, settings (FR-1, FR-43, FR-44, NFR-11): the app language; under
-/// "Hiển thị" light or dark and the text size, with a preview line; and
-/// last, under "Tài khoản", the sign-in email and "Đăng xuất" (S36).
+/// "Hiển thị" light or dark and the text size, with a preview line; on
+/// expanded windows the link to the trash (S33); and last, under "Tài
+/// khoản", the sign-in email and "Đăng xuất" (S36).
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The
@@ -114,6 +115,14 @@ class _SettingsContent extends ConsumerWidget {
               const _TextSizeSection(),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
+              // On expanded windows the templates and the trash have no hub:
+              // they open from here (EXPERIENCE "Settings › Trash").
+              if (windowClassOf(context) == WindowClass.expanded) ...[
+                const SizedBox(height: AppSpacing.spaceSm),
+                const HubLinkRow(destination: AppDestination.templates),
+                const SizedBox(height: AppSpacing.spaceSm),
+                const HubLinkRow(destination: AppDestination.trash),
+              ],
               _SectionHeading(l10n.settingsAccountHeading),
               if (email != null && email.isNotEmpty) ...[
                 _GroupLabel(l10n.settingsSignedInEmail),

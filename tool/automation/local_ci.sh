@@ -71,6 +71,16 @@ step() {
 
 firebase_tools() { npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" "$@"; }
 
+# Runs a command against the Emulator: reuses one that already answers on the
+# Firestore port (run_epic.sh --batch keeps one running), else starts one.
+with_emulator() {
+  if curl -s -o /dev/null http://127.0.0.1:8080; then
+    bash -c "$1"
+  else
+    firebase_tools emulators:exec --project demo-ourmoney "$1"
+  fi
+}
+
 osv() {
   local bin=${OSV_SCANNER:-}
   [ -n "$bin" ] || bin=$(command -v osv-scanner || true)
@@ -99,8 +109,7 @@ functions_checks() {
 
 emulator_tests() {
   npm ci --prefix test/rules --silent &&
-    firebase_tools emulators:exec --project demo-ourmoney \
-      "npm --prefix functions test && npm --prefix test/rules test"
+    with_emulator "npm --prefix functions test && npm --prefix test/rules test"
 }
 
 e2e_web() {
@@ -109,7 +118,7 @@ e2e_web() {
   chromedriver --port=4444 >"$OUT/chromedriver.log" 2>&1 &
   driver_pid=$!
   sleep 2
-  firebase_tools emulators:exec --project demo-ourmoney \
+  with_emulator \
     "flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev"
   rc=$?
   kill "$driver_pid" 2>/dev/null || true

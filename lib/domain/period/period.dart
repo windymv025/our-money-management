@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 
 /// A period (Kỳ, FR-23): from its first day to its last day, both calendar
 /// days, and where a given day falls in it.
@@ -26,6 +27,12 @@ final class Period {
 
   /// How many days the period has.
   final int dayCount;
+
+  /// Whether [day] falls in this period, from [start] to [end] included.
+  bool contains(CalendarDay day) {
+    final midnight = day.utcMidnight;
+    return !midnight.isBefore(start) && !midnight.isAfter(end);
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -74,3 +81,27 @@ Period currentPeriod({required int startDay, required DateTime today}) {
 
 /// Whole days from [from] to [to], both UTC midnights.
 int _daysBetween(DateTime from, DateTime to) => to.difference(from).inDays;
+
+/// The first day of the week when the household has not chosen one: Monday.
+const int defaultWeekStartDay = DateTime.monday;
+
+/// The period that holds [day] when periods start on day [startDay] (1 to
+/// 28) of each month; [Period.dayNumber] is the place of [day] in it.
+///
+/// Group transactions by their `occurred_on` day only (AD-9), never by
+/// `occurred_at`.
+Period periodOf(CalendarDay day, {required int startDay}) =>
+    currentPeriod(startDay: startDay, today: day.utcMidnight);
+
+/// The first day of the week that holds [day], when weeks start on
+/// [weekStartDay] (`DateTime.monday` to `DateTime.sunday`).
+CalendarDay weekStartOf(
+  CalendarDay day, {
+  int weekStartDay = defaultWeekStartDay,
+}) {
+  assert(
+    weekStartDay >= DateTime.monday && weekStartDay <= DateTime.sunday,
+    'weekStartDay must be DateTime.monday to DateTime.sunday',
+  );
+  return day.addDays(-((day.weekday - weekStartDay) % DateTime.daysPerWeek));
+}
