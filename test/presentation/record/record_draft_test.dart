@@ -199,6 +199,33 @@ void main() {
     expect(find.byType(RecordFormScreen), findsNothing);
   });
 
+  testWidgets('a form opened by its link counts as the check of the run: '
+      'on Home with the draft kept, it does not open again', (tester) async {
+    await drafts.save(
+      testUser.uid,
+      testHouseholdId,
+      RecordDraft(
+        kind: TransactionKind.expense,
+        expression: '5000',
+        occurredOn: CalendarDay(2026, 11, 24),
+        minuteOfDay: 600,
+      ),
+    );
+    final router = await pumpRecord(
+      tester,
+      server,
+      drafts: drafts,
+      location: '/transaction/new/expense',
+    );
+    expect(find.byType(RecordFormScreen), findsOneWidget);
+
+    router.go('/home');
+    await tester.pumpAndSettle();
+    expect(_draftOf(drafts), isNotNull);
+    expect(currentPath(router), '/home');
+    expect(find.byType(RecordFormScreen), findsNothing);
+  });
+
   testWidgets('a draft wins over the kind of the link, and drops a '
       'category or account that can no longer be chosen', (tester) async {
     await drafts.save(
