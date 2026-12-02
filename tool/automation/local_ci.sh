@@ -81,6 +81,20 @@ with_emulator() {
   fi
 }
 
+# Browser-only tests (@TestOn('browser')). `flutter test --platform chrome`
+# hangs while loading on this Windows machine, even for an empty test, so
+# there the step is reported as skipped; GitHub Actions (Linux) runs it.
+browser_tests() {
+  local name="Browser tests (Web Locks)"
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+      RESULTS+=("| $name | ⏭️ skipped on Windows | 0s |")
+      log "$name: skipped (flutter test --platform chrome hangs on Windows)"
+      ;;
+    *) step "$name" flutter test --platform chrome test/services/impl/device_lock_web_test.dart ;;
+  esac
+}
+
 osv() {
   local bin=${OSV_SCANNER:-}
   [ -n "$bin" ] || bin=$(command -v osv-scanner || true)
@@ -203,6 +217,7 @@ check() {
   step "SDK imports (AD-1)" dart run tool/check_imports.dart
   step "Unit, widget and golden tests" flutter test
   step "FLAVOR dart-define test" flutter test --dart-define=FLAVOR=prod test/app/current_flavor_test.dart
+  browser_tests
   step "Dependency vulnerabilities (osv-scanner)" osv
   step "Functions lint and build" functions_checks
   step "Functions and Rules tests (Emulator)" emulator_tests
@@ -226,6 +241,7 @@ quick() {
   step "Analyze" flutter analyze
   step "SDK imports (AD-1)" dart run tool/check_imports.dart
   step "Unit, widget and golden tests" flutter test
+  browser_tests
   step "Functions lint and build" functions_checks
   step "Functions and Rules tests (Emulator)" emulator_tests
   printf '%s
