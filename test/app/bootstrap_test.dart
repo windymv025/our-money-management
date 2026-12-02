@@ -375,6 +375,12 @@ void main() {
         (outbox as LedgerOutbox).storage,
         isA<SessionAwareOutboxStorage>(),
       );
+      // It settles under the app's device lock, only while online.
+      expect(outbox.lock, same(container.read(deviceLockProvider)));
+      expect(
+        outbox.isOnline,
+        container.read(connectivityServiceProvider).isOnline,
+      );
       // The collapsed account groups stay on this device, in memory only
       // on a shared computer (Story 3.4).
       expect(

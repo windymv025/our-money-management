@@ -271,6 +271,14 @@ final class LedgerOutbox
   @visibleForTesting
   OutboxStorage get storage => _storage;
 
+  /// The lock a settle round runs under, for tests.
+  @visibleForTesting
+  DeviceLock get lock => _lock;
+
+  /// Whether the device is online, as a settle round asks it, for tests.
+  @visibleForTesting
+  Future<bool> Function() get isOnline => _isOnline;
+
   /// What waits now.
   PendingChanges get current => _pendingNow();
 
