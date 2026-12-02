@@ -520,6 +520,41 @@ void main() {
       expect(find.text(vi.accountGroupDelete), findsNothing);
     });
 
+    testWidgets('dragging an account handle gives the same order as "Lên"', (
+      tester,
+    ) async {
+      final server = _seeded();
+      await _pump(tester, server);
+      await tester.tap(find.text(vi.moneyAccountsReorder));
+      await tester.pumpAndSettle();
+
+      // Drag Vietcombank above Techcombank by its handle.
+      final handle = find
+          .descendant(
+            of: find.byKey(const ValueKey('reorder-account-V')),
+            matching: find.byIcon(Icons.drag_handle),
+          )
+          .first;
+      final above = tester
+          .getTopLeft(find.byKey(const ValueKey('reorder-account-T')))
+          .dy;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 50));
+      // Past the touch slop first, then up in small steps.
+      final distance = tester.getCenter(handle).dy - (above - 10);
+      for (var i = 0; i < 20; i++) {
+        await gesture.moveBy(Offset(0, -distance / 20));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      Object? sortOf(String path) =>
+          server.document('households/$testHouseholdId/$path')!['sort_order'];
+      expect(sortOf('accounts/V'), 0);
+      expect(sortOf('accounts/T'), 1);
+    });
+
     testWidgets('reorder mode: Lên / Xuống move accounts and groups, writing '
         'only what moved; "Chuyển tới nhóm…" moves an account last', (
       tester,
