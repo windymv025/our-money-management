@@ -3,14 +3,35 @@ title: 'Story 3.15: Gợi ý ghi chú'
 type: 'feature'
 created: '2026-12-02'
 baseline_revision: '5c89259c1d0f6b16acd3b4cc0eed8e06fbbc23db'
-status: 'in-progress'
+status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-14-mau-giao-dich-va-ghi-nhanh-tu-mau.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Nếu máy chủ từ chối vĩnh viễn một batch gợi ý, cache rollback làm harvester ghi lại mỗi ~2 giây kèm một báo lỗi.
+    evidence: |-
+      save() trả Ok khi batch vào hàng đợi; rollback phát snapshot mới → _onStored → _schedule → ghi lại. Chưa chỉ ra được trạng thái nào bị Rules từ chối: client chỉ ghi UUID v7 chữ thường, text đã trim ≤ 500 code unit (test Rules 500 ký tự tiếng Việt đạt), uid là chủ. Cần một document thật bị từ chối (vd. household_id cũ không phải UUID v7) để xác nhận.
+    location: >-
+      lib/domain/transactions/note_suggestion_harvester.dart:63
+    severity: medium (unverified)
+  - summary: >-
+      Nhãn "N gợi ý" dùng Semantics(liveRegion) trên node mới xuất hiện; TalkBack/ARIA có thể không đọc khi danh sách vừa hiện.
+    evidence: |-
+      Widget test chỉ kiểm cờ liveRegion và nhãn, không kiểm thông báo thật. Cần thử TalkBack trên Android và trình đọc màn hình trên web.
+    location: >-
+      lib/presentation/record/note_suggestion_field.dart
+    severity: medium (unverified)
+  - summary: >-
+      endMembership đọc và xoá mọi gợi ý của Hộ trong một transaction; người dùng có hàng nghìn gợi ý có thể chạm giới hạn kích thước/thời gian transaction.
+    evidence: |-
+      Test Functions chỉ seed vài document. Cần thử removeMember/leaveHousehold với vài nghìn document trên Emulator để xác nhận.
+    location: >-
+      functions/src/commands/end_membership.ts:108
+    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -113,6 +134,41 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-02 — Review pass
+- verdicts: 31 findings — high 0, medium 3, low 17, false 6, maybe-false 5
+- findings:
+  - `[maybe-false]` `[defer]` (Blind) Máy chủ từ chối batch → vòng ghi lại + báo lỗi mỗi ~2 giây — chưa chỉ ra trạng thái bị Rules từ chối (UUID v7, text ≤ 500, chủ); cần một document thật bị từ chối; ghi vào `deferred`.
+  - `[low]` `[reject]` (Blind) Lỗi đọc bị nuốt, harvester dừng cả phiên — stream lỗi chỉ khi lỗi vĩnh viễn (thiếu chỉ mục, deploy cùng rules); người dùng chỉ mất gợi ý; thêm báo lỗi đọc là thêm nhánh cho ca hiếm.
+  - `[false]` (Blind) Gợi ý không bị rút khi Giao dịch nguồn bị xoá — intent định nghĩa gợi ý là "ghi chú đã dùng"; xoá/đặt lại là Story 13.4.
+  - `[low]` `[reject]` (Blind) Rules không kiểm membership còn hiệu lực của `household_id` — Design Notes đã chấp nhận máy offline ghi lại vài document, chúng chỉ chứa ghi chú máy đó đã có; thêm `exists()` tốn một lần đọc mỗi lần ghi.
+  - `[low]` `[reject]` (Blind) Collection tăng không giới hạn, khoá ngoài cửa sổ 500 tạo document trùng — cần > 500 ghi chú khác nhau trong một Hộ; trùng được khử khi đọc; sửa cần truy vấn thêm.
+  - `[low]` `[reject]` (Blind) Không chuẩn hoá Unicode (NFC/NFD) cho khoá — bàn phím di động và Unikey mặc định đều dựng sẵn; Dart không có normalize sẵn và không được thêm package.
+  - `[false]` (Blind) `last_used_at` là giờ sửa chứ không phải giờ dùng — đúng như intent (`lastUsedAt` = `editedAt` mới nhất).
+  - `[low]` `[reject]` (Blind) Form dựng lại theo mỗi snapshot, `_matches` tính nhiều lần mỗi phím — 500 chuỗi ngắn, chi phí không đáng kể; snapshot chỉ đến khi harvester ghi.
+  - `[low]` `[patch]` (Blind) Độ dài 500 chỉ test bằng ASCII — đã thêm test Rules `'ệ'.repeat(500)` đạt, 501 bị từ chối (282/282 đạt).
+  - `[medium]` `[patch]` (Blind) Provider mới không có test — cùng gốc với dòng Verification Gap #3; đã thêm test vòng đời ở `test/app/ledger_providers_test.dart`.
+  - `[low]` `[reject]` (Blind) Ô bị tắt, kẹp hàng chọn khi danh sách co, ↓ trong ghi chú nhiều dòng — ô tắt không giữ tiêu điểm nên danh sách đã ẩn; ↓/↑ khi danh sách hiện là hành vi intent yêu cầu; kẹp chỉ là phòng thủ.
+  - `[maybe-false]` `[defer]` (Blind) liveRegion trên node mới có thể không được đọc — intent yêu cầu `Semantics(liveRegion)`; cần thử TalkBack; ghi vào `deferred`.
+  - `[low]` `[reject]` (Blind) `screenshots.dart` bắt mọi `PlatformException` trên Android — ảnh Android không dùng cho kiểm tra nào; mất một ảnh không che lỗi ứng dụng.
+  - `[maybe-false]` `[defer]` (Edge) Cùng gốc với dòng đầu (vòng ghi lại khi bị từ chối) — như trên.
+  - `[low]` `[reject]` (Edge) Khoá ngoài cửa sổ 500 tạo document mới — như dòng Blind về tăng trưởng.
+  - `[maybe-false]` `[defer]` (Edge) Transaction `endMembership` quá lớn với rất nhiều gợi ý — cần thử vài nghìn document; ghi vào `deferred`.
+  - `[low]` `[patch]` (Edge) Sau Esc ở T, sửa rồi gõ lại đúng T thì danh sách vẫn ẩn — `_textChanged` xoá `_closedFor` khi văn bản khác nó; thêm widget test "big" → "bigx" → "big".
+  - `[false]` (Edge) `_runner.run` lỗi làm `_running` kẹt — `BackgroundTaskRunner.run` "Never throws": bắt mọi lỗi và trả `failed`.
+  - `[low]` `[reject]` (Edge) Ký tự ngoài BMP trước đoạn khớp bị coi là không phải chữ — chữ cái ngoài BMP gần như không có trong ghi chú tiếng Việt; emoji vốn không phải chữ.
+  - `[medium]` `[patch]` (Verification gap) Ánh xạ snapshot của adapter Firestore (`fromServer`, lọc Hộ, lọc ID) không có test — tách hàm thuần `storedNoteSuggestionsFromDocs`, `watch` dùng nó; 3 test mới.
+  - `[low]` `[patch]` (Verification gap) Đường lỗi đọc chưa test ở harvester và S11 — thêm test harvester (`addError` → không ghi, không lỗi chưa bắt) và widget test (`watch` lỗi → S11 mở, không danh sách).
+  - `[medium]` `[patch]` (Verification gap) Provider không được test khi đổi Hộ/đăng xuất — thêm test: đổi Hộ chỉ còn gợi ý Hộ mới, harvester cũ bị huỷ; đăng xuất → `[]`, harvester `null`.
+  - `[low]` `[patch]` (Intent) Danh sách đóng theo giá trị văn bản, không theo lần đổi — cùng gốc với dòng Edge về Esc; sửa như trên.
+  - `[false]` (Intent) Bỏ gợi ý trùng phân biệt hoa thường — intent nói "trùng y hệt"; gợi ý khác hoa thường có thể sửa chữ hoa.
+  - `[low]` `[reject]` (Intent) "Enter → xuống dòng" chỉ kiểm phím không bị chặn — chèn dòng mới do TextField của framework làm, test không mô phỏng được qua phím.
+  - `[low]` `[reject]` (Intent) "Gom từ người khác" chỉ test ở mức hàm thuần — harvester không phân biệt người ghi; test domain `createdBy: 'u-other'` đã thêm.
+  - `[false]` (Intent) "Quỹ riêng" của người khác không có test loại trừ — loại trừ là cấu trúc: Rules `private/{membership_id}` chỉ cho chính membership đọc, đã có test Rules sổ.
+  - `[low]` `[reject]` (Intent) "Offline" không test trên cache thật — ghi cache ngay là hành vi SDK; cổng `fromServer` đã có test harvester.
+  - `[maybe-false]` `[defer]` (Intent) Vòng ghi lại khi bị từ chối chỉ xảy ra với adapter thật — cùng gốc với dòng đầu.
+  - `[low]` `[reject]` (Intent) E2E không kiểm tiêu điểm/bàn phím sau khi chạm — widget test kiểm `testTextInput.isVisible` và tiêu điểm.
+  - `[false]` (Intent) Chỉ mục ghép không được test — Emulator không kiểm chỉ mục; chỉ mục deploy cùng rules/functions theo docs.
+
 ## Design Notes
 
 - **Kho gom từ `LedgerStore`, không chỉ từ lúc mình lưu:** AC nói gợi ý lấy từ "Giao dịch Người dùng được xem trong Hộ" (gồm Giao dịch của người khác), còn AD-3 và Story 13.4 đòi gợi ý là dữ liệu riêng của Người dùng ở `users/{uid}/note_suggestions` mà đặt lại được. Gom từ `LedgerStore` thoả cả hai, và tự loại Quỹ riêng của người khác vì adapter chỉ gộp vùng riêng của chính mình (AD-4). Story 13.4 sẽ thêm mốc đặt lại để không gom lại ghi chú cũ.
@@ -132,3 +188,46 @@ deferred: []
 - `npm --prefix functions run lint` và `npm --prefix functions run build` -- expected: đạt.
 - Emulator đang chạy sẵn (không chạy `emulators:exec`/`emulators:start`): `npm --prefix functions test` và `npm --prefix test/rules test` -- expected: fail 0.
 - Emulator đang chạy sẵn, Android emulator: `flutter test integration_test --flavor dev` -- expected: đạt, gồm bước `_noteSuggestions`.
+
+## Auto Run Result
+
+Status: done
+
+**Tóm tắt:** Ô Ghi chú ở S11 gợi ý tối đa 5 ghi chú đã dùng trong Hộ đang mở (khớp không dấu, đoạn khớp đậm, chạm hoặc ↑/↓ + Enter để điền, Esc đóng danh sách mà form vẫn mở). Kho `users/{uid}/note_suggestions` do một tác vụ nền trên máy của chính người dùng gom từ `LedgerStore`. Rules, chỉ mục ghép, và `leaveHousehold`/`removeMember` xoá gợi ý của Hộ đó.
+
+**File thay đổi:**
+- `lib/domain/transactions/note_suggestions.dart`: entity, hằng, `noteSuggestionKey`, `foldForSearch`, `suggestNotes`, `harvestNoteSuggestions`.
+- `lib/domain/transactions/note_suggestion_repository.dart`: port `NoteSuggestionRepository`, `StoredNoteSuggestions`.
+- `lib/domain/transactions/note_suggestion_harvester.dart`: tác vụ nền (debounce 2 giây, khoá thiết bị, chờ snapshot máy chủ).
+- `lib/data/firestore/firestore_note_suggestion_repository.dart`: adapter Firestore (truy vấn có `limit(500)`, ghi batch không chờ máy chủ, hàm thuần `storedNoteSuggestionsFromDocs`).
+- `lib/data/memory/memory_note_suggestion_repository.dart`: adapter bộ nhớ.
+- `lib/app/providers.dart`, `app.dart`, `bootstrap.dart`: 3 provider, giữ harvester sống, override Firestore.
+- `lib/presentation/record/note_suggestion_field.dart` (mới), `record_form_screen.dart`: ô Ghi chú có danh sách gợi ý.
+- `lib/l10n/app_vi.arb`, `app_en.arb`, `test/support/long_text_localizations.dart`: `recordNoteSuggestionCount`.
+- `firestore.rules`, `firestore.indexes.json`: rule `note_suggestions`, chỉ mục ghép.
+- `functions/src/commands/end_membership.ts`, `functions/src/command/define_command.ts`: xoá gợi ý khi membership kết thúc.
+- `docs/firebase-environments.md`: mục "Note suggestions (Story 3.15)".
+- `integration_test/app_test.dart`: bước `_noteSuggestions` (ảnh `27a`, `27b`), adapter Firestore trong danh sách override.
+- `integration_test/support/screenshots.dart`: ảnh Android chụp lỗi (PixelCopy) không làm hỏng cả lần chạy.
+- Test: `test/domain/transactions/note_suggestions_test.dart`, `note_suggestion_harvester_test.dart`, `test/data/firestore/firestore_note_suggestion_repository_test.dart`, `test/presentation/record/note_suggestion_field_test.dart` (+ golden Windows/Linux), `test/presentation/layout_stress_test.dart`, `test/app/ledger_providers_test.dart`, `test/rules/firestore.test.ts`, `functions/test/remove_member.test.ts`, `leave_household.test.ts`, `functions/test/support/members.ts`.
+
+**Review:** 31 phát hiện (medium 3, low 17, false 6, maybe-false 5).
+- Patch (6 nhóm): danh sách mở lại khi văn bản đổi sau Esc (low); tách và test ánh xạ snapshot Firestore (medium); test đường lỗi đọc ở harvester và S11 (low); test vòng đời provider khi đổi Hộ/đăng xuất (medium); test Rules độ dài 500 ký tự tiếng Việt (low); test domain "Gom từ người khác" thêm ở bước Verify.
+- Deferred (3, đều medium chưa xác nhận): vòng ghi lại nếu máy chủ từ chối batch; `liveRegion` trên node mới có thể không được đọc; transaction `endMembership` với rất nhiều gợi ý.
+- Bị loại: xem từng dòng và lý do ở Review Triage Log.
+
+**Follow-up review:** `true`. Đã patch 2 nhóm medium, 0 high. Rủi ro chưa kiểm chứng: Story 3.15 chưa chạy E2E trên web (headless Chrome như CI). Lần chạy web cục bộ của subagent hỏng ở bước phí chuyển khoản của Story 3.9 ("Phí / 3.300 ₫ · Phí" không tìm thấy), trước bước 3.15, và chưa so được với baseline 3.14.
+
+**Verification:**
+- `flutter pub get`, `dart run build_runner build`: đạt (subagent).
+- `dart format --set-exit-if-changed` (mọi file Dart): exit 0.
+- `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test`: 2952 đạt, 1 bỏ qua (golden ngoài nền tảng). Golden Linux và stress 200% trong WSL Ubuntu: 160/160 (subagent, trước patch; patch không đổi giao diện).
+- `npm --prefix functions run lint` / `build`: đạt. `npm --prefix functions test`: 313/313.
+- `npm --prefix test/rules test`: 282/282. Chạy với `PROJECT_ID` tạm là `demo-ourmoney-verify`, rồi hoàn nguyên file, vì project `demo-ourmoney` trên Emulator chung có một listen stream chết từ 05:43. Stream này làm `clearFirestore` trả HTTP 500 (lỗi Emulator: `Stream is already completed` trong `firestore-debug.log`).
+- Android (`emulator-5554`), `flutter test integration_test/app_test.dart --flavor dev`: lần 1 hỏng chập chờn ở bước đăng nhập Story 1.x (`pumpAndSettle timed out`, không có lỗi Emulator lúc đó); lần 2 đạt toàn bộ, gồm `_noteSuggestions`. 54 contract test Android đạt (subagent).
+
+**Rủi ro còn lại:**
+- Emulator chung cần khởi động lại (việc của người vận hành): khi `demo-ourmoney` còn listen stream chết, `npm --prefix test/rules test` sẽ hỏng ở `clearFirestore` trong mọi phiên sau, gồm cả gate của `run_epic.sh`.
+- Web E2E chưa được kiểm (xem Follow-up review).
+- Chỉ mục ghép phải deploy cùng rules/functions; thiếu nó thì S11 không có gợi ý và harvester dừng tới phiên sau.

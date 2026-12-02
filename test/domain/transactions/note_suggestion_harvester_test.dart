@@ -250,6 +250,27 @@ void main() {
     });
   });
 
+  test('a failed read of the stored suggestions writes nothing and throws '
+      'nothing', () {
+    final uncaught = <Object>[];
+    runZonedGuarded(() {
+      fakeAsync((async) {
+        start();
+        final repository = _ManualRepository();
+        final task = harvester(repository);
+        // For example the index is not deployed yet.
+        repository.reads.addError(StateError('failed-precondition'));
+        source.deliver([_noted('t1', 'Đi chợ')]);
+        async.elapse(_delay * 2);
+        expect(repository.saves, isEmpty);
+        unawaited(task.dispose());
+        unawaited(store.dispose());
+        async.flushMicrotasks();
+      });
+    }, (error, _) => uncaught.add(error));
+    expect(uncaught, isEmpty);
+  });
+
   test('waits until the ledger is loaded and synced from the server', () {
     fakeAsync((async) {
       start();

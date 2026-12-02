@@ -78,6 +78,27 @@ Map<String, Object?> noteSuggestionToMap(NoteSuggestion suggestion) => {
   noteSuggestionLastUsedAtField: Timestamp.fromDate(suggestion.lastUsedAt),
 };
 
+/// The stored suggestions of household [householdId] in one answer of the
+/// query: each document of [docs] with the shape of [noteSuggestionFromMap],
+/// whose `id` is its document ID and whose `household_id` is
+/// [householdId], in order; the others left out. `fromServer` is
+/// `!isFromCache`.
+///
+/// Pure: it knows nothing of Firestore, so it is tested without it.
+StoredNoteSuggestions storedNoteSuggestionsFromDocs(
+  Iterable<({String id, Map<String, Object?> data})> docs, {
+  required String householdId,
+  required bool isFromCache,
+}) => StoredNoteSuggestions(
+  items: List.unmodifiable([
+    for (final doc in docs)
+      if (noteSuggestionFromMap(doc.data) case final suggestion?
+          when suggestion.id == doc.id && suggestion.householdId == householdId)
+        suggestion,
+  ]),
+  fromServer: !isFromCache,
+);
+
 /// [suggestions] in batches of at most [noteSuggestionBatchSize], in order.
 List<List<NoteSuggestion>> noteSuggestionBatches(
   List<NoteSuggestion> suggestions,
@@ -142,15 +163,10 @@ class FirestoreNoteSuggestionRepository implements NoteSuggestionRepository {
       return Stream.error(error, stack);
     }
     return snapshots.map(
-      (snapshot) => StoredNoteSuggestions(
-        items: List.unmodifiable([
-          for (final doc in snapshot.docs)
-            if (noteSuggestionFromMap(doc.data()) case final suggestion?
-                when suggestion.id == doc.id &&
-                    suggestion.householdId == householdId)
-              suggestion,
-        ]),
-        fromServer: !snapshot.metadata.isFromCache,
+      (snapshot) => storedNoteSuggestionsFromDocs(
+        [for (final doc in snapshot.docs) (id: doc.id, data: doc.data())],
+        householdId: householdId,
+        isFromCache: snapshot.metadata.isFromCache,
       ),
     );
   }

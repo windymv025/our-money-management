@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
+import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
+import 'package:our_money/domain/transactions/note_suggestions.dart';
 
 import '../support/fake_auth_service.dart';
 import '../support/fake_household_repository.dart';
@@ -24,6 +32,7 @@ ProviderContainer _container({
   required FakeAuthService auth,
   required FakeHouseholdRepository households,
   LedgerBackend? backend,
+  List<Override> overrides = const [],
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -33,6 +42,7 @@ ProviderContainer _container({
         FakeUserSettingsRepository(),
       ),
       if (backend != null) ledgerBackendProvider.overrideWithValue(backend),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -43,6 +53,38 @@ ProviderContainer _container({
     ..listen(ledgerStoreProvider, (_, _) {})
     ..listen(ledgerStateProvider, (_, _) {});
   return container;
+}
+
+/// Note suggestions in memory that count, per household, the listeners of
+/// [watch] still listening.
+final class _TrackedRepository implements NoteSuggestionRepository {
+  final MemoryNoteSuggestionRepository inner = MemoryNoteSuggestionRepository();
+  final Map<String, int> listening = {};
+
+  @override
+  Stream<StoredNoteSuggestions> watch(String uid, String householdId) {
+    late final StreamController<StoredNoteSuggestions> controller;
+    StreamSubscription<StoredNoteSuggestions>? reads;
+    controller = StreamController(
+      onListen: () {
+        listening[householdId] = (listening[householdId] ?? 0) + 1;
+        reads = inner
+            .watch(uid, householdId)
+            .listen(controller.add, onError: controller.addError);
+      },
+      onCancel: () {
+        listening[householdId] = listening[householdId]! - 1;
+        return reads?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<Result<void, Failure>> save(
+    String uid,
+    List<NoteSuggestion> suggestions,
+  ) => inner.save(uid, suggestions);
 }
 
 void main() {
@@ -202,5 +244,63 @@ void main() {
       ),
       BackgroundTaskOutcome.ran,
     );
+  });
+
+  test('note suggestions and their harvester follow the open household; '
+      'sign-out leaves none', () async {
+    final repository = _TrackedRepository();
+    repository.inner.seed('user-a', [
+      NoteSuggestion(
+        id: 'n-old',
+        householdId: _olderId,
+        text: 'Đi chợ',
+        lastUsedAt: DateTime.utc(2026, 12),
+      ),
+      NoteSuggestion(
+        id: 'n-new',
+        householdId: _newerId,
+        text: 'Học phí',
+        lastUsedAt: DateTime.utc(2026, 12),
+      ),
+    ]);
+    final container =
+        _container(
+            auth: auth,
+            households: households,
+            backend: MemoryLedgerBackend(server),
+            overrides: [
+              noteSuggestionRepositoryProvider.overrideWithValue(repository),
+            ],
+          )
+          ..listen(noteSuggestionsProvider, (_, _) {})
+          ..listen(noteSuggestionHarvesterProvider, (_, _) {});
+    List<String>? texts() => container
+        .read(noteSuggestionsProvider)
+        .value
+        ?.map((suggestion) => suggestion.text)
+        .toList();
+
+    await pumpEventQueue();
+    expect(texts(), ['Học phí']);
+    final first = container.read(noteSuggestionHarvesterProvider);
+    expect(first, isNotNull);
+    // The list and the harvester.
+    expect(repository.listening[_newerId], 2);
+
+    container.read(preferredHouseholdIdProvider.notifier).set(_olderId);
+    await pumpEventQueue();
+    expect(texts(), ['Đi chợ']);
+    final second = container.read(noteSuggestionHarvesterProvider);
+    expect(second, isNotNull);
+    expect(second, isNot(same(first)));
+    // The old harvester stopped listening: it was disposed.
+    expect(repository.listening[_newerId], 0);
+    expect(repository.listening[_olderId], 2);
+
+    auth.emit(null);
+    await pumpEventQueue();
+    expect(texts(), isEmpty);
+    expect(container.read(noteSuggestionHarvesterProvider), isNull);
+    expect(repository.listening[_olderId], 0);
   });
 }

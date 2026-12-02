@@ -56,7 +56,8 @@ class NoteSuggestionField extends StatefulWidget {
   State<NoteSuggestionField> createState() => _NoteSuggestionFieldState();
 }
 
-class _NoteSuggestionFieldState extends State<NoteSuggestionField> {
+class _NoteSuggestionFieldState extends State<NoteSuggestionField>
+    with WidgetsBindingObserver {
   /// The text the list was closed for (filled in, or Esc); it shows again
   /// once the text differs.
   String? _closedFor;
@@ -68,6 +69,7 @@ class _NoteSuggestionFieldState extends State<NoteSuggestionField> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _text = widget.controller.text;
     widget.controller.addListener(_textChanged);
     widget.focusNode
@@ -97,6 +99,7 @@ class _NoteSuggestionFieldState extends State<NoteSuggestionField> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_textChanged);
     widget.focusNode.removeListener(_focusChanged);
     if (widget.focusNode.onKeyEvent == _onKey) {
@@ -112,6 +115,9 @@ class _NoteSuggestionFieldState extends State<NoteSuggestionField> {
     setState(() {
       _text = text;
       _chosen = null;
+      // The list was closed for an earlier text: it shows again from now
+      // on, even if the text comes back to that one.
+      if (_closedFor != text) _closedFor = null;
     });
   }
 
@@ -183,22 +189,33 @@ class _NoteSuggestionFieldState extends State<NoteSuggestionField> {
   }
 
   @override
+  void didChangeMetrics() {
+    // The system keyboard slides in after the field takes the focus, and
+    // the Scaffold shrinks the form under it frame by frame: keep the list
+    // in view while it moves.
+    if (_listShown) _keepListVisible();
+  }
+
+  /// After this frame, scrolls the form so all of the list shows, above the
+  /// system keyboard and the Save bar.
+  void _keepListVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final listContext = _listKey.currentContext;
+      if (!mounted || listContext == null) return;
+      final list = listContext.findRenderObject();
+      if (list == null || !list.attached) return;
+      Scrollable.maybeOf(listContext)?.position.ensureVisible(
+        list,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final matches = _matches;
     final shows = _showsList(matches);
-    if (shows && !_listShown) {
-      // The list just opened: scroll the form so all of it shows.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final listContext = _listKey.currentContext;
-        if (!mounted || listContext == null) return;
-        final list = listContext.findRenderObject();
-        if (list == null) return;
-        Scrollable.maybeOf(listContext)?.position.ensureVisible(
-          list,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        );
-      });
-    }
+    if (shows && !_listShown) _keepListVisible();
     _listShown = shows;
     return Column(
       mainAxisSize: MainAxisSize.min,

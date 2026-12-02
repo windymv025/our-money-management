@@ -7,6 +7,9 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
@@ -287,6 +290,41 @@ void main() {
     expect(find.text(vi.recordDiscardTitle), findsOneWidget);
   });
 
+  testWidgets('after Esc the list shows again once the text changed, even '
+      'back to the same text', (tester) async {
+    await pumpForm(tester);
+    await _typeNote(tester, 'big');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_list), findsNothing);
+
+    await _typeNote(tester, 'bigx');
+    expect(find.byKey(_list), findsNothing);
+    await _typeNote(tester, 'big');
+    expect(find.byKey(_list), findsOneWidget);
+    expect(_rowTexts(tester), ['Big C Thăng Long', 'Big C – sữa cho Bin']);
+  });
+
+  testWidgets('a failed read of the suggestions: S11 opens, takes a note and '
+      'shows no list', (tester) async {
+    await pumpRecord(
+      tester,
+      server,
+      overrides: [
+        noteSuggestionRepositoryProvider.overrideWithValue(
+          _FailingRepository(),
+        ),
+      ],
+    );
+    await openWithFab(tester);
+    expect(find.byType(RecordFormScreen), findsOneWidget);
+
+    await _typeNote(tester, 'big');
+    expect(_noteValue(tester).text, 'big');
+    expect(find.byKey(_list), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the list hides when the field loses the focus', (tester) async {
     await pumpForm(tester);
     await _typeNote(tester, 'big');
@@ -294,6 +332,28 @@ void main() {
     await tapShown(tester, find.byKey(recordAmount));
     expect(_noteFocused(tester), isFalse);
     expect(find.byKey(_list), findsNothing);
+  });
+
+  testWidgets('the list stays above the Save bar while the system keyboard '
+      'slides in', (tester) async {
+    addTearDown(tester.view.resetViewInsets);
+    await pumpForm(tester);
+    await _typeNote(tester, 'big');
+    expect(find.byKey(_list), findsOneWidget);
+
+    // The keyboard comes in over a few frames, after the list opened.
+    for (final inset in [120.0, 240.0, 320.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    final saveTop = tester.getRect(find.byKey(recordSave)).top;
+    expect(
+      tester.getRect(find.byKey(_list)).bottom,
+      lessThanOrEqualTo(saveTop),
+    );
+    expect(_row(1).hitTestable(), findsOneWidget);
   });
 
   testWidgets('expanded: the panel shows the list under its note field', (
@@ -327,4 +387,17 @@ void main() {
       ),
     );
   }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+}
+
+/// Suggestions that cannot be read, as when the index is not deployed.
+final class _FailingRepository implements NoteSuggestionRepository {
+  @override
+  Stream<StoredNoteSuggestions> watch(String uid, String householdId) =>
+      Stream.error(StateError('failed-precondition'));
+
+  @override
+  Future<Result<void, Failure>> save(
+    String uid,
+    List<NoteSuggestion> suggestions,
+  ) async => const Ok(null);
 }

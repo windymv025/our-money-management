@@ -88,6 +88,54 @@ void main() {
     });
   });
 
+  group('storedNoteSuggestionsFromDocs', () {
+    ({String id, Map<String, Object?> data}) doc(
+      String id, {
+      Map<String, Object?>? data,
+    }) => (id: id, data: data ?? noteSuggestionToMap(_suggestion(id)));
+
+    test('an answer from the cache is not from the server', () {
+      final stored = storedNoteSuggestionsFromDocs(
+        [doc('s1')],
+        householdId: _hid,
+        isFromCache: true,
+      );
+      expect(stored.fromServer, isFalse);
+      expect(stored.items, [_suggestion('s1')]);
+    });
+
+    test('an answer from the server is', () {
+      final stored = storedNoteSuggestionsFromDocs(
+        const [],
+        householdId: _hid,
+        isFromCache: false,
+      );
+      expect(stored.fromServer, isTrue);
+      expect(stored.items, isEmpty);
+    });
+
+    test('keeps the order and leaves out an id other than the document ID, '
+        'another household and a broken document', () {
+      final otherHousehold = noteSuggestionToMap(
+        _suggestion('s4').copyWith(householdId: 'other-household'),
+      );
+      final broken = {...noteSuggestionToMap(_suggestion('s5'))}
+        ..remove('last_used_at');
+      final stored = storedNoteSuggestionsFromDocs(
+        [
+          doc('s2'),
+          doc('s3', data: noteSuggestionToMap(_suggestion('not-s3'))),
+          doc('s4', data: otherHousehold),
+          doc('s5', data: broken),
+          doc('s1'),
+        ],
+        householdId: _hid,
+        isFromCache: false,
+      );
+      expect(stored.items, [_suggestion('s2'), _suggestion('s1')]);
+    });
+  });
+
   group('without Firebase', () {
     test('save of nothing is Ok and touches nothing', () async {
       final reporter = RecordingErrorReporter();

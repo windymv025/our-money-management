@@ -602,6 +602,15 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     await assertSucceeds(suggestionsOf('u-ns-size').doc(long).set(suggestion(long, { text: 'x'.repeat(500) })));
   });
 
+  it('counts precomposed Vietnamese letters as one character each, as the app does', async () => {
+    // 'ệ' (U+1EC7) is one UTF-16 code unit, the length the app checks.
+    const collection = suggestionsOf('u-ns-size-vi');
+    const fits = newSuggestionId();
+    await assertSucceeds(collection.doc(fits).set(suggestion(fits, { text: 'ệ'.repeat(500) })));
+    const tooLong = newSuggestionId();
+    await assertFails(collection.doc(tooLong).set(suggestion(tooLong, { text: 'ệ'.repeat(501) })));
+  });
+
   it('the owner lists them with a limit of at most 500', async () => {
     await seedSuggestion('u-ns-list');
     const collection = suggestionsOf('u-ns-list');

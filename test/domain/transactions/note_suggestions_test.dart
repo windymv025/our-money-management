@@ -230,6 +230,19 @@ void main() {
       expect(writes.single.text, 'y' * noteSuggestionMaxLength);
     });
 
+    test('takes the notes another member recorded in the shared book', () {
+      final writes = harvest([
+        expense(
+          't1',
+          amount: vnd(10000),
+          createdBy: 'u-other',
+          note: 'Học phí Bin',
+        ),
+      ]);
+      expect(writes.single.text, 'Học phí Bin');
+      expect(writes.single.householdId, _hid);
+    });
+
     test("takes the user's own private fund transactions", () {
       final writes = harvest(
         [_noted('t1', 'Quỹ riêng của tôi', account: 'my-fund')],

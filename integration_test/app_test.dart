@@ -27,6 +27,7 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
+import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -277,6 +278,9 @@ void main() {
           ),
           userSettingsRepositoryProvider.overrideWithValue(
             FirestoreUserSettingsRepository(reporter: reporter),
+          ),
+          noteSuggestionRepositoryProvider.overrideWithValue(
+            FirestoreNoteSuggestionRepository(reporter: reporter),
           ),
           householdRepositoryProvider.overrideWithValue(
             FirestoreHouseholdRepository(
@@ -3819,7 +3823,9 @@ Future<void> _noteSuggestions(
   await tester.pumpAndSettle();
   final list = find.byKey(const ValueKey('record-note-suggestions'));
   final row = find.descendant(of: list, matching: find.text(note));
-  await _pumpUntilFound(tester, row);
+  // The system keyboard slides in meanwhile; the list scrolls back above
+  // it and the Save bar.
+  await _pumpUntilFound(tester, row.hitTestable());
   await takeScreenshot(binding, tester, '27a-note-suggestions');
 
   // 3. A tap fills the note and closes the list.
