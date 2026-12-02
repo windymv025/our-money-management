@@ -385,7 +385,9 @@ class RecordFeeField extends StatelessWidget {
                   const SizedBox(width: AppSpacing.spaceSm),
                   AnimatedRotation(
                     turns: expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 150),
+                    duration: reduceMotionOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
                     child: Icon(
                       Icons.expand_more,
                       color: colors.onSurfaceVariant,
