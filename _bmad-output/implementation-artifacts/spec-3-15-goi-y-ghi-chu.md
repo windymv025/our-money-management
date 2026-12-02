@@ -5,7 +5,7 @@ created: '2026-12-02'
 baseline_revision: '5c89259c1d0f6b16acd3b4cc0eed8e06fbbc23db'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-3-context.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-14-mau-giao-dich-va-ghi-nhanh-tu-mau.md'
@@ -32,6 +32,13 @@ deferred:
     location: >-
       functions/src/commands/end_membership.ts:108
     severity: medium (unverified)
+  - summary: >-
+      Vòng tiếp tục phiên build (tối đa 2 lần khi spec còn in-progress/in-review) trong run_epic.sh không có test nào.
+    evidence: |-
+      Repo không có harness test cho script shell; nếu biến đếm resume không tăng hoặc cận -le 2 lệch một, script lặp mãi hoặc không tiếp tục, chỉ thấy khi chạy thật. Thay đổi đến từ commit tự động hoá 018ac46, không thuộc Story 3.15.
+    location: >-
+      tool/automation/run_epic.sh
+    severity: low
 ---
 
 <intent-contract>
@@ -169,6 +176,42 @@ deferred:
   - `[low]` `[reject]` (Intent) E2E không kiểm tiêu điểm/bàn phím sau khi chạm — widget test kiểm `testTextInput.isVisible` và tiêu điểm.
   - `[false]` (Intent) Chỉ mục ghép không được test — Emulator không kiểm chỉ mục; chỉ mục deploy cùng rules/functions theo docs.
 
+### 2026-12-02 — Review pass
+- verdicts: 32 findings — high 0, medium 1, low 20, false 8, maybe-false 3
+- findings:
+  - `[low]` `[reject]` (Blind) Lỗi đọc kho gợi ý bị nuốt, tính năng tắt cả phiên, không báo lỗi — carried: stream lỗi chỉ khi lỗi vĩnh viễn (thiếu chỉ mục); `onError` rỗng ở `note_suggestion_harvester.dart:42` vẫn như dòng đã ghi.
+  - `[false]` (Blind) Gợi ý không bị dọn khi Giao dịch nguồn bị xoá/sửa — carried: intent định nghĩa gợi ý là "ghi chú đã dùng"; xoá/đặt lại là Story 13.4.
+  - `[low]` `[reject]` (Blind) Rules không kiểm membership còn hiệu lực — carried: chỉ máy offline ghi lại được vài document chứa ghi chú nó đã có; thêm `get()` mỗi lần ghi.
+  - `[low]` `[reject]` (Blind) Harvester chạy cả với vai trò không ghi được (người xem) — vài lần ghi cho một vai hiếm trong gia đình; sửa cần thêm nhánh theo vai trò, và gợi ý vẫn dùng được khi vai đổi.
+  - `[low]` `[reject]` (Blind) Mỗi thay đổi metadata (`hasPendingWrites`, `isFromCache`) lên lịch thêm một lần gom — lần gom thừa chỉ quét bộ nhớ và không ghi gì khi không đổi; sửa cần thêm guard so sánh.
+  - `[low]` `[reject]` (Blind) S11 tính lại `suggestNotes` mỗi build/phím — carried: 500 chuỗi ngắn, chi phí không đáng kể.
+  - `[low]` `[reject]` (Blind) Hai listener cùng truy vấn (provider + harvester) — SDK Firestore gộp các listener trùng truy vấn thành một listen tới máy chủ; gộp lại phải đổi cấu trúc provider.
+  - `[low]` `[reject]` (Blind) `text`/`id` được đánh chỉ mục đơn tự động mà không dùng — Firestore không tính phí ghi theo số chỉ mục; tối đa 500 document mỗi Hộ, dung lượng không đáng kể.
+  - `[maybe-false]` `[defer]` (Blind) Truy vấn dọn gợi ý trong transaction `endMembership` không có cận — carried: đã có trong `deferred` (cần thử vài nghìn document); không ghi lại.
+  - `[false]` (Blind) Các đường xoá khác (xoá Hộ, xoá tài khoản) không dọn gợi ý — `functions/src/commands/` chưa có Command xoá Hộ hay xoá tài khoản nào; chưa có đường nào để sót.
+  - `[false]` (Blind) Danh sách nằm trong luồng bố cục trong khi DESIGN nói "nổi" — intent yêu cầu rõ "nằm ngay dưới ô trong luồng bố cục (không overlay)"; Design Notes ghi lý do.
+  - `[low]` `[reject]` (Blind) Ghi chú dài cắt ở 2 dòng có thể giấu đoạn khớp — intent quy định "tối đa 2 dòng + …"; hiện đoạn trích quanh chỗ khớp là thêm logic cho ghi chú > 2 dòng, hiếm.
+  - `[low]` `[reject]` (Blind) So trùng với query quá chặt (NFC/NFD, khoảng trắng kép) — carried phần NFC (bàn phím mặc định dựng sẵn, không được thêm package); khoảng trắng kép trong ghi chú là ca hiếm, chọn nó chỉ điền lại văn bản gần như cũ.
+  - `[low]` `[reject]` (Blind) Điểm yếu test (stress chờ 3 giây theo delay riêng, E2E không kiểm `id` = tên document, không kiểm duy nhất, không test lỗi giữa nhiều batch) — `save` chỉ trả `Err` khi `batch.set` throw đồng bộ, mà `noteSuggestionToMap` luôn cho dữ liệu hợp lệ; `id` = docId đã có test Rules; các phần khác không gặp trong dùng thường.
+  - `[low]` `[reject]` (Blind) Prompt resume trong `run_epic.sh` lặp câu, thông báo dừng tìm "blocking condition" không có — thay đổi từ commit tự động hoá 018ac46, không phải Story 3.15; câu lặp vô hại, chỉ thông báo dừng thiếu một chi tiết.
+  - `[low]` `[reject]` (Edge) NFC/NFD tạo hai khoá — carried: như dòng chuẩn hoá Unicode lần trước.
+  - `[low]` `[reject]` (Edge) Stream kho lỗi một lần → harvester không gom cả phiên — carried: như dòng "Lỗi đọc bị nuốt".
+  - `[low]` `[reject]` (Edge) `noteSuggestionsProvider` lỗi một lần → S11 không gợi ý tới khi đổi Hộ — carried: cùng gốc, lỗi chỉ vĩnh viễn (thiếu chỉ mục).
+  - `[false]` (Edge) `_merged` không cắt về 500 nên ngưỡng đầy kho lệch — Firestore phát snapshot cục bộ (≤ 500 nhờ `limit`) ngay khi batch vào hàng đợi, thay `_stored` trước lần gom kế (chậm 2 giây); bộ nhớ cũng phát ngay.
+  - `[low]` `[reject]` (Edge) Document ngoài 500 mới nhất không bao giờ bị xoá — carried: như dòng "Collection tăng không giới hạn".
+  - `[maybe-false]` `[defer]` (Edge) Transaction `endMembership` quá lớn — carried: đã có trong `deferred`.
+  - `[maybe-false]` `[defer]` (Edge) Máy chủ từ chối commit → vòng ghi lại + báo lỗi — carried: đã có trong `deferred`.
+  - `[false]` (Edge) Người bị xoá đang online: harvester ghi lại gợi ý vừa bị Command xoá — người dùng vẫn đọc member document của chính mình (`firestore.rules` L775–777), nên đổi `status` đến cùng commit; `ledgerScopeProvider` thành `null`, harvester bị huỷ trước khi hết debounce 2 giây, và `_harvest` kiểm `_disposed`.
+  - `[false]` (Edge) Tài khoản bị đánh dấu `deleted_at` vẫn ghi được gợi ý — chưa có luồng nào đặt `deleted_at` trên `users/{uid}`; rule `users` không có trường đó.
+  - `[medium]` `[patch]` (Verification gap) Test bootstrap không kiểm override `noteSuggestionRepositoryProvider` — đã thêm vào test "without auth, bootstrap installs the Firebase adapter…" (`test/app/bootstrap_test.dart`) kiểm `FirestoreNoteSuggestionRepository` và `reporter` đúng; test đạt.
+  - `[low]` `[defer]` (Verification gap) Vòng resume của `run_epic.sh` không có test — tooling từ commit 018ac46, không thuộc story; repo không có harness test shell; ghi vào `deferred`.
+  - `[false]` (Verification gap, khác) Commit bị từ chối không được thử lại trong phiên — cache rollback phát snapshot thiếu các document đó, `_onStored` lên lịch lại và lần gom kế ghi lại (chính là vòng đã defer), nên có thử lại.
+  - `[low]` `[reject]` (Intent) "Gom từ người khác" chỉ test ở hàm thuần — carried.
+  - `[false]` (Intent) "Quỹ riêng" của người khác không có test loại trừ — carried: loại trừ là cấu trúc (Rules vùng riêng, đã có test).
+  - `[low]` `[reject]` (Intent) "Offline" chỉ test ở mức domain — carried.
+  - `[low]` `[reject]` (Intent) ↑/↓/Enter/Esc chỉ có widget test, không chạy trên thiết bị — bàn phím mềm di động không có phím mũi tên; widget test gửi phím thật qua `sendKeyEvent`; thêm vào E2E làm dài lượt chạy cho ca đã phủ.
+  - `[low]` `[reject]` (Intent) Diff có thay đổi ngoài intent (`run_epic.sh`, `screenshots.dart`, docs) — `run_epic.sh` là commit riêng 018ac46 nằm sau baseline; `screenshots.dart` carried; mục docs nằm trong Tasks của spec.
+
 ## Design Notes
 
 - **Kho gom từ `LedgerStore`, không chỉ từ lúc mình lưu:** AC nói gợi ý lấy từ "Giao dịch Người dùng được xem trong Hộ" (gồm Giao dịch của người khác), còn AD-3 và Story 13.4 đòi gợi ý là dữ liệu riêng của Người dùng ở `users/{uid}/note_suggestions` mà đặt lại được. Gom từ `LedgerStore` thoả cả hai, và tự loại Quỹ riêng của người khác vì adapter chỉ gộp vùng riêng của chính mình (AD-4). Story 13.4 sẽ thêm mốc đặt lại để không gom lại ghi chú cũ.
@@ -191,7 +234,7 @@ deferred:
 
 ## Auto Run Result
 
-Status: done
+Status: done (lần đầu; xem Follow-up review bên dưới)
 
 **Tóm tắt:** Ô Ghi chú ở S11 gợi ý tối đa 5 ghi chú đã dùng trong Hộ đang mở (khớp không dấu, đoạn khớp đậm, chạm hoặc ↑/↓ + Enter để điền, Esc đóng danh sách mà form vẫn mở). Kho `users/{uid}/note_suggestions` do một tác vụ nền trên máy của chính người dùng gom từ `LedgerStore`. Rules, chỉ mục ghép, và `leaveHousehold`/`removeMember` xoá gợi ý của Hộ đó.
 
@@ -231,3 +274,29 @@ Status: done
 - Emulator chung cần khởi động lại (việc của người vận hành): khi `demo-ourmoney` còn listen stream chết, `npm --prefix test/rules test` sẽ hỏng ở `clearFirestore` trong mọi phiên sau, gồm cả gate của `run_epic.sh`.
 - Web E2E chưa được kiểm (xem Follow-up review).
 - Chỉ mục ghép phải deploy cùng rules/functions; thiếu nó thì S11 không có gợi ý và harvester dừng tới phiên sau.
+
+### Follow-up review (2026-12-02)
+
+Status: done
+
+**Thay đổi:** chỉ thêm test, không đổi mã ứng dụng.
+- `test/app/bootstrap_test.dart`: test "without auth, bootstrap installs the Firebase adapter…" kiểm thêm `noteSuggestionRepositoryProvider` là `FirestoreNoteSuggestionRepository` với `reporter` đúng.
+
+**Review:** 32 phát hiện (high 0, medium 1, low 20, false 8, maybe-false 3).
+- Patch: 1 medium (test override bootstrap). 0 high, 0 low.
+- Deferred mới: 1 (low) — vòng resume của `run_epic.sh` không có test (tooling từ commit 018ac46). Ba mục deferred cũ vẫn giữ (carried, không ghi lại).
+- Bị loại: 20 low và 8 false, mỗi dòng kèm lý do ở Review Triage Log (2026-12-02, lần thứ hai).
+
+**Follow-up review:** `false`. Lần follow-up không patch mục high nào.
+
+**Verification:**
+- `dart format --set-exit-if-changed` (mọi file Dart, chia 40 file mỗi lần vì giới hạn dòng lệnh Windows): exit 0.
+- `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test test/app/bootstrap_test.dart`: đạt. `flutter test` (toàn bộ): 2952 đạt, 1 bỏ qua.
+- `npm --prefix functions run lint` / `build`: đạt. `npm --prefix functions test`: 313/313.
+- `npm --prefix test/rules test`: trên `demo-ourmoney` hỏng ở `clearFirestore` (HTTP 500, lỗi Emulator chung đã ghi ở trên, không do code). Chạy lại với `PROJECT_ID` tạm `demo-ourmoney-verify`: 282/282; đã hoàn nguyên `test/rules/emulator.ts`.
+- Android E2E: không chạy lại; bản vá chỉ là một assertion trong unit test, không chạm mã ứng dụng hay `integration_test/`.
+
+**Rủi ro còn lại:**
+- Emulator chung vẫn còn listen stream chết trên `demo-ourmoney`: `npm --prefix test/rules test` sẽ hỏng ở mọi phiên sau, gồm cả gate của `run_epic.sh`, tới khi người vận hành khởi động lại Emulator.
+- Web E2E của Story 3.15 vẫn chưa được kiểm (xem Follow-up review ở trên).

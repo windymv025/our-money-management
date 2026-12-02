@@ -18,6 +18,7 @@ import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
+import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
@@ -347,6 +348,12 @@ void main() {
       expect(localData, isA<FirestoreLocalDataRepository>());
       localData as FirestoreLocalDataRepository;
       expect(localData.reporter, same(reporter));
+      // The note suggestions are kept in `users/{uid}/note_suggestions`
+      // (Story 3.15).
+      final noteSuggestions = container.read(noteSuggestionRepositoryProvider);
+      expect(noteSuggestions, isA<FirestoreNoteSuggestionRepository>());
+      noteSuggestions as FirestoreNoteSuggestionRepository;
+      expect(noteSuggestions.reporter, same(reporter));
       // The ledger syncs on Firestore, its marks cleared with the cache.
       final ledger = container.read(ledgerBackendProvider)!;
       expect(ledger, isA<FirestoreLedgerBackend>());
