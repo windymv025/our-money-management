@@ -245,7 +245,7 @@ class _TemplateFormScreenState extends ConsumerState<TemplateFormScreen> {
           snapshot.category(categoryId)?.kind != categoryKindOf(kind)) {
         _categoryId = null;
       }
-      if (kind != TransactionKind.transfer) _toAccountId = null;
+      // The destination stays, as in S11; only a transfer saves it.
     });
   }
 

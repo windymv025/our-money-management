@@ -212,6 +212,20 @@ void main() {
     expect(stored['amount'], 2000000);
   });
 
+  testWidgets('the destination stays when the kind changes and comes back, '
+      'as in S11', (tester) async {
+    await pumpRecord(tester, _seeded(), location: '/template/new');
+    await tester.enterText(find.byKey(_name), 'Rút tiền');
+    await _setKind(tester, TransactionKind.transfer);
+    await _pick(tester, _from, bankId);
+    await _pick(tester, _to, walletId);
+    expect(_reasonText(tester), isNull);
+
+    await _setKind(tester, TransactionKind.expense);
+    await _setKind(tester, TransactionKind.transfer);
+    expect(_reasonText(tester), isNull);
+  });
+
   testWidgets('changing the kind drops a category of the other kind', (
     tester,
   ) async {
