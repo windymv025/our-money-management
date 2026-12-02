@@ -22,6 +22,7 @@ import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
+import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
@@ -38,6 +39,7 @@ import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
+import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -328,6 +330,13 @@ void main() {
               keepOnDevice: firestoreKeepsDataOnDevice,
             ),
           ),
+          // As the app keeps it: a draft of S11 survives a restart.
+          recordDraftRepositoryProvider.overrideWithValue(
+            SessionAwareRecordDraftRepository(
+              SharedPreferencesRecordDraftRepository(),
+              keepOnDevice: firestoreKeepsDataOnDevice,
+            ),
+          ),
           pageReloaderProvider.overrideWithValue(() => reloads++),
           homeScreenHintServiceProvider.overrideWithValue(homeScreenHint),
           featureFlagsProvider.overrideWithValue(remoteConfig),
@@ -445,7 +454,7 @@ void main() {
     );
     expect(find.byType(HomeScreenHintSheet), findsNothing);
     await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
-    _expectNewHome(tester, l10n);
+    await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
 
     // The Command wrote the household, the owner, the membership, both
@@ -591,7 +600,7 @@ void main() {
     expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.byType(AppSidebarNav), findsNothing);
     expect(find.byType(FabRecord), findsOneWidget);
-    _expectNewHome(tester, l10n);
+    await _expectNewHome(tester, l10n);
 
     // The theme follows the system brightness, and text uses the bundled
     // Plus Jakarta Sans.
@@ -812,7 +821,8 @@ void main() {
       connectivity: connectivity,
     );
 
-    // Story 3.4: money accounts and their groups, through S24 and S25.
+    // Story 3.4: money accounts and their groups, through S24 and S25, and
+    // a hidden account brought back.
     await _moneyAccounts(tester, binding, l10n, householdId: householdId);
 
     // Story 3.5: a shared fund through S29 and S25, archived and back.
@@ -823,9 +833,16 @@ void main() {
     await _categories(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
-    // Story 3.8: an expense from [+], an income from Home's "Thu", and a
-    // form dropped with ✕; it ends on the hub.
-    await _recordTransactions(tester, binding, l10n, householdId: householdId);
+    // Story 3.8: an expense from [+], an income from Home's "Thu", one
+    // saved offline, and a form reopened from its draft, then dropped with
+    // ✕; it ends on the hub.
+    await _recordTransactions(
+      tester,
+      binding,
+      l10n,
+      householdId: householdId,
+      connectivity: connectivity,
+    );
     _expectHub(tester, l10n);
 
     // Story 3.9: a transfer with a fee from Home's "Chuyển khoản"; it ends
@@ -840,14 +857,15 @@ void main() {
     _expectHub(tester, l10n);
 
     // Story 3.11: edit an expense from S12, delete it, restore it from the
-    // trash, and a transaction deleted on another device while S12 is
-    // open; it ends on the hub.
+    // trash, the same for the transfer with its fee, and a transaction
+    // deleted on another device while S12 is open; it ends on the hub.
     await _editDeleteRestore(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 3.12: S12's edit history, then an edit made offline that a
     // later edit of another device beats, seen through Home, the review
-    // screen and S12; it ends on the hub.
+    // screen and S12, and a change refused as deleted, dropped; it ends on
+    // the hub.
     await _editHistoryAndConflict(
       tester,
       binding,
@@ -867,7 +885,8 @@ void main() {
     _expectHub(tester, l10n);
 
     // Story 3.14: a template made on S31, then an expense recorded from its
-    // chip on Home in at most 3 actions; it ends on the hub.
+    // chip on Home in at most 3 actions, then the template edited and
+    // deleted; it ends on the hub.
     await _templates(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
@@ -877,7 +896,8 @@ void main() {
     _expectHub(tester, l10n);
 
     // Story 3.16: "Ví E2E", which has the transfer of Story 3.9, deleted
-    // from S25 and restored from S28; it ends on the hub.
+    // from S25 and restored from S28, then Techcombank with its debit card;
+    // it ends on the hub.
     await _deleteAndRestoreAccount(
       tester,
       binding,
@@ -1497,8 +1517,10 @@ Finder _inBottomNav(Finder matching) =>
 /// Expects Home of the household the flow created: the switcher with its
 /// name and the "Chủ hộ" chip in the top bar, the Period card of a period
 /// starting on [_periodStartDay] (read from `settings/period`), and "Chưa có
-/// Tài khoản tiền" with "Tạo Tài khoản tiền".
-void _expectNewHome(WidgetTester tester, AppLocalizations l10n) {
+/// Tài khoản tiền" with "Tạo Tài khoản tiền", once the book has loaded (a
+/// slow device reads it after the Period card shows).
+Future<void> _expectNewHome(WidgetTester tester, AppLocalizations l10n) async {
+  await _pumpUntilFound(tester, find.text(l10n.emptyMoneyAccountsTitle));
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.home);
   final topBar = find.byType(AppTopBar);
@@ -2334,7 +2356,7 @@ Future<void> _liveSyncAndOffline(
     final restarted = restart(() async {});
     await _pumpUntilFound(tester, find.byType(PeriodCard));
     await restarted;
-    _expectNewHome(tester, l10n);
+    await _expectNewHome(tester, l10n);
     expect(banner, findsOneWidget);
     ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
         .read(routerProvider)
@@ -2426,8 +2448,41 @@ Future<void> _liveSyncAndOffline(
   }
   await takeScreenshot(binding, tester, '16e-pending-sync');
 
+  // Signing out with the 2 changes waiting (S36): the dialog says so and
+  // offers to sync first; offline, that waits for the network, and "Huỷ"
+  // stops it: still signed in, the changes still waiting.
+  container.read(routerProvider).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.text(l10n.signOutAction),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(SignOutDialog));
+  expect(find.text(l10n.signOutPendingTitle(2)), findsOneWidget);
+  // The waiting line has a progress ring that never settles: pump only.
+  await tester.tap(find.text(l10n.signOutSyncThenSignOut));
+  final waiting = find.text(l10n.signOutWaitingForNetwork(2));
+  await _pumpUntil(tester, () => waiting.evaluate().isNotEmpty);
+  expect(find.text(l10n.signOutSyncThenSignOut), findsNothing);
+  await takeScreenshot(binding, tester, '16f-sign-out-waiting');
+  await tester.tap(
+    find.descendant(
+      of: find.byType(SignOutDialog),
+      matching: find.text(l10n.commonCancel),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.byType(SignOutDialog), findsNothing);
+  expect(find.byType(SettingsScreen), findsOneWidget);
+  expect(FirebaseAuth.instance.currentUser, isNotNull);
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, pendingLine);
+
   // 3. Online again: the banner goes, the outbox empties and the line with
-  // it.
+  // it; the cancelled sign-out does not come back.
   await FirebaseFirestore.instance.enableNetwork();
   connectivity.online = true;
   await _pumpUntil(tester, () => banner.evaluate().isEmpty);
@@ -2443,6 +2498,10 @@ Future<void> _liveSyncAndOffline(
     ),
     isEmpty,
   );
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
+  expect(FirebaseAuth.instance.currentUser, isNotNull);
+  expect(find.byType(HomeBody), findsOneWidget);
   container.read(routerProvider).go(AppRoutes.householdMembers);
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 
@@ -2462,7 +2521,8 @@ Future<void> _liveSyncAndOffline(
 /// 2. "Tạo Tài khoản tiền" opens S25: a bank account "Techcombank" with
 ///    1.000.000 ₫; saved, S24 shows the new group "Ngân hàng" and the total.
 /// 3. A debit card "Thẻ TCB" linked to Techcombank, in its own group, its
-///    line naming the bank, with no amount.
+///    line naming the bank, with no amount. Hidden through S26 › "Sửa", it
+///    waits in the collapsed "Đã ẩn (1)"; "Hiện lại" puts it back.
 /// 4. Home's "Số dư": the total and the groups.
 /// 5. The server (REST, past the rules) has the groups and the accounts
 ///    with the right `group_id`, `sort_order` and `default_for_type`.
@@ -2545,6 +2605,63 @@ Future<void> _moneyAccounts(
   );
   expect(find.text(l10n.accountGroupDefaultDebitCard), findsOneWidget);
   expect(find.text(money(1250000)), findsOneWidget);
+
+  // 3b. "Thẻ TCB" hidden through S26 › "Sửa": S24 keeps it in "Đã ẩn (1)",
+  // collapsed; opened, "Hiện lại" puts it back in its group.
+  final cardId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == 'Thẻ TCB')
+      .id;
+  final cardTile = find.byKey(ValueKey('account-card-$cardId'));
+  final hiddenHeader = find.byKey(
+    const ValueKey('account-group-header-$hiddenSectionKey'),
+  );
+  expect(hiddenHeader, findsNothing);
+  await _tap(tester, cardTile);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-hidden')));
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntil(
+    tester,
+    () => find.byType(AccountFormScreen).evaluate().isEmpty,
+  );
+  container.read(routerProvider).go(AppRoutes.moneyAccounts);
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, hiddenHeader);
+  expect(
+    find.descendant(
+      of: hiddenHeader,
+      matching: find.text(l10n.accountSectionHidden(1)),
+    ),
+    findsOneWidget,
+  );
+  expect(cardTile, findsNothing);
+  await _tap(tester, hiddenHeader);
+  await _pumpUntilFound(tester, cardTile);
+  final unhide = find.descendant(
+    of: cardTile,
+    matching: find.text(l10n.accountUnhide),
+  );
+  expect(unhide, findsOneWidget);
+  await takeScreenshot(binding, tester, '17b2-hidden-account');
+  await _tap(tester, unhide);
+  await _pumpUntil(tester, () => hiddenHeader.evaluate().isEmpty);
+  await _pumpUntilFound(tester, cardTile);
+  expect(unhide, findsNothing);
+  expect(
+    container
+        .read(ledgerStoreProvider)!
+        .current
+        .snapshot
+        .account(cardId)!
+        .hidden,
+    isFalse,
+  );
 
   // 4. Home's "Số dư".
   container.read(routerProvider).go(AppRoutes.home);
@@ -2900,13 +3017,16 @@ Future<void> _categories(
 /// Story 3.8 on the Emulator, from the hub of [householdId] (accounts and
 /// categories made by the steps before, "Danh mục con" off): S11 from `[+]`
 /// with the keypad, the category and account pickers, saved with its
-/// snackbar and on the server; then an income from Home's "Thu"; then a
-/// form with an amount closed with ✕, asking "Bỏ Giao dịch này?".
+/// snackbar and on the server; then an income from Home's "Thu"; then one
+/// saved offline ("Đã lưu trên máy này", the row pending until the network
+/// is back); then a form with an amount, reopened from its draft after an
+/// app restart (Android), closed with ✕, asking "Bỏ Giao dịch này?".
 Future<void> _recordTransactions(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
   AppLocalizations l10n, {
   required String householdId,
+  required ToggleConnectivityService connectivity,
 }) async {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
@@ -3025,12 +3145,82 @@ Future<void> _recordTransactions(
   expect(income['account_id']!['stringValue'], walletId);
   expect(income['occurred_on']!['stringValue'], today);
 
+  // 3b. Offline: an income of 77.000 saved on S11 stays on this device;
+  // the snackbar says so and its row on Home shows "Chờ đồng bộ" until the
+  // network is back and the server has it.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  connectivity.online = false;
+  await FirebaseFirestore.instance.disableNetwork();
+  await _pumpUntilFound(tester, find.text(l10n.offlineBanner));
+  await _tap(tester, find.byKey(const ValueKey('quick-record-income')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await typeOnKeypad('77k');
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viIncomeCategories[0]);
+  await _tap(tester, save);
+  await _pumpUntilFound(tester, find.text(l10n.recordSavedOffline));
+  expect(find.byType(RecordFormScreen), findsNothing);
+  final offlineId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .transactions
+      .singleWhere((t) => t is Income && t.amount.minor == 77000)
+      .id;
+  final homeList = find
+      .descendant(of: find.byType(HomeBody), matching: find.byType(Scrollable))
+      .first;
+  tester.state<ScrollableState>(homeList).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  final offlineRow = find.byKey(ValueKey('home-recent-$offlineId'));
+  await tester.scrollUntilVisible(offlineRow, 200, scrollable: homeList);
+  await tester.pumpAndSettle();
+  final offlinePill = find.descendant(
+    of: offlineRow,
+    matching: find.byType(PendingSyncPill),
+  );
+  expect(offlinePill, findsOneWidget);
+  await takeScreenshot(binding, tester, '20d2-record-offline');
+  await FirebaseFirestore.instance.enableNetwork();
+  connectivity.online = true;
+  await _pumpUntil(
+    tester,
+    () => offlinePill.evaluate().isEmpty,
+    timeout: const Duration(seconds: 60),
+  );
+  final synced = await _readTransactionWhere(
+    householdId,
+    (doc) => doc['id']?['stringValue'] == offlineId,
+  );
+  expect(synced['kind']!['stringValue'], 'income');
+  expect(synced['amount']!['integerValue'], '77000');
+  expect(synced['account_id']!['stringValue'], walletId);
+
   // 4. An amount, then ✕: "Bỏ Giao dịch này?"; "Bỏ" goes back Home.
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   await _tap(tester, find.byKey(const ValueKey('fab-record')));
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   await typeOnKeypad('5');
+  // Android: the app stopped with the form open opens it again by itself,
+  // filled from the draft kept on the device. (On web a restart reloads
+  // the page, which the test cannot.)
+  if (!kIsWeb) {
+    final restart = container.read(appRestarterProvider);
+    // Not awaited at once: the restart waits for a frame, which only the
+    // test pumps.
+    final restarted = restart(() async {});
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('record-form-restored')),
+    );
+    await restarted;
+    expect(find.text(l10n.recordDraftRestored), findsOneWidget);
+    expect(find.text(l10n.recordSaveAmount(money(5))), findsOneWidget);
+    await takeScreenshot(binding, tester, '20e0-draft-restored');
+  }
   await _tap(tester, find.byType(CloseButton));
   await _pumpUntilFound(tester, find.text(l10n.recordDiscardTitle));
   await takeScreenshot(binding, tester, '20e-record-discard');
@@ -3038,8 +3228,10 @@ Future<void> _recordTransactions(
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(find.byType(RecordFormScreen), findsNothing);
 
-  // Back to the hub.
-  container.read(routerProvider).go(AppRoutes.household);
+  // Back to the hub (after the restart, through its new providers).
+  ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
+      .read(routerProvider)
+      .go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 
@@ -3192,11 +3384,13 @@ Future<void> _recordTransfer(
 /// 392.000 and the income of 5.000.000 (Story 3.8), and the transfer of
 /// 2.000.000 with its fee of 3.300 (Story 3.9):
 ///
-/// 1. The book tab: the Period card, today's heading with its totals, the
-///    expense, the income and the transfer rows, "Phí −3.300 ₫" on the
-///    transfer row and no row of its own for the fee.
+/// 1. The book tab: the Period card with the fee in its expense and the
+///    transfer left out, today's heading with its totals, the expense, the
+///    income and the transfer rows, "Phí −3.300 ₫" on the transfer row and
+///    no row of its own for the fee.
 /// 2. The expense row opens S12 at `/book/transaction/<id>`: its fields,
 ///    who created it, and "Sửa" / "Xoá" for the owner; back to the book.
+///    The transfer's S12 has "Nguồn", "Đích" and its fee.
 /// 3. Home: "Giao dịch gần đây" with at most 5 rows; "Xem tất cả trong Sổ"
 ///    opens the book.
 /// 4. An expense written on the server as another device would: its row
@@ -3277,6 +3471,22 @@ Future<void> _book(
     ),
     findsOneWidget,
   );
+  // The Period card (everything so far is today's): the fee is in the
+  // expense, the transfer is not, as its caption says.
+  final periodCard = find.byType(PeriodCard);
+  expect(tester.widget<PeriodCard>(periodCard).expense, 395300);
+  expect(tester.widget<PeriodCard>(periodCard).income, day.income);
+  for (final text in [
+    signed(395300, AmountTone.expense),
+    signed(day.income, AmountTone.income),
+    l10n.homePeriodScopeTransfers,
+  ]) {
+    expect(
+      find.descendant(of: periodCard, matching: find.text(text)),
+      findsOneWidget,
+      reason: text,
+    );
+  }
   final ids = [for (final entry in day.entries) entry.transaction.id];
   expect(ids, containsAll([expense.id, income.id, transfer.id]));
   expect(ids, isNot(contains(transferFeeId(transfer.id))));
@@ -3333,6 +3543,29 @@ Future<void> _book(
     );
   }
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  await _tap(tester, find.byType(BackButton));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+
+  // S12 of the transfer: "Nguồn", "Đích" and its fee, no category.
+  await scrollTo(row(transfer.id));
+  await _tap(tester, row(transfer.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  for (final label in [l10n.recordFromLabel, l10n.recordToLabel]) {
+    expect(find.text(label), findsOneWidget, reason: label);
+  }
+  expect(find.text(l10n.recordCategoryLabel), findsNothing);
+  expect(find.text('Ví E2E'), findsOneWidget);
+  expect(find.text('Techcombank'), findsOneWidget);
+  expect(
+    find.text(
+      l10n.transactionDetailFee(
+        formatMoney(const Money(3300, 'VND'), language),
+        'Phí',
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '22b2-transfer-detail');
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));
 
@@ -3431,9 +3664,11 @@ Future<void> _book(
 /// filled, the kind locked → 400.000 ₫ and a note → "Lưu" writes an update
 /// by the owner; "Xoá" → confirm → the row leaves the book and the
 /// document is soft-deleted; Hộ › Thùng rác lists it with 30 days left →
-/// "Khôi phục" writes restore and it is back in the book. Then an expense
-/// from another device, deleted there while its S12 is open: "Giao dịch
-/// này đã bị xoá" → "Mở Thùng rác" lists it. Ends on the hub.
+/// "Khôi phục" writes restore and it is back in the book. The transfer of
+/// Story 3.9: its fee edited, then deleted ("Huỷ" first) and restored, the
+/// fee with it each time. Then an expense from another device, deleted
+/// there while its S12 is open: "Giao dịch này đã bị xoá" → "Mở Thùng rác"
+/// lists it. Ends on the hub.
 Future<void> _editDeleteRestore(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -3568,6 +3803,100 @@ Future<void> _editDeleteRestore(
   await showBookRow(expense.id);
   expect(row(expense.id), findsOneWidget);
 
+  // 4b. The transfer of Story 3.9 and its fee: "Sửa" changes the fee to
+  // 5.500; "Xoá" says the fee goes with it, "Huỷ" keeps both, confirmed
+  // both are deleted; "Khôi phục" in the trash brings both back.
+  final transfer = snapshot.transactions.singleWhere(
+    (t) => t.deletedAt == null && t is Transfer,
+  );
+  final feeId = transferFeeId(transfer.id);
+  await openBookRow(transfer.id);
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(find.text(l10n.recordEditTitle), findsOneWidget);
+  final hideKeypad = find.byKey(const ValueKey('record-form-hide-keypad'));
+  if (hideKeypad.evaluate().isNotEmpty) await _tap(tester, hideKeypad);
+  final feeAmount = find.byKey(const ValueKey('record-form-fee-amount'));
+  await _pumpUntilFound(tester, feeAmount);
+  await Scrollable.ensureVisible(tester.element(feeAmount), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.enterText(feeAmount, '5500');
+  await tester.pumpAndSettle();
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '23b2-edit-transfer-fee');
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.transactionDetailFee(plain(5500), 'Phí')),
+  );
+  final feeEdited = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == feeId &&
+        doc['amount']?['integerValue'] == '5500',
+  );
+  expect(feeEdited['write_op']!['stringValue'], 'update');
+  expect(feeEdited['fee_of']!['stringValue'], transfer.id);
+
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.transactionDeleteBodyWithFee));
+  await takeScreenshot(binding, tester, '23c2-delete-transfer-confirm');
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-cancel')));
+  expect(find.text(l10n.transactionDeleteBodyWithFee), findsNothing);
+  expect(find.byType(TransactionDetailView), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('transaction-delete-confirm')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  expect(row(transfer.id), findsNothing);
+  for (final id in [transfer.id, feeId]) {
+    await _readTransactionWhere(
+      householdId,
+      (doc) =>
+          doc['id']?['stringValue'] == id &&
+          doc['write_op']?['stringValue'] == 'delete' &&
+          doc['deleted_at']?['timestampValue'] != null,
+    );
+  }
+
+  router.go(AppRoutes.trash);
+  await _pumpUntilFound(tester, find.byType(TrashBody));
+  final transferTrashRow = find.byKey(ValueKey('trash-row-${transfer.id}'));
+  await _pumpUntilFound(tester, transferTrashRow);
+  expect(find.byKey(ValueKey('trash-row-$feeId')), findsNothing);
+  await _tap(tester, find.byKey(ValueKey('trash-restore-${transfer.id}')));
+  expect(transferTrashRow, findsNothing);
+  for (final id in [transfer.id, feeId]) {
+    await _readTransactionWhere(
+      householdId,
+      (doc) =>
+          doc['id']?['stringValue'] == id &&
+          doc['write_op']?['stringValue'] == 'restore' &&
+          doc['deleted_at']?['timestampValue'] == null,
+    );
+  }
+  await showBookRow(transfer.id);
+  expect(
+    find.descendant(
+      of: row(transfer.id),
+      matching: find.text(
+        l10n.bookRowFee(
+          formatSignedMoney(
+            const Money(5500, 'VND'),
+            AmountTone.expense,
+            language,
+          ),
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+
   // 5. Deleted on another device while its S12 is open. The snackbar of
   // the restore goes first: the live sync check wants none.
   tester
@@ -3606,7 +3935,9 @@ Future<void> _editDeleteRestore(
 /// later edit of another device beats: the row and Home say so, a snackbar
 /// tells once, the server keeps the losing version as `rejected_version`,
 /// the review screen opens S12 at its history, and once seen Home has
-/// nothing left to review. It starts and ends on the hub.
+/// nothing left to review. Then an offline edit of a transaction another
+/// device deletes: refused as deleted, and dropped from the review screen.
+/// It starts and ends on the hub.
 Future<void> _editHistoryAndConflict(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -3785,6 +4116,87 @@ Future<void> _editHistoryAndConflict(
   final outbox = container.read(syncIssuesRepositoryProvider) as LedgerOutbox;
   expect(outbox.currentIssues.rejected, isEmpty);
 
+  // 5. An expense of another device, edited here offline while that device
+  // deletes it: the review card says it was deleted, with no history to
+  // open; "Bỏ" asks first, then drops the change, and Home has nothing
+  // left to review.
+  final goneId = newId();
+  await _writeTransactionOnServer(
+    householdId,
+    id: goneId,
+    accountId: store.current.snapshot.accounts
+        .singleWhere((account) => account.name == 'Ví E2E')
+        .id,
+    categoryId: (expense as Expense).categoryId,
+    amount: 31000,
+    day: CalendarDay.localDateOf(DateTime.now()),
+  );
+  await _pumpUntil(
+    tester,
+    () => store.current.snapshot.transaction(goneId) != null,
+  );
+  await FirebaseFirestore.instance.disableNetwork();
+  final gone = store.current.snapshot.transaction(goneId)!;
+  final refused = await container.read(ledgerWriterProvider)!.write([
+    LedgerOperation(
+      TransactionChange.update(
+        before: gone,
+        after: gone.copyWith(note: 'Sửa khi offline'),
+      ),
+    ),
+  ]);
+  final refusedBatch = switch (refused) {
+    Ok(:final value) => value.single,
+    Err(:final error) => fail('$error'),
+  };
+  await _softDeleteTransactionOnServer(householdId, goneId);
+  await FirebaseFirestore.instance.enableNetwork();
+  await _pumpUntil(
+    tester,
+    () => outbox.currentIssues.rejected.any(
+      (change) => change.writeId == refusedBatch.writeId,
+    ),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('sync-issue-snackbar')),
+  );
+  tester
+      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+      .clearSnackBars();
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, reviewRow);
+  await _tap(tester, reviewRow);
+  await _pumpUntilFound(tester, find.byType(SyncReviewBody));
+  final goneCard = find.byKey(
+    ValueKey('sync-review-rejected-${refusedBatch.writeId}'),
+  );
+  await _pumpUntilFound(tester, goneCard);
+  expect(
+    find.descendant(
+      of: goneCard,
+      matching: find.text(l10n.syncReasonDeletedTitle),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.byKey(ValueKey('sync-review-history-${refusedBatch.writeId}')),
+    findsNothing,
+  );
+  await takeScreenshot(binding, tester, '24e-review-deleted');
+  await _tap(
+    tester,
+    find.byKey(ValueKey('sync-review-drop-${refusedBatch.writeId}')),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.syncReviewDropTitle));
+  await _tap(tester, find.byKey(const ValueKey('sync-review-drop-confirm')));
+  await _pumpUntil(tester, () => goneCard.evaluate().isEmpty);
+  expect(outbox.currentIssues.rejected, isEmpty);
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _pumpUntil(tester, () => reviewRow.evaluate().isEmpty);
+
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
@@ -3861,8 +4273,9 @@ Future<void> _noteSuggestions(
 /// Techcombank (the transfer of Story 3.9); "Xoá" goes to S24, where the
 /// account is gone and "Tài khoản tiền đã xoá (N)" ends the screen, and the
 /// server has `deleted_at`. That row opens S28; "Khôi phục" brings the
-/// account back to S24 and clears `deleted_at` on the server. Ends on the
-/// hub.
+/// account back to S24 and clears `deleted_at` on the server. Then
+/// Techcombank, deleted with its debit card "Thẻ TCB": on S28 the card waits
+/// for the bank, and restoring the bank restores both. Ends on the hub.
 Future<void> _deleteAndRestoreAccount(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -3975,6 +4388,93 @@ Future<void> _deleteAndRestoreAccount(
   expect(restored['deleted_at']?.containsKey('nullValue'), isTrue);
   expect(restored['write_op']?['stringValue'], 'restore');
 
+  // 5. Techcombank, which "Thẻ TCB" draws on: the dialog says the card is
+  // deleted with it. On S28 the card asks for the bank first; restoring
+  // Techcombank brings the card back too.
+  Account live(String name) => store.current.snapshot.accounts.singleWhere(
+    (account) => account.name == name && account.deletedAt == null,
+  );
+  final bank = live('Techcombank');
+  final debitCard = live('Thẻ TCB');
+  final bankTile = find.byKey(ValueKey('account-card-${bank.id}'));
+  final cardTile = find.byKey(ValueKey('account-card-${debitCard.id}'));
+  await _pumpUntilFound(tester, bankTile);
+  await _tap(tester, bankTile);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await tester.ensureVisible(delete);
+  await tester.pumpAndSettle();
+  await _tap(tester, delete);
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.accountDeleteTitle('Techcombank')),
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('account-delete-impact')),
+      matching: find.text(l10n.accountDeleteLinkedCards('Thẻ TCB')),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '28e-bank-delete-confirm');
+  await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  expect(bankTile, findsNothing);
+  expect(cardTile, findsNothing);
+  await tester.scrollUntilVisible(
+    entry,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, entry);
+  await _pumpUntilFound(tester, find.byType(DeletedAccountsScreen));
+  final blocked = find.byKey(
+    ValueKey('deleted-account-blocked-${debitCard.id}'),
+  );
+  await _pumpUntilFound(tester, blocked);
+  expect(
+    tester.widget<Text>(blocked).data,
+    l10n.deletedAccountsRestoreFirst('Techcombank'),
+  );
+  expect(
+    find.byKey(ValueKey('deleted-account-restore-${debitCard.id}')),
+    findsNothing,
+  );
+  await takeScreenshot(binding, tester, '28f-card-waits-for-bank');
+  await _tap(
+    tester,
+    find.byKey(ValueKey('deleted-account-restore-${bank.id}')),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-restored-snackbar')),
+  );
+  await _pumpUntil(
+    tester,
+    () => find
+        .byKey(ValueKey('deleted-account-${debitCard.id}'))
+        .evaluate()
+        .isEmpty,
+  );
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntilFound(tester, bankTile);
+  await _pumpUntilFound(tester, cardTile);
+  for (final id in [bank.id, debitCard.id]) {
+    final path = '$householdsCollection/$householdId/accounts/$id';
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    var fields = await _readDocument(path);
+    while (fields['write_op']?['stringValue'] != 'restore' &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      fields = await _readDocument(path);
+    }
+    expect(fields['write_op']?['stringValue'], 'restore', reason: id);
+    expect(fields['deleted_at']?.containsKey('nullValue'), isTrue, reason: id);
+  }
+
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
@@ -4016,7 +4516,8 @@ Future<Map<String, Map<String, Object?>>> _readNoteSuggestionWhere(
 /// the `templates` document. Home shows its chip (`26c`); the chip, the
 /// amount typed on the keypad and "Lưu" (3 actions, counted) record the
 /// expense, which the server has with the template's category, account and
-/// note (`26d`). Ends on the hub.
+/// note (`26d`). Then the template edited to 50.000 (its chip opens S11
+/// with that amount) and deleted. Ends on the hub.
 Future<void> _templates(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -4187,6 +4688,93 @@ Future<void> _templates(
   expect(recorded['origin']?['stringValue'], 'normal');
   expect(recorded['occurred_on']?['stringValue'], today);
   expect(recorded['created_by']?['stringValue'], uid);
+
+  Future<Map<String, Map<String, Object?>>> serverTemplateWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'templates', 1);
+      final found = docs.where(
+        (doc) => doc['id']?['stringValue'] == template.id && test(doc),
+      );
+      if (found.isNotEmpty) return found.first;
+      if (DateTime.now().isAfter(deadline)) {
+        fail('The template ${template.id} never matched on the server');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  // 5. S31 › the template: "Sửa Mẫu" gets 50.000; its chip then opens S11
+  // with that amount, ready to save in one tap (closed here).
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.templates);
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(TemplateFormScreen));
+  expect(find.text(l10n.templateFormEditTitle), findsOneWidget);
+  expect(
+    tester
+        .widget<TextField>(find.byKey(const ValueKey('template-form-name')))
+        .controller!
+        .text,
+    name,
+  );
+  await _tap(tester, find.byKey(const ValueKey('template-form-amount')));
+  for (final key in [
+    AmountKey.ofDigit(5),
+    AmountKey.ofDigit(0),
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await takeScreenshot(binding, tester, '26e-template-edit');
+  await _tap(tester, find.byKey(const ValueKey('template-form-save')));
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  final edited = await serverTemplateWhere(
+    (doc) => doc['amount']?['integerValue'] == '50000',
+  );
+  expect(edited['write_op']?['stringValue'], 'update');
+  expect(edited['note']?['stringValue'], note);
+
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _pumpUntilFound(tester, chip);
+  await _tap(tester, chip);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(find.text(l10n.recordFromTemplateTitle(name)), findsOneWidget);
+  expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  await _tap(tester, find.byType(CloseButton));
+  if (find.text(l10n.recordDiscardTitle).evaluate().isNotEmpty) {
+    await _tap(tester, find.text(l10n.discardChangesDiscard));
+  }
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(find.byType(RecordFormScreen), findsNothing);
+
+  // 6. "Xoá Mẫu" asks first; confirmed, S31 is empty again, the chip
+  // leaves Home and the server has `deleted_at`.
+  router.go(AppRoutes.templates);
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(TemplateFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('template-form-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.templateDeleteTitle));
+  expect(find.text(l10n.templateDeleteBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '26f-template-delete');
+  await _tap(tester, find.byKey(const ValueKey('template-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(TemplatesBody));
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+  expect(find.text(l10n.templatesEmptyBody), findsOneWidget);
+  final deleted = await serverTemplateWhere(
+    (doc) => doc['deleted_at']?.containsKey('timestampValue') ?? false,
+  );
+  expect(deleted['write_op']?['stringValue'], 'delete');
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(chip, findsNothing);
 
   // Back to the hub.
   await tester.pump(const Duration(seconds: 5));
