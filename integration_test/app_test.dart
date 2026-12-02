@@ -1476,6 +1476,18 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Types [text] into the field [finder] finds, as [WidgetTester.enterText]
+/// does, once the focus has settled. On web the browser's own input reports
+/// its value, still empty, back to the app a moment after it takes the
+/// focus, which would wipe text sent before that.
+Future<void> _enterText(WidgetTester tester, Finder finder, String text) async {
+  await tester.showKeyboard(finder);
+  await tester.idle();
+  await tester.pumpAndSettle();
+  await tester.enterText(finder, text);
+  await tester.pumpAndSettle();
+}
+
 /// Pumps until [finder] finds something: sign-in answers come from the
 /// Emulator over the network.
 Future<void> _pumpUntilFound(
@@ -2137,17 +2149,30 @@ Future<void> _removeAndLeave(
 }
 
 /// Opens the household [name] through S9, unless it is open already.
+///
+/// A membership change made just before (on the Emulator) can rebuild the
+/// shell while this runs, taking the switcher or its sheet away for a few
+/// frames; the switcher is then tapped again once it is back.
 Future<void> _openHousehold(WidgetTester tester, String name) async {
-  final current = find.descendant(
-    of: find.byType(HouseholdSwitcher),
-    matching: find.text(name),
-  );
-  await _pumpUntilFound(tester, find.byType(HouseholdSwitcher));
+  final switcher = find.byType(HouseholdSwitcher);
+  final current = find.descendant(of: switcher, matching: find.text(name));
+  await _pumpUntilFound(tester, switcher);
   if (current.evaluate().isNotEmpty) return;
   final sheet = find.byType(HouseholdSwitcherSheet);
   final row = find.descendant(of: sheet, matching: find.text(name));
-  await _tap(tester, find.byType(HouseholdSwitcher));
-  await _pumpUntilFound(tester, row);
+  final deadline = DateTime.now().add(const Duration(seconds: 30));
+  while (row.evaluate().isEmpty) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('Timed out after 30 seconds waiting for $row');
+    }
+    // Tapped in the same frame as it is found, so it cannot go in between.
+    if (sheet.evaluate().isEmpty && switcher.evaluate().isNotEmpty) {
+      await tester.tap(switcher);
+    }
+    await tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  await tester.pumpAndSettle();
   await _tap(tester, row);
   await _pumpUntilFound(tester, current);
 }
@@ -3334,8 +3359,7 @@ Future<void> _recordTransfer(
   final feeAmount = find.byKey(const ValueKey('record-form-fee-amount'));
   await Scrollable.ensureVisible(tester.element(feeAmount), alignment: 0.5);
   await tester.pumpAndSettle();
-  await tester.enterText(feeAmount, '3300');
-  await tester.pumpAndSettle();
+  await _enterText(tester, feeAmount, '3300');
   expect(fieldValue('record-form-fee-category'), 'Phí');
   expect(find.text(l10n.recordFeeCaption('Ví E2E')), findsOneWidget);
   expect(find.text(l10n.recordFeeSummary(money(3300), 'Phí')), findsOneWidget);
@@ -3730,8 +3754,7 @@ Future<void> _editDeleteRestore(
   final note = find.byKey(const ValueKey('record-form-note'));
   await Scrollable.ensureVisible(tester.element(note), alignment: 0.5);
   await tester.pump();
-  await tester.enterText(note, 'Chợ sáng');
-  await tester.pumpAndSettle();
+  await _enterText(tester, note, 'Chợ sáng');
   expect(find.text(l10n.recordSaveAmount(plain(400000))), findsOneWidget);
   await _tap(tester, find.byKey(const ValueKey('record-form-save')));
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
@@ -3820,8 +3843,7 @@ Future<void> _editDeleteRestore(
   await _pumpUntilFound(tester, feeAmount);
   await Scrollable.ensureVisible(tester.element(feeAmount), alignment: 0.5);
   await tester.pumpAndSettle();
-  await tester.enterText(feeAmount, '5500');
-  await tester.pumpAndSettle();
+  await _enterText(tester, feeAmount, '5500');
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '23b2-edit-transfer-fee');
@@ -4243,8 +4265,7 @@ Future<void> _noteSuggestions(
   final field = find.byKey(const ValueKey('record-form-note'));
   await Scrollable.ensureVisible(tester.element(field), alignment: 0.3);
   await tester.pumpAndSettle();
-  await tester.enterText(field, 'Mẫu');
-  await tester.pumpAndSettle();
+  await _enterText(tester, field, 'Mẫu');
   final list = find.byKey(const ValueKey('record-note-suggestions'));
   final row = find.descendant(of: list, matching: find.text(note));
   // The system keyboard slides in meanwhile; the list scrolls back above
