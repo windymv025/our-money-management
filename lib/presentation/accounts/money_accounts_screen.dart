@@ -134,18 +134,23 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         title: l10n.accountGroupDeleteTitle(group.name),
         body: l10n.accountGroupDeleteBody,
         actions: [
+          // "Huỷ" first, as in every delete dialog.
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(l10n.commonCancel),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: context.appColors.error,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(l10n.commonDelete),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     await _run(
       (useCases, snapshot) => useCases.deleteGroup(snapshot, group.id),
     );
