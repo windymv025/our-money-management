@@ -16,7 +16,7 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 /// cache (`Source.cache`), which costs no server read. A batch sent again
 /// that gets no answer within [resendTimeout] reads as [OutboxUnreachable]:
 /// the SDK still holds the write, and the settle round ends instead of
-/// holding the device lock.
+/// holding the device lock. A mark read gets the same time.
 ///
 /// The server time is measured by writing `users/{uid}/clock/now` with the
 /// server timestamp and reading it back from the server (Story 3.12).
@@ -52,7 +52,8 @@ final class FirestoreOutboxServer implements OutboxServer {
       for (final mark in entry.marks) {
         final snapshot = await firestore
             .doc(mark.path)
-            .get(const GetOptions(source: Source.server));
+            .get(const GetOptions(source: Source.server))
+            .timeout(resendTimeout);
         final data = snapshot.data();
         final ours = data?[LedgerFields.writeId] == entry.writeId;
         var found = switch (mark.op) {
@@ -64,7 +65,8 @@ final class FirestoreOutboxServer implements OutboxServer {
         if (!found && !_ownTrace.contains(mark.op) && historyPath != null) {
           final history = await firestore
               .doc(historyPath)
-              .get(const GetOptions(source: Source.server));
+              .get(const GetOptions(source: Source.server))
+              .timeout(resendTimeout);
           found = history.exists;
         }
         if (!found) return const OutboxMissing();
