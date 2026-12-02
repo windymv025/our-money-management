@@ -635,14 +635,23 @@ service cloud.firestore {
       // later edit was stored; the transaction is not written then and
       // keeps the stamp of that later edit. Such an entry is always an
       // `update` entry, and its transaction must exist in the same zone.
+      //
+      // An ordinary entry also needs its transaction written in this very
+      // request (`server_updated_at` is the request time): a stamp copied
+      // from a transaction stored earlier is not enough. `created_at`, shown
+      // as the edit time, may not lie in the future (an hour of leeway for
+      // device clocks).
       function linkedToTransaction(tx) {
         let data = request.resource.data;
         return tx != null
+          && data.created_at is timestamp
+          && data.created_at <= request.time + duration.value(1, 'h')
           && (data.get('rejected_version', false) == true
             ? data.write_op == 'update'
             : (tx.data.get('write_id', null) == data.write_id
               && tx.data.get('edited_at', null) == data.edited_at
-              && tx.data.get('write_op', null) == data.write_op));
+              && tx.data.get('write_op', null) == data.write_op
+              && tx.data.get('server_updated_at', null) == request.time));
       }
 
       // The `parent_id` of a category (two levels, Story 3.6), checked when

@@ -1679,6 +1679,29 @@ describe('content checks (epic 3 review)', () => {
       await assertSucceeds(writeWithHistory(db, txPath(hid, TX), entry, OWNER));
     });
 
+    it('needs its transaction written in the same request, not a copy of a stored stamp', async () => {
+      const hid = await household('history-copied-stamp', seedExpense());
+      const db = dbOf(OWNER);
+      const known = stamp('update', OWNER, { writeId: 'w-known', editedAt: ago(0) });
+      // The transaction is updated alone; its stamp is now readable by every member.
+      await assertSucceeds(db.doc(txPath(hid, TX)).set({ note: 'Sửa', ...known }, { merge: true }));
+      await assertFails(
+        db.doc(`households/${hid}/history/h-copy`).set({
+          ...newHistory('h-copy', OWNER, TX),
+          created_at: ago(0),
+          ...known,
+        }),
+      );
+    });
+
+    it('may not record an edit time in the future', async () => {
+      const hid = await household('history-future', seedExpense());
+      const db = dbOf(OWNER);
+      const entry = `households/${hid}/history/h-1`;
+      await assertFails(writeWithHistory(db, txPath(hid, TX), entry, OWNER, { entry: { created_at: ago(-2 * 60 * MINUTE) } }));
+      await assertSucceeds(writeWithHistory(db, txPath(hid, TX), entry, OWNER, { entry: { created_at: ago(-MINUTE) } }));
+    });
+
     it('names a transaction of its own zone', async () => {
       const hid = await household('history-zone', seedBoth);
       const db = dbOf(OWNER);
