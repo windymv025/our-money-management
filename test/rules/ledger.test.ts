@@ -212,6 +212,32 @@ function newHistory(id: string, uid: string, transactionId = TX, op = 'update'):
   };
 }
 
+/**
+ * Writes transaction [txPath] (merged [txChanges]) and its history entry
+ * [entryPath] in one batch with one stamp, as the writer does (AD-8); the
+ * entry is about the transaction of [txPath] unless [entry] says otherwise.
+ */
+function writeWithHistory(
+  db: RoleDb,
+  txPath: string,
+  entryPath: string,
+  uid: string,
+  {
+    op = 'update',
+    txChanges = { note: 'Sửa' },
+    entry = {},
+  }: { op?: string; txChanges?: Record<string, unknown>; entry?: Record<string, unknown> } = {},
+): Promise<void> {
+  const editedAt = ago(0);
+  const protocol = stamp(op, uid, { writeId: `w-history-${++writeCount}`, editedAt });
+  const txId = txPath.split('/').pop() ?? '';
+  const entryId = entryPath.split('/').pop() ?? '';
+  const batch = db.batch();
+  batch.set(db.doc(txPath), { ...txChanges, ...protocol }, { merge: true });
+  batch.set(db.doc(entryPath), { ...newHistory(entryId, uid, txId), created_at: editedAt, ...protocol, ...entry });
+  return batch.commit();
+}
+
 /** The stored protocol fields of a seeded document. */
 function stored(
   op: string,
@@ -393,7 +419,8 @@ describe('ledger role table (Story 3.2)', () => {
     [
       'create-history',
       RECORDERS,
-      ({ db, hid, uid }) => db.doc(`households/${hid}/history/h-new`).set(newHistory('h-new', uid)),
+      ({ db, hid, uid }) =>
+        writeWithHistory(db, `households/${hid}/transactions/${TX}`, `households/${hid}/history/h-new`, uid),
       seed,
     ],
     ['get-account', READERS, ({ db, hid }) => db.doc(`households/${hid}/accounts/${ACCOUNT_A}`).get(), seed],
@@ -597,7 +624,8 @@ describe('ledger role table (Story 3.2)', () => {
     [
       'create-own-private-history',
       PRIVATE_FUND_MANAGERS,
-      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/history/h-new`).set(newHistory('h-new', uid)),
+      ({ db, hid, uid }) =>
+        writeWithHistory(db, `${zoneOf(hid, uid)}/transactions/${TX}`, `${zoneOf(hid, uid)}/history/h-new`, uid),
       seedZones,
     ],
     [
@@ -671,7 +699,7 @@ describe('private zone of another member (AD-3)', () => {
     await assertFails(owner.doc(`${zone}/history/h-x`).set(newHistory('h-x', OWNER)));
     await assertFails(owner.doc(`${zone}/transfer_sides/tx-x`).set(transferSide(OWNER, 'tx-x')));
     await assertSucceeds(editor.doc(`${zone}/transactions/tx-x`).set(newExpense('tx-x', EDITOR, FUND)));
-    await assertSucceeds(editor.doc(`${zone}/history/h-x`).set(newHistory('h-x', EDITOR)));
+    await assertSucceeds(writeWithHistory(editor, `${zone}/transactions/${TX}`, `${zone}/history/h-x`, EDITOR));
     await assertSucceeds(editor.doc(`${zone}/transfer_sides/tx-x`).set(transferSide(EDITOR, 'tx-x')));
   });
 
@@ -925,12 +953,24 @@ describe('write protocol (AD-12)', () => {
   });
 
   it('a history entry records an update, delete or restore only', async () => {
-    const hid = await household('history-op');
+    const hid = await household(
+      'history-op',
+      seedExpense(OWNER, { deleted_at: ago(MINUTE), ...stored('delete', OWNER, { serverAt: ago(MINUTE) }) }),
+    );
     const db = dbOf(OWNER);
-    await assertFails(db.doc(`households/${hid}/history/h-c`).set(newHistory('h-c', OWNER, TX, 'create')));
-    await assertFails(db.doc(`households/${hid}/history/h-d`).set({ ...newHistory('h-d', OWNER), id: 'other' }));
-    await assertFails(db.doc(`households/${hid}/history/h-x`).set({ ...newHistory('h-x', OWNER), transaction_id: null }));
-    await assertSucceeds(db.doc(`households/${hid}/history/h-r`).set(newHistory('h-r', OWNER, TX, 'restore')));
+    const history = (id: string): string => `households/${hid}/history/${id}`;
+    await assertFails(
+      writeWithHistory(db, txPath(hid, 'new'), history('h-c'), OWNER, {
+        op: 'create',
+        txChanges: expenseContent('new', OWNER),
+      }),
+    );
+    const restore = { op: 'restore', txChanges: { deleted_at: null } };
+    await assertFails(writeWithHistory(db, txPath(hid), history('h-d'), OWNER, { ...restore, entry: { id: 'other' } }));
+    await assertFails(
+      writeWithHistory(db, txPath(hid), history('h-x'), OWNER, { ...restore, entry: { transaction_id: null } }),
+    );
+    await assertSucceeds(writeWithHistory(db, txPath(hid), history('h-r'), OWNER, restore));
   });
 
   // Story 3.12: an edit that lost to a later one is kept in the history,
@@ -958,7 +998,10 @@ describe('write protocol (AD-12)', () => {
     });
 
     it("can be created in the editor's own private zone by its holder", async () => {
-      const hid = await household('rejected-private');
+      const hid = await household('rejected-private', async (admin, id) => {
+        const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
+        await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, EDITOR, FUND), ...stored('create', EDITOR) });
+      });
       const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
       await assertSucceeds(dbOf(EDITOR).doc(`${zone}/history/h-rejected`).set(rejectedEntry('h-rejected', EDITOR)));
       await assertFails(dbOf(OWNER).doc(`${zone}/history/h-rejected-owner`).set(rejectedEntry('h-rejected-owner', OWNER)));
@@ -972,7 +1015,11 @@ describe('write protocol (AD-12)', () => {
     });
 
     it('cannot be changed once created', async () => {
-      const hid = await household('rejected-change', seedExpense(OWNER));
+      const hid = await household('rejected-change', async (admin, id) => {
+        await seedExpense(OWNER)(admin, id);
+        const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
+        await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, EDITOR, FUND), ...stored('create', EDITOR) });
+      });
       const shared = `households/${hid}/history/h-rejected`;
       const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}/history/h-rejected`;
       for (const [uid, path] of [
@@ -1202,7 +1249,14 @@ describe('categories (Story 3.6)', () => {
 
   it('the seed of createHousehold takes a later update', async () => {
     // Seeded with the server time as `edited_at`, as the Command does.
-    const hid = await household('category-seeded', seedCategory({ edited_at: ago(MINUTE) }));
+    const hid = await household('category-seeded', async (admin, id) => {
+      await seedCategory({ edited_at: ago(MINUTE) })(admin, id);
+      await admin.doc(categoryPath(id, 'cat-0')).set({
+        ...newCategory('cat-0', OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER),
+      });
+    });
     await assertSucceeds(
       dbOf(OWNER)
         .doc(categoryPath(hid))
@@ -1382,5 +1436,278 @@ describe('account references of the shared book (AD-4)', () => {
     await assertFails(editor.doc(txPath(hid, 'plain')).set({ to_account_id: OTHER_ALIAS, ...stamp('update', EDITOR) }, { merge: true }));
     await assertSucceeds(editor.doc(txPath(hid, 'plain')).set({ note: 'x', ...stamp('update', EDITOR) }, { merge: true }));
     await assertSucceeds(dbOf(OWNER).doc(txPath(hid, 'pf')).set({ note: 'x', ...stamp('update', OWNER) }, { merge: true }));
+  });
+});
+
+// Content checks added after the epic 3 review: the rules check the content
+// of transactions, templates, categories and history entries, not only the
+// write protocol. Each condition has a case taken and a case refused.
+describe('content checks (epic 3 review)', () => {
+  const txPath = (hid: string, id: string): string => `households/${hid}/transactions/${id}`;
+  const zoneOf = (hid: string, uid: string): string => `households/${hid}/private/${membershipIdOf(uid)}`;
+  /** A private fund of [uid], for transactions in that zone. */
+  const seedFund =
+    (uid: string) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(`${zoneOf(hid, uid)}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+    };
+
+  describe('transactions', () => {
+    it('amount is an int, never a double, in the shared book and a private zone', async () => {
+      const hid = await household('content-amount', seedFund(OWNER));
+      const db = dbOf(OWNER);
+      const zone = zoneOf(hid, OWNER);
+      await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), amount: 1.5 }));
+      await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), amount: '50000' }));
+      await assertFails(db.doc(`${zone}/transactions/c`).set({ ...newExpense('c', OWNER, FUND), amount: 1.5 }));
+      await assertSucceeds(db.doc(txPath(hid, 'd')).set({ ...newExpense('d', OWNER), amount: -50000 }));
+      await assertSucceeds(db.doc(`${zone}/transactions/e`).set(newExpense('e', OWNER, FUND)));
+    });
+
+    it('an update is checked too, in the shared book and a private zone', async () => {
+      const hid = await household('content-update', async (admin, id) => {
+        await seedExpense()(admin, id);
+        await seedFund(OWNER)(admin, id);
+        await admin
+          .doc(`${zoneOf(id, OWNER)}/transactions/${TX}`)
+          .set({ ...expenseContent(TX, OWNER, FUND), ...stored('create', OWNER) });
+      });
+      const db = dbOf(OWNER);
+      for (const path of [txPath(hid, TX), `${zoneOf(hid, OWNER)}/transactions/${TX}`]) {
+        await assertFails(db.doc(path).set({ amount: 2.5, ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ currency: 'vnd', ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ occurred_on: '2026-12-1', ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ note: 'x'.repeat(1001), ...stamp('update', OWNER) }, { merge: true }));
+        await assertFails(db.doc(path).set({ tags: Array(21).fill('t'), ...stamp('update', OWNER) }, { merge: true }));
+        await assertSucceeds(db.doc(path).set({ amount: 3, tags: ['ăn'], ...stamp('update', OWNER) }, { merge: true }));
+      }
+    });
+
+    it('currency is an ISO 4217 code', async () => {
+      const hid = await household('content-currency');
+      const db = dbOf(OWNER);
+      await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), currency: 'vnd' }));
+      await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), currency: 'VNDX' }));
+      await assertFails(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), currency: null }));
+      await assertSucceeds(db.doc(txPath(hid, 'd')).set({ ...newExpense('d', OWNER), currency: 'USD' }));
+    });
+
+    it('occurred_on is a YYYY-MM-DD day', async () => {
+      const hid = await household('content-day');
+      const db = dbOf(OWNER);
+      await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), occurred_on: '2026-11-3' }));
+      await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), occurred_on: '30/11/2026' }));
+      await assertFails(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), occurred_on: ago(0) }));
+      const { occurred_on: _day, ...noDay } = newExpense('d', OWNER);
+      await assertFails(db.doc(txPath(hid, 'd')).set(noDay));
+      await assertSucceeds(db.doc(txPath(hid, 'e')).set({ ...newExpense('e', OWNER), occurred_on: '2026-12-01' }));
+    });
+
+    it('note is a string of at most 1000 characters', async () => {
+      const hid = await household('content-note');
+      const db = dbOf(OWNER);
+      await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), note: 'x'.repeat(1001) }));
+      await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), note: 5 }));
+      await assertSucceeds(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), note: 'x'.repeat(1000) }));
+    });
+
+    it('tags is a list of at most 20 items', async () => {
+      const hid = await household('content-tags');
+      const db = dbOf(OWNER);
+      await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), tags: Array(21).fill('t') }));
+      await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), tags: 'ăn' }));
+      await assertSucceeds(db.doc(txPath(hid, 'c')).set({ ...newExpense('c', OWNER), tags: Array(20).fill('t') }));
+    });
+
+    it('a transfer to another currency has an int to_amount and an ISO 4217 to_currency', async () => {
+      const hid = await household('content-to-amount');
+      const db = dbOf(OWNER);
+      const transfer = (id: string, extra: Record<string, unknown>): Promise<void> =>
+        db.doc(txPath(hid, id)).set({
+          ...transferContent(id, OWNER, ACCOUNT_A, ACCOUNT_B),
+          to_fx_to_main: '25000',
+          ...stamp('create', OWNER),
+          ...extra,
+        });
+      await assertFails(transfer('a', { to_amount: 2.5, to_currency: 'USD' }));
+      await assertFails(transfer('b', { to_amount: 200, to_currency: 'usd' }));
+      await assertSucceeds(transfer('c', { to_amount: 200, to_currency: 'USD' }));
+    });
+  });
+
+  describe('templates', () => {
+    const templatePath = (hid: string, id: string): string => `households/${hid}/templates/${id}`;
+
+    it('amount is an int and currency an ISO 4217 code, both set or both null', async () => {
+      const hid = await household('content-template');
+      const db = dbOf(EDITOR);
+      const create = (id: string, extra: Record<string, unknown>): Promise<void> =>
+        db.doc(templatePath(hid, id)).set(newTemplate(id, EDITOR, 'expense', extra));
+      await assertFails(create('a', { amount: 1.5 }));
+      await assertFails(create('b', { currency: 'vn' }));
+      await assertFails(create('c', { currency: null }));
+      await assertFails(create('d', { amount: null }));
+      await assertSucceeds(create('e', { amount: null, currency: null }));
+      await assertSucceeds(create('f', { amount: -45000, currency: 'EUR' }));
+    });
+
+    it('note and tags have the transaction limits', async () => {
+      const hid = await household('content-template-note');
+      const db = dbOf(EDITOR);
+      const create = (id: string, extra: Record<string, unknown>): Promise<void> =>
+        db.doc(templatePath(hid, id)).set(newTemplate(id, EDITOR, 'expense', extra));
+      await assertFails(create('a', { note: 'x'.repeat(1001) }));
+      await assertFails(create('b', { tags: Array(21).fill('t') }));
+      await assertSucceeds(create('c', { note: 'x'.repeat(1000), tags: Array(20).fill('t') }));
+    });
+
+    it('an update is checked too', async () => {
+      const hid = await household('content-template-update', async (admin, id) => {
+        await admin
+          .doc(templatePath(id, TEMPLATE))
+          .set({ ...newTemplate(TEMPLATE, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
+      });
+      const db = dbOf(EDITOR);
+      const path = templatePath(hid, TEMPLATE);
+      await assertFails(db.doc(path).set({ amount: 2.5, ...stamp('update', EDITOR) }, { merge: true }));
+      await assertFails(db.doc(path).set({ currency: null, ...stamp('update', EDITOR) }, { merge: true }));
+      await assertSucceeds(db.doc(path).set({ amount: 60000, ...stamp('update', EDITOR) }, { merge: true }));
+    });
+  });
+
+  describe('category parent', () => {
+    const categoryPath = (hid: string, id: string): string => `households/${hid}/categories/${id}`;
+    const seeded = (id: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+      ...newCategory(id, OWNER),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+      ...extra,
+    });
+    const seedParents = async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(categoryPath(hid, 'top')).set(seeded('top'));
+      await admin.doc(categoryPath(hid, 'top-income')).set(seeded('top-income', { kind: 'income' }));
+      await admin
+        .doc(categoryPath(hid, 'gone'))
+        .set(seeded('gone', { deleted_at: ago(MINUTE), ...stored('delete', OWNER, { serverAt: ago(MINUTE) }) }));
+      await admin.doc(categoryPath(hid, 'sub')).set(seeded('sub', { parent_id: 'top' }));
+      await admin.doc(categoryPath(hid, 'orphan')).set(seeded('orphan', { parent_id: 'gone' }));
+    };
+    const withParent = (id: string, parentId: unknown): Record<string, unknown> => ({
+      ...newCategory(id, OWNER),
+      parent_id: parentId,
+    });
+
+    it('a new category names a live top-level category of the same kind as parent', async () => {
+      const hid = await household('content-parent', seedParents);
+      const db = dbOf(OWNER);
+      await assertFails(db.doc(categoryPath(hid, 'c1')).set(withParent('c1', 'missing')));
+      await assertFails(db.doc(categoryPath(hid, 'c2')).set(withParent('c2', 'gone')));
+      await assertFails(db.doc(categoryPath(hid, 'c3')).set(withParent('c3', 'top-income')));
+      await assertFails(db.doc(categoryPath(hid, 'c4')).set(withParent('c4', 'sub')));
+      await assertFails(db.doc(categoryPath(hid, 'c5')).set(withParent('c5', 'c5')));
+      await assertFails(db.doc(categoryPath(hid, 'c6')).set(withParent('c6', 'a/b')));
+      await assertSucceeds(db.doc(categoryPath(hid, 'c7')).set(withParent('c7', 'top')));
+      await assertSucceeds(db.doc(categoryPath(hid, 'c8')).set(withParent('c8', null)));
+    });
+
+    it('a parent created in the same batch counts', async () => {
+      const hid = await household('content-parent-batch');
+      const db = dbOf(OWNER);
+      const batch = db.batch();
+      batch.set(db.doc(categoryPath(hid, 'p-new')), newCategory('p-new', OWNER));
+      batch.set(db.doc(categoryPath(hid, 'c-new')), withParent('c-new', 'p-new'));
+      await assertSucceeds(batch.commit());
+    });
+
+    it('an update is checked when it changes the parent, not otherwise', async () => {
+      const hid = await household('content-parent-update', seedParents);
+      const db = dbOf(OWNER);
+      const update = (id: string, changes: Record<string, unknown>): Promise<void> =>
+        db.doc(categoryPath(hid, id)).set({ ...changes, ...stamp('update', OWNER) }, { merge: true });
+      await assertFails(update('top-income', { parent_id: 'top' }));
+      await assertFails(update('sub', { parent_id: 'gone' }));
+      await assertFails(update('top', { parent_id: 'top' }));
+      await assertSucceeds(update('sub', { parent_id: null }));
+      // `orphan` keeps a parent deleted since: its other changes are taken.
+      await assertSucceeds(update('orphan', { name: 'Khác' }));
+      await assertSucceeds(update('orphan', { parent_id: 'top' }));
+    });
+  });
+
+  describe('history entries', () => {
+    const seedBoth = async (admin: AdminDb, hid: string): Promise<void> => {
+      await seedExpense()(admin, hid);
+      await seedFund(OWNER)(admin, hid);
+      await admin
+        .doc(`${zoneOf(hid, OWNER)}/transactions/${TX}`)
+        .set({ ...expenseContent(TX, OWNER, FUND), ...stored('create', OWNER) });
+    };
+
+    it('is taken with its transaction in the same batch, in the shared book and a private zone', async () => {
+      const hid = await household('history-link', seedBoth);
+      const db = dbOf(OWNER);
+      const zone = zoneOf(hid, OWNER);
+      await assertSucceeds(writeWithHistory(db, txPath(hid, TX), `households/${hid}/history/h-1`, OWNER));
+      await assertSucceeds(writeWithHistory(db, `${zone}/transactions/${TX}`, `${zone}/history/h-1`, OWNER));
+    });
+
+    it('is refused alone, even for a transaction that exists', async () => {
+      const hid = await household('history-alone', seedBoth);
+      const db = dbOf(OWNER);
+      const zone = zoneOf(hid, OWNER);
+      await assertFails(db.doc(`households/${hid}/history/h-1`).set(newHistory('h-1', OWNER)));
+      await assertFails(db.doc(`${zone}/history/h-1`).set(newHistory('h-1', OWNER)));
+      // The stored stamp of the transaction is not enough: its write_op is `create`.
+      await assertFails(
+        db.doc(`households/${hid}/history/h-2`).set({
+          ...newHistory('h-2', OWNER),
+          ...stamp('update', OWNER, { writeId: 'w-stored', editedAt: ago(10 * MINUTE) }),
+        }),
+      );
+      await assertFails(
+        db.doc(`households/${hid}/history/h-3`).set({ ...newHistory('h-3', OWNER), transaction_id: 'missing' }),
+      );
+    });
+
+    it('needs the same write_id, edited_at and write_op as its transaction', async () => {
+      const hid = await household('history-stamp', seedExpense());
+      const db = dbOf(OWNER);
+      const entry = `households/${hid}/history/h-1`;
+      await assertFails(writeWithHistory(db, txPath(hid, TX), entry, OWNER, { entry: { write_id: 'w-other' } }));
+      await assertFails(writeWithHistory(db, txPath(hid, TX), entry, OWNER, { entry: { edited_at: ago(MINUTE) } }));
+      await assertFails(writeWithHistory(db, txPath(hid, TX), entry, OWNER, { entry: { write_op: 'restore' } }));
+      await assertSucceeds(writeWithHistory(db, txPath(hid, TX), entry, OWNER));
+    });
+
+    it('names a transaction of its own zone', async () => {
+      const hid = await household('history-zone', seedBoth);
+      const db = dbOf(OWNER);
+      const zone = zoneOf(hid, OWNER);
+      // A shared-book transaction written with an entry in the private zone, and the other way round.
+      await assertFails(writeWithHistory(db, txPath(hid, TX), `${zone}/history/h-1`, OWNER));
+      await assertFails(writeWithHistory(db, `${zone}/transactions/${TX}`, `households/${hid}/history/h-1`, OWNER));
+      await assertFails(
+        writeWithHistory(db, txPath(hid, TX), `households/${hid}/history/h-2`, OWNER, {
+          entry: { transaction_id: `${TX}/x` },
+        }),
+      );
+    });
+
+    it('a rejected version needs its transaction in the same zone and records an update', async () => {
+      const hid = await household('history-rejected', seedExpense());
+      const db = dbOf(OWNER);
+      const rejected = (id: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+        ...newHistory(id, OWNER),
+        created_at: ago(MINUTE),
+        rejected_version: true,
+        ...stamp('update', OWNER),
+        ...extra,
+      });
+      await assertFails(db.doc(`households/${hid}/history/r-1`).set(rejected('r-1', { transaction_id: 'missing' })));
+      await assertFails(db.doc(`${zoneOf(hid, OWNER)}/history/r-2`).set(rejected('r-2')));
+      await assertFails(db.doc(`households/${hid}/history/r-3`).set(rejected('r-3', stamp('delete', OWNER))));
+      await assertFails(db.doc(`households/${hid}/history/r-4`).set(rejected('r-4', { rejected_version: 'yes' })));
+      await assertSucceeds(db.doc(`households/${hid}/history/r-5`).set(rejected('r-5')));
+    });
   });
 });

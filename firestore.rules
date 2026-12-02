@@ -374,7 +374,11 @@ service cloud.firestore {
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
       // `pf:` alias. The writer counts those on every create and update,
       // since only the server knows whether an update changes an account
-      // field. A batch may cost at most 20.
+      // field. An edit history entry costs 1 more (`getAfter` of its
+      // transaction), and a category with a `parent_id` costs 1 more on
+      // create and update (`getAfter` of the parent; again the writer
+      // counts it on every update, since only the server knows whether the
+      // parent changes). A batch may cost at most 20.
 
       function myMember() {
         return get(memberDoc(hid, request.auth.uid)).data;
@@ -556,6 +560,118 @@ service cloud.firestore {
           || resource.data.created_by == request.auth.uid;
       }
 
+      // ---- Content checks (epic 3 review) ----
+      //
+      // The rules above check the write protocol; these check the content
+      // of the document as it will be stored (request.resource.data, so an
+      // update merged into the stored document is checked whole). They
+      // follow the DTOs in lib/data/firestore/ledger_writer/: money is a
+      // signed integer in minor units (AD-10), never a double. The app has
+      // no limit of its own on notes and tags, so the limits below are
+      // generous upper bounds (a note of at most 1000 characters, at most
+      // 20 tags). Rules cannot loop over a list, so the type of each tag is
+      // not checked.
+
+      // An ISO 4217 code.
+      function isCurrency(value) {
+        return value is string && value.matches('^[A-Z]{3}$');
+      }
+
+      // `note`, when present, is a string of at most 1000 characters;
+      // `tags`, when present, is a list of at most 20 items.
+      function validNoteAndTags(data) {
+        return (!('note' in data)
+            || (data.note is string && data.note.size() <= 1000))
+          && (!('tags' in data)
+            || (data.tags is list && data.tags.size() <= 20));
+      }
+
+      // A transaction, in the shared book or a private zone: `amount` an
+      // int, `currency` an ISO 4217 code, `occurred_on` a `YYYY-MM-DD` day
+      // (AD-9); a transfer to another currency also has `to_amount` (an
+      // int) and `to_currency` (an ISO 4217 code), which are null or absent
+      // otherwise.
+      function validTransactionContent() {
+        let data = request.resource.data;
+        return data.amount is int
+          && isCurrency(data.currency)
+          && data.occurred_on is string
+          && data.occurred_on.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (data.get('to_amount', null) == null || data.to_amount is int)
+          && (data.get('to_currency', null) == null
+            || isCurrency(data.to_currency))
+          && validNoteAndTags(data);
+      }
+
+      // A transaction template: `amount` (an int) and `currency` (an ISO
+      // 4217 code) are both set, or both null or absent (a template without
+      // an amount).
+      function validTemplateContent() {
+        let data = request.resource.data;
+        let amount = data.get('amount', null);
+        let currency = data.get('currency', null);
+        return ((amount == null && currency == null)
+            || (amount is int && isCurrency(currency)))
+          && validNoteAndTags(data);
+      }
+
+      // A document ID that is safe to put in a path.
+      function isDocId(value) {
+        return value is string && value.matches('^[^/]+$');
+      }
+
+      // An edit history entry is tied to its transaction `tx` (the
+      // transaction named by `transaction_id`, in the entry's zone, as it
+      // will be after the batch; null when there is none). The writer
+      // creates the entry in the batch that writes the transaction, with
+      // the same stamp, so the transaction carries the entry's `write_id`,
+      // `edited_at` and `write_op`. (The entry ID is a UUID v5 of the
+      // transaction ID and `history:{write_id}`, which rules cannot
+      // compute.)
+      //
+      // One exception: a rejected version (Story 3.12,
+      // `rejected_version: true`) is written later, in a batch of its own
+      // with a new `write_id`, for an edit the server refused because a
+      // later edit was stored; the transaction is not written then and
+      // keeps the stamp of that later edit. Such an entry is always an
+      // `update` entry, and its transaction must exist in the same zone.
+      function linkedToTransaction(tx) {
+        let data = request.resource.data;
+        return tx != null
+          && (data.get('rejected_version', false) == true
+            ? data.write_op == 'update'
+            : (tx.data.get('write_id', null) == data.write_id
+              && tx.data.get('edited_at', null) == data.edited_at
+              && tx.data.get('write_op', null) == data.write_op));
+      }
+
+      // The `parent_id` of a category (two levels, Story 3.6), checked when
+      // it is created or when the parent changes: null or absent, or the
+      // ID of a live category of the same kind that has no parent itself
+      // (`getAfter`, so a parent written in the same batch counts; a
+      // category naming itself is refused, since it then has a parent).
+      // Rules cannot query, so they cannot refuse a parent for a category
+      // that already has subcategories; the app checks that.
+      function validParent(isNew) {
+        let data = request.resource.data;
+        let parentId = data.get('parent_id', null);
+        let changed = isNew
+          || parentId != resource.data.get('parent_id', null);
+        return parentId == null
+          || !changed
+          || (isDocId(parentId)
+            && isTopLevelParent(
+              getAfter(/databases/$(database)/documents/households/$(hid)/categories/$(parentId)),
+              data.kind));
+      }
+
+      function isTopLevelParent(parent, kind) {
+        return parent != null
+          && parent.data.get('deleted_at', null) == null
+          && parent.data.get('kind', null) == kind
+          && parent.data.get('parent_id', null) == null;
+      }
+
       // Transactions of the shared book (AD-3): every active member reads;
       // the owner and unlocked editors write.
       match /transactions/{transactionId} {
@@ -563,9 +679,11 @@ service cloud.firestore {
         allow create: if canRecord() && stampedWrite()
           && validCreate(transactionId, ['create'])
           && validKind()
+          && validTransactionContent()
           && validSharedRefs(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
+          && validTransactionContent()
           && creatorIfFundAlias()
           && validSharedRefs(false);
         allow delete: if false;
@@ -573,13 +691,15 @@ service cloud.firestore {
 
       // Edit history of the shared book (AD-8): the writer creates one entry
       // per update, delete or restore in the batch of that write. The rule
-      // checks only the entry's shape, and that it never changes afterwards
+      // checks the entry's shape, ties it to its transaction in the shared
+      // book (linkedToTransaction), and keeps it from changing afterwards
       // except by the same write sent again, unchanged.
       match /history/{entryId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
           && validCreate(entryId, ['update', 'delete', 'restore'])
-          && request.resource.data.transaction_id is string;
+          && isDocId(request.resource.data.transaction_id)
+          && linkedToTransaction(getAfter(/databases/$(database)/documents/households/$(hid)/transactions/$(request.resource.data.transaction_id)));
         allow update: if canRecord() && stampedWrite()
           && isResend()
           && changedKeys().hasOnly(['server_updated_at']);
@@ -634,22 +754,26 @@ service cloud.firestore {
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(transactionId, ['create'])
             && validKind()
+            && validTransactionContent()
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
             && validChange(false)
+            && validTransactionContent()
             && !hasFundAlias(request.resource.data);
           allow delete: if false;
         }
 
         // Edit history of the private zone: as the shared `history` above,
         // the writer creates each entry in the batch of its write; the rule
-        // checks only its shape, and that it never changes afterwards
+        // checks its shape, ties it to its transaction in this zone
+        // (linkedToTransaction), and keeps it from changing afterwards
         // except by the same write sent again, unchanged.
         match /history/{entryId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(entryId, ['update', 'delete', 'restore'])
-            && request.resource.data.transaction_id is string;
+            && isDocId(request.resource.data.transaction_id)
+            && linkedToTransaction(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/transactions/$(request.resource.data.transaction_id)));
           allow update: if canWriteZone() && stampedWrite()
             && isResend()
             && changedKeys().hasOnly(['server_updated_at']);
@@ -681,16 +805,18 @@ service cloud.firestore {
 
       // Categories (Story 3.6; manage_accounts_and_categories, the owner
       // only), shared book only. `createHousehold` seeds the defaults with
-      // the write protocol. Two levels (`parent_id`); the `kind` (`income`
-      // or `expense`) never changes (validChange keeps it). Deleting is
-      // soft; the app only hides a category.
+      // the write protocol. Two levels (`parent_id`, validParent); the
+      // `kind` (`income` or `expense`) never changes (validChange keeps
+      // it). Deleting is soft; the app only hides a category.
       match /categories/{categoryId} {
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedWrite()
           && validCreate(categoryId, ['create'])
-          && request.resource.data.kind in ['income', 'expense'];
+          && request.resource.data.kind in ['income', 'expense']
+          && validParent(true);
         allow update: if isHouseholdOwner(hid) && stampedWrite()
-          && validChange(false);
+          && validChange(false)
+          && validParent(false);
         allow delete: if false;
       }
 
@@ -704,9 +830,11 @@ service cloud.firestore {
         allow create: if canRecord() && stampedWrite()
           && validCreate(templateId, ['create'])
           && validKind()
+          && validTemplateContent()
           && validTemplateRefs(true);
         allow update: if canRecord() && stampedWrite()
           && validChange(false)
+          && validTemplateContent()
           && validTemplateRefs(false);
         allow delete: if false;
       }
