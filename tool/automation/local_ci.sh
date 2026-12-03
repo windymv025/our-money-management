@@ -23,6 +23,10 @@
 #       Needs `wrangler login` (or CLOUDFLARE_API_TOKEN) and firebase-tools
 #       signed in.
 #
+#   local_ci.sh deploy-firebase-dev
+#       From a clean `main`, deploys only Firestore Rules, indexes, Storage
+#       rules and Functions to `dev` (CD on main deploys the web, not these).
+#
 # Environment: FIREBASE_TOOLS_VERSION, WRANGLER_VERSION (default: the CI pins),
 # OSV_SCANNER (default: osv-scanner on PATH, else ~/go/bin/osv-scanner).
 
@@ -251,9 +255,21 @@ deploy_dev() {
   return "$FAILED"
 }
 
+deploy_firebase_dev() {
+  [ "$(git branch --show-current)" = main ] || { log "deploy-firebase-dev runs on main only"; exit 1; }
+  [ -z "$(git status --porcelain)" ] || { log "working tree is not clean"; exit 1; }
+  log "deploying Rules, indexes and Functions of $(git rev-parse --short HEAD) to dev"
+  step "Functions build" bash -c "npm ci --prefix functions --silent && npm --prefix functions run build"
+  [ "$FAILED" -eq 0 ] && step "Firebase deploy (dev)" npx --yes "firebase-tools@$FIREBASE_TOOLS_VERSION" deploy \
+    --only firestore:rules,firestore:indexes,storage,functions --project dev --non-interactive
+  printf '%s\n' "${RESULTS[@]}"
+  return "$FAILED"
+}
+
 case "${1:-}" in
   check) shift; check "$@" ;;
   quick) quick ;;
   deploy-dev) deploy_dev ;;
+  deploy-firebase-dev) deploy_firebase_dev ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 1 ;;
 esac

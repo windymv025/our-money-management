@@ -24,8 +24,10 @@
 #   MAX_CI_FIXES fix sessions) -> mark done, commit, push the branch (backup)
 #   then once: /security-review -> /bmad-code-review of the epic diff, fixing
 #   findings -> /bmad-qa-generate-e2e-tests with screenshots and the Android
-#   automation tests -> PR -> local CI with results and GIF on the PR ->
-#   squash merge -> deploy main to dev. Implies LOCAL_CI=1. It resumes from
+#   automation tests -> one PR for the epic -> CI on GitHub (up to
+#   MAX_CI_FIXES fix sessions) -> squash merge -> CI on main (its CD deploys
+#   the dev web) -> Firebase deploy of Rules, indexes and Functions to dev.
+#   With LOCAL_CI=1 the PR is checked locally instead. It resumes from
 #   the branch, the sprint status on it, the "chore(epic-<n>): ... done"
 #   marker commits and an open PR.
 #
@@ -83,7 +85,6 @@ done
 [ -n "$EPIC" ] || usage
 
 MAX_CI_FIXES=${MAX_CI_FIXES:-3}
-[ "$BATCH" = 0 ] || LOCAL_CI=1
 MAX_TURNS=${MAX_TURNS:-300}
 PERMISSION_MODE=${PERMISSION_MODE:-bypassPermissions}
 
@@ -580,6 +581,13 @@ merge_pr() {
   fi
   wait_ci "$sha" "$sha^ $sha" || stop "CI failed on main after merging PR #$PR (runs:$FAILED_RUNS); main is red"
   log "CI passed on main (${sha:0:7})"
+  # CD deploys only the dev web; an epic also brings Rules and Functions.
+  if [ "$BATCH" = 1 ]; then
+    log "deploying Rules, indexes and Functions of main (${sha:0:7}) to dev"
+    bash "$LOCAL_CI_SCRIPT" deploy-firebase-dev >"$LOG_DIR/$NUM-deploy-dev.log" 2>&1 ||
+      stop "deploying Rules and Functions to dev failed after merging PR #$PR; see $LOG_DIR/$NUM-deploy-dev.log"
+    log "deployed Rules, indexes and Functions to dev"
+  fi
 }
 
 # ------------------------------------------------------------ batch mode
