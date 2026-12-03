@@ -5,12 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_calendar.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -26,28 +32,39 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 Widget bookBody(BuildContext context, EdgeInsets padding) =>
     RowFocusGroup(child: BookBody(padding: padding));
 
-/// The book of the current household, current period only (FR-25).
+/// The book of the current household (FR-25), for the range and the view
+/// chosen in this session ([bookViewProvider], by default the day list of
+/// the current period).
 ///
-/// On compact and medium windows it is S13 "Sổ › Ngày": one scroll view
-/// with the [PeriodCard] of the current period (its totals are those of
-/// the days), then for each day a [DayGroupHeader] and the
-/// [TransactionRow]s of the day, built lazily as they scroll into view. On
-/// expanded windows it is S14, the [BookTable].
+/// On compact and medium windows it is S13: at the top the
+/// [BookViewSwitcher] (Ngày · Lịch · Tuần · Tháng · Tổng kết) and the
+/// [BookPeriodSelector], then the [PeriodCard] of the range (its totals
+/// are those of the days), then the view:
+///
+/// - "Ngày": for each day a [DayGroupHeader] and the [TransactionRow]s of
+///   the day, built lazily as they scroll into view. Opened from a day of
+///   the calendar, it starts at that day's group (or the older one nearest
+///   to it), the newer days and the card above it.
+/// - "Lịch": the [BookCalendar].
+/// - "Tuần", "Tháng", "Tổng kết": "Cách xem này sắp có" for now.
+///
+/// On expanded windows it is S14, the [BookTable] of the range with the
+/// selector above it, and no switcher.
 ///
 /// - While the household or the ledger has its first load: the
 ///   [BookSkeleton], never a progress ring.
-/// - A period without transactions: the Period card at 0 and "Kỳ này chưa
-///   có Giao dịch", with "Ghi Giao dịch" (S11) for a member who may record
-///   transactions.
+/// - A range without transactions: the Period card at 0 and "Kỳ này chưa
+///   có Giao dịch" ("Khoảng này…" for a range that is not a period), with
+///   "Ghi Giao dịch" (S11) for a member who may record transactions.
 /// - No household, or one that cannot be read: the book's own empty state.
 ///
-/// No pull to refresh, no swipe to delete. Everything comes from the
-/// household's single ledger ([bookViewProvider]), never a query of its
-/// own.
+/// No pull to refresh, no swipe to delete or to change the range.
+/// Everything comes from the household's single ledger
+/// ([bookViewProvider]), never a query of its own.
 ///
 /// Inside a [RowFocusGroup], a row deleted from its details gives the
 /// focus to the next row shown (across days), the one before when it was
-/// the last, or the empty state of the period.
+/// the last, or the empty state of the range.
 class BookBody extends ConsumerWidget {
   /// Creates the book, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -86,105 +103,272 @@ class BookBody extends ConsumerWidget {
       );
     }
     final language = ref.watch(appLanguageProvider);
+    final expanded = windowClassOf(context) == WindowClass.expanded;
     final periodCard = PeriodCard(
       period: view.period,
       currency: view.currency,
       language: language,
       income: view.income,
       expense: view.expense,
+      showDayOfPeriod: view.showsDayOfPeriod,
+      remainingInPeriod: view.kind == ReportRangeKind.period,
+    );
+    final selector = BookPeriodSelector(view: view);
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!expanded) ...[
+          BookViewSwitcher(
+            selected: view.mode,
+            onSelected: ref.read(bookSelectionProvider.notifier).selectMode,
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+        ],
+        selector,
+        const SizedBox(height: AppSpacing.spaceSmMd),
+        periodCard,
+      ],
     );
     final rowFocus = RowFocusGroup.maybeOf(context)
       ?..order = [
         for (final day in view.days)
           for (final entry in day.entries) entry.transaction.id,
       ];
-    if (view.days.isEmpty) {
-      final empty = BookEmptyPeriod(household: current);
-      return SingleChildScrollView(
-        padding: scrollPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            periodCard,
-            if (rowFocus == null)
-              empty
-            else
-              Focus(focusNode: rowFocus.emptyFocus, child: empty),
-          ],
-        ),
+    Widget withHeader(Widget child) => SingleChildScrollView(
+      padding: scrollPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, child],
+      ),
+    );
+    Widget emptyRange() {
+      final empty = BookEmptyPeriod(
+        household: current,
+        inPeriod: view.kind == ReportRangeKind.period,
+      );
+      return withHeader(
+        rowFocus == null
+            ? empty
+            : Focus(focusNode: rowFocus.emptyFocus, child: empty),
       );
     }
-    if (windowClassOf(context) == WindowClass.expanded) {
-      return BookTable(view: view, periodCard: periodCard, padding: padding);
+
+    if (expanded) {
+      if (view.days.isEmpty) return emptyRange();
+      return BookTable(
+        view: view,
+        periodCard: periodCard,
+        selector: selector,
+        padding: padding,
+      );
     }
+    return switch (view.mode) {
+      BookViewMode.day when view.days.isEmpty => emptyRange(),
+      BookViewMode.day => KeyedSubtree(
+        // A new range or a new day to start at: a new list, at its start.
+        key: ValueKey((view.range, view.focusDay)),
+        child: _BookDayList(
+          view: view,
+          header: header,
+          padding: scrollPadding,
+          language: language,
+        ),
+      ),
+      BookViewMode.calendar => BookCalendar(
+        view: view,
+        header: header,
+        padding: scrollPadding,
+      ),
+      BookViewMode.week ||
+      BookViewMode.month ||
+      BookViewMode.summary => withHeader(
+        EmptyState(
+          key: const ValueKey('book-view-coming-soon'),
+          icon: AppDestination.book.icon,
+          title: l10n.bookViewComingSoonTitle,
+          body: l10n.bookViewComingSoonBody,
+        ),
+      ),
+    };
+  }
+}
+
+/// The day list of the book ("Ngày"): [header], then for each day of
+/// [view] its [DayGroupHeader] and rows, built lazily.
+///
+/// With a [BookView.focusDay], the list starts at the group of that day,
+/// or of the older day nearest to it (the newer days and [header] are
+/// above it, in a sliver that grows upwards from the `center` sliver); with
+/// no such day, at the end of the list.
+class _BookDayList extends StatefulWidget {
+  const new({
+    required this.view,
+    required this.header,
+    required this.padding,
+    required this.language,
+  });
+
+  final BookView view;
+  final Widget header;
+  final EdgeInsets padding;
+  final AppLanguage language;
+
+  @override
+  State<_BookDayList> createState() => _BookDayListState();
+}
+
+class _BookDayListState extends State<_BookDayList> {
+  late final ScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final focus = widget.view.focusDay;
+    final anchored = focus != null && _anchorDayIndex(widget.view, focus) >= 0;
+    // Anchored, offset 0 puts the day's group at the top of the viewport,
+    // under the top bar: start that far up, so the group shows below it.
+    _controller = ScrollController(
+      initialScrollOffset: anchored ? -widget.padding.top : 0,
+    );
+    if (focus != null && _anchorDayIndex(widget.view, focus) < 0) {
+      // No group on or before the day: the end of the list. A lazy list
+      // knows its full length only once its end is built: jump again
+      // until it holds.
+      var tries = 0;
+      void toEnd(Duration _) {
+        if (!mounted || !_controller.hasClients) return;
+        final position = _controller.position;
+        if (position.pixels == position.maxScrollExtent || tries++ > 5) {
+          return;
+        }
+        _controller.jumpTo(position.maxScrollExtent);
+        WidgetsBinding.instance.addPostFrameCallback(toEnd);
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback(toEnd);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// The index in [view]'s days (newest first) of the newest day on or
+  /// before [focus]; −1 when there is none.
+  static int _anchorDayIndex(BookView view, CalendarDay focus) =>
+      view.days.indexWhere((day) => !day.day.isAfter(focus));
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final padding = widget.padding;
     final items = <Object>[
       for (final day in view.days) ...[day, ...day.entries],
     ];
-    // Where each keyed item is now, so a row keeps its element (and the
-    // focus it gets back from S12) when rows come or go above it.
-    final indexByKey = <Key, int>{
-      for (final (index, item) in items.indexed)
-        switch (item) {
-          final BookDay day => ValueKey('book-day-${day.day.iso}'),
-          final BookEntry entry => ValueKey('book-row-${entry.transaction.id}'),
-          _ => ValueKey(index),
-        }: index,
-    };
-    final today = todayOf(ref);
+    final focus = view.focusDay;
+    final anchorDay = focus == null ? -1 : _anchorDayIndex(view, focus);
+    if (anchorDay < 0) {
+      return CustomScrollView(
+        key: const ValueKey('book-list'),
+        controller: _controller,
+        slivers: [
+          SliverPadding(
+            padding: padding.copyWith(bottom: 0),
+            sliver: SliverToBoxAdapter(child: widget.header),
+          ),
+          SliverPadding(
+            padding: padding.copyWith(top: 0),
+            sliver: _items(items),
+          ),
+        ],
+      );
+    }
+    final split = items.indexOf(view.days[anchorDay]);
     return CustomScrollView(
       key: const ValueKey('book-list'),
+      controller: _controller,
+      center: const ValueKey('book-list-anchor'),
       slivers: [
         SliverPadding(
-          padding: scrollPadding.copyWith(bottom: 0),
-          sliver: SliverToBoxAdapter(child: periodCard),
+          padding: padding.copyWith(bottom: 0),
+          sliver: SliverToBoxAdapter(child: widget.header),
         ),
         SliverPadding(
-          padding: scrollPadding.copyWith(top: 0),
-          sliver: SliverList.builder(
-            itemCount: items.length,
-            findChildIndexCallback: (key) => indexByKey[key],
-            itemBuilder: (context, index) => switch (items[index]) {
-              final BookDay day => Padding(
-                key: ValueKey('book-day-${day.day.iso}'),
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.spaceLg,
-                  bottom: AppSpacing.spaceSm,
-                ),
-                child: DayGroupHeader(
-                  day: day.day,
-                  today: today,
-                  income: day.income,
-                  expense: day.expense,
-                  currency: view.currency,
-                  language: language,
-                ),
-              ),
-              final BookEntry entry => Padding(
-                key: ValueKey('book-row-${entry.transaction.id}'),
-                padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-                child: TransactionRow(
-                  entry: entry,
-                  moment: TransactionRowMoment.time,
-                ),
-              ),
-              _ => const SizedBox.shrink(),
-            },
-          ),
+          padding: padding.copyWith(top: 0, bottom: 0),
+          // Grows upwards from the anchor: the item just above it first.
+          sliver: _items(items.sublist(0, split).reversed.toList()),
+        ),
+        SliverPadding(
+          key: const ValueKey('book-list-anchor'),
+          padding: padding.copyWith(top: 0),
+          sliver: _items(items.sublist(split)),
         ),
       ],
     );
   }
+
+  /// The day headings and rows of [items], built lazily.
+  Widget _items(List<Object> items) {
+    final view = widget.view;
+    // Where each keyed item is now, so a row keeps its element (and the
+    // focus it gets back from S12) when rows come or go above it.
+    final indexByKey = <Key, int>{
+      for (final (index, item) in items.indexed) _keyOf(item, index): index,
+    };
+    return SliverList.builder(
+      itemCount: items.length,
+      findChildIndexCallback: (key) => indexByKey[key],
+      itemBuilder: (context, index) => switch (items[index]) {
+        final BookDay day => Padding(
+          key: _keyOf(day, index),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.spaceLg,
+            bottom: AppSpacing.spaceSm,
+          ),
+          child: DayGroupHeader(
+            day: day.day,
+            today: view.today,
+            income: day.income,
+            expense: day.expense,
+            currency: view.currency,
+            language: widget.language,
+          ),
+        ),
+        final BookEntry entry => Padding(
+          key: _keyOf(entry, index),
+          padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
+          child: TransactionRow(
+            entry: entry,
+            moment: TransactionRowMoment.time,
+          ),
+        ),
+        _ => const SizedBox.shrink(),
+      },
+    );
+  }
+
+  static Key _keyOf(Object item, int index) => switch (item) {
+    final BookDay day => ValueKey('book-day-${day.day.iso}'),
+    final BookEntry entry => ValueKey('book-row-${entry.transaction.id}'),
+    _ => ValueKey(index),
+  };
 }
 
-/// "Kỳ này chưa có Giao dịch" under the Period card of an empty period,
-/// with "Ghi Giao dịch" (S11, an expense) for a member of [household] who
-/// may record transactions.
+/// "Kỳ này chưa có Giao dịch" under the Period card of an empty period
+/// ("Khoảng này chưa có Giao dịch" unless [inPeriod]), with "Ghi Giao
+/// dịch" (S11, an expense) for a member of [household] who may record
+/// transactions.
 class BookEmptyPeriod extends StatefulWidget {
-  /// Creates the empty state of [household]'s period.
-  const new({super.key, required this.household});
+  /// Creates the empty state of [household]'s range.
+  const new({super.key, required this.household, this.inPeriod = true});
 
   /// The household shown.
   final CurrentHousehold household;
+
+  /// Whether the range shown is a period.
+  final bool inPeriod;
 
   @override
   State<BookEmptyPeriod> createState() => _BookEmptyPeriodState();
@@ -205,8 +389,12 @@ class _BookEmptyPeriodState extends State<BookEmptyPeriod> {
     return EmptyState(
       key: const ValueKey('book-empty-period'),
       icon: AppDestination.book.icon,
-      title: l10n.bookEmptyPeriodTitle,
-      body: l10n.bookEmptyPeriodBody,
+      title: widget.inPeriod
+          ? l10n.bookEmptyPeriodTitle
+          : l10n.bookEmptyRangeTitle,
+      body: widget.inPeriod
+          ? l10n.bookEmptyPeriodBody
+          : l10n.bookEmptyRangeBody,
       action: widget.household.can(HouseholdPermission.recordTransactions)
           ? FilledButton(
               key: const ValueKey('book-empty-record'),

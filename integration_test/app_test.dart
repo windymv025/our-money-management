@@ -71,6 +71,8 @@ import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show bookSelectionProvider;
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
@@ -910,6 +912,12 @@ void main() {
     // server and on Home at once; then weeks from Sunday; then the period
     // back to day 5 and weeks from Monday; it ends on the hub.
     await _periodSettings(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 4.2: Sổ › Lịch of the period from day 5, today's cell opens
+    // "Ngày" at today; ‹ goes to the period before; "Khoảng báo cáo" › Năm,
+    // then Tháng (Kỳ) back to the current period; it ends on the hub.
+    await _bookRangeAndCalendar(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -4451,6 +4459,139 @@ Future<void> _periodSettings(
   );
   final monday = await serverPeriodWith('week_start_day', DateTime.monday);
   expect(monday['week_start_day']!['integerValue'], '${DateTime.monday}');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.2: the book tab, "Lịch" (the period from day [_periodStartDay]
+/// as a calendar, today's cell with its totals), then today's cell, which
+/// opens "Ngày" at today's group; ‹ goes to the period before;
+/// "Khoảng báo cáo" › "Năm" shows the year of that period, then "Tháng
+/// (Kỳ)" the period of today again (or the first period of that year when
+/// it does not hold today). Ends on the hub.
+Future<void> _bookRangeAndCalendar(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  String shown() => tester.widget<Text>(rangeText).data!;
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final calendar = find.byKey(const ValueKey('book-calendar'));
+  final todayCell = find.byKey(ValueKey('book-calendar-${today.iso}'));
+  final todayGroup = find.byKey(ValueKey('book-day-${today.iso}'));
+
+  // 1. The book, back at its top (the steps before scrolled it), then
+  // "Lịch": the period of today, today's cell with its totals.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-list')));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(
+      find.byKey(const ValueKey('book-list')),
+      const Offset(0, 3000),
+    );
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+  expect(find.byKey(const ValueKey('book-view-switcher')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('book-view-calendar')));
+  await _pumpUntilFound(tester, calendar);
+  await tester.scrollUntilVisible(
+    todayCell,
+    200,
+    scrollable: find
+        .descendant(of: calendar, matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final todayTotals = bookDays(
+    snapshot,
+    from: today,
+    to: today,
+    mainCurrency: 'VND',
+  ).single;
+  if (todayTotals.expense > 0) {
+    expect(
+      find.descendant(
+        of: todayCell,
+        matching: find.text(
+          '$minusSign'
+          '${formatMoneyNumber(Money(todayTotals.expense, 'VND'), language)}',
+        ),
+      ),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '30a-book-calendar');
+
+  // 2. Today's cell: "Ngày", today's group at the top, the same period.
+  await _tap(tester, todayCell);
+  await _pumpUntilFound(tester, todayGroup);
+  expect(calendar, findsNothing);
+  expect(find.byKey(const ValueKey('book-list')), findsOneWidget);
+
+  // 3. Back to the top, then ‹: the period before.
+  await tester.drag(
+    find.byKey(const ValueKey('book-list')),
+    const Offset(0, 3000),
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('book-period-previous')));
+  final previous = shiftPeriod(period, -1, startDay: _periodStartDay);
+  expect(shown(), rangeOf(previous));
+
+  // 4. "Khoảng báo cáo": the period checked; "Năm", the year of that
+  // period.
+  await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-range-year')));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-range-period')),
+      matching: find.byIcon(Icons.check),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '30b-book-range-sheet');
+  await _tap(tester, find.byKey(const ValueKey('book-range-year')));
+  final year = yearRange(
+    yearOf(previous.first, startDay: _periodStartDay),
+    startDay: _periodStartDay,
+  );
+  expect(shown(), rangeOf(year));
+
+  // 5. "Tháng (Kỳ)": the period of today when the year holds it.
+  await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('book-range-period')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('book-range-period')));
+  expect(
+    shown(),
+    rangeOf(
+      year.contains(today)
+          ? period
+          : periodRangeOf(year.first, startDay: _periodStartDay),
+    ),
+  );
+  // The steps after see the book as it opens by default.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  expect(shown(), rangeOf(period));
 
   // Back to the hub.
   router.go(AppRoutes.household);

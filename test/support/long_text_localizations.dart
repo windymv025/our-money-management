@@ -455,6 +455,53 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookTableCaption(range));
 
   @override
+  String bookRangeCaptionPeriod(int day) =>
+      lengthened(_base.bookRangeCaptionPeriod(day));
+
+  @override
+  String bookRangeCaptionYear(String year) =>
+      lengthened(_base.bookRangeCaptionYear(year));
+
+  @override
+  String bookRangeButtonSpoken(String kind, String range) =>
+      lengthened(_base.bookRangeButtonSpoken(kind, range));
+
+  @override
+  String bookRangePrevious(String kind) =>
+      lengthened(_base.bookRangePrevious(kind));
+
+  @override
+  String bookRangeNext(String kind) => lengthened(_base.bookRangeNext(kind));
+
+  @override
+  String bookWeekdayShort(String weekday) =>
+      lengthened(_base.bookWeekdayShort(weekday));
+
+  @override
+  String bookCalendarDate(String day, String month) =>
+      lengthened(_base.bookCalendarDate(day, month));
+
+  @override
+  String bookCalendarDaySpoken(String day, String totals) =>
+      lengthened(_base.bookCalendarDaySpoken(day, totals));
+
+  @override
+  String bookCalendarDayEmptySpoken(String day) =>
+      lengthened(_base.bookCalendarDayEmptySpoken(day));
+
+  @override
+  String bookCalendarTodaySpoken(String label) =>
+      lengthened(_base.bookCalendarTodaySpoken(label));
+
+  @override
+  String bookCalendarOpenDay(String date) =>
+      lengthened(_base.bookCalendarOpenDay(date));
+
+  @override
+  String bookCalendarWeekHeading(String range) =>
+      lengthened(_base.bookCalendarWeekHeading(range));
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

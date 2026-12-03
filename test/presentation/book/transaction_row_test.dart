@@ -118,6 +118,8 @@ void main() {
       'Chuyển khoản 2.000.000 đồng, Techcombank sang MoMo, phí 3.300 đồng, '
       'Minh, Hôm nay, 18:30',
     );
+    // Under the switcher, the period selector and the Period card.
+    await scrollBookTo(tester, bookRow('tx-thu'));
     expect(
       _spoken(tester, 'tx-thu'),
       'Thu 5.000.000 đồng, Lương, Techcombank, Minh, Hôm nay, 09:00',

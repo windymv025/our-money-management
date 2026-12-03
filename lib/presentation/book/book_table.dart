@@ -12,6 +12,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
@@ -107,12 +108,12 @@ class LinkedScrollGroup {
   }
 }
 
-/// S14 `book-table` (expanded windows, FR-25): the [periodCard] of the
-/// current period, then a `surface-container-lowest` card (`rounded.md`,
-/// `level-1`) holding the caption ("Giao dịch · 05/11/2026 – 04/12/2026 ·
-/// mới nhất trước"), the heading row (`surface-container-low`, `label-md`,
-/// each cell a heading) and one row per transaction of [view], newest
-/// first, built lazily.
+/// S14 `book-table` (expanded windows, FR-25): the [selector] of the
+/// range and the [periodCard] of the range, then a
+/// `surface-container-lowest` card (`rounded.md`, `level-1`) holding the
+/// caption ("Giao dịch · 05/11/2026 – 04/12/2026 · mới nhất trước"), the
+/// heading row (`surface-container-low`, `label-md`, each cell a heading)
+/// and one row per transaction of [view], newest first, built lazily.
 ///
 /// The columns are Ngày (by `occurredOn`), Loại (with the `pending-pill`
 /// and the `row-tag`s under it), Danh mục ("—" for a transfer), Tài khoản
@@ -131,20 +132,24 @@ class LinkedScrollGroup {
 /// row follows its transaction when rows come or go above it. Each row
 /// reads the sentence of a `transaction-row` ([BookLabels.spokenSentence]).
 class BookTable extends ConsumerStatefulWidget {
-  /// Creates the table of [view] under [periodCard], keeping [padding]
-  /// clear of the window edges.
+  /// Creates the table of [view] under [selector] and [periodCard],
+  /// keeping [padding] clear of the window edges.
   const new({
     super.key,
     required this.view,
     required this.periodCard,
+    this.selector,
     this.padding = EdgeInsets.zero,
   });
 
-  /// The book of the current period.
+  /// The book of the range shown.
   final BookView view;
 
   /// The Period card shown above the table.
   final Widget periodCard;
+
+  /// The `period-selector` shown above the Period card, or `null` for none.
+  final Widget? selector;
 
   /// Space kept clear of the window edges.
   final EdgeInsets padding;
@@ -313,17 +318,8 @@ class _BookTableState extends ConsumerState<BookTable> {
     if (kept == null && _selectedId != null && _entries.isNotEmpty) {
       _selectedId = _entries[_selected].transaction.id;
     }
-    final period = widget.view.period;
     final caption = l10n.bookTableCaption(
-      l10n.homePeriodRange(
-        formatDay(
-          period.start.year,
-          period.start.month,
-          period.start.day,
-          language,
-        ),
-        formatDay(period.end.year, period.end.month, period.end.day, language),
-      ),
+      bookRangeText(l10n, language, widget.view.range),
     );
     const radius = Radius.circular(AppRadius.md);
     final padding = widget.padding;
@@ -344,7 +340,18 @@ class _BookTableState extends ConsumerState<BookTable> {
                   top: padding.top + AppSpacing.spaceSmMd,
                   bottom: AppSpacing.spaceLg,
                 ),
-                sliver: SliverToBoxAdapter(child: widget.periodCard),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.selector case final selector?) ...[
+                        selector,
+                        const SizedBox(height: AppSpacing.spaceSmMd),
+                      ],
+                      widget.periodCard,
+                    ],
+                  ),
+                ),
               ),
               SliverPadding(
                 padding: padding.copyWith(

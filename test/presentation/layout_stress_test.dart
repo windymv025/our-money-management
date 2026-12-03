@@ -781,6 +781,86 @@ void main() {
           expect(await scrollThrough(), isTrue);
         });
 
+        testWidgets('S13 "Lịch" (the grid, or the list by week at 200%), '
+            'the views to come and "Khoảng báo cáo" (Story 4.2)', (
+          tester,
+        ) async {
+          final server = MemoryLedgerServer();
+          for (final account in bookAccounts) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            bookExpense,
+            bookIncome,
+            bookTransfer,
+            bookFee,
+            expense(
+              'big',
+              amount: vnd(123456789000),
+              categoryId: bookMarketId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 7),
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/book',
+            ledger: MemoryLedgerBackend(server),
+          );
+          Future<void> scrollThrough() async {
+            final scrollable = find.byType(Scrollable).first;
+            for (var i = 0; i < 8; i++) {
+              await tester.drag(scrollable, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+            await tester.drag(scrollable, const Offset(0, 5000));
+            await tester.pumpAndSettle();
+          }
+
+          for (final view in ['calendar', 'week', 'month', 'summary']) {
+            final segment = find.byKey(ValueKey('book-view-$view'));
+            // Into view sideways, then the book back at its top, under
+            // the top bar.
+            await tester.ensureVisible(segment);
+            await tester.pumpAndSettle();
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, 5000),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(segment);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: view);
+            if (view == 'calendar') {
+              expect(
+                find.byKey(
+                  ValueKey(
+                    layout.textScale >= 1.75
+                        ? 'book-calendar-list'
+                        : 'book-calendar',
+                  ),
+                ),
+                findsOneWidget,
+              );
+            }
+            await scrollThrough();
+          }
+          await tester.tap(find.byKey(const ValueKey('book-period-label')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('book-range-custom')),
+            findsOneWidget,
+          );
+        });
+
         testWidgets('S26 by day, by period and by year, and the balance '
             'adjustment with a difference (Story 3.13)', (tester) async {
           final server = MemoryLedgerServer();

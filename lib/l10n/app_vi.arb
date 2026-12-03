@@ -3480,5 +3480,186 @@
         "type": "String"
       }
     }
+  },
+  "bookViewSwitcherLabel": "Cách xem Sổ",
+  "@bookViewSwitcherLabel": {
+    "description": "Screen reader label of the group of book views (Ngày, Lịch, Tuần, Tháng, Tổng kết)."
+  },
+  "bookViewDay": "Ngày",
+  "@bookViewDay": {
+    "description": "Book view that lists the transactions day by day."
+  },
+  "bookViewCalendar": "Lịch",
+  "@bookViewCalendar": {
+    "description": "Book view that shows the range as a calendar."
+  },
+  "bookViewWeek": "Tuần",
+  "@bookViewWeek": {
+    "description": "Book view that shows the totals of each week."
+  },
+  "bookViewMonth": "Tháng",
+  "@bookViewMonth": {
+    "description": "Book view that shows the totals of each period of the year."
+  },
+  "bookViewSummary": "Tổng kết",
+  "@bookViewSummary": {
+    "description": "Book view that sums up the range."
+  },
+  "bookViewComingSoonTitle": "Cách xem này sắp có",
+  "@bookViewComingSoonTitle": {
+    "description": "Title of a book view that is not built yet."
+  },
+  "bookViewComingSoonBody": "Trong lúc chờ, xem Giao dịch theo Ngày hoặc Lịch.",
+  "@bookViewComingSoonBody": {
+    "description": "Explanation of a book view that is not built yet."
+  },
+  "bookRangeSheetTitle": "Khoảng báo cáo",
+  "@bookRangeSheetTitle": {
+    "description": "Title of the sheet that chooses the kind of range of the book."
+  },
+  "bookRangeWeek": "Tuần",
+  "@bookRangeWeek": {
+    "description": "Kind of range of the book: one week, from the household's first day of the week."
+  },
+  "bookRangePeriod": "Tháng (Kỳ)",
+  "@bookRangePeriod": {
+    "description": "Kind of range of the book: one period of the household."
+  },
+  "bookRangeYear": "Năm",
+  "@bookRangeYear": {
+    "description": "Kind of range of the book: twelve periods."
+  },
+  "bookRangeCustom": "Tuỳ chọn",
+  "@bookRangeCustom": {
+    "description": "Kind of range of the book: days the user chooses."
+  },
+  "bookRangeCaptionPeriod": "Kỳ bắt đầu ngày {day}",
+  "@bookRangeCaptionPeriod": {
+    "description": "Caption under the range of the book when it is a period; day is the period start day (1 to 28).",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "bookRangeCaptionYear": "Năm {year}",
+  "@bookRangeCaptionYear": {
+    "description": "Caption under the range of the book when it is a year; year is written without grouping, such as 2026.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangeButtonSpoken": "{kind}, {range}. Đổi khoảng",
+  "@bookRangeButtonSpoken": {
+    "description": "What a screen reader says for the range button of the book; kind is the kind of range, range its first and last days.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangePrevious": "{kind, select, week{Tuần trước} period{Kỳ trước} year{Năm trước} other{Khoảng trước}}",
+  "@bookRangePrevious": {
+    "description": "Tooltip of the button to the range before; kind is week, period, year or custom.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangeNext": "{kind, select, week{Tuần sau} period{Kỳ sau} year{Năm sau} other{Khoảng sau}}",
+  "@bookRangeNext": {
+    "description": "Tooltip of the button to the range after; kind is week, period, year or custom.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRemaining": "Còn lại",
+  "@bookRemaining": {
+    "description": "Label of what remains (income minus expense) of a range of the book that is not a period."
+  },
+  "bookEmptyRangeTitle": "Khoảng này chưa có Giao dịch",
+  "@bookEmptyRangeTitle": {
+    "description": "Title of the book when the range shown (not a period) has no transaction."
+  },
+  "bookEmptyRangeBody": "Giao dịch của khoảng này hiện ra ở đây, xếp theo ngày.",
+  "@bookEmptyRangeBody": {
+    "description": "Explanation of the book when the range shown (not a period) has no transaction."
+  },
+  "bookWeekdayShort": "{weekday, select, 1{T2} 2{T3} 3{T4} 4{T5} 5{T6} 6{T7} 7{CN} other{}}",
+  "@bookWeekdayShort": {
+    "description": "Short name of a day of the week, at the top of a calendar column; weekday is 1 (Monday) to 7 (Sunday).",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDate": "{day} tháng {month}",
+  "@bookCalendarDate": {
+    "description": "A day as a screen reader says it in the calendar, such as \"24 tháng 11\"; day and month are numbers.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDaySpoken": "{day}: {totals}",
+  "@bookCalendarDaySpoken": {
+    "description": "What a screen reader says for a day of the calendar with transactions; day is the day (\"Thứ Ba, 24 tháng 11\"), totals its income and expense.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "totals": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDayEmptySpoken": "{day}, không có Giao dịch",
+  "@bookCalendarDayEmptySpoken": {
+    "description": "What a screen reader says for a day of the calendar without transactions; day is the day (\"Thứ Tư, 25 tháng 11\").",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarTodaySpoken": "{label}, hôm nay",
+  "@bookCalendarTodaySpoken": {
+    "description": "What a screen reader says for today in the calendar; label is what it says for the day.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarWeekHeading": "Tuần {range}",
+  "@bookCalendarWeekHeading": {
+    "description": "Heading of a week in the calendar shown as a list (large text); range is its first and last days in the range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarOpenDay": "Mở ngày {date}",
+  "@bookCalendarOpenDay": {
+    "description": "What a screen reader says a double tap on a day of the calendar does; date is the day, such as \"24 tháng 11\".",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

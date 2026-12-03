@@ -22,6 +22,10 @@ const double periodCardIconSize = 18;
 /// for [language]. Always says what the figures leave out (FR-24, FR-13):
 /// internal transfers are not in them (`incomeExpenseTotals`), their fees
 /// are in the expense.
+///
+/// The book shows it for the range it shows: without "Ngày x/y" unless
+/// [showDayOfPeriod], and with "Còn lại" rather than "Còn lại trong Kỳ"
+/// unless [remainingInPeriod].
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -31,6 +35,8 @@ class PeriodCard extends StatelessWidget {
     required this.language,
     this.income = 0,
     this.expense = 0,
+    this.showDayOfPeriod = true,
+    this.remainingInPeriod = true,
   });
 
   /// The current period.
@@ -49,6 +55,13 @@ class PeriodCard extends StatelessWidget {
   /// The expense of the period, in minor units of [currency]; negative
   /// when refunds outweigh it (shown with `+`, as income).
   final int expense;
+
+  /// Whether the chip "Ngày x/y" says which day of [period] today is.
+  final bool showDayOfPeriod;
+
+  /// Whether what remains is labelled "Còn lại trong Kỳ" (a period) rather
+  /// than "Còn lại" (another range).
+  final bool remainingInPeriod;
 
   @override
   Widget build(BuildContext context) {
@@ -98,31 +111,32 @@ class PeriodCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainer,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(AppRadius.full),
+                if (showDayOfPeriod)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainer,
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(AppRadius.full),
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.space2xs,
-                      horizontal: AppSpacing.spaceSm,
-                    ),
-                    child: Text(
-                      l10n.homePeriodDay(period.dayNumber, period.dayCount),
-                      style: AppTypography.labelMd.copyWith(
-                        color: colors.onSurfaceVariant,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.space2xs,
+                        horizontal: AppSpacing.spaceSm,
+                      ),
+                      child: Text(
+                        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+                        style: AppTypography.labelMd.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: AppSpacing.spaceSmMd),
             Text(
-              l10n.homePeriodRemaining,
+              remainingInPeriod ? l10n.homePeriodRemaining : l10n.bookRemaining,
               style: AppTypography.labelMd.copyWith(
                 color: colors.onSurfaceVariant,
               ),
