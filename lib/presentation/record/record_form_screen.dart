@@ -470,8 +470,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         case Transfer(:final from, :final to):
           accountId = ownedId(from);
           toAccountId = ownedId(to);
-          final fee = snapshot.transaction(transferFeeId(tx.id));
-          if (fee is Expense && fee.feeOf == tx.id && fee.deletedAt == null) {
+          final fee = storedTransferFee(snapshot, tx.id);
+          if (fee != null && fee.deletedAt == null) {
             feeText = formatMoneyNumber(fee.amount, language);
             feeCategoryId = fee.categoryId;
           }
@@ -858,14 +858,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       case Ok(value: final fee?):
         if (fee.minor < 0) return l10n.recordFeeNegative;
         if (_feeCategoryId == null) return l10n.recordPickFeeCategory;
-        if (stored != null) {
-          final storedFee = snapshot.transaction(transferFeeId(stored.id));
-          if (storedFee is Expense &&
-              storedFee.feeOf == stored.id &&
-              storedFee.deletedAt != null) {
-            return l10n.recordEditFeeDropped;
-          }
-        }
       case Ok():
         break;
     }

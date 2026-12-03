@@ -16,6 +16,7 @@ const String _hid = 'h1';
 
 final Map<String, Account> _accounts = {
   'A': account('A'),
+  'B': account('B'),
   'F': account(
     'F',
     type: AccountType.fund,
@@ -450,6 +451,58 @@ void main() {
         entryOf([LedgerOperation(AccountChange.create(account('A')))])
             .rejectedVersionWrites(writeId: 'w9', now: now),
         isEmpty,
+      );
+    });
+
+    test('a fee added by a refused transfer edit is kept too (epic 3 '
+        'retro, B1): an entry with no before, tied to its fee', () {
+      final stored = transfer('t1', amount: vnd(1000000), from: owned('A'));
+      final entry = entryOf([
+        LedgerOperation(
+          TransactionChange.update(
+            before: stored,
+            after: stored.copyWith(note: 'mine'),
+          ),
+          companions: [
+            TransactionChange.create(
+              fee('t1-fee', transferId: 't1', amount: vnd(3300)),
+            ),
+          ],
+        ),
+      ]);
+      expect(entry.historyKeepsEveryTransaction, isTrue);
+
+      final writes = entry.rejectedVersionWrites(
+        writeId: 'w9',
+        now: DateTime.utc(2026, 12, 3),
+      );
+
+      expect(writes.map((write) => write.data['transaction_id']), [
+        't1',
+        't1-fee',
+      ]);
+      final kept = writes.last;
+      expect(kept.data['rejected_version'], isTrue);
+      expect(kept.data[LedgerFields.writeOp], 'update');
+      expect(kept.data['before'], isNull);
+      expect((kept.data['after']! as Map)['amount'], 3300);
+      expect((kept.data['after']! as Map)['fee_of'], 't1');
+    });
+
+    test('historyKeepsEveryTransaction: false when a transaction of the '
+        'batch has no entry (a create)', () {
+      expect(
+        entryOf([
+          LedgerOperation(
+            TransactionChange.create(expense('t1', amount: vnd(5))),
+          ),
+        ]).historyKeepsEveryTransaction,
+        isFalse,
+      );
+      expect(
+        entryOf([LedgerOperation(AccountChange.create(account('A')))])
+            .historyKeepsEveryTransaction,
+        isTrue,
       );
     });
   });

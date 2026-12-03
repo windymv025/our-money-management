@@ -3,6 +3,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_fee.dart';
 
 /// One row of the book (S13, S14, Home "Giao dịch gần đây"): a
 /// [transaction], with the [fee] of a transfer shown on the same row
@@ -178,22 +179,13 @@ BookEntry? _entryOf(
   );
 }
 
-/// The fee that shows of each transfer of [snapshot], by transfer ID.
-/// Should a transfer have two, the one with the larger ID is kept, so the
-/// choice is stable.
+/// The fee that shows of each transfer of [snapshot], by transfer ID
+/// ([transferFees]).
 Map<String, Expense> shownFeesOf(LedgerSnapshot snapshot) {
-  final fees = <String, Expense>{};
-  for (final transaction in snapshot.transactions) {
-    if (transaction is! Expense) continue;
-    final feeOf = transaction.feeOf;
-    if (feeOf == null) continue;
-    if (!ledgerVisibility(transaction, snapshot).isShown) continue;
-    final kept = fees[feeOf];
-    if (kept == null || transaction.id.compareTo(kept.id) > 0) {
-      fees[feeOf] = transaction;
-    }
-  }
-  return fees;
+  return transferFees(
+    snapshot.transactions,
+    where: (fee) => ledgerVisibility(fee, snapshot).isShown,
+  );
 }
 
 /// Orders two rows of one day as [bookDays] does: `occurredAt`, then

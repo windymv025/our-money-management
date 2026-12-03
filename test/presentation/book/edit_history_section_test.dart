@@ -180,6 +180,30 @@ void main() {
     );
   });
 
+  testWidgets('a fee added by an edit of its transfer: "Phí: Tạo …" with '
+      'its amount and category (epic 3 retro, B6)', (tester) async {
+    await pumpHistory(
+      tester,
+      id: 'tx-ck',
+      ledger: _ledger(
+        transactions: [bookExpense, bookIncome, bookTransfer, bookFee],
+        history: [
+          historyEntry(
+            'h-fee-added',
+            op: WriteOp.create,
+            after: bookFee,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+
+    expect(find.text('Phí: Tạo · Minh · 24/11/2026, 19:00'), findsOneWidget);
+    expect(find.text('Số tiền: ${_money(3300)}'), findsOneWidget);
+    expect(find.text('Danh mục: Phí'), findsOneWidget);
+  });
+
   testWidgets('a version not kept: "Bản sửa không được giữ" with "Không '
       'được giữ"; the user\'s own overwritten edit gets the tag too', (
     tester,

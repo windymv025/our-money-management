@@ -312,8 +312,8 @@ void main() {
       expect(feeDoc['write_id'], env.doc(before.id)!['write_id']);
     });
 
-    test('a fee again after it was dropped: InvalidDataFailure, nothing '
-        'written', () async {
+    test('a fee again after it was dropped: created again over the '
+        'deleted fee, in the same batch', () async {
       final first = await env.recorded(_draft(fee: _fee()));
       await env.useCases.updateTransfer(
         snapshot: env.snapshot,
@@ -321,7 +321,7 @@ void main() {
         draft: _draft(),
       );
       final before = env.stored(first.id) as Transfer;
-      final writes = env.writer.calls.length;
+      expect(env.stored(transferFeeId(first.id)).deletedAt, isNotNull);
 
       final result = await env.useCases.updateTransfer(
         snapshot: env.snapshot,
@@ -329,16 +329,13 @@ void main() {
         draft: _draft(fee: _fee()),
       );
 
-      expect(result, const Err<Transfer, Failure>(InvalidDataFailure()));
-      expect(env.writer.calls, hasLength(writes));
-      // Without a fee, the same edit goes through.
-      final noFee = await env.useCases.updateTransfer(
-        snapshot: env.snapshot,
-        before: before,
-        draft: _draft(note: 'không phí'),
-      );
-      expect(noFee.isOk, isTrue);
-      expect(env.writer.calls.last.single.companions, isEmpty);
+      expect(result.isOk, isTrue);
+      final companion =
+          env.writer.calls.last.single.companions.single as TransactionChange;
+      expect(companion.op, WriteOp.create);
+      final fee = env.stored(transferFeeId(first.id)) as Expense;
+      expect(fee.deletedAt, isNull);
+      expect(fee.feeOf, first.id);
     });
 
     test('a side and the fee category it has now stay allowed once '
