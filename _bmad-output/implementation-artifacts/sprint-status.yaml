@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-02-2026 10:22
+last_updated: 12-03-2026 11:07
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -78,7 +78,7 @@ development_status:
   3-14-mẫu-giao-dịch-và-ghi-nhanh-từ-mẫu: done
   3-15-gợi-ý-ghi-chú: done
   3-16-xoá-và-khôi-phục-tài-khoản-tiền: done
-  epic-3-retrospective: optional
+  epic-3-retrospective: done
 
   epic-4: backlog
   4-1-kỳ-tuỳ-chỉnh-và-ngày-đầu-tuần: backlog
@@ -249,3 +249,96 @@ action_items:
     owner: "Vuong"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-11-30.md"
+  - id: "epic-3-retro-item-13-sửa-vòng-đời-phí-khi-sửa-chuyển-khoản-th"
+    epic: 3
+    action: "Sửa vòng đời phí khi sửa Chuyển khoản: thêm phí khi tài liệu phí đã có
+      không bị từ chối, rejected_version và lostIfDropped tính cả tài liệu tạo trong
+      batch, Lịch sử sửa ghi đổi phí, một hàm tra phí duy nhất, ca hợp đồng outbox
+      cho từng kịch bản (B1, B2, B6, A2a)"
+    owner: "dev loop (trước Epic 4)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-14-phân-loại-lần-bị-từ-chối-xoá-khôi-phục-t"
+    epic: 3
+    action: "Phân loại lần bị từ chối: xoá/khôi phục trùng ý định với server coi là
+      đã nhận, _afterRefusal trả failed khi lỗi mạng, outbox lọc theo uid và không
+      giải mã batch của người khác (B3, B4, B8)"
+    owner: "dev loop (trước Epic 4; B8 trước Epic 6)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-15-chạy-test-hợp-đồng-outbox-ledger_writer"
+    epic: 3
+    action: "Chạy test hợp đồng outbox/ledger_writer/ledger_store trên Emulator trong
+      local CI và CI GitHub; MemoryLedgerWriter dùng chung điều kiện với Rules hoặc
+      có test đối chiếu; gate dọn Emulator trước Rules test; phiên review epic có
+      Emulator (B5, C1, A2b, P3, P6)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-16-rules-kiểm-fee_of-và-origin-adjustment-c"
+    epic: 3
+    action: "Rules kiểm fee_of và origin (adjustment chỉ Chủ hộ), mục history rejected_version
+      gắn với Giao dịch của nó; thêm test Rules cho từng điều kiện (A5d)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-17-chốt-bộ-đếm-chờ-đồng-bộ-ở-home-đếm-giao"
+    epic: 3
+    action: "Chốt bộ đếm chờ đồng bộ ở Home đếm Giao dịch hay mọi thay đổi; thêm câu
+      đọc UX-DR310 khi N đổi (A5a, A5c)"
+    owner: "Vuong chốt, dev loop làm"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-18-một-đơn-vị-đo-độ-dài-cho-ghi-chú-mẫu-tên"
+    epic: 3
+    action: "Một đơn vị đo độ dài cho ghi chú, Mẫu, tên ở ô nhập, domain và Rules;
+      giới hạn gợi ý ghi chú khớp giới hạn ghi chú 1000 (A2f)"
+    owner: "dev loop"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-19-override-tostring-cho-entity-freezed-man"
+    epic: 3
+    action: "Override toString cho entity freezed mang số tiền, ghi chú hoặc tên (Transaction,
+      Account, Category, Template, NoteSuggestion, Money) và thêm test giữ quy tắc
+      (A4a)"
+    owner: "dev loop"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-20-tách-integration_test-app_test-dart-thàn"
+    epic: 3
+    action: "Tách integration_test/app_test.dart thành nhiều testWidgets hoặc file,
+      tách record_form_screen.dart, gom phần chặn đóng form, hộp thoại xoá và dòng
+      Thùng rác/Sổ (A3, A2c, A2d, A2e)"
+    owner: "dev loop (đầu Epic 4)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-21-deploy-33-lên-dev-xác-nhận-config-app-mi"
+    epic: 3
+    action: "Deploy #33 lên dev, xác nhận config/app.min_write_schema trên dev và
+      trong checklist prod, smoke test ghi sổ trên dev, đo chi phí tra Rules, deploy
+      Rules/index trước web (A5e, A5f, C4)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-22-đối-chiếu-money-manager-4-13-3-quy-tắc-t"
+    epic: 3
+    action: "Đối chiếu Money Manager 4.13.3: quy tắc thẻ ghi nợ mọi loại Giao dịch,
+      xoá thẻ cùng ngân hàng, Danh mục điều chỉnh số dư hiện lại được, Danh mục phí
+      mặc định theo tên (A5g, A4c)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-23-sửa-ac-story-3-3b-trong-epics-md-cho-khớ"
+    epic: 3
+    action: "Sửa AC Story 3.3b trong epics.md cho khớp 3.12 (gửi lại sau lệch giờ,
+      bỏ bản sửa cũ hơn sau khi đã xem) rồi chạy lại bmad-sprint-planning (A5b)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
+  - id: "epic-3-retro-item-24-chép-mục-deferred-trong-frontmatter-spec"
+    epic: 3
+    action: "Chép mục deferred trong frontmatter spec vào deferred-work.md khi story
+      xong; không sửa run_epic.sh giữa một epic đang chạy (A5e, P2, P4)"
+    owner: "Vuong"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-03.md"
