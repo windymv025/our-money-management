@@ -7,7 +7,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 
 ## Policy
 
-- Never push to `main`; work on a branch and merge through a PR only after CI passes. A merge to `main` triggers CD to the test environment (Firebase project `dev`).
+- Never push to `main`; work on a branch and merge through a PR only after CI passes. The `main` ruleset requires a PR with one review and the CI check; only Vuong's admin account bypasses them, for PR merges only (`gh pr merge --admin`), never for a direct push. A merge to `main` triggers CD to the test environment (Firebase project `dev`).
 - CI/CD workflows use path filters so docs-only changes (`docs/`, `_bmad-output/`, `*.md`) trigger nothing; any code change triggers them.
 - Every feature ships with unit tests; code that talks to an external system also gets integration tests; finished features get automation tests (`integration_test`).
 - Integration and automation tests run on the Firebase Emulator Suite or mocks, never on the `dev`/`prod` projects or other live services.
