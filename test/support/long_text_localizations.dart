@@ -111,6 +111,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.editHistoryChange(field, before, after));
 
   @override
+  String editHistoryValue(String field, String value) =>
+      lengthened(_base.editHistoryValue(field, value));
+
+  @override
   String syncReviewCount(int count) => lengthened(_base.syncReviewCount(count));
 
   @override

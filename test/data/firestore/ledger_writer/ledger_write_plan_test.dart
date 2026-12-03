@@ -582,6 +582,36 @@ void main() {
       expect(batch.createsOnly, isFalse);
     });
 
+    test('a fee created by an edit of its transfer gets a create entry with '
+        'no before; one created with its transfer gets none', () {
+      final before = transfer('t1', amount: vnd(1000));
+      final added = fee('t1-fee', transferId: 't1', amount: vnd(10));
+      final batch = _plan([
+        LedgerOperation(
+          TransactionChange.update(
+            before: before,
+            after: before.copyWith(note: 'phí'),
+          ),
+          companions: [TransactionChange.create(added)],
+        ),
+      ]).single;
+      final entryId = companionId('t1-fee', 'history:${batch.writeId}');
+      final entry = _writeAt(batch, '$_book/history/$entryId');
+      expect(entry.data['transaction_id'], 't1-fee');
+      expect(entry.data['write_op'], 'create');
+      expect(entry.data['before'], isNull);
+      expect((entry.data['after']! as Map)['fee_of'], 't1');
+      final feeDoc = _writeAt(batch, '$_book/transactions/t1-fee');
+      expect(feeDoc.data['write_op'], 'create');
+      expect(feeDoc.data['write_id'], entry.data['write_id']);
+
+      final recorded = _plan([_transferWithFee('t2')]).single;
+      expect(
+        recorded.writes.where((write) => write.path.contains('/history/')),
+        isEmpty,
+      );
+    });
+
     test('an update keeps the creator of before, whatever after says', () {
       final before = expense('t1', amount: vnd(5));
       final after = before.copyWith(
@@ -1013,7 +1043,8 @@ void main() {
         ]),
         3,
       );
-      expect(lookupsOf([_transferWithFee('t1')]), 9);
+      // The fee also has the `getAfter` of its transfer.
+      expect(lookupsOf([_transferWithFee('t1')]), 10);
       // The writer's own alias costs nothing; the transfer side costs 3.
       expect(
         lookupsOf([_create(transfer('t1', amount: vnd(5), from: owned('F')))]),
@@ -1055,7 +1086,7 @@ void main() {
       final batches = _plan([
         for (var i = 0; i < 5; i++) _transferWithFee('t$i'),
       ]);
-      expect(batches.map((b) => b.lookups), [18, 18, 9]);
+      expect(batches.map((b) => b.lookups), [20, 20, 10]);
       expect(batches.map((b) => b.writeId), ['w1', 'w2', 'w3']);
       for (final batch in batches) {
         expect(batch.lookups, lessThanOrEqualTo(maxBatchLookups));

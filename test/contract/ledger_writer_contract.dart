@@ -806,6 +806,97 @@ void ledgerWriterContract(
       ]);
       expect(full, hasLength(1));
     });
+
+    // Epic 3 retro, B1, B2 and B6: a fee added by an edit of its transfer.
+    Future<(Transfer, String)> transferWithoutFee(
+      LedgerWriterHarness h,
+      _Clock clock,
+    ) async {
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final id = newId();
+      final stored = _written(
+        await _write(h, clock, [
+          _create(transfer(id, amount: vnd(1000000), createdBy: h.uid)),
+        ]),
+      );
+      return (stored as Transfer, companionId(id, 'fee'));
+    }
+
+    LedgerOperation addFee(Transfer before, String feeId, int amount) =>
+        LedgerOperation(
+          TransactionChange.update(
+            before: before,
+            after: before.copyWith(note: 'phí $amount'),
+          ),
+          companions: [
+            _change(fee(feeId, transferId: before.id, amount: vnd(amount))),
+          ],
+        );
+
+    define('a fee added by an edit gets a create history entry in the same '
+        'batch', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final (stored, feeId) = await transferWithoutFee(h, clock);
+      final batch = (await _write(h, clock, [
+        addFee(stored, feeId, 3300),
+      ])).single;
+      final feeDoc = await _doc(h, 'transactions/$feeId');
+      _expectStamped(feeDoc, h, batch, WriteOp.create);
+      final entry = await _doc(
+        h,
+        'history/${companionId(feeId, 'history:${batch.writeId}')}',
+      );
+      expect(entry['transaction_id'], feeId);
+      expect(entry['write_op'], 'create');
+      expect(entry['before'], isNull);
+      expect((entry['after']! as Map)['amount'], 3300);
+    });
+
+    define('a fee added on two devices: the later edit replaces the fee '
+        'the other added', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final (stored, feeId) = await transferWithoutFee(h, clock);
+      await _write(h, clock, [addFee(stored, feeId, 3300)]);
+      // The second device did not see that fee and adds its own, later.
+      final batch = (await _write(h, clock, [
+        addFee(stored, feeId, 5500),
+      ])).single;
+      final feeDoc = await _doc(h, 'transactions/$feeId');
+      expect(feeDoc['amount'], 5500);
+      expect(feeDoc['deleted_at'], isNull);
+      _expectStamped(feeDoc, h, batch, WriteOp.create);
+      expect((await _doc(h, 'transactions/${stored.id}'))['note'], 'phí 5500');
+    });
+
+    define('a fee removed by an earlier edit is added back', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final (stored, feeId) = await transferWithoutFee(h, clock);
+      final added = await _write(h, clock, [addFee(stored, feeId, 3300)]);
+      final changes = added.single.changes.cast<TransactionChange>();
+      final withFee = changes.first.after as Transfer;
+      final feeTx = changes.last.after;
+      await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.update(
+            before: withFee,
+            after: withFee.copyWith(note: 'không phí'),
+          ),
+          companions: [TransactionChange.delete(feeTx)],
+        ),
+      ]);
+      expect((await _doc(h, 'transactions/$feeId'))['deleted_at'], isNotNull);
+
+      await _write(h, clock, [addFee(withFee, feeId, 4400)]);
+
+      final feeDoc = await _doc(h, 'transactions/$feeId');
+      expect(feeDoc['deleted_at'], isNull);
+      expect(feeDoc['amount'], 4400);
+      expect(feeDoc['fee_of'], stored.id);
+    });
   });
 }
 

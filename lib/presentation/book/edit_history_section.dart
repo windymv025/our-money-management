@@ -92,6 +92,25 @@ class EditHistorySection extends StatelessWidget {
                 : l10n.editHistoryFeeEntry(line);
           }(),
           changes: [
+            // A fee added by an edit of its transfer (or the losing version
+            // of one): what it was added as.
+            if (entry.op == WriteOp.create ||
+                (entry.op == WriteOp.update && entry.before == null))
+              for (final field in const [
+                HistoryField.amount,
+                HistoryField.category,
+              ])
+                l10n.editHistoryValue(
+                  _fieldLabel(
+                    l10n,
+                    HistoryFieldChange(
+                      field: field,
+                      before: entry.after,
+                      after: entry.after,
+                    ),
+                  ),
+                  _valueOf(context, field, entry.after),
+                ),
             for (final change in historyChanges(entry))
               l10n.editHistoryChange(
                 _fieldLabel(l10n, change),
@@ -141,6 +160,7 @@ class EditHistorySection extends StatelessWidget {
   static String _actionOf(AppLocalizations l10n, HistoryEntry entry) {
     if (entry.rejectedVersion) return l10n.editHistoryRejected;
     return switch (entry.op) {
+      WriteOp.create => l10n.editHistoryCreate,
       WriteOp.delete => l10n.editHistoryDelete,
       WriteOp.restore => l10n.editHistoryRestore,
       _ => l10n.editHistoryUpdate,
