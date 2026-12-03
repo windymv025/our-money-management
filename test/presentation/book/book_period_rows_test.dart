@@ -199,7 +199,6 @@ void main() {
     expect(find.byType(BookPeriodSelector), findsOneWidget);
     expect(find.byType(BookViewSwitcher), findsOneWidget);
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    expect(find.text(vi.bookViewComingSoonTitle), findsNothing);
     final card = tester.widget<PeriodCard>(find.byType(PeriodCard));
     expect(card.income, 10000000);
     expect(card.expense, 395300 + 10000 + 10000 + 392000);

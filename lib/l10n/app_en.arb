@@ -660,8 +660,6 @@
   "bookViewWeek": "Week",
   "bookViewMonth": "Month",
   "bookViewSummary": "Summary",
-  "bookViewComingSoonTitle": "This view is coming soon",
-  "bookViewComingSoonBody": "Meanwhile, see transactions by Day or Calendar.",
   "bookRangeSheetTitle": "Report range",
   "bookRangeWeek": "Week",
   "bookRangePeriod": "Month (Period)",
@@ -686,5 +684,10 @@
   "bookSpokenRangeSameMonth": "{month, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} 12{December} other{}} {first} to {last}",
   "bookSpokenRange": "{first} to {last}",
   "bookPeriodRowSpoken": "{kind, select, week{Week} other{Period}} {range}: Income {income}, Expense {expense}, Remaining {remaining}",
-  "bookPeriodRowOpen": "Show the transactions of this range"
+  "bookPeriodRowOpen": "Show the transactions of this range",
+  "bookSummaryAccountsHeading": "Expense by account",
+  "bookSummaryExpenseTotal": "Total expense",
+  "bookSummaryNoExpense": "No expense in this range",
+  "bookSummaryAccountSpoken": "{account}: Expense {amount}",
+  "bookSummaryTotalSpoken": "Total expense: {amount}"
 }

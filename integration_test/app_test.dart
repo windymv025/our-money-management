@@ -54,6 +54,7 @@ import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
+import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -75,6 +76,7 @@ import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show BookViewMode, bookSelectionProvider;
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
@@ -925,6 +927,12 @@ void main() {
     // opens "Ngày" on that week; then Tháng, the year of today by period,
     // and ‹ the year before; it ends on the hub.
     await _bookWeeksAndMonths(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.4: Sổ › Tổng kết of the period of today: the card with its
+    // two scope lines, a line per account with an expense, and "Tổng Chi"
+    // equal to the expense of the card; it ends on the hub.
+    await _bookSummary(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -4725,6 +4733,102 @@ Future<void> _bookWeeksAndMonths(
   // The steps after see the book as it opens by default.
   container.invalidate(bookSelectionProvider);
   await tester.pumpAndSettle();
+  expect(shown(), rangeOf(period));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.4: the book tab, "Tổng kết" of the period of today: the Period
+/// card says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của
+/// người khác"; under it "Chi theo Tài khoản tiền" has a line per account
+/// of [expenseByAccount], its whole amount, and "Tổng Chi" equals the
+/// expense of the card. Ends on the hub, the book back to its default.
+Future<void> _bookSummary(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  String shown() => tester.widget<Text>(rangeText).data!;
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final summary = find.byKey(const ValueKey('book-summary'));
+  final total = find.byKey(const ValueKey('book-summary-expense-total'));
+  Finder scrollable() =>
+      find.descendant(of: summary, matching: find.byType(Scrollable)).first;
+  String figure(int minor) =>
+      formatSignedMoney(Money(minor, 'VND'), AmountTone.expense, language);
+
+  // 1. The book at its top, on "Ngày" (the steps before reset it), then
+  // "Tổng kết": the period of today, the card with its scope lines.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+  await _tap(tester, find.byKey(const ValueKey('book-view-summary')));
+  await _pumpUntilFound(tester, summary);
+  expect(shown(), rangeOf(period));
+  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  final cardExpense = tester
+      .widget<PeriodCard>(find.byType(PeriodCard))
+      .expense;
+
+  // 2. A line per account with an expense, its whole amount; they add up
+  // to "Tổng Chi", the expense of the card.
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final rows = expenseByAccount(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  expect(rows, isNotEmpty);
+  expect(rows.fold(0, (added, row) => added + row.expense), cardExpense);
+  await takeScreenshot(binding, tester, '30e-book-summary');
+  for (final row in rows) {
+    final line = find.byKey(bookSummaryAccountKey(row.account));
+    await tester.scrollUntilVisible(line, 200, scrollable: scrollable());
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: line, matching: find.text(figure(row.expense))),
+      findsOneWidget,
+      reason: '${row.account}',
+    );
+  }
+  await tester.scrollUntilVisible(total, 200, scrollable: scrollable());
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(of: total, matching: find.text(figure(cardExpense))),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: total,
+      matching: find.text(l10n.bookSummaryExpenseTotal),
+    ),
+    findsOneWidget,
+  );
+
+  // The steps after see the book as it opens by default.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, rangeText);
   expect(shown(), rangeOf(period));
 
   // Back to the hub.

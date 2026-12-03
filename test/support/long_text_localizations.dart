@@ -525,6 +525,14 @@ class LongTextLocalizations implements AppLocalizations {
   );
 
   @override
+  String bookSummaryAccountSpoken(String account, String amount) =>
+      lengthened(_base.bookSummaryAccountSpoken(account, amount));
+
+  @override
+  String bookSummaryTotalSpoken(String amount) =>
+      lengthened(_base.bookSummaryTotalSpoken(amount));
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

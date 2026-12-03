@@ -16,6 +16,7 @@ import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
@@ -50,7 +51,8 @@ Widget bookBody(BuildContext context, EdgeInsets padding) =>
 /// - "Tuần", "Tháng": the [BookPeriodRows], a row per week of the range
 ///   or per period of the year; "Tháng" always shows a year, its
 ///   selector going year by year.
-/// - "Tổng kết": "Cách xem này sắp có" for now.
+/// - "Tổng kết": the [BookSummary], the expense of each account of the
+///   range, adding up to the expense of the card.
 ///
 /// On expanded windows it is S14, the [BookTable] of the range with the
 /// selector above it, and no switcher (the year when the session is on
@@ -191,13 +193,11 @@ class BookBody extends ConsumerWidget {
         header: header,
         padding: scrollPadding,
       ),
-      BookViewMode.summary => withHeader(
-        EmptyState(
-          key: const ValueKey('book-view-coming-soon'),
-          icon: AppDestination.book.icon,
-          title: l10n.bookViewComingSoonTitle,
-          body: l10n.bookViewComingSoonBody,
-        ),
+      BookViewMode.summary when view.days.isEmpty => emptyRange(),
+      BookViewMode.summary => BookSummary(
+        view: view,
+        header: header,
+        padding: scrollPadding,
       ),
     };
   }

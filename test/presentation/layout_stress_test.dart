@@ -783,7 +783,7 @@ void main() {
         });
 
         testWidgets('S13 "Lịch" (the grid, or the list by week at 200%), '
-            '"Tuần" and "Tháng" (Story 4.3), "Tổng kết" to come and '
+            '"Tuần" and "Tháng" (Story 4.3), "Tổng kết" (Story 4.4) and '
             '"Khoảng báo cáo" (Story 4.2)', (tester) async {
           final server = MemoryLedgerServer();
           for (final account in bookAccounts) {
@@ -866,6 +866,31 @@ void main() {
                 await tester.pumpAndSettle();
               }
               expect(find.byType(PeriodRow), findsWidgets, reason: view);
+              expect(tester.takeException(), isNull, reason: view);
+              await tester.drag(
+                find.byType(Scrollable).first,
+                const Offset(0, 5000),
+              );
+              await tester.pumpAndSettle();
+            }
+            if (view == 'summary') {
+              // The block of the expense by account, with its total, below
+              // the header.
+              await tester.scrollUntilVisible(
+                find.byKey(const ValueKey('book-summary-expense-total')),
+                300,
+                scrollable: find.byType(Scrollable).first,
+              );
+              expect(
+                find.byKey(const ValueKey('book-summary-accounts')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(
+                  const ValueKey('book-summary-account-$bookWalletId'),
+                ),
+                findsOneWidget,
+              );
               expect(tester.takeException(), isNull, reason: view);
               await tester.drag(
                 find.byType(Scrollable).first,

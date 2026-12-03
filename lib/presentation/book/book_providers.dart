@@ -10,6 +10,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/book_days.dart' hide recentEntries;
 import 'package:our_money/domain/reports/book_days.dart'
     as book_days
@@ -528,6 +529,28 @@ List<BookEntry>? recentEntries(Ref ref) {
 @riverpod
 LedgerSnapshot bookSnapshot(Ref ref) =>
     ref.watch(ledgerStateProvider).value?.snapshot ?? LedgerSnapshot();
+
+/// The expense of each account over the range of the book (its "Tổng
+/// kết", [expenseByAccount]): empty while there is no household shown or
+/// the ledger is on its first load. Read only from the household's single
+/// ledger, never its own query.
+@riverpod
+List<AccountExpense> bookAccountExpenses(Ref ref) {
+  final view = ref.watch(
+    bookViewProvider.select(
+      (view) => view == null || !view.loaded
+          ? null
+          : (range: view.range, currency: view.currency),
+    ),
+  );
+  if (view == null) return const [];
+  return expenseByAccount(
+    ref.watch(bookSnapshotProvider),
+    from: view.range.first,
+    to: view.range.last,
+    mainCurrency: view.currency,
+  );
+}
 
 /// The name of every member document of the current household by uid
 /// (`null` for a member without a name), whatever the member's status, so

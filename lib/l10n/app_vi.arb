@@ -3505,14 +3505,6 @@
   "@bookViewSummary": {
     "description": "Book view that sums up the range."
   },
-  "bookViewComingSoonTitle": "Cách xem này sắp có",
-  "@bookViewComingSoonTitle": {
-    "description": "Title of a book view that is not built yet."
-  },
-  "bookViewComingSoonBody": "Trong lúc chờ, xem Giao dịch theo Ngày hoặc Lịch.",
-  "@bookViewComingSoonBody": {
-    "description": "Explanation of a book view that is not built yet."
-  },
   "bookRangeSheetTitle": "Khoảng báo cáo",
   "@bookRangeSheetTitle": {
     "description": "Title of the sheet that chooses the kind of range of the book."
@@ -3725,5 +3717,38 @@
   "bookPeriodRowOpen": "Xem Giao dịch của khoảng này",
   "@bookPeriodRowOpen": {
     "description": "What a screen reader says a double tap on a row of the Week or Month view does: it opens the Day view of that range."
+  },
+  "bookSummaryAccountsHeading": "Chi theo Tài khoản tiền",
+  "@bookSummaryAccountsHeading": {
+    "description": "Heading of the block of the Summary view of the book that lists the expense of each account over the range."
+  },
+  "bookSummaryExpenseTotal": "Tổng Chi",
+  "@bookSummaryExpenseTotal": {
+    "description": "Label of the last line of the expense by account block of the Summary view: the expense of the range, the sum of the lines above."
+  },
+  "bookSummaryNoExpense": "Không có khoản Chi trong khoảng này",
+  "@bookSummaryNoExpense": {
+    "description": "Shown in the expense by account block of the Summary view when the range has transactions but no expense."
+  },
+  "bookSummaryAccountSpoken": "{account}: Chi {amount}",
+  "@bookSummaryAccountSpoken": {
+    "description": "What a screen reader says for a line of the expense by account block of the Summary view; account is the account name, amount the expense spoken (\"392.000 đồng\", \"âm 50.000 đồng\").",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSummaryTotalSpoken": "Tổng Chi: {amount}",
+  "@bookSummaryTotalSpoken": {
+    "description": "What a screen reader says for the total line of the expense by account block of the Summary view; amount is the expense of the range spoken (\"392.000 đồng\").",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }
