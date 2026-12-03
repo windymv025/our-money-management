@@ -51,6 +51,10 @@ jobs:
       - name: Flavor from the FLAVOR dart-define (web path)
         run: flutter test --dart-define=FLAVOR=prod test/app/current_flavor_test.dart
 
+      # Browser-only tests (@TestOn('browser')), skipped by the VM run above.
+      - name: Browser tests (Web Locks device lock)
+        run: flutter test --platform chrome test/services/impl/device_lock_web_test.dart
+
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

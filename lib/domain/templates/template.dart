@@ -60,7 +60,8 @@ abstract class TransactionTemplate with _$TransactionTemplate {
 /// - an amount, when set, is not zero and at most [maxMinorAmount] minor
 ///   units either way, and above zero for a transfer (income and expense
 ///   may be negative, a refund);
-/// - no tag is blank.
+/// - no tag is blank, at most [maxTagCount] tags and a note of at most
+///   [maxNoteLength] characters.
 Result<TransactionTemplate, Failure> validateTemplate(
   TransactionTemplate template,
 ) {
@@ -72,6 +73,8 @@ bool _isValid(TransactionTemplate template) {
   if (validateName(template.name, templateNameMaxLength) != null) return false;
   if (template.accountId.trim().isEmpty) return false;
   if (template.tags.any((tag) => tag.trim().isEmpty)) return false;
+  if (template.tags.length > maxTagCount) return false;
+  if (template.note.length > maxNoteLength) return false;
   final transfer = template.kind == TransactionKind.transfer;
   final categoryId = template.categoryId;
   final toAccountId = template.toAccountId;

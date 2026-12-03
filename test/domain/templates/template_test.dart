@@ -72,5 +72,13 @@ void main() {
       expect(valid(template('t', tags: ['chợ'])), isTrue);
       expect(valid(template('t', tags: ['chợ', ' '])), isFalse);
     });
+
+    test('refuses a note or a tag list over the limits', () {
+      final tags = [for (var i = 0; i < maxTagCount; i++) 'tag$i'];
+      expect(valid(template('t', tags: tags)), isTrue);
+      expect(valid(template('t', tags: [...tags, 'one more'])), isFalse);
+      expect(valid(template('t', note: 'a' * maxNoteLength)), isTrue);
+      expect(valid(template('t', note: 'a' * (maxNoteLength + 1))), isFalse);
+    });
   });
 }

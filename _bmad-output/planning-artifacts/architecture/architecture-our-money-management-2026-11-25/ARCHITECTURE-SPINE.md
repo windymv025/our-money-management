@@ -151,7 +151,8 @@ flowchart LR
     - lần lặp định kỳ: `(rule_id, ngày lặp)`;
     - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
-    - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa.
+    - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa; thay đổi bị từ chối dùng `vai_trò` là `rejected:{write_id}`;
+    - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document.
 
 ### AD-8 — Hình dạng Giao dịch và bản ghi đi kèm
 

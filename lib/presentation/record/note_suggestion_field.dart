@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -226,6 +227,7 @@ class _NoteSuggestionFieldState extends State<NoteSuggestionField>
           controller: widget.controller,
           focusNode: widget.focusNode,
           enabled: widget.enabled,
+          inputFormatters: [LengthLimitingTextInputFormatter(maxNoteLength)],
           minLines: 1,
           maxLines: 3,
           keyboardType: TextInputType.multiline,

@@ -780,7 +780,8 @@ void main() {
   });
 
   group('categories (Story 3.6)', () {
-    test('a category goes to the shared book, 3 lookups, no history', () {
+    test('a category goes to the shared book, no history; 3 lookups and 1 '
+        'more for a parent on create and update', () {
       final batch = _plan([
         LedgerOperation(
           CategoryChange.create(
@@ -790,7 +791,30 @@ void main() {
       ]).single;
       final write = batch.writes.single;
       expect(write.path, '$_book/categories/C');
-      expect(batch.lookups, 3);
+      expect(batch.lookups, 4);
+      final topLevel = category('T');
+      expect(
+        _plan([LedgerOperation(CategoryChange.create(topLevel))])
+            .single
+            .lookups,
+        3,
+      );
+      final child = category('S', parentId: 'F');
+      expect(
+        _plan([
+          LedgerOperation(
+            CategoryChange.update(
+              before: child,
+              after: child.copyWith(name: 'Chợ'),
+            ),
+          ),
+        ]).single.lookups,
+        4,
+      );
+      expect(
+        _plan([LedgerOperation(CategoryChange.delete(child))]).single.lookups,
+        3,
+      );
       expect(write.merge, isFalse);
       expect(write.data['kind'], 'expense');
       expect(write.data['parent_id'], 'F');
@@ -1017,12 +1041,14 @@ void main() {
       // The rules compare with the stored document, which `before` may not
       // match, so the planner cannot know whether the accounts change.
       final before = expense('t1', amount: vnd(5)) as Expense;
-      expect(lookupsOf([_update(before, before.copyWith(note: 'x'))]), 7);
+      // 4 for the transaction, 4 for its history entry (with the
+      // `getAfter` of the transaction).
+      expect(lookupsOf([_update(before, before.copyWith(note: 'x'))]), 8);
       expect(
         lookupsOf([_update(before, before.copyWith(account: owned('B')))]),
-        7,
+        8,
       );
-      expect(lookupsOf([LedgerOperation(TransactionChange.delete(before))]), 6);
+      expect(lookupsOf([LedgerOperation(TransactionChange.delete(before))]), 7);
     });
 
     test('splits in order at 20, never inside an operation', () {

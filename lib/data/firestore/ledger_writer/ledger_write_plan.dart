@@ -26,6 +26,10 @@ const int maxDocumentLookups = 10;
 /// the caller's member document and `config/app`.
 const int baseDocumentLookups = 3;
 
+/// The lookups the rules make for an edit history entry: the base ones and
+/// the `getAfter` of its transaction, which must carry the entry's stamp.
+const int historyLookups = baseDocumentLookups + 1;
+
 /// One document write of a planned batch.
 @immutable
 final class PlannedWrite {
@@ -275,7 +279,7 @@ final class LedgerWritePlanner {
         key: '$transactionsCollection/${after.id}',
         documentLookups: [
           mainLookups,
-          if (hasHistory) baseDocumentLookups,
+          if (hasHistory) historyLookups,
           if (hasTransferSide) baseDocumentLookups,
         ],
         placement: placement,
@@ -349,12 +353,19 @@ final class LedgerWritePlanner {
         (before.id != after.id || before.kind != after.kind)) {
       return const Err(InvalidDataFailure());
     }
+    // The rules check a parent with `getAfter` on create and when it
+    // changes; only the server knows whether an update changes it, so every
+    // create and update with a parent counts it.
+    final checksParent = switch (change.op) {
+      WriteOp.create || WriteOp.update => after.parentId != null,
+      _ => false,
+    };
     // Categories live in the shared book only.
     return Ok(
       _ResolvedChange(
         change: change,
         key: '$categoriesCollection/${after.id}',
-        documentLookups: const [baseDocumentLookups],
+        documentLookups: [baseDocumentLookups + (checksParent ? 1 : 0)],
         placement: _Placement(zone: null, accountId: after.id),
       ),
     );

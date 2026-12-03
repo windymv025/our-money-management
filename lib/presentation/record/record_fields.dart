@@ -3,6 +3,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -534,7 +535,11 @@ class _RecordTagSheetState extends State<RecordTagSheet> {
   void _add(String text) {
     final tag = text.trim();
     setState(() {
-      if (tag.isNotEmpty && !_tags.contains(tag)) _tags.add(tag);
+      if (tag.isNotEmpty &&
+          !_tags.contains(tag) &&
+          _tags.length < maxTagCount) {
+        _tags.add(tag);
+      }
       _input.clear();
     });
   }

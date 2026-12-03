@@ -327,6 +327,32 @@ void main() {
       );
     });
 
+    test('a note or a tag list over the limits is invalid', () {
+      final tags = [for (var i = 0; i < maxTagCount; i++) 'tag$i'];
+      expect(
+        validateTransaction(income('1', amount: vnd(1), tags: tags)).isOk,
+        isTrue,
+      );
+      expect(
+        validateTransaction(
+          income('1', amount: vnd(1), tags: [...tags, 'one more']),
+        ),
+        _invalid,
+      );
+      expect(
+        validateTransaction(
+          expense('2', amount: vnd(1), note: 'a' * maxNoteLength),
+        ).isOk,
+        isTrue,
+      );
+      expect(
+        validateTransaction(
+          expense('2', amount: vnd(1), note: 'a' * (maxNoteLength + 1)),
+        ),
+        _invalid,
+      );
+    });
+
     test('an invalid rate is invalid', () {
       for (final rate in ['', '0', '-1', '1e3', '1,5', 'abc']) {
         expect(
