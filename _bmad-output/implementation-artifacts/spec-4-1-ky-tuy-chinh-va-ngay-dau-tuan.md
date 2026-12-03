@@ -3,7 +3,7 @@ title: 'Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần'
 type: 'feature'
 created: '2026-12-03'
 baseline_revision: 'a296da00d2c8522590669d6ab14227dc3c0623ad'
-status: 'in-progress'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -89,6 +89,29 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-03 — Review pass
+- verdicts: 19 findings — high 0, medium 3, low 11, false 5, maybe-false 0
+- findings:
+  - `[false]` `[reject]` (blind) Ngày đầu tuần chưa có nơi dùng mà dialog nói "báo cáo sẽ tính lại"; `weekStartOf` có tham số mặc định — Intent (Approach + dòng Matrix "Đổi tuần") chỉ đòi lưu và hiện giá trị, dialog "báo cáo sẽ tính lại" do intent quy định cho cả hai; nơi dùng tuần là 4.2/4.3, nằm trong Never.
+  - `[medium]` `[patch]` (blind) AC nói "Home (và Sổ)" nhưng chỉ Home có test khi Hộ phát lại với `periodStartDay` mới — Đã thêm `households` cho `pumpBook` và test Sổ đổi khoảng Kỳ 05/11–04/12 → 25/10–24/11 trong `book_screen_test.dart`.
+  - `[low]` `[patch]` (blind) Bước `_periodSettings` để tuần ở Chủ nhật cho các bước sau — Bước 5 trả tuần về Thứ Hai và chờ server `week_start_day: 1`.
+  - `[low]` `[reject]` (blind) Không có test giữ lưu "đang chờ" (offline) — Cơ chế cache→luồng Hộ giống hệt `setSubcategoriesEnabled` (3.6); fake đã phát giá trị mới trước khi future xong; thêm Completer vào fake là phức tạp thêm cho rủi ro thấp.
+  - `[low]` `[reject]` (blind) `_choose` so với `current` lúc build: đổi từ máy khác khi sheet đang mở thì chọn lại giá trị cũ bị bỏ qua — Cần Chủ hộ duy nhất thao tác đồng thời trên hai máy; sửa cần đọc lại provider sau sheet (thêm nhánh), không đáng.
+  - `[low]` `[reject]` (blind) Miền giá trị Kỳ ở `create_household.dart`, miền tuần ở `period.dart` — Không có chỗ gọi nào sai; dời helper là refactor ngoài phạm vi, không phải sửa trực tiếp.
+  - `[low]` `[patch]` (blind) Mô tả ARB của chuỗi dùng lại chỉ nói S3 — Đã sửa mô tả `@createHouseholdPeriodDay` nêu cả S3 và S23 (`bookWeekday` vốn mô tả chung, giữ nguyên).
+  - `[low]` `[patch]` (blind) Thân dialog không nói có đổi lại được (DESIGN `confirm-dialog`: hậu quả + khôi phục được không) — Thêm "Có thể đổi lại bất cứ lúc nào." / "You can change it back at any time." vào hai thân dialog.
+  - `[false]` `[reject]` (blind) Rules cho xoá `week_start_day` mà không có test — Nhánh "không có `week_start_day`" đã được test (ghi `start_day` trên Hộ mới chưa có trường); xoá trường cho kết quả đọc là Thứ Hai, khớp "nếu có" của intent.
+  - `[low]` `[patch]` (blind) Test 200% không mở dialog tuần; test tiếng Anh không kiểm tra thân dialog — Test 200% chọn Chủ nhật rồi kiểm tra dialog tuần không lỗi; test English kiểm tra `householdSettingsWeekConfirmBody('Monday')`.
+  - `[low]` `[reject]` (edge) Chạm đôi trước khi sheet hiện có thể mở hai sheet — Cùng mẫu với các picker khác trong app; cần thêm trạng thái chặn; hiếm gặp.
+  - `[low]` `[patch]` (edge) Integration để tuần Chủ nhật — Cùng nguyên nhân và cách sửa với dòng blind ở trên.
+  - `[low]` `[reject]` (edge) Bước Home có thể lệch nếu chạy qua nửa đêm — Cửa sổ vài giây; sửa cần ghim đồng hồ, thêm phức tạp.
+  - `[medium]` `[patch]` (verification-gap) Sổ chưa bao giờ nhận `periodStartDay` mới trong test — Cùng bản sửa test Sổ ở trên.
+  - `[false]` `[reject]` (intent) Ngày đầu tuần chưa có nơi tiêu thụ — Diff theo cách đọc A, khớp dòng Matrix "Đổi tuần"; 4.2/4.3 dùng nó.
+  - `[medium]` `[patch]` (intent) Kỳ mới chỉ được kiểm tra trên Home, không trên Sổ/S26 — Đã thêm test Sổ (bề mặt AC); S26 dùng cùng `currentHouseholdProvider.periodStartDay`, không thêm test riêng.
+  - `[low]` `[reject]` (intent) Offline/từ chối chỉ kiểm tra qua fake — Như dòng offline ở trên; adapter thật đã có test lỗi chỉ mã; luồng cache là của Firestore SDK.
+  - `[false]` `[reject]` (intent) Rules cho một lần cập nhật đổi cả hai trường — Intent ghi rõ "khoá đổi chỉ trong `start_day`, `week_start_day`, `server_updated_at`"; "một trường mỗi lần lưu" là quy tắc của client và đã đúng.
+  - `[false]` `[reject]` (intent) Cho xoá `week_start_day` mà không có test — Như dòng Rules ở trên.
+
 ## Design Notes
 
 Dòng chủ hộ: `ListTile`-kiểu có nhãn, giá trị bên phải và mũi tên; chạm → `showAppModalBottomSheet` trả số đã chọn (`null` nếu đóng); khác giá trị hiện tại → `showDialog(ConfirmDialog)`; `true` → gọi repository. Sheet 28 dòng phải cuộn (`isScrollControlled` + `ListView`/`DraggableScrollableSheet`), mở với dòng đang chọn trong tầm nhìn nếu dễ làm.
@@ -110,3 +133,41 @@ settingId == 'period'
 - `flutter test` -- tất cả xanh
 - `npm --prefix test/rules test` và `npm --prefix functions test` (Emulator đang chạy) -- xanh
 - `flutter test integration_test --flavor dev` trên Android emulator, với Emulator đang chạy -- xanh
+
+## Auto Run Result
+
+Status: done
+
+**Tóm tắt:** Chủ hộ đổi được "Ngày bắt đầu Kỳ" (1–28) và "Ngày đầu tuần" (Thứ Hai–Chủ nhật) ở S23: chạm dòng → sheet `SettingsChoiceRow` → `ConfirmDialog` ("Các báo cáo sẽ tính lại… Có thể đổi lại bất cứ lúc nào.") → `HouseholdSettingsRepository` merge một trường + `server_updated_at` vào `settings/period`. `CurrentHousehold.weekStartDay` đọc `week_start_day` (thiếu/lạ → Thứ Hai). Người ghi/Người xem chỉ thấy giá trị. Rules nhánh `period` nhận thêm `week_start_day` (int 1–7, nếu có). Home và Sổ tính Kỳ mới ngay qua luồng Hộ.
+
+**Tệp đã đổi:**
+- `firestore.rules` — nhánh `period` cho `week_start_day` 1–7, chú thích cập nhật.
+- `lib/domain/period/period.dart` — `weekStartDays`, `isWeekStartDay`.
+- `lib/domain/household/household.dart` — `CurrentHousehold.weekStartDay` (cả `==`/`hashCode`), đọc trong `currentHouseholdFrom`.
+- `lib/domain/household/household_settings_repository.dart` — port `setPeriodStartDay`, `setWeekStartDay`.
+- `lib/data/firestore/firestore_household_settings_repository.dart` — adapter cho hai setter, hằng `periodStartDayField`, `weekStartDayField`, chặn giá trị ngoài miền.
+- `lib/presentation/household/household_settings_screen.dart` — hai dòng S23, sheet chọn, dialog xác nhận, snackbar lỗi.
+- `lib/l10n/app_vi.arb`, `lib/l10n/app_en.arb` — nhãn, tiêu đề sheet, dialog, nút "Đổi"; mô tả `@createHouseholdPeriodDay` nêu S23.
+- `test/support/fake_household_settings_repository.dart`, `test/support/fake_household_repository.dart`, `test/support/book_harness.dart` — fake ghi nhận setter mới, `testHousehold(weekStartDay:)`, `pumpBook(households:)`.
+- `test/domain/household/household_test.dart`, `test/domain/period/period_test.dart` — đọc `week_start_day`, miền giá trị.
+- `test/data/firestore/firestore_household_settings_repository_test.dart` — đường dẫn, merge, lỗi chỉ mã, ngoài miền không ghi.
+- `test/presentation/household/household_settings_screen_test.dart` — mọi dòng Matrix, vi/en, 200% ở 360 px.
+- `test/presentation/home/home_body_test.dart`, `test/presentation/book/book_screen_test.dart` — Period card của Home và Sổ đổi khoảng ngay khi Hộ phát lại.
+- `test/rules/firestore.test.ts` — 5 test `settings/period` (Story 4.1).
+- `integration_test/app_test.dart` — bước `_periodSettings` (Kỳ 25 → server + Home, tuần Chủ nhật → server, trả về ngày 5 và Thứ Hai), ảnh 29a–29e.
+
+**Review:** 19 phát hiện — 0 high, 3 medium, 11 low, 5 false. Patch: 1 nhóm medium (test Sổ đổi Kỳ, gộp 3 phát hiện) và 4 nhóm low (integration trả tuần về Thứ Hai; thân dialog nói đổi lại được; mô tả ARB; test 200%/English cho dialog tuần). Không defer. Bị loại (lý do trong Review Triage Log): ngày đầu tuần chưa có nơi dùng (đúng intent, 4.2/4.3); test offline bằng Completer; `current` cũ khi sửa đồng thời từ hai máy; dời helper miền Kỳ; chạm đôi mở hai sheet; lệch qua nửa đêm trong e2e; offline/từ chối chỉ qua fake; Rules cho cập nhật hai trường và xoá `week_start_day` (khớp intent, nhánh đã có test).
+
+**Follow-up review:** `false` — lượt đầu, patch 0 high, 1 medium, 4 low.
+
+**Kiểm chứng:**
+- `dart format --set-exit-if-changed` (theo lô 80 tệp vì giới hạn dòng lệnh Windows) — không đổi.
+- `flutter analyze` — không lỗi; `dart run tool/check_imports.dart` — OK.
+- `flutter test` — 3051 pass, 1 skip có sẵn.
+- `npm --prefix test/rules test` — 323/323; `npm --prefix functions test` — 313/313.
+- `flutter test integration_test --flavor dev -d emulator-5554` — 59/59 pass, chạy trước và sau các patch review.
+
+**Rủi ro còn lại:**
+- Ngày đầu tuần mới chỉ được lưu và hiện; chưa màn nào tính theo tuần (Story 4.2/4.3 sẽ dùng `CurrentHousehold.weekStartDay`).
+- S26 không có test riêng cho Kỳ mới; nó đọc cùng `periodStartDay` như Home và Sổ.
+- Firestore Emulator dùng chung đôi lúc trả 500 khi xoá dữ liệu ("Stream is already completed") sau lượt automation test; một lần chạy Rules bị huỷ vì lỗi này, lần chạy lại đều xanh. Đây là trạng thái của Emulator, không phải lỗi code.

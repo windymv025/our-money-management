@@ -373,6 +373,10 @@ void main() {
       await tester.tap(find.byKey(householdSettingsChoiceKey(DateTime.monday)));
       await tester.pumpAndSettle();
       expect(find.text(en.householdSettingsWeekConfirmTitle), findsOneWidget);
+      expect(
+        find.text(en.householdSettingsWeekConfirmBody('Monday')),
+        findsOneWidget,
+      );
       expect(find.text(en.householdSettingsChange), findsOneWidget);
     });
 
@@ -395,8 +399,13 @@ void main() {
         await tester.tap(_weekRow);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text(l10n.commonClose));
+        await _tapChoice(tester, DateTime.sunday);
         await tester.pumpAndSettle();
+        expect(_dialog, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text(l10n.commonCancel));
+        await tester.pumpAndSettle();
+        expect(_dialog, findsNothing);
       }
     });
   });

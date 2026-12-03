@@ -189,7 +189,8 @@ final class SilentMembersRepository extends FakeMembersRepository {
 
 /// The shell on [location] (the book by default) with [ledger] (by default
 /// the matrix day), as [role] (the owner by default), with [pending]
-/// changes and [members] (by default [testMembers]).
+/// changes and [members] (by default [testMembers]). [households], when
+/// given, replaces the owner's household of [role].
 Future<GoRouter> pumpBook(
   WidgetTester tester, {
   TestLedger? ledger,
@@ -200,6 +201,7 @@ Future<GoRouter> pumpBook(
   double textScale = 1,
   MemoryPendingChangesRepository? pending,
   HouseholdMembersRepository? members,
+  FakeHouseholdRepository? households,
   List<Override> overrides = const [],
   bool settle = true,
 }) => pumpShell(
@@ -208,7 +210,8 @@ Future<GoRouter> pumpBook(
   size: size,
   locale: locale,
   textScale: textScale,
-  households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+  households:
+      households ?? FakeHouseholdRepository.owner(testHousehold(role: role)),
   pendingChanges: pending,
   members: members,
   overrides: [(ledger ?? TestLedger(bookLedger())).override, ...overrides],

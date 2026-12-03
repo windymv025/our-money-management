@@ -908,7 +908,7 @@ void main() {
 
     // Story 4.1: S23 › "Ngày bắt đầu Kỳ" to day 25, confirmed, on the
     // server and on Home at once; then weeks from Sunday; then the period
-    // back to day 5; it ends on the hub.
+    // back to day 5 and weeks from Monday; it ends on the hub.
     await _periodSettings(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
@@ -4300,7 +4300,8 @@ Future<void> _noteSuggestions(
 /// server's `settings/period` has `start_day: 25`, and Home's Period card
 /// runs from day 25 at once. Back on S23, "Ngày đầu tuần" › Sunday, so the
 /// server has `week_start_day: 7`; then the period goes back to day
-/// [_periodStartDay] for the steps after. Ends on the hub.
+/// [_periodStartDay] and the weeks to Monday for the steps after. Ends on
+/// the hub.
 Future<void> _periodSettings(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -4434,7 +4435,8 @@ Future<void> _periodSettings(
   expect(week['start_day']!['integerValue'], '25');
   await takeScreenshot(binding, tester, '29e-household-settings-week');
 
-  // 5. The period back to day 5 for the steps after.
+  // 5. The period back to day 5 and the weeks to Monday for the steps
+  // after.
   await change(periodRow, _periodStartDay);
   await _pumpUntil(
     tester,
@@ -4442,6 +4444,13 @@ Future<void> _periodSettings(
   );
   final restored = await serverPeriodWith('start_day', _periodStartDay);
   expect(restored['start_day']!['integerValue'], '$_periodStartDay');
+  await change(weekRow, DateTime.monday);
+  await _pumpUntil(
+    tester,
+    () => textOf(weekValue) == l10n.bookWeekday('${DateTime.monday}'),
+  );
+  final monday = await serverPeriodWith('week_start_day', DateTime.monday);
+  expect(monday['week_start_day']!['integerValue'], '${DateTime.monday}');
 
   // Back to the hub.
   router.go(AppRoutes.household);
