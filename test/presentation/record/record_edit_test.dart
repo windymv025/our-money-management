@@ -283,7 +283,7 @@ void main() {
     });
 
     testWidgets('a fee removed by an earlier edit: no fee in the form; one '
-        'typed turns "Lưu" off with why', (tester) async {
+        'typed is added back in the same batch', (tester) async {
       final server = bookServer([
         bookTransfer,
         (_fee as Expense).copyWith(deletedAt: testNow.toUtc()),
@@ -296,8 +296,15 @@ void main() {
       await tester.ensureVisible(find.byKey(recordFeeAmount));
       await tester.enterText(find.byKey(recordFeeAmount), '3.300');
       await tester.pumpAndSettle();
-      expect(saveEnabled(tester), isFalse);
-      expect(_reason(tester), vi.recordEditFeeDropped);
+      expect(saveEnabled(tester), isTrue);
+      await tapShown(tester, find.byKey(recordSave));
+
+      final transfer = storedTransaction(server, 'tx-ck')!;
+      final fee = storedTransaction(server, _fee.id)!;
+      expect(fee['write_op'], 'create');
+      expect(fee['write_id'], transfer['write_id']);
+      expect(fee['deleted_at'], isNull);
+      expect(fee['amount'], 3300);
     });
   });
 

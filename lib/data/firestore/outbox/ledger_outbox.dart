@@ -500,7 +500,8 @@ final class LedgerOutbox
   /// Whether a settle round has something to do for refused [entry].
   static bool _needsWork(OutboxEntry entry) => switch (entry.reason) {
     null || RejectReason.clockSkew => true,
-    RejectReason.olderEdit => !entry.rejectedVersionWritten,
+    RejectReason.olderEdit =>
+      !entry.rejectedVersionWritten && entry.historyKeepsEveryTransaction,
     _ => false,
   };
 
@@ -516,7 +517,12 @@ final class LedgerOutbox
       final entry = _entries[writeId];
       if (entry == null || entry.status != OutboxStatus.rejected) continue;
       switch (entry.reason) {
-        case RejectReason.olderEdit when !entry.rejectedVersionWritten:
+        // A batch the history cannot keep whole (a transaction it writes
+        // has no entry) stays for the user to look at: its versions would
+        // otherwise be lost when it is dropped (epic 3 retro, B1).
+        case RejectReason.olderEdit
+            when !entry.rejectedVersionWritten &&
+                entry.historyKeepsEveryTransaction:
           await _writeRejectedVersion(entry);
         case RejectReason.clockSkew:
           await _sendAgainOnceClockIsRight(entry);

@@ -681,6 +681,104 @@ service cloud.firestore {
           && parent.data.get('parent_id', null) == null;
       }
 
+      // ---- Origin and fee (epic 3 retro, A5d and B2) ----
+      //
+      // `origin` is one of the app's values and never changes, nor does
+      // `fee_of`. Only a fee (`origin: fee`, an expense) has `fee_of`: the
+      // ID of its transfer, which must be a live transfer once the batch
+      // is written (getAfter, so a transfer written in the same batch
+      // counts), checked whenever the fee is written alive. A fee in a
+      // private zone may belong to a transfer in that zone or in the
+      // shared book (a transfer out of the caller's own fund). Rules
+      // cannot compute the fee's fixed ID (a UUID v5 of the transfer,
+      // AD-7), so they do not check it. A balance adjustment
+      // (`origin: adjustment`, FR-8) is created in the shared book only by
+      // the owner; members who record may still edit or delete one.
+      function isOrigin(value) {
+        return value in ['normal', 'adjustment', 'fee', 'recurring', 'copy', 'import'];
+      }
+
+      function validOrigin(isNew) {
+        let data = request.resource.data;
+        let origin = data.get('origin', 'normal');
+        let feeOf = data.get('fee_of', null);
+        return isOrigin(origin)
+          && (isNew
+            || (origin == resource.data.get('origin', 'normal')
+              && feeOf == resource.data.get('fee_of', null)))
+          && (origin == 'fee'
+            ? data.kind == 'expense' && isDocId(feeOf)
+            : feeOf == null);
+      }
+
+      function isLiveTransfer(tx) {
+        return tx != null
+          && tx.data.get('kind', null) == 'transfer'
+          && tx.data.get('deleted_at', null) == null;
+      }
+
+      function sharedTransactionAfter(id) {
+        return getAfter(/databases/$(database)/documents/households/$(hid)/transactions/$(id));
+      }
+
+      // Whether the fee being written, if any and alive, belongs to a live
+      // transfer of the shared book.
+      function validSharedFee() {
+        let data = request.resource.data;
+        return data.get('fee_of', null) == null
+          || data.get('deleted_at', null) != null
+          || isLiveTransfer(sharedTransactionAfter(data.fee_of));
+      }
+
+      // A fee written again with `write_op: create` over its stored
+      // document (B2): two devices add a fee to the same transfer offline,
+      // or a fee removed by an earlier edit is added back. The fee has a
+      // fixed ID (AD-7), so the create replaces the stored fee, as an
+      // update would, when the stored fee is deleted or this is the later
+      // edit (AD-12). It stays the fee of the same transfer, and the caller
+      // becomes its creator. The same write sent again is taken unchanged.
+      function isFeeRecreate() {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return data.write_op == 'create'
+          && stored.get('origin', null) == 'fee'
+          && data.get('origin', null) == 'fee'
+          && data.get('id', null) == stored.get('id', null)
+          && data.get('kind', null) == stored.get('kind', null)
+          && data.get('fee_of', null) == stored.get('fee_of', null)
+          && data.created_by == request.auth.uid
+          && data.created_at is timestamp
+          && data.get('deleted_at', null) == null
+          && data.schema_version >= stored.get('schema_version', 0)
+          && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+            || !isAlive()
+            || data.edited_at > stored.edited_at);
+      }
+
+      // The rejected version (Story 3.12) of a fee its losing batch
+      // created: the fee never reached the server, so the entry is tied to
+      // the transfer its `after.fee_of` names ([transfer], as it will be
+      // after the batch) instead of the fee itself.
+      function linkedToFeeTransfer(transfer) {
+        let data = request.resource.data;
+        let after = data.get('after', {});
+        return data.get('rejected_version', false) == true
+          && data.write_op == 'update'
+          && data.created_at is timestamp
+          && data.created_at <= request.time + duration.value(1, 'h')
+          && after.get('origin', null) == 'fee'
+          && after.get('id', null) == data.transaction_id
+          && transfer != null
+          && transfer.data.get('kind', null) == 'transfer';
+      }
+
+      // The `fee_of` of the `after` side of the entry being written, when
+      // it is a document ID; null otherwise.
+      function entryFeeOf() {
+        let feeOf = request.resource.data.get(['after', 'fee_of'], null);
+        return isDocId(feeOf) ? feeOf : null;
+      }
+
       // Transactions of the shared book (AD-3): every active member reads;
       // the owner and unlocked editors write.
       match /transactions/{transactionId} {
@@ -689,26 +787,36 @@ service cloud.firestore {
           && validCreate(transactionId, ['create'])
           && validKind()
           && validTransactionContent()
+          && validOrigin(true)
+          && (request.resource.data.get('origin', 'normal') != 'adjustment'
+            || isHouseholdOwner(hid))
+          && validSharedFee()
           && validSharedRefs(true);
         allow update: if canRecord() && stampedWrite()
-          && validChange(false)
+          && (validChange(false) || isFeeRecreate())
           && validTransactionContent()
+          && validOrigin(false)
+          && validSharedFee()
           && creatorIfFundAlias()
           && validSharedRefs(false);
         allow delete: if false;
       }
 
       // Edit history of the shared book (AD-8): the writer creates one entry
-      // per update, delete or restore in the batch of that write. The rule
+      // per update, delete or restore in the batch of that write, and one
+      // per fee an edit of its transfer creates (epic 3 retro, B6). The rule
       // checks the entry's shape, ties it to its transaction in the shared
       // book (linkedToTransaction), and keeps it from changing afterwards
       // except by the same write sent again, unchanged.
       match /history/{entryId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
-          && validCreate(entryId, ['update', 'delete', 'restore'])
+          && validCreate(entryId, ['create', 'update', 'delete', 'restore'])
           && isDocId(request.resource.data.transaction_id)
-          && linkedToTransaction(getAfter(/databases/$(database)/documents/households/$(hid)/transactions/$(request.resource.data.transaction_id)));
+          && (linkedToTransaction(sharedTransactionAfter(request.resource.data.transaction_id))
+            || (sharedTransactionAfter(request.resource.data.transaction_id) == null
+              && entryFeeOf() != null
+              && linkedToFeeTransfer(sharedTransactionAfter(entryFeeOf()))));
         allow update: if canRecord() && stampedWrite()
           && isResend()
           && changedKeys().hasOnly(['server_updated_at']);
@@ -757,6 +865,28 @@ service cloud.firestore {
             && myMember().get('write_locked', false) != true;
         }
 
+        function zoneTransactionAfter(id) {
+          return getAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/transactions/$(id));
+        }
+
+        // Whether the fee being written, if any and alive, belongs to a
+        // live transfer of this zone or of the shared book.
+        function validPrivateFee() {
+          let data = request.resource.data;
+          return data.get('fee_of', null) == null
+            || data.get('deleted_at', null) != null
+            || isLiveTransfer(zoneTransactionAfter(data.fee_of))
+            || isLiveTransfer(sharedTransactionAfter(data.fee_of));
+        }
+
+        // The transaction [id] of this zone, or else of the shared book, as
+        // it will be after the batch.
+        function zoneOrSharedTransactionAfter(id) {
+          return zoneTransactionAfter(id) != null
+            ? zoneTransactionAfter(id)
+            : sharedTransactionAfter(id);
+        }
+
         // Private transactions use real account IDs, never an alias.
         match /transactions/{transactionId} {
           allow get, list: if holdsZone();
@@ -764,10 +894,14 @@ service cloud.firestore {
             && validCreate(transactionId, ['create'])
             && validKind()
             && validTransactionContent()
+            && validOrigin(true)
+            && validPrivateFee()
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
-            && validChange(false)
+            && (validChange(false) || isFeeRecreate())
             && validTransactionContent()
+            && validOrigin(false)
+            && validPrivateFee()
             && !hasFundAlias(request.resource.data);
           allow delete: if false;
         }
@@ -780,9 +914,12 @@ service cloud.firestore {
         match /history/{entryId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
-            && validCreate(entryId, ['update', 'delete', 'restore'])
+            && validCreate(entryId, ['create', 'update', 'delete', 'restore'])
             && isDocId(request.resource.data.transaction_id)
-            && linkedToTransaction(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/transactions/$(request.resource.data.transaction_id)));
+            && (linkedToTransaction(zoneTransactionAfter(request.resource.data.transaction_id))
+              || (zoneTransactionAfter(request.resource.data.transaction_id) == null
+                && entryFeeOf() != null
+                && linkedToFeeTransfer(zoneOrSharedTransactionAfter(entryFeeOf()))));
           allow update: if canWriteZone() && stampedWrite()
             && isResend()
             && changedKeys().hasOnly(['server_updated_at']);

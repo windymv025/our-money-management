@@ -401,6 +401,22 @@ final class OutboxEntry {
     ];
   }
 
+  /// Whether every transaction this batch writes has an edit history entry
+  /// in the batch, so [rejectedVersionWrites] keeps every version of it.
+  bool get historyKeepsEveryTransaction {
+    final kept = <String>{
+      for (final write in writes)
+        if (_inHistory(write.path))
+          if (write.data[HistoryFields.transactionId] case final String id) id,
+    };
+    return writes.every((write) {
+      final segments = write.path.split('/');
+      return segments.length < 2 ||
+          segments[segments.length - 2] != transactionsCollection ||
+          kept.contains(segments.last);
+    });
+  }
+
   static bool _inHistory(String path) {
     final segments = path.split('/');
     return segments.length >= 2 &&

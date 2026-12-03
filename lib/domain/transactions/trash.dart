@@ -4,6 +4,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transfer_fee.dart';
 
 /// How long a deleted transaction stays restorable (AD-12).
 ///
@@ -107,19 +108,15 @@ List<TrashEntry> trashEntries(
   return entries;
 }
 
-/// The fee deleted in the same write as its transfer, by transfer ID.
-/// Should a transfer have two, the one with the larger ID is kept.
-Map<String, Expense> _deletedFees(LedgerSnapshot snapshot) {
-  final fees = <String, Expense>{};
-  for (final transaction in snapshot.transactions) {
-    if (transaction case Expense(:final feeOf?, :final deletedAt?)) {
-      final transfer = snapshot.transaction(feeOf);
-      if (transfer is! Transfer || transfer.deletedAt != deletedAt) continue;
-      final kept = fees[feeOf];
-      if (kept == null || transaction.id.compareTo(kept.id) > 0) {
-        fees[feeOf] = transaction;
-      }
-    }
-  }
-  return fees;
-}
+/// The fee deleted in the same write as its transfer, by transfer ID
+/// ([transferFees]).
+Map<String, Expense> _deletedFees(LedgerSnapshot snapshot) => transferFees(
+  snapshot.transactions,
+  where: (fee) {
+    final deletedAt = fee.deletedAt;
+    final transfer = snapshot.transaction(fee.feeOf!);
+    return deletedAt != null &&
+        transfer is Transfer &&
+        transfer.deletedAt == deletedAt;
+  },
+);

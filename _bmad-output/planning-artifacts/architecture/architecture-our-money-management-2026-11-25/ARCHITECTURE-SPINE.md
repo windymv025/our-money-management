@@ -173,7 +173,7 @@ flowchart LR
     Bản ghi đi kèm được ghi, sửa, xoá **cùng batch** với bản ghi chính, trừ hai ngoại lệ:
     - `transfer_side` của Chuyển khoản do người khác tạo: máy chủ Quỹ ghim và dọn sau (AD-3);
     - kế hoạch Trả góp: sửa riêng được, Lịch sử sửa của nó gắn vào `transaction_id` của bản ghi chính.
-  - Tạo mới không sinh mục Lịch sử sửa.
+  - Tạo mới không sinh mục Lịch sử sửa, trừ bản ghi đi kèm được tạo bởi một lần sửa bản ghi chính (ví dụ thêm phí khi sửa Chuyển khoản): nó có mục `create` trong cùng batch, để Lịch sử sửa thấy phí được thêm và bản sửa bị từ chối vẫn giữ được phí (retro Epic 3, B1/B6). Phí có ID cố định, nên thêm lại phí đã bỏ, hoặc phí máy khác vừa thêm, là một `create` ghi đè lên document cũ; Rules nhận nó như một `update` (AD-12).
 
 ### AD-9 — Ngày của Giao dịch
 

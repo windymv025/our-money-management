@@ -16,7 +16,11 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transfer_fee.dart';
 import 'package:our_money/domain/transactions/trash.dart';
+
+export 'package:our_money/domain/transactions/transfer_fee.dart'
+    show storedTransferFee, transferFeeId;
 
 /// The fee of a transfer as the record form sends it.
 @immutable
@@ -71,10 +75,6 @@ final class TransferDraft {
   final TransferFeeDraft? fee;
 }
 
-/// The ID of the fee expense of transfer [transferId]: a UUID v5 of the
-/// transfer and the role `fee` (AD-7), so a transfer has at most one fee.
-String transferFeeId(String transferId) => companionId(transferId, 'fee');
-
 /// The default category of a transfer fee for [snapshot]: the first
 /// category the expense picker offers ([pickableCategories], parents
 /// before their children, in display order) named "Phí" or "Fee" (the
@@ -104,10 +104,8 @@ const Set<String> _feeCategoryNames = {'phí', 'fee'};
 
 /// The fee transaction of [transfer] in [snapshot], or `null` when it has
 /// none.
-Expense? _storedFee(LedgerSnapshot snapshot, Transfer transfer) {
-  final stored = snapshot.transaction(transferFeeId(transfer.id));
-  return stored is Expense && stored.feeOf == transfer.id ? stored : null;
-}
+Expense? _storedFee(LedgerSnapshot snapshot, Transfer transfer) =>
+    storedTransferFee(snapshot, transfer.id);
 
 /// The account [id] when a transfer may use it as one side: a pickable
 /// account ([pickableAccount]), or, when editing, the account the side is
@@ -262,14 +260,16 @@ final class RecordTransfer {
 /// Edits the stored transfer `before` into a draft, its fee following in
 /// the same batch: a live fee is updated (the new source, day, moment,
 /// amount and category) or deleted when the draft has none; a fee is
-/// created when the transfer had none.
+/// created when the transfer has none, or only a fee an earlier edit
+/// removed. Its ID is fixed (AD-7), so creating it writes over the deleted
+/// fee, or over a fee another device added meanwhile; the rules take such a
+/// create like an update (epic 3 retro, B2). The writer gives a fee created
+/// this way an edit history entry (B1, B6).
 ///
 /// [InvalidDataFailure], with nothing written, for the cases of
 /// [RecordTransfer] (the sides and the fee category the transfer has now
 /// stay allowed even when they could not be picked any more, as long as
-/// the account is not deleted), when `before` is deleted, or when the draft
-/// has a fee while the stored fee is soft-deleted: the rules cannot bring
-/// it back and change it in the same write, and its ID is fixed (AD-7).
+/// the account is not deleted), or when `before` is deleted.
 final class UpdateTransfer {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -303,13 +303,10 @@ final class UpdateTransfer {
     final stored = _storedFee(snapshot, before);
     final fee = draft.fee;
     final TransactionChange? feeChange;
-    if (stored == null) {
+    if (stored == null || stored.deletedAt != null) {
       feeChange = fee == null
           ? null
           : TransactionChange.create(_feeExpense(after, fee));
-    } else if (stored.deletedAt != null) {
-      if (fee != null) return const Err(InvalidDataFailure());
-      feeChange = null;
     } else {
       feeChange = fee == null
           ? TransactionChange.delete(stored)

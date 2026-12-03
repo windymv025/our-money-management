@@ -223,7 +223,7 @@ final class MemoryLedgerServer {
 
     if (stored == null) {
       final opOk = collection == historyCollection
-          ? _existingOps.contains(op)
+          ? _historyOps.contains(op)
           : op == WriteOp.create.wireName;
       return opOk &&
           next[LedgerFields.id] == id &&
@@ -238,6 +238,32 @@ final class MemoryLedgerServer {
         stored,
         next,
       ).every((key) => key == LedgerFields.serverUpdatedAt);
+    }
+    if (collection == transactionsCollection) {
+      // `origin` and `fee_of` never change (epic 3 retro, A5d).
+      for (final key in const [_origin, _feeOf]) {
+        if (stored[key] != next[key]) return false;
+      }
+      // A fee created again over its stored document (B2): taken when the
+      // stored fee is deleted or this is the later edit; the caller becomes
+      // its creator.
+      if (op == WriteOp.create.wireName) {
+        final storedEditedAt = stored[LedgerFields.editedAt];
+        return stored[_origin] == 'fee' &&
+            next[LedgerFields.id] == stored[LedgerFields.id] &&
+            next['kind'] == stored['kind'] &&
+            next[LedgerFields.createdBy] == uid &&
+            next[LedgerFields.createdAt] is DateTime &&
+            next[LedgerFields.deletedAt] == null &&
+            (stored[LedgerFields.deletedAt] != null ||
+                (next[LedgerFields.writeId] == stored[LedgerFields.writeId] &&
+                    _changedKeys(
+                      stored,
+                      next,
+                    ).every((key) => key == LedgerFields.serverUpdatedAt)) ||
+                (storedEditedAt is DateTime &&
+                    editedAt.isAfter(storedEditedAt)));
+      }
     }
     for (final key in _immutable) {
       if (!_deepEquals(stored[key], next[key])) return false;
@@ -296,6 +322,14 @@ final class MemoryLedgerServer {
     templatesCollection,
     historyCollection,
     transferSidesCollection,
+  };
+
+  static const String _origin = 'origin';
+  static const String _feeOf = 'fee_of';
+
+  static final Set<String> _historyOps = {
+    WriteOp.create.wireName,
+    ..._existingOps,
   };
 
   static final Set<String> _existingOps = {

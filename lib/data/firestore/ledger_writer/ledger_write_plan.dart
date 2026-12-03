@@ -167,8 +167,15 @@ final class LedgerWritePlanner {
   ) {
     if (!_validCompanions(operation)) return const Err(InvalidDataFailure());
     final changes = <_ResolvedChange>[];
+    // A fee created by an edit of its transfer gets an edit history entry
+    // like the edit itself (epic 3 retro, B1 and B6): the history shows the
+    // fee was added, and a refused edit keeps the fee as a losing version.
+    final editsPrimary = operation.primary.op != WriteOp.create;
     for (final change in operation.changes) {
-      final result = _resolveChange(change);
+      final result = _resolveChange(
+        change,
+        historyForCreate: editsPrimary && !identical(change, operation.primary),
+      );
       switch (result) {
         case Err(:final error):
           return Err(error);
@@ -217,12 +224,18 @@ final class LedgerWritePlanner {
     return false;
   }
 
-  Result<_ResolvedChange, Failure> _resolveChange(LedgerChange change) {
+  Result<_ResolvedChange, Failure> _resolveChange(
+    LedgerChange change, {
+    required bool historyForCreate,
+  }) {
     if (!_supported.contains(change.op)) {
       return const Err(InvalidDataFailure());
     }
     return switch (change) {
-      TransactionChange() => _resolveTransactionChange(change),
+      TransactionChange() => _resolveTransactionChange(
+        change,
+        historyForCreate: historyForCreate,
+      ),
       AccountChange() => _resolveAccountChange(change),
       AccountGroupChange() => _resolveGroupChange(change),
       CategoryChange() => _resolveCategoryChange(change),
@@ -238,8 +251,9 @@ final class LedgerWritePlanner {
   };
 
   Result<_ResolvedChange, Failure> _resolveTransactionChange(
-    TransactionChange change,
-  ) {
+    TransactionChange change, {
+    required bool historyForCreate,
+  }) {
     final after = change.after;
     if (validateTransaction(after) case Err(:final error)) return Err(error);
     final before = change.before;
@@ -267,10 +281,18 @@ final class LedgerWritePlanner {
       WriteOp.create || WriteOp.update => true,
       _ => false,
     };
+    // A live fee has the `getAfter` of its transfer: in the shared book, or,
+    // for a fee in a private zone, that zone and then the shared book.
+    final feeLookups = switch (after) {
+      Expense(feeOf: _?) when change.op != WriteOp.delete =>
+        placement.zone == null ? 1 : 2,
+      _ => 0,
+    };
     final mainLookups =
         baseDocumentLookups +
+        feeLookups +
         (placement.zone == null && checksRefs ? placement.refLookups : 0);
-    final hasHistory = change.op != WriteOp.create;
+    final hasHistory = change.op != WriteOp.create || historyForCreate;
     final hasTransferSide =
         change.op == WriteOp.create && placement.privateSide != null;
     return Ok(
@@ -284,6 +306,7 @@ final class LedgerWritePlanner {
         ],
         placement: placement,
         beforePlacement: beforePlacement,
+        hasHistory: hasHistory,
       ),
     );
   }
@@ -618,8 +641,9 @@ final class LedgerWritePlanner {
           ),
         );
     }
-    if (change.op != WriteOp.create) {
-      final before = change.before ?? change.after;
+    if (resolved.hasHistory) {
+      // A create (a fee added by an edit of its transfer) has no `before`.
+      final before = creates ? null : (change.before ?? change.after);
       final historyId = companionId(stamped.id, 'history:${stamp.writeId}');
       writes.add(
         PlannedWrite(
@@ -627,10 +651,12 @@ final class LedgerWritePlanner {
           data: HistoryDto(
             id: historyId,
             transactionId: stamped.id,
-            before: dtoOf(
-              before,
-              resolved.beforePlacement ?? placement,
-            ).content(),
+            before: before == null
+                ? null
+                : dtoOf(
+                    before,
+                    resolved.beforePlacement ?? placement,
+                  ).content(),
             after: dto.content(),
             createdBy: uid,
             createdAt: editedAt,
@@ -841,6 +867,7 @@ final class _ResolvedChange {
     required this.documentLookups,
     required this.placement,
     this.beforePlacement,
+    this.hasHistory = false,
   });
 
   final LedgerChange change;
@@ -850,6 +877,9 @@ final class _ResolvedChange {
   final List<int> documentLookups;
   final _Placement placement;
   final _Placement? beforePlacement;
+
+  /// Whether the write of a transaction change gets an edit history entry.
+  final bool hasHistory;
 
   int get lookups => documentLookups.fold(0, (sum, n) => sum + n);
 }

@@ -2646,10 +2646,6 @@
   "@recordEditDiscardTitle": {
     "description": "Title of the dialog asked before closing the record form with unsaved edits to a saved transaction."
   },
-  "recordEditFeeDropped": "Không thêm lại được phí đã bỏ. Xoá Chuyển khoản này rồi ghi lại.",
-  "@recordEditFeeDropped": {
-    "description": "Why Save is off when editing a transfer whose fee was removed by an earlier edit and the user typed a fee."
-  },
   "transactionDeleted": "Giao dịch này đã bị xoá",
   "@transactionDeleted": {
     "description": "Shown when the transaction was deleted: title of the transaction details, and why Save is off in the edit form."
@@ -2808,6 +2804,18 @@
         "type": "String"
       },
       "after": {
+        "type": "String"
+      }
+    }
+  },
+  "editHistoryValue": "{field}: {value}",
+  "@editHistoryValue": {
+    "description": "One field of a fee an edit added to a transfer, in its edit history: the field name and its value.",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
         "type": "String"
       }
     }

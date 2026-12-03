@@ -952,18 +952,22 @@ describe('write protocol (AD-12)', () => {
     );
   });
 
-  it('a history entry records an update, delete or restore only', async () => {
+  it('a history entry records the operation of its transaction', async () => {
     const hid = await household(
       'history-op',
       seedExpense(OWNER, { deleted_at: ago(MINUTE), ...stored('delete', OWNER, { serverAt: ago(MINUTE) }) }),
     );
     const db = dbOf(OWNER);
     const history = (id: string): string => `households/${hid}/history/${id}`;
-    await assertFails(
+    // A create too: the fee an edit adds to its transfer (epic 3 retro, B6).
+    await assertSucceeds(
       writeWithHistory(db, txPath(hid, 'new'), history('h-c'), OWNER, {
         op: 'create',
         txChanges: expenseContent('new', OWNER),
       }),
+    );
+    await assertFails(
+      writeWithHistory(db, txPath(hid), history('h-m'), OWNER, { op: 'move_out', txChanges: { deleted_at: null } }),
     );
     const restore = { op: 'restore', txChanges: { deleted_at: null } };
     await assertFails(writeWithHistory(db, txPath(hid), history('h-d'), OWNER, { ...restore, entry: { id: 'other' } }));
@@ -1732,5 +1736,210 @@ describe('content checks (epic 3 review)', () => {
       await assertFails(db.doc(`households/${hid}/history/r-4`).set(rejected('r-4', { rejected_version: 'yes' })));
       await assertSucceeds(db.doc(`households/${hid}/history/r-5`).set(rejected('r-5')));
     });
+  });
+});
+
+// Epic 3 retro (A5d, B1, B2): `origin` and `fee_of`, a fee written again
+// over its stored document, and the history entries of a fee added by an
+// edit of its transfer.
+describe('origin and fee (epic 3 retro)', () => {
+  const txPath = (hid: string, id: string): string => `households/${hid}/transactions/${id}`;
+  const zoneOf = (hid: string, uid: string): string => `households/${hid}/private/${membershipIdOf(uid)}`;
+  const TRANSFER = 'tx-transfer';
+  const FEE = 'tx-transfer-fee';
+
+  /** The content of the fee [FEE] of [transferId], created by [uid]. */
+  const feeContent = (uid: string, transferId = TRANSFER, account = ACCOUNT_A): Record<string, unknown> => ({
+    ...expenseContent(FEE, uid, account),
+    amount: 3300,
+    origin: 'fee',
+    fee_of: transferId,
+  });
+
+  /** Seeds transfer [TRANSFER] (A → B). */
+  const seedTransfer = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(txPath(hid, TRANSFER)).set({
+      ...transferContent(TRANSFER, OWNER, ACCOUNT_A, ACCOUNT_B),
+      ...stored('create', OWNER),
+    });
+  };
+
+  /** Seeds [TRANSFER] and its fee [FEE], the fee deleted when [feeDeleted]. */
+  const seedTransferAndFee =
+    (feeDeleted = false) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await seedTransfer(admin, hid);
+      await admin.doc(txPath(hid, FEE)).set({
+        ...feeContent(OWNER),
+        ...stored(feeDeleted ? 'delete' : 'create', OWNER),
+        deleted_at: feeDeleted ? ago(10 * MINUTE) : null,
+      });
+    };
+
+  /**
+   * Edits [TRANSFER] and creates its fee [FEE] in one batch, as an edit
+   * adding a fee does, with the fee's create history entry.
+   */
+  function addFee(
+    db: RoleDb,
+    hid: string,
+    uid: string,
+    { editedAt = ago(0), fee = {} }: { editedAt?: Timestamp; fee?: Record<string, unknown> } = {},
+  ): Promise<void> {
+    const writeId = `w-add-fee-${++writeCount}`;
+    const protocol = stamp('create', uid, { writeId, editedAt });
+    const batch = db.batch();
+    batch.set(
+      db.doc(txPath(hid, TRANSFER)),
+      { note: 'Thêm phí', ...stamp('update', uid, { writeId, editedAt }) },
+      { merge: true },
+    );
+    batch.set(db.doc(txPath(hid, FEE)), { ...feeContent(uid), created_at: editedAt, ...fee, ...protocol });
+    const entryId = `h-fee-${writeCount}`;
+    batch.set(db.doc(`households/${hid}/history/${entryId}`), {
+      id: entryId,
+      transaction_id: FEE,
+      before: null,
+      after: feeContent(uid),
+      created_by: uid,
+      created_at: editedAt,
+      ...protocol,
+    });
+    return batch.commit();
+  }
+
+  it('origin is a known value and never changes; fee_of never changes', async () => {
+    const hid = await household('origin-values', seedTransferAndFee());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), origin: 'gift' }));
+    await assertSucceeds(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), origin: 'copy' }));
+    await assertFails(db.doc(txPath(hid, 'b')).set({ origin: 'import', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(db.doc(txPath(hid, FEE)).set({ fee_of: 'b', ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(
+      db.doc(txPath(hid, FEE)).set({ origin: 'normal', fee_of: null, ...stamp('update', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(db.doc(txPath(hid, FEE)).set({ amount: 5500, ...stamp('update', OWNER) }, { merge: true }));
+  });
+
+  it('only a fee has fee_of, and a fee has one', async () => {
+    const hid = await household('fee-shape', seedTransfer);
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), fee_of: TRANSFER }));
+    await assertFails(db.doc(txPath(hid, 'b')).set({ ...newExpense('b', OWNER), origin: 'fee' }));
+    await assertFails(
+      db.doc(txPath(hid, 'c')).set({
+        ...transferContent('c', OWNER, ACCOUNT_A, ACCOUNT_B),
+        origin: 'fee',
+        fee_of: TRANSFER,
+        ...stamp('create', OWNER),
+      }),
+    );
+    await assertSucceeds(db.doc(txPath(hid, 'd')).set({ ...newExpense('d', OWNER), origin: 'fee', fee_of: TRANSFER }));
+  });
+
+  it('a live fee belongs to a live transfer, written in the same batch or before', async () => {
+    const hid = await household('fee-of-transfer', async (admin, id) => {
+      await seedTransfer(admin, id);
+      await admin.doc(txPath(id, 'gone')).set({
+        ...transferContent('gone', OWNER, ACCOUNT_A, ACCOUNT_B),
+        ...stored('delete', OWNER),
+        deleted_at: ago(10 * MINUTE),
+      });
+      await admin.doc(txPath(id, 'spent')).set({ ...expenseContent('spent', OWNER), ...stored('create', OWNER) });
+    });
+    const db = dbOf(EDITOR);
+    const feeOf = (id: string, transferId: string): Record<string, unknown> => ({
+      ...newExpense(id, EDITOR),
+      origin: 'fee',
+      fee_of: transferId,
+    });
+    await assertFails(db.doc(txPath(hid, 'f1')).set(feeOf('f1', 'missing')));
+    await assertFails(db.doc(txPath(hid, 'f2')).set(feeOf('f2', 'gone')));
+    await assertFails(db.doc(txPath(hid, 'f3')).set(feeOf('f3', 'spent')));
+    await assertSucceeds(db.doc(txPath(hid, 'f4')).set(feeOf('f4', TRANSFER)));
+  });
+
+  it('a fee in a private zone may belong to a transfer of the shared book', async () => {
+    const hid = await household('fee-private', async (admin, id) => {
+      await seedTransfer(admin, id);
+      await admin
+        .doc(`${zoneOf(id, OWNER)}/accounts/${FUND}`)
+        .set({ ...newAccount(FUND, OWNER), ...stored('create', OWNER) });
+    });
+    const db = dbOf(OWNER);
+    const zone = zoneOf(hid, OWNER);
+    await assertSucceeds(
+      db.doc(`${zone}/transactions/f1`).set({ ...newExpense('f1', OWNER, FUND), origin: 'fee', fee_of: TRANSFER }),
+    );
+    await assertFails(
+      db.doc(`${zone}/transactions/f2`).set({ ...newExpense('f2', OWNER, FUND), origin: 'fee', fee_of: 'missing' }),
+    );
+  });
+
+  it('a balance adjustment is created in the shared book by the owner only; an editor may still edit one', async () => {
+    const hid = await household('origin-adjustment', seedExpense(OWNER, { origin: 'adjustment' }));
+    const adjustment = (id: string, uid: string): Record<string, unknown> => ({
+      ...newExpense(id, uid),
+      origin: 'adjustment',
+    });
+    await assertFails(dbOf(EDITOR).doc(txPath(hid, 'a')).set(adjustment('a', EDITOR)));
+    await assertSucceeds(dbOf(OWNER).doc(txPath(hid, 'b')).set(adjustment('b', OWNER)));
+    await assertSucceeds(
+      dbOf(EDITOR).doc(txPath(hid, TX)).set({ note: 'Sửa', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+  });
+
+  it('an edit adding a fee writes the fee and its create entry in one batch', async () => {
+    const hid = await household('fee-add', seedTransfer);
+    await assertSucceeds(addFee(dbOf(EDITOR), hid, EDITOR));
+  });
+
+  it('a fee removed by an earlier edit is added back by a create over it', async () => {
+    const hid = await household('fee-again', seedTransferAndFee(true));
+    await assertSucceeds(addFee(dbOf(EDITOR), hid, EDITOR, { fee: { amount: 4400 } }));
+  });
+
+  it('a fee another device added: a later create replaces it, an older one is refused', async () => {
+    const hid = await household('fee-twice', seedTransferAndFee());
+    // The stored fee and transfer were edited 10 minutes ago.
+    await assertFails(addFee(dbOf(EDITOR), hid, EDITOR, { editedAt: ago(20 * MINUTE) }));
+    await assertSucceeds(addFee(dbOf(EDITOR), hid, EDITOR));
+  });
+
+  it('a create over a stored document is taken only for a fee of the same transfer', async () => {
+    const hid = await household('fee-recreate-only', async (admin, id) => {
+      await seedTransferAndFee(true)(admin, id);
+      await seedExpense()(admin, id);
+    });
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(txPath(hid, TX)).set(newExpense(TX, OWNER)));
+    await assertFails(db.doc(txPath(hid, FEE)).set({ ...feeContent(OWNER, 'other'), ...stamp('create', OWNER) }));
+    await assertFails(
+      db.doc(txPath(hid, FEE)).set({ ...feeContent(OWNER), deleted_at: ago(0), ...stamp('create', OWNER) }),
+    );
+    await assertSucceeds(
+      db.doc(txPath(hid, FEE)).set({ ...feeContent(OWNER), created_at: ago(0), ...stamp('create', OWNER) }),
+    );
+  });
+
+  it('the rejected version of a fee its losing batch created is tied to the transfer', async () => {
+    const hid = await household('fee-rejected', seedTransfer);
+    const db = dbOf(OWNER);
+    const rejected = (id: string, after: Record<string, unknown>): Record<string, unknown> => ({
+      id,
+      transaction_id: FEE,
+      before: null,
+      after,
+      created_by: OWNER,
+      created_at: ago(MINUTE),
+      rejected_version: true,
+      ...stamp('update', OWNER),
+    });
+    const entry = (id: string): string => `households/${hid}/history/${id}`;
+    await assertFails(db.doc(entry('r-1')).set(rejected('r-1', feeContent(OWNER, 'missing'))));
+    await assertFails(db.doc(entry('r-2')).set(rejected('r-2', { ...feeContent(OWNER), origin: 'normal' })));
+    await assertFails(db.doc(entry('r-3')).set(rejected('r-3', { ...feeContent(OWNER), id: 'other' })));
+    await assertFails(db.doc(entry('r-4')).set({ ...rejected('r-4', feeContent(OWNER)), rejected_version: false }));
+    await assertSucceeds(db.doc(entry('r-5')).set(rejected('r-5', feeContent(OWNER))));
   });
 });
