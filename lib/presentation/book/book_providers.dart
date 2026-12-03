@@ -42,7 +42,8 @@ enum BookViewMode {
 
 /// What the user chose to see in the book during this session: the [mode],
 /// the [kind] of range and a day it holds ([anchor], today when `null`),
-/// or the [custom] range, and the day the day list opens at ([focusDay]).
+/// or the [custom] range, the day the day list opens at ([focusDay]), and
+/// the year the "Tháng" view shows after ‹ or › ([year]).
 ///
 /// Only the kind and a day are kept, never the bounds of a week, a period
 /// or a year: they follow the household's settings and today
@@ -56,6 +57,7 @@ final class BookChoice {
     this.anchor,
     this.custom,
     this.focusDay,
+    this.year,
   }) : assert(
          (kind == ReportRangeKind.custom) == (custom != null),
          'a custom range, and only it, has its days',
@@ -78,6 +80,12 @@ final class BookChoice {
   /// calendar), or `null` for the top of the list.
   final CalendarDay? focusDay;
 
+  /// The year of the reports ([yearRange]) the "Tháng" view shows, once ‹
+  /// or › chose it there; `null` for the year of the range of [kind] (the
+  /// year of today when that range holds today). Only for
+  /// [BookViewMode.month]: every other change of the choice drops it.
+  final int? year;
+
   @override
   bool operator ==(Object other) =>
       other is BookChoice &&
@@ -85,20 +93,52 @@ final class BookChoice {
       other.kind == kind &&
       other.anchor == anchor &&
       other.custom == custom &&
-      other.focusDay == focusDay;
+      other.focusDay == focusDay &&
+      other.year == year;
 
   @override
-  int get hashCode => Object.hash(mode, kind, anchor, custom, focusDay);
+  int get hashCode => Object.hash(mode, kind, anchor, custom, focusDay, year);
 
   @override
   String toString() =>
-      'BookChoice(${mode.name}, ${kind.name}, $anchor, $custom, $focusDay)';
+      'BookChoice(${mode.name}, ${kind.name}, $anchor, $custom, $focusDay, '
+      '$year)';
 }
 
 /// The days of the range of [choice]: its [BookChoice.custom] range, or the
 /// range of its kind that holds its anchor (or [today]), with periods from
 /// day [startDay] and weeks from [weekStartDay] ([reportRangeOf]).
+///
+/// The "Tháng" view always shows a year of 12 periods ([yearRange]): its
+/// [BookChoice.year], or else the year of today when that range holds
+/// today, otherwise the year of its first day.
 DayRange bookRangeOf(
+  BookChoice choice, {
+  required CalendarDay today,
+  required int startDay,
+  required int weekStartDay,
+}) {
+  final base = _baseRangeOf(
+    choice,
+    today: today,
+    startDay: startDay,
+    weekStartDay: weekStartDay,
+  );
+  if (choice.mode != BookViewMode.month) return base;
+  final year =
+      choice.year ??
+      yearOf(base.contains(today) ? today : base.first, startDay: startDay);
+  return yearRange(year, startDay: startDay);
+}
+
+/// The kind of the range the book shows for [choice]: a year in the
+/// "Tháng" view ([bookRangeOf]), otherwise the kind chosen.
+ReportRangeKind bookShownKindOf(BookChoice choice) =>
+    choice.mode == BookViewMode.month ? ReportRangeKind.year : choice.kind;
+
+/// The range of [choice]'s kind that holds its anchor (or [today]), or its
+/// custom range, whatever its view.
+DayRange _baseRangeOf(
   BookChoice choice, {
   required CalendarDay today,
   required int startDay,
@@ -111,6 +151,18 @@ DayRange bookRangeOf(
       startDay: startDay,
       weekStartDay: weekStartDay,
     );
+
+/// [day] [years] years later (earlier when negative), on the same day of
+/// the same month, or on the last day of that month when it has no such
+/// day (29 February).
+CalendarDay _addYears(CalendarDay day, int years) {
+  final lastDay = CalendarDay(day.year + years, day.month + 1, 1).addDays(-1);
+  return CalendarDay(
+    day.year + years,
+    day.month,
+    day.day > lastDay.day ? lastDay.day : day.day,
+  );
+}
 
 /// The choice of the book in this session ([BookChoice]): by default the
 /// day list of the period of today. Back to the default when another
@@ -138,23 +190,26 @@ class BookSelection extends _$BookSelection {
 
   /// Shows a range of [kind] (not [ReportRangeKind.custom]): the one that
   /// holds today when the range shown does, otherwise the one that holds
-  /// the first day of the range shown. The same kind again changes
-  /// nothing. [shown] is the book on screen (its range and today).
+  /// the first day of the range shown, in the same view ("Ngày" instead of
+  /// "Tháng"). The same kind again changes nothing. [shown] is the book on
+  /// screen (its range and today).
   void selectKind(ReportRangeKind kind, {BookView? shown}) {
     assert(kind != ReportRangeKind.custom, 'use selectCustom');
-    if (kind == state.kind) return;
+    final mode = _modeAfterSheet();
+    if (kind == state.kind && mode == state.mode) return;
     final (:range, :today) = _shown(shown);
     state = BookChoice(
-      mode: state.mode,
+      mode: mode,
       kind: kind,
       anchor: range.contains(today) ? null : range.first,
     );
   }
 
-  /// Shows the days of [range].
+  /// Shows the days of [range], in the same view ("Ngày" instead of
+  /// "Tháng").
   void selectCustom(DayRange range) {
     state = BookChoice(
-      mode: state.mode,
+      mode: _modeAfterSheet(),
       kind: ReportRangeKind.custom,
       custom: range,
     );
@@ -163,8 +218,40 @@ class BookSelection extends _$BookSelection {
   /// Shows the range [step] ranges after the one shown (before it when
   /// [step] is negative), of the same kind ([shiftReportRange]). [shown]
   /// is the book on screen (its range and today).
+  ///
+  /// In the "Tháng" view: the year [step] years after the one shown, and
+  /// the range of the chosen kind moves along by [step] years (from today
+  /// when it holds today, otherwise from its middle day; a custom range
+  /// moves both ends), so the other views then show that year too, as in
+  /// Money Manager.
   void step(int step, {BookView? shown}) {
     final settings = _settings();
+    if (state.mode == BookViewMode.month) {
+      final (:range, :today) = _shown(shown);
+      final custom = state.custom;
+      final base = _baseRangeOf(
+        state,
+        today: today,
+        startDay: settings.startDay,
+        weekStartDay: settings.weekStartDay,
+      );
+      final from = base.contains(today)
+          ? today
+          : base.first.addDays(base.dayCount ~/ 2);
+      state = BookChoice(
+        mode: BookViewMode.month,
+        kind: state.kind,
+        anchor: custom == null ? _addYears(from, step) : null,
+        custom: custom == null
+            ? null
+            : DayRange(
+                _addYears(custom.first, step),
+                _addYears(custom.last, step),
+              ),
+        year: yearOf(range.first, startDay: settings.startDay) + step,
+      );
+      return;
+    }
     final shifted = shiftReportRange(
       _shown(shown).range,
       state.kind,
@@ -188,6 +275,22 @@ class BookSelection extends _$BookSelection {
           );
   }
 
+  /// Shows the day list of [range] (a row of the "Tuần" or "Tháng" view),
+  /// at its top: as a week or a period when it is a whole one of the
+  /// household ([exactKindOf]), so ‹ and › then go on by week or period;
+  /// otherwise as a custom range of exactly its days.
+  void openRange(DayRange range) {
+    final settings = _settings();
+    final kind = exactKindOf(
+      range,
+      startDay: settings.startDay,
+      weekStartDay: settings.weekStartDay,
+    );
+    state = kind == ReportRangeKind.custom
+        ? BookChoice(kind: kind, custom: range)
+        : BookChoice(kind: kind, anchor: range.first);
+  }
+
   /// Shows the day list of the same range, starting at the group of [day]
   /// (a day of the calendar).
   void openDay(CalendarDay day) {
@@ -198,6 +301,13 @@ class BookSelection extends _$BookSelection {
       focusDay: day,
     );
   }
+
+  /// The view after a choice in the sheet "Khoảng báo cáo": the same, but
+  /// "Ngày" instead of "Tháng", which always shows a year. The sheet opens
+  /// in "Tháng" only on an expanded window (no switcher there), so it is
+  /// the way out of the year.
+  BookViewMode _modeAfterSheet() =>
+      state.mode == BookViewMode.month ? BookViewMode.day : state.mode;
 
   ({int startDay, int weekStartDay}) _settings() {
     final household = ref.read(currentHouseholdProvider).value;
@@ -249,7 +359,8 @@ final class BookView {
   /// The days shown, both ends included.
   final DayRange range;
 
-  /// The kind of [range].
+  /// The kind of [range]: [ReportRangeKind.year] in the "Tháng" view
+  /// ([bookShownKindOf]).
   final ReportRangeKind kind;
 
   /// Today, on the device's calendar.
@@ -379,7 +490,7 @@ BookView? bookView(Ref ref) {
   final loaded = !isLedgerLoading(ledgerState);
   return BookView(
     range: range,
-    kind: choice.kind,
+    kind: bookShownKindOf(choice),
     today: today,
     periodStartDay: household.startDay,
     weekStartDay: household.weekStartDay,

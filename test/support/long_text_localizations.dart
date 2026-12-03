@@ -502,6 +502,29 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookCalendarWeekHeading(range));
 
   @override
+  String bookRangeSpoken(String kind, String range) =>
+      lengthened(_base.bookRangeSpoken(kind, range));
+
+  @override
+  String bookSpokenRangeSameMonth(String first, String last, String month) =>
+      lengthened(_base.bookSpokenRangeSameMonth(first, last, month));
+
+  @override
+  String bookSpokenRange(String first, String last) =>
+      lengthened(_base.bookSpokenRange(first, last));
+
+  @override
+  String bookPeriodRowSpoken(
+    String kind,
+    String range,
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(
+    _base.bookPeriodRowSpoken(kind, range, income, expense, remaining),
+  );
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

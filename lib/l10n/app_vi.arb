@@ -3661,5 +3661,69 @@
         "type": "String"
       }
     }
+  },
+  "bookRangeSpoken": "{kind}, {range}",
+  "@bookRangeSpoken": {
+    "description": "What a screen reader says for the range of the book in the Month view, where it is not a button; kind is the kind of range (\"Năm\"), range its first and last days.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSpokenRangeSameMonth": "{first} đến {last} tháng {month}",
+  "@bookSpokenRangeSameMonth": {
+    "description": "A range of days within one month as a screen reader says it, such as \"16 đến 22 tháng 11\"; first and last are day numbers, month the month number.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSpokenRange": "{first} đến {last}",
+  "@bookSpokenRange": {
+    "description": "A range of days over two months as a screen reader says it, such as \"30 tháng 11 đến 4 tháng 12\"; first and last are days such as \"30 tháng 11\".",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPeriodRowSpoken": "{kind, select, week{Tuần} other{Kỳ}} {range}: Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@bookPeriodRowSpoken": {
+    "description": "What a screen reader says for a row of the Week or Month view of the book; kind is week or period, range the days spoken (\"16 đến 22 tháng 11\"), income, expense and remaining the amounts spoken.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPeriodRowOpen": "Xem Giao dịch của khoảng này",
+  "@bookPeriodRowOpen": {
+    "description": "What a screen reader says a double tap on a row of the Week or Month view does: it opens the Day view of that range."
   }
 }

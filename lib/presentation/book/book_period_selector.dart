@@ -12,6 +12,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -70,6 +71,12 @@ String _day(CalendarDay day, AppLanguage language) =>
 /// › go one range back and forth ([BookSelection.step]), with a tooltip
 /// that names the kind ("Kỳ trước", "Tuần sau"…). No swipe changes the
 /// range.
+///
+/// In the "Tháng" view the range is always a year ("Năm 2026" under it):
+/// ‹ and › go year by year ("Năm trước", "Năm sau"), and the range is not
+/// a button, read "{kind}, {range}" ("Năm, 05/01/2026 – 04/01/2027"),
+/// except on an expanded window, which has no switcher: there it opens the
+/// sheet, whose choice goes back to "Ngày".
 class BookPeriodSelector extends ConsumerWidget {
   /// Creates the selector of [view].
   const new({super.key, required this.view});
@@ -85,6 +92,56 @@ class BookPeriodSelector extends ConsumerWidget {
     final range = bookRangeText(l10n, language, view.range);
     final caption = bookRangeCaption(l10n, view);
     const labelRadius = BorderRadius.all(Radius.circular(AppRadius.base));
+    // "Tháng" always shows a year: ‹ and › go year by year, and the range
+    // is not a button. An expanded window has no switcher: there the range
+    // stays a button, the way out of the year.
+    final byYear =
+        view.mode == BookViewMode.month &&
+        windowClassOf(context) != WindowClass.expanded;
+    final label = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.spaceXs,
+          horizontal: AppSpacing.spaceXs,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 18,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: AppSpacing.spaceXs),
+                Flexible(
+                  child: Text(
+                    range,
+                    key: const ValueKey('book-period-range'),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              caption,
+              key: const ValueKey('book-period-caption'),
+              textAlign: TextAlign.center,
+              style: AppTypography.labelMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
@@ -104,74 +161,38 @@ class BookPeriodSelector extends ConsumerWidget {
                   .step(-1, shown: view),
             ),
             Expanded(
-              child: Semantics(
-                key: const ValueKey('book-period-label'),
-                button: true,
-                label: l10n.bookRangeButtonSpoken(
-                  reportRangeKindLabel(l10n, view.kind),
-                  range,
-                ),
-                excludeSemantics: true,
-                onTap: () => unawaited(_chooseRange(context, ref)),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: FocusRing(
-                    borderRadius: labelRadius,
-                    child: InkWell(
-                      borderRadius: labelRadius,
+              child: byYear
+                  ? Semantics(
+                      key: const ValueKey('book-period-label'),
+                      container: true,
+                      label: l10n.bookRangeSpoken(
+                        reportRangeKindLabel(l10n, view.kind),
+                        range,
+                      ),
+                      excludeSemantics: true,
+                      child: label,
+                    )
+                  : Semantics(
+                      key: const ValueKey('book-period-label'),
+                      button: true,
+                      label: l10n.bookRangeButtonSpoken(
+                        reportRangeKindLabel(l10n, view.kind),
+                        range,
+                      ),
+                      excludeSemantics: true,
                       onTap: () => unawaited(_chooseRange(context, ref)),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: AppSpacing.minTouchTarget,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.spaceXs,
-                            horizontal: AppSpacing.spaceXs,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.calendar_today_outlined,
-                                    size: 18,
-                                    color: colors.primary,
-                                  ),
-                                  const SizedBox(width: AppSpacing.spaceXs),
-                                  Flexible(
-                                    child: Text(
-                                      range,
-                                      key: const ValueKey('book-period-range'),
-                                      textAlign: TextAlign.center,
-                                      style: AppTypography.labelLg.copyWith(
-                                        color: colors.onSurface,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                caption,
-                                key: const ValueKey('book-period-caption'),
-                                textAlign: TextAlign.center,
-                                style: AppTypography.labelMd.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: FocusRing(
+                          borderRadius: labelRadius,
+                          child: InkWell(
+                            borderRadius: labelRadius,
+                            onTap: () => unawaited(_chooseRange(context, ref)),
+                            child: label,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
             ),
             IconButton(
               key: const ValueKey('book-period-next'),

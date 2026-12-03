@@ -377,15 +377,27 @@ void main() {
     expect(container.read(bookSelectionProvider).focusDay, isNull);
   });
 
-  testWidgets('Tuần, Tháng and Tổng kết: the card and "Cách xem này sắp có"', (
-    tester,
-  ) async {
+  testWidgets('Tổng kết: the card and "Cách xem này sắp có"; Tuần and Tháng '
+      'have their rows', (tester) async {
     await _pumpCalendar(tester);
 
-    for (final name in ['week', 'month', 'summary']) {
-      await tester.tap(find.byKey(ValueKey('book-view-$name')));
+    for (final (name, comingSoon) in [
+      ('week', false),
+      ('month', false),
+      ('summary', true),
+    ]) {
+      final segment = find.byKey(ValueKey('book-view-$name'));
+      await tester.ensureVisible(segment);
       await tester.pumpAndSettle();
-      expect(find.text(vi.bookViewComingSoonTitle), findsOneWidget);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(segment);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(vi.bookViewComingSoonTitle),
+        comingSoon ? findsOneWidget : findsNothing,
+        reason: name,
+      );
       expect(find.byType(PeriodCard), findsOneWidget);
       expect(find.byType(BookPeriodSelector), findsOneWidget);
     }

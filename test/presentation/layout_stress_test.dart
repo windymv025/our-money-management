@@ -22,6 +22,7 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
@@ -782,9 +783,8 @@ void main() {
         });
 
         testWidgets('S13 "Lịch" (the grid, or the list by week at 200%), '
-            'the views to come and "Khoảng báo cáo" (Story 4.2)', (
-          tester,
-        ) async {
+            '"Tuần" and "Tháng" (Story 4.3), "Tổng kết" to come and '
+            '"Khoảng báo cáo" (Story 4.2)', (tester) async {
           final server = MemoryLedgerServer();
           for (final account in bookAccounts) {
             seedAccount(server, account);
@@ -849,6 +849,29 @@ void main() {
                 ),
                 findsOneWidget,
               );
+            }
+            if (view == 'week' || view == 'month') {
+              final rows = find.byKey(ValueKey('book-$view-rows'));
+              expect(rows, findsOneWidget, reason: view);
+              // The rows come below the header: built once scrolled to.
+              for (
+                var i = 0;
+                i < 10 && find.byType(PeriodRow).evaluate().isEmpty;
+                i++
+              ) {
+                await tester.drag(
+                  find.byType(Scrollable).first,
+                  const Offset(0, -300),
+                );
+                await tester.pumpAndSettle();
+              }
+              expect(find.byType(PeriodRow), findsWidgets, reason: view);
+              expect(tester.takeException(), isNull, reason: view);
+              await tester.drag(
+                find.byType(Scrollable).first,
+                const Offset(0, 5000),
+              );
+              await tester.pumpAndSettle();
             }
             await scrollThrough();
           }

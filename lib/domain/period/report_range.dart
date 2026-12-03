@@ -98,3 +98,49 @@ DayRange _weekOf(CalendarDay day, int weekStartDay) {
   final start = weekStartOf(day, weekStartDay: weekStartDay);
   return DayRange(start, start.addDays(DateTime.daysPerWeek - 1));
 }
+
+/// The weeks of [range], weeks starting on [weekStartDay], oldest first:
+/// the first and the last are cut at the ends of [range], so they may have
+/// fewer than 7 days (the book's "Tuần" view, FR-25). A range of one week
+/// is that week alone.
+List<DayRange> weeksIn(DayRange range, {required int weekStartDay}) =>
+    _split(range, (day) => _weekOf(day, weekStartDay).last);
+
+/// The periods (Kỳ) of [range], periods starting on day [startDay], oldest
+/// first: the first and the last are cut at the ends of [range] (the
+/// book's "Tháng" view shows the 12 whole periods of a year).
+List<DayRange> periodsIn(DayRange range, {required int startDay}) =>
+    _split(range, (day) => periodRangeOf(day, startDay: startDay).last);
+
+/// The kind of range [range] is exactly: a whole week of the household
+/// ([ReportRangeKind.week]), a whole period ([ReportRangeKind.period]), or
+/// otherwise [ReportRangeKind.custom] (a week cut at the end of a period,
+/// for example).
+ReportRangeKind exactKindOf(
+  DayRange range, {
+  required int startDay,
+  required int weekStartDay,
+}) {
+  if (range == _weekOf(range.first, weekStartDay)) return ReportRangeKind.week;
+  if (range == periodRangeOf(range.first, startDay: startDay)) {
+    return ReportRangeKind.period;
+  }
+  return ReportRangeKind.custom;
+}
+
+/// [range] cut into parts, oldest first: each from a day to the [lastOf]
+/// that day, or the last day of [range] when that comes first.
+List<DayRange> _split(
+  DayRange range,
+  CalendarDay Function(CalendarDay day) lastOf,
+) {
+  final parts = <DayRange>[];
+  var start = range.first;
+  while (!start.isAfter(range.last)) {
+    final end = lastOf(start);
+    final last = end.isAfter(range.last) ? range.last : end;
+    parts.add(DayRange(start, last));
+    start = last.addDays(1);
+  }
+  return List.unmodifiable(parts);
+}

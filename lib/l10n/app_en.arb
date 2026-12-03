@@ -681,5 +681,10 @@
   "bookCalendarDayEmptySpoken": "{day}, no transactions",
   "bookCalendarTodaySpoken": "{label}, today",
   "bookCalendarWeekHeading": "Week {range}",
-  "bookCalendarOpenDay": "Open {date}"
+  "bookCalendarOpenDay": "Open {date}",
+  "bookRangeSpoken": "{kind}, {range}",
+  "bookSpokenRangeSameMonth": "{month, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} 12{December} other{}} {first} to {last}",
+  "bookSpokenRange": "{first} to {last}",
+  "bookPeriodRowSpoken": "{kind, select, week{Week} other{Period}} {range}: Income {income}, Expense {expense}, Remaining {remaining}",
+  "bookPeriodRowOpen": "Show the transactions of this range"
 }

@@ -224,4 +224,105 @@ void main() {
       );
     });
   });
+
+  group('weeksIn', () {
+    test('the period 05/11 – 04/12 from Monday: 5 weeks, the first and '
+        'the last cut at the period, oldest first', () {
+      expect(
+        weeksIn(
+          _range(2026, 11, 5, 2026, 12, 4),
+          weekStartDay: DateTime.monday,
+        ),
+        [
+          _range(2026, 11, 5, 2026, 11, 8),
+          _range(2026, 11, 9, 2026, 11, 15),
+          _range(2026, 11, 16, 2026, 11, 22),
+          _range(2026, 11, 23, 2026, 11, 29),
+          _range(2026, 11, 30, 2026, 12, 4),
+        ],
+      );
+    });
+
+    test('from Sunday: 05/11 – 07/11, then 08/11 – 14/11', () {
+      final weeks = weeksIn(
+        _range(2026, 11, 5, 2026, 12, 4),
+        weekStartDay: DateTime.sunday,
+      );
+      expect(weeks.first, _range(2026, 11, 5, 2026, 11, 7));
+      expect(weeks[1], _range(2026, 11, 8, 2026, 11, 14));
+      expect(weeks.last, _range(2026, 11, 29, 2026, 12, 4));
+      expect(weeks, hasLength(5));
+    });
+
+    test('a week is itself; a year about 53 weeks with no gap', () {
+      expect(
+        weeksIn(
+          _range(2026, 11, 23, 2026, 11, 29),
+          weekStartDay: DateTime.monday,
+        ),
+        [_range(2026, 11, 23, 2026, 11, 29)],
+      );
+      final year = _range(2026, 1, 5, 2027, 1, 4);
+      final weeks = weeksIn(year, weekStartDay: DateTime.monday);
+      expect(weeks, hasLength(53));
+      expect(weeks.first.first, year.first);
+      expect(weeks.last.last, year.last);
+      for (var i = 1; i < weeks.length; i++) {
+        expect(weeks[i].first, weeks[i - 1].last.addDays(1));
+      }
+      expect(weeks.fold(0, (sum, week) => sum + week.dayCount), year.dayCount);
+    });
+
+    test('a single day is one week of one day', () {
+      expect(
+        weeksIn(
+          _range(2026, 11, 24, 2026, 11, 24),
+          weekStartDay: DateTime.monday,
+        ),
+        [_range(2026, 11, 24, 2026, 11, 24)],
+      );
+    });
+  });
+
+  group('periodsIn', () {
+    test('a year from day 5: its 12 periods, 05/01 – 04/02 first', () {
+      final periods = periodsIn(_range(2026, 1, 5, 2027, 1, 4), startDay: 5);
+      expect(periods, hasLength(12));
+      expect(periods.first, _range(2026, 1, 5, 2026, 2, 4));
+      expect(periods[10], _range(2026, 11, 5, 2026, 12, 4));
+      expect(periods.last, _range(2026, 12, 5, 2027, 1, 4));
+    });
+
+    test('a custom range: its periods, cut at its ends', () {
+      expect(periodsIn(_range(2026, 11, 20, 2026, 12, 10), startDay: 5), [
+        _range(2026, 11, 20, 2026, 12, 4),
+        _range(2026, 12, 5, 2026, 12, 10),
+      ]);
+    });
+  });
+
+  group('exactKindOf', () {
+    ReportRangeKind kindOf(DayRange range, {int weekStartDay = 1}) =>
+        exactKindOf(range, startDay: 5, weekStartDay: weekStartDay);
+
+    test('a whole week of the household, a whole period, or custom', () {
+      expect(kindOf(_range(2026, 11, 16, 2026, 11, 22)), ReportRangeKind.week);
+      expect(
+        kindOf(
+          _range(2026, 11, 15, 2026, 11, 21),
+          weekStartDay: DateTime.sunday,
+        ),
+        ReportRangeKind.week,
+      );
+      expect(kindOf(_range(2026, 11, 5, 2026, 12, 4)), ReportRangeKind.period);
+      // A week cut at the period, and 7 days not from Monday.
+      expect(kindOf(_range(2026, 11, 5, 2026, 11, 8)), ReportRangeKind.custom);
+      expect(
+        kindOf(_range(2026, 11, 17, 2026, 11, 23)),
+        ReportRangeKind.custom,
+      );
+      // A calendar month is not a period from day 5.
+      expect(kindOf(_range(2026, 11, 1, 2026, 11, 30)), ReportRangeKind.custom);
+    });
+  });
 }
