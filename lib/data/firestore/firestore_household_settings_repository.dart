@@ -3,14 +3,29 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:our_money/data/firestore/firestore_household_repository.dart'
-    show displaySettingsId, householdsCollection, settingsCollection;
+    show
+        displaySettingsId,
+        householdsCollection,
+        periodSettingsId,
+        settingsCollection;
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/create_household.dart'
+    show isPeriodStartDay;
 import 'package:our_money/domain/household/household_settings_repository.dart';
+import 'package:our_money/domain/period/period.dart' show isWeekStartDay;
 import 'package:our_money/services/error_reporter.dart';
 
 /// Field of `settings/display`: whether the pickers offer subcategories.
 const String subcategoriesEnabledField = 'subcategories_enabled';
+
+/// Field of `settings/period`: the day of the month each period starts on,
+/// 1 to 28.
+const String periodStartDayField = 'start_day';
+
+/// Field of `settings/period`: the first day of the week, 1 (Monday) to 7
+/// (Sunday) as Dart numbers the weekdays; missing means Monday.
+const String weekStartDayField = 'week_start_day';
 
 /// Fixed `reason` of every [SaveHouseholdSettingsFailedError] report.
 const String saveHouseholdSettingsFailedReason =
@@ -34,10 +49,13 @@ final class SaveHouseholdSettingsFailedError implements Exception {
   String toString() => 'SaveHouseholdSettingsFailedError($code)';
 }
 
-/// [HouseholdSettingsRepository] on `households/{hid}/settings/display`.
+/// [HouseholdSettingsRepository] on `households/{hid}/settings/display` and
+/// `households/{hid}/settings/period`.
 ///
 /// Each save merges only the field it changes and `server_updated_at`
-/// (`set` with merge, so it also creates the document the first time).
+/// (`set` with merge, so it also creates `display` the first time; the
+/// `createHousehold` Command made `period`). A value out of range gives
+/// [InvalidDataFailure] and writes nothing.
 /// Offline, the write waits in the Firestore queue, the household stream
 /// shows the new value from the cache at once, and the returned future
 /// completes when the write reaches the server. A refused write fails with
@@ -66,6 +84,28 @@ class FirestoreHouseholdSettingsRepository
   }) => _save(householdId, displaySettingsId, {
     subcategoriesEnabledField: enabled,
   });
+
+  @override
+  Future<Result<void, Failure>> setPeriodStartDay(
+    String householdId, {
+    required int day,
+  }) {
+    if (!isPeriodStartDay(day)) {
+      return Future.value(const Err(InvalidDataFailure()));
+    }
+    return _save(householdId, periodSettingsId, {periodStartDayField: day});
+  }
+
+  @override
+  Future<Result<void, Failure>> setWeekStartDay(
+    String householdId, {
+    required int day,
+  }) {
+    if (!isWeekStartDay(day)) {
+      return Future.value(const Err(InvalidDataFailure()));
+    }
+    return _save(householdId, periodSettingsId, {weekStartDayField: day});
+  }
 
   Future<Result<void, Failure>> _save(
     String householdId,

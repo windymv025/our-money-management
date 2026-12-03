@@ -1167,6 +1167,96 @@ describe('households/{hid}/settings/display (Story 3.6)', () => {
   });
 });
 
+// The period start day and the first day of the week (Story 4.1): the owner
+// changes `settings/period`, one field at a time, as the app merges it.
+describe('households/{hid}/settings/period (Story 4.1)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `period-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function period(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/period`);
+  }
+  const week = (day: unknown): Record<string, unknown> => ({
+    week_start_day: day,
+    server_updated_at: serverTimestamp(),
+  });
+  const start = (day: unknown): Record<string, unknown> => ({
+    start_day: day,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner sets week_start_day 1 to 7 and start_day, with merge as the app writes it', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const day of [1, 7, 3]) {
+      await assertSucceeds(period(owner, hid).set(week(day), { merge: true }));
+    }
+    for (const day of [25, 1, 28]) {
+      await assertSucceeds(period(owner, hid).set(start(day), { merge: true }));
+    }
+    await assertSucceeds(period(owner, hid).update(week(7)));
+    await assertSucceeds(
+      period(owner, hid).update({ start_day: 5, week_start_day: 1, server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('an editor, a locked editor, a viewer, a member who left or an outsider cannot change it', async () => {
+    const hid = await freshHousehold();
+    for (const actor of ['editor', 'locked_editor', 'viewer', 'left', 'removed', 'outsider'] as const) {
+      const uid = ROLE_UIDS[actor];
+      await assertFails(period(uid, hid).set(week(7), { merge: true }));
+      await assertFails(period(uid, hid).set(start(25), { merge: true }));
+      await assertFails(period(uid, hid).update(week(1)));
+    }
+    for (const actor of ['editor', 'viewer'] as const) {
+      await assertSucceeds(period(ROLE_UIDS[actor], hid).get());
+    }
+    await assertFails(
+      signedOut().firestore().doc(`households/${hid}/settings/period`).set(week(7), { merge: true }),
+    );
+  });
+
+  it('refuses a week_start_day that is not an int from 1 to 7', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of [0, 8, -1, 1.5, '1', null, true]) {
+      await assertFails(period(owner, hid).set(week(bad), { merge: true }));
+      await assertFails(period(owner, hid).update(week(bad)));
+    }
+    // A good value already stored does not let a bad one in later.
+    await assertSucceeds(period(owner, hid).set(week(7), { merge: true }));
+    await assertFails(period(owner, hid).set(week(8), { merge: true }));
+  });
+
+  it('refuses other keys, a missing or stale server time and a bad start_day', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertFails(period(owner, hid).set({ week_start_day: 7 }, { merge: true }));
+    await assertFails(
+      period(owner, hid).set({ week_start_day: 7, server_updated_at: Timestamp.fromMillis(5) }, { merge: true }),
+    );
+    await assertFails(period(owner, hid).set({ ...week(7), extra: 1 }, { merge: true }));
+    await assertFails(period(owner, hid).set({ ...week(7), main_currency: 'USD' }, { merge: true }));
+    await assertFails(period(owner, hid).set({ ...week(7), start_day: 29 }, { merge: true }));
+    // A full set without merge removes `start_day`.
+    await assertFails(period(owner, hid).set(week(7)));
+  });
+
+  it('nobody creates or deletes it', async () => {
+    const hid = await freshHousehold();
+    await assertFails(period(ROLE_UIDS.owner, hid).delete());
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`households/${hid}/settings/period`).delete();
+    });
+    await assertFails(
+      period(ROLE_UIDS.owner, hid).set({ start_day: 1, week_start_day: 1, server_updated_at: serverTimestamp() }),
+    );
+  });
+});
+
 describe('households/{hid}/categories/{id} (Story 2.1)', () => {
   before(seedHouseholds);
 

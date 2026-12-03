@@ -6,6 +6,7 @@ import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/join_household.dart';
+import 'package:our_money/domain/period/period.dart';
 
 /// ID of the household of [FakeHouseholdRepository.owner] by default.
 const String testHouseholdId = '019a0000-0000-7000-8000-000000000001';
@@ -42,14 +43,16 @@ JoinAnswer testJoinAnswer(
 typedef InviteCall = ({String code, bool join});
 
 /// A household named [name] where the user has [role] (locked when
-/// [writeLocked]), with periods from day [periodStartDay], [mainCurrency]
-/// and subcategories on unless [subcategoriesEnabled] is false.
+/// [writeLocked]), with periods from day [periodStartDay], weeks from
+/// [weekStartDay], [mainCurrency] and subcategories on unless
+/// [subcategoriesEnabled] is false.
 CurrentHousehold testHousehold({
   String id = testHouseholdId,
   String name = testHouseholdName,
   HouseholdRole role = HouseholdRole.owner,
   bool writeLocked = false,
   int periodStartDay = defaultPeriodStartDay,
+  int weekStartDay = defaultWeekStartDay,
   String mainCurrency = defaultMainCurrency,
   bool subcategoriesEnabled = true,
 }) => CurrentHousehold(
@@ -58,6 +61,7 @@ CurrentHousehold testHousehold({
   role: role,
   writeLocked: writeLocked,
   periodStartDay: periodStartDay,
+  weekStartDay: weekStartDay,
   mainCurrency: mainCurrency,
   subcategoriesEnabled: subcategoriesEnabled,
 );

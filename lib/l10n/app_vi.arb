@@ -1725,6 +1725,52 @@
   "@householdSettingsSubcategoriesHelper": {
     "description": "Helper under the subcategories setting."
   },
+  "householdSettingsPeriodStart": "Ngày bắt đầu Kỳ",
+  "@householdSettingsPeriodStart": {
+    "description": "S23: label of the row of the day of the month each period starts on (1 to 28)."
+  },
+  "householdSettingsWeekStart": "Ngày đầu tuần",
+  "@householdSettingsWeekStart": {
+    "description": "S23: label of the row of the first day of the week."
+  },
+  "householdSettingsPeriodStartTitle": "Chọn ngày bắt đầu Kỳ",
+  "@householdSettingsPeriodStartTitle": {
+    "description": "S23: title of the sheet that chooses the period start day."
+  },
+  "householdSettingsWeekStartTitle": "Chọn ngày đầu tuần",
+  "@householdSettingsWeekStartTitle": {
+    "description": "S23: title of the sheet that chooses the first day of the week."
+  },
+  "householdSettingsPeriodConfirmTitle": "Đổi ngày bắt đầu Kỳ?",
+  "@householdSettingsPeriodConfirmTitle": {
+    "description": "S23: title of the dialog that confirms a new period start day."
+  },
+  "householdSettingsPeriodConfirmBody": "Mỗi Kỳ sẽ bắt đầu từ ngày {day}. Các báo cáo sẽ tính lại, cả Kỳ hiện tại. Không Giao dịch nào bị sửa.",
+  "@householdSettingsPeriodConfirmBody": {
+    "description": "S23: body of the dialog that confirms a new period start day; day is 1 to 28.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "householdSettingsWeekConfirmTitle": "Đổi ngày đầu tuần?",
+  "@householdSettingsWeekConfirmTitle": {
+    "description": "S23: title of the dialog that confirms a new first day of the week."
+  },
+  "householdSettingsWeekConfirmBody": "Mỗi tuần sẽ bắt đầu từ {weekday}. Các báo cáo sẽ tính lại. Không Giao dịch nào bị sửa.",
+  "@householdSettingsWeekConfirmBody": {
+    "description": "S23: body of the dialog that confirms a new first day of the week; weekday is the name of the day, such as \"Chủ Nhật\".",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsChange": "Đổi",
+  "@householdSettingsChange": {
+    "description": "S23: button of the confirm dialog that saves the new period or week setting."
+  },
   "settingOn": "Bật",
   "@settingOn": {
     "description": "Value of a setting that is on, shown to members who cannot change it."

@@ -906,6 +906,12 @@ void main() {
     );
     _expectHub(tester, l10n);
 
+    // Story 4.1: S23 › "Ngày bắt đầu Kỳ" to day 25, confirmed, on the
+    // server and on Home at once; then weeks from Sunday; then the period
+    // back to day 5; it ends on the hub.
+    await _periodSettings(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = const Size(1280, 800) * ratio;
@@ -4287,6 +4293,159 @@ Future<void> _noteSuggestions(
   expect(find.byType(RecordFormScreen), findsNothing);
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 4.1: hub › "Cài đặt Hộ" (S23) › "Ngày bắt đầu Kỳ": day 25 from the
+/// sheet, the dialog saying reports will be worked out again, "Đổi"; the
+/// server's `settings/period` has `start_day: 25`, and Home's Period card
+/// runs from day 25 at once. Back on S23, "Ngày đầu tuần" › Sunday, so the
+/// server has `week_start_day: 7`; then the period goes back to day
+/// [_periodStartDay] for the steps after. Ends on the hub.
+Future<void> _periodSettings(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final periodPath =
+      '$householdsCollection/$householdId/'
+      '$settingsCollection/$periodSettingsId';
+  final periodRow = find.byKey(
+    const ValueKey('household-settings-period-start'),
+  );
+  final weekRow = find.byKey(const ValueKey('household-settings-week-start'));
+  final periodValue = find.byKey(
+    const ValueKey('household-settings-period-start-value'),
+  );
+  final weekValue = find.byKey(
+    const ValueKey('household-settings-week-start-value'),
+  );
+  final dialog = find.byKey(householdSettingsConfirmKey);
+  String textOf(Finder finder) => tester.widget<Text>(finder).data!;
+
+  /// Waits until the server's `settings/period` has [field] == [value].
+  Future<Map<String, Map<String, Object?>>> serverPeriodWith(
+    String field,
+    int value,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final fields = await _readDocument(periodPath);
+      if (fields[field]?['integerValue'] == '$value' ||
+          DateTime.now().isAfter(deadline)) {
+        return fields;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// Opens the sheet of [row], chooses [value] and confirms with "Đổi".
+  Future<void> change(
+    Finder row,
+    int value, {
+    String? sheetShot,
+    String? dialogShot,
+  }) async {
+    await _tap(tester, row);
+    await _pumpUntilFound(
+      tester,
+      find.byKey(householdSettingsChoiceKey(value)),
+    );
+    if (sheetShot != null) await takeScreenshot(binding, tester, sheetShot);
+    await _tap(tester, find.byKey(householdSettingsChoiceKey(value)));
+    await _pumpUntilFound(tester, dialog);
+    if (dialogShot != null) await takeScreenshot(binding, tester, dialogShot);
+    await _tap(tester, find.text(l10n.householdSettingsChange));
+    expect(dialog, findsNothing);
+  }
+
+  // 1. S23 from the hub: the period from day 5, weeks from Monday.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  expect(textOf(periodValue), l10n.createHouseholdPeriodDay(_periodStartDay));
+  expect(textOf(weekValue), l10n.bookWeekday('${DateTime.monday}'));
+  await takeScreenshot(binding, tester, '29a-household-settings-period');
+
+  // 2. Day 25, confirmed: S23 shows it at once, then the server has it.
+  await change(
+    periodRow,
+    25,
+    sheetShot: '29b-period-start-sheet',
+    dialogShot: '29c-period-start-confirm',
+  );
+  await _pumpUntil(
+    tester,
+    () => textOf(periodValue) == l10n.createHouseholdPeriodDay(25),
+  );
+  final changed = await serverPeriodWith('start_day', 25);
+  expect(changed['start_day']!['integerValue'], '25');
+  expect(changed['server_updated_at']!['timestampValue'], isA<String>());
+
+  // 3. Home: the Period card runs from day 25 now.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(PeriodCard));
+  final language = container.read(appLanguageProvider);
+  final period = currentPeriod(
+    startDay: 25,
+    today: container.read(appClockProvider)(),
+  );
+  String day(DateTime date) =>
+      formatDay(date.year, date.month, date.day, language);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byType(PeriodCard),
+      matching: find.text(
+        l10n.homePeriodRange(day(period.start), day(period.end)),
+      ),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byType(PeriodCard),
+      matching: find.text(
+        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '29d-home-period-from-25');
+
+  // 4. Weeks from Sunday: S23 and the server.
+  router.go(AppRoutes.householdSettings);
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await change(weekRow, DateTime.sunday);
+  await _pumpUntil(
+    tester,
+    () => textOf(weekValue) == l10n.bookWeekday('${DateTime.sunday}'),
+  );
+  final week = await serverPeriodWith('week_start_day', DateTime.sunday);
+  expect(week['week_start_day']!['integerValue'], '7');
+  expect(week['start_day']!['integerValue'], '25');
+  await takeScreenshot(binding, tester, '29e-household-settings-week');
+
+  // 5. The period back to day 5 for the steps after.
+  await change(periodRow, _periodStartDay);
+  await _pumpUntil(
+    tester,
+    () => textOf(periodValue) == l10n.createHouseholdPeriodDay(_periodStartDay),
+  );
+  final restored = await serverPeriodWith('start_day', _periodStartDay);
+  expect(restored['start_day']!['integerValue'], '$_periodStartDay');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
 /// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›

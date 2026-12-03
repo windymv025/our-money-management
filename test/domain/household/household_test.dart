@@ -134,6 +134,34 @@ void main() {
       expect(off.hashCode, isNot(read()!.hashCode));
     });
 
+    test('reads week_start_day from settings/period; Monday when missing or '
+        'unknown (Story 4.1)', () {
+      expect(read()!.weekStartDay, DateTime.monday);
+      for (var day = DateTime.monday; day <= DateTime.sunday; day++) {
+        expect(
+          read(period: {'start_day': 5, 'week_start_day': day})!.weekStartDay,
+          day,
+        );
+      }
+      for (final value in <Object?>[null, 0, 8, -1, 1.0, 7.5, '7', true]) {
+        final household = read(
+          period: {'start_day': 5, 'week_start_day': value},
+        )!;
+        expect(household.weekStartDay, DateTime.monday, reason: '$value');
+        expect(household.periodStartDay, 5, reason: '$value');
+      }
+      expect(read(period: null)!.weekStartDay, DateTime.monday);
+      // An unknown start_day does not change a known week_start_day.
+      expect(
+        read(period: const {'start_day': 0, 'week_start_day': 7})!.weekStartDay,
+        DateTime.sunday,
+      );
+      // Part of equality, so a change reaches the screens.
+      final sunday = read(period: const {'start_day': 5, 'week_start_day': 7})!;
+      expect(sunday, isNot(read()));
+      expect(sunday.hashCode, isNot(read()!.hashCode));
+    });
+
     test('reads the household, the role and both settings', () {
       expect(
         read(),
