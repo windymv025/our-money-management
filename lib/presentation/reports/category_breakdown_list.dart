@@ -121,6 +121,8 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
         curve: Curves.easeInOut,
       );
     });
+    // Without a row to open there is no setState: make sure a frame comes.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _toggle(String categoryId) {
