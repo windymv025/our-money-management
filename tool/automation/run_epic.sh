@@ -21,10 +21,12 @@
 #
 #   for each story: bmad-build-auto -> quick checks (local_ci.sh quick:
 #   format, analyze, imports, flutter test, Functions and Rules tests; up to
-#   MAX_CI_FIXES fix sessions) -> mark done, commit, push the branch (backup)
+#   MAX_CI_FIXES fix sessions) -> mark done, commit, push the branch (backup).
+#   A story's build session runs only the tests of what it changed: no full
+#   suites, no Android automation tests, no Linux goldens (BATCH_BUILD_RULES).
 #   then once: /security-review -> /bmad-code-review of the epic diff, fixing
-#   findings -> /bmad-qa-generate-e2e-tests with screenshots and the Android
-#   automation tests -> one PR for the epic -> CI on GitHub (up to
+#   findings -> /bmad-qa-generate-e2e-tests with screenshots, the Linux
+#   goldens and the Android automation tests -> one PR for the epic -> CI on GitHub (up to
 #   MAX_CI_FIXES fix sessions) -> squash merge -> CI on main (its CD deploys
 #   the dev web) -> Firebase deploy of Rules, indexes and Functions to dev.
 #   With LOCAL_CI=1 the PR is checked locally instead. It resumes from
@@ -221,7 +223,37 @@ Follow AGENTS.md. Never push, never open, edit or merge pull requests, never swi
 If the work needs anything from the AGENTS.md 'Ask Vuong' list or a manual step outside the repo
 (creating cloud or Firebase projects, consoles, secrets, billing, store uploads), stop and report it."
 
+# Extra rules for the build sessions in --batch mode. The script runs the
+# full suites right after each story (local_ci.sh quick, with fix sessions)
+# and the Android automation tests and Linux goldens once per epic (epic QA),
+# so a story's build session runs only the tests of what it changed. That
+# was most of a story's time: each build ran the Android tests 2-3 times
+# (~10 min each), the full flutter test many times (~5 min each) and the
+# Linux goldens in WSL (~10 min).
+BATCH_BUILD_RULES=""
+if [ "$BATCH" = 1 ]; then
+  BATCH_BUILD_RULES="
+Batch mode (these rules override the spec's Verification section and AGENTS.md on what to run here, and apply to
+every subagent you start: put them in each subagent's prompt):
+- Never run the Android or web automation tests (flutter test integration_test, flutter drive). Write or update the
+  tests in integration_test/ as the story needs and check them with flutter analyze only; the epic QA step runs them
+  on Android once for the whole epic. In the spec's Verification section, mark that line 'deferred to epic QA'.
+- Never run the full suites (flutter test with no path, npm --prefix functions test, npm --prefix test/rules test):
+  this script runs them right after this session and starts a fix session if one fails. Run only the tests that
+  cover the files you changed (flutter test test/<path>_test.dart ..., node --test <file>), plus flutter analyze.
+- Goldens: update only the Windows goldens of the screens you changed (flutter test --update-goldens <file>). Never
+  generate Linux goldens (WSL or Docker) here; the epic QA step does that once for the whole epic."
+fi
+
 # ------------------------------------------------------------------ steps
+
+# The open PR whose head is $BRANCH in this repository. The repo is public,
+# so anyone can open a PR from a fork with the same branch name; such PRs
+# are never picked up, watched or merged by this script.
+own_pr() {
+  gh pr list --head "$BRANCH" --state open --json number,isCrossRepository \n    --jq '[.[] | select(.isCrossRepository == false)][0].number // empty'
+}
+
 
 checkout_story_branch() {
   if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
@@ -249,12 +281,12 @@ build_story() {
     "")
       run_claude build "/bmad-build-auto Story $LABEL of epic $EPIC, as written in _bmad-output/planning-artifacts/epics.md (sprint-status key: $KEY). Lead the spec slug with '$NUM-'.
 
-$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition."
+$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition.$BATCH_BUILD_RULES"
       ;;
     *)
       run_claude build "/bmad-build-auto $SPEC
 
-$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition."
+$UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition.$BATCH_BUILD_RULES"
       ;;
   esac
 
@@ -273,7 +305,7 @@ $UNATTENDED_RULES In that case HALT with status blocked and name the manual step
     run_claude "build-resume-$resume" "/bmad-build-auto $SPEC
 
 $UNATTENDED_RULES In that case HALT with status blocked and name the manual step as the blocking condition.
-Run subagents synchronously and wait for them in this same turn; this session ends when your turn ends."
+Run subagents synchronously and wait for them in this same turn; this session ends when your turn ends.$BATCH_BUILD_RULES"
     status=$(spec_field "$SPEC" status)
   done
   if [ "$status" != done ]; then
@@ -284,7 +316,7 @@ Run subagents synchronously and wait for them in this same turn; this session en
   if [ "$(spec_field "$SPEC" followup_review_recommended)" = true ]; then
     run_claude review-followup "/bmad-build-auto $SPEC
 
-$UNATTENDED_RULES"
+$UNATTENDED_RULES$BATCH_BUILD_RULES"
     status=$(spec_field "$SPEC" status)
     [ "$status" = done ] || stop "follow-up review of $LABEL ended with status '$status'; see $SPEC"
     [ "$(spec_field "$SPEC" followup_review_recommended)" = true ] &&
@@ -452,7 +484,8 @@ open_pr() {
   tail -n +3 "$body" >"$body.tail"
   git push -q -u origin "$BRANCH"
   gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body.tail" >>"$RUN_LOG"
-  PR=$(gh pr view "$BRANCH" --json number --jq .number)
+  PR=$(own_pr)
+  [ -n "$PR" ] || stop "opened a PR for $BRANCH but cannot find it in this repository"
   log "PR #$PR opened: $title"
 }
 
@@ -670,9 +703,12 @@ Do all of this in this one session:
    Firebase Emulator Suite, which this script already started; never start or stop it yourself.
 2. Run them on the connected Android device: flutter test integration_test --flavor dev -d $device
    Fix failures in the tests or the app, and commit. Never weaken, skip or delete tests to make them pass.
-3. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test).
-4. Delete scratch output; leave the working tree clean (English, Conventional Commits).
-5. Write the pull request text to $EPIC_PR_BODY: line 1 is the title 'feat(epic-$EPIC): <summary>' (Conventional
+3. The story sessions updated only the Windows goldens. For every golden test whose Windows golden changed in
+   main...HEAD (test/**/goldens/windows/), regenerate its Linux golden once (test/**/goldens/linux/, in WSL as
+   earlier epics did), check it is the intended change, and commit. GitHub CI compares against the Linux goldens.
+4. Run every check from AGENTS.md 'Running and verifying' that CI runs (format, analyze, imports, flutter test).
+5. Delete scratch output; leave the working tree clean (English, Conventional Commits).
+6. Write the pull request text to $EPIC_PR_BODY: line 1 is the title 'feat(epic-$EPIC): <summary>' (Conventional
    Commits, English, at most 70 characters), line 2 is empty, then the body in English: one line per story, what
    changed and why, the test evidence (commands and results, including the Android run), the review and security
    results, and the deferred items from $REVIEW_NOTES if it exists.
@@ -693,7 +729,8 @@ open_epic_pr() {
   tail -n +3 "$EPIC_PR_BODY" >"$EPIC_PR_BODY.tail"
   git push -q -u origin "$BRANCH"
   gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$EPIC_PR_BODY.tail" >>"$RUN_LOG"
-  PR=$(gh pr view "$BRANCH" --json number --jq .number)
+  PR=$(own_pr)
+  [ -n "$PR" ] || stop "opened a PR for $BRANCH but cannot find it in this repository"
   log "PR #$PR opened: $title"
 }
 
@@ -711,7 +748,7 @@ run_batch() {
   git switch -q main
   git pull -q --ff-only
 
-  PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+  PR=$(own_pr)
   checkout_story_branch
   if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
     git pull -q --ff-only origin "$BRANCH"
@@ -792,7 +829,7 @@ while :; do
   fi
   [ "$STATUS" != review ] || stop "story $LABEL is 'review' on main: finish its PR by hand and mark it done"
 
-  PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+  PR=$(own_pr)
   if [ -n "$PR" ]; then
     log "resuming open PR #$PR"
     checkout_story_branch
