@@ -1295,6 +1295,13 @@ void main() {
         findsOneWidget,
       );
 
+      // Neither the barrier nor "back" closes it while the call runs.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(step2(), findsOneWidget);
+
       hold.complete();
       await tester.pumpAndSettle();
       expect(members.deletions, hasLength(1));

@@ -5,7 +5,7 @@ created: '2026-12-04'
 baseline_revision: '16429b412c61ef6db68e90ed21eda2b069f93345'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -164,6 +164,39 @@ deferred:
   - `[false]` `[reject]` (Intent) Bước 1 không đếm Quỹ riêng của Thành viên khác — Chủ hộ không đọc được vùng riêng của người khác (AD-3), nên chỉ nêu được loại dữ liệu; câu chữ nói rõ Quỹ riêng của mọi Thành viên bị xoá.
   - `[false]` `[reject]` (Intent) Thêm `afterCommit`, `householdDeleted`, `household_deleted_at`, đăng nhập lại ngoài story — đều cần để làm đúng AC (xoá cứng ngoài transaction, máy khác thấy xác ghi, đăng nhập lại 5 phút) và có test riêng.
 
+### 2026-12-04 — Review pass (follow-up)
+- verdicts: 29 findings — high 0, medium 0, low 21, false 8, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (Blind) Lần gọi đầu hết giờ (600 giây) rồi thấy xác ghi thì gọi lại thêm 2 lần, mỗi lần tối đa 600 giây, hộp thoại khoá suốt lúc đó — chỉ khi máy chủ chạy hết 540 giây, điều không xảy ra với một Hộ gia đình; thêm giới hạn tổng/backoff là thêm nhánh và trạng thái.
+  - `[low]` `[reject]` (Blind) `_resumeDeletions` chỉ thử một lần mỗi phiên, lỗi bị nuốt — chỉ gặp khi xoá đã dừng giữa chừng và app khởi động lúc offline; lần khởi động sau sẽ thử lại; bỏ `id` khỏi `_resumed` khi lỗi không đủ vì Firestore không phát lại danh sách khi có mạng mà dữ liệu không đổi, nên cần thêm một listener mạng.
+  - `[low]` `[reject]` (Blind) Máy thứ hai của Chủ hộ gọi tiếp song song và hiện "Chủ hộ đã xoá Hộ…" cho chính Chủ hộ — hai `runHouseholdDeletion` cùng lúc vô hại (xoá lặp document đã mất là no-op, job cập nhật `done` hai lần); câu thông báo vẫn đúng sự thật; sửa cần chuỗi ARB và nhánh mới.
+  - `[false]` `[reject]` (Blind) App tắt suốt lúc xoá thì lần mở sau không dọn máy — lần mở app, danh sách đầu đến từ cache (Hộ còn `active`; `membershipsFromSnapshots` chỉ bỏ danh sách cache rỗng), rồi danh sách máy chủ không còn Hộ đó, nên `deletedHouseholdIdsOf` thấy nó biến mất và hiện thông báo + dọn (cùng lý do đã bác ở Story 2.7).
+  - `[false]` `[reject]` (Blind) `audit_log` ghi `succeeded` khi `afterCommit` lỗi — dòng audit ghi đúng việc transaction đã commit (xác ghi đã ghi); phần chưa xong được ghi bằng job còn `running` và log `command_failed`; spec quy định không thêm dòng audit.
+  - `[false]` `[reject]` (Blind) Quyền xoá dựa vào `manage_members` — hiện chỉ Chủ hộ có quyền này, và đây đúng là cách intent quy định; không có kết quả sai nào ở code hiện tại.
+  - `[low]` `[reject]` (Blind) Truy vấn gợi ý ghi chú không phân trang, phần chia lô 500 chưa có test — cùng mẫu với `end_membership.ts` có sẵn; số gợi ý của một Thành viên trong một Hộ nhỏ; vòng chia lô đơn giản.
+  - `[low]` `[reject]` (Blind) Không có test cho việc `afterCommit` không chạy khi handler ném hoặc transaction lỗi — đã đọc `define_command.ts`: `parse`, handler và `runTransaction` nằm trong `try` mà `catch` luôn `throw`, nên không tới được `afterCommit`; chỉ thiếu test, không có lỗi.
+  - `[low]` `[reject]` (Blind) Không có runbook cho job kẹt mà UI hứa "tối đa 14 ngày" — job kẹt chỉ khi Chủ hộ không mở lại app; đã ghi ở rủi ro còn lại cùng quyết định Cloud Scheduler (Ask Vuong); không có công cụ admin để viết quy trình đúng.
+  - `[low]` `[reject]` (Blind) Bước E2E kiểm ít và có thể bị bỏ qua im lặng (`_commandIsLoaded`) — mẫu cổng sẵn có của các bước E2E khác; xoá cả cây (vùng `private/*`, `memberships`, `settings`, job `done`) đã được kiểm trên Emulator trong `delete_household.test.ts`.
+  - `[low]` `[patch]` (Blind) Câu "Commands offline" mới ở `docs/firebase-environments.md` vượt khổ dòng 80 ký tự của file — Vá: ngắt lại dòng.
+  - `[false]` `[reject]` (Blind) Chủ hộ một mình chạm "Xoá Hộ" thì bước 1 không có câu "Thành viên duy nhất" — intent quy định câu đó chỉ khi mở từ "Rời Hộ"; bước 1 vẫn nêu số Thành viên (1).
+  - `[low]` `[reject]` (Edge) `recursiveDelete` dừng sau khi đã xoá `members/*` thì không còn xác ghi cho máy tự gọi tiếp — cần máy chủ chết giữa lúc xoá và cả 3 lần gọi của `_exit` đều lỗi (mỗi lần gọi lại vẫn tiếp tục job vì `households/{hid}` chỉ bị xoá sau cùng); sửa cần đổi thứ tự xoá theo từng collection con.
+  - `[low]` `[reject]` (Edge) Khởi động offline với xác ghi trong cache: lần gọi tiếp lỗi `NetworkRequiredFailure` và không thử lại trong phiên — trùng dòng Blind tương ứng.
+  - `[low]` `[patch]` (Edge) Chạm ra ngoài hoặc nút "back" khi bước 2 đang gọi Command thì hộp thoại đóng, `_confirm` thấy `!mounted` nên lỗi và "Thử lại" bị mất — Vá: `PopScope(canPop: !busy)` quanh `DeleteHouseholdFinalDialog` (barrier và back đều tôn trọng nó); test mới chạm barrier + `handlePopRoute` lúc bận và kiểm bước 2 còn đó (đã kiểm test hỏng khi bỏ bản vá).
+  - `[low]` `[reject]` (Edge) carried — Membership không đọc được (vai trò/trạng thái lạ) bị coi là Hộ bị xoá — như dòng đã bác ở lượt trước; code không đổi.
+  - `[low]` `[reject]` (Edge) carried — `signInMethod()` `null` thì thử Google — như dòng đã bác ở lượt trước; code không đổi.
+  - `[low]` `[reject]` (Edge) carried — `user-mismatch` ra lỗi chung và bị báo — như dòng đã bác ở lượt trước; code không đổi.
+  - `[low]` `[reject]` (Edge) `unauthenticated` vì phiên bị thu hồi cũng thành `RecentSignInRequiredFailure` nên hộp thoại hỏi đăng nhập lại mãi — SDK tự làm mới ID token, token bị thu hồi thì app bị đăng xuất; đăng nhập lại thất bại thì lỗi hiện trong hộp thoại; phân biệt cần thêm `details` ở máy chủ.
+  - `[low]` `[reject]` (Edge) carried — Chủ hộ thấy thông báo "đã bị xoá" của chính mình khi mất mạng giữa lúc gọi — như dòng đã bác ở lượt trước; code không đổi.
+  - `[false]` `[reject]` (Intent) App tự gọi tiếp `deleteHousehold` (`_resumeDeletions`) không có trong intent — intent chỉ cấm hạ tầng phía máy chủ (trigger, scheduler, Cloud Tasks) và nói job tiếp tục khi `deleteHousehold` được gọi lại; một lần gọi từ app đúng là thế.
+  - `[false]` `[reject]` (Intent) Dòng audit vẫn `succeeded` khi `afterCommit` lỗi — trùng dòng Blind tương ứng; đúng Boundaries ("không thêm dòng audit").
+  - `[low]` `[reject]` (Intent) Đăng nhập lại thật → máy chủ chấp nhận `auth_time` chỉ được kiểm từng phần; E2E chỉ gõ mật khẩu khi ô hiện ra — E2E không điều khiển được tuổi lần đăng nhập; mỗi nhánh có test widget riêng, `auth_time` có test Emulator; E2E chạy ở epic QA.
+  - `[low]` `[reject]` (Intent) Gián đoạn thật (hết 540 giây, mất câu trả lời) và `deadline-exceeded` 600 giây chưa được test — không test được một cách xác định; nhánh tiếp tục job được test bằng `recursiveDelete` ném lần đầu.
+  - `[low]` `[reject]` (Intent) Máy thứ hai nghe Firestore thật chưa có test đầu-cuối — controller và gate được test với fake; rule đọc document Thành viên của mình khi Hộ đã xoá có test Rules; E2E nhiều máy ngoài phạm vi.
+  - `[low]` `[reject]` (Intent) E2E bỏ qua im lặng khi Command chưa nạp, web không chạy — trùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Intent) Máy thứ hai của Chủ hộ: thông báo + gọi tiếp song song — trùng dòng Blind tương ứng.
+  - `[false]` `[reject]` (Intent) Thông báo hiện cho mọi Hộ bị xoá, không chỉ Hộ đang mở — đúng hành vi 2.7/5.1 mà intent giữ nguyên ("như 2.7/5.1"); hàng Matrix mô tả một tình huống, không giới hạn.
+  - `[false]` `[reject]` (Intent) Đếm theo `ledgerVisibility` và nhãn "Bỏ thay đổi và xoá Hộ" tính cả thay đổi bị từ chối — đều là cách đọc đúng của intent (Giao dịch "chưa xoá" mà người dùng thấy; thay đổi bị từ chối cũng bị bỏ như hộp thoại Rời Hộ).
+
 ## Design Notes
 
 - **Vì sao xác ghi nằm cả trên document Thành viên:** Rules (AD-6) coi Hộ đã xoá như không thể đọc, kể cả với Chủ hộ (test L802). Document Thành viên của chính mình vẫn đọc được qua collection-group, và app đã nghe nó (`householdMembershipsProvider`), nên `household_deleted_at` cho máy khác thấy xác ghi ngay mà không nới Rules. Máy offline suốt lúc xoá chỉ thấy membership biến mất: chỉ `deleteHousehold` xoá cứng document Thành viên, nên "biến mất" cũng nghĩa là "bị xoá".
@@ -227,3 +260,18 @@ Status: done
 - Coi membership biến mất là "Hộ bị xoá": nếu sau này máy chủ ghi vai trò/trạng thái mà app cũ không đọc được, app cũ sẽ báo nhầm "đã bị xoá".
 - Sao lưu `prod` 14 ngày (AD-16) vẫn là bước tay trong danh sách việc của `docs/firebase-environments.md`, phải xong trước khi có dữ liệu thật.
 - Command, Rules mới chưa deploy lên `dev`/`prod`; đăng nhập lại thật (Google/email) và luồng khởi động lại chỉ được kiểm ở epic QA trên Android.
+
+### Lượt review tiếp (2026-12-04)
+
+**Phạm vi:** review lại toàn bộ diff từ baseline (4 lớp: Blind, Edge Case, Verification Gap, Intent Alignment).
+
+**Review:** 29 phát hiện (high 0, medium 0, low 21, false 8, maybe-false 0); Verification Gap không thấy lỗ hổng nào.
+- Đã vá (2, low): bước 2 không đóng được bằng barrier/back khi đang gọi Command (`PopScope(canPop: !busy)` trong `lib/presentation/household/delete_household_flow.dart`, test mới trong `test/presentation/household/members_screen_test.dart`); ngắt lại dòng quá dài ở `docs/firebase-environments.md`.
+- Hoãn: không có mục mới.
+- Bác: 19 low và 8 false, lý do từng dòng ở Review Triage Log (lượt follow-up); 4 dòng carried từ lượt trước.
+
+**Khuyến nghị review tiếp:** `false` — lượt follow-up không vá high nào (đã vá: high 0, medium 0, low 2).
+
+**Kiểm tra đã chạy (batch mode):** `dart format --set-exit-if-changed` trên 30 file Dart đã đổi — 0 đổi; `flutter analyze` — No issues found; `dart run tool/check_imports.dart` — OK; `flutter test test/presentation/household test/presentation/common/failure_message_test.dart test/l10n` — 285 test qua; test mới hỏng khi bỏ bản vá (đã kiểm rồi khôi phục). Functions/Rules không đổi trong lượt này nên không chạy lại. Không chạy full suite, automation test, golden Linux (batch mode).
+
+**Rủi ro còn lại:** như lượt trước (không có bộ quét job kẹt, cần Cloud Scheduler — Ask Vuong; sao lưu `prod` 14 ngày là bước tay; Command/Rules chưa deploy).

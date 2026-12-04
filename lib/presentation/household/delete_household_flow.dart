@@ -340,54 +340,59 @@ class _DeleteHouseholdFinalDialogState
         : waiting > 0 || refused > 0
         ? l10n.deleteHouseholdDiscardAndDelete
         : l10n.deleteHouseholdAction;
-    return ConfirmDialog(
-      key: const ValueKey('delete-household-step-2'),
-      title: l10n.deleteHouseholdFinalTitle(household.name),
-      body: [
-        l10n.deleteHouseholdFinalBody,
-        if (signInAgain) l10n.deleteHouseholdReauthBody,
-      ].join('\n\n'),
-      status: signInAgain && _asksPassword || error != null || busy
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (signInAgain && _asksPassword)
-                  PasswordField(
-                    key: const ValueKey('delete-household-password'),
-                    controller: _password,
-                    enabled: !busy,
-                    onSubmitted: busy ? null : (_) => unawaited(_confirm()),
-                  ),
-                if (error != null) ...[
-                  const SizedBox(height: AppSpacing.spaceSm),
-                  Semantics(
-                    liveRegion: true,
-                    child: FieldError(
-                      key: const ValueKey('delete-household-error'),
-                      message: error,
+    // While the call runs, neither the barrier nor "back" closes the
+    // dialog: its answer is what S21 reports.
+    return PopScope(
+      canPop: !busy,
+      child: ConfirmDialog(
+        key: const ValueKey('delete-household-step-2'),
+        title: l10n.deleteHouseholdFinalTitle(household.name),
+        body: [
+          l10n.deleteHouseholdFinalBody,
+          if (signInAgain) l10n.deleteHouseholdReauthBody,
+        ].join('\n\n'),
+        status: signInAgain && _asksPassword || error != null || busy
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (signInAgain && _asksPassword)
+                    PasswordField(
+                      key: const ValueKey('delete-household-password'),
+                      controller: _password,
+                      enabled: !busy,
+                      onSubmitted: busy ? null : (_) => unawaited(_confirm()),
                     ),
-                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    Semantics(
+                      liveRegion: true,
+                      child: FieldError(
+                        key: const ValueKey('delete-household-error'),
+                        message: error,
+                      ),
+                    ),
+                  ],
+                  if (busy) ...[
+                    const SizedBox(height: AppSpacing.spaceSm),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
                 ],
-                if (busy) ...[
-                  const SizedBox(height: AppSpacing.spaceSm),
-                  const Center(child: CircularProgressIndicator()),
-                ],
-              ],
-            )
-          : null,
-      actions: [
-        TextButton(
-          autofocus: true,
-          onPressed: busy ? null : () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
-        ),
-        TextButton(
-          key: const ValueKey('delete-household-confirm'),
-          style: TextButton.styleFrom(foregroundColor: colors.error),
-          onPressed: busy || checking ? null : () => unawaited(_confirm()),
-          child: Text(label),
-        ),
-      ],
+              )
+            : null,
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: busy ? null : () => Navigator.of(context).pop(),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('delete-household-confirm'),
+            style: TextButton.styleFrom(foregroundColor: colors.error),
+            onPressed: busy || checking ? null : () => unawaited(_confirm()),
+            child: Text(label),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -431,8 +431,8 @@ The data the user has opened once stays readable offline.
 - **Commands offline (AD-5):** offline, `createHousehold`, `redeemInvite`
   (both `checkInvite`, when an invite link or code is opened, and joining),
   `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold`,
-  `deleteHousehold` and `recordConsent` fail at once with "Cần mạng…" and "Thử lại", without being
-  called. A new invite is not written at all (no queued write, no queued
+  `deleteHousehold` and `recordConsent` fail at once with "Cần mạng…" and
+  "Thử lại", without being called. A new invite is not written at all (no queued write, no queued
   revoke); revoking an invite is written and queued, and shows "Lời mời sẽ
   bị thu hồi khi có mạng" at once. A network that is up but goes nowhere (a captive
   portal) still waits for the SDK's 60-second timeout; that timeout is not
