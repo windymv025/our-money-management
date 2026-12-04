@@ -175,7 +175,21 @@ class _BookTableState extends ConsumerState<BookTable> {
   bool _opening = false;
 
   @override
+  void initState() {
+    super.initState();
+    _tableFocus.addListener(_onFocusChange);
+  }
+
+  /// The selected row shows the focus only while the table itself has it,
+  /// not while the search field or a chip of the header does.
+  void _onFocusChange() {
+    final focused = _tableFocus.hasPrimaryFocus;
+    if (focused != _focused) setState(() => _focused = focused);
+  }
+
+  @override
   void dispose() {
+    _tableFocus.removeListener(_onFocusChange);
     _vertical.dispose();
     _tableFocus.dispose();
     super.dispose();
@@ -339,7 +353,6 @@ class _BookTableState extends ConsumerState<BookTable> {
         return Focus(
           focusNode: _tableFocus,
           onKeyEvent: _onKey,
-          onFocusChange: (focused) => setState(() => _focused = focused),
           child: CustomScrollView(
             key: const ValueKey('book-table'),
             controller: _vertical,
