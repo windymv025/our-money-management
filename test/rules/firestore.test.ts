@@ -58,9 +58,6 @@ const UNMATCHED_DOCUMENTS = [
   'users/alice/devices/d1',
   'households/h1/budgets/b1',
   'households/h1/server/plan',
-  // The private zone document itself; its ledger collections have rules
-  // (ledger.test.ts).
-  'households/h1/private/m1',
   'config/other',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the

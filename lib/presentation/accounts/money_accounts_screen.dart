@@ -322,7 +322,7 @@ class DeletedAccountsEntry extends StatelessWidget {
   /// Creates the row for [count] deleted accounts.
   const new({super.key, required this.count, required this.onTap});
 
-  /// How many shared accounts are deleted.
+  /// How many accounts are deleted.
   final int count;
 
   /// Opens S28.

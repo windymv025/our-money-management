@@ -31,6 +31,7 @@ import 'package:our_money/data/firestore/firestore_household_settings_repository
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
+import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -74,6 +75,7 @@ import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -81,6 +83,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -362,6 +365,18 @@ void main() {
               epoch: cacheEpoch,
             ),
           ),
+          // As in bootstrap: the receiving fields of the member of the open
+          // ledger (Story 6.1).
+          privateReceivingPublisherProvider.overrideWith((ref) {
+            final scope = ref.watch(ledgerScopeProvider);
+            return scope == null
+                ? null
+                : FirestorePrivateReceivingPublisher(
+                    householdId: scope.householdId,
+                    uid: scope.uid,
+                    reporter: reporter,
+                  );
+          }),
           pendingChangesRepositoryProvider.overrideWithValue(outbox),
           syncIssuesRepositoryProvider.overrideWithValue(outbox),
           collapsedGroupsRepositoryProvider.overrideWithValue(
@@ -2454,6 +2469,33 @@ Future<Map<String, Map<String, Object?>>> _readDocument(String path) async {
   );
 }
 
+/// The REST fields of the document at [path] once they pass [test], read
+/// past the rules every 200 ms for at most 20 s; the last fields read
+/// (`null` while the document is missing) when they never do.
+Future<Map<String, Map<String, Object?>>?> _readFieldsWhere(
+  String path,
+  bool Function(Map<String, Map<String, Object?>> fields) test,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    final response = await http.get(
+      Uri.parse('$_firestoreRest/$path'),
+      headers: _ownerHeaders,
+    );
+    Map<String, Map<String, Object?>>? fields;
+    if (response.statusCode == 200) {
+      final body = jsonDecode(response.body) as Map<String, Object?>;
+      fields = ((body['fields'] as Map<String, Object?>?) ?? const {}).map(
+        (key, value) => MapEntry(key, value! as Map<String, Object?>),
+      );
+    }
+    if ((fields != null && test(fields)) || DateTime.now().isAfter(deadline)) {
+      return fields;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+}
+
 /// The member [_liveSyncAndOffline] adds over REST, as if they joined on
 /// another device.
 const String _syncMemberUid = 'e2e-sync-member';
@@ -2899,6 +2941,9 @@ Future<void> _moneyAccounts(
 /// The shared fund [_funds] creates.
 const String _fundName = 'Quỹ chi tiêu nhà';
 
+/// The owner's private fund [_funds] creates, then deletes (Story 6.1).
+const String _privateFundName = 'Quỹ riêng E2E';
+
 /// Expects S29 with the fund [_funds] created.
 void _expectFunds(WidgetTester tester) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
@@ -2919,6 +2964,11 @@ void _expectFunds(WidgetTester tester) {
 ///    opened, "Bỏ lưu trữ" brings it back.
 /// 4. The server has the "Quỹ" group (`default_for_type: fund`) and the
 ///    account (`type: fund`) in it, not hidden.
+/// 5. Story 6.1: "Tạo Quỹ" with "Phạm vi" Riêng, a name and 200.000 makes
+///    a private fund: S29 shows its card with the `private-fund-badge` and
+///    the total with it (`18d-private-fund`). Deleting it (the only private
+///    fund, so the dialog warns nobody can transfer to the owner) keeps the
+///    later steps as they were.
 ///
 /// Ends on S21.
 Future<void> _funds(
@@ -3022,6 +3072,101 @@ Future<void> _funds(
   expect(fund['hidden']!['booleanValue'], isFalse);
   expect(fund['write_op']!['stringValue'], 'update');
   expect(fund['server_updated_at']!['timestampValue'], isA<String>());
+
+  // 5. A private fund of the owner (Story 6.1), then deleted again.
+  await _tap(tester, find.text(l10n.fundCreate));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
+  await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
+  expect(find.text(l10n.fundFormScopePrivateHelper), findsOneWidget);
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    _privateFundName,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-balance')),
+    '200000',
+  );
+  await tester.pumpAndSettle();
+  final receiving = find.byKey(
+    const ValueKey('account-form-receiving-default'),
+  );
+  await tester.ensureVisible(receiving);
+  await tester.pumpAndSettle();
+  // The first private fund is the default receiving fund: on and locked.
+  expect(tester.widget<SwitchListTile>(receiving).value, isTrue);
+  expect(tester.widget<SwitchListTile>(receiving).onChanged, isNull);
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_privateFundName));
+  final privateCard = find.ancestor(
+    of: find.text(_privateFundName),
+    matching: find.byType(AccountCard),
+  );
+  expect(
+    find.descendant(of: privateCard, matching: find.byType(PrivateFundBadge)),
+    findsOneWidget,
+  );
+  expect(find.text(money(700000)), findsOneWidget);
+  await takeScreenshot(binding, tester, '18d-private-fund');
+  // The server: the zone document names the fund, and the member takes
+  // private transfers.
+  final scope = container.read(ledgerScopeProvider)!;
+  final privateFund = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _privateFundName);
+  final zonePath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}';
+  final memberPath =
+      '$householdsCollection/$householdId/$membersCollection/${scope.uid}';
+  final zoneCreated = await _readFieldsWhere(
+    zonePath,
+    (fields) =>
+        fields['default_receiving_fund_id']?['stringValue'] == privateFund.id,
+  );
+  expect(
+    zoneCreated?['default_receiving_fund_id']?['stringValue'],
+    privateFund.id,
+  );
+  final accepting = await _readFieldsWhere(
+    memberPath,
+    (fields) => fields['accepts_private_transfers']?['booleanValue'] == true,
+  );
+  expect(accepting?['accepts_private_transfers']?['booleanValue'], isTrue);
+  expect(accepting?['private_receiving_currency']?['stringValue'], 'VND');
+  await _tap(tester, find.text(_privateFundName));
+  await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
+  final deletePrivate = find.byKey(const ValueKey('account-form-delete'));
+  await tester.ensureVisible(deletePrivate);
+  await tester.pumpAndSettle();
+  await _tap(tester, deletePrivate);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-delete-no-receiving')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_fundName));
+  expect(find.text(_privateFundName), findsNothing);
+  // The server: no default receiving fund any more, and the member no
+  // longer takes private transfers.
+  final zoneEmptied = await _readFieldsWhere(
+    zonePath,
+    (fields) =>
+        fields['default_receiving_fund_id']?.containsKey('nullValue') ?? false,
+  );
+  expect(
+    zoneEmptied?['default_receiving_fund_id']?.containsKey('nullValue'),
+    isTrue,
+  );
+  final notAccepting = await _readFieldsWhere(
+    memberPath,
+    (fields) => fields['accepts_private_transfers']?['booleanValue'] == false,
+  );
+  expect(notAccepting?['accepts_private_transfers']?['booleanValue'], isFalse);
 
   // Back to S21 for the rest of the flow.
   container.read(routerProvider).go(AppRoutes.householdMembers);

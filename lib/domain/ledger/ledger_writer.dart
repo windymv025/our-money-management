@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -345,6 +346,50 @@ final class TemplateChange extends LedgerChange {
   String toString() => 'TemplateChange(${op.wireName}, $id)';
 }
 
+/// A change to the writer's private zone document
+/// (`private/{membership_id}`, Story 6.1): its default receiving fund. The
+/// writer refuses the zone of another member ([PermissionDeniedFailure]).
+///
+/// It goes alone, or as a companion of an [AccountChange] of one of the
+/// writer's private funds, in the same batch.
+final class PrivateZoneChange extends LedgerChange {
+  /// Creates the zone document [zone], which does not exist yet.
+  const new create(PrivateZone zone)
+    : op = WriteOp.create,
+      after = zone,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same
+  /// membership.
+  const new update({required PrivateZone this.before, required this.after})
+    : op = WriteOp.update;
+
+  @override
+  final WriteOp op;
+
+  /// The stored document an update starts from; `null` for a create.
+  final PrivateZone? before;
+
+  /// The document to write.
+  final PrivateZone after;
+
+  @override
+  String get id => after.membershipId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrivateZoneChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'PrivateZoneChange(${op.wireName})';
+}
+
 /// A main change and the companion records that must be written in the
 /// same batch (AD-8), for example a transfer and its fee expense.
 ///
@@ -358,9 +403,10 @@ final class LedgerOperation {
   final LedgerChange primary;
 
   /// Changes to the companion records of [primary]: the fee expense of a
-  /// transfer (`feeOf` set to the transfer's ID), or the debit cards
-  /// linked to a bank account that is deleted or restored (Story 3.16),
-  /// with the same operation.
+  /// transfer (`feeOf` set to the transfer's ID), the debit cards linked to
+  /// a bank account that is deleted or restored (Story 3.16), with the same
+  /// operation, or the writer's private zone document when [primary]
+  /// changes one of the writer's private funds (Story 6.1).
   final List<LedgerChange> companions;
 
   /// [primary] followed by [companions].

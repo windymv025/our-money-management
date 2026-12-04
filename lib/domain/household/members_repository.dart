@@ -101,3 +101,21 @@ abstract interface class HouseholdMembersRepository {
   /// [SyncRejectedFailure] otherwise.
   Future<Result<void, Failure>> deleteHousehold(String householdId);
 }
+
+/// Tells the other members whether the signed-in member takes transfers
+/// into their private funds, and in which currency (Story 6.1; AD-23): the
+/// self-written fields `accepts_private_transfers` and
+/// `private_receiving_currency` of their member document.
+///
+/// The adapter is bound to one household and one member.
+abstract interface class PrivateReceivingPublisher {
+  /// Writes [accepts] and, when not `null`, [currency] (an ISO 4217 code),
+  /// without waiting for the server (it goes up once there is a
+  /// connection). Never throws: a failure is only reported.
+  ///
+  /// `private_receiving_currency` means something only while
+  /// `accepts_private_transfers` is true: when [accepts] becomes false it is
+  /// left as it was (the rules never let it be cleared), so readers ignore
+  /// it then.
+  Future<void> publish({required bool accepts, String? currency});
+}

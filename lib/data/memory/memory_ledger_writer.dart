@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -25,7 +26,9 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 ///   and the protocol fields;
 /// - history entries are created once, transfer sides are create only;
 /// - account groups and categories live in the shared book only;
-/// - a caller writes only their own private zone.
+/// - a caller writes only their own private zone, and its zone document
+///   (Story 6.1) changes only in `default_receiving_fund_id` and the
+///   protocol fields.
 ///
 /// A caller whose member document `households/{hid}/members/{uid}` exists
 /// writes only while it is active, as an owner or editor, with writes not
@@ -198,17 +201,30 @@ final class MemoryLedgerServer {
     required String membershipId,
   }) {
     final segments = path.split('/');
-    final private = segments.length == 6 && segments[2] == privateCollection;
+    final zoneDocument =
+        segments.length == 4 && segments[2] == privateCollection;
+    final private =
+        zoneDocument ||
+        (segments.length == 6 && segments[2] == privateCollection);
     if (segments.length != 4 && !private) return false;
     if (segments.first != householdsPath) return false;
     if (private && segments[3] != membershipId) return false;
     final collection = segments[segments.length - 2];
     final id = segments.last;
+    if (zoneDocument &&
+        stored != null &&
+        !_changedKeys(stored, next).every(
+          (key) =>
+              key == PrivateZoneFields.defaultReceivingFundId ||
+              LedgerFields.protocol.contains(key),
+        )) {
+      return false;
+    }
     if (collection == transferSidesCollection && !private) return false;
     if (collection == accountGroupsCollection && private) return false;
     if (collection == categoriesCollection && private) return false;
     if (collection == templatesCollection && private) return false;
-    if (!_collections.contains(collection)) return false;
+    if (!_collections.contains(collection) && !zoneDocument) return false;
 
     // Every write.
     final editedAt = next[LedgerFields.editedAt];

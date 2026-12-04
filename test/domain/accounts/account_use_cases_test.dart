@@ -4,8 +4,11 @@ import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/accounts/private_funds.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -14,6 +17,7 @@ import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
 
+import '../../support/fake_private_receiving_publisher.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 
@@ -59,15 +63,29 @@ final class _Env {
       ),
     );
     var count = 0;
-    useCases = AccountUseCases(writer, newId: () => 'id${++count}');
+    useCases = AccountUseCases(
+      writer,
+      membershipId: _scope.membershipId,
+      receiving: receiving,
+      newId: () => 'id${++count}',
+    );
   }
 
   final MemoryLedgerServer server = MemoryLedgerServer();
+  final FakePrivateReceivingPublisher receiving =
+      FakePrivateReceivingPublisher();
   late final LedgerStore store;
   late final _RecordingWriter writer;
   late final AccountUseCases useCases;
 
   LedgerSnapshot get snapshot => store.current.snapshot;
+
+  /// What [receiving] was told, once the server answered every batch so
+  /// far (the use cases publish only then).
+  Future<List<PublishedReceiving>> published() async {
+    await pumpEventQueue();
+    return receiving.calls;
+  }
 
   /// Waits for the first snapshot of every collection.
   Future<void> loaded() => store.watch().firstWhere((state) => state.loaded);
@@ -112,6 +130,33 @@ AccountDraft _bank(
   initialBalance: balance,
   group: group,
 );
+
+/// A writer that applies every operation on the device, then hears the
+/// server refused it.
+final class _RefusingWriter implements LedgerWriter {
+  const new();
+
+  @override
+  Future<Result<List<LedgerBatch>, Failure>> write(
+    List<LedgerOperation> operations,
+  ) async => Ok([
+    LedgerBatch(
+      writeId: 'w-refused',
+      editedAt: DateTime.utc(2026, 12),
+      changes: [for (final operation in operations) ...operation.changes],
+      confirmed: Future.value(const Err(SyncRejectedFailure())),
+    ),
+  ]);
+}
+
+/// A publisher whose every call fails.
+final class _ThrowingPublisher implements PrivateReceivingPublisher {
+  const new();
+
+  @override
+  Future<void> publish({required bool accepts, String? currency}) =>
+      Future.error(StateError('offline'));
+}
 
 void main() {
   late _Env env;
@@ -429,6 +474,360 @@ void main() {
       expect(env.doc('accounts/$id')!['hidden'], isFalse);
       expect(pickableAccounts(env.snapshot).map((a) => a.id), [id]);
       expect(fundLayout(env.snapshot, 'VND').archived, isNull);
+    });
+  });
+
+  group('private funds (Story 6.1)', () {
+    AccountDraft private(
+      String name, {
+      int balance = 0,
+      bool hidden = false,
+      bool makeDefault = false,
+      String? newDefaultId,
+      GroupChoice group = const NoGroup(),
+    }) => AccountDraft(
+      type: AccountType.fund,
+      name: name,
+      initialBalance: balance,
+      group: group,
+      hidden: hidden,
+      private: true,
+      makeDefault: makeDefault,
+      newDefaultId: newDefaultId,
+    );
+
+    /// Creates a private fund and returns its ID.
+    Future<String> createPrivate(AccountDraft draft) async {
+      expect(await env.save(draft), const Ok<void, Failure>(null));
+      return env.lastChanges.whereType<AccountChange>().last.after.id;
+    }
+
+    Map<String, Object?>? zone() => env.doc('private/m1');
+    Map<String, Object?>? fund(String id) => env.doc('private/m1/accounts/$id');
+
+    test('the first private fund: the fund and the zone document naming it, '
+        'in one batch; published as taking VND', () async {
+      final id = await createPrivate(private('Tiết kiệm', balance: 500000));
+      expect(env.writer.calls, hasLength(1));
+      final operation = env.writer.calls.single.single;
+      expect(operation.primary, isA<AccountChange>());
+      expect(operation.companions.single, isA<PrivateZoneChange>());
+      expect(operation.companions.single.op, WriteOp.create);
+      final stored = fund(id)!;
+      expect(stored['type'], 'fund');
+      expect(stored['currency'], 'VND');
+      expect(stored['initial_balance'], 500000);
+      expect(stored['group_id'], isNull);
+      expect(env.doc('accounts/$id'), isNull);
+      expect(zone()!['default_receiving_fund_id'], id);
+      expect(zone()!['write_id'], stored['write_id']);
+      expect(await env.published(), [(accepts: true, currency: 'VND')]);
+      final account = env.snapshot.account(id)!;
+      expect(account.visibility, const AccountVisibility.private('m1'));
+      expect(receivingFundOf(env.snapshot)?.id, id);
+      expect(fundLayout(env.snapshot, 'VND').total, vnd(500000));
+    });
+
+    test('a second fund with the switch off: only the fund, the default '
+        'stays, nothing published', () async {
+      final a = await createPrivate(private('A'));
+      final b = await createPrivate(private('B'));
+      expect(env.writer.calls.last.single.companions, isEmpty);
+      expect(zone()!['default_receiving_fund_id'], a);
+      expect(receivingFundOf(env.snapshot)?.id, a);
+      expect(fund(b), isNotNull);
+      expect(await env.published(), hasLength(1));
+    });
+
+    test('a second fund with the switch on: the fund and the zone update in '
+        'one batch; nothing published (same currency)', () async {
+      await createPrivate(private('A'));
+      final b = await createPrivate(private('B', makeDefault: true));
+      final operation = env.writer.calls.last.single;
+      expect(operation.companions.single, isA<PrivateZoneChange>());
+      expect(operation.companions.single.op, WriteOp.update);
+      expect(zone()!['default_receiving_fund_id'], b);
+      expect(zone()!['write_id'], fund(b)!['write_id']);
+      expect(await env.published(), hasLength(1));
+    });
+
+    test('turning the switch on alone writes the zone document only', () async {
+      await createPrivate(private('A'));
+      final b = await createPrivate(private('B'));
+      expect(
+        await env.save(private('B', makeDefault: true), accountId: b),
+        const Ok<void, Failure>(null),
+      );
+      final operation = env.writer.calls.last.single;
+      expect(operation.primary, isA<PrivateZoneChange>());
+      expect(operation.companions, isEmpty);
+      expect(zone()!['default_receiving_fund_id'], b);
+    });
+
+    test('archiving the default fund with another one left needs the new '
+        'default: missing or wrong, nothing is written', () async {
+      final a = await createPrivate(private('A'));
+      final b = await createPrivate(private('B'));
+      final calls = env.writer.calls.length;
+      for (final newDefault in [null, a, 'missing']) {
+        expect(
+          await env.useCases.setHidden(
+            env.snapshot,
+            a,
+            hidden: true,
+            newDefaultId: newDefault,
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(
+          await env.save(
+            private('A', hidden: true, newDefaultId: newDefault),
+            accountId: a,
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(env.writer.calls, hasLength(calls));
+      expect(
+        await env.useCases.setHidden(
+          env.snapshot,
+          a,
+          hidden: true,
+          newDefaultId: b,
+        ),
+        const Ok<void, Failure>(null),
+      );
+      final operation = env.writer.calls.last.single;
+      expect(operation.companions.single, isA<PrivateZoneChange>());
+      expect(fund(a)!['hidden'], isTrue);
+      expect(zone()!['default_receiving_fund_id'], b);
+      expect(await env.published(), hasLength(1));
+    });
+
+    test('archiving the only fund: the default becomes empty, published as '
+        'not taking; unarchiving makes it the default again', () async {
+      final a = await createPrivate(private('A'));
+      expect(
+        await env.useCases.setHidden(env.snapshot, a, hidden: true),
+        const Ok<void, Failure>(null),
+      );
+      expect(zone()!['default_receiving_fund_id'], isNull);
+      expect(receivingFundOf(env.snapshot), isNull);
+      expect((await env.published()).last, (accepts: false, currency: null));
+      expect(
+        await env.useCases.setHidden(env.snapshot, a, hidden: false),
+        const Ok<void, Failure>(null),
+      );
+      expect(zone()!['default_receiving_fund_id'], a);
+      expect((await env.published()).last, (accepts: true, currency: 'VND'));
+    });
+
+    test('deleting the only fund: the default becomes empty; restoring it '
+        'makes it the default again', () async {
+      final a = await createPrivate(private('A'));
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, a),
+        const Ok<void, Failure>(null),
+      );
+      expect(fund(a)!['deleted_at'], isNotNull);
+      expect(zone()!['default_receiving_fund_id'], isNull);
+      expect((await env.published()).last, (accepts: false, currency: null));
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, a),
+        const Ok<void, Failure>(null),
+      );
+      expect(fund(a)!['deleted_at'], isNull);
+      expect(zone()!['default_receiving_fund_id'], a);
+      expect((await env.published()).last, (accepts: true, currency: 'VND'));
+    });
+
+    test('deleting the default fund with another one left needs the new '
+        'default', () async {
+      final a = await createPrivate(private('A'));
+      final b = await createPrivate(private('B'));
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, a),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(fund(a)!['deleted_at'], isNull);
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, a, newDefaultId: b),
+        const Ok<void, Failure>(null),
+      );
+      expect(zone()!['default_receiving_fund_id'], b);
+    });
+
+    test('archiving or deleting a fund that is not the default changes no '
+        'default', () async {
+      final a = await createPrivate(private('A'));
+      final b = await createPrivate(private('B'));
+      expect(
+        await env.useCases.setHidden(env.snapshot, b, hidden: true),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls.last.single.companions, isEmpty);
+      expect(
+        await env.useCases.deleteAccount(env.snapshot, b),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls.last.single.companions, isEmpty);
+      expect(zone()!['default_receiving_fund_id'], a);
+    });
+
+    test('a zone document naming a fund that is no longer valid counts as '
+        'no default: the next fund saved becomes it', () async {
+      await env.store.dispose();
+      env = _Env(
+        seed: (server) {
+          seedPrivateAccount(
+            server,
+            account(
+              'gone',
+              type: AccountType.fund,
+              deletedAt: DateTime.utc(2026, 11),
+              visibility: const AccountVisibility.private('m1'),
+            ),
+            membershipId: 'm1',
+            householdId: 'h1',
+          );
+          seedPrivateZone(
+            server,
+            'gone',
+            membershipId: 'm1',
+            householdId: 'h1',
+          );
+        },
+      );
+      await env.loaded();
+      expect(env.snapshot.privateZone?.defaultReceivingFundId, 'gone');
+      expect(receivingFundOf(env.snapshot), isNull);
+      final id = await createPrivate(private('Mới'));
+      expect(env.writer.calls.last.single.companions.single.op, WriteOp.update);
+      expect(zone()!['default_receiving_fund_id'], id);
+      expect(await env.published(), [(accepts: true, currency: 'VND')]);
+    });
+
+    test('the scope never changes, and a private account is a fund', () async {
+      final shared = await env.create(
+        const AccountDraft(
+          type: AccountType.fund,
+          name: 'Quỹ chung',
+          group: NewDefaultGroup('Quỹ'),
+        ),
+      );
+      final a = await createPrivate(private('A'));
+      final calls = env.writer.calls.length;
+      expect(
+        await env.save(private('Quỹ chung'), accountId: shared),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        await env.save(
+          const AccountDraft(
+            type: AccountType.fund,
+            name: 'A',
+            group: NoGroup(),
+          ),
+          accountId: a,
+        ),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        await env.save(
+          const AccountDraft(
+            type: AccountType.cash,
+            name: 'Ví riêng',
+            group: NoGroup(),
+            private: true,
+          ),
+        ),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(env.writer.calls, hasLength(calls));
+    });
+
+    test('without the membership, a private fund is not saved', () async {
+      final useCases = AccountUseCases(env.writer);
+      expect(
+        await useCases.saveAccount(
+          snapshot: env.snapshot,
+          draft: private('A'),
+          mainCurrency: 'VND',
+        ),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(env.writer.calls, isEmpty);
+    });
+
+    test(
+      'the zone document of another member is refused by the writer',
+      () async {
+        expect(
+          await env.writer.write([
+            const LedgerOperation(
+              PrivateZoneChange.create(PrivateZone(membershipId: 'm2')),
+            ),
+          ]),
+          isA<Err<List<LedgerBatch>, Failure>>().having(
+            (result) => result.error,
+            'error',
+            const PermissionDeniedFailure(),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a private fund may go to an existing group of the shared book',
+      () async {
+        await env.create(
+          const AccountDraft(
+            type: AccountType.fund,
+            name: 'Quỹ chung',
+            group: NewDefaultGroup('Quỹ'),
+          ),
+        );
+        final groupId = defaultGroupFor(AccountType.fund, env.snapshot)!.id;
+        final id = await createPrivate(
+          private('Tiết kiệm', group: ExistingGroup(groupId)),
+        );
+        expect(fund(id)!['group_id'], groupId);
+        expect(env.snapshot.accountGroups, hasLength(1));
+      },
+    );
+
+    test('a batch the server refuses publishes nothing', () async {
+      final useCases = AccountUseCases(
+        const _RefusingWriter(),
+        membershipId: 'm1',
+        receiving: env.receiving,
+      );
+      expect(
+        await useCases.saveAccount(
+          snapshot: env.snapshot,
+          draft: private('A'),
+          mainCurrency: 'VND',
+        ),
+        const Ok<void, Failure>(null),
+      );
+      expect(await env.published(), isEmpty);
+    });
+
+    test('a publisher that fails does not fail the use case', () async {
+      final useCases = AccountUseCases(
+        env.writer,
+        membershipId: 'm1',
+        receiving: const _ThrowingPublisher(),
+      );
+      expect(
+        await useCases.saveAccount(
+          snapshot: env.snapshot,
+          draft: private('A'),
+          mainCurrency: 'VND',
+        ),
+        const Ok<void, Failure>(null),
+      );
+      expect(receivingFundOf(env.snapshot), isNotNull);
     });
   });
 

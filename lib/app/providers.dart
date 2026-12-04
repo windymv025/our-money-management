@@ -897,12 +897,28 @@ LedgerWriter? ledgerWriter(Ref ref) {
   );
 }
 
-/// The account use cases (Story 3.4) on the [ledgerWriterProvider]: `null`
+/// Publishes whether the member of the open [ledgerScopeProvider] takes
+/// transfers into their private funds (Story 6.1). `null` by default, so
+/// nothing is published; `bootstrap` overrides it with the Firestore
+/// adapter bound to the scope, tests with a fake.
+@Riverpod(keepAlive: true)
+PrivateReceivingPublisher? privateReceivingPublisher(Ref ref) => null;
+
+/// The account use cases (Story 3.4) on the [ledgerWriterProvider], with the
+/// membership of the [ledgerScopeProvider] and the
+/// [privateReceivingPublisherProvider] for private funds (Story 6.1): `null`
 /// while there is no writer.
 @Riverpod(keepAlive: true)
 AccountUseCases? accountUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
-  return writer == null ? null : AccountUseCases(writer);
+  if (writer == null) return null;
+  return AccountUseCases(
+    writer,
+    membershipId: ref.watch(
+      ledgerScopeProvider.select((scope) => scope?.membershipId),
+    ),
+    receiving: ref.watch(privateReceivingPublisherProvider),
+  );
 }
 
 /// The category use cases (Story 3.6) on the [ledgerWriterProvider]:

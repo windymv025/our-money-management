@@ -12,6 +12,7 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -307,6 +308,45 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets("the user's own private fund has the badge in place of its "
+        'type line, and its owner label for screen readers (Story 6.1)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      seedPrivateAccount(
+        server,
+        account(
+          'acc-private',
+          name: 'Tiết kiệm',
+          type: AccountType.fund,
+          initialBalance: vnd(70000),
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
+      );
+      await pumpRecord(tester, server, location: '/transaction/new/expense');
+      await tapShown(tester, find.byKey(recordAccount));
+      final row = _accountRow('acc-private');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: row, matching: find.byType(PrivateFundBadge)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(vi.accountTypeFund)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(_vnd(70000))),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(vi.privateFundOwnerLabel('Tiết kiệm'))),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
 
     testWidgets('no account yet: the owner creates one on S25 and comes '

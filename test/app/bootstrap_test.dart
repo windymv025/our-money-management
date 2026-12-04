@@ -19,6 +19,7 @@ import 'package:our_money/data/firestore/firestore_household_settings_repository
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
+import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
@@ -193,6 +194,13 @@ void main() {
       expect(container.read(ledgerBackendProvider), same(ledger));
       expect(container.read(ledgerStoreProvider), isNotNull);
       expect(ledger.sources, hasLength(1));
+      // Story 6.1: the receiving fields of the member of the open ledger.
+      final publisher = container.read(privateReceivingPublisherProvider)!;
+      expect(publisher, isA<FirestorePrivateReceivingPublisher>());
+      publisher as FirestorePrivateReceivingPublisher;
+      expect(publisher.householdId, testHouseholdId);
+      expect(publisher.uid, 'test-uid');
+      expect(publisher.reporter, same(reporter));
       expect(container.read(deviceLockProvider), isA<InProcessDeviceLock>());
       // On the Emulator, Remote Config is never read: the bundled defaults.
       expect(container.read(featureFlagsProvider), isA<BundledFeatureFlags>());
@@ -354,6 +362,8 @@ void main() {
       expect(noteSuggestions, isA<FirestoreNoteSuggestionRepository>());
       noteSuggestions as FirestoreNoteSuggestionRepository;
       expect(noteSuggestions.reporter, same(reporter));
+      // Nobody signed in, so no ledger scope: nothing to publish to.
+      expect(container.read(privateReceivingPublisherProvider), isNull);
       // The ledger syncs on Firestore, its marks cleared with the cache.
       final ledger = container.read(ledgerBackendProvider)!;
       expect(ledger, isA<FirestoreLedgerBackend>());

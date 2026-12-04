@@ -306,7 +306,8 @@ AccountGroup? defaultGroupFor(AccountType type, LedgerSnapshot snapshot) {
   return null;
 }
 
-/// The shared funds of a household as the funds screen (S29) shows them.
+/// The funds of a household as the funds screen (S29) shows them: the
+/// shared funds and the signed-in member's own private funds.
 @immutable
 final class FundLayout {
   /// Creates a fund layout.
@@ -328,14 +329,16 @@ final class FundLayout {
   /// counts in the total and is in the main currency.
   final Money total;
 
-  /// Whether the household has no shared fund at all.
+  /// Whether there is no fund at all.
   bool get isEmpty => active.isEmpty && archived == null;
 }
 
-/// The shared funds in [snapshot] (S29), with the total in [mainCurrency].
+/// The funds in [snapshot] (S29), with the total in [mainCurrency].
 ///
-/// A fund is a live account of type [AccountType.fund] with
-/// [SharedVisibility]; funds keep the order of [liveAccountsInOrder].
+/// A fund is a live account of type [AccountType.fund]: a shared fund, or a
+/// private fund of the signed-in member (Story 6.1; the snapshot never has
+/// the private funds of anyone else). Funds keep the order of
+/// [liveAccountsInOrder].
 /// Archiving a fund is hiding it (FR-13), so hidden funds are in
 /// [FundLayout.archived]. The total follows the rule of [accountLayout].
 FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
@@ -343,10 +346,7 @@ FundLayout fundLayout(LedgerSnapshot snapshot, String mainCurrency) {
   final active = <AccountEntry>[];
   final archived = <AccountEntry>[];
   for (final account in liveAccountsInOrder(snapshot)) {
-    if (account.type != AccountType.fund ||
-        account.visibility is! SharedVisibility) {
-      continue;
-    }
+    if (account.type != AccountType.fund) continue;
     (account.hidden ? archived : active).add(entryOf(account));
   }
   final archivedSection = archived.isEmpty

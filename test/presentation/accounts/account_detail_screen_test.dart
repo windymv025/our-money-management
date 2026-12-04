@@ -16,6 +16,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
@@ -261,6 +262,25 @@ void main() {
     expect(_row('thu'), findsOneWidget);
     // The card's expense counts on Techcombank, not on "Ví".
     expect(_row('card-chi'), findsNothing);
+  });
+
+  testWidgets('a private fund of the user has the badge in place of its type '
+      'line (Story 6.1)', (tester) async {
+    final server = _server();
+    seedPrivateAccount(
+      server,
+      account(
+        'P',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        initialBalance: vnd(80000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    await _pump(tester, server: server, location: '/household/accounts/P');
+    expect(find.byType(PrivateFundBadge), findsOneWidget);
+    expect(find.text(vi.accountTypeFund), findsNothing);
+    expect(find.text(_money(80000)), findsWidgets);
   });
 
   testWidgets('a day heading reads as one sentence', (tester) async {

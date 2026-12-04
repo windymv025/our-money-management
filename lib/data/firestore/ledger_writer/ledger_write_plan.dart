@@ -4,6 +4,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -29,6 +30,11 @@ const int baseDocumentLookups = 3;
 /// The lookups the rules make for an edit history entry: the base ones and
 /// the `getAfter` of its transaction, which must carry the entry's stamp.
 const int historyLookups = baseDocumentLookups + 1;
+
+/// The lookups the rules make for the private zone document (Story 6.1)
+/// naming [fundId]: the base ones and, for a fund, its `existsAfter`.
+int zoneDocumentLookups(String? fundId) =>
+    baseDocumentLookups + (fundId == null ? 0 : 1);
 
 /// One document write of a planned batch.
 @immutable
@@ -197,9 +203,10 @@ final class LedgerWritePlanner {
   }
 
   /// Whether the companions of [operation] may go with its primary change:
-  /// the fee expense of a transfer, or the debit cards linked to a bank
+  /// the fee expense of a transfer; the debit cards linked to a bank
   /// account deleted or restored with it (Story 3.16), with the same
-  /// operation.
+  /// operation; or, with any change of a private fund, one change of the
+  /// zone document of that fund's membership (Story 6.1).
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
     final primary = operation.primary;
@@ -211,9 +218,24 @@ final class LedgerWritePlanner {
             (companion.after as Expense).feeOf == primary.id,
       );
     }
-    if (primary is AccountChange &&
-        (primary.op == WriteOp.delete || primary.op == WriteOp.restore)) {
-      return operation.companions.every(
+    if (primary is AccountChange) {
+      final zones = operation.companions.whereType<PrivateZoneChange>();
+      if (zones.length > 1) return false;
+      if (zones.firstOrNull case final zone?) {
+        final visibility = primary.after.visibility;
+        if (visibility is! PrivateVisibility ||
+            visibility.membershipId != zone.after.membershipId) {
+          return false;
+        }
+      }
+      final others = operation.companions.where(
+        (companion) => companion is! PrivateZoneChange,
+      );
+      if (others.isEmpty) return true;
+      if (primary.op != WriteOp.delete && primary.op != WriteOp.restore) {
+        return false;
+      }
+      return others.every(
         (companion) =>
             companion is AccountChange &&
             companion.op == primary.op &&
@@ -240,6 +262,7 @@ final class LedgerWritePlanner {
       AccountGroupChange() => _resolveGroupChange(change),
       CategoryChange() => _resolveCategoryChange(change),
       TemplateChange() => _resolveTemplateChange(change),
+      PrivateZoneChange() => _resolveZoneChange(change),
     };
   }
 
@@ -438,6 +461,37 @@ final class LedgerWritePlanner {
     );
   }
 
+  /// The zone document of the writer only; it names a fund the rules check
+  /// with `existsAfter`.
+  Result<_ResolvedChange, Failure> _resolveZoneChange(
+    PrivateZoneChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.update) != (before != null) ||
+        (change.op != WriteOp.create && change.op != WriteOp.update)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.membershipId != after.membershipId) {
+      return const Err(InvalidDataFailure());
+    }
+    if (after.membershipId != membershipId) {
+      return const Err(PermissionDeniedFailure());
+    }
+    final fundId = after.defaultReceivingFundId;
+    if (fundId != null && (fundId.isEmpty || fundId.contains('/'))) {
+      return const Err(InvalidDataFailure());
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$privateCollection/$membershipId',
+        documentLookups: [zoneDocumentLookups(fundId)],
+        placement: _Placement(zone: membershipId, accountId: membershipId),
+      ),
+    );
+  }
+
   /// Where [transaction] is stored and how its sides are written.
   Result<_Placement, Failure> _place(Transaction transaction) {
     switch (transaction) {
@@ -557,6 +611,8 @@ final class LedgerWritePlanner {
             changes.add(_writeCategory(change, stamp, writes));
           case final TemplateChange change:
             changes.add(_writeTemplate(change, stamp, writes));
+          case final PrivateZoneChange change:
+            changes.add(_writeZone(change, stamp, writes, householdId, uid));
         }
       }
     }
@@ -791,6 +847,35 @@ final class LedgerWritePlanner {
     );
     return TemplateChange(change.op, before: change.before, after: stamped);
   }
+}
+
+/// The write of the private zone document `private/{membershipId}`
+/// (Story 6.1): a create sets the whole document, an update merges only the
+/// fund and the protocol fields. The document has no edit history.
+PrivateZoneChange _writeZone(
+  PrivateZoneChange change,
+  WriteStamp stamp,
+  List<PlannedWrite> writes,
+  String householdId,
+  String uid,
+) {
+  final zone = change.after;
+  final creates = change.op == WriteOp.create;
+  final dto = PrivateZoneDto(
+    id: zone.membershipId,
+    defaultReceivingFundId: zone.defaultReceivingFundId,
+    createdBy: creates ? uid : null,
+    createdAt: creates ? stamp.editedAt : null,
+    stamp: stamp,
+  );
+  writes.add(
+    PlannedWrite(
+      path: ledgerZonePath(householdId, zone.membershipId),
+      data: creates ? dto.createMap() : dto.updateMap(),
+      merge: !creates,
+    ),
+  );
+  return change;
 }
 
 /// A side of a transaction once its account is known.

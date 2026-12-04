@@ -79,6 +79,21 @@ final class _EmulatorStoreHarness implements LedgerStoreHarness {
   @override
   late LedgerStore store;
 
+  final List<LedgerStore> _others = [];
+
+  @override
+  Future<LedgerStore> openSecondStore() async {
+    final other = LedgerStore(
+      FirestoreLedgerSource(
+        firestore: () => FirebaseFirestore.instance,
+        scope: scope,
+        marks: MemorySyncMarks(),
+      ),
+    );
+    _others.add(other);
+    return other;
+  }
+
   @override
   late LedgerWriter writer;
 
@@ -176,6 +191,9 @@ final class _EmulatorStoreHarness implements LedgerStoreHarness {
   @override
   Future<void> dispose() async {
     await store.dispose();
+    for (final other in _others) {
+      await other.dispose();
+    }
     await FirebaseFirestore.instance.enableNetwork();
   }
 }

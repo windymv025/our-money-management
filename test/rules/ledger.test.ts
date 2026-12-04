@@ -136,6 +136,23 @@ function newAccount(id: string, uid: string): Record<string, unknown> {
   };
 }
 
+/** A new private zone document of [membershipId] as the app creates it (Story 6.1). */
+function newZoneDocument(membershipId: string, uid: string, fund: string | null): Record<string, unknown> {
+  return {
+    id: membershipId,
+    default_receiving_fund_id: fund,
+    created_by: uid,
+    created_at: ago(0),
+    deleted_at: null,
+    ...stamp('create', uid),
+  };
+}
+
+/** A stored private zone document of [membershipId], as a seed. */
+function storedZoneDocument(membershipId: string, uid: string, fund: string | null): Record<string, unknown> {
+  return { ...newZoneDocument(membershipId, uid, fund), created_at: ago(DAY), ...stored('create', uid) };
+}
+
 /** A group the role-table households have. */
 const GROUP = 'group-1';
 
@@ -325,13 +342,22 @@ describe('ledger role table (Story 3.2)', () => {
       .doc(`households/${hid}/templates/${TEMPLATE}`)
       .set({ ...newTemplate(TEMPLATE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
   };
-  /** Seeds a fund, a transaction and a history entry in every member's private zone. */
-  const seedZones = async (admin: AdminDb, hid: string): Promise<void> => {
+  /** Seeds a fund and a transaction in every member's private zone, without the zone document. */
+  const seedZoneFunds = async (admin: AdminDb, hid: string): Promise<void> => {
     await seed(admin, hid);
     for (const uid of Object.values(ROLE_UIDS)) {
       const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
       await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
+    }
+  };
+  /** Seeds [seedZoneFunds] and every member's zone document (Story 6.1). */
+  const seedZones = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seedZoneFunds(admin, hid);
+    for (const uid of Object.values(ROLE_UIDS)) {
+      await admin
+        .doc(`households/${hid}/private/${membershipIdOf(uid)}`)
+        .set({ ...storedZoneDocument(membershipIdOf(uid), uid, FUND) });
     }
   };
   /** Seeds an account deleted 400 days ago, on top of [seed] (Story 3.16). */
@@ -648,10 +674,27 @@ describe('ledger role table (Story 3.2)', () => {
       ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/transactions/${TX}`).delete(),
       seedZones,
     ],
+    // The zone document (Story 6.1): `default_receiving_fund_id`.
+    ['get-own-zone-document', READERS, ({ db, hid, uid }) => db.doc(zoneOf(hid, uid)).get(), seedZones],
     [
-      'write-own-zone-document',
+      'create-own-zone-document',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) => db.doc(zoneOf(hid, uid)).set(newZoneDocument(membershipIdOf(uid), uid, FUND)),
+      seedZoneFunds,
+    ],
+    [
+      'update-own-zone-document',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(zoneOf(hid, uid))
+          .set({ id: membershipIdOf(uid), default_receiving_fund_id: null, ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'delete-own-zone-document-for-real',
       NOBODY,
-      ({ db, hid, uid }) => db.doc(zoneOf(hid, uid)).set({ default_receiving_fund_id: FUND }),
+      ({ db, hid, uid }) => db.doc(zoneOf(hid, uid)).delete(),
       seedZones,
     ],
   ];
@@ -714,7 +757,50 @@ describe('private zone of another member (AD-3)', () => {
       const db = dbOf(uid);
       await assertFails(db.doc(`${zone}/accounts/${FUND}`).get());
       await assertFails(db.doc(`${zone}/accounts/fund-x`).set(newAccount('fund-x', uid)));
+      // The zone document (Story 6.1): neither read, created nor changed.
+      await assertFails(db.doc(zone).get());
+      await assertFails(db.doc(zone).set(newZoneDocument(membershipIdOf(uid), uid, FUND)));
     }
+    for (const actor of ['left', 'removed'] as const) {
+      const uid = ROLE_UIDS[actor];
+      const hid = await household(`ended-zone-doc-${actor}`, async (admin, id) => {
+        const zone = `households/${id}/private/${membershipIdOf(uid)}`;
+        await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+        await admin.doc(zone).set(storedZoneDocument(membershipIdOf(uid), uid, FUND));
+      });
+      const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
+      await assertFails(
+        dbOf(uid)
+          .doc(zone)
+          .set({ id: membershipIdOf(uid), default_receiving_fund_id: null, ...stamp('update', uid) }, { merge: true }),
+      );
+    }
+  });
+
+  it('refuses the owner reading or writing the zone document of an editor; the editor may (Story 6.1)', async () => {
+    const editorZoneOf = (id: string): string => `households/${id}/private/${membershipIdOf(EDITOR)}`;
+    const hid = await household('other-zone-doc', async (admin, id) => {
+      await admin.doc(`${editorZoneOf(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(editorZoneOf(id)).set(storedZoneDocument(membershipIdOf(EDITOR), EDITOR, FUND));
+    });
+    const bare = await household('other-zone-doc-bare', async (admin, id) => {
+      await admin.doc(`${editorZoneOf(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+    });
+    const owner = dbOf(OWNER);
+    const editor = dbOf(EDITOR);
+    const update = (uid: string): Record<string, unknown> => ({
+      id: membershipIdOf(EDITOR),
+      default_receiving_fund_id: null,
+      ...stamp('update', uid),
+    });
+    await assertFails(owner.doc(editorZoneOf(hid)).get());
+    await assertFails(owner.collection(`households/${hid}/private`).get());
+    await assertFails(owner.doc(editorZoneOf(hid)).set(update(OWNER), { merge: true }));
+    await assertFails(owner.doc(editorZoneOf(bare)).set(newZoneDocument(membershipIdOf(EDITOR), OWNER, FUND)));
+    await assertSucceeds(editor.doc(editorZoneOf(hid)).get());
+    await assertFails(editor.collection(`households/${hid}/private`).get());
+    await assertSucceeds(editor.doc(editorZoneOf(hid)).set(update(EDITOR), { merge: true }));
+    await assertSucceeds(editor.doc(editorZoneOf(bare)).set(newZoneDocument(membershipIdOf(EDITOR), EDITOR, FUND)));
   });
 
   it('refuses private transactions with a fund alias', async () => {
@@ -725,6 +811,71 @@ describe('private zone of another member (AD-3)', () => {
         .doc(`${zone}/transactions/tx-x`)
         .set({ ...newExpense('tx-x', OWNER), kind: 'transfer', to_account_id: 'pf:m-x', category_id: null }),
     );
+  });
+});
+
+describe('private zone document (Story 6.1)', () => {
+  const me = membershipIdOf(OWNER);
+  const zoneIn = (hid: string): string => `households/${hid}/private/${me}`;
+  /** A household whose owner zone has fund [FUND] and, when [withDocument], the zone document. */
+  const zoneHousehold = (name: string, withDocument: boolean): Promise<string> =>
+    household(name, async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, OWNER), ...stored('create', OWNER) });
+      if (withDocument) await admin.doc(zoneIn(id)).set(storedZoneDocument(me, OWNER, FUND));
+    });
+
+  it('create: the write protocol, the known keys only, its own ID, a fund of the zone', async () => {
+    const db = dbOf(OWNER);
+    const refused: [string, Record<string, unknown>][] = [
+      ['no server time', { ...newZoneDocument(me, OWNER, FUND), server_updated_at: ago(MINUTE) }],
+      ['an unknown key', { ...newZoneDocument(me, OWNER, FUND), name: 'Quỹ' }],
+      ['another id', { ...newZoneDocument(me, OWNER, FUND), id: 'm-other' }],
+      ['a fund that is not a string', newZoneDocument(me, OWNER, 42 as unknown as string)],
+      ['a fund the zone does not have', newZoneDocument(me, OWNER, 'fund-missing')],
+      ['a deleted document', { ...newZoneDocument(me, OWNER, FUND), deleted_at: ago(0) }],
+    ];
+    for (const [why, data] of refused) {
+      const hid = await zoneHousehold(`zone-doc-create-${why.replace(/ /g, '-')}`, false);
+      await assertFails(db.doc(zoneIn(hid)).set(data));
+      await assertSucceeds(db.doc(zoneIn(hid)).set(newZoneDocument(me, OWNER, FUND)));
+    }
+    const empty = await zoneHousehold('zone-doc-create-null', false);
+    await assertSucceeds(db.doc(zoneIn(empty)).set(newZoneDocument(me, OWNER, null)));
+  });
+
+  it('create: a fund created in the same batch counts', async () => {
+    const hid = await household('zone-doc-same-batch');
+    const db = dbOf(OWNER);
+    const writeId = `w-zone-batch-${++writeCount}`;
+    const batch = db.batch();
+    batch.set(db.doc(`${zoneIn(hid)}/accounts/fund-new`), {
+      ...newAccount('fund-new', OWNER),
+      type: 'fund',
+      ...stamp('create', OWNER, { writeId }),
+    });
+    batch.set(db.doc(zoneIn(hid)), { ...newZoneDocument(me, OWNER, 'fund-new'), ...stamp('create', OWNER, { writeId }) });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('create only on a missing document', async () => {
+    const hid = await zoneHousehold('zone-doc-exists', true);
+    await assertFails(dbOf(OWNER).doc(zoneIn(hid)).set(newZoneDocument(me, OWNER, FUND)));
+  });
+
+  it('update: only the fund and the protocol fields change, to a fund of the zone', async () => {
+    const hid = await zoneHousehold('zone-doc-update', true);
+    const db = dbOf(OWNER);
+    const update = (extra: Record<string, unknown>): Promise<void> =>
+      db.doc(zoneIn(hid)).set({ id: me, default_receiving_fund_id: FUND, ...stamp('update', OWNER), ...extra }, { merge: true });
+    await assertFails(update({ created_by: EDITOR }));
+    await assertFails(update({ name: 'Quỹ' }));
+    await assertFails(update({ default_receiving_fund_id: 'fund-missing' }));
+    await assertFails(update({ default_receiving_fund_id: 42 }));
+    await assertFails(update({ deleted_at: ago(0) }));
+    await assertFails(update({ server_updated_at: ago(MINUTE) }));
+    await assertFails(update({ edited_at: ago(20 * MINUTE) }));
+    await assertSucceeds(update({ default_receiving_fund_id: null }));
+    await assertSucceeds(update({}));
   });
 });
 

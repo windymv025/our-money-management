@@ -5,9 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/accounts/private_funds.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -17,6 +20,8 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/money_accounts_screen.dart'
+    show DeletedAccountsEntry;
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -29,18 +34,24 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 Widget fundsBody(BuildContext context, EdgeInsets padding) =>
     FundsBody(padding: padding);
 
-/// S29, the shared funds of the household (FR-13): the "Tổng" line, the
-/// funds that are not archived as [AccountCard]s in 1, 2 or 3 columns, and
-/// the collapsed "Đã lưu trữ (N)" section at the end. A shared fund is a
-/// money account of type fund; archiving it is hiding it ([fundLayout]).
+/// S29, the funds (FR-13): the shared funds of the household and the user's
+/// own private funds (Story 6.1; nobody else's ever reach the device), with
+/// the "Tổng" line, the funds that are not archived as [AccountCard]s in 1,
+/// 2 or 3 columns (a private fund with its `private-fund-badge`), and the
+/// collapsed "Đã lưu trữ (N)" section at the end. A fund is a money account
+/// of type fund; archiving it is hiding it ([fundLayout]).
 ///
-/// The owner (manage_accounts_and_categories) also gets "Tạo Quỹ" (S25 with
-/// the fund type), cards that open S25 to edit, and "Bỏ lưu trữ" on
-/// archived cards. Editors and viewers only read: no button, and a tap on a
-/// card does nothing.
+/// "Tạo Quỹ" (S25 with the fund type) shows for the owner
+/// (manage_accounts_and_categories) and for editors
+/// (manage_own_private_funds), who create private funds only. A card opens
+/// S25 to edit, and an archived card has "Bỏ lưu trữ", when the user
+/// manages that fund: a shared fund needs manage_accounts_and_categories, a
+/// private fund manage_own_private_funds. Otherwise a tap does nothing.
+/// With deleted private funds, "Tài khoản tiền đã xoá (N)" at the end opens
+/// S28.
 ///
-/// A progress ring shows until the ledger has loaded; with no shared fund,
-/// the "Chưa có Quỹ" empty state.
+/// A progress ring shows until the ledger has loaded; with no fund, the
+/// "Chưa có Quỹ" empty state.
 class FundsBody extends ConsumerStatefulWidget {
   /// Creates S29's content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -81,6 +92,9 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
 
   void _openNew() => unawaited(context.push(AppRoutes.newFund));
 
+  void _openDeleted() =>
+      unawaited(context.push(AppRoutes.deletedMoneyAccounts));
+
   void _openEdit(AccountEntry entry) =>
       unawaited(context.push(AppRoutes.editMoneyAccount(entry.account.id)));
 
@@ -108,20 +122,51 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
       );
     }
     final current = shownHouseholdOf(household);
-    final canManage =
+    final canManageShared =
         current?.can(HouseholdPermission.manageAccountsAndCategories) ?? false;
+    final canManagePrivate =
+        current?.can(HouseholdPermission.manageOwnPrivateFunds) ?? false;
+    final canCreate = canManageShared || canManagePrivate;
+    bool canManage(AccountEntry entry) =>
+        entry.account.visibility is PrivateVisibility
+        ? canManagePrivate
+        : canManageShared;
     final layout = current == null || state == null
         ? null
         : fundLayout(state.snapshot, current.mainCurrency);
+    final deletedCount = canManagePrivate && state != null
+        ? deletedAccounts(state.snapshot).where(isPrivateFund).length
+        : 0;
+    final deletedEntry = deletedCount == 0
+        ? null
+        : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);
     if (layout == null || layout.isEmpty) {
-      return EmptyState(
+      final empty = EmptyState(
         icon: AppDestination.funds.icon,
         title: l10n.emptyFundsTitle,
-        body: canManage ? l10n.emptyFundsOwnerBody : l10n.emptyFundsOthersBody,
-        action: canManage
+        body: canManageShared
+            ? l10n.emptyFundsOwnerBody
+            : canManagePrivate
+            ? l10n.emptyFundsEditorBody
+            : l10n.emptyFundsOthersBody,
+        action: canCreate
             ? FilledButton(onPressed: _openNew, child: Text(l10n.fundCreate))
             : null,
-        padding: padding,
+        padding: deletedEntry == null ? padding : padding.copyWith(bottom: 0),
+      );
+      if (deletedEntry == null) return empty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: empty),
+          Padding(
+            padding: padding.copyWith(
+              top: 0,
+              bottom: padding.bottom + AppSpacing.spaceMd,
+            ),
+            child: deletedEntry,
+          ),
+        ],
       );
     }
     final language = ref.watch(appLanguageProvider);
@@ -135,7 +180,7 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (canManage) ...[
+          if (canCreate) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.icon(
@@ -166,7 +211,7 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
             AccountCardGrid(
               cards: [
                 for (final entry in layout.active)
-                  _card(entry, language, canManage: canManage),
+                  _card(entry, language, canManage: canManage(entry)),
               ],
             ),
           if (archived != null) ...[
@@ -188,8 +233,8 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
                     _card(
                       entry,
                       language,
-                      canManage: canManage,
-                      action: canManage
+                      canManage: canManage(entry),
+                      action: canManage(entry)
                           ? TextButton(
                               key: ValueKey(
                                 'fund-unarchive-${entry.account.id}',
@@ -206,6 +251,10 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
                     ),
                 ],
               ),
+          ],
+          if (deletedEntry != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            deletedEntry,
           ],
         ],
       ),

@@ -9,11 +9,13 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -24,7 +26,8 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
-/// The collection a [LedgerChannel] reads.
+/// The collection a [LedgerChannel] reads; for [LedgerChannel.privateZone],
+/// the collection of the zone document (`private`).
 String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedAccounts ||
   LedgerChannel.privateAccounts => accountsCollection,
@@ -36,11 +39,17 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedTemplates => templatesCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
+  LedgerChannel.privateZone => privateCollection,
 };
 
-/// The collection path of [channel] in [scope], from the database root.
+/// The collection path of [channel] in [scope], from the database root;
+/// for [LedgerChannel.privateZone], the path of the zone document itself
+/// (`households/{hid}/private/{membershipId}`).
 String channelPath(LedgerScope scope, LedgerChannel channel) {
   final zone = channel.isPrivate ? scope.membershipId : null;
+  if (channel == LedgerChannel.privateZone) {
+    return ledgerZonePath(scope.householdId, zone);
+  }
   return '${ledgerZonePath(scope.householdId, zone)}/'
       '${channelCollection(channel)}';
 }
@@ -56,7 +65,7 @@ final class LedgerReadError implements Exception {
   const new(this.collection);
 
   /// `accounts`, `transactions`, `transfer_sides`, `account_groups`,
-  /// `categories`, `history` or `templates`.
+  /// `categories`, `history`, `templates` or `private` (the zone document).
   final String collection;
 
   @override
@@ -165,6 +174,8 @@ final class LedgerFeed {
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
   final Map<String, HistoryEntry> _privateHistory = {};
+  PrivateZone? _zone;
+  EntryStamp? _zoneStamp;
 
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
@@ -219,7 +230,14 @@ final class LedgerFeed {
     final docs = _docs[channel]!;
     var changed = false;
     if (snapshot.replaceAll) {
-      changed = _replace(channel, snapshot.docs) || changed;
+      changed =
+          _replace(
+            channel,
+            snapshot.docs,
+            // A document listener's snapshot is the document as it is now.
+            exact: channel == LedgerChannel.privateZone,
+          ) ||
+          changed;
     } else {
       for (final doc in snapshot.docs) {
         final known = docs[doc.id];
@@ -278,8 +296,13 @@ final class LedgerFeed {
   /// Replaces the documents of [channel] with [docs], a full read from the
   /// server, keeping what is newer than it: a pending write, a version with
   /// a later `server_updated_at`, and a document missing from the read but
-  /// written after the newest one in it.
-  bool _replace(LedgerChannel channel, List<RawLedgerDoc> docs) {
+  /// written after the newest one in it. When [exact] ([docs] is a document
+  /// listener's snapshot, pending writes included), nothing is kept.
+  bool _replace(
+    LedgerChannel channel,
+    List<RawLedgerDoc> docs, {
+    bool exact = false,
+  }) {
     final current = _docs[channel]!;
     var newest = 0;
     for (final doc in docs) {
@@ -291,7 +314,7 @@ final class LedgerFeed {
     for (final id in current.keys.toList()) {
       if (incoming.containsKey(id)) continue;
       final micros = current[id]!.serverMicros;
-      if (micros == null || micros > newest) continue;
+      if (!exact && (micros == null || micros > newest)) continue;
       current.remove(id);
       _forget(channel, id);
       changed = true;
@@ -302,8 +325,10 @@ final class LedgerFeed {
         if (_sameVersion(known, doc)) continue;
         final knownMicros = known.serverMicros;
         final micros = doc.serverMicros;
-        if (knownMicros == null) continue;
-        if (micros != null && knownMicros > micros) continue;
+        if (!exact) {
+          if (knownMicros == null) continue;
+          if (micros != null && knownMicros > micros) continue;
+        }
       }
       current[doc.id] = doc;
       _read(channel, doc);
@@ -435,6 +460,18 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.privateZone:
+        // Only the zone document of the signed-in membership.
+        final dto = sameId && id == scope.membershipId
+            ? PrivateZoneDto.fromMap(data)
+            : null;
+        if (dto case Ok(value: final zone)) {
+          _zone = zone.toZone();
+          _zoneStamp = EntryStamp(zone.stamp.writeId, zone.stamp.editedAt);
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
     }
   }
 
@@ -469,6 +506,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedTemplates:
         _templates.remove(id);
         _templateStamps.remove(id);
+      case LedgerChannel.privateZone:
+        _zone = null;
+        _zoneStamp = null;
     }
   }
 
@@ -577,6 +617,8 @@ final class LedgerFeed {
       categoryStamps: _categoryStamps,
       templates: _templates,
       templateStamps: _templateStamps,
+      privateZone: _zone,
+      privateZoneStamp: _zoneStamp,
       history: {..._sharedHistory, ..._privateHistory},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,

@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -1028,6 +1029,177 @@ void main() {
       ]) {
         expect(_failureOf(operations), const InvalidDataFailure());
       }
+    });
+  });
+
+  group('private zone document (Story 6.1)', () {
+    const zone = PrivateZone(membershipId: _me, defaultReceivingFundId: 'F');
+    final fund = _accounts.account('F')!;
+
+    test('a create sets the whole document at the zone path, with the '
+        'protocol fields; it costs 4 with a fund, 3 without', () {
+      final batch = _plan([
+        const LedgerOperation(PrivateZoneChange.create(zone)),
+      ]).single;
+      final write = batch.writes.single;
+      expect(write.path, _zone);
+      expect(write.merge, isFalse);
+      expect(write.data, {
+        'id': _me,
+        'default_receiving_fund_id': 'F',
+        'created_by': 'u1',
+        'created_at': _nowMs,
+        'deleted_at': null,
+        'write_op': 'create',
+        'write_id': 'w1',
+        'edited_at': _nowMs,
+        'updated_by': 'u1',
+        'schema_version': ledgerSchemaVersion,
+        'server_updated_at': serverTime,
+      });
+      expect(batch.lookups, 4);
+      expect(
+        _plan([
+          const LedgerOperation(
+            PrivateZoneChange.create(PrivateZone(membershipId: _me)),
+          ),
+        ]).single.lookups,
+        3,
+      );
+    });
+
+    test('an update merges the fund and the protocol fields only', () {
+      final write = _plan([
+        LedgerOperation(
+          PrivateZoneChange.update(
+            before: zone,
+            after: zone.copyWith(defaultReceivingFundId: null),
+          ),
+        ),
+      ]).single.writes.single;
+      expect(write.path, _zone);
+      expect(write.merge, isTrue);
+      expect(write.data.keys.toSet(), {
+        'id',
+        'default_receiving_fund_id',
+        ...LedgerFields.protocol,
+      });
+      expect(write.data['default_receiving_fund_id'], isNull);
+      expect(write.data['write_op'], 'update');
+    });
+
+    test('goes with a change of one of the writer funds, in the same batch '
+        'and with the same stamp', () {
+      final batches = _plan([
+        LedgerOperation(
+          AccountChange.delete(fund),
+          companions: [
+            PrivateZoneChange.update(
+              before: zone,
+              after: zone.copyWith(defaultReceivingFundId: 'F2'),
+            ),
+          ],
+        ),
+      ]);
+      final batch = batches.single;
+      expect(batch.writes.map((write) => write.path), [
+        '$_zone/accounts/F',
+        _zone,
+      ]);
+      expect(batch.writes.map((write) => write.data['write_id']).toSet(), {
+        'w1',
+      });
+      expect(batch.lookups, 3 + 4);
+      expect(batch.changes.last, isA<PrivateZoneChange>());
+    });
+
+    test("another member's zone is refused; it goes only with a private "
+        'fund of its own zone, once', () {
+      expect(
+        _failureOf([
+          const LedgerOperation(
+            PrivateZoneChange.create(PrivateZone(membershipId: _other)),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      // With a shared account.
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.create(account('C')),
+            companions: const [PrivateZoneChange.create(zone)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      // Twice.
+      expect(
+        _failureOf([
+          LedgerOperation(
+            AccountChange.create(fund),
+            companions: const [
+              PrivateZoneChange.create(zone),
+              PrivateZoneChange.update(before: zone, after: zone),
+            ],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      // With a transaction.
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange.create(income('t1', amount: vnd(5))),
+            companions: const [PrivateZoneChange.create(zone)],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('the memory server takes the zone document of the caller only, and '
+        'an update changes only the fund', () {
+      final server = MemoryLedgerServer(clock: () => _now);
+      final create = _plan([
+        LedgerOperation(
+          AccountChange.create(fund),
+          companions: const [PrivateZoneChange.create(zone)],
+        ),
+      ]).single;
+      expect(
+        server.apply(create.writes, uid: 'u1', membershipId: _other),
+        isFalse,
+      );
+      expect(server.apply(create.writes, uid: 'u1', membershipId: _me), isTrue);
+      expect(server.document(_zone)!['default_receiving_fund_id'], 'F');
+      final later = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: _me,
+        accountLookup: _accounts.account,
+        clock: () => _now.add(const Duration(seconds: 1)),
+        newWriteId: () => 'w9',
+      );
+      final update = switch (later.plan([
+        LedgerOperation(
+          PrivateZoneChange.update(
+            before: zone,
+            after: zone.copyWith(defaultReceivingFundId: null),
+          ),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final sneaky = PlannedWrite(
+        path: _zone,
+        data: {...update.writes.single.data, 'name': 'x'},
+        merge: true,
+      );
+      expect(server.apply([sneaky], uid: 'u1', membershipId: _me), isFalse);
+      expect(server.apply(update.writes, uid: 'u1', membershipId: _me), isTrue);
+      expect(server.document(_zone)!['default_receiving_fund_id'], isNull);
     });
   });
 

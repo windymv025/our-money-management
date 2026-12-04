@@ -20,6 +20,7 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -691,6 +692,52 @@ void main() {
       expect(
         tester.getTopLeft(find.byType(AccountSections)).dy,
         greaterThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
+      );
+    });
+
+    testWidgets("the user's own private fund: its card with the badge, in "
+        "the total; another member's never shows (Story 6.1)", (tester) async {
+      final server = seeded();
+      seedPrivateAccount(
+        server,
+        account(
+          'P',
+          name: 'Tiết kiệm',
+          type: AccountType.fund,
+          groupId: 'G',
+          sortOrder: 5,
+          initialBalance: vnd(200000),
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
+      );
+      seedPrivateAccount(
+        server,
+        account(
+          'X',
+          name: 'Quỹ của Lan',
+          type: AccountType.fund,
+          groupId: 'G',
+          initialBalance: vnd(900000),
+          visibility: const AccountVisibility.private('m-lan'),
+        ),
+        membershipId: 'm-lan',
+      );
+      await pumpShell(
+        tester,
+        households: FakeHouseholdRepository.owner(),
+        ledger: MemoryLedgerBackend(server),
+      );
+      final card = find.byKey(const ValueKey('account-card-P'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.byType(PrivateFundBadge)),
+        findsOneWidget,
+      );
+      expect(find.text('Quỹ của Lan'), findsNothing);
+      // 1.000.000 + 300.000 (hidden MoMo) + 200.000; Lan's 900.000 is out.
+      expect(
+        find.text(formatMoney(vnd(1500000), AppLanguage.vi)),
+        findsWidgets,
       );
     });
 

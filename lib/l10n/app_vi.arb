@@ -4806,5 +4806,66 @@
   "deleteAccountPageDeleteAnother": "Xoá một tài khoản khác",
   "@deleteAccountPageDeleteAnother": {
     "description": "Text button of S8 under \"This account has been deleted\", while nobody is signed in: opens the sign-in again to delete another account."
+  },
+  "fundFormScopePrivate": "Riêng",
+  "@fundFormScopePrivate": {
+    "description": "Value of the scope field of the fund form: a private fund (Quỹ riêng) of the user."
+  },
+  "fundFormScopePrivateHelper": "Chỉ bạn thấy Quỹ riêng, Số dư và Giao dịch của nó, kể cả Chủ hộ cũng không. Thành viên khác chỉ chuyển tiền vào được.",
+  "@fundFormScopePrivateHelper": {
+    "description": "Helper under the scope field of the fund form when the scope is private: who sees the fund."
+  },
+  "fundFormReceivingDefault": "Quỹ nhận mặc định",
+  "@fundFormReceivingDefault": {
+    "description": "Switch of the private fund form: this fund receives the money other members transfer to the user."
+  },
+  "fundFormReceivingDefaultHelper": "Tiền Thành viên khác chuyển cho bạn sẽ vào Quỹ này.",
+  "@fundFormReceivingDefaultHelper": {
+    "description": "Helper under the default receiving fund switch, when the user may turn it on or off."
+  },
+  "fundFormReceivingDefaultFirstHelper": "Bạn chưa có Quỹ nhận mặc định, nên Quỹ này là Quỹ nhận mặc định: tiền Thành viên khác chuyển cho bạn sẽ vào đây.",
+  "@fundFormReceivingDefaultFirstHelper": {
+    "description": "Helper under the default receiving fund switch, on and locked, when the user has no valid default receiving fund (their first private fund)."
+  },
+  "fundFormReceivingDefaultCurrentHelper": "Đây là Quỹ nhận mặc định. Để đổi, bật ở một Quỹ riêng khác.",
+  "@fundFormReceivingDefaultCurrentHelper": {
+    "description": "Helper under the default receiving fund switch, on and locked, on the fund that is the default receiving fund."
+  },
+  "fundFormReceivingDefaultArchivedHelper": "Quỹ đã lưu trữ không nhận tiền chuyển đến.",
+  "@fundFormReceivingDefaultArchivedHelper": {
+    "description": "Helper under the default receiving fund switch, off and locked, while the archive switch is on."
+  },
+  "fundFormNewReceivingLabel": "Quỹ nhận mặc định mới",
+  "@fundFormNewReceivingLabel": {
+    "description": "Label of the required choice of another private fund that becomes the default receiving fund, when the default one is archived or deleted."
+  },
+  "fundFormNewReceivingHelper": "Quỹ này đang là Quỹ nhận mặc định. Chọn Quỹ riêng sẽ nhận tiền thay nó.",
+  "@fundFormNewReceivingHelper": {
+    "description": "Helper of the choice of a new default receiving fund."
+  },
+  "fundFormNewReceivingEmpty": "Chọn Quỹ nhận mặc định mới",
+  "@fundFormNewReceivingEmpty": {
+    "description": "Error when the user archives the default receiving fund without choosing a new one."
+  },
+  "fundNoReceivingWarning": "Bạn sẽ không còn Quỹ riêng nào nhận tiền: Thành viên khác sẽ không chuyển tiền cho bạn được.",
+  "@fundNoReceivingWarning": {
+    "description": "Warning when the user archives or deletes their last usable private fund, which is the default receiving fund."
+  },
+  "privateFundBadge": "Quỹ riêng",
+  "@privateFundBadge": {
+    "description": "Badge with a lock on a private fund, shown to its owner in place of the type line."
+  },
+  "privateFundOwnerLabel": "{fund}, Quỹ riêng, chỉ bạn thấy",
+  "@privateFundOwnerLabel": {
+    "description": "Screen reader label of a private fund for its owner.",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyFundsEditorBody": "Chủ hộ chưa tạo Quỹ chung. Bạn có thể tạo Quỹ riêng: chỉ bạn thấy tên, Số dư và Giao dịch của nó.",
+  "@emptyFundsEditorBody": {
+    "description": "Funds screen empty state body for an editor, who may create private funds."
   }
 }

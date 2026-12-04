@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -45,6 +46,46 @@ void seedAccount(
     createdBy: 'owner-uid',
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// The membership of the test user in [testHouseholdId] (the harness's
+/// ledger scope).
+const String testMembershipId = 'm-$testHouseholdId';
+
+/// Stores private fund [account] in the private zone of [membershipId]
+/// (Story 6.1), as another device of its owner would have written it.
+void seedPrivateAccount(
+  MemoryLedgerServer server,
+  Account account, {
+  String membershipId = testMembershipId,
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  '${ledgerZonePath(householdId, membershipId)}/$accountsCollection/'
+  '${account.id}',
+  AccountDto.fromAccount(
+    account,
+    stamp: _stamp(account.id),
+    createdBy: 'test-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores the zone document of [membershipId] naming [fundId] as the
+/// default receiving fund (Story 6.1).
+void seedPrivateZone(
+  MemoryLedgerServer server,
+  String? fundId, {
+  String membershipId = testMembershipId,
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  ledgerZonePath(householdId, membershipId),
+  PrivateZoneDto(
+    id: membershipId,
+    defaultReceivingFundId: fundId,
+    createdBy: 'test-uid',
+    createdAt: seededAt,
+    stamp: _stamp(membershipId),
+  ).createMap()..remove(LedgerFields.serverUpdatedAt),
 );
 
 /// Stores [group] in the shared book of [householdId].

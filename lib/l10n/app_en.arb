@@ -872,5 +872,19 @@
   "deleteAccountPageOtherAccount": "Use another account",
   "deleteAccountPageDeletedTitle": "This account has been deleted",
   "deleteAccountPageDeletedBody": "The data in use has been deleted, except what the privacy policy says is kept (transactions in households that still have other members, the consent records and the action log). Server backups expire on their own within 14 days at most.",
-  "deleteAccountPageDeleteAnother": "Delete another account"
+  "deleteAccountPageDeleteAnother": "Delete another account",
+  "fundFormScopePrivate": "Private",
+  "fundFormScopePrivateHelper": "Only you see a private fund, its balance and its transactions, not even the owner. Other members can only transfer money into it.",
+  "fundFormReceivingDefault": "Default receiving fund",
+  "fundFormReceivingDefaultHelper": "Money other members transfer to you goes into this fund.",
+  "fundFormReceivingDefaultFirstHelper": "You have no default receiving fund yet, so this fund is it: money other members transfer to you goes here.",
+  "fundFormReceivingDefaultCurrentHelper": "This is your default receiving fund. To change it, turn it on in another private fund.",
+  "fundFormReceivingDefaultArchivedHelper": "An archived fund does not receive transfers.",
+  "fundFormNewReceivingLabel": "New default receiving fund",
+  "fundFormNewReceivingHelper": "This fund is your default receiving fund. Choose the private fund that receives money instead.",
+  "fundFormNewReceivingEmpty": "Choose a new default receiving fund",
+  "fundNoReceivingWarning": "You will have no private fund left to receive money: other members will not be able to transfer money to you.",
+  "privateFundBadge": "Private fund",
+  "privateFundOwnerLabel": "{fund}, private fund, only you can see it",
+  "emptyFundsEditorBody": "The owner has not created a shared fund yet. You can create a private fund: only you see its name, balance and transactions."
 }

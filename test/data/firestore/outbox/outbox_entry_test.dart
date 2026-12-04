@@ -5,6 +5,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -51,6 +52,38 @@ void _expectSameWrites(List<PlannedWrite> actual, List<PlannedWrite> want) {
 
 void main() {
   group('marks', () {
+    test('a private fund with its zone document (Story 6.1): the fund, then '
+        'the zone document by its path; a JSON round trip keeps them', () {
+      final batch = _plan([
+        LedgerOperation(
+          AccountChange.create(_accounts['F']!),
+          companions: const [
+            PrivateZoneChange.create(
+              PrivateZone(membershipId: 'm1', defaultReceivingFundId: 'F'),
+            ),
+          ],
+        ),
+      ]);
+      expect(OutboxEntry.marksOf(batch), [
+        const OutboxMark(
+          op: WriteOp.create,
+          path: 'households/h1/private/m1/accounts/F',
+        ),
+        const OutboxMark(op: WriteOp.create, path: 'households/h1/private/m1'),
+      ]);
+      final entry = OutboxEntry.fromPlanned(
+        batch,
+        householdId: _hid,
+        uid: 'u1',
+        cacheEpoch: 0,
+      );
+      final back = OutboxEntry.fromJson(
+        jsonDecode(jsonEncode(entry.toJson())),
+      )!;
+      _expectSameWrites(back.writes, batch.writes);
+      expect(back.marks, entry.marks);
+    });
+
     test('a create: the document only, no history entry', () {
       final batch = _plan([
         LedgerOperation(AccountChange.create(account('A'))),

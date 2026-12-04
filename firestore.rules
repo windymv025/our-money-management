@@ -407,7 +407,9 @@ service cloud.firestore {
       // transaction), and a category with a `parent_id` costs 1 more on
       // create and update (`getAfter` of the parent; again the writer
       // counts it on every update, since only the server knows whether the
-      // parent changes). A batch may cost at most 20.
+      // parent changes). The private zone document (Story 6.1) costs 1 more
+      // when its `default_receiving_fund_id` is not null (`existsAfter` of
+      // the fund). A batch may cost at most 20.
 
       function myMember() {
         return get(memberDoc(hid, request.auth.uid)).data;
@@ -881,7 +883,13 @@ service cloud.firestore {
       // `membershipId`, while active, reads it; they write it when they are
       // an owner or editor whose writes are not locked
       // (manage_own_private_funds). The owner of the household has no
-      // exception. The zone document itself has no rule yet.
+      // exception.
+      //
+      // The zone document itself holds `default_receiving_fund_id`, the
+      // private fund that takes incoming transfers (Story 6.1; AD-3). Its
+      // holder writes it with the write protocol (no deletion, no restore):
+      // `null`, or the ID of a fund of this zone as it is after the batch
+      // (the fund may be created in the same batch).
       match /private/{membershipId} {
         function holdsZone() {
           return isActiveMember(hid)
@@ -893,6 +901,27 @@ service cloud.firestore {
             && myMember().role in ['owner', 'editor']
             && myMember().get('write_locked', false) != true;
         }
+
+        function validReceivingFund() {
+          let fund = request.resource.data.get('default_receiving_fund_id', null);
+          return fund == null
+            || (isDocId(fund)
+              && existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(fund)));
+        }
+
+        allow get: if holdsZone();
+        allow create: if canWriteZone() && stampedWrite()
+          && validCreate(membershipId, ['create'])
+          && request.resource.data.keys().hasOnly(
+            ['id', 'default_receiving_fund_id', 'created_by', 'created_at',
+              'deleted_at'].concat(protocolKeys()))
+          && validReceivingFund();
+        allow update: if canWriteZone() && stampedWrite()
+          && validChange(false)
+          && changedKeys().hasOnly(
+            protocolKeys().concat(['default_receiving_fund_id']))
+          && validReceivingFund();
+        allow list, delete: if false;
 
         function zoneTransactionAfter(id) {
           return getAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/transactions/$(id));

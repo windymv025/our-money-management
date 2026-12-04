@@ -4,11 +4,13 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -805,6 +807,80 @@ void main() {
         channelPath(_scope, LedgerChannel.sharedHistory),
         'households/h1/history',
       );
+    });
+  });
+
+  group('private zone document (Story 6.1)', () {
+    const channel = LedgerChannel.privateZone;
+
+    RawLedgerDoc zoneDoc(
+      String? fundId, {
+      int? micros = 100,
+      String id = 'm1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        PrivateZoneDto(
+          id: id,
+          defaultReceivingFundId: fundId,
+          createdBy: 'u1',
+          createdAt: _edited,
+          stamp: _stamp('w-zone', micros),
+        ).createMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('the channel is the zone document itself, in the private zone', () {
+      expect(channel.isPrivate, isTrue);
+      expect(channelPath(_scope, channel), 'households/h1/private/m1');
+      expect(channelCollection(channel), 'private');
+    });
+
+    test('reads the default receiving fund with its stamp', () {
+      feed.apply(channel, _server([zoneDoc('F')]));
+      expect(
+        feed.state.privateZone,
+        const PrivateZone(membershipId: 'm1', defaultReceivingFundId: 'F'),
+      );
+      expect(feed.state.privateZoneStamp, EntryStamp('w-zone', _edited));
+      feed.apply(channel, _server([zoneDoc(null, micros: 200)]));
+      expect(feed.state.privateZone?.defaultReceivingFundId, isNull);
+    });
+
+    test('a missing document is a snapshot with no document: the channel '
+        'loads and syncs, with no zone', () {
+      feed.apply(channel, _server(const []));
+      expect(feed.state.loadedChannels, contains(channel));
+      expect(feed.state.serverSyncedChannels, contains(channel));
+      expect(feed.state.privateZone, isNull);
+    });
+
+    test('an unreadable document, or another member zone, is left out and '
+        'reported with the collection only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('m1', {'id': 'm1'}, serverMicros: 1),
+          zoneDoc('F', id: 'm2'),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.privateZone, isNull);
+      expect(reporter.recorded.map((report) => '${report.error}').toSet(), {
+        'LedgerReadError(private)',
+      });
+    });
+
+    test('a pending create the server refused goes away with the next '
+        'snapshot from the server', () {
+      feed.apply(
+        channel,
+        ChannelSnapshot([zoneDoc('F', micros: null)], hasPendingWrites: true),
+      );
+      expect(feed.state.privateZone, isNotNull);
+      feed.apply(channel, _server(const []));
+      expect(feed.state.privateZone, isNull);
     });
   });
 }

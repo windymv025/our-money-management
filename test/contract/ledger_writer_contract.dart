@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -269,6 +270,52 @@ void ledgerWriterContract(
         expect(_written(restored).deletedAt, isNull);
       },
     );
+
+    define('a private fund and its zone document go in one batch; the zone '
+        'changes its fund later (Story 6.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final zone = PrivateZone(
+        membershipId: h.membershipId,
+        defaultReceivingFundId: 'F',
+      );
+      final created = (await _write(h, clock, [
+        LedgerOperation(
+          AccountChange.create(_privateFund(h, 'F')),
+          companions: [PrivateZoneChange.create(zone)],
+        ),
+      ])).single;
+      h.registerAccount(_privateFund(h, 'F'));
+      final doc = await _doc(h, 'private/${h.membershipId}');
+      expect(doc['id'], h.membershipId);
+      expect(doc['default_receiving_fund_id'], 'F');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, created, WriteOp.create);
+      final updated = (await _write(h, clock, [
+        LedgerOperation(
+          PrivateZoneChange.update(
+            before: zone,
+            after: zone.copyWith(defaultReceivingFundId: null),
+          ),
+        ),
+      ])).single;
+      final after = await _doc(h, 'private/${h.membershipId}');
+      expect(after['default_receiving_fund_id'], isNull);
+      expect(after['created_at'], doc['created_at']);
+      _expectStamped(after, h, updated, WriteOp.update);
+      // Another member's zone document never reaches the server.
+      expect(
+        await h.writer.write([
+          LedgerOperation(
+            PrivateZoneChange.create(
+              PrivateZone(membershipId: h.otherMembershipId),
+            ),
+          ),
+        ]),
+        const Err<List<LedgerBatch>, Failure>(PermissionDeniedFailure()),
+      );
+    });
 
     define(
       'an expense on an own private fund stays in the private zone',

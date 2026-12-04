@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -210,6 +211,60 @@ void main() {
       first.complete(const Err(SyncRejectedFailure()));
       await pumpEventQueue();
       expect(noteOf('e1'), 'b');
+    });
+  });
+
+  group('the private zone document (Story 6.1)', () {
+    const zone = PrivateZone(membershipId: 'm1', defaultReceivingFundId: 'F');
+
+    test('shows a written zone at once; it goes once the synced zone has its '
+        'write_id', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [const PrivateZoneChange.create(zone)]),
+      ]);
+      await pumpEventQueue();
+      expect(store.current.snapshot.privateZone, zone);
+      source.emit(
+        LedgerSourceState(
+          privateZone: zone.copyWith(defaultReceivingFundId: 'G'),
+          privateZoneStamp: EntryStamp('w1', _t2),
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.privateZone?.defaultReceivingFundId, 'G');
+    });
+
+    test('an older synced zone does not replace the written one; a refused '
+        'batch drops it', () async {
+      final confirmed = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w2', _t2, [
+          PrivateZoneChange.update(
+            before: zone,
+            after: zone.copyWith(defaultReceivingFundId: 'G'),
+          ),
+        ], confirmed: confirmed.future),
+      ]);
+      source.emit(
+        LedgerSourceState(
+          privateZone: zone,
+          privateZoneStamp: EntryStamp('w1', _t1),
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.privateZone?.defaultReceivingFundId, 'G');
+      confirmed.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.privateZone, zone);
+    });
+
+    test('without a zone document the snapshot has none', () async {
+      source.emit(
+        LedgerSourceState(loadedChannels: LedgerChannel.values.toSet()),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isTrue);
+      expect(store.current.snapshot.privateZone, isNull);
     });
   });
 

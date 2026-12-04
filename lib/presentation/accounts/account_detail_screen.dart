@@ -18,6 +18,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
@@ -495,12 +496,21 @@ class _AccountHeader extends StatelessWidget {
                 runSpacing: AppSpacing.spaceXs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    typeLine,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: colors.onSurfaceVariant,
+                  // A private fund: the badge in place of the type line
+                  // (Story 6.1).
+                  if (showsPrivateFundBadge(account))
+                    Semantics(
+                      label: privateFundOwnerLabel(l10n, account),
+                      excludeSemantics: true,
+                      child: const PrivateFundBadge(),
+                    )
+                  else
+                    Text(
+                      typeLine,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                   if (!account.includeInTotal && !isCard)
                     AccountTag(l10n.accountTagNotInTotal),
                   if (account.hidden) AccountTag(l10n.accountTagHidden),

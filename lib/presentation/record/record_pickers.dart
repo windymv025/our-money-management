@@ -10,6 +10,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_text.dart';
@@ -129,6 +130,10 @@ class PickerSheetFrame extends StatelessWidget {
 /// A row that is not [enabled] still shows, its title and [trailing] in the
 /// disabled colour, but a tap does nothing and screen readers read it as a
 /// disabled button; its [subtitle] should say why.
+///
+/// A [badge] (such as the `private-fund-badge`) shows under the title in
+/// place of the [subtitle]; [textSemanticsLabel] then replaces the title and
+/// the badge for screen readers, the rest of the row still read.
 class PickerRow extends StatelessWidget {
   /// Creates a row.
   const new({
@@ -136,12 +141,21 @@ class PickerRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.badge,
+    this.textSemanticsLabel,
     this.leading,
     this.trailing,
     this.selected = false,
     this.semanticsLabel,
     this.enabled = true,
   });
+
+  /// A widget under the title in place of [subtitle], or `null`.
+  final Widget? badge;
+
+  /// The screen reader label of the title and its [subtitle] or [badge],
+  /// or `null` to read them as they are.
+  final String? textSemanticsLabel;
 
   /// The main text.
   final String title;
@@ -171,6 +185,8 @@ class PickerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final subtitle = this.subtitle;
+    final badge = this.badge;
+    final textLabel = textSemanticsLabel;
     final leading = this.leading;
     final trailing = this.trailing;
     final onTap = enabled ? this.onTap : null;
@@ -193,28 +209,35 @@ class PickerRow extends StatelessWidget {
                     const SizedBox(width: AppSpacing.spaceMd),
                   ],
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: AppTypography.bodyLg.copyWith(
-                            color: enabled
-                                ? colors.onSurface
-                                : colors.onSurface.withValues(
-                                    alpha: disabledOpacity,
-                                  ),
-                            fontWeight: selected ? FontWeight.w700 : null,
-                          ),
-                        ),
-                        if (subtitle != null)
+                    child: Semantics(
+                      label: textLabel,
+                      excludeSemantics: textLabel != null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            subtitle,
-                            style: AppTypography.bodySm.copyWith(
-                              color: colors.onSurfaceVariant,
+                            title,
+                            style: AppTypography.bodyLg.copyWith(
+                              color: enabled
+                                  ? colors.onSurface
+                                  : colors.onSurface.withValues(
+                                      alpha: disabledOpacity,
+                                    ),
+                              fontWeight: selected ? FontWeight.w700 : null,
                             ),
                           ),
-                      ],
+                          if (badge != null) ...[
+                            const SizedBox(height: AppSpacing.space2xs),
+                            badge,
+                          ] else if (subtitle != null)
+                            Text(
+                              subtitle,
+                              style: AppTypography.bodySm.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   if (trailing != null) ...[
@@ -682,6 +705,18 @@ class AccountPickerSheet extends StatelessWidget {
                 subtitle: entry.account.id == disabledId
                     ? disabledReason ?? _typeLine(l10n, entry)
                     : _typeLine(l10n, entry),
+                // A private fund of the user: the badge in place of the type
+                // line (Story 6.1), unless the row says why it is off.
+                badge:
+                    showsPrivateFundBadge(entry.account) &&
+                        entry.account.id != disabledId
+                    ? const PrivateFundBadge()
+                    : null,
+                textSemanticsLabel:
+                    showsPrivateFundBadge(entry.account) &&
+                        entry.account.id != disabledId
+                    ? privateFundOwnerLabel(l10n, entry.account)
+                    : null,
                 selected: entry.account.id == selectedId,
                 enabled: entry.account.id != disabledId,
                 trailing: MoneyText(

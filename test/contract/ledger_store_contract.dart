@@ -5,6 +5,7 @@ import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -62,6 +63,10 @@ abstract interface class LedgerStoreHarness {
 
   /// Sets the device clock of [writer].
   void setClock(DateTime now);
+
+  /// Opens a second store of the same household and membership, as on
+  /// another device of the same user (Story 6.1). [dispose] disposes it.
+  Future<LedgerStore> openSecondStore();
 
   /// Disposes [store] and leaves the backend as it was (online).
   Future<void> dispose();
@@ -181,6 +186,44 @@ void ledgerStoreContract(
       });
       expect(state.snapshot.transactions, hasLength(2));
       expect(state.snapshot.transaction(incomeId)!.createdBy, h.uid);
+    });
+
+    define('a private fund and its zone document written here show in '
+        'another store of the same member (Story 6.1)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      final fund = account(
+        'F',
+        type: AccountType.fund,
+        visibility: AccountVisibility.private(h.membershipId),
+      );
+      final zone = PrivateZone(
+        membershipId: h.membershipId,
+        defaultReceivingFundId: 'F',
+      );
+      final batches = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            AccountChange.create(fund),
+            companions: [PrivateZoneChange.create(zone)],
+          ),
+        ]),
+      );
+      // At once in this store.
+      expect(h.store.current.snapshot.privateZone, zone);
+      for (final batch in batches) {
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+      final other = await h.openSecondStore();
+      final state = await waitForLedger(
+        other,
+        (state) => state.snapshot.privateZone?.defaultReceivingFundId == 'F',
+      );
+      expect(state.snapshot.privateZone, zone);
+      expect(
+        state.snapshot.account('F')?.visibility,
+        AccountVisibility.private(h.membershipId),
+      );
     });
 
     define('a write from another device shows within 5 seconds', () async {

@@ -467,6 +467,8 @@ final class OutboxEntry {
           AccountGroupChange() => accountGroupsCollection,
           CategoryChange() => categoriesCollection,
           TemplateChange() => templatesCollection,
+          // The zone document `private/{membershipId}` (Story 6.1).
+          PrivateZoneChange() => privateCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {
