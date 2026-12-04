@@ -114,6 +114,8 @@ import 'package:our_money/presentation/household/household_settings_screen.dart'
 import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
+import 'package:our_money/presentation/household/members_providers.dart'
+    show deleteHouseholdProvider;
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
@@ -326,6 +328,12 @@ void main() {
           ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
+              reporter: reporter,
+              connectivity: connectivity,
+            ),
+          ),
+          accountRepositoryProvider.overrideWithValue(
+            FirestoreAccountRepository(
               reporter: reporter,
               connectivity: connectivity,
             ),
@@ -902,13 +910,14 @@ void main() {
 
     // Story 3.12: S12's edit history, then an edit made offline that a
     // later edit of another device beats, seen through Home, the review
-    // screen and S12, and a change refused as deleted, dropped; it ends on
-    // the hub.
+    // screen and S12 ("Xuất ra file" of Story 5.1 keeps it in a file), and
+    // a change refused as deleted, dropped; it ends on the hub.
     await _editHistoryAndConflict(
       tester,
       binding,
       l10n,
       householdId: householdId,
+      kept: sharedFiles,
     );
     _expectHub(tester, l10n);
 
@@ -1169,7 +1178,9 @@ void main() {
         binding,
         l10nEn,
         uid: uid,
+        email: email,
         password: password,
+        reporter: reporter,
       );
     }
 
@@ -4118,6 +4129,7 @@ Future<void> _editHistoryAndConflict(
   IntegrationTestWidgetsFlutterBinding binding,
   AppLocalizations l10n, {
   required String householdId,
+  required _KeptFiles kept,
 }) async {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
@@ -4264,6 +4276,27 @@ Future<void> _editHistoryAndConflict(
     findsOneWidget,
   );
   await takeScreenshot(binding, tester, '24c-review');
+
+  // Story 5.1: "Xuất ra file" keeps the change in a workbook of one sheet,
+  // the row of the expense with the note of this device.
+  final sharesBefore = kept.shares.length;
+  await _tap(
+    tester,
+    find.byKey(ValueKey('sync-review-export-${batch.writeId}')),
+  );
+  await _pumpUntil(tester, () => kept.shares.length > sharesBefore);
+  final unsynced = kept.shares.last.single;
+  expect(unsynced.name, startsWith('ourmoney-unsynced-'));
+  expect(unsynced.name, endsWith('.xlsx'));
+  expect(unsynced.mimeType, xlsxMimeType);
+  final unsyncedBook = ZipDecoder().decodeBytes(unsynced.bytes);
+  expect(unsyncedBook.findFile('xl/worksheets/sheet2.xml'), isNull);
+  final unsyncedRows = utf8.decode(
+    unsyncedBook.findFile('xl/worksheets/sheet1.xml')!.content,
+  );
+  expect(unsyncedRows, contains(expense.id));
+  expect(unsyncedRows, contains('Bản của tôi'));
+  expect(find.byKey(const ValueKey('export-failed-snackbar')), findsNothing);
   await _tap(
     tester,
     find.byKey(ValueKey('sync-review-history-${batch.writeId}')),
@@ -5783,13 +5816,19 @@ Future<void> _export(
 /// The name of the test household [_deleteTestHousehold] makes and deletes.
 const String _deletedHouseholdName = 'Nhà E2E xoá';
 
+/// The name of the test household [_deleteTestHousehold] sees deleted as
+/// another member would.
+const String _deletedHouseholdName2 = 'Nhà E2E xoá 2';
+
 /// Story 5.3 on the Emulator, for the owner signed in with [password] on
 /// the hub of "Nhà E2E": S9 › "Tạo Hộ mới" makes "Nhà E2E xoá"; its S21
 /// ends with "Xoá Hộ", whose step 1 names the household and the member
 /// count and whose step 2 asks for the password when the last sign-in is
 /// too old. "Xoá Hộ" deletes it: the device is cleared without the "đã bị
 /// xoá" notice and the app starts again on "Nhà E2E"; the server has no
-/// `households/<hid>` any more. Ends on the hub.
+/// `households/<hid>` any more. Then "Nhà E2E xoá 2" is deleted as seen
+/// from another member's device: the "đã bị xoá" notice, "Đã hiểu", and
+/// the app starts again on "Nhà E2E". Ends on the hub.
 ///
 /// Android only: the restart reloads the page on web, which the test
 /// cannot follow (as in [_removeAndLeave]).
@@ -5813,24 +5852,30 @@ Future<void> _deleteTestHousehold(
   final step1 = find.byKey(const ValueKey('delete-household-step-1'));
   final step2 = find.byKey(const ValueKey('delete-household-step-2'));
 
+  // Makes the household [name] through S9 › "Tạo Hộ mới" and opens it, as
+  // its owner; returns its ID.
+  Future<String> create(String name) async {
+    await _tap(tester, find.byType(HouseholdSwitcher));
+    await _pumpUntilFound(
+      tester,
+      inSheet(find.text(l10n.householdSwitcherCreate)),
+    );
+    await _tap(tester, inSheet(find.text(l10n.householdSwitcherCreate)));
+    await _pumpUntilFound(tester, find.byType(CreateHouseholdScreen));
+    await tester.enterText(find.byType(TextFormField), name);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text(l10n.createHouseholdSubmit).last);
+    await _pumpUntilFound(
+      tester,
+      switcherWith(name),
+      timeout: const Duration(seconds: 60),
+    );
+    await _pumpUntilFound(tester, chip(l10n.roleOwner));
+    return container().read(currentHouseholdIdProvider).value!;
+  }
+
   // A household to delete, as its owner.
-  await _tap(tester, find.byType(HouseholdSwitcher));
-  await _pumpUntilFound(
-    tester,
-    inSheet(find.text(l10n.householdSwitcherCreate)),
-  );
-  await _tap(tester, inSheet(find.text(l10n.householdSwitcherCreate)));
-  await _pumpUntilFound(tester, find.byType(CreateHouseholdScreen));
-  await tester.enterText(find.byType(TextFormField), _deletedHouseholdName);
-  await tester.pumpAndSettle();
-  await _tap(tester, find.text(l10n.createHouseholdSubmit).last);
-  await _pumpUntilFound(
-    tester,
-    switcherWith(_deletedHouseholdName),
-    timeout: const Duration(seconds: 60),
-  );
-  await _pumpUntilFound(tester, chip(l10n.roleOwner));
-  final householdId = container().read(currentHouseholdIdProvider).value!;
+  final householdId = await create(_deletedHouseholdName);
   final rest = FirestoreRest(_emulator.emulatorHost!);
   expect(await rest.get('$householdsCollection/$householdId'), isNotNull);
 
@@ -5876,7 +5921,25 @@ Future<void> _deleteTestHousehold(
   await takeScreenshot(binding, tester, '33b-delete-household-step-2');
   await _tap(tester, confirm);
 
-  // The device is cleared, then the app starts again on "Nhà E2E".
+  // The device is cleared, then the app starts again on "Nhà E2E". When the
+  // Firestore Emulator fails the Command's answer (see below) and also
+  // breaks the device's listen stream, the tombstone arrives only after
+  // S21 took the failure: then it brings "Hộ Nhà E2E xoá đã bị xoá", as
+  // when the answer is lost, and "Đã hiểu" goes on the same way.
+  final ownNotice = find.text(
+    l10n.householdDeletedTitle(_deletedHouseholdName),
+  );
+  await _pumpUntil(
+    tester,
+    () =>
+        switcherWith(_householdName).evaluate().isNotEmpty ||
+        ownNotice.evaluate().isNotEmpty,
+    timeout: const Duration(seconds: 90),
+  );
+  if (ownNotice.evaluate().isNotEmpty) {
+    debugPrint('deleteHousehold answered with an error: the notice showed');
+    await _tap(tester, find.text(l10n.householdExitConfirm));
+  }
   await _pumpUntilFound(
     tester,
     switcherWith(_householdName),
@@ -5887,27 +5950,131 @@ Future<void> _deleteTestHousehold(
     find.text(l10n.householdDeletedTitle(_deletedHouseholdName)),
     findsNothing,
   );
+  // The job ends `done` on the server. The Firestore Emulator (not
+  // Firestore) can fail a commit after writing it while the device closes
+  // a listen stream that watches the written documents ("Stream is already
+  // completed" in firestore-debug.log): then the Command answers `internal`
+  // and the app's retries, sent while the device is being cleared, can stop
+  // before the last delete, with this member document gone and nothing left
+  // for the app to resume from. The test then sends `deleteHousehold` again
+  // as the owner, as those retries do, which continues the job.
+  final job = '$_jobsCollection/delete_household:$householdId';
+  Future<bool> jobDone(Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    while ((await rest.get(job))?['status'] != 'done') {
+      if (DateTime.now().isAfter(deadline)) return false;
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    return true;
+  }
+
+  // The Emulator applies the deletes of each call but can answer them with
+  // an error again, so every call gets further: it is sent every 15
+  // seconds, for up to 5 minutes.
+  final resendUntil = DateTime.now().add(const Duration(minutes: 5));
+  while (!await jobDone(const Duration(seconds: 15))) {
+    if (DateTime.now().isAfter(resendUntil)) {
+      fail('$job is still running after the retries');
+    }
+    final again = await container().read(deleteHouseholdProvider)(householdId);
+    debugPrint('$job still running: sent it again, $again');
+  }
   expect(await rest.get('$householdsCollection/$householdId'), isNull);
   expect(
     await rest.listIds('$householdsCollection/$householdId/$membersCollection'),
     isEmpty,
   );
 
+  // As on the device of another member: a household deleted while it is
+  // open. "Nhà E2E xoá 2" gets the tombstone `deleteHousehold` writes on
+  // this member document before its hard delete (`household_deleted_at`):
+  // "Hộ Nhà E2E xoá 2 đã bị xoá" over the app, without "Xuất ra file" as
+  // nothing waits; "Đã hiểu" clears the device and the app starts again on
+  // "Nhà E2E".
+  final otherId = await create(_deletedHouseholdName2);
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final deletedAt = DateTime.now().toUtc();
+  await _mergeOnEmulator(
+    rest,
+    '$householdsCollection/$otherId/$membersCollection/$uid',
+    {'household_deleted_at': deletedAt},
+  );
+  final deletedTitle = find.text(
+    l10n.householdDeletedTitle(_deletedHouseholdName2),
+  );
+  await _pumpUntilFound(tester, deletedTitle);
+  expect(find.text(l10n.householdDeletedBody), findsOneWidget);
+  expect(find.byKey(const ValueKey('household-exit-export')), findsNothing);
+  expect(find.byType(AppShell), findsNothing);
+  await takeScreenshot(binding, tester, '33c-household-deleted-elsewhere');
+  await _tap(tester, find.text(l10n.householdExitConfirm));
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_householdName),
+    timeout: const Duration(seconds: 90),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  expect(deletedTitle, findsNothing);
+  // The household's own tombstone, now that nothing on the device reads
+  // it: `deleteAccount` (Story 5.4) then leaves this household to its job.
+  await _mergeOnEmulator(rest, '$householdsCollection/$otherId', {
+    'deleted_at': deletedAt,
+  });
+
   // Back to the hub.
   container().read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
-/// Story 5.4: S34 › "Withdraw consent" (screenshot), closed; then
-/// "Delete account": step 1 (screenshot), step 2 (signing in again with
-/// [password] when asked; screenshot), and the app is on S1, signed out,
-/// with `users/{uid}` holding `deleted_at` on the server.
+/// The server jobs of `deleteHousehold` and `deleteAccount`.
+const String _jobsCollection = 'jobs';
+
+/// Sets the moment fields [moments] on the document at [path] (with the
+/// Emulator's `Bearer owner`, as the Command would). The Firestore Emulator
+/// can answer the commit with an error after writing it, when a listen
+/// stream of the device loses targets to the Rules ("Stream is already
+/// completed" in firestore-debug.log): the fields on the server are checked
+/// instead of the answer.
+Future<void> _mergeOnEmulator(
+  FirestoreRest rest,
+  String path,
+  Map<String, DateTime> moments,
+) async {
+  final mask = moments.keys.map((key) => 'updateMask.fieldPaths=$key');
+  final response = await http.patch(
+    Uri.parse('$_firestoreRest/$path?${mask.join('&')}'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'fields': {
+        for (final MapEntry(:key, :value) in moments.entries)
+          key: {'timestampValue': value.toUtc().toIso8601String()},
+      },
+    }),
+  );
+  if (response.statusCode != 200) {
+    debugPrint('merge $path: ${response.statusCode} ${response.body}');
+  }
+  final written = await rest.get(path);
+  for (final key in moments.keys) {
+    expect(written?[key], isNotNull, reason: '$key on $path');
+  }
+}
+
+/// Story 5.4: S34 › "Withdraw consent" (screenshot): error reports off
+/// records `error_reports: false` and stops [reporter] (screenshot), on
+/// again records `true` and starts it; closed. Then "Delete account":
+/// step 1 (screenshot), step 2 (signing in again with [password] when
+/// asked; screenshot), and the app is on S1, signed out, with
+/// `users/{uid}` holding `deleted_at` on the server and the job
+/// `delete_account:{uid}` done.
 Future<void> _deleteAccount(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
   AppLocalizations l10n, {
   required String uid,
+  required String email,
   required String password,
+  required ConsentGatedErrorReporter reporter,
 }) async {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(OurMoneyApp)),
@@ -5929,6 +6096,48 @@ Future<void> _deleteAccount(
     findsOneWidget,
   );
   await takeScreenshot(binding, tester, '34a-withdraw-consent');
+
+  // Error reports (on since S2) off, then on again: one new record each,
+  // and the collection follows.
+  final errorReports = find.byKey(
+    const ValueKey('withdraw-consent-error-reports'),
+  );
+  Future<List<bool>> errorReportChoices() async {
+    final records = await FirebaseFirestore.instance
+        .collection(consentsCollection)
+        .where('uid', isEqualTo: uid)
+        .where('purpose', isEqualTo: 'error_reports')
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 20));
+    return [for (final doc in records.docs) doc.get('accepted') as bool];
+  }
+
+  bool switchOn() => tester
+      .widget<SwitchListTile>(
+        find.descendant(
+          of: errorReports,
+          matching: find.byType(SwitchListTile),
+        ),
+      )
+      .value;
+  int refusals(List<bool> choices) =>
+      choices.where((accepted) => !accepted).length;
+  expect(switchOn(), isTrue);
+  expect(reporter.isCollectionEnabled, isTrue);
+  final recordsBefore = await errorReportChoices();
+  await _tap(tester, errorReports);
+  await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
+  await _pumpUntil(tester, () => !switchOn());
+  expect(find.byKey(const ValueKey('withdraw-consent-error')), findsNothing);
+  final recordsOff = await errorReportChoices();
+  expect(recordsOff, hasLength(recordsBefore.length + 1));
+  expect(refusals(recordsOff), refusals(recordsBefore) + 1);
+  await takeScreenshot(binding, tester, '34a2-withdraw-error-reports-off');
+  await _tap(tester, errorReports);
+  await _pumpUntil(tester, () => reporter.isCollectionEnabled);
+  await _pumpUntil(tester, switchOn);
+  expect(await errorReportChoices(), hasLength(recordsBefore.length + 2));
+
   await _tap(
     tester,
     find.descendant(of: sheet, matching: find.text(l10n.commonClose)),
@@ -5979,9 +6188,80 @@ Future<void> _deleteAccount(
   );
   expect(FirebaseAuth.instance.currentUser, isNull);
   await takeScreenshot(binding, tester, '34d-account-deleted');
-  final user = await FirestoreRest(_emulator.emulatorHost!)
-      .get('$usersCollection/$uid');
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  final user = await rest.get('$usersCollection/$uid');
   expect(user?['deleted_at'], isNotNull);
+
+  // The job ends `done`, the Auth account gone with it. As for "Xoá Hộ"
+  // (see [_deleteTestHousehold]), the Firestore Emulator can fail the
+  // Command's commit after writing it while the device closes a listen
+  // stream, and the app's retries while the device is cleared; the test
+  // then sends `deleteAccount` again as the user, as those retries do (no
+  // recent sign-in needed to continue the job), every 15 seconds for up
+  // to 5 minutes: each call gets further, as the Emulator applies the
+  // deletes it answers with an error.
+  final job = '$_jobsCollection/delete_account:$uid';
+  Future<bool> jobDone(Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    while ((await rest.get(job))?['status'] != 'done') {
+      if (DateTime.now().isAfter(deadline)) return false;
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    return true;
+  }
+
+  final resendUntil = DateTime.now().add(const Duration(minutes: 5));
+  while (!await jobDone(const Duration(seconds: 15))) {
+    if (DateTime.now().isAfter(resendUntil)) {
+      fail('$job is still running after the retries');
+    }
+    final answer = await _callAsOnEmulator(
+      deleteAccountCommand,
+      email: email,
+      password: password,
+      data: const {'new_owners': <String, Object?>{}},
+    );
+    debugPrint('$job still running: sent it again, $answer');
+  }
+}
+
+/// Calls the Command [name] with [data] on the Functions Emulator as the
+/// email account [email] (an ID token from the Auth Emulator), without
+/// signing in on the device; returns the status code and body.
+Future<String> _callAsOnEmulator(
+  String name, {
+  required String email,
+  required String password,
+  required Map<String, Object?> data,
+}) async {
+  final host = _emulator.emulatorHost!;
+  final signIn = await http.post(
+    Uri.parse(
+      'http://$host:${EmulatorPorts.auth}/identitytoolkit.googleapis.com/'
+      'v1/accounts:signInWithPassword?key=fake-api-key',
+    ),
+    headers: const {'Content-Type': 'application/json'},
+    body: jsonEncode({
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    }),
+  );
+  expect(signIn.statusCode, 200, reason: signIn.body);
+  final idToken =
+      (jsonDecode(signIn.body) as Map<String, Object?>)['idToken']! as String;
+  final response = await http.post(
+    Uri.parse(
+      'http://$host:${EmulatorPorts.functions}/$emulatorProjectId/'
+      '$functionsRegion/$name',
+    ),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $idToken',
+    },
+    body: jsonEncode({'data': data}),
+  );
+  return '${response.statusCode} ${response.body}';
 }
 
 /// Story 5.5: opens S8 (`/delete-account`) with the app's router, outside
