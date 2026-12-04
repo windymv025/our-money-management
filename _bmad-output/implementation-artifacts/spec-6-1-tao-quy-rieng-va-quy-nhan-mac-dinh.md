@@ -5,12 +5,19 @@ created: '2026-12-05'
 baseline_revision: 'f06c07d5ae828b0c0f68cad9eeeb01cdb6538a87'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Quỹ riêng hiện trong bộ chọn Tài khoản tiền của S11 và Mẫu, nên luồng ghi Thu/Chi/Chuyển khoản/Mẫu với Quỹ riêng (việc của 6.2) đã chạm tới được; lưu Mẫu với Quỹ riêng bị InvalidDataFailure.
+    evidence: |-
+      pickableAccounts không lọc theo phạm vi; record_form_screen.dart và template_form_screen.dart dùng nó; _resolveTemplateChange chỉ nhận tài khoản sổ chung. Intent 6.1 loại trừ ghi trong Quỹ riêng (6.2); 6.2 nằm cùng PR epic nên người dùng không gặp khoảng giữa nếu 6.2 xử lý Mẫu và Giao dịch dùng Quỹ riêng.
+    location: >-
+      lib/domain/accounts/account_layout.dart (pickableAccounts); lib/presentation/templates/template_form_screen.dart
+    severity: low
 ---
 
 <intent-contract>
@@ -178,6 +185,46 @@ deferred: []
   - `[false]` `[reject]` (Intent) "Biến khỏi bộ chọn Đích" không có kiểm chứng hiển thị — bộ chọn Đích chưa tồn tại tới 6.3 (epic đặt 6.3 sau 6.1); 6.1 tạo đúng tín hiệu `accepts_private_transfers=false` mà bộ chọn đó dùng.
   - `[false]` `[reject]` (Intent) Test "người khác không thấy" chỉ chạy trên memory backend — nguồn Firestore chỉ nghe đường dẫn theo `scope.membershipId` của chính mình, và Rules test chứng minh Chủ hộ bị từ chối ở document vùng và mọi collection con.
 
+### 2026-12-05 — Review pass (follow-up)
+- verdicts: 35 findings — high 0, medium 5, low 24, false 6, maybe-false 0
+- bản vá do phiên này áp dụng (subagent triển khai của lượt trước không tiếp tục được): công bố ngay sau ghi cục bộ và công bố lại trạng thái cũ khi batch bị từ chối; `_planDefault` tính `after` trên snapshot sau thay đổi; số đếm "Tài khoản tiền đã xoá (N)" ở S29 = số dòng S28 liệt kê; nhãn badge S26 không lặp tên (`privateFundHeaderLabel` mới); 2 test widget S29 còn thiếu.
+- findings:
+  - `[low]` `[patch]` (Blind) Bỏ lưu trữ/khôi phục Quỹ mà document vùng vẫn trỏ tới không công bố `accepts_private_transfers` — đã xác minh: nhánh `else` của `_planDefault` trả `after = before = null`; sửa: `after = receivingFundOf(afterFunds)` + test "restoring the fund the zone document still names".
+  - `[medium]` `[patch]` (Blind) Không gì đối soát `members/{uid}` với vùng (app bị tắt trước khi máy chủ xác nhận, ghi members bị từ chối, thứ tự hai máy, dữ liệu cũ) — phần thật do lượt trước gây ra: `publishAfter` chờ `LedgerBatch.confirmed` (future trong bộ nhớ) nên tắt app khi offline làm mất lần công bố dù outbox phát lại batch; sửa: công bố ngay sau ghi cục bộ (ghi `set` nằm trong hàng đợi offline của Firestore như sổ), công bố lại trạng thái trước khi batch bị từ chối. Phần còn lại giữ như dòng "không đối soát" đã bác ở lượt trước.
+  - `[low]` `[reject]` carried (Blind) Hai máy cùng tạo document vùng, batch sau bị từ chối kèm Quỹ — trùng dòng lượt trước, code không đổi.
+  - `[low]` `[reject]` carried (Blind) Rule chỉ `existsAfter`, không kiểm Quỹ còn sống/không lưu trữ/loại fund — trùng dòng lượt trước.
+  - `[low]` `[reject]` (Blind) Listener document vùng bị `permission-denied` khi app chạy trước rules mới → `loaded` treo — mọi kênh mới (Epic 3) cùng mẫu này; chỉ xảy ra trong vài phút giữa CD web `dev` và `deploy-firebase-dev`, còn `prod` do Vuong deploy rules cùng bản phát hành; sửa là thêm nhánh xử lý lỗi riêng.
+  - `[low]` `[reject]` carried (Blind) `MemoryLedgerServer` không mô phỏng khoá/`existsAfter` — trùng dòng lượt trước.
+  - `[low]` `[reject]` carried (Blind) Người ghi không quản Quỹ riêng từ S24 — trùng dòng lượt trước (S29 là nơi quản lý Quỹ).
+  - `[low]` `[patch]` (Blind) Số đếm "Tài khoản tiền đã xoá (N)" ở S29 chỉ đếm Quỹ riêng nhưng S28 liệt kê mọi Tài khoản tiền đã xoá — sửa: hiện mục khi có Quỹ riêng đã xoá, N = số dòng S28 liệt kê; test S29 cập nhật (N = 2).
+  - `[false]` `[reject]` carried (Blind) Nhánh chết trong `LedgerStore` — trùng dòng lượt trước.
+  - `[low]` `[patch]` (Blind) S26: tiêu đề trang đã đọc tên Quỹ, badge ở header đọc lại "<tên>, Quỹ riêng, chỉ bạn thấy" — sửa: header dùng chuỗi mới `privateFundHeaderLabel` ("Quỹ riêng, chỉ bạn thấy"), assert trong `account_detail_screen_test`.
+  - `[low]` `[reject]` carried (Blind) Hộp thoại xoá tính ứng viên một lần — trùng dòng lượt trước.
+  - `[low]` `[reject]` (Blind) E2E chỉ phủ luồng Chủ hộ (không phủ Người ghi, lưu trữ/xoá Quỹ mặc định có chọn mặc định mới) — các luồng này có test widget; bước QA epic (`bmad-qa-generate-e2e-tests`) sinh e2e cho cả epic; không phải lỗi người dùng gặp.
+  - `[false]` `[reject]` (Blind) Không có test rules cho ghi `accepts_private_transfers`/`private_receiving_currency` — rule các trường này có từ trước story (baseline) và `test/rules/firestore.test.ts` đã phủ; test publisher đã phủ báo lỗi khi bị từ chối.
+  - `[low]` `[reject]` carried (Edge) Document vùng có trên máy chủ nhưng thiếu cục bộ → `create` bị từ chối — trùng dòng lượt trước.
+  - `[low]` `[patch]` (Edge) Vùng trỏ Quỹ X đã ẩn/xoá; bỏ ẩn/khôi phục X không công bố lại — cùng gốc với dòng đầu của Blind; cùng bản vá.
+  - `[low]` `[reject]` carried (Edge) Mặc định cũ không hợp lệ và Quỹ đổi không dùng được thì không chọn mặc định mới — trùng dòng lượt trước.
+  - `[medium]` `[patch]` (Edge) App bị tắt trước khi `batch.confirmed` xong → không bao giờ công bố — cùng gốc với dòng "không đối soát" của Blind; cùng bản vá.
+  - `[low]` `[reject]` carried (Edge) Ghi publisher bị từ chối chỉ được báo, không thử lại — trùng dòng lượt trước.
+  - `[false]` `[reject]` carried (Edge) Chủ hộ xoá nhóm chung chứa Quỹ riêng của Người ghi — trùng dòng lượt trước.
+  - `[low]` `[reject]` (Edge) Listener vùng bị từ chối → treo — trùng dòng tương ứng của Blind ở trên; cùng lý do.
+  - `[false]` `[reject]` carried (Edge) `NoGroup` với tài khoản chung — trùng dòng lượt trước.
+  - `[low]` `[reject]` carried (Edge) Memory server không kiểm `existsAfter` — trùng dòng lượt trước.
+  - `[low]` `[reject]` (Edge) Sửa Quỹ riêng chưa có nhóm: chọn một nhóm rồi thì "Chưa xếp nhóm" biến khỏi dropdown — đã xác minh (`groupChoices` chỉ giữ `noGroupValue` khi đang chọn nó); chỉ khi đổi ý trong cùng lần mở form, đóng mở lại là có; sửa cần thêm trạng thái "nhóm ban đầu".
+  - `[medium]` `[patch]` (Edge, claim) `members/{uid}` có thể trái với Quỹ nhận mặc định thật — cùng gốc với dòng "không đối soát"; phần tắt app được vá, phần còn lại như dòng carried.
+  - `[low]` `[reject]` carried (Edge, claim) Bất biến "đúng một mặc định" vỡ sau sửa đồng thời — trùng dòng lượt trước.
+  - `[low]` `[patch]` (Verification gap) Trạng thái trống S29 kèm mục đã xoá không có test — sửa: test "no live fund, a deleted private fund" (Người ghi: EmptyState, mục N = 1, mở S28).
+  - `[low]` `[patch]` (Verification gap) Nhãn trình đọc màn hình "Không tính vào tổng" của thẻ Quỹ riêng không có test — sửa: test "a private fund out of the total" assert nhãn gồm cả hai phần.
+  - `[low]` `[reject]` carried (Verification gap, other) Máy thứ hai tạo Quỹ riêng đầu tiên bị từ chối cùng document vùng — trùng dòng lượt trước.
+  - `[medium]` `[patch]` (Verification gap, other) Công bố phụ thuộc future trong bộ nhớ — cùng gốc với dòng "không đối soát"; cùng bản vá.
+  - `[medium]` `[patch]` (Intent) Công bố chờ máy chủ xác nhận, trái với "không chờ máy chủ" của intent — cùng gốc; bản vá đưa về cách đọc của intent (công bố ngay sau ghi Ok) và giữ an toàn khi batch bị từ chối bằng công bố lại trạng thái cũ; test "publishes before the server answers, and publishes the previous state back".
+  - `[low]` `[defer]` (Intent) Quỹ riêng trong bộ chọn S11/Mẫu làm luồng ghi của 6.2 chạm tới được; lưu Mẫu với Quỹ riêng ra `InvalidDataFailure` — intent loại ghi trong Quỹ riêng ra khỏi 6.1 (6.2, cùng PR epic); ghi vào `deferred`.
+  - `[false]` `[reject]` carried (Intent) Riêng tư dựa vào phạm vi dữ liệu, không lọc ở màn hình — trùng dòng lượt trước ("người khác không thấy" chỉ chạy memory).
+  - `[false]` `[reject]` (Intent) Số đếm đã xoá ở S24 của Chủ hộ nay gồm Quỹ riêng đã xoá của mình — S28 mà mục đó mở liệt kê đúng các dòng đó, nên số khớp; không có hại.
+  - `[low]` `[patch]` (Intent) S26 đọc tên Quỹ hai lần — cùng gốc với dòng S26 của Blind; cùng bản vá.
+  - `[low]` `[reject]` carried (Intent) Bất biến chỉ sửa ở lần ghi sau — trùng dòng lượt trước.
+
 ## Design Notes
 
 - **Vì sao document vùng đi qua `LedgerWriter` và `LedgerStore`:** spine (AD-3, AD-4, AD-20) đặt `default_receiving_fund_id` trong vùng riêng, và chỉ `LedgerWriter` chọn vùng; companion cùng batch giữ bất biến "Quỹ mặc định tồn tại" kể cả offline, và overlay lạc quan làm S25 đúng ngay. 6.3 (`PinIncomingPrivateTransfers`) cũng cần đọc nó sau snapshot máy chủ của cả hai listener, đúng thứ `LedgerStore` đã theo dõi.
@@ -236,3 +283,27 @@ Status: done
 - Golden Linux `funds_compact.png` đã cũ và `account_form_private_compact.png` chưa có — bước QA epic phải sinh lại, nếu không job golden Linux sẽ fail.
 - Cờ `accepts_private_transfers` có thể lệch với vùng trong cuộc đua hai máy của cùng người (không có đối soát); 6.3 vẫn phải xử lý vùng chưa có mặc định khi ghim.
 - Subagent `firebase:firestore-rules-author` không khởi chạy được trong môi trường này; rule do subagent triển khai viết theo spec và được `ledger.test.ts` phủ.
+
+### Lượt review tiếp theo (2026-12-05)
+
+**Tóm tắt:** Review lại toàn bộ diff từ `f06c07d5ae828b0c0f68cad9eeeb01cdb6538a87` bằng 4 lớp (Blind, Edge, Verification gap, Intent). 35 phát hiện; 12 dòng vá thuộc 6 nhóm (1 nhóm medium, 5 nhóm low), 1 hoãn, 22 bác (16 low, 6 false; 16 dòng carried từ lượt trước).
+
+**File đổi trong lượt này:**
+- `lib/domain/accounts/account_use_cases.dart` — `publishAfter` công bố ngay sau ghi cục bộ, công bố lại trạng thái cũ khi batch bị từ chối; `_planDefault` tính `after` trên snapshot sau thay đổi.
+- `lib/presentation/accounts/funds_screen.dart` — N của "Tài khoản tiền đã xoá (N)" = số dòng S28.
+- `lib/presentation/accounts/account_detail_screen.dart`, `lib/l10n/app_{vi,en}.arb` — nhãn badge S26 `privateFundHeaderLabel` (không lặp tên).
+- `test/domain/accounts/account_use_cases_test.dart`, `test/presentation/accounts/{funds_screen_test,account_detail_screen_test}.dart` — test mới/cập nhật cho các bản vá và 2 khoảng trống kiểm chứng.
+
+**Review:** vá: công bố đúng intent (medium); công bố khi khôi phục Quỹ vùng còn trỏ (low); số đếm S29 (low); nhãn S26 (low); 2 test S29 (low). Hoãn: Quỹ riêng trong bộ chọn S11/Mẫu (6.2). Bác: xem từng dòng ở triage log (cuộc đua hai máy, rule `existsAfter`, memory server, S24 cho Người ghi, hộp thoại xoá — carried; listener treo khi rules chưa deploy, e2e Người ghi, "Chưa xếp nhóm" khi đổi ý — low, hiếm, sửa thêm độ phức tạp).
+
+**Đề xuất review tiếp:** `false` — lượt tiếp theo không vá dòng high nào (đã vá theo verdict nhóm: medium 1, low 5).
+
+**Kiểm chứng:**
+- `dart format --set-exit-if-changed` (6 file Dart đã đổi) — 0 đổi; `flutter analyze` — No issues found; `dart run tool/check_imports.dart` — OK; `flutter pub get` sinh lại l10n.
+- `flutter test test/domain/accounts test/domain/ledger test/domain/household test/data test/presentation/accounts test/presentation/home/home_body_test.dart test/presentation/record/record_pickers_test.dart test/l10n test/app/bootstrap_test.dart` — 1111 test qua.
+- Golden Windows `funds_compact` vẫn khớp (không cần cập nhật). Không đổi Rules/Functions nên không chạy lại test rules.
+- Deferred: full `flutter test`, `npm --prefix functions test`, `npm --prefix test/rules test` (script batch chạy sau phiên); `flutter test integration_test --flavor dev` — deferred to epic QA.
+
+**Rủi ro còn lại:**
+- Nếu app bị tắt rồi batch bị từ chối ở lần khởi động sau, `members/{uid}` giữ giá trị đã công bố (không có đối soát); 6.3 vẫn phải xử lý vùng chưa có mặc định khi ghim.
+- Golden Linux `funds_compact.png`/`account_form_private_compact.png` vẫn cần bước QA epic sinh lại.

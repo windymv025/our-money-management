@@ -80,8 +80,8 @@ final class _Env {
 
   LedgerSnapshot get snapshot => store.current.snapshot;
 
-  /// What [receiving] was told, once the server answered every batch so
-  /// far (the use cases publish only then).
+  /// What [receiving] was told once the pending work settled (the use
+  /// cases publish without awaiting it).
   Future<List<PublishedReceiving>> published() async {
     await pumpEventQueue();
     return receiving.calls;
@@ -707,6 +707,40 @@ void main() {
       expect(await env.published(), [(accepts: true, currency: 'VND')]);
     });
 
+    test('restoring the fund the zone document still names makes it the '
+        'default again: nothing to write to the zone, published', () async {
+      await env.store.dispose();
+      env = _Env(
+        seed: (server) {
+          seedPrivateAccount(
+            server,
+            account(
+              'gone',
+              type: AccountType.fund,
+              deletedAt: DateTime.utc(2026, 11),
+              visibility: const AccountVisibility.private('m1'),
+            ),
+            membershipId: 'm1',
+            householdId: 'h1',
+          );
+          seedPrivateZone(
+            server,
+            'gone',
+            membershipId: 'm1',
+            householdId: 'h1',
+          );
+        },
+      );
+      await env.loaded();
+      expect(
+        await env.useCases.restoreAccount(env.snapshot, 'gone'),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.writer.calls.last.single.companions, isEmpty);
+      expect(receivingFundOf(env.snapshot)?.id, 'gone');
+      expect(await env.published(), [(accepts: true, currency: 'VND')]);
+    });
+
     test('the scope never changes, and a private account is a fund', () async {
       final shared = await env.create(
         const AccountDraft(
@@ -796,7 +830,8 @@ void main() {
       },
     );
 
-    test('a batch the server refuses publishes nothing', () async {
+    test('publishes before the server answers, and publishes the previous '
+        'state back when it refuses the batch', () async {
       final useCases = AccountUseCases(
         const _RefusingWriter(),
         membershipId: 'm1',
@@ -810,7 +845,10 @@ void main() {
         ),
         const Ok<void, Failure>(null),
       );
-      expect(await env.published(), isEmpty);
+      expect(await env.published(), [
+        (accepts: true, currency: 'VND'),
+        (accepts: false, currency: null),
+      ]);
     });
 
     test('a publisher that fails does not fail the use case', () async {

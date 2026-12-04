@@ -265,7 +265,8 @@ void main() {
   });
 
   testWidgets('a private fund of the user has the badge in place of its type '
-      'line (Story 6.1)', (tester) async {
+      'line (Story 6.1); the header reads the name once', (tester) async {
+    final semantics = tester.ensureSemantics();
     final server = _server();
     seedPrivateAccount(
       server,
@@ -281,6 +282,13 @@ void main() {
     expect(find.byType(PrivateFundBadge), findsOneWidget);
     expect(find.text(vi.accountTypeFund), findsNothing);
     expect(find.text(_money(80000)), findsWidgets);
+    // The title gives the name; the badge only says what the fund is.
+    expect(find.bySemanticsLabel(vi.privateFundHeaderLabel), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(vi.privateFundOwnerLabel('Tiết kiệm')),
+      findsNothing,
+    );
+    semantics.dispose();
   });
 
   testWidgets('a day heading reads as one sentence', (tester) async {

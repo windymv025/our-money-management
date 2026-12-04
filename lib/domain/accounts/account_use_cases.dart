@@ -200,10 +200,13 @@ final class _DefaultPlan {
   final Account? before;
   final Account? after;
 
-  /// Tells the other members, once the server took every one of
-  /// [batches], when whether the member takes private transfers, or the
-  /// currency, changed: a refused batch publishes nothing. Not awaited, so
-  /// a write made offline never waits for it; a failure is ignored.
+  /// Tells the other members, right after the local write of [batches],
+  /// when whether the member takes private transfers, or the currency,
+  /// changed; the publisher's write waits in the offline queue like the
+  /// ledger's, so a restart before the server answers loses neither. When
+  /// the server refuses one of [batches], publishes the previous state back.
+  /// Not awaited, so a write made offline never waits for it; a failure is
+  /// ignored.
   void publishAfter(
     List<LedgerBatch> batches,
     PrivateReceivingPublisher? receiving,
@@ -216,12 +219,17 @@ final class _DefaultPlan {
     }
     try {
       unawaited(
+        receiving
+            .publish(accepts: now != null, currency: now?.currency)
+            .catchError((Object _) {}),
+      );
+      unawaited(
         Future.wait([for (final batch in batches) batch.confirmed])
             .then((results) {
-              if (!results.every((result) => result is Ok)) return null;
+              if (results.every((result) => result is Ok)) return null;
               return receiving.publish(
-                accepts: now != null,
-                currency: now?.currency,
+                accepts: was != null,
+                currency: was?.currency,
               );
             })
             .catchError((Object _) {}),
@@ -233,8 +241,7 @@ final class _DefaultPlan {
 }
 
 /// Writes [operations] like [_write]; once written, [plan] publishes the
-/// member's receiving fields when the server takes them
-/// ([_DefaultPlan.publishAfter]).
+/// member's receiving fields ([_DefaultPlan.publishAfter]).
 Future<Result<void, Failure>> _writeAndPublish(
   LedgerWriter writer,
   List<LedgerOperation> operations,
@@ -284,7 +291,8 @@ Result<_DefaultPlan, Failure> _planDefault(
   } else if (usable && (receivingFundOf(afterFunds) == null || makeDefault)) {
     target = changed.id;
   } else {
-    return Ok(_DefaultPlan(null, before, before));
+    // The zone may name [changed] already, now usable again.
+    return Ok(_DefaultPlan(null, before, receivingFundOf(afterFunds)));
   }
 
   final stored = snapshot.privateZone;

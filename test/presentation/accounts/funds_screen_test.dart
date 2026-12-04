@@ -640,11 +640,65 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    // The deleted shared fund is S24's; only the private one counts here.
+    // The count is what S28 lists: the deleted shared fund and this one.
+    expect(find.text(vi.deletedAccountsEntry(2)), findsOneWidget);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+  });
+
+  testWidgets('no live fund, a deleted private fund: the empty state and '
+      '"Tài khoản tiền đã xoá (N)" under it, which opens S28 (Story 6.1)', (
+    tester,
+  ) async {
+    final server = MemoryLedgerServer();
+    seedPrivateAccount(
+      server,
+      account(
+        'FPD',
+        name: 'Quỹ riêng cũ',
+        type: AccountType.fund,
+        deletedAt: DateTime.utc(2026, 11, 3),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    await _pump(tester, server, role: HouseholdRole.editor);
+    expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text(vi.emptyFundsEditorBody), findsOneWidget);
+    final entry = find.byKey(const ValueKey('deleted-accounts-entry'));
+    expect(entry, findsOneWidget);
     expect(find.text(vi.deletedAccountsEntry(1)), findsOneWidget);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.byType(DeletedAccountsScreen), findsOneWidget);
+  });
+
+  testWidgets('a private fund out of the total: its card reads "Không tính '
+      'vào tổng" with the badge label (Story 6.1)', (tester) async {
+    final handle = tester.ensureSemantics();
+    final server = MemoryLedgerServer();
+    seedPrivateAccount(
+      server,
+      account(
+        'FP',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        includeInTotal: false,
+        initialBalance: vnd(300000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    await _pump(tester, server);
+    expect(
+      find.bySemanticsLabel(
+        RegExp(
+          '${RegExp.escape(vi.privateFundOwnerLabel('Tiết kiệm'))}, '
+          '${RegExp.escape(vi.accountTagNotInTotal)}',
+        ),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
   });
 
   testWidgets('a progress ring until the ledger has loaded', (tester) async {

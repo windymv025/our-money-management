@@ -497,10 +497,10 @@ class _AccountHeader extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   // A private fund: the badge in place of the type line
-                  // (Story 6.1).
+                  // (Story 6.1); the page title already reads the name.
                   if (showsPrivateFundBadge(account))
                     Semantics(
-                      label: privateFundOwnerLabel(l10n, account),
+                      label: l10n.privateFundHeaderLabel,
                       excludeSemantics: true,
                       child: const PrivateFundBadge(),
                     )

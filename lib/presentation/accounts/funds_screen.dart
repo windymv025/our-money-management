@@ -48,7 +48,7 @@ Widget fundsBody(BuildContext context, EdgeInsets padding) =>
 /// manages that fund: a shared fund needs manage_accounts_and_categories, a
 /// private fund manage_own_private_funds. Otherwise a tap does nothing.
 /// With deleted private funds, "Tài khoản tiền đã xoá (N)" at the end opens
-/// S28.
+/// S28; N counts every row S28 lists.
 ///
 /// A progress ring shows until the ledger has loaded; with no fund, the
 /// "Chưa có Quỹ" empty state.
@@ -134,9 +134,11 @@ class _FundsBodyState extends ConsumerState<FundsBody> {
     final layout = current == null || state == null
         ? null
         : fundLayout(state.snapshot, current.mainCurrency);
-    final deletedCount = canManagePrivate && state != null
-        ? deletedAccounts(state.snapshot).where(isPrivateFund).length
-        : 0;
+    // The count is what S28 lists, shared accounts included.
+    final deleted = canManagePrivate && state != null
+        ? deletedAccounts(state.snapshot)
+        : const <Account>[];
+    final deletedCount = deleted.any(isPrivateFund) ? deleted.length : 0;
     final deletedEntry = deletedCount == 0
         ? null
         : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);

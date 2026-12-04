@@ -4864,6 +4864,10 @@
       }
     }
   },
+  "privateFundHeaderLabel": "Quỹ riêng, chỉ bạn thấy",
+  "@privateFundHeaderLabel": {
+    "description": "Screen reader label of the private fund badge on the account detail header, where the page title already gives the fund name."
+  },
   "emptyFundsEditorBody": "Chủ hộ chưa tạo Quỹ chung. Bạn có thể tạo Quỹ riêng: chỉ bạn thấy tên, Số dư và Giao dịch của nó.",
   "@emptyFundsEditorBody": {
     "description": "Funds screen empty state body for an editor, who may create private funds."

@@ -886,5 +886,6 @@
   "fundNoReceivingWarning": "You will have no private fund left to receive money: other members will not be able to transfer money to you.",
   "privateFundBadge": "Private fund",
   "privateFundOwnerLabel": "{fund}, private fund, only you can see it",
+  "privateFundHeaderLabel": "Private fund, only you can see it",
   "emptyFundsEditorBody": "The owner has not created a shared fund yet. You can create a private fund: only you see its name, balance and transactions."
 }
