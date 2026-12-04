@@ -28,6 +28,7 @@ AuthError authErrorFromCode(String code) => switch (code) {
   'popup-closed-by-user' ||
   'cancelled-popup-request' ||
   'web-context-canceled' => AuthError.cancelled,
+  'user-mismatch' => AuthError.wrongAccount,
   _ => AuthError.unknown,
 };
 

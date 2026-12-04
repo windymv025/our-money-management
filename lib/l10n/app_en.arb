@@ -68,6 +68,7 @@
   "authNetworkRequired": "You need a connection to sign in",
   "authTryAgain": "Try again",
   "authUnknownError": "Could not sign in. Please try again.",
+  "authWrongAccount": "Sign in with the account you are using.",
   "authSharedDevice": "Shared computer",
   "authSharedDeviceDescription": "Nothing is saved on this computer; reloading or closing the page signs you out.",
   "consentTitle": "Consent to processing your personal data",

@@ -202,6 +202,7 @@
   "authNetworkRequired": "Cần mạng để đăng nhập",
   "authTryAgain": "Thử lại",
   "authUnknownError": "Không đăng nhập được. Hãy thử lại.",
+  "authWrongAccount": "Hãy đăng nhập bằng đúng tài khoản đang dùng.",
   "authSharedDevice": "Máy dùng chung",
   "authSharedDeviceDescription": "Không lưu dữ liệu trên máy này; tải lại hoặc đóng trang là đăng xuất.",
   "@authTagline": {
@@ -278,6 +279,9 @@
   },
   "@authUnknownError": {
     "description": "Error when a sign-in action fails for any other reason."
+  },
+  "@authWrongAccount": {
+    "description": "Error when signing in again (before deleting) with another account than the signed-in one."
   },
   "@authSharedDevice": {
     "description": "Web only: checkbox on the sign-in screen for a computer other people also use."

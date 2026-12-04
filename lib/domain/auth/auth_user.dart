@@ -78,6 +78,10 @@ enum AuthError {
   /// The user closed the Google popup or browser tab. Not shown as an error.
   cancelled,
 
+  /// Signing in again with another account than the signed-in one (for
+  /// example another Google account picked in the popup).
+  wrongAccount,
+
   /// Anything else.
   unknown,
 }

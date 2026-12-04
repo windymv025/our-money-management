@@ -150,6 +150,7 @@ void main() {
       'popup-closed-by-user': AuthError.cancelled,
       'cancelled-popup-request': AuthError.cancelled,
       'web-context-canceled': AuthError.cancelled,
+      'user-mismatch': AuthError.wrongAccount,
       'popup-blocked': AuthError.unknown,
       'internal-error': AuthError.unknown,
       'no-app': AuthError.unknown,
@@ -823,12 +824,25 @@ void main() {
       ]);
     });
 
+    test('another account picked when signing in again is wrongAccount, '
+        'not reported', () async {
+      auth.user = _ReauthUser(auth.calls)
+        ..error = FirebaseAuthException(code: 'user-mismatch');
+
+      expect(
+        await service().reauthenticateWithEmail('s3cret-pass'),
+        const Err<void, AuthError>(AuthError.wrongAccount),
+      );
+      await pumpEventQueue();
+      expect(reporter.recorded, isEmpty);
+    });
+
     test(
       'an unexpected Firebase error is reported with its code only',
       () async {
         auth.user = _ReauthUser(auth.calls)
           ..error = FirebaseAuthException(
-            code: 'user-mismatch',
+            code: 'internal-error',
             message: 'lan@',
           );
 
@@ -840,7 +854,7 @@ void main() {
         final report = reporter.recorded.single;
         expect(
           '${report.error}',
-          'SignInFailedError(reauth-email, user-mismatch)',
+          'SignInFailedError(reauth-email, internal-error)',
         );
         expect('${report.error} ${report.reason}', isNot(contains('s3cret')));
       },
