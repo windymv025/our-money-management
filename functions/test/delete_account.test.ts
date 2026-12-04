@@ -534,6 +534,25 @@ describe("deleteAccount", () => {
       assertNoNames(logs);
     });
 
+    it("the Auth account is already gone: a second call finishes the job", async () => {
+      const me = await newUser();
+      const { alone } = await seedFamily(me);
+      const deleteUser = mock.method(getAuth(), "deleteUser");
+      deleteUser.mock.mockImplementationOnce(() =>
+        Promise.reject(new Error("Deadline exceeded")),
+      );
+      await assert.rejects(remove(me), { code: "internal" });
+      assert.equal((await jobOf(me))!.status, "running");
+      // As if the first run deleted the account and then stopped.
+      await getAuth().deleteUser(me);
+      assert.equal(await authUserExists(me), false);
+
+      assert.deepEqual(await remove(me, {}, minutesAgo(30)), {});
+
+      assert.equal((await jobOf(me))!.status, "done");
+      assert.deepEqual(await docsUnder(householdDoc(alone.hid)), []);
+    });
+
     it("a hard delete fails once: a second call finishes it", async () => {
       const me = await newUser();
       const { alone, member } = await seedFamily(me);
