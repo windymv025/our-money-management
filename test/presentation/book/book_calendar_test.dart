@@ -340,9 +340,8 @@ void main() {
     expect(find.byType(PeriodCard).hitTestable(), findsNothing);
   });
 
-  testWidgets('a new view from the switcher or a new range drops the day', (
-    tester,
-  ) async {
+  testWidgets('a new view from the switcher, "Ngày" again or a new range '
+      'drops the day', (tester) async {
     await _pumpCalendar(tester);
     await _tapInView(tester, _cell(bookYesterday));
     final container = ProviderScope.containerOf(
@@ -365,6 +364,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('book-view-day')));
     await tester.pumpAndSettle();
     expect(find.byType(PeriodCard).hitTestable(), findsOneWidget);
+
+    // "Ngày" again, on the day list opened at a day.
+    await tester.tap(find.byKey(const ValueKey('book-view-calendar')));
+    await tester.pumpAndSettle();
+    await _tapInView(tester, _cell(bookYesterday));
+    expect(container.read(bookSelectionProvider).focusDay, bookYesterday);
+    await toTop();
+    await tester.tap(find.byKey(const ValueKey('book-view-day')));
+    await tester.pumpAndSettle();
+    expect(container.read(bookSelectionProvider).focusDay, isNull);
 
     // A new range.
     await tester.tap(find.byKey(const ValueKey('book-view-calendar')));

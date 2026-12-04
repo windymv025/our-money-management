@@ -30,7 +30,8 @@ class BookViewSwitcher extends StatelessWidget {
   /// The mode shown.
   final BookViewMode selected;
 
-  /// Called with the mode tapped, when it is not [selected].
+  /// Called with the mode tapped; the [selected] one too, so "Ngày" again
+  /// takes the day list back to its top (`BookSelection.selectMode`).
   final ValueChanged<BookViewMode> onSelected;
 
   @override
@@ -64,9 +65,7 @@ class BookViewSwitcher extends StatelessWidget {
                     key: ValueKey('book-view-${mode.name}'),
                     label: bookViewModeLabel(l10n, mode),
                     selected: mode == selected,
-                    onTap: () {
-                      if (mode != selected) onSelected(mode);
-                    },
+                    onTap: () => onSelected(mode),
                   ),
                 ),
             ],
