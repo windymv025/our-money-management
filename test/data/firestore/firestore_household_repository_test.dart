@@ -237,6 +237,20 @@ void main() {
       expect(memberships.map((m) => m.householdId), ['h1', 'h2']);
       expect(memberships[1].status, MemberStatus.left);
     });
+
+    test('reads household_deleted_at, the tombstone of deleteHousehold '
+        '(Story 5.3)', () {
+      final memberships = membershipsFromQuery([
+        (
+          path: 'households/h1/members/u1',
+          data: {..._member(), 'household_deleted_at': Timestamp(1, 0)},
+        ),
+        (path: 'households/h2/members/u1', data: _member()),
+      ], isFromCache: false)!;
+      expect(memberships.map((m) => m.householdDeleted), [true, false]);
+      expect(memberships[0].isActive, isFalse);
+      expect(memberships[1].isActive, isTrue);
+    });
   });
 
   group('create', () {

@@ -615,6 +615,166 @@ void main() {
     });
   });
 
+  group('signing in again (Story 5.3)', () {
+    late _ReauthAuth auth;
+    late RecordingErrorReporter reporter;
+
+    FirebaseAuthService service({bool isWeb = false}) => FirebaseAuthService(
+      reporter: reporter,
+      auth: auth,
+      firestore: _FakeFirestore(),
+      isWeb: isWeb,
+    );
+
+    setUp(() {
+      auth = _ReauthAuth();
+      reporter = RecordingErrorReporter();
+    });
+
+    test('lastSignInAt is the auth_time of the ID token', () async {
+      final authTime = DateTime.utc(2026, 11, 24, 3, 12);
+      auth.user = _ReauthUser(auth.calls)..authTime = authTime;
+
+      expect(await service().lastSignInAt(), authTime);
+      expect(auth.calls, ['getIdTokenResult']);
+    });
+
+    test(
+      'lastSignInAt is null when signed out or the token cannot be read',
+      () async {
+        auth.user = null;
+        expect(await service().lastSignInAt(), isNull);
+
+        auth.user = _ReauthUser(auth.calls)
+          ..error = FirebaseAuthException(code: 'network-request-failed');
+        expect(await service().lastSignInAt(), isNull);
+      },
+    );
+
+    test('signInMethod: Google when the account has it, else email', () {
+      auth.user = _ReauthUser(auth.calls)
+        ..providers = ['password', 'google.com'];
+      expect(service().signInMethod(), SignInMethod.google);
+
+      auth.user = _ReauthUser(auth.calls)..providers = ['password'];
+      expect(service().signInMethod(), SignInMethod.email);
+
+      auth.user = _ReauthUser(auth.calls)..providers = ['phone'];
+      expect(service().signInMethod(), isNull);
+
+      auth.user = null;
+      expect(service().signInMethod(), isNull);
+    });
+
+    test('Google on web: the popup first, then a fresh ID token', () async {
+      final result = await service(isWeb: true).reauthenticateWithGoogle();
+
+      expect(result, const Ok<void, AuthError>(null));
+      expect(auth.calls, ['reauthenticateWithPopup', 'getIdToken(true)']);
+    });
+
+    test('Google on web opens the popup before anything is awaited', () {
+      unawaited(service(isWeb: true).reauthenticateWithGoogle());
+
+      // Synchronously, before any microtask ran.
+      expect(auth.calls, ['reauthenticateWithPopup']);
+    });
+
+    test('Google on Android uses the provider flow', () async {
+      await service().reauthenticateWithGoogle();
+
+      expect(auth.calls, ['reauthenticateWithProvider', 'getIdToken(true)']);
+    });
+
+    test('a closed popup is cancelled and not reported', () async {
+      auth.user = _ReauthUser(auth.calls)
+        ..error = FirebaseAuthException(code: 'popup-closed-by-user');
+
+      final result = await service(isWeb: true).reauthenticateWithGoogle();
+
+      expect(result, const Err<void, AuthError>(AuthError.cancelled));
+      expect(auth.calls, ['reauthenticateWithPopup']);
+      await pumpEventQueue();
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test(
+      'email: the credential of the account email and the password',
+      () async {
+        final user = _ReauthUser(auth.calls);
+        auth.user = user;
+
+        final result = await service().reauthenticateWithEmail('s3cret-pass');
+
+        expect(result, const Ok<void, AuthError>(null));
+        expect(auth.calls, [
+          'reauthenticateWithCredential',
+          'getIdToken(true)',
+        ]);
+        final credential = user.credentials.single as EmailAuthCredential;
+        expect(credential.email, 'lan@example.com');
+        expect(credential.password, 's3cret-pass');
+      },
+    );
+
+    for (final code in [
+      'wrong-password',
+      'invalid-credential',
+      'invalid-email',
+    ]) {
+      test('email: $code is wrong credentials, no new token', () async {
+        auth.user = _ReauthUser(auth.calls)
+          ..error = FirebaseAuthException(code: code);
+
+        final result = await service().reauthenticateWithEmail('nope');
+
+        expect(result, const Err<void, AuthError>(AuthError.wrongCredentials));
+        expect(auth.calls, ['reauthenticateWithCredential']);
+      });
+    }
+
+    test('signed out: unknown, reported with the code only', () async {
+      auth.user = null;
+
+      expect(
+        await service().reauthenticateWithGoogle(),
+        const Err<void, AuthError>(AuthError.unknown),
+      );
+      expect(
+        await service().reauthenticateWithEmail('s3cret-pass'),
+        const Err<void, AuthError>(AuthError.unknown),
+      );
+      await pumpEventQueue();
+      expect(reporter.recorded.map((r) => '${r.error}'), [
+        'SignInFailedError(reauth-google, unexpected)',
+        'SignInFailedError(reauth-email, unexpected)',
+      ]);
+    });
+
+    test(
+      'an unexpected Firebase error is reported with its code only',
+      () async {
+        auth.user = _ReauthUser(auth.calls)
+          ..error = FirebaseAuthException(
+            code: 'user-mismatch',
+            message: 'lan@',
+          );
+
+        expect(
+          await service().reauthenticateWithEmail('s3cret-pass'),
+          const Err<void, AuthError>(AuthError.unknown),
+        );
+        await pumpEventQueue();
+        final report = reporter.recorded.single;
+        expect(
+          '${report.error}',
+          'SignInFailedError(reauth-email, user-mismatch)',
+        );
+        expect('${report.error} ${report.reason}', isNot(contains('s3cret')));
+      },
+    );
+  });
+
   group('without a Firebase app', () {
     test('the state stream gives null', () async {
       final service = FirebaseAuthService(isWeb: false);
@@ -678,4 +838,88 @@ class _ThrowingErrorReporter extends RecordingErrorReporter {
     bool fatal = false,
     String? reason,
   }) => throw StateError('reporter broken');
+}
+
+/// A signed-in user for the reauthentication tests: answers with [error]
+/// when set, keeps every call in the shared [calls] and every credential.
+class _ReauthUser extends Fake implements User {
+  new(this.calls);
+
+  final List<String> calls;
+  final List<AuthCredential> credentials = [];
+  Exception? error;
+  DateTime? authTime;
+  List<String> providers = const ['google.com'];
+
+  @override
+  String? get email => 'lan@example.com';
+
+  @override
+  List<UserInfo> get providerData => [
+    for (final id in providers) _FakeUserInfo(id),
+  ];
+
+  Future<UserCredential> _answer(String call) {
+    calls.add(call);
+    final failure = error;
+    if (failure != null) return Future.error(failure);
+    return Future.value(_FakeCredential(this));
+  }
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
+    calls.add('getIdTokenResult');
+    final failure = error;
+    if (failure != null) throw failure;
+    return _FakeIdTokenResult(authTime);
+  }
+
+  @override
+  Future<String?> getIdToken([bool forceRefresh = false]) async {
+    calls.add('getIdToken($forceRefresh)');
+    return 'token';
+  }
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) {
+    expect(provider, isA<GoogleAuthProvider>());
+    return _answer('reauthenticateWithPopup');
+  }
+
+  @override
+  Future<UserCredential> reauthenticateWithProvider(AuthProvider provider) {
+    expect(provider, isA<GoogleAuthProvider>());
+    return _answer('reauthenticateWithProvider');
+  }
+
+  @override
+  Future<UserCredential> reauthenticateWithCredential(
+    AuthCredential credential,
+  ) {
+    credentials.add(credential);
+    return _answer('reauthenticateWithCredential');
+  }
+}
+
+class _FakeUserInfo extends Fake implements UserInfo {
+  new(this.providerId);
+
+  @override
+  final String providerId;
+}
+
+class _FakeIdTokenResult extends Fake implements IdTokenResult {
+  new(this.authTime);
+
+  @override
+  final DateTime? authTime;
+}
+
+/// Firebase Auth whose signed-in user is [user].
+class _ReauthAuth extends Fake implements FirebaseAuth {
+  final List<String> calls = [];
+  late User? user = _ReauthUser(calls);
+
+  @override
+  User? get currentUser => user;
 }

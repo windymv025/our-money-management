@@ -7,6 +7,7 @@
 // (docs/firebase-environments.md).
 export { changeRole } from './commands/change_role.ts';
 export { createHousehold } from './commands/create_household.ts';
+export { deleteHousehold } from './commands/delete_household.ts';
 export { leaveHousehold } from './commands/leave_household.ts';
 export { recordConsent } from './commands/record_consent.ts';
 export { redeemInvite } from './commands/redeem_invite.ts';

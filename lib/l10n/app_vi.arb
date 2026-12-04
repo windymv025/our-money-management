@@ -4500,5 +4500,141 @@
   "bookMore": "Thêm",
   "@bookMore": {
     "description": "Book: tooltip of the more (⋮) menu button."
+  },
+  "failureRecentSignInRequired": "Vì an toàn, hãy đăng nhập lại rồi thử lại.",
+  "@failureRecentSignInRequired": {
+    "description": "Failure message: the action needs a sign-in within the last few minutes (for example deleting a household); the user must sign in again."
+  },
+  "deleteHouseholdAction": "Xoá Hộ",
+  "@deleteHouseholdAction": {
+    "description": "End of S21, owner only: button that starts deleting the household (two steps); also the confirm button of the last step."
+  },
+  "deleteHouseholdTitle": "Xoá Hộ {household}?",
+  "@deleteHouseholdTitle": {
+    "description": "Title of step 1 of deleting a household; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteHouseholdMembersBody": "{count, plural, other{Hộ có {count} Thành viên. Sau khi xoá, không ai còn xem hay ghi được sổ của Hộ này.}}",
+  "@deleteHouseholdMembersBody": {
+    "description": "Step 1 of deleting a household: how many active members it has; afterwards nobody can use its book.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdTransactionCount": "{count, plural, other{{count} Giao dịch}}",
+  "@deleteHouseholdTransactionCount": {
+    "description": "Step 1 of deleting a household: the number of transactions deleted, inserted into deleteHouseholdDataBody.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdAccountCount": "{count, plural, other{{count} Tài khoản tiền}}",
+  "@deleteHouseholdAccountCount": {
+    "description": "Step 1 of deleting a household: the number of accounts deleted, inserted into deleteHouseholdDataBody.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdDataBody": "Sẽ bị xoá hẳn: {transactions}, {accounts}, cùng mọi Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "@deleteHouseholdDataBody": {
+    "description": "Step 1 of deleting a household: what is deleted; transactions and accounts are deleteHouseholdTransactionCount and deleteHouseholdAccountCount.",
+    "placeholders": {
+      "transactions": {
+        "type": "String",
+        "example": "120 Giao dịch"
+      },
+      "accounts": {
+        "type": "String",
+        "example": "4 Tài khoản tiền"
+      }
+    }
+  },
+  "deleteHouseholdDataBodyUnknown": "Sẽ bị xoá hẳn: mọi Giao dịch, Tài khoản tiền, Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "@deleteHouseholdDataBodyUnknown": {
+    "description": "Step 1 of deleting a household, while the book is not loaded yet: what is deleted, without numbers."
+  },
+  "deleteHouseholdKeepBody": "Không khôi phục được. Bản sao lưu trên máy chủ còn giữ tối đa 14 ngày rồi cũng bị xoá. Muốn giữ dữ liệu thì hãy xuất ra file trước.",
+  "@deleteHouseholdKeepBody": {
+    "description": "Step 1 of deleting a household: it cannot be restored; server backups keep the data at most 14 more days; export to a file first to keep it."
+  },
+  "deleteHouseholdOnlyMemberBody": "Bạn là Thành viên duy nhất, nên rời Hộ cũng là xoá Hộ.",
+  "@deleteHouseholdOnlyMemberBody": {
+    "description": "Step 1 of deleting a household, opened from Leave household by the owner alone: leaving is deleting."
+  },
+  "deleteHouseholdPendingBody": "{count, plural, other{Còn {count} thay đổi trong Hộ này chưa đồng bộ. Xoá Hộ bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@deleteHouseholdPendingBody": {
+    "description": "Added to step 1 of deleting a household when changes of this household on this device are not on the server yet: deleting now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdContinue": "Tiếp tục",
+  "@deleteHouseholdContinue": {
+    "description": "Step 1 of deleting a household: goes on to the last step."
+  },
+  "deleteHouseholdFinalTitle": "Xoá hẳn Hộ {household}?",
+  "@deleteHouseholdFinalTitle": {
+    "description": "Title of step 2 (the last) of deleting a household; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteHouseholdFinalBody": "Đây là bước cuối. Hộ và mọi dữ liệu của Hộ sẽ bị xoá ngay cho tất cả Thành viên.",
+  "@deleteHouseholdFinalBody": {
+    "description": "Step 2 of deleting a household: the last step; everything goes at once for every member."
+  },
+  "deleteHouseholdReauthBody": "Vì an toàn, hãy đăng nhập lại để xoá Hộ.",
+  "@deleteHouseholdReauthBody": {
+    "description": "Step 2 of deleting a household when the last sign-in is too old: the user must sign in again (Google, or the password field below)."
+  },
+  "deleteHouseholdReauthAction": "Đăng nhập lại và xoá",
+  "@deleteHouseholdReauthAction": {
+    "description": "Step 2 of deleting a household when the last sign-in is too old: signs in again, then deletes."
+  },
+  "deleteHouseholdDiscardAndDelete": "Bỏ thay đổi và xoá Hộ",
+  "@deleteHouseholdDiscardAndDelete": {
+    "description": "Confirm button of step 2 of deleting a household while changes of this household wait to sync: drops them and deletes."
+  },
+  "deleteHouseholdWrongPassword": "Mật khẩu không đúng",
+  "@deleteHouseholdWrongPassword": {
+    "description": "Step 2 of deleting a household: the password typed to sign in again is wrong."
+  },
+  "deleteHouseholdNetworkRequired": "Cần mạng để xoá Hộ.",
+  "@deleteHouseholdNetworkRequired": {
+    "description": "Snackbar on S21 when deleting the household cannot reach the server; followed by a Try again action."
+  },
+  "householdDeletedTitle": "Hộ {household} đã bị xoá",
+  "@householdDeletedTitle": {
+    "description": "Title of the screen shown when the owner deleted a household the user is in, while the app was open; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "householdDeletedTitleUnnamed": "Hộ này đã bị xoá",
+  "@householdDeletedTitleUnnamed": {
+    "description": "Title of the screen shown when a household the user is in was deleted, when its name was never seen on this device."
+  },
+  "householdDeletedBody": "Chủ hộ đã xoá Hộ cùng mọi dữ liệu trên máy chủ. Dữ liệu của Hộ trên máy này sẽ được dọn.",
+  "@householdDeletedBody": {
+    "description": "Body of the screen shown when a household the user is in was deleted: the owner deleted it with all its data; its data on this device will be cleared."
   }
 }

@@ -60,6 +60,12 @@ enum FakeAuthMethod {
 
   /// [AuthService.signOut].
   signOut,
+
+  /// [AuthService.reauthenticateWithGoogle].
+  reauthGoogle,
+
+  /// [AuthService.reauthenticateWithEmail].
+  reauthEmail,
 }
 
 /// One call to a [FakeAuthService].
@@ -209,6 +215,49 @@ class FakeAuthService implements AuthService {
     if (error != null) return Err(error);
     emit(userOnSuccess);
     return Ok(userOnSuccess);
+  }
+
+  /// What [lastSignInAt] answers, [testNow] (a recent sign-in) by default;
+  /// a successful reauthentication sets it to [reauthenticatedAt].
+  DateTime? lastSignIn = testNow;
+
+  /// The time a successful reauthentication records in [lastSignIn].
+  DateTime reauthenticatedAt = testNow;
+
+  /// What [signInMethod] answers.
+  SignInMethod? method = SignInMethod.google;
+
+  @override
+  Future<DateTime?> lastSignInAt() async => lastSignIn;
+
+  @override
+  SignInMethod? signInMethod() => method;
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithGoogle() =>
+      _reauthenticate(const (
+        method: FakeAuthMethod.reauthGoogle,
+        email: null,
+        password: null,
+        sharedDevice: null,
+      ));
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithEmail(String password) =>
+      _reauthenticate((
+        method: FakeAuthMethod.reauthEmail,
+        email: null,
+        password: password,
+        sharedDevice: null,
+      ));
+
+  Future<Result<void, AuthError>> _reauthenticate(FakeAuthCall call) async {
+    _record(call);
+    await hold?.future;
+    final error = errorFor(call);
+    if (error != null) return Err(error);
+    lastSignIn = reauthenticatedAt;
+    return const Ok(null);
   }
 
   /// Every language [useLanguage] was given, in order.

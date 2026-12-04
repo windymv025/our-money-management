@@ -15,7 +15,11 @@
 //   refusal), `command_rejected` (WARNING, caller not signed in) and
 //   `audit_log_failed` (ERROR);
 // - turns any error that is not an `HttpsError` into `internal`, so internal
-//   messages never reach the caller.
+//   messages never reach the caller;
+// - optionally runs [CommandDefinition.afterCommit] once the transaction has
+//   committed, for work that cannot run inside it (a hard delete of a whole
+//   household, Story 5.3), and passes [CommandDefinition.timeoutSeconds] to
+//   `onCall`.
 //
 // P1 runs on the Blaze plan: Commands are tested on the Emulator and
 // deployed to `dev` and `prod` by hand (docs/firebase-environments.md).
@@ -157,6 +161,29 @@ export interface CommandDefinition<Req, Res> {
    * Returns the response, or [refuse] to fail while keeping its writes.
    */
   readonly handler: (context: CommandContext<Req>) => Promise<Res | CommandRefusal>;
+  /**
+   * Runs once after the transaction committed and the handler did not
+   * [refuse], before the caller gets the response: work too large for a
+   * transaction, which must be safe to run again (a Command that is called
+   * again continues it). It reads and writes on `db` directly, so it gets no
+   * `server_updated_at` and no audit details: it stamps its own writes. When
+   * it throws, the template logs `command_failed` (ERROR, with `error_type`
+   * and the stack) and the caller gets the public error; the `succeeded`
+   * audit row of the transaction stays, and no second row is written.
+   */
+  readonly afterCommit?: (context: AfterCommitContext<Req, Res>) => Promise<void>;
+  /** Timeout of the function in seconds; `onCall`'s default when unset. */
+  readonly timeoutSeconds?: number;
+}
+
+/** What [CommandDefinition.afterCommit] gets. */
+export interface AfterCommitContext<Req, Res> {
+  readonly db: Firestore;
+  readonly uid: string;
+  /** The request data, already checked by `parse`. */
+  readonly data: Req;
+  /** What the handler returned. */
+  readonly result: Res;
 }
 
 const DEFAULT_APP_NAME = '[DEFAULT]';
@@ -237,12 +264,17 @@ function errorType(error: unknown): string {
 export function defineCommand<Req, Res>(
   definition: CommandDefinition<Req, Res>,
 ): CallableFunction<unknown, Promise<Res>> {
-  const { name, parse, handler } = definition;
+  const { name, parse, handler, afterCommit, timeoutSeconds } = definition;
   if (!COMMAND_NAME.test(name)) {
     throw new Error(`Command name must be a camelCase verb: ${name}`);
   }
 
-  return onCall({ region: COMMAND_REGION, enforceAppCheck: appCheckEnforced() }, async (request: CallableRequest<unknown>) => {
+  const options = {
+    region: COMMAND_REGION,
+    enforceAppCheck: appCheckEnforced(),
+    ...optional('timeoutSeconds', timeoutSeconds),
+  };
+  return onCall(options, async (request: CallableRequest<unknown>) => {
     const started = Date.now();
     const auth = request.auth;
     if (auth === undefined) {
@@ -270,8 +302,9 @@ export function defineCommand<Req, Res>(
       });
 
     let outcome: Res | CommandRefusal;
+    let data: Req;
     try {
-      const data = parse(request.data);
+      data = parse(request.data);
       outcome = await db.runTransaction(async (transaction) => {
         audit.reset();
         const result = await handler({
@@ -331,6 +364,24 @@ export function defineCommand<Req, Res>(
         duration_ms: Date.now() - started,
       });
       throw outcome.error;
+    }
+    if (afterCommit !== undefined) {
+      try {
+        await afterCommit({ db, uid, data, result: outcome });
+      } catch (error) {
+        const failure = publicError(error);
+        commandLog.write({
+          severity: 'ERROR',
+          message: 'command_failed',
+          command: name,
+          uid,
+          failure_code: failure.code,
+          error_type: errorType(error),
+          ...optional('stack', stackFrames(error)),
+          duration_ms: Date.now() - started,
+        });
+        throw failure;
+      }
     }
     commandLog.write({
       severity: 'INFO',

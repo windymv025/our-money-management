@@ -72,3 +72,13 @@ enum AuthError {
   /// Anything else.
   unknown,
 }
+
+/// How the signed-in account signs in, to ask for the right credential when
+/// an action needs a recent sign-in (Story 5.3).
+enum SignInMethod {
+  /// A Google account.
+  google,
+
+  /// An email and a password.
+  email,
+}

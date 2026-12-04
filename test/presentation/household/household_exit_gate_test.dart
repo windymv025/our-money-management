@@ -380,4 +380,120 @@ void main() {
     // Refused changes alone are enough to offer "Xuất ra file" (Story 5.1).
     expect(find.byKey(const ValueKey('household-exit-export')), findsOneWidget);
   });
+
+  group('a household deleted by its owner (Story 5.3)', () {
+    /// Puts the tombstone of `deleteHousehold` on the user's membership of
+    /// [householdId].
+    Future<void> delete(
+      WidgetTester tester,
+      FakeHouseholdRepository households,
+      String householdId,
+    ) async {
+      households
+        ..deleted.add(householdId)
+        ..emit(households.households!);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (locale, name) in [
+      (fallbackLocale, 'vi'),
+      (const Locale('en'), 'en'),
+    ]) {
+      testWidgets('"Hộ Nhà Minh đã bị xoá" with why, and "Đã hiểu" ($name)', (
+        tester,
+      ) async {
+        final l10n = name == 'en' ? en : vi;
+        final households = FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        );
+        final localData = FakeLocalDataRepository();
+        await pumpApp(tester, households, localData: localData, locale: locale);
+
+        await delete(tester, households, testHouseholdId);
+
+        expect(
+          find.text(l10n.householdDeletedTitle(testHouseholdName)),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.householdDeletedBody), findsOneWidget);
+        expect(find.text(l10n.householdExitBody), findsNothing);
+        expect(find.text(l10n.householdExitConfirm), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('household-exit-export')),
+          findsNothing,
+        );
+        expect(find.byType(AppShell), findsNothing);
+        expect(localData.clears, 0);
+
+        await tester.tap(find.text(l10n.householdExitConfirm));
+        await tester.pumpAndSettle();
+        expect(localData.clears, 1);
+      });
+    }
+
+    testWidgets('the Vietnamese and English texts', (tester) async {
+      expect(vi.householdDeletedTitle('Nhà Minh'), 'Hộ Nhà Minh đã bị xoá');
+      expect(vi.householdDeletedTitleUnnamed, 'Hộ này đã bị xoá');
+      expect(
+        vi.householdDeletedBody,
+        'Chủ hộ đã xoá Hộ cùng mọi dữ liệu trên máy chủ. Dữ liệu của Hộ trên '
+        'máy này sẽ được dọn.',
+      );
+      expect(en.householdDeletedTitle('Nhà Minh'), 'Nhà Minh was deleted');
+    });
+
+    testWidgets('a household never shown here, gone from the list: "Hộ này đã '
+        'bị xoá"', (tester) async {
+      final households = FakeHouseholdRepository.owner()
+        ..emit([testHousehold(), testHousehold(id: _newerId, name: 'Nhà mới')]);
+      await pumpApp(tester, households);
+
+      households.emit([testHousehold(id: _newerId, name: 'Nhà mới')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.householdDeletedTitleUnnamed), findsOneWidget);
+      expect(find.textContaining(testHouseholdName), findsNothing);
+    });
+
+    testWidgets('changes of that household waiting: how many, "Xuất ra file" '
+        'and "Bỏ 2 thay đổi"; never dropped on their own', (tester) async {
+      final households = FakeHouseholdRepository.owner(
+        testHousehold(role: HouseholdRole.editor),
+      );
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      );
+      final sharer = FakeFileSharer();
+      await pumpApp(
+        tester,
+        households,
+        pendingChanges: pending,
+        fileSharer: sharer,
+      );
+
+      await delete(tester, households, testHouseholdId);
+
+      expect(
+        find.text(vi.householdDeletedTitle(testHouseholdName)),
+        findsOneWidget,
+      );
+      expect(find.text(vi.householdExitPendingBody(2)), findsOneWidget);
+      expect(find.text(vi.householdExitDiscard(2)), findsOneWidget);
+      final export = find.byKey(const ValueKey('household-exit-export'));
+      expect(
+        find.descendant(of: export, matching: find.text(vi.exportToFile)),
+        findsOneWidget,
+      );
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(sharer.shares, hasLength(1));
+      expect(pending.discards, isEmpty);
+
+      await tester.tap(find.text(vi.householdExitDiscard(2)));
+      await tester.pump();
+      await tester.pump();
+      expect(pending.discards, [testHouseholdId]);
+    });
+  });
 }

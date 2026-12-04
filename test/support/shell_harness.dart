@@ -59,7 +59,8 @@ const Size expandedSize = Size(1280, 800);
 /// settings written through [householdSettings] (by default a
 /// [FakeHouseholdSettingsRepository] on [households] when it is a fake),
 /// exported files handed to [fileSharer] (by default a [FakeFileSharer]),
-/// and [overrides] on top of them. Lets
+/// the sign-in of [auth] (by default [FakeAuthService.signedIn]), and
+/// [overrides] on top of them. Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
@@ -84,6 +85,7 @@ Future<GoRouter> pumpShell(
   CollapsedGroupsRepository? collapsedGroups,
   HouseholdSettingsRepository? householdSettings,
   FileSharer? fileSharer,
+  FakeAuthService? auth,
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
@@ -113,7 +115,9 @@ Future<GoRouter> pumpShell(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        authServiceProvider.overrideWithValue(FakeAuthService.signedIn()),
+        authServiceProvider.overrideWithValue(
+          auth ?? FakeAuthService.signedIn(),
+        ),
         userSettingsRepositoryProvider.overrideWithValue(
           settings ?? FakeUserSettingsRepository(),
         ),

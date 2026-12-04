@@ -66,6 +66,35 @@ void main() {
       expect(membership.isActive, isFalse);
     });
 
+    test('reads household_deleted_at: deleted and not active (Story 5.3)', () {
+      final membership = householdMembershipFrom(
+        householdId: 'h1',
+        data: {..._member(), 'household_deleted_at': DateTime.utc(2026, 12)},
+      );
+      expect(membership!.householdDeleted, isTrue);
+      expect(membership.status, MemberStatus.active);
+      expect(membership.isActive, isFalse);
+      expect(membership.toString(), contains('household_deleted'));
+      expect(
+        membership,
+        isNot(householdMembershipFrom(householdId: 'h1', data: _member())),
+      );
+    });
+
+    test('no household_deleted_at, or null: not deleted', () {
+      for (final data in [
+        _member(),
+        {..._member(), 'household_deleted_at': null},
+      ]) {
+        final membership = householdMembershipFrom(
+          householdId: 'h1',
+          data: data,
+        );
+        expect(membership!.householdDeleted, isFalse, reason: '$data');
+        expect(membership.isActive, isTrue);
+      }
+    });
+
     test('unknown or missing data gives null', () {
       for (final data in [
         _member(uid: null),

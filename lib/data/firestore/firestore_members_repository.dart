@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions;
+import 'package:cloud_functions/cloud_functions.dart'
+    show FirebaseFunctions, HttpsCallableOptions;
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:our_money/data/firestore/command_errors.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart'
@@ -84,12 +85,22 @@ const String removeMemberCommand = 'removeMember';
 /// Name of the Command that takes the user out of a household (FR-6).
 const String leaveHouseholdCommand = 'leaveHousehold';
 
+/// Name of the Command that deletes a household and all its data (FR-31,
+/// Story 5.3).
+const String deleteHouseholdCommand = 'deleteHousehold';
+
+/// How long the app waits for `deleteHousehold`, which hard-deletes the
+/// household before it answers: clearly longer than its server timeout (540
+/// seconds), so the app never gives up ("Cần mạng") while the server still
+/// finishes.
+const Duration deleteHouseholdTimeout = Duration(seconds: 600);
+
 /// Fixed `reason` of every [MemberCommandFailedError] report.
 const String memberCommandFailedReason = 'member command failed';
 
 /// Reported to the `ErrorReporter` when `changeRole`, `transferOwnership`,
-/// `removeMember` or `leaveHousehold` fails for a reason other than the
-/// network. Holds
+/// `removeMember`, `leaveHousehold` or `deleteHousehold` fails for a reason
+/// other than the network (or, for `deleteHousehold`, a sign-in too old). Holds
 /// only the name of the [command] and the error [code], never the message,
 /// the details, a uid, a household ID or a name (AD-15).
 @immutable
@@ -98,7 +109,8 @@ final class MemberCommandFailedError implements Exception {
   const new(this.command, this.code);
 
   /// [changeRoleCommand], [transferOwnershipCommand],
-  /// [removeMemberCommand] or [leaveHouseholdCommand].
+  /// [removeMemberCommand], [leaveHouseholdCommand] or
+  /// [deleteHouseholdCommand].
   final String command;
 
   /// The `FirebaseFunctionsException.code`, or [unexpectedCode].
@@ -126,6 +138,13 @@ Failure memberCommandFailureFromCode(String code) {
     _ => const SyncRejectedFailure(),
   };
 }
+
+/// The [Failure] for an error [code] of `deleteHousehold`: as
+/// [memberCommandFailureFromCode], except that `unauthenticated` (the
+/// sign-in is older than 5 minutes) is [RecentSignInRequiredFailure].
+Failure deleteHouseholdFailureFromCode(String code) => code == 'unauthenticated'
+    ? const RecentSignInRequiredFailure()
+    : memberCommandFailureFromCode(code);
 
 /// The request data of `changeRole`: give member [memberUid] of household
 /// [householdId] the [role].
@@ -156,6 +175,11 @@ Map<String, Object> removeMemberPayload({
 /// The request data of `leaveHousehold`: take the user out of household
 /// [householdId].
 Map<String, Object> leaveHouseholdPayload(String householdId) => {
+  'household_id': householdId,
+};
+
+/// The request data of `deleteHousehold`: delete household [householdId].
+Map<String, Object> deleteHouseholdPayload(String householdId) => {
   'household_id': householdId,
 };
 
@@ -502,15 +526,34 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
         () => leaveHouseholdPayload(householdId),
       );
 
+  @override
+  Future<Result<void, Failure>> deleteHousehold(String householdId) =>
+      _callMemberCommand(
+        deleteHouseholdCommand,
+        () => deleteHouseholdPayload(householdId),
+        failureOf: deleteHouseholdFailureFromCode,
+        timeout: deleteHouseholdTimeout,
+      );
+
+  /// Calls [command] with [payload]; an error code becomes a [Failure]
+  /// through [failureOf]. [timeout] replaces the SDK's default wait.
   Future<Result<void, Failure>> _callMemberCommand(
     String command,
-    Map<String, Object> Function() payload,
-  ) async {
+    Map<String, Object> Function() payload, {
+    Failure Function(String code) failureOf = memberCommandFailureFromCode,
+    Duration? timeout,
+  }) async {
     if (!await mayReachCommands(connectivity)) {
       return const Err(NetworkRequiredFailure());
     }
     try {
-      await _functions.httpsCallable(command).call<Object?>(payload());
+      final callable = timeout == null
+          ? _functions.httpsCallable(command)
+          : _functions.httpsCallable(
+              command,
+              options: HttpsCallableOptions(timeout: timeout),
+            );
+      await callable.call<Object?>(payload());
       return const Ok(null);
     } on FirebaseException catch (error) {
       if (isWebOfflineError(
@@ -520,8 +563,10 @@ class FirestoreMembersRepository implements HouseholdMembersRepository {
       )) {
         return const Err(NetworkRequiredFailure());
       }
-      final failure = memberCommandFailureFromCode(error.code);
-      if (failure is! NetworkRequiredFailure) {
+      final failure = failureOf(error.code);
+      // A missing connection or an old sign-in is expected, not a bug.
+      if (failure is! NetworkRequiredFailure &&
+          failure is! RecentSignInRequiredFailure) {
         _reportCommand(command, error.code);
       }
       return Err(failure);

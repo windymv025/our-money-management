@@ -112,6 +112,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Server jobs that a Command runs and continues, for example
+    // `delete_household:{hid}` of `deleteHousehold` (Story 5.3, AD-5, AD-6).
+    // Server only: no client reads or writes a job, its starter included.
+    match /jobs/{jobId} {
+      allow read, write: if false;
+    }
+
     // `invite_attempts/{uid}`: the wrong invite codes of one user, counted
     // by `redeemInvite` (Story 2.4) to block guessing. Server only, so no
     // rule matches it and every client read and write is refused, the
@@ -1050,7 +1057,9 @@ service cloud.firestore {
     // The collection-group query of the app (`members` where `uid` == me)
     // that finds the households of the signed-in user. A user reads only
     // their own member documents, whatever their `status`, so the app sees
-    // that a membership ended. This rule also matches
+    // that a membership ended, or that its household was deleted
+    // (`household_deleted_at`, written by `deleteHousehold`, Story 5.3; the
+    // household itself is no longer readable). This rule also matches
     // `households/{hid}/members/{uid}`: it adds only the user's own document
     // there, never another member's.
     match /{path=**}/members/{memberUid} {

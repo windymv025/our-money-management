@@ -19,10 +19,13 @@ import { AUDIT_LOG_COLLECTION } from '../src/command/audit_log.ts';
 import { appCheckEnforced, COMMAND_REGION, defineCommand } from '../src/command/define_command.ts';
 import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import {
+  afterCommitSample,
+  afterCommitSeen,
   failWithBadHouseholdId,
   querySamples,
   recordSample,
   refuseAfterWrite,
+  refuseBeforeAfterCommit,
   SAMPLE_COLLECTION,
   sampleCalls,
   WRITE_KINDS,
@@ -35,6 +38,8 @@ const callWriteSamples = testEnv.wrap(writeSamples);
 const callFailWithBadHouseholdId = testEnv.wrap(failWithBadHouseholdId);
 const callQuerySamples = testEnv.wrap(querySamples);
 const callRefuseAfterWrite = testEnv.wrap(refuseAfterWrite);
+const callAfterCommitSample = testEnv.wrap(afterCommitSample);
+const callRefuseBeforeAfterCommit = testEnv.wrap(refuseBeforeAfterCommit);
 
 // Values that must never reach audit_log, the logs or the caller's error.
 const AMOUNT_MINOR = 987_654_321;
@@ -433,6 +438,74 @@ describe('defineCommand', () => {
       assert.equal(entry.failure_code, 'failed-precondition');
       assert.equal(entry.stack, undefined);
       assert.equal(entry.error_type, undefined);
+    });
+  });
+
+  describe('timeoutSeconds', () => {
+    it('is passed to onCall, and left to its default when unset', () => {
+      assert.equal(afterCommitSample.__endpoint.timeoutSeconds, 120);
+      // Unset, onCall leaves a reset value: the platform default.
+      assert.equal(typeof recordSample.__endpoint.timeoutSeconds, 'object');
+    });
+  });
+
+  describe('afterCommit', () => {
+    it('runs after the commit, before the response, then logs command_succeeded', async () => {
+      const uid = `user-${uuidv7()}`;
+      const prefix = uuidv7();
+
+      const response: unknown = await callAfterCommitSample(request(prefixRequest(prefix), uid));
+
+      assert.deepEqual(response, { prefix });
+      assert.deepEqual(afterCommitSeen.get(prefix), { sampleExisted: true, uid, result: { prefix } });
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'succeeded');
+      assert.deepEqual(
+        logs.map((entry) => entry.message),
+        ['command_succeeded'],
+      );
+    });
+
+    it('a failure logs command_failed with its stack, throws the public error and adds no audit row', async () => {
+      const uid = `user-${uuidv7()}`;
+      const prefix = `fail-${uuidv7()}`;
+
+      await assert.rejects(callAfterCommitSample(request(prefixRequest(prefix), uid)), (error: Error & { code?: string }) => {
+        assert.equal(error.code, 'internal');
+        assert.equal(error.message, 'Internal error.');
+        return true;
+      });
+
+      // The transaction's writes stay.
+      const sample = await getFirestore().collection(SAMPLE_COLLECTION).doc(`${prefix}-after`).get();
+      assert.equal(sample.get('value'), 1);
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'succeeded');
+
+      assert.equal(logs.length, 1);
+      const entry = logs[0]!;
+      assert.equal(entry.severity, 'ERROR');
+      assert.equal(entry.message, 'command_failed');
+      assert.equal(entry.command, 'afterCommitSample');
+      assert.equal(entry.uid, uid);
+      assert.equal(entry.failure_code, 'internal');
+      assert.equal(entry.error_type, 'Error');
+      assert.ok(entry.stack !== undefined);
+      assert.ok(!JSON.stringify(entry).includes('secret'));
+    });
+
+    it('does not run when the handler refuses', async () => {
+      const uid = `user-${uuidv7()}`;
+      const prefix = uuidv7();
+
+      await assert.rejects(callRefuseBeforeAfterCommit(request(prefixRequest(prefix), uid)), {
+        code: 'failed-precondition',
+      });
+
+      assert.equal(afterCommitSeen.has(prefix), false);
+      assert.equal((await auditRowsOf(uid)).length, 1);
     });
   });
 

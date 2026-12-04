@@ -87,6 +87,15 @@ class _Harness {
       ..emit(households.households!);
     await pumpEventQueue();
   }
+
+  /// Puts the tombstone of `deleteHousehold` on the user's membership of
+  /// [householdId], as the memberships listener hears it.
+  Future<void> markDeleted(String householdId) async {
+    households
+      ..deleted.add(householdId)
+      ..emit(households.households!);
+    await pumpEventQueue();
+  }
 }
 
 void main() {
@@ -419,6 +428,7 @@ void main() {
       ..hold = hold
       ..leaveResult = const Err(NetworkRequiredFailure());
     harness.restarter.hold = Completer<void>();
+    harness.pending.setCount(testHouseholdId, 2);
 
     final leaving = harness.controller.leave(testHouseholdId);
     await harness.end(testHouseholdId, MemberStatus.left);
@@ -431,6 +441,7 @@ void main() {
       harness.states.map((s) => s.phase),
       isNot(contains(HouseholdExitPhase.notice)),
     );
+    expect(harness.pending.discards, [testHouseholdId]);
     expect(harness.restarter.calls, hasLength(1));
   });
 
@@ -472,5 +483,314 @@ void main() {
 
     expect(harness.localData.clears, 1);
     expect(harness.state, const HouseholdExitState());
+  });
+
+  group('deleteHousehold (Story 5.3)', () {
+    test('success: leaving (deleted), then cleaning without the notice, even '
+        'when the tombstone arrives before the answer', () async {
+      final harness = _Harness();
+      await harness.start();
+      final hold = Completer<void>();
+      harness.members.hold = hold;
+      harness.restarter.hold = Completer<void>();
+
+      final deleting = harness.controller.deleteHousehold(testHouseholdId);
+      await pumpEventQueue();
+      expect(
+        harness.state,
+        const HouseholdExitState(
+          phase: HouseholdExitPhase.leaving,
+          householdName: testHouseholdName,
+          householdId: testHouseholdId,
+          reason: HouseholdExitReason.deleted,
+        ),
+      );
+      await harness.markDeleted(testHouseholdId);
+      expect(harness.state.phase, HouseholdExitPhase.leaving);
+
+      hold.complete();
+      expect(await deleting, const Ok<void, Failure>(null));
+      await pumpEventQueue();
+
+      expect(harness.members.deletions, [testHouseholdId]);
+      expect(
+        harness.states.map((s) => s.phase),
+        isNot(contains(HouseholdExitPhase.notice)),
+      );
+      expect(harness.state.phase, HouseholdExitPhase.cleaning);
+      expect(harness.restarter.calls, hasLength(1));
+      harness.restarter.hold!.complete();
+      await pumpEventQueue();
+      expect(harness.localData.clears, 1);
+    });
+
+    test('while busy: null, nothing sent', () async {
+      final harness = _Harness();
+      await harness.start();
+      final hold = Completer<void>();
+      harness.members.hold = hold;
+
+      final first = harness.controller.deleteHousehold(testHouseholdId);
+      expect(await harness.controller.deleteHousehold(testHouseholdId), isNull);
+      expect(await harness.controller.leave(testHouseholdId), isNull);
+      hold.complete();
+      await first;
+      expect(harness.members.deletions, hasLength(1));
+      expect(harness.members.leaves, isEmpty);
+    });
+
+    for (final failure in const <Failure>[
+      NetworkRequiredFailure(),
+      RecentSignInRequiredFailure(),
+      PermissionDeniedFailure(),
+    ]) {
+      test('fails without a tombstone (${failure.name}): back to idle with '
+          'the failure, called once, nothing cleared', () async {
+        final harness = _Harness();
+        await harness.start();
+        harness.members.deleteResult = (_) => Err(failure);
+
+        expect(
+          await harness.controller.deleteHousehold(testHouseholdId),
+          Err<void, Failure>(failure),
+        );
+        await pumpEventQueue();
+
+        expect(harness.members.deletions, [testHouseholdId]);
+        expect(harness.state, const HouseholdExitState());
+        expect(harness.restarter.calls, isEmpty);
+        expect(harness.localData.clears, 0);
+      });
+    }
+
+    test('fails but the tombstone is there: called twice more, then cleaning '
+        'and Ok whatever they answer', () async {
+      final harness = _Harness();
+      await harness.start();
+      harness.members
+        ..onDelete = (id) {
+          harness.households
+            ..deleted.add(id)
+            ..emit(harness.households.households!);
+        }
+        ..deleteResult = (_) => const Err(SyncRejectedFailure());
+      harness.restarter.hold = Completer<void>();
+      harness.pending.setCount(testHouseholdId, 2);
+
+      expect(
+        await harness.controller.deleteHousehold(testHouseholdId),
+        const Ok<void, Failure>(null),
+      );
+      await pumpEventQueue();
+
+      expect(harness.members.deletions, [
+        testHouseholdId,
+        testHouseholdId,
+        testHouseholdId,
+      ]);
+      expect(harness.state.phase, HouseholdExitPhase.cleaning);
+      expect(
+        harness.states.map((s) => s.phase),
+        isNot(contains(HouseholdExitPhase.notice)),
+      );
+      expect(harness.pending.discards, [testHouseholdId]);
+      expect(harness.restarter.calls, hasLength(1));
+    });
+
+    test('fails once with the tombstone already held, then the second call '
+        'finishes: two calls, cleaning', () async {
+      final harness = _Harness();
+      await harness.start();
+      final hold = Completer<void>();
+      harness.members
+        ..hold = hold
+        ..deleteResult = (call) =>
+            call == 1 ? const Err(SyncRejectedFailure()) : const Ok(null);
+      harness.restarter.hold = Completer<void>();
+
+      final deleting = harness.controller.deleteHousehold(testHouseholdId);
+      await harness.markDeleted(testHouseholdId);
+      hold.complete();
+
+      expect(await deleting, const Ok<void, Failure>(null));
+      expect(harness.members.deletions, hasLength(2));
+      expect(harness.state.phase, HouseholdExitPhase.cleaning);
+    });
+
+    test('another device: the tombstone of the household shown gives the '
+        'notice "deleted" with its name', () async {
+      final harness = _Harness(
+        households: FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor),
+        ),
+      );
+      await harness.start();
+
+      await harness.markDeleted(testHouseholdId);
+
+      expect(
+        harness.state,
+        const HouseholdExitState(
+          phase: HouseholdExitPhase.notice,
+          householdName: testHouseholdName,
+          householdId: testHouseholdId,
+          reason: HouseholdExitReason.deleted,
+        ),
+      );
+      expect(harness.restarter.calls, isEmpty);
+    });
+
+    test('offline through the deletion: a membership that disappears gives '
+        'the notice "deleted"', () async {
+      final harness = _Harness(
+        households: FakeHouseholdRepository.owner()
+          ..emit([
+            testHousehold(),
+            testHousehold(id: _newerId, name: 'Nhà mới'),
+          ]),
+      );
+      await harness.start();
+
+      harness.households.emit([testHousehold()]);
+      await pumpEventQueue();
+
+      expect(
+        harness.state,
+        const HouseholdExitState(
+          phase: HouseholdExitPhase.notice,
+          householdName: 'Nhà mới',
+          householdId: _newerId,
+          reason: HouseholdExitReason.deleted,
+        ),
+      );
+    });
+
+    test('another household gets its tombstone while a deletion runs and '
+        'fails: its notice, "deleted"', () async {
+      final harness = _Harness(
+        households: FakeHouseholdRepository.owner()
+          ..emit([
+            testHousehold(role: HouseholdRole.editor),
+            testHousehold(id: _newerId, name: 'Nhà mới'),
+          ]),
+      );
+      await harness.start();
+      final hold = Completer<void>();
+      harness.members
+        ..hold = hold
+        ..deleteResult = (_) => const Err(ConflictFailure());
+
+      final deleting = harness.controller.deleteHousehold(_newerId);
+      await harness.markDeleted(testHouseholdId);
+      expect(harness.state.phase, HouseholdExitPhase.leaving);
+      hold.complete();
+      await deleting;
+
+      expect(
+        harness.state,
+        const HouseholdExitState(
+          phase: HouseholdExitPhase.notice,
+          householdId: testHouseholdId,
+          reason: HouseholdExitReason.deleted,
+        ),
+      );
+    });
+
+    test('another household disappears while a leave runs and fails: its '
+        'notice, "deleted"', () async {
+      final harness = _Harness(
+        households: FakeHouseholdRepository.owner()
+          ..emit([
+            testHousehold(role: HouseholdRole.editor),
+            testHousehold(
+              id: _newerId,
+              name: 'Nhà mới',
+              role: HouseholdRole.editor,
+            ),
+          ]),
+      );
+      await harness.start();
+      final hold = Completer<void>();
+      harness.members
+        ..hold = hold
+        ..leaveResult = const Err(ConflictFailure());
+
+      final leaving = harness.controller.leave(_newerId);
+      harness.households.emit([
+        testHousehold(
+          id: _newerId,
+          name: 'Nhà mới',
+          role: HouseholdRole.editor,
+        ),
+      ]);
+      await pumpEventQueue();
+      hold.complete();
+      await leaving;
+
+      expect(
+        harness.state,
+        const HouseholdExitState(
+          phase: HouseholdExitPhase.notice,
+          householdId: testHouseholdId,
+          reason: HouseholdExitReason.deleted,
+        ),
+      );
+    });
+
+    group('an unfinished deletion is resumed', () {
+      test('first emission with a tombstone of a household the user owns: '
+          'one deleteHousehold, no notice', () async {
+        final harness = _Harness(
+          households: FakeHouseholdRepository.owner()
+            ..deleted.add(testHouseholdId),
+        );
+        await harness.start();
+
+        expect(harness.members.deletions, [testHouseholdId]);
+        expect(harness.state, const HouseholdExitState());
+      });
+
+      test('a tombstone of a household the user does not own: none', () async {
+        final harness = _Harness(
+          households: FakeHouseholdRepository.owner(
+            testHousehold(role: HouseholdRole.editor),
+          )..deleted.add(testHouseholdId),
+        );
+        await harness.start();
+
+        expect(harness.members.deletions, isEmpty);
+      });
+
+      test('the same household emitted twice: still one call', () async {
+        final harness = _Harness(
+          households: FakeHouseholdRepository.owner()
+            ..deleted.add(testHouseholdId),
+        );
+        await harness.start();
+        harness.households.emit(harness.households.households!);
+        await pumpEventQueue();
+
+        expect(harness.members.deletions, [testHouseholdId]);
+      });
+    });
+
+    test('left or removed stays "ended"', () async {
+      final harness = _Harness();
+      await harness.start();
+
+      await harness.end(testHouseholdId, MemberStatus.removed);
+
+      expect(harness.state.reason, HouseholdExitReason.ended);
+    });
+
+    test('toString keeps the name out', () {
+      const state = HouseholdExitState(
+        phase: HouseholdExitPhase.notice,
+        householdName: 'Nhà Minh',
+        householdId: testHouseholdId,
+        reason: HouseholdExitReason.deleted,
+      );
+      expect('$state', 'HouseholdExitState(notice, deleted)');
+    });
   });
 }

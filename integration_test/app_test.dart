@@ -149,6 +149,7 @@ import 'package:our_money/services/impl/home_screen_hint/browser_home_screen_hin
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
 
+import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
 import 'support/toggle_connectivity_service.dart';
 import 'support/web_update_stub.dart';
@@ -991,6 +992,16 @@ void main() {
     // ends on the hub.
     await _export(tester, binding, l10n, sharedFiles);
     _expectHub(tester, l10n);
+
+    // Story 5.3: S9 › "Tạo Hộ mới" makes a test household; S21 › "Xoá Hộ",
+    // step 1 then step 2 (signing in again with the password when asked),
+    // deletes it: the app starts again on "Nhà E2E" without the notice,
+    // and the server has no household document any more. Android only:
+    // the restart reloads the page on web. It ends on the hub.
+    if (!kIsWeb && await _commandIsLoaded(deleteHouseholdCommand)) {
+      await _deleteTestHousehold(tester, binding, l10n, password: password);
+      _expectHub(tester, l10n);
+    }
 
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
@@ -5726,6 +5737,124 @@ Future<void> _export(
 
   // Back to the hub.
   router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// The name of the test household [_deleteTestHousehold] makes and deletes.
+const String _deletedHouseholdName = 'Nhà E2E xoá';
+
+/// Story 5.3 on the Emulator, for the owner signed in with [password] on
+/// the hub of "Nhà E2E": S9 › "Tạo Hộ mới" makes "Nhà E2E xoá"; its S21
+/// ends with "Xoá Hộ", whose step 1 names the household and the member
+/// count and whose step 2 asks for the password when the last sign-in is
+/// too old. "Xoá Hộ" deletes it: the device is cleared without the "đã bị
+/// xoá" notice and the app starts again on "Nhà E2E"; the server has no
+/// `households/<hid>` any more. Ends on the hub.
+///
+/// Android only: the restart reloads the page on web, which the test
+/// cannot follow (as in [_removeAndLeave]).
+Future<void> _deleteTestHousehold(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String password,
+}) async {
+  ProviderContainer container() =>
+      ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)));
+  final sheet = find.byType(HouseholdSwitcherSheet);
+  Finder inSheet(Finder matching) =>
+      find.descendant(of: sheet, matching: matching);
+  Finder chip(String role) =>
+      find.descendant(of: find.byType(RoleChip), matching: find.text(role));
+  Finder switcherWith(String name) => find.descendant(
+    of: find.byType(HouseholdSwitcher),
+    matching: find.text(name),
+  );
+  final step1 = find.byKey(const ValueKey('delete-household-step-1'));
+  final step2 = find.byKey(const ValueKey('delete-household-step-2'));
+
+  // A household to delete, as its owner.
+  await _tap(tester, find.byType(HouseholdSwitcher));
+  await _pumpUntilFound(
+    tester,
+    inSheet(find.text(l10n.householdSwitcherCreate)),
+  );
+  await _tap(tester, inSheet(find.text(l10n.householdSwitcherCreate)));
+  await _pumpUntilFound(tester, find.byType(CreateHouseholdScreen));
+  await tester.enterText(find.byType(TextFormField), _deletedHouseholdName);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.text(l10n.createHouseholdSubmit).last);
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_deletedHouseholdName),
+    timeout: const Duration(seconds: 60),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  final householdId = container().read(currentHouseholdIdProvider).value!;
+  final rest = FirestoreRest(_emulator.emulatorHost!);
+  expect(await rest.get('$householdsCollection/$householdId'), isNotNull);
+
+  // S21 › "Xoá Hộ": step 1, then step 2.
+  container().read(routerProvider).go(AppRoutes.householdMembers);
+  await _pumpUntilFound(tester, find.byType(MembersScreenBody));
+  final delete = find.byKey(const ValueKey('delete-household'));
+  await _pumpUntilFound(tester, delete);
+  await tester.ensureVisible(delete);
+  await tester.pumpAndSettle();
+  await _tap(tester, delete);
+  await _pumpUntilFound(tester, step1);
+  expect(
+    find.descendant(
+      of: step1,
+      matching: find.text(l10n.deleteHouseholdTitle(_deletedHouseholdName)),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: step1,
+      matching: find.textContaining(l10n.deleteHouseholdMembersBody(1)),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '33a-delete-household-step-1');
+  await _tap(tester, find.byKey(const ValueKey('delete-household-continue')));
+  await _pumpUntilFound(tester, step2);
+  final confirm = find.byKey(const ValueKey('delete-household-confirm'));
+  await _pumpUntil(
+    tester,
+    () => tester.widget<TextButton>(confirm).onPressed != null,
+  );
+  final passwordField = find.byKey(const ValueKey('delete-household-password'));
+  if (passwordField.evaluate().isNotEmpty) {
+    await tester.enterText(
+      find.descendant(of: passwordField, matching: find.byType(TextField)),
+      password,
+    );
+    await tester.pumpAndSettle();
+  }
+  await takeScreenshot(binding, tester, '33b-delete-household-step-2');
+  await _tap(tester, confirm);
+
+  // The device is cleared, then the app starts again on "Nhà E2E".
+  await _pumpUntilFound(
+    tester,
+    switcherWith(_householdName),
+    timeout: const Duration(seconds: 90),
+  );
+  await _pumpUntilFound(tester, chip(l10n.roleOwner));
+  expect(
+    find.text(l10n.householdDeletedTitle(_deletedHouseholdName)),
+    findsNothing,
+  );
+  expect(await rest.get('$householdsCollection/$householdId'), isNull);
+  expect(
+    await rest.listIds('$householdsCollection/$householdId/$membersCollection'),
+    isEmpty,
+  );
+
+  // Back to the hub.
+  container().read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 

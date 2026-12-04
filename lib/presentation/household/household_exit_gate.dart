@@ -17,7 +17,9 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// ([HouseholdExitController], Story 2.7):
 ///
 /// - [HouseholdExitPhase.notice]: "Bạn không còn trong Hộ {household}"
-///   ("… trong một Hộ" when the name is not known), why, and "Đã hiểu",
+///   ("… trong một Hộ" when the name is not known), or, for a household the
+///   owner deleted ([HouseholdExitReason.deleted], Story 5.3), "Hộ
+///   {household} đã bị xoá" ("Hộ này đã bị xoá"), why, and "Đã hiểu",
 ///   which starts the cleaning. While N changes of that household wait to
 ///   sync, it says so, and its button is "Bỏ N thay đổi", which drops
 ///   them first. While changes of that household the server refused are
@@ -43,7 +45,11 @@ class HouseholdExitGate extends ConsumerWidget {
     final exit = ref.watch(householdExitControllerProvider);
     return switch (exit.phase) {
       HouseholdExitPhase.notice => _HouseholdExitPage(
-        title: _titleOf(AppLocalizations.of(context), exit.householdName),
+        title: _titleOf(
+          AppLocalizations.of(context),
+          exit.householdName,
+          exit.reason,
+        ),
         child: _Notice(
           onAcknowledge: () =>
               ref.read(householdExitControllerProvider.notifier).acknowledge(),
@@ -57,10 +63,19 @@ class HouseholdExitGate extends ConsumerWidget {
     };
   }
 
-  static String _titleOf(AppLocalizations l10n, String? household) =>
-      household == null
-      ? l10n.householdExitTitleUnnamed
-      : l10n.householdExitTitle(household);
+  static String _titleOf(
+    AppLocalizations l10n,
+    String? household,
+    HouseholdExitReason reason,
+  ) => switch ((reason, household)) {
+    (HouseholdExitReason.ended, null) => l10n.householdExitTitleUnnamed,
+    (HouseholdExitReason.ended, final String name) => l10n.householdExitTitle(
+      name,
+    ),
+    (HouseholdExitReason.deleted, null) => l10n.householdDeletedTitleUnnamed,
+    (HouseholdExitReason.deleted, final String name) =>
+      l10n.householdDeletedTitle(name),
+  };
 }
 
 /// A centred column at most [mediumMaxContentWidth] wide, scrolling when
@@ -116,7 +131,8 @@ class _HouseholdExitPage extends StatelessWidget {
   );
 }
 
-/// "Bạn không còn trong Hộ …", why, and "Đã hiểu" ([onAcknowledge]); with
+/// "Bạn không còn trong Hộ …" or "Hộ … đã bị xoá", why, and "Đã hiểu"
+/// ([onAcknowledge]); with
 /// changes of that household waiting, how many and "Bỏ N thay đổi"; with
 /// changes waiting or refused, "Xuất ra file" (`household-exit-export`)
 /// next to it: every unsynced transaction of that household
@@ -161,6 +177,9 @@ class _Notice extends ConsumerWidget {
     final householdId = ref.watch(
       householdExitControllerProvider.select((s) => s.householdId),
     );
+    final reason = ref.watch(
+      householdExitControllerProvider.select((s) => s.reason),
+    );
     final waiting = householdId == null
         ? 0
         : ref.watch(
@@ -182,14 +201,17 @@ class _Notice extends ConsumerWidget {
         Semantics(
           header: true,
           child: Text(
-            HouseholdExitGate._titleOf(l10n, name),
+            HouseholdExitGate._titleOf(l10n, name, reason),
             style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
             textAlign: TextAlign.center,
           ),
         ),
         const SizedBox(height: AppSpacing.spaceSm),
         Text(
-          l10n.householdExitBody,
+          switch (reason) {
+            HouseholdExitReason.ended => l10n.householdExitBody,
+            HouseholdExitReason.deleted => l10n.householdDeletedBody,
+          },
           style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),

@@ -3,8 +3,10 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/member_exit.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 
 import '../../support/fake_members_repository.dart';
+import '../../support/ledger_fixtures.dart';
 
 HouseholdMembership _membership(
   String householdId, [
@@ -15,6 +17,16 @@ HouseholdMembership _membership(
   role: HouseholdRole.editor,
   status: status,
   membershipId: 'm-$householdId',
+);
+
+/// The membership of [householdId] whose household was deleted (Story 5.3).
+HouseholdMembership _deleted(String householdId) => HouseholdMembership(
+  householdId: householdId,
+  uid: 'u1',
+  role: HouseholdRole.editor,
+  status: MemberStatus.active,
+  membershipId: 'm-$householdId',
+  householdDeleted: true,
 );
 
 void main() {
@@ -112,6 +124,111 @@ void main() {
       expect(endedHouseholdIdsOf([_membership('h1')], null), isEmpty);
       expect(endedHouseholdIdsOf(null, null), isEmpty);
     });
+
+    test('a household deleted (Story 5.3): that household', () {
+      expect(
+        endedHouseholdIdsOf(
+          [_membership('h1'), _membership('h2')],
+          [_deleted('h1'), _membership('h2')],
+        ),
+        {'h1'},
+      );
+    });
+  });
+
+  group('deletedHouseholdIdsOf (Story 5.3)', () {
+    test('active, then household_deleted_at on another device: deleted', () {
+      expect(
+        deletedHouseholdIdsOf(
+          [_membership('h1'), _membership('h2')],
+          [_deleted('h1'), _membership('h2')],
+        ),
+        {'h1'},
+      );
+    });
+
+    test('active, then gone (offline through the deletion): deleted', () {
+      expect(
+        deletedHouseholdIdsOf(
+          [_membership('h1'), _membership('h2')],
+          [_membership('h2')],
+        ),
+        {'h1'},
+      );
+      expect(deletedHouseholdIdsOf([_membership('h1')], const []), {'h1'});
+    });
+
+    test('left or removed: not deleted', () {
+      expect(
+        deletedHouseholdIdsOf(
+          [_membership('h1'), _membership('h2')],
+          [
+            _membership('h1', MemberStatus.left),
+            _membership('h2', MemberStatus.removed),
+          ],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('ended or deleted before already: nothing', () {
+      expect(
+        deletedHouseholdIdsOf(
+          [_membership('h1', MemberStatus.left), _deleted('h2')],
+          [_deleted('h2')],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('still active, or new in next: nothing', () {
+      expect(
+        deletedHouseholdIdsOf(
+          [_membership('h1')],
+          [_membership('h1'), _deleted('h3')],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('first load (previous null) or signed out (next null): nothing', () {
+      expect(deletedHouseholdIdsOf(null, [_deleted('h1')]), isEmpty);
+      expect(deletedHouseholdIdsOf(null, const []), isEmpty);
+      expect(deletedHouseholdIdsOf([_membership('h1')], null), isEmpty);
+      expect(deletedHouseholdIdsOf(null, null), isEmpty);
+    });
+  });
+
+  group('householdDataCountsOf (Story 5.3)', () {
+    test('counts the transactions that show and the accounts not deleted', () {
+      final deletedAt = DateTime.utc(2026, 11, 30);
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('A'),
+          account('B'),
+          account('C', deletedAt: deletedAt),
+        ],
+        transactions: [
+          expense('t1', amount: vnd(1000)),
+          income('t2', amount: vnd(5000)),
+          expense('t3', amount: vnd(2000), deletedAt: deletedAt),
+          expense('t4', amount: vnd(300), feeOf: 't1'),
+          // The fee of a deleted transaction does not show.
+          expense('t5', amount: vnd(100), feeOf: 't3'),
+          // Its account was deleted: it does not show.
+          expense('t6', amount: vnd(700), account: owned('C')),
+        ],
+      );
+
+      expect(householdDataCountsOf(snapshot), (transactions: 3, accounts: 2));
+    });
+
+    test('an empty ledger: zero', () {
+      expect(householdDataCountsOf(LedgerSnapshot()), (
+        transactions: 0,
+        accounts: 0,
+      ));
+    });
   });
 
   group('leaveOptionOf', () {
@@ -128,9 +245,15 @@ void main() {
       expect(leaveOptionOf(HouseholdRole.owner, 5), LeaveOption.transferFirst);
     });
 
-    test('the owner alone: none', () {
-      expect(leaveOptionOf(HouseholdRole.owner, 1), LeaveOption.none);
-      expect(leaveOptionOf(HouseholdRole.owner, 0), LeaveOption.none);
+    test('the owner alone: leaving is deleting the household', () {
+      expect(
+        leaveOptionOf(HouseholdRole.owner, 1),
+        LeaveOption.deleteHousehold,
+      );
+      expect(
+        leaveOptionOf(HouseholdRole.owner, 0),
+        LeaveOption.deleteHousehold,
+      );
     });
   });
 
@@ -157,6 +280,21 @@ void main() {
       expect(repository.leaves, ['h1']);
     });
 
+    test('DeleteHousehold asks the repository', () async {
+      final result = await DeleteHousehold(repository)('h1');
+
+      expect(result, const Ok<void, Failure>(null));
+      expect(repository.deletions, ['h1']);
+    });
+
+    test('DeleteHousehold passes on a sign-in that is too old', () async {
+      repository.deleteResult = (_) => const Err(RecentSignInRequiredFailure());
+      expect(
+        await DeleteHousehold(repository)('h1'),
+        const Err<void, Failure>(RecentSignInRequiredFailure()),
+      );
+    });
+
     for (final failure in const <Failure>[
       NetworkRequiredFailure(),
       PermissionDeniedFailure(),
@@ -164,10 +302,15 @@ void main() {
       ConflictFailure(),
       SyncRejectedFailure(),
     ]) {
-      test('both pass on ${failure.name}', () async {
+      test('all pass on ${failure.name}', () async {
         repository
           ..removeResult = Err(failure)
-          ..leaveResult = Err(failure);
+          ..leaveResult = Err(failure)
+          ..deleteResult = (_) => Err(failure);
+        expect(
+          await DeleteHousehold(repository)('h1'),
+          Err<void, Failure>(failure),
+        );
         expect(
           await RemoveMember(repository)(householdId: 'h1', memberUid: 'u2'),
           Err<void, Failure>(failure),

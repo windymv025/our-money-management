@@ -16,9 +16,19 @@ export const SEED_HOUSEHOLD_NAME = 'Nhà Minh';
 /** The display names the seeds give, for the same check. */
 export const SEED_NAMES = ['Minh', 'Lan', 'Hùng', 'Mai'] as const;
 
-/** A request of a caller signed in as [uid], or not signed in without one. */
-export function request(data: unknown, uid?: string): CallableRequest {
-  const auth = uid === undefined ? undefined : { uid, token: { uid }, rawToken: 'test-token' };
+/** Options of [request]. */
+export interface RequestOptions {
+  /** `auth_time` of the ID token, in seconds; none when unset. */
+  readonly authTime?: number;
+}
+
+/**
+ * A request of a caller signed in as [uid], or not signed in without one;
+ * [options] adds `auth_time` to the token.
+ */
+export function request(data: unknown, uid?: string, options: RequestOptions = {}): CallableRequest {
+  const token = options.authTime === undefined ? { uid } : { uid, auth_time: options.authTime };
+  const auth = uid === undefined ? undefined : { uid, token, rawToken: 'test-token' };
   return { data, auth, rawRequest: {}, acceptsStreaming: false } as unknown as CallableRequest;
 }
 

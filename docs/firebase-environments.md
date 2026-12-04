@@ -358,6 +358,34 @@ The rules do not change: an ended membership already reads nothing.
   does not build `functions/`.
 - **Not deployed yet** to `dev` or `prod`.
 
+## Deleting a household (Story 5.3)
+
+The owner deletes a household from the end of S21 ("Xoá Hộ", or "Rời Hộ"
+when alone) through the Command `deleteHousehold`
+(`functions/src/commands/delete_household.ts`), after a sign-in within the
+last 5 minutes (`auth_time`; the app asks to sign in again first). In one
+transaction it writes the tombstones (`households/{hid}.deleted_at` and
+`household_deleted_at` on every `members/*`) and the job
+`jobs/delete_household:{hid}` (`status: running`); after the commit, in the
+same call (timeout 540 seconds), it deletes the members' note suggestions for
+the household and the whole `households/{hid}` tree (`recursiveDelete`,
+every private zone included), then marks the job `done`. A call after an
+interruption, by the same owner, continues the job without a new sign-in.
+Nothing runs the job on its own: no trigger, no scheduler.
+
+- **Rules:** `jobs/{id}` is closed to every client (`allow read, write: if
+  false`). Members see the tombstone on their own member document through
+  the collection-group rule; the household itself stays unreadable.
+- **Deploy:** the functions and the rules, for example
+  `--only functions,firestore:rules --project dev`.
+- **On the device:** the owner's device clears itself without a notice; the
+  other members see "Hộ <tên> đã bị xoá" (also when their membership is
+  simply gone after being offline), with "Xuất ra file" and "Bỏ N thay
+  đổi" while changes of that household wait, then the device is cleared.
+- **Automation tests:** the Android run creates a test household and
+  deletes it; the CI web run skips it (the restart reloads the page).
+- **Not deployed yet** to `dev` or `prod`.
+
 ## Live sync and offline (Story 2.8)
 
 Every household screen reads through Firestore listeners, so a change made
@@ -402,8 +430,8 @@ The data the user has opened once stays readable offline.
   before every Command.
 - **Commands offline (AD-5):** offline, `createHousehold`, `redeemInvite`
   (both `checkInvite`, when an invite link or code is opened, and joining),
-  `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold` and
-  `recordConsent` fail at once with "Cần mạng…" and "Thử lại", without being
+  `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold`,
+  `deleteHousehold` and `recordConsent` fail at once with "Cần mạng…" and "Thử lại", without being
   called. A new invite is not written at all (no queued write, no queued
   revoke); revoking an invite is written and queued, and shows "Lời mời sẽ
   bị thu hồi khi có mạng" at once. A network that is up but goes nowhere (a captive
@@ -1260,4 +1288,8 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
   - Optional spend cap on the budgets (Cloud Billing "Budgets & caps"), which
     pauses services when the cap is reached.
   - Backups of `prod` Firestore (scheduled export or point-in-time recovery)
-    before real data goes in.
+    before real data goes in: a daily backup kept for exactly 14 days, and
+    point-in-time recovery for 7 days (AD-16, D-4). Keep the retention at
+    14 days, never longer: `deleteHousehold` (Story 5.3) and, later,
+    `deleteAccount` delete live data at once and rely on the backups to
+    drop it within 14 days, as the delete dialog and the privacy policy say.
