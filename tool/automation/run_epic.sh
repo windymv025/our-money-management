@@ -223,6 +223,14 @@ If the work needs anything from the AGENTS.md 'Ask Vuong' list or a manual step 
 
 # ------------------------------------------------------------------ steps
 
+# The open PR whose head is $BRANCH in this repository. The repo is public,
+# so anyone can open a PR from a fork with the same branch name; such PRs
+# are never picked up, watched or merged by this script.
+own_pr() {
+  gh pr list --head "$BRANCH" --state open --json number,isCrossRepository     --jq '[.[] | select(.isCrossRepository == false)][0].number // empty'
+}
+
+
 checkout_story_branch() {
   if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
     git switch "$BRANCH"
@@ -452,7 +460,8 @@ open_pr() {
   tail -n +3 "$body" >"$body.tail"
   git push -q -u origin "$BRANCH"
   gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$body.tail" >>"$RUN_LOG"
-  PR=$(gh pr view "$BRANCH" --json number --jq .number)
+  PR=$(own_pr)
+  [ -n "$PR" ] || stop "opened a PR for $BRANCH but cannot find it in this repository"
   log "PR #$PR opened: $title"
 }
 
@@ -693,7 +702,8 @@ open_epic_pr() {
   tail -n +3 "$EPIC_PR_BODY" >"$EPIC_PR_BODY.tail"
   git push -q -u origin "$BRANCH"
   gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$EPIC_PR_BODY.tail" >>"$RUN_LOG"
-  PR=$(gh pr view "$BRANCH" --json number --jq .number)
+  PR=$(own_pr)
+  [ -n "$PR" ] || stop "opened a PR for $BRANCH but cannot find it in this repository"
   log "PR #$PR opened: $title"
 }
 
@@ -711,7 +721,7 @@ run_batch() {
   git switch -q main
   git pull -q --ff-only
 
-  PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+  PR=$(own_pr)
   checkout_story_branch
   if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
     git pull -q --ff-only origin "$BRANCH"
@@ -792,7 +802,7 @@ while :; do
   fi
   [ "$STATUS" != review ] || stop "story $LABEL is 'review' on main: finish its PR by hand and mark it done"
 
-  PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+  PR=$(own_pr)
   if [ -n "$PR" ]; then
     log "resuming open PR #$PR"
     checkout_story_branch
