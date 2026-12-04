@@ -327,7 +327,7 @@ class BookSelection extends _$BookSelection {
   ({DayRange range, CalendarDay today}) _shown(BookView? shown) {
     if (shown != null) return (range: shown.range, today: shown.today);
     final settings = _settings();
-    final today = CalendarDay.localDateOf(ref.read(appClockProvider)());
+    final today = ref.read(appTodayProvider);
     return (
       range: bookRangeOf(
         state,
@@ -525,7 +525,7 @@ BookView? bookView(Ref ref) {
   );
   if (household == null) return null;
   final choice = ref.watch(bookSelectionProvider);
-  final today = CalendarDay.localDateOf(ref.watch(appClockProvider)());
+  final today = ref.watch(appTodayProvider);
   final range = bookRangeOf(
     choice,
     today: today,

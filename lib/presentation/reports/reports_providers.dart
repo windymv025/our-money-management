@@ -238,7 +238,7 @@ class ReportsSelection extends _$ReportsSelection {
   ({DayRange range, CalendarDay today}) _shown(ReportsView? shown) {
     if (shown != null) return (range: shown.range, today: shown.today);
     final settings = _settings();
-    final today = CalendarDay.localDateOf(ref.read(appClockProvider)());
+    final today = ref.read(appTodayProvider);
     return (
       range: reportsRangeOf(
         state,
@@ -465,7 +465,7 @@ ReportsView? reportsView(Ref ref) {
   );
   if (household == null) return null;
   final choice = ref.watch(reportsSelectionProvider);
-  final today = CalendarDay.localDateOf(ref.watch(appClockProvider)());
+  final today = ref.watch(appTodayProvider);
   final range = reportsRangeOf(
     choice,
     today: today,

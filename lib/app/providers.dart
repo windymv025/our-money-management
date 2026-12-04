@@ -28,6 +28,7 @@ import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
@@ -409,6 +410,19 @@ typedef AppClock = DateTime Function();
 /// Home. Tests override it.
 @Riverpod(keepAlive: true)
 AppClock appClock(Ref ref) => DateTime.now;
+
+/// Today on the device's local calendar by the [appClockProvider], worked
+/// out again right after each midnight, so the ranges of the book and the
+/// reports that hold today follow the day while the app stays open.
+@Riverpod(keepAlive: true)
+CalendarDay appToday(Ref ref) {
+  final now = ref.watch(appClockProvider)();
+  final local = now.toLocal();
+  final midnight = DateTime(local.year, local.month, local.day + 1);
+  final timer = Timer(midnight.difference(local), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return CalendarDay.localDateOf(now);
+}
 
 /// Opens a link outside the app; returns whether it opened.
 typedef LinkOpener = Future<bool> Function(Uri uri);
