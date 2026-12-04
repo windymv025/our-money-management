@@ -11,7 +11,9 @@ import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_account_card.dart';
 import 'package:our_money/presentation/book/book_calendar.dart';
+import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
@@ -57,6 +59,20 @@ Widget bookBody(BuildContext context, EdgeInsets padding) =>
 /// On expanded windows it is S14, the [BookTable] of the range with the
 /// selector above it, and no switcher (the year when the session is on
 /// "Tháng").
+///
+/// The day list and S14 have the search field and the filter chips
+/// ([BookFilterBar], Story 4.5) under the selector. While the book is
+/// searched or filtered ([BookView.results]):
+///
+/// - "Ngày": only the rows of the results, under the card "Tổng của kết
+///   quả" ("N Giao dịch khớp", Thu, Chi, Còn lại of the results); no
+///   result: that card at 0 and "Không có Giao dịch khớp." with "Xoá bộ
+///   lọc" ([BookNoMatch]).
+/// - S14: the [BookAccountCard] instead of the Period card when the book is
+///   filtered on exactly one account (no card otherwise), and the table of
+///   the results with its strip "Tổng của kết quả".
+/// - The other views are not filtered and have no search or chips; the
+///   filters stay for when the day list shows again.
 ///
 /// - While the household or the ledger has its first load: the
 ///   [BookSkeleton], never a progress ring.
@@ -111,16 +127,36 @@ class BookBody extends ConsumerWidget {
     }
     final language = ref.watch(appLanguageProvider);
     final expanded = windowClassOf(context) == WindowClass.expanded;
-    final periodCard = PeriodCard(
-      period: view.period,
-      currency: view.currency,
-      language: language,
-      income: view.income,
-      expense: view.expense,
-      showDayOfPeriod: view.showsDayOfPeriod,
-      remainingInPeriod: view.kind == ReportRangeKind.period,
-    );
-    final selector = BookPeriodSelector(view: view);
+    // Only the day list and S14 are searched and filtered.
+    final filterable = expanded || view.mode == BookViewMode.day;
+    final results = filterable ? view.results : null;
+    final shownDays = results ?? view.days;
+    final Widget? card;
+    if (results == null) {
+      card = PeriodCard(
+        period: view.period,
+        currency: view.currency,
+        language: language,
+        income: view.income,
+        expense: view.expense,
+        showDayOfPeriod: view.showsDayOfPeriod,
+        remainingInPeriod: view.kind == ReportRangeKind.period,
+      );
+    } else if (!expanded) {
+      card = PeriodCard(
+        key: const ValueKey('book-results'),
+        period: view.period,
+        currency: view.currency,
+        language: language,
+        income: view.resultIncome,
+        expense: view.resultExpense,
+        showDayOfPeriod: false,
+        remainingInPeriod: false,
+        matchCount: view.resultCount,
+      );
+    } else {
+      card = _accountCard(ref, view, language);
+    }
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -131,14 +167,18 @@ class BookBody extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.spaceSmMd),
         ],
-        selector,
+        BookPeriodSelector(view: view),
         const SizedBox(height: AppSpacing.spaceSmMd),
-        periodCard,
+        if (filterable) ...[
+          BookFilterBar(key: const ValueKey('book-filter-bar'), view: view),
+          const SizedBox(height: AppSpacing.spaceSm),
+        ],
+        ?card,
       ],
     );
     final rowFocus = RowFocusGroup.maybeOf(context)
       ?..order = [
-        for (final day in view.days)
+        for (final day in shownDays)
           for (final entry in day.entries) entry.transaction.id,
       ];
     Widget withHeader(Widget child) => SingleChildScrollView(
@@ -162,12 +202,7 @@ class BookBody extends ConsumerWidget {
 
     if (expanded) {
       if (view.days.isEmpty) return emptyRange();
-      return BookTable(
-        view: view,
-        periodCard: periodCard,
-        selector: selector,
-        padding: padding,
-      );
+      return BookTable(view: view, header: header, padding: padding);
     }
     return switch (view.mode) {
       BookViewMode.day when view.days.isEmpty => emptyRange(),
@@ -176,9 +211,18 @@ class BookBody extends ConsumerWidget {
         key: ValueKey((view.range, view.focusDay)),
         child: _BookDayList(
           view: view,
+          days: shownDays,
           header: header,
           padding: scrollPadding,
           language: language,
+          empty: shownDays.isEmpty
+              ? (rowFocus == null
+                    ? const BookNoMatch()
+                    : Focus(
+                        focusNode: rowFocus.emptyFocus,
+                        child: const BookNoMatch(),
+                      ))
+              : null,
         ),
       ),
       BookViewMode.calendar => BookCalendar(
@@ -201,10 +245,32 @@ class BookBody extends ConsumerWidget {
       ),
     };
   }
+
+  /// The account card of S14 while the book is filtered on exactly one
+  /// live account ([bookAccountStatementProvider]); `null` otherwise.
+  static Widget? _accountCard(
+    WidgetRef ref,
+    BookView view,
+    AppLanguage language,
+  ) {
+    final statement = ref.watch(bookAccountStatementProvider);
+    if (statement == null) return null;
+    final account = ref
+        .watch(bookSnapshotProvider)
+        .account(view.filter.accountIds.single);
+    if (account == null) return null;
+    return BookAccountCard(
+      account: account,
+      statement: statement,
+      range: view.filter.effectiveRange(view.range),
+      language: language,
+    );
+  }
 }
 
-/// The day list of the book ("Ngày"): [header], then for each day of
-/// [view] its [DayGroupHeader] and rows, built lazily.
+/// The day list of the book ("Ngày"): [header], then for each of [days]
+/// its [DayGroupHeader] and rows, built lazily; with no day, [empty]
+/// under [header].
 ///
 /// With a [BookView.focusDay], the list starts at the group of that day,
 /// or of the older day nearest to it (the newer days and [header] are
@@ -213,12 +279,16 @@ class BookBody extends ConsumerWidget {
 class _BookDayList extends StatefulWidget {
   const new({
     required this.view,
+    required this.days,
     required this.header,
     required this.padding,
     required this.language,
+    this.empty,
   });
 
   final BookView view;
+  final List<BookDay> days;
+  final Widget? empty;
   final Widget header;
   final EdgeInsets padding;
   final AppLanguage language;
@@ -234,13 +304,13 @@ class _BookDayListState extends State<_BookDayList> {
   void initState() {
     super.initState();
     final focus = widget.view.focusDay;
-    final anchored = focus != null && _anchorDayIndex(widget.view, focus) >= 0;
+    final anchored = focus != null && _anchorDayIndex(widget.days, focus) >= 0;
     // Anchored, offset 0 puts the day's group at the top of the viewport,
     // under the top bar: start that far up, so the group shows below it.
     _controller = ScrollController(
       initialScrollOffset: anchored ? -widget.padding.top : 0,
     );
-    if (focus != null && _anchorDayIndex(widget.view, focus) < 0) {
+    if (focus != null && _anchorDayIndex(widget.days, focus) < 0) {
       // No group on or before the day: the end of the list. A lazy list
       // knows its full length only once its end is built: jump again
       // until it holds.
@@ -265,20 +335,22 @@ class _BookDayListState extends State<_BookDayList> {
     super.dispose();
   }
 
-  /// The index in [view]'s days (newest first) of the newest day on or
-  /// before [focus]; −1 when there is none.
-  static int _anchorDayIndex(BookView view, CalendarDay focus) =>
-      view.days.indexWhere((day) => !day.day.isAfter(focus));
+  /// The index in [days] (newest first) of the newest day on or before
+  /// [focus]; −1 when there is none.
+  static int _anchorDayIndex(List<BookDay> days, CalendarDay focus) =>
+      days.indexWhere((day) => !day.day.isAfter(focus));
 
   @override
   Widget build(BuildContext context) {
     final view = widget.view;
+    final days = widget.days;
     final padding = widget.padding;
     final items = <Object>[
-      for (final day in view.days) ...[day, ...day.entries],
+      for (final day in days) ...[day, ...day.entries],
     ];
     final focus = view.focusDay;
-    final anchorDay = focus == null ? -1 : _anchorDayIndex(view, focus);
+    final anchorDay = focus == null ? -1 : _anchorDayIndex(days, focus);
+    final empty = widget.empty;
     if (anchorDay < 0) {
       return CustomScrollView(
         key: const ValueKey('book-list'),
@@ -290,12 +362,14 @@ class _BookDayListState extends State<_BookDayList> {
           ),
           SliverPadding(
             padding: padding.copyWith(top: 0),
-            sliver: _items(items),
+            sliver: items.isEmpty && empty != null
+                ? SliverToBoxAdapter(child: empty)
+                : _items(items),
           ),
         ],
       );
     }
-    final split = items.indexOf(view.days[anchorDay]);
+    final split = items.indexOf(days[anchorDay]);
     return CustomScrollView(
       key: const ValueKey('book-list'),
       controller: _controller,

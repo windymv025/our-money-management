@@ -44,6 +44,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
@@ -57,6 +58,7 @@ import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
@@ -74,7 +76,7 @@ import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
-    show BookViewMode, bookSelectionProvider;
+    show BookViewMode, bookFilterProvider, bookSelectionProvider;
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
@@ -933,6 +935,13 @@ void main() {
     // two scope lines, a line per account with an expense, and "Tổng Chi"
     // equal to the expense of the card; it ends on the hub.
     await _bookSummary(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.5: Sổ › Ngày searched by a word of a note, then "Loại: Chi":
+    // "N Giao dịch khớp" as the domain counts it; S14 filtered on one
+    // account: its card closes at the balance of the end of the period,
+    // the strip at the foot of the table says N. It ends on the hub.
+    await _bookFilter(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -4830,6 +4839,203 @@ Future<void> _bookSummary(
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, rangeText);
   expect(shown(), rangeOf(period));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.5: the book tab, "Ngày" of the period of today. A word of a
+/// note of the period typed in "Tìm theo ghi chú" leaves the rows that
+/// match, under "N Giao dịch khớp" (N as [bookDays] counts them with the
+/// same [BookFilter]); "Loại" › "Chi" › "Xong" narrows them to the
+/// expenses. Then, ✕ on both, an expanded window (S14) filtered on the
+/// account of an expense of the period: the account card closes at
+/// [accountBalanceAt] the end of the period, and the strip at the foot of
+/// the table says how many rows match. Ends on the hub, the book back to
+/// its default and the window to its size.
+Future<void> _bookFilter(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  final search = find.byKey(const ValueKey('book-search'));
+  final results = find.byKey(const ValueKey('book-results'));
+  LedgerSnapshot snapshot() =>
+      container.read(ledgerStoreProvider)!.current.snapshot;
+  int matches(BookFilter filter) {
+    final ledger = snapshot();
+    final range = filter.effectiveRange(period);
+    return bookDays(
+      ledger,
+      from: range.first,
+      to: range.last,
+      mainCurrency: 'VND',
+      where: filter.matcher(ledger),
+    ).fold(0, (rows, day) => rows + day.entries.length);
+  }
+
+  // 1. The book at its top, on "Ngày" (the steps before reset it).
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, search);
+  final days = bookDays(
+    snapshot(),
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  final entries = [for (final day in days) ...day.entries];
+  // A word of a note of the period, of at least three letters.
+  final word =
+      [
+        for (final entry in entries)
+          ...entry.transaction.note.split(RegExp(r'\s+')),
+      ].firstWhere(
+        (word) => word.runes.length >= 3,
+        orElse: () => fail(
+          'The e2e household has no transaction in the period of today with '
+          'a note word of at least three letters.',
+        ),
+      );
+
+  // 2. The word: "N Giao dịch khớp" on the results card.
+  await _enterText(tester, search, word);
+  final byWord = matches(BookFilter(query: word));
+  expect(byWord, greaterThan(0));
+  await _pumpUntilFound(tester, results);
+  expect(
+    find.descendant(
+      of: results,
+      matching: find.text(l10n.bookFilterMatchCount(byWord)),
+    ),
+    findsOneWidget,
+  );
+
+  // 3. "Loại" › "Chi" › "Xong": the expenses that match the word.
+  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds')));
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('book-filter-option-kind-expense')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  final byWordAndKind = matches(
+    BookFilter(query: word, kinds: const {TransactionKind.expense}),
+  );
+  final noMatch = find.byKey(const ValueKey('book-no-match'));
+  if (byWordAndKind == 0) {
+    expect(noMatch, findsOneWidget);
+  } else {
+    expect(
+      find.descendant(
+        of: results,
+        matching: find.text(l10n.bookFilterMatchCount(byWordAndKind)),
+      ),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '30f-book-filter');
+
+  // 4. ✕ on the chip and on the search: the whole book again.
+  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds-clear')));
+  await _tap(tester, find.byKey(const ValueKey('book-search-clear')));
+  expect(results, findsNothing);
+  expect(container.read(bookFilterProvider).isActive, isFalse);
+
+  // 5. S14 filtered on the account of an expense of the period.
+  final accountId = entries
+      .map((entry) => entry.transaction)
+      .whereType<Expense>()
+      .map((expense) => expense.account)
+      .whereType<Owned>()
+      .map((side) => side.accountId)
+      .firstWhere(
+        (id) {
+          final account = snapshot().account(id);
+          return account != null &&
+              account.deletedAt == null &&
+              account.type != AccountType.debitCard;
+        },
+        orElse: () => fail(
+          'The e2e household has no expense in the period of today on a '
+          'live account that is not a debit card.',
+        ),
+      );
+  final account = snapshot().account(accountId)!;
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-accounts')));
+  await _tap(tester, find.byKey(ValueKey('book-filter-option-$accountId')));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  final card = find.byKey(const ValueKey('book-account-card'));
+  await _pumpUntilFound(tester, card);
+  final closing = accountBalanceAt(snapshot(), account, day: period.last)!;
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-account-closing')),
+      matching: find.text(
+        formatSignedMoney(
+          Money(closing, account.currency),
+          AmountTone.neutral,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  final byAccount = matches(BookFilter(accountIds: {accountId}));
+  final strip = find.byKey(const ValueKey('book-table-results'));
+  await tester.scrollUntilVisible(
+    strip,
+    300,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const ValueKey('book-table')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(
+      of: strip,
+      matching: find.text(l10n.bookFilterMatchCount(byAccount)),
+    ),
+    findsOneWidget,
+  );
+  await tester.scrollUntilVisible(
+    card,
+    -300,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const ValueKey('book-table')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '30g-book-filter-account');
+
+  // The steps after see the book as it opens by default, on a compact
+  // window.
+  container.read(bookFilterProvider.notifier).clearAll();
+  container.invalidate(bookSelectionProvider);
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
 
   // Back to the hub.
   router.go(AppRoutes.household);

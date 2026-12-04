@@ -26,6 +26,11 @@ const double periodCardIconSize = 18;
 /// The book shows it for the range it shows: without "Ngày x/y" unless
 /// [showDayOfPeriod], and with "Còn lại" rather than "Còn lại trong Kỳ"
 /// unless [remainingInPeriod].
+///
+/// With a [matchCount], it is the card of the results of the book's search
+/// and filters ("Tổng của kết quả", Story 4.5): its first line says "N
+/// Giao dịch khớp" instead of the range and the day chip, and what remains
+/// is "Còn lại"; [income] and [expense] are those of the results.
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -37,6 +42,7 @@ class PeriodCard extends StatelessWidget {
     this.expense = 0,
     this.showDayOfPeriod = true,
     this.remainingInPeriod = true,
+    this.matchCount,
   });
 
   /// The current period.
@@ -63,6 +69,10 @@ class PeriodCard extends StatelessWidget {
   /// than "Còn lại" (another range).
   final bool remainingInPeriod;
 
+  /// How many rows the book's results have, or `null` for the card of a
+  /// range.
+  final int? matchCount;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -75,7 +85,8 @@ class PeriodCard extends StatelessWidget {
       _day(period.start, language),
       _day(period.end, language),
     );
-    return DecoratedBox(
+    final matchCount = this.matchCount;
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
@@ -86,57 +97,65 @@ class PeriodCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.spaceSm,
-              runSpacing: AppSpacing.spaceXs,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: periodCardIconSize,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.spaceSm),
-                    Flexible(
-                      child: Text(
-                        range,
-                        style: AppTypography.labelLg.copyWith(
-                          color: colors.onSurface,
+            if (matchCount != null)
+              Text(
+                l10n.bookFilterMatchCount(matchCount),
+                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.spaceSm,
+                runSpacing: AppSpacing.spaceXs,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: periodCardIconSize,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.spaceSm),
+                      Flexible(
+                        child: Text(
+                          range,
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurface,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (showDayOfPeriod)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainer,
-                      borderRadius: const BorderRadius.all(
-                        Radius.circular(AppRadius.full),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.space2xs,
-                        horizontal: AppSpacing.spaceSm,
-                      ),
-                      child: Text(
-                        l10n.homePeriodDay(period.dayNumber, period.dayCount),
-                        style: AppTypography.labelMd.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-              ],
-            ),
+                  if (showDayOfPeriod)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(AppRadius.full),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.space2xs,
+                          horizontal: AppSpacing.spaceSm,
+                        ),
+                        child: Text(
+                          l10n.homePeriodDay(period.dayNumber, period.dayCount),
+                          style: AppTypography.labelMd.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             const SizedBox(height: AppSpacing.spaceSmMd),
             Text(
-              remainingInPeriod ? l10n.homePeriodRemaining : l10n.bookRemaining,
+              remainingInPeriod && matchCount == null
+                  ? l10n.homePeriodRemaining
+                  : l10n.bookRemaining,
               style: AppTypography.labelMd.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -180,6 +199,12 @@ class PeriodCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (matchCount == null) return card;
+    return Semantics(
+      container: true,
+      label: l10n.bookResultsTitle,
+      child: card,
     );
   }
 

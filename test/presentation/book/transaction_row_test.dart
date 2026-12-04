@@ -78,7 +78,7 @@ void main() {
       'the fee line, no account in the meta, no separate fee row', (
     tester,
   ) async {
-    await pumpBook(tester);
+    await pumpBook(tester, size: tallCompactSize);
 
     expect(_inRow('tx-ck', find.text('Techcombank → MoMo')), findsOneWidget);
     expect(_inRow('tx-ck', find.text(vi.bookTransferTag)), findsOneWidget);
@@ -136,6 +136,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpBook(
       tester,
+      size: tallCompactSize,
       ledger: TestLedger(
         bookLedger([
           expense(

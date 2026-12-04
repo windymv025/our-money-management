@@ -445,3 +445,155 @@ AccountRangesView accountYears(
     ],
   );
 }
+
+/// What came into and went out of one account over a range of days, by
+/// kind, with its balance before and after (the account card of S14 when
+/// the book is filtered on that account, Story 4.5, FR-7). Amounts are in
+/// minor units of the account's currency, from [accountFlowOf], so
+/// `closing == opening + income - expense + transferIn - transferOut`.
+@immutable
+final class AccountStatement {
+  /// Creates the statement.
+  const new({
+    required this.opening,
+    required this.income,
+    required this.incomeCount,
+    required this.expense,
+    required this.expenseCount,
+    required this.feeCount,
+    required this.transferIn,
+    required this.transferInCount,
+    required this.transferOut,
+    required this.transferOutCount,
+    required this.closing,
+  });
+
+  /// "Số dư đầu": the balance at the end of the day before the range;
+  /// `null` for a debit card.
+  final int? opening;
+
+  /// "Thu": the income (a negative one takes off).
+  final int income;
+
+  /// How many incomes.
+  final int incomeCount;
+
+  /// "Chi": the expense, transfer fees included (a refund takes off).
+  final int expense;
+
+  /// How many expenses that are not transfer fees.
+  final int expenseCount;
+
+  /// How many transfer fees.
+  final int feeCount;
+
+  /// "Chuyển khoản vào": what transfers brought in.
+  final int transferIn;
+
+  /// How many transfers brought money in.
+  final int transferInCount;
+
+  /// "Chuyển khoản ra": what transfers took out.
+  final int transferOut;
+
+  /// How many transfers took money out.
+  final int transferOutCount;
+
+  /// "Số dư cuối": the balance at the end of the last day of the range;
+  /// `null` for a debit card.
+  final int? closing;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountStatement &&
+      other.opening == opening &&
+      other.income == income &&
+      other.incomeCount == incomeCount &&
+      other.expense == expense &&
+      other.expenseCount == expenseCount &&
+      other.feeCount == feeCount &&
+      other.transferIn == transferIn &&
+      other.transferInCount == transferInCount &&
+      other.transferOut == transferOut &&
+      other.transferOutCount == transferOutCount &&
+      other.closing == closing;
+
+  @override
+  int get hashCode => Object.hash(
+    opening,
+    income,
+    incomeCount,
+    expense,
+    expenseCount,
+    feeCount,
+    transferIn,
+    transferInCount,
+    transferOut,
+    transferOutCount,
+    closing,
+  );
+
+  // Amounts stay out of logs: only the counts.
+  @override
+  String toString() =>
+      'AccountStatement($incomeCount, $expenseCount + $feeCount, '
+      '$transferInCount, $transferOutCount)';
+}
+
+/// The statement of [account] over [range] (see [AccountStatement]): each
+/// transaction touching it ([accountFlowOf]) on a day of [range], an income
+/// to "Thu", an expense (a fee too) to "Chi", a transfer to "Chuyển khoản
+/// vào" when it adds and "Chuyển khoản ra" otherwise; the balances at the
+/// end of the day before [range] and of its last day ([accountBalanceAt]).
+AccountStatement accountStatement(
+  LedgerSnapshot snapshot,
+  Account account, {
+  required DayRange range,
+}) {
+  final flows = _AccountFlows(account, snapshot);
+  var income = 0;
+  var incomeCount = 0;
+  var expense = 0;
+  var expenseCount = 0;
+  var feeCount = 0;
+  var transferIn = 0;
+  var transferInCount = 0;
+  var transferOut = 0;
+  var transferOutCount = 0;
+  for (final (:transaction, :flow) in flows.touches) {
+    if (!range.contains(transaction.occurredOn)) continue;
+    switch (transaction) {
+      case Income():
+        income += flow.inflow;
+        incomeCount++;
+      case Expense(:final feeOf):
+        expense += flow.outflow;
+        if (feeOf != null) {
+          feeCount++;
+        } else {
+          expenseCount++;
+        }
+      case Transfer():
+        if (flow.inflow != 0) {
+          transferIn += flow.inflow;
+          transferInCount++;
+        } else {
+          transferOut += flow.outflow;
+          transferOutCount++;
+        }
+    }
+  }
+  return AccountStatement(
+    opening: flows.balanceAt(range.first.addDays(-1)),
+    income: income,
+    incomeCount: incomeCount,
+    expense: expense,
+    expenseCount: expenseCount,
+    feeCount: feeCount,
+    transferIn: transferIn,
+    transferInCount: transferInCount,
+    transferOut: transferOut,
+    transferOutCount: transferOutCount,
+    closing: flows.balanceAt(range.last),
+  );
+}

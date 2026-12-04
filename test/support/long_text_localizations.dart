@@ -533,6 +533,46 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookSummaryTotalSpoken(amount));
 
   @override
+  String bookFilterChip(String field, String value) =>
+      lengthened(_base.bookFilterChip(field, value));
+
+  @override
+  String bookFilterMore(String first, int count) =>
+      lengthened(_base.bookFilterMore(first, count));
+
+  @override
+  String bookFilterAllOfType(String type) =>
+      lengthened(_base.bookFilterAllOfType(type));
+
+  @override
+  String bookFilterClearField(String field) =>
+      lengthened(_base.bookFilterClearField(field));
+
+  @override
+  String bookFilterMatchCount(int count) =>
+      lengthened(_base.bookFilterMatchCount(count));
+
+  @override
+  String bookAccountCardTitle(String account, String range) =>
+      lengthened(_base.bookAccountCardTitle(account, range));
+
+  @override
+  String bookAccountCount(int count) =>
+      lengthened(_base.bookAccountCount(count));
+
+  @override
+  String bookAccountExpenseCount(int count, int fees) =>
+      lengthened(_base.bookAccountExpenseCount(count, fees));
+
+  @override
+  String bookAccountTransferCount(int count) =>
+      lengthened(_base.bookAccountTransferCount(count));
+
+  @override
+  String bookAccountTileSpoken(String label, String amount, String detail) =>
+      lengthened(_base.bookAccountTileSpoken(label, amount, detail));
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

@@ -14,3 +14,14 @@ String formatDay(int year, int month, int day, AppLanguage language) {
     AppLanguage.en => DateFormat.yMMMd('en_US').format(date),
   };
 }
+
+/// The day [month]-[day] without its year, as the user reads it in
+/// [language]: `10/11` in Vietnamese, `Nov 10` in English (the first day of
+/// a range whose last day has the year).
+String formatDayMonth(int month, int day, AppLanguage language) {
+  final date = DateTime.utc(2000, month, day);
+  return switch (language) {
+    AppLanguage.vi => DateFormat('dd/MM', 'en_US').format(date),
+    AppLanguage.en => DateFormat.MMMd('en_US').format(date),
+  };
+}

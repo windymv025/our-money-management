@@ -2,19 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:meta/meta.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/create_household.dart'
     show defaultPeriodStartDay;
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/book_days.dart' hide recentEntries;
 import 'package:our_money/domain/reports/book_days.dart'
     as book_days
     show recentEntries;
+import 'package:our_money/domain/reports/book_filter.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'book_providers.g.dart';
@@ -340,7 +343,8 @@ class BookSelection extends _$BookSelection {
 /// What the book (S13, S14) shows: the [range] of days of the session's
 /// choice ([kind], [BookSelection]) and its [days] ([bookDays]) in
 /// [currency], once the ledger has [loaded], shown as [mode] (from
-/// [focusDay] for the day list).
+/// [focusDay] for the day list), with the search and filters of the
+/// session ([filter]) and the days they keep ([results]).
 @immutable
 final class BookView {
   /// Creates the view.
@@ -355,7 +359,11 @@ final class BookView {
     required List<BookDay> days,
     this.mode = BookViewMode.day,
     this.focusDay,
-  }) : days = List.unmodifiable(days);
+    BookFilter? filter,
+    List<BookDay>? results,
+  }) : days = List.unmodifiable(days),
+       filter = filter ?? BookFilter(),
+       results = results == null ? null : List.unmodifiable(results);
 
   /// The days shown, both ends included.
   final DayRange range;
@@ -389,6 +397,29 @@ final class BookView {
 
   /// The day the day list starts at, or `null` for its top.
   final CalendarDay? focusDay;
+
+  /// The search and filters of the session as they apply to [range]
+  /// ([BookFilter.within]: without days that do not lie within it).
+  final BookFilter filter;
+
+  /// The days of the results of [filter] ([bookDays] with its
+  /// [BookFilter.matcher], over its [BookFilter.effectiveRange]), newest
+  /// first; `null` when [filter] keeps everything. Only the day list and
+  /// the book table show them; the other views always show [days].
+  final List<BookDay>? results;
+
+  /// How many rows the results have ("N Giao dịch khớp"); 0 without
+  /// results.
+  int get resultCount =>
+      results?.fold<int>(0, (sum, day) => sum + day.entries.length) ?? 0;
+
+  /// The income of the results: the sum of their days' income.
+  int get resultIncome =>
+      results?.fold<int>(0, (sum, day) => sum + day.income) ?? 0;
+
+  /// The expense of the results: the sum of their days' expense.
+  int get resultExpense =>
+      results?.fold<int>(0, (sum, day) => sum + day.expense) ?? 0;
 
   /// The income of the range: the sum of the days' income.
   int get income => days.fold(0, (sum, day) => sum + day.income);
@@ -424,7 +455,9 @@ final class BookView {
       other.loaded == loaded &&
       other.mode == mode &&
       other.focusDay == focusDay &&
-      _sameDays(other.days, days);
+      other.filter == filter &&
+      _sameDays(other.days, days) &&
+      _sameResults(other.results, results);
 
   @override
   int get hashCode => Object.hash(
@@ -437,8 +470,18 @@ final class BookView {
     loaded,
     mode,
     focusDay,
+    filter,
     Object.hashAll(days),
+    switch (results) {
+      final results? => Object.hashAll(results),
+      null => null,
+    },
   );
+}
+
+bool _sameResults(List<BookDay>? a, List<BookDay>? b) {
+  if (a == null || b == null) return a == b;
+  return _sameDays(a, b);
 }
 
 bool _sameDays(List<BookDay> a, List<BookDay> b) {
@@ -462,7 +505,9 @@ bool isLedgerLoading(AsyncValue<LedgerState?> state) {
 /// session's choice ([bookSelectionProvider], by default the period of
 /// today), computed from the household's period start day and first day of
 /// the week and the app clock ([bookRangeOf]), and the days of that range
-/// ([bookDays]); `null` while there is no household shown. Not loaded while
+/// ([bookDays]), with the results of the session's search and filters
+/// ([bookFilterProvider], Story 4.5) while they keep less than everything;
+/// `null` while there is no household shown. Not loaded while
 /// the ledger is on its first load ([isLedgerLoading]). Read only from the
 /// household's single ledger ([ledgerStateProvider]), never its own query.
 @riverpod
@@ -489,6 +534,9 @@ BookView? bookView(Ref ref) {
   );
   final ledgerState = ref.watch(ledgerStateProvider);
   final loaded = !isLedgerLoading(ledgerState);
+  final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
+  final filter = ref.watch(bookFilterProvider).within(range);
+  final resultRange = filter.effectiveRange(range);
   return BookView(
     range: range,
     kind: bookShownKindOf(choice),
@@ -499,14 +547,121 @@ BookView? bookView(Ref ref) {
     loaded: loaded,
     mode: choice.mode,
     focusDay: choice.focusDay,
+    filter: filter,
     days: loaded
         ? bookDays(
-            ledgerState.value?.snapshot ?? LedgerSnapshot(),
+            snapshot,
             from: range.first,
             to: range.last,
             mainCurrency: household.currency,
           )
         : const [],
+    results: loaded && filter.isActive
+        ? bookDays(
+            snapshot,
+            from: resultRange.first,
+            to: resultRange.last,
+            mainCurrency: household.currency,
+            where: filter.matcher(snapshot),
+          )
+        : null,
+  );
+}
+
+/// The search and filters of the book in this session ([BookFilter]): by
+/// default none. Back to none when another household opens and when the
+/// user goes to a destination other than the book (the shell clears it);
+/// kept when the view, the range, the orientation or the window size
+/// change. Never stored on the device or the server.
+@Riverpod(keepAlive: true, name: 'bookFilterProvider')
+class BookFilterNotifier extends _$BookFilterNotifier {
+  @override
+  BookFilter build() {
+    ref.watch(
+      currentHouseholdProvider.select((household) => household.value?.id),
+    );
+    return BookFilter();
+  }
+
+  /// Searches the notes for [query] (trimmed when matched).
+  void setQuery(String query) {
+    if (query == state.query) return;
+    state = state.copyWith(query: query);
+  }
+
+  /// Keeps the transactions of the accounts [ids] and of the accounts of
+  /// the [types].
+  void setAccounts(Set<String> ids, Set<AccountType> types) {
+    state = state.copyWith(accountIds: ids, accountTypes: types);
+  }
+
+  /// Keeps the transactions of the categories [ids] and of their
+  /// subcategories.
+  void setCategories(Set<String> ids) {
+    state = state.copyWith(categoryIds: ids);
+  }
+
+  /// Keeps the transactions created by the members [uids].
+  void setCreators(Set<String> uids) {
+    state = state.copyWith(creators: uids);
+  }
+
+  /// Keeps the transactions with one of [tags].
+  void setTags(Set<String> tags) {
+    state = state.copyWith(tags: tags);
+  }
+
+  /// Keeps the transactions of the [kinds].
+  void setKinds(Set<TransactionKind> kinds) {
+    state = state.copyWith(kinds: kinds);
+  }
+
+  /// Keeps the transactions of [days], or of the whole range when `null`.
+  void setDays(DayRange? days) {
+    state = days == null
+        ? state.without(BookFilterField.days)
+        : state.copyWith(days: days);
+  }
+
+  /// Drops the condition of [field].
+  void clear(BookFilterField field) {
+    state = state.without(field);
+  }
+
+  /// Drops the query and every condition.
+  void clearAll() {
+    final none = BookFilter();
+    if (state != none) state = none;
+  }
+}
+
+/// The statement of the one account the book is filtered on (the account
+/// card of S14, [accountStatement]), over the days of the results
+/// ([BookFilter.effectiveRange]) and ignoring the other conditions, so it
+/// matches the account's own details (S26). `null` unless the account chip
+/// holds exactly one live account and no type, and while the book is not
+/// loaded.
+@riverpod
+AccountStatement? bookAccountStatement(Ref ref) {
+  final view = ref.watch(
+    bookViewProvider.select(
+      (view) => view == null || !view.loaded
+          ? null
+          : (range: view.range, filter: view.filter),
+    ),
+  );
+  if (view == null) return null;
+  final filter = view.filter;
+  if (filter.accountIds.length != 1 || filter.accountTypes.isNotEmpty) {
+    return null;
+  }
+  final snapshot = ref.watch(bookSnapshotProvider);
+  final account = snapshot.account(filter.accountIds.single);
+  if (account == null || account.deletedAt != null) return null;
+  return accountStatement(
+    snapshot,
+    account,
+    range: filter.effectiveRange(view.range),
   );
 }
 

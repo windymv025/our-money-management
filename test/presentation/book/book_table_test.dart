@@ -551,7 +551,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpBook(
       tester,
-      size: expandedSize,
+      size: tallExpandedSize,
       overrides: [
         syncIssuesOverride(
           MemorySyncIssuesRepository(

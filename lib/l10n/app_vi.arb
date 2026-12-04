@@ -3750,5 +3750,237 @@
         "type": "String"
       }
     }
+  },
+  "bookSearchLabel": "Tìm theo ghi chú",
+  "@bookSearchLabel": {
+    "description": "Label of the search field of the book (Day view and the book table); it searches the notes of the transactions."
+  },
+  "bookSearchClear": "Xoá từ khoá",
+  "@bookSearchClear": {
+    "description": "Tooltip and screen reader label of the button that clears the search field of the book."
+  },
+  "bookFilterFieldAccounts": "Tài khoản tiền",
+  "@bookFilterFieldAccounts": {
+    "description": "Name of the account filter chip of the book."
+  },
+  "bookFilterFieldCategories": "Danh mục",
+  "@bookFilterFieldCategories": {
+    "description": "Name of the category filter chip of the book."
+  },
+  "bookFilterFieldCreators": "Người tạo",
+  "@bookFilterFieldCreators": {
+    "description": "Name of the filter chip of the book on who created the transactions."
+  },
+  "bookFilterFieldTags": "Tag",
+  "@bookFilterFieldTags": {
+    "description": "Name of the tag filter chip of the book."
+  },
+  "bookFilterFieldKinds": "Loại",
+  "@bookFilterFieldKinds": {
+    "description": "Name of the filter chip of the book on the kind of transaction (income, expense, transfer)."
+  },
+  "bookFilterFieldDays": "Khoảng thời gian",
+  "@bookFilterFieldDays": {
+    "description": "Name of the filter chip of the book on some days of the range shown."
+  },
+  "bookFilterChip": "{field}: {value}",
+  "@bookFilterChip": {
+    "description": "Text of a filter chip of the book; field is the name of the chip (\"Danh mục\"), value what it keeps (\"Tất cả\", \"Techcombank +2\").",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      },
+      "value": {
+        "type": "String",
+        "example": "Tất cả"
+      }
+    }
+  },
+  "bookFilterAll": "Tất cả",
+  "@bookFilterAll": {
+    "description": "Value of a filter chip of the book that keeps everything."
+  },
+  "bookFilterEveryone": "Mọi người",
+  "@bookFilterEveryone": {
+    "description": "Value of the \"created by\" filter chip of the book when it keeps everyone."
+  },
+  "bookFilterWholePeriod": "Cả Kỳ",
+  "@bookFilterWholePeriod": {
+    "description": "Value of the date range filter chip of the book when it keeps the whole period shown, and its choice in the sheet."
+  },
+  "bookFilterWholeRange": "Cả khoảng",
+  "@bookFilterWholeRange": {
+    "description": "Value of the date range filter chip of the book when it keeps the whole range shown (a week, a year or a custom range), and its choice in the sheet."
+  },
+  "bookFilterMore": "{first} +{count}",
+  "@bookFilterMore": {
+    "description": "Value of a filter chip of the book with several choices: the first one and how many others.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Techcombank"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterAllOfType": "Mọi {type}",
+  "@bookFilterAllOfType": {
+    "description": "A choice of the account filter of the book: every account of a type (\"Mọi Quỹ\").",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "example": "Quỹ"
+      }
+    }
+  },
+  "bookFilterByType": "Theo loại",
+  "@bookFilterByType": {
+    "description": "Heading of the choices by account type in the account filter sheet of the book."
+  },
+  "bookFilterByAccount": "Từng Tài khoản tiền",
+  "@bookFilterByAccount": {
+    "description": "Heading of the choices of single accounts in the account filter sheet of the book."
+  },
+  "bookFilterClearField": "Xoá bộ lọc {field}",
+  "@bookFilterClearField": {
+    "description": "Screen reader label and tooltip of the ✕ of an active filter chip of the book; field is the chip name.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      }
+    }
+  },
+  "bookFilterDone": "Xong",
+  "@bookFilterDone": {
+    "description": "Button of a filter sheet of the book that applies the choices."
+  },
+  "bookFilterNoTags": "Chưa có Tag nào.",
+  "@bookFilterNoTags": {
+    "description": "Shown in the tag filter sheet of the book when no transaction has a tag."
+  },
+  "bookFilterPickDays": "Chọn ngày…",
+  "@bookFilterPickDays": {
+    "description": "Choice of the date range filter sheet of the book that opens the date range picker."
+  },
+  "bookFilterMatchCount": "{count} Giao dịch khớp",
+  "@bookFilterMatchCount": {
+    "description": "How many rows the search and filters of the book keep; shown on the results card and the footer of the book table, and announced to screen readers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "bookResultsTitle": "Tổng của kết quả",
+  "@bookResultsTitle": {
+    "description": "Screen reader name of the card (and the footer of the book table) with the totals of the search and filter results of the book."
+  },
+  "bookNoMatchTitle": "Không có Giao dịch khớp.",
+  "@bookNoMatchTitle": {
+    "description": "Title of the empty state of the book when the search and filters keep nothing."
+  },
+  "bookNoMatchBody": "Thử bỏ bớt điều kiện hoặc đổi từ khoá.",
+  "@bookNoMatchBody": {
+    "description": "Body of the empty state of the book when the search and filters keep nothing."
+  },
+  "bookFilterClearAll": "Xoá bộ lọc",
+  "@bookFilterClearAll": {
+    "description": "Button of the empty state of the book that clears the search and every filter."
+  },
+  "bookAccountCardTitle": "{account} · {range}",
+  "@bookAccountCardTitle": {
+    "description": "Title of the account card of the book table when it is filtered on one account; account is its name, range the days (\"05/11/2026 – 04/12/2026\").",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "Techcombank"
+      },
+      "range": {
+        "type": "String",
+        "example": "05/11/2026 – 04/12/2026"
+      }
+    }
+  },
+  "bookAccountOpening": "Số dư đầu",
+  "@bookAccountOpening": {
+    "description": "Label of the tile of the account card of the book table with the balance before the range."
+  },
+  "bookAccountTransferIn": "Chuyển khoản vào",
+  "@bookAccountTransferIn": {
+    "description": "Label of the tile of the account card of the book table with what internal transfers brought in."
+  },
+  "bookAccountTransferOut": "Chuyển khoản ra",
+  "@bookAccountTransferOut": {
+    "description": "Label of the tile of the account card of the book table with what internal transfers took out."
+  },
+  "bookAccountClosing": "Số dư cuối",
+  "@bookAccountClosing": {
+    "description": "Label of the balance at the end of the range on the account card of the book table."
+  },
+  "bookAccountCount": "{count} Giao dịch",
+  "@bookAccountCount": {
+    "description": "Under the income tile of the account card of the book table: how many transactions.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookAccountExpenseCount": "{count} Giao dịch + {fees} phí chuyển khoản",
+  "@bookAccountExpenseCount": {
+    "description": "Under the expense tile of the account card of the book table: how many expenses and how many transfer fees.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "11"
+      },
+      "fees": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "bookAccountTransferCount": "{count} Chuyển khoản",
+  "@bookAccountTransferCount": {
+    "description": "Under a transfer tile of the account card of the book table: how many transfers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "bookAccountFormula": "Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính vào Chi.",
+  "@bookAccountFormula": {
+    "description": "The formula line of the account card of the book table."
+  },
+  "bookAccountTileSpoken": "{label}: {amount}, {detail}",
+  "@bookAccountTileSpoken": {
+    "description": "What a screen reader says for a tile of the account card of the book table (\"Số dư đầu: 18.240.000 đồng, 05/11/2026\").",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Số dư đầu"
+      },
+      "amount": {
+        "type": "String",
+        "example": "18.240.000 đồng"
+      },
+      "detail": {
+        "type": "String",
+        "example": "05/11/2026"
+      }
+    }
+  },
+  "bookAccountNoBalance": "không có số dư riêng",
+  "@bookAccountNoBalance": {
+    "description": "What a screen reader says instead of the balance of a debit card on the account card of the book table (it shows \"—\")."
   }
 }

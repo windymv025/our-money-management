@@ -9,6 +9,7 @@ import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -56,12 +57,25 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// Goes to tab [index]; tapping the selected tab returns to its root.
-  void _goTab(int index) => navigationShell.goBranch(
-    index,
-    initialLocation: index == navigationShell.currentIndex,
-  );
+  void _goTab(int index) {
+    _leaveBook(index);
+    navigationShell.goBranch(
+      index,
+      initialLocation: index == navigationShell.currentIndex,
+    );
+  }
+
+  /// Clears the book's search and filters when the user goes to a
+  /// destination of branch [index] other than the book (EXPERIENCE: they
+  /// are not kept once the user leaves the book).
+  void _leaveBook(int index) {
+    if (index != AppDestination.book.branchIndex) {
+      ref.read(bookFilterProvider.notifier).clearAll();
+    }
+  }
 
   void _goDestination(BuildContext context, AppDestination destination) {
+    _leaveBook(destination.branchIndex);
     if (destination.isTabRoot) {
       _goTab(destination.branchIndex);
     } else {

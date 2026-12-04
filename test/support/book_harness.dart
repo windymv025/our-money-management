@@ -25,6 +25,14 @@ import 'shell_harness.dart';
 
 // Helpers of the book tests (Story 3.10).
 
+/// A compact window tall enough to build the search field, the filter
+/// chips, the Period card and three rows of the day list (Story 4.5).
+const Size tallCompactSize = Size(360, 1000);
+
+/// An expanded window tall enough to build the search field, the filter
+/// chips, the Period card and the rows of the book table (Story 4.5).
+const Size tallExpandedSize = Size(1280, 1000);
+
 /// The day of [testNow], a Tuesday: "Thứ Ba, 24/11/2026".
 final CalendarDay bookToday = CalendarDay(2026, 11, 24);
 

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
@@ -8,6 +9,8 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
@@ -22,7 +25,10 @@ import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
@@ -907,6 +913,83 @@ void main() {
             find.byKey(const ValueKey('book-range-custom')),
             findsOneWidget,
           );
+        });
+
+        testWidgets('S13 "Ngày" searched and filtered on every chip, a '
+            'filter sheet, and no match (Story 4.5)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              'long',
+              name: 'Tài khoản tiết kiệm Techcombank chi nhánh Hà Nội',
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            (bookExpense as Expense).copyWith(tags: ['Gia đình']),
+            bookIncome,
+            (bookTransfer as Transfer).copyWith(to: owned('long')),
+            bookFee,
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/book',
+            ledger: MemoryLedgerBackend(server),
+          );
+          ProviderScope.containerOf(tester.element(find.byType(BookBody)))
+              .read(bookFilterProvider.notifier)
+            ..setAccounts({'long', bookBankId}, {AccountType.fund})
+            ..setCategories({bookFoodId})
+            ..setCreators({'uid-lan', 'test-uid'})
+            ..setTags({'Gia đình'})
+            ..setKinds({TransactionKind.expense, TransactionKind.income})
+            ..setDays(
+              DayRange(CalendarDay(2026, 11, 10), CalendarDay(2026, 11, 28)),
+            );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          // Scrolls the row of chips (only) to [chip].
+          Future<void> revealChip(Finder chip) async {
+            final element = tester.element(chip);
+            await Scrollable.of(element).position
+                .ensureVisible(element.renderObject!, alignment: 0.5);
+            await tester.pumpAndSettle();
+          }
+
+          for (final field in BookFilterField.values) {
+            await revealChip(find.byKey(ValueKey('book-filter-${field.name}')));
+            expect(tester.takeException(), isNull, reason: field.name);
+          }
+          // The sheet of the categories, parents and subcategories.
+          final categories = find.byKey(
+            const ValueKey('book-filter-categories'),
+          );
+          await revealChip(categories);
+          await tester.tap(categories);
+          await tester.pumpAndSettle();
+          expect(find.byType(BookFilterSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('book-filter-done')));
+          await tester.pumpAndSettle();
+          // No match: the card at 0 and the empty state, below the header.
+          await tester.enterText(
+            find.byKey(const ValueKey('book-search')),
+            'không có ghi chú nào như thế này',
+          );
+          await tester.pumpAndSettle();
+          await scrollBookTo(
+            tester,
+            find.byKey(const ValueKey('book-no-match')),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
         });
 
         testWidgets('S26 by day, by period and by year, and the balance '
