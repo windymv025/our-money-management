@@ -6,6 +6,8 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
@@ -260,6 +262,47 @@ void main() {
     expect(pathOf(tester), AppRoutes.signIn);
     expect(find.byType(HouseholdExitGate), findsOneWidget);
     expect(find.text(vi.householdExitConfirm), findsNothing);
+  });
+
+  testWidgets('the chosen owner leaves while step 1 is open: the choice is '
+      '"Tự động" again and no owner is sent', (tester) async {
+    final account = FakeAccountRepository();
+    final members = FakeMembersRepository();
+    await _pump(tester, account: account, members: members);
+    await _openStep1(tester);
+    await tester.tap(_owner(testHouseholdId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lan · ${vi.roleEditor}').last);
+    await tester.pumpAndSettle();
+
+    members.emitMembers([
+      for (final member in testMembers)
+        if (member.uid == 'uid-lan')
+          HouseholdMember(
+            uid: member.uid,
+            displayName: member.displayName,
+            role: member.role,
+            status: MemberStatus.left,
+          )
+        else
+          member,
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(
+        of: _owner(testHouseholdId),
+        matching: find.text(vi.deleteUserAccountOwnerAuto),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(_goOn());
+    await tester.tap(_goOn());
+    await tester.pumpAndSettle();
+    await _tapConfirm(tester);
+
+    expect(account.calls, [<String, String>{}]);
   });
 
   testWidgets('"Tự động" sends no owner', (tester) async {

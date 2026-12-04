@@ -856,6 +856,7 @@
   "deleteUserAccountPendingBody": "{count, plural, one{1 change on this device has not synced yet. If you delete your account now, it is discarded.} other{{count} changes on this device have not synced yet. If you delete your account now, they are discarded.}}",
   "deleteUserAccountOwnerLabel": "New owner of {household}",
   "deleteUserAccountOwnerAuto": "Automatic",
+  "deleteUserAccountOwnerOption": "{name} · {role}",
   "deleteUserAccountOwnerRule": "Automatic: the editor who joined first; with no editor, the member who joined first. Never a child member.",
   "deleteUserAccountLoading": "Loading your households…",
   "deleteUserAccountHouseholdUnnamed": "A household",

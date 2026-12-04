@@ -4725,6 +4725,18 @@
   "@deleteUserAccountOwnerAuto": {
     "description": "Step 1 of deleting the account: the default choice of the new owner, picked by the rule below it."
   },
+  "deleteUserAccountOwnerOption": "{name} · {role}",
+  "@deleteUserAccountOwnerOption": {
+    "description": "Step 1 of deleting the account: one member offered as the new owner, by name and role, such as \"Lan · Người ghi\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
   "deleteUserAccountOwnerRule": "Tự động: Người ghi vào Hộ sớm nhất; không có Người ghi thì Thành viên vào Hộ sớm nhất. Không bao giờ là Thành viên trẻ em.",
   "@deleteUserAccountOwnerRule": {
     "description": "Step 1 of deleting the account: the rule of the automatic choice of the new owner."

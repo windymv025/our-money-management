@@ -285,8 +285,12 @@ class _OwnerChoice extends StatelessWidget {
     final style = AppTypography.bodyLg.copyWith(
       color: context.appColors.onSurface,
     );
+    // A chosen member who left is no longer offered: back to "Tự động".
+    final shown = candidates.any((member) => member.uid == value)
+        ? value
+        : _automaticOwner;
     return DropdownButtonFormField<String>(
-      initialValue: value,
+      initialValue: shown,
       isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: [
@@ -298,8 +302,10 @@ class _OwnerChoice extends StatelessWidget {
           DropdownMenuItem(
             value: member.uid,
             child: Text(
-              '${member.displayName ?? l10n.membersUnnamed} · '
-              '${roleLabel(l10n, member.role)}',
+              l10n.deleteUserAccountOwnerOption(
+                member.displayName ?? l10n.membersUnnamed,
+                roleLabel(l10n, member.role),
+              ),
               style: style,
             ),
           ),
