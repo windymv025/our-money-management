@@ -34,7 +34,11 @@
 #   marker commits and an open PR.
 #
 # Usage (Git Bash, from anywhere in the repo):
-#   tool/automation/run_epic.sh <epic-number> [--batch] [--max-stories N] [--dry-run]
+#   tool/automation/run_epic.sh <epic-number> [--batch] [--max-stories N] [--through STORY] [--dry-run]
+#
+# --through STORY (e.g. 5.5) ends the epic at that story: later stories are
+# left as they are, and in --batch the review, QA and PR cover only the
+# stories up to it. Use it when a last story waits on manual steps.
 #
 # Environment:
 #   ANDROID_DEVICE      device id for the automation tests (default: first
@@ -63,7 +67,7 @@ if [ -z "${RUN_EPIC_COPY:-}" ]; then
 fi
 LOCAL_CI=${LOCAL_CI:-0}
 EMULATOR_PID=""
-trap 'stop_emulator; rm -f "$0" "$LOCAL_CI_SCRIPT" 2>/dev/null || true' EXIT
+trap '! declare -F stop_emulator >/dev/null || stop_emulator; rm -f "$0" "$LOCAL_CI_SCRIPT" 2>/dev/null || true' EXIT
 
 usage() {
   awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
@@ -74,9 +78,11 @@ EPIC=""
 MAX_STORIES=0
 DRY_RUN=0
 BATCH=0
+THROUGH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --max-stories) MAX_STORIES=$2; shift 2 ;;
+    --through) THROUGH=$2; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --batch) BATCH=1; shift ;;
     -h|--help) usage ;;
@@ -85,6 +91,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$EPIC" ] || usage
+# The story number inside the epic that --through stops at (5.5 -> 5).
+THROUGH_NUM=""
+if [ -n "$THROUGH" ]; then
+  [[ "$THROUGH" =~ ^$EPIC\.([0-9]+)$ ]] || { echo "--through must be a story of epic $EPIC, like $EPIC.3" >&2; exit 1; }
+  THROUGH_NUM=${BASH_REMATCH[1]}
+fi
 
 MAX_CI_FIXES=${MAX_CI_FIXES:-3}
 MAX_TURNS=${MAX_TURNS:-300}
@@ -158,12 +170,15 @@ guard_after_session() {
 
 # ---------------------------------------------------------- sprint status
 
-# Prints "<key> <status>" for the first story of the epic that is not done.
+# Prints "<key> <status>" for the first story of the epic that is not done,
+# ignoring stories after --through.
 next_story() {
-  awk -v epic="$EPIC" '
+  awk -v epic="$EPIC" -v through="$THROUGH_NUM" '
     /^development_status:/ { ds = 1; next }
     ds && $0 ~ ("^  " epic "-[0-9]+[a-z]*-") {
       key = $1; sub(/:$/, "", key)
+      split(key, part, "-")
+      if (through != "" && part[2] + 0 > through + 0) exit
       if ($2 != "done") { print key, $2; exit }
     }
   ' "$STATUS_FILE"
@@ -667,6 +682,23 @@ mark_story_done() {
   log "story $LABEL done on $BRANCH"
 }
 
+# The epic's spec files, without those after --through.
+epic_specs() {
+  local f n
+  for f in "$SPEC_DIR"/spec-"$EPIC"-*.md; do
+    [ -e "$f" ] || continue
+    n=$(basename "$f" | sed -E "s/^spec-$EPIC-([0-9]+).*/\1/")
+    [ -z "$THROUGH_NUM" ] || [ "$n" -le "$THROUGH_NUM" ] || continue
+    printf '%s ' "$f"
+  done
+}
+
+# Tells the epic sessions which stories are out of scope with --through.
+scope_note() {
+  [ -n "$THROUGH" ] || return 0
+  printf '\nThis run ends epic %s at story %s: later stories are not part of it. Their spec files and plan commits may be on the branch; leave them as they are, do not review, test or implement them, and say in the PR text that they follow in a later PR.' "$EPIC" "$THROUGH"
+}
+
 # Phase markers are empty commits, so a rerun skips finished epic phases.
 phase_done() { [ -n "$(git log main..HEAD --format=%s -F --grep "chore(epic-$EPIC): $1 done")" ]; }
 mark_phase() { git commit -q --allow-empty -m "chore(epic-$EPIC): $1 done"; }
@@ -678,7 +710,7 @@ epic_review() {
   [ -s "$report" ] || stop "the security review wrote no report to $report"
   require_clean_tree
 
-  run_claude review "Review all of epic $EPIC on branch $BRANCH against main (the diff main...HEAD). Its stories are in: $SPEC
+  run_claude review "Review all of epic $EPIC on branch $BRANCH against main (the diff main...HEAD). Its stories are in: $SPEC$(scope_note)
 1. Run /bmad-code-review on that diff.
 2. In this same session, fix every high or medium finding from it and from the security review in $report, and commit
    each fix. Fix low findings when cheap; list the rest, with reasons, in $REVIEW_NOTES.
@@ -697,7 +729,7 @@ epic_qa() {
   device=$(android_device)
   [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
   start_emulator
-  run_claude qa "/bmad-qa-generate-e2e-tests for the user-facing features of epic $EPIC on branch $BRANCH. Stories: $SPEC
+  run_claude qa "/bmad-qa-generate-e2e-tests for the user-facing features of epic $EPIC on branch $BRANCH. Stories: $SPEC$(scope_note)
 Do all of this in this one session:
 1. Add or extend automation tests in integration_test/ so every user-facing flow of the epic is covered end to end,
    calling takeScreenshot (integration_test/support/screenshots.dart) at the steps worth seeing. They run against the
@@ -784,7 +816,7 @@ run_batch() {
 
   NUM=epic-$EPIC
   LABEL="epic $EPIC"
-  SPEC=$(ls "$SPEC_DIR"/spec-"$EPIC"-*.md 2>/dev/null | tr '\n' ' ')
+  SPEC=$(epic_specs)
   if [ -z "$PR" ]; then
     phase_done review || epic_review
     phase_done qa || epic_qa
@@ -792,7 +824,7 @@ run_batch() {
   fi
   ci_with_fixes
   merge_pr
-  log "epic $EPIC merged and deployed to dev. Next: run bmad-retrospective."
+  log "epic $EPIC${THROUGH:+ through story $THROUGH} merged and deployed to dev. Next: ${THROUGH:+the later stories, then }bmad-retrospective."
 }
 
 # ------------------------------------------------------------------- main
@@ -816,7 +848,7 @@ while :; do
   STATUS=""
   read -r KEY STATUS < <(next_story) || true
   if [ -z "${KEY:-}" ]; then
-    log "epic $EPIC: every story is done. Next: run bmad-retrospective."
+    log "epic $EPIC: every story${THROUGH:+ through $THROUGH} is done. Next: ${THROUGH:+the later stories, then }bmad-retrospective."
     break
   fi
   NUM=$(printf '%s' "$KEY" | grep -o -E '^[0-9]+-[0-9]+[a-z]*')
