@@ -18,6 +18,7 @@ import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
@@ -655,6 +656,38 @@ void main() {
         ..listen(currentHouseholdProvider, (_, _) {});
       await tester.pump();
       // The ledger is loaded: only the missing household stops the export.
+      expect(container.read(ledgerStateProvider).value?.loaded, isTrue);
+      expect(container.read(currentHouseholdProvider).hasValue, isTrue);
+      final controller = container.read(exportControllerProvider.notifier);
+
+      final shared = await controller.run(
+        const ExportRequest(format: ExportFormat.json, range: null),
+        vi,
+      );
+
+      expect(shared, isFalse);
+      expect(container.read(exportControllerProvider), ExportStatus.failed);
+      expect(sharer.shares, isEmpty);
+    });
+
+    testWidgets("while the members' names are not loaded: fails at once "
+        'and shares nothing', (tester) async {
+      final sharer = FakeFileSharer();
+      final container = ProviderContainer(
+        overrides: [
+          TestLedger(_jsonLedger()).override,
+          currentHouseholdProvider.overrideWith(
+            (_) => Stream.value(testHousehold()),
+          ),
+          memberNamesProvider.overrideWith((_) => const Stream.empty()),
+          fileSharerProvider.overrideWithValue(sharer),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+        ..listen(ledgerStateProvider, (_, _) {})
+        ..listen(currentHouseholdProvider, (_, _) {});
+      await tester.pump();
       expect(container.read(ledgerStateProvider).value?.loaded, isTrue);
       expect(container.read(currentHouseholdProvider).hasValue, isTrue);
       final controller = container.read(exportControllerProvider.notifier);

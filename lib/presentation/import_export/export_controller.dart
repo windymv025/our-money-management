@@ -75,7 +75,8 @@ class ExportController extends _$ExportController {
   /// [ExportStatus.failed]. The files are made a frame later, so the
   /// progress shows first. While the ledger is on its first load (or has
   /// none to give), it fails at once rather than share empty tables; so
-  /// does a JSON export while no household is shown.
+  /// does a JSON export while no household is shown, or while the members'
+  /// names are not loaded (the file would lose them).
   ///
   /// [ExportFormat.json] makes one file of every entity, whatever the
   /// range ([encodeLedgerJson], [ledgerJsonFile]).
@@ -140,9 +141,13 @@ class ExportController extends _$ExportController {
       state = ExportStatus.failed;
       return false;
     }
+    final memberNames = ref.read(memberNamesProvider).value;
+    if (memberNames == null) {
+      state = ExportStatus.failed;
+      return false;
+    }
     state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
-    final memberNames = ref.read(memberNamesProvider).value ?? const {};
     final today = ref.read(appTodayProvider);
     final now = ref.read(appClockProvider)();
     final sharer = ref.read(fileSharerProvider);
