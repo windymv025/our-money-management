@@ -17,4 +17,12 @@ void main() {
     expect(formatDay(2026, 12, 31, AppLanguage.vi), '31/12/2026');
     expect(formatDay(2028, 2, 29, AppLanguage.en), 'Feb 29, 2028');
   });
+
+  test('a day without its year: dd/MM in Vietnamese, MMM d in English', () {
+    expect(formatDayMonth(11, 10, AppLanguage.vi), '10/11');
+    expect(formatDayMonth(1, 5, AppLanguage.vi), '05/01');
+    expect(formatDayMonth(11, 10, AppLanguage.en), 'Nov 10');
+    expect(formatDayMonth(1, 5, AppLanguage.en), 'Jan 5');
+    expect(formatDayMonth(2, 29, AppLanguage.en), 'Feb 29');
+  });
 }
