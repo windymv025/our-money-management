@@ -1880,7 +1880,7 @@ Phạm vi: P1, theo năm tầng Q14; mỗi epic chỉ dựa vào các epic trư�
 
 ### Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 Người trong nhà cài app Android hoặc mở bản web trên iPhone, đăng nhập bằng Google/email, đồng ý xử lý dữ liệu, và thấy app tiếng Việt với khung điều hướng đúng thiết kế. Story 1.1 dựng khung theo seed của spine (dev/prod, flavor, CI với job Google Play tắt, lint, Crashlytics theo đồng ý, App Check, token/theme DESIGN).
-**FRs covered:** FR-1, FR-21, FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng)
+**FRs covered:** FR-1, FR-21, FR-25 (chủ đề màu, Story 1.11), FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng)
 
 ### Epic 2: Một Hộ chung, đúng người đúng quyền
 Minh tạo Hộ, mời Lan qua Zalo, Lan vào bằng iPhone; Vai trò được áp ở máy chủ; thay đổi của Hộ hiện trên máy kia trong vài giây và xem được khi mất mạng. Gồm Security Rules + test Emulator, 6 Command Hộ/Thành viên, `memberships` (nền cho Quỹ riêng).
@@ -1944,7 +1944,7 @@ Màu Thu/Chi, màn mở đầu Ngày/Lịch, độ trong suốt widget, đặt l
 
 Người trong nhà cài app Android hoặc mở bản web trên iPhone, đăng nhập bằng Google/email, đồng ý xử lý dữ liệu, chọn ngôn ngữ và cỡ chữ, và thấy app tiếng Việt với khung điều hướng đúng thiết kế. Epic này dựng khung dự án theo seed của spine; chưa có Hộ (Epic 2) và chưa có sổ (Epic 3).
 
-**FRs:** FR-1, FR-21, FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng) · **NFR:** NFR-3, NFR-6, NFR-8, NFR-10, NFR-11, NFR-L10N-1, NFR-L10N-2 · **Kiến trúc:** Seed, Stack, Conv, AD-1, AD-14, AD-15, AD-16, AD-17, AD-18, AD-24, chất lượng & CI · **UX-DR:** UX-DR1–UX-DR13, UX-DR29, UX-DR118–UX-DR123, UX-DR126, UX-DR140, UX-DR141, UX-DR144, UX-DR146, UX-DR173 (Ngôn ngữ, Hiển thị), UX-DR175, UX-DR295–UX-DR302, UX-DR312–UX-DR314, UX-DR317, UX-DR322, UX-DR341–UX-DR345, UX-DR391–UX-DR398
+**FRs:** FR-1, FR-21, FR-25 (chủ đề màu), FR-36, FR-43, FR-44, FR-45 · **CR:** CR-1 (đồng ý + bằng chứng) · **NFR:** NFR-3, NFR-6, NFR-8, NFR-10, NFR-11, NFR-L10N-1, NFR-L10N-2 · **Kiến trúc:** Seed, Stack, Conv, AD-1, AD-14, AD-15, AD-16, AD-17, AD-18, AD-24, chất lượng & CI · **UX-DR:** UX-DR1–UX-DR13, UX-DR29, UX-DR118–UX-DR123, UX-DR126, UX-DR140, UX-DR141, UX-DR144, UX-DR146, UX-DR173 (Ngôn ngữ, Hiển thị), UX-DR175, UX-DR295–UX-DR302, UX-DR312–UX-DR314, UX-DR317, UX-DR322, UX-DR341–UX-DR345, UX-DR391–UX-DR398
 **UX-DR bổ sung (rà độ phủ):** UX-DR137 (K), UX-DR257, UX-DR273
 
 ### Story 1.1: Khung app Flutter chạy được trên Android và web
@@ -2252,6 +2252,51 @@ So that tôi chặn được bản app cũ có lỗi và điều khiển tính n
 **Given** phiên bản app thấp hơn `min_app_version`
 **When** mở app
 **Then** hiện S7 chặn toàn bộ app, kể cả xem [ASSUMPTION], có nút cập nhật (Android mở Google Play; web tải lại để lấy bản mới qua service worker) (FR-36, UX-DR146, AD-18)
+
+### Story 1.11: Chủ đề màu deepBlue mặc định và bộ chọn chủ đề
+
+As a Người dùng,
+I want app mặc định dùng chủ đề navy deepBlue và tôi chọn được chủ đề màu khác trong Cài đặt,
+So that app trông chuyên nghiệp, dễ chịu và hợp gu của tôi.
+
+**Acceptance Criteria:**
+
+**Given** `flex_color_scheme` 9.0.0 (ghim đúng phiên bản, dùng chung `material_ui`)
+**When** dựng theme sáng và tối
+**Then** `ThemeData` được tạo bằng `FlexThemeData.light`/`dark` từ `FlexScheme` của chủ đề đang chọn, mặc định `FlexScheme.deepBlue`; mọi tham số của `flex_color_scheme` (surface mode, blend level, sub-theme) nằm ở một chỗ trong `lib/presentation/theme/` và dùng chung cho mọi chủ đề; bo góc và viền theo token radius của DESIGN.md (FR-25, DESIGN §Chủ đề màu)
+**And** các token mang nghĩa (Thu, Chi, Chuyển khoản, chờ đồng bộ, biểu đồ, lỗi) vẫn lấy từ file token, không đổi theo chủ đề; màu thương hiệu và màu nền lấy từ `ColorScheme` của chủ đề, không còn mã hex riêng
+
+**Given** danh sách chủ đề app cho chọn
+**When** chạy test độ tương phản
+**Then** với mỗi chủ đề, ở cả sáng lẫn tối, mọi cặp bắt buộc ở DESIGN §Độ tương phản đều đạt ngưỡng, kể cả chữ Thu/Chi trên `surface` và `surface-container-lowest`; chủ đề không đạt thì không có trong danh sách (UX-DR14–UX-DR18)
+**And** 5 chủ đề miễn phí (deepBlue, bigStone, money, indigoM3, sakura) bắt buộc phải đạt; nếu một chủ đề không đạt thì dừng story ở trạng thái blocked và báo chủ sản phẩm, không tự thay chủ đề khác
+
+**Given** Cài đặt › Hiển thị (S34)
+**When** mở "Chủ đề màu"
+**Then** thấy lưới chủ đề, mỗi ô có tên và mẫu màu ở chế độ đang dùng; deepBlue có nhãn "Mặc định"; chủ đề đang dùng có dấu chọn; 5 chủ đề miễn phí xếp đầu; tên và nhãn đi qua ARB (`vi`, `en`) (FR-25, FR-43)
+**And** chọn một chủ đề miễn phí thì app đổi ngay, không tải lại, có chuyển màu mượt (tắt khi hệ thống bật giảm chuyển động, UX-DR13)
+
+**Given** một chủ đề trả phí
+**When** Người dùng chưa có quyền Gói trả phí
+**Then** ô hiện khoá và nhãn "Premium · sắp có"; chạm vào mở sheet giải thích chủ đề này thuộc Gói trả phí, sẽ có sau; không có nút mua, không đổi chủ đề (FR-25, FR-33)
+**And** quyền dùng chủ đề trả phí đi qua một port `ThemeEntitlement` trong `domain/`; ở P1–P2, adapter luôn trả "Miễn phí" vì chưa bán Gói; adapter P3 đọc `households/{hid}/server/plan` theo mô hình entitlement P3 (AD-5, AD-6, spine Deferred)
+
+**Given** Người dùng đổi chủ đề
+**When** lưu
+**Then** lưu tên `FlexScheme` vào `users/{uid}.theme_scheme`; thiết bị khác của Người dùng đổi theo khi đồng bộ; không đổi chủ đề của Thành viên khác (AD-3, FR-25)
+**And** Rules cho chính người dùng ghi field này với giá trị là chuỗi ngắn; có test Rules
+
+**Given** `theme_scheme` là chủ đề trả phí mà Người dùng không còn quyền dùng, hoặc là tên app không biết (bản app khác, chủ đề đã bỏ)
+**When** dựng theme
+**Then** app hiện deepBlue nhưng không xoá lựa chọn đã lưu, để có quyền lại thì chủ đề cũ quay về
+
+**Given** chế độ Sáng / Tối / Theo hệ thống (Story 1.7) và màu Thu/Chi (Story 13.1)
+**When** đổi chủ đề
+**Then** hai cài đặt này giữ nguyên và áp lên chủ đề mới
+
+**Given** mọi màn hình đã có
+**When** chạy golden
+**Then** golden được sinh lại với deepBlue ở sáng, tối, cỡ chữ 100% và 200% (Windows và Linux); có thêm golden cho màn "Chủ đề màu" và sheet "Premium · sắp có"
 
 ## Epic 2: Một Hộ chung, đúng người đúng quyền
 
@@ -4034,7 +4079,7 @@ So that tôi đọc sổ nhanh như đã quen trên Money Manager.
 **Given** Cài đặt › Hiển thị (S34)
 **When** mở "Màu Thu/Chi"
 **Then** chọn từ bộ cặp màu định sẵn, không có bộ chọn màu tự do; mỗi cặp có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `surface` và `surface-container-lowest` ở cả sáng lẫn tối; không cho Thu và Chi trùng cặp; xem trước `+5.000.000 ₫` / `−392.000 ₫` ở cả hai chế độ; có "Khôi phục mặc định" (FR-25, UX-DR4, UX-DR320)
-**And** bộ cặp màu cụ thể được dựng và kiểm độ tương phản bằng test trong story này
+**And** bộ cặp màu cụ thể được dựng và kiểm độ tương phản bằng test trong story này, trên nền của mọi chủ đề chọn được (Story 1.11)
 
 **Given** chọn một cặp
 **When** áp

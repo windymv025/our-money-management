@@ -448,6 +448,7 @@ Thành viên có thể xem sổ theo nhiều cách, tìm theo ghi chú, lọc th
 - Ghi chú theo ngày (FR-55) hiện ở cách xem Ngày và Lịch; dòng chuyển số dư từ Kỳ trước (FR-54) hiện khi Hộ bật.
 - Mỗi Người dùng chọn màn mở đầu của sổ: Ngày hoặc Lịch. `[ASSUMPTION: theo từng Người dùng]`
 - Mỗi Người dùng đổi được màu hiển thị Thu và Chi (mặc định theo thiết kế). (Theo Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
+- Mỗi Người dùng chọn được chủ đề màu của app trong Cài đặt; mặc định là chủ đề navy deepBlue. Có 5 chủ đề miễn phí (deepBlue, bigStone, money, indigoM3, sakura); các chủ đề còn lại cần Gói trả phí (§5). Trước khi bán Gói trả phí (P3), các chủ đề trả phí hiện khoá với nhãn "sắp có". Chủ đề không đổi màu Thu/Chi và không đổi chế độ sáng/tối. (Quyết định của chủ sản phẩm, 05/12/2026; không có trong Money Manager.) `[ASSUMPTION: theo từng Người dùng]`
 - Tìm kiếm theo ghi chú cũng tìm trong Ghi chú theo ngày (FR-55).
 - Lọc nhiều điều kiện cùng lúc lấy những Giao dịch thoả tất cả điều kiện; danh sách kết quả hiện tổng Thu và tổng Chi của kết quả (cùng quy tắc Chuyển khoản như trên) và chọn được tất cả kết quả để sửa hàng loạt (FR-52). `[ASSUMPTION]`
 - Tìm kiếm và lọc không trả về Thu/Chi trong Quỹ riêng của người khác, và không lọc được theo Quỹ riêng của người khác (FR-13).
@@ -715,6 +716,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | Xu hướng nhiều khoảng (FR-24), xuất Excel (FR-31) | Có | Có | Có |
 | Báo cáo nâng cao: so sánh Kỳ theo Danh mục, xuất PDF; Ngân sách nâng cao (FR-27) | Không `[ASSUMPTION]` | Có `[ASSUMPTION]` | Có `[ASSUMPTION]` |
 | Đa tiền tệ (FR-11) | Có | Có | Có |
+| Chủ đề màu (FR-25) | 5 chủ đề | Mọi chủ đề | Mọi chủ đề |
 
 - **Đồng bộ luôn miễn phí** (nguyên tắc 4, §1.1).
 - **Gói trả phí đi theo người mua** (quyết định của chủ sản phẩm): một Thành viên mua và áp cho một Hộ mình chọn; cả Hộ dùng chung quyền lợi (quy tắc ở FR-33, FR-34).
@@ -776,7 +778,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]`
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
 - **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 đã chốt theo năm tầng, không cắt phạm vi (Q14).
 - **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
 - **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.

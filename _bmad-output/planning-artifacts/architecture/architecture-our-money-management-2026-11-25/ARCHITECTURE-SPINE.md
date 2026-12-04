@@ -92,7 +92,7 @@ flowchart LR
     - Chuyển **ra** khỏi `pf:{m}` chỉ do người giữ `m` tạo.
     - Chuyển **vào** `pf:{m}` do mọi Thành viên được ghi tạo, khi `m` đang `active` và `accepts_private_transfers = true` (Q15).
   - Quỹ đang là Quỹ nhận mặc định không lưu trữ được.
-  - Dữ liệu chỉ của một người dùng (gợi ý ghi chú, cài đặt nhắc, thiết bị và token push, màn mở đầu, màu Thu/Chi, ngôn ngữ, cỡ chữ) nằm ở `users/{uid}/…`.
+  - Dữ liệu chỉ của một người dùng (gợi ý ghi chú, cài đặt nhắc, thiết bị và token push, màn mở đầu, màu Thu/Chi, chủ đề màu, ngôn ngữ, cỡ chữ) nằm ở `users/{uid}/…`.
   - Khi membership kết thúc (rời Hộ, bị xoá, xoá tài khoản), Command **xoá hẳn** vùng riêng của nó. Chuyển khoản cũ vẫn hiện "Quỹ riêng" với người khác (FR-6).
 
 ### AD-4 — Bí danh Quỹ riêng: giải khi đọc ở adapter, đặt lại khi ghi ở LedgerWriter
@@ -424,6 +424,7 @@ flowchart LR
 | firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
 | flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
+| flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
 | firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
 | firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
@@ -559,6 +560,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold` | AD-15, AD-25, AD-5, AD-16 |
 | Đồng ý, chính sách, quyền dữ liệu (CR-1..CR-10) | `consent`; `recordConsent`; website công khai (FR-48) | AD-24, AD-17, AD-16 |
 | Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
+| Chủ đề màu (FR-25) | `presentation/theme` + `users/{uid}.theme_scheme` + port `ThemeEntitlement` (adapter P1–P2 luôn Miễn phí) | AD-1, AD-3; P3: AD-5, AD-6 |
 | Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
@@ -568,7 +570,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 
 | Hạng mục | Lý do để sau / khi nào quyết |
 | --- | --- |
-| Mô hình entitlement (Gói đi theo người mua), webhook RevenueCat, Command bị giới hạn bởi Gói | P3; AD-5, AD-6 đã chốt khuôn. Quyết trước epic P3 |
+| Mô hình entitlement (Gói đi theo người mua), webhook RevenueCat, Command bị giới hạn bởi Gói; quyền dùng chủ đề màu trả phí của một Người dùng khi Gói áp cho Hộ (FR-25) `[ASSUMPTION: mặc định là Hộ đang mở có Gói trả phí]` | P3; AD-5, AD-6 đã chốt khuôn. Quyết trước epic P3 |
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
 | Quảng cáo AdMob | P3; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |

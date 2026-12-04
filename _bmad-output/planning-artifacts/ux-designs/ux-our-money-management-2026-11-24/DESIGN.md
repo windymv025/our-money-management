@@ -7,8 +7,13 @@ sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
 name: OurMoney
-description: Sổ thu chi chung của một Hộ gia đình Việt Nam. Ghi nhẹ như nhắn tin, số tiền rõ ràng, riêng tư được tôn trọng. Hệ thiết kế lấy từ Stitch ("OurMoney Vietnam Design System", roundness 8) đã được chấp nhận, theo chủ đề màu A.
+description: Sổ thu chi chung của một Hộ gia đình Việt Nam. Ghi nhẹ như nhắn tin, số tiền rõ ràng, riêng tư được tôn trọng. Hệ thiết kế lấy từ Stitch ("OurMoney Vietnam Design System", roundness 8) đã được chấp nhận; chủ đề màu mặc định deepBlue (flex_color_scheme), từ 2026-12-05.
 colors:
+  # Since 2026-12-05 (sprint-change-proposal-2026-12-05.md): the brand and surface keys (primary*, secondary,
+  # surface*, on-surface*, outline*, inverse-*) come from the ColorScheme of the selected theme, built with
+  # flex_color_scheme (default FlexScheme.deepBlue). Their hex values below are colour theme A, kept for
+  # reference until Story 1.11 is done. The semantic keys (income*, expense*, transfer, pending*, error*,
+  # chart-*) stay the source of truth and do not change with the theme.
   # Colour theme A (accepted 2026-11-25, mockups/color-themes.html variation A).
   # Light mode = keys without suffix. Dark mode = the same key + '-dark' (spec: separate kebab-case tokens).
   # Components reference the base key only; in dark mode a reference to colors.X resolves to colors.X-dark.
@@ -874,7 +879,7 @@ Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền, th
 
 **Sáng và tối.** Mỗi màu có hai token: tên gốc cho chế độ sáng và tên gốc + `-dark` cho chế độ tối. Thành phần và EXPERIENCE.md chỉ tham chiếu tên gốc; khi Người dùng chọn chế độ tối (FR-25), mọi tham chiếu `colors.X` lấy giá trị `colors.X-dark`. Cùng quy tắc cho nhóm `elevation`. Các vai trò không có trong phương án A mang `[ASSUMPTION]` trong frontmatter (xem bảng giả định cuối EXPERIENCE.md).
 
-- **Jade (`{colors.primary}` `#0F766E` · tối `#4FD1C0`)** — màu thương hiệu duy nhất. Nút chính, nút ghi [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại (dương) trên Period card. Không dùng để tô số tiền Thu.
+- **Jade (`{colors.primary}` `#0F766E` · tối `#4FD1C0`)** — màu thương hiệu duy nhất. *Từ 2026-12-05: màu thương hiệu là `primary` của chủ đề đang chọn (mặc định navy deepBlue `#223A5E` · tối `#748BAC`, xem §Chủ đề màu); các vai trò bên dưới giữ nguyên.* Nút chính, nút ghi [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại (dương) trên Period card. Không dùng để tô số tiền Thu.
 - **Amber (`{colors.secondary}` = `{colors.pending}` `#D97706` · tối `#F59E0B`)** — **chỉ** cho Pending sync và chỗ cần chú ý. Không dùng cho Chi, không dùng trong biểu đồ (bảng màu biểu đồ V1 không có cam), không dùng trang trí, không dùng cho thông báo.
 - **Income — hai token.** `{colors.income}` (`#10B981` · tối `#34D399`) cho biểu tượng, chấm, nền tint. `{colors.income-text}` (`#047857` · tối `#6EE7B7`) cho mọi số tiền Thu dạng chữ, có dấu `+`; cũng là màu của khoản hoàn tiền (Chi âm) — luôn kèm tag "Hoàn".
 - **Expense — hai token.** `{colors.expense}` (`#F43F5E` · tối `#FB7185`) cho biểu tượng, chấm, nền tint. `{colors.expense-text}` (`#BE123C` · tối `#FDA4AF`) cho mọi số tiền Chi dạng chữ, có dấu `−` (U+2212), và cho **mọi số âm**: Còn lại âm, Số dư âm, tổng nhóm âm, tổng âm (quyết định 25/11/2026). Không dùng `{colors.error}` cho Chi.
@@ -893,7 +898,20 @@ Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền, th
 - **Màu Thu/Chi do Người dùng chọn (FR-25):** chỉ chọn từ bộ cặp màu định sẵn; mỗi cặp có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `{colors.surface-container-lowest}` và `{colors.surface}` ở **cả hai chế độ** (như cặp `income-text` / `income`). Không cho chọn cùng một màu cho Thu và Chi. Bộ cặp màu cụ thể: `[ASSUMPTION]` dựng khi làm màn S34. Hành vi ở EXPERIENCE.md.
 - **Trạng thái chọn** (view-switcher, segmented-tabs, type-selector, bottom-nav) dùng nền `{colors.primary}` đạt ≥ 3:1 so với rãnh/nền **và** chữ đậm hoặc biểu tượng tô đặc — không chỉ đổi màu chữ.
 
+### Chủ đề màu (từ 2026-12-05)
+
+Quyết định của chủ sản phẩm ([sprint-change-proposal-2026-12-05.md](../../sprint-change-proposal-2026-12-05.md)): màu thương hiệu và màu nền lấy từ một chủ đề của `flex_color_scheme` 9.0.0, không còn là mã hex cố định.
+
+- **Mặc định:** `FlexScheme.deepBlue` (navy; primary `#223A5E` · tối `#748BAC`).
+- **Người dùng chọn chủ đề** ở Cài đặt › Hiển thị (S34), theo từng Người dùng (FR-25). 5 chủ đề miễn phí: deepBlue, bigStone, money, indigoM3, sakura. Các chủ đề khác cần Gói trả phí; trước P3 chúng hiện khoá với nhãn "Premium · sắp có".
+- **Mọi chủ đề dùng chung tham số dạng** (surface mode, blend level, sub-theme); bo góc và viền theo token `rounded` ở trên. Đổi hình dạng component là việc riêng, chưa quyết.
+- **Màu mang nghĩa không đổi theo chủ đề:** `income*`, `expense*`, `transfer`, `pending*`, `error*`, `chart-*` vẫn lấy từ frontmatter.
+- **Độ tương phản:** mọi chủ đề app cho chọn phải đạt các cặp bắt buộc ở bảng bên dưới, ở cả sáng lẫn tối; chủ đề không đạt thì không có trong danh sách.
+- **Màu tối:** quy tắc "không suy ra màu tối bằng code" không áp cho màu của chủ đề (thư viện sinh cả hai chế độ), vẫn áp cho token mang nghĩa.
+
 ### Độ tương phản (WCAG 2.x)
+
+*Từ 2026-12-05: bảng là danh sách cặp bắt buộc; giá trị đo bên dưới là của chủ đề A, không còn là kết quả hiện hành. Story 1.11 đo lại bằng test cho từng chủ đề.*
 
 Ngưỡng: chữ thường 4.5:1; chữ lớn (≥ 24px, hoặc ≥ 18.66px đậm) và thành phần không phải chữ 3:1. Số tiền trong hàng Giao dịch là `{typography.headline-sm}` 18px đậm — **dưới** ngưỡng chữ lớn, nên áp 4.5:1. Tỷ lệ tính theo công thức độ chói tương đối WCAG 2.x, làm tròn 2 chữ số.
 
