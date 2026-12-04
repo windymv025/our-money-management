@@ -8,7 +8,9 @@ import 'package:our_money/domain/transactions/transaction.dart';
 /// The income and the expense of [snapshot] from [from] to [to] (both
 /// days included, by `occurredOn` only, AD-9), in minor units of
 /// [mainCurrency] (Story 3.9, FR-24): the sum of [incomeExpenseShare] of
-/// every transaction in that range.
+/// every transaction in that range. With [excludeAdjustments] (the reports'
+/// "Loại Giao dịch điều chỉnh khỏi Thu/Chi", Story 4.7), balance
+/// adjustments are left out.
 ///
 /// Computed every time, never stored (AD-11).
 ({int income, int expense}) incomeExpenseTotals(
@@ -16,13 +18,19 @@ import 'package:our_money/domain/transactions/transaction.dart';
   required CalendarDay from,
   required CalendarDay to,
   required String mainCurrency,
+  bool excludeAdjustments = false,
 }) {
   var income = 0;
   var expense = 0;
   for (final transaction in snapshot.transactions) {
     final day = transaction.occurredOn;
     if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
-    final share = incomeExpenseShare(transaction, snapshot, mainCurrency);
+    final share = incomeExpenseShare(
+      transaction,
+      snapshot,
+      mainCurrency,
+      excludeAdjustments: excludeAdjustments,
+    );
     if (share == null) continue;
     income += share.income;
     expense += share.expense;
@@ -42,13 +50,20 @@ import 'package:our_money/domain/transactions/transaction.dart';
 /// - an income adds to `income`, an expense (a transfer fee too) to
 ///   `expense`; a negative amount (a refund) takes off as it is;
 /// - an amount in another currency is converted at its `fxToMain`
-///   ([convertMoney]); without a valid rate it is left out.
+///   ([convertMoney]); without a valid rate it is left out;
+/// - with [excludeAdjustments] (only the reports pass it, Story 4.7), a
+///   balance adjustment ([TransactionOrigin.adjustment]) adds nothing.
 ({int income, int expense})? incomeExpenseShare(
   Transaction transaction,
   LedgerSnapshot snapshot,
-  String mainCurrency,
-) {
+  String mainCurrency, {
+  bool excludeAdjustments = false,
+}) {
   if (transaction is Transfer) return null;
+  if (excludeAdjustments &&
+      transaction.origin == TransactionOrigin.adjustment) {
+    return null;
+  }
   if (!ledgerVisibility(transaction, snapshot).isShown) return null;
   final minor = _inMain(transaction, mainCurrency);
   if (minor == null) return null;

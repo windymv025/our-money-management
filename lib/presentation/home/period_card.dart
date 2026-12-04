@@ -31,6 +31,9 @@ const double periodCardIconSize = 18;
 /// and filters ("Tổng của kết quả", Story 4.5): its first line says "N
 /// Giao dịch khớp" instead of the range and the day chip, and what remains
 /// is "Còn lại"; [income] and [expense] are those of the results.
+///
+/// A [note] is a third scope line under the two (the reports' "Đã loại
+/// Giao dịch điều chỉnh", Story 4.7).
 class PeriodCard extends StatelessWidget {
   /// Creates the card.
   const new({
@@ -43,6 +46,7 @@ class PeriodCard extends StatelessWidget {
     this.showDayOfPeriod = true,
     this.remainingInPeriod = true,
     this.matchCount,
+    this.note,
   });
 
   /// The current period.
@@ -73,6 +77,10 @@ class PeriodCard extends StatelessWidget {
   /// range.
   final int? matchCount;
 
+  /// A third scope line under "Không gồm Chuyển khoản nội bộ" and "Không
+  /// gồm Quỹ riêng của người khác", or `null` for none.
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -86,6 +94,7 @@ class PeriodCard extends StatelessWidget {
       _day(period.end, language),
     );
     final matchCount = this.matchCount;
+    final note = this.note;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
@@ -169,6 +178,12 @@ class PeriodCard extends StatelessWidget {
             ),
             Text(l10n.homePeriodScopeTransfers, style: caption),
             Text(l10n.homePeriodScopePrivateFunds, style: caption),
+            if (note != null)
+              Text(
+                note,
+                key: const ValueKey('period-card-note'),
+                style: caption,
+              ),
             const SizedBox(height: AppSpacing.spaceSmMd),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

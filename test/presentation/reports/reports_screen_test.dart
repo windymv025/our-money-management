@@ -148,9 +148,8 @@ void main() {
 
   testWidgets('first open: "Báo cáo" selected, the other two dimmed and not '
       'tappable, the current period, "Tóm tắt" with the card and its two '
-      'scope lines, then Danh mục · Chi with the chart and the rows', (
-    tester,
-  ) async {
+      'scope lines, the adjustments switch off, then the four breakdown tabs '
+      'and Danh mục · Chi with the chart and the rows', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
 
@@ -215,7 +214,26 @@ void main() {
     ];
     expect(ys, orderedEquals([...ys]..sort()));
 
-    // Danh mục · Tài khoản tiền · Quỹ · Người tạo, only the first usable.
+    // The switch, off, between the card and the breakdown tabs.
+    final adjustments = find.byKey(const ValueKey('reports-adjustments'));
+    expect(
+      tester.getSemantics(adjustments),
+      isSemantics(
+        label: vi.reportsExcludeAdjustments,
+        hasToggledState: true,
+        isToggled: false,
+      ),
+    );
+    expect(
+      tester.getTopLeft(adjustments).dy,
+      inExclusiveRange(
+        tester.getTopLeft(_summary).dy,
+        tester.getTopLeft(_breakdownTabs).dy,
+      ),
+    );
+    expect(find.byKey(const ValueKey('period-card-note')), findsNothing);
+
+    // Danh mục · Tài khoản tiền · Quỹ · Người tạo, every one usable.
     final tabs = [
       for (final tab in ReportsTab.values)
         find.byKey(ValueKey('reports-breakdown-${tab.name}')),
@@ -226,10 +244,21 @@ void main() {
       tester.getSemantics(tabs.first),
       isSemantics(label: vi.reportsBreakdownCategory, isSelected: true),
     );
-    expect(
-      tester.getSemantics(tabs[1]),
-      isSemantics(label: vi.reportsBreakdownAccount, isEnabled: false),
-    );
+    for (final (index, label) in [
+      vi.reportsBreakdownAccount,
+      vi.reportsBreakdownFund,
+      vi.reportsBreakdownCreator,
+    ].indexed) {
+      expect(
+        tester.getSemantics(tabs[index + 1]),
+        isSemantics(
+          label: label,
+          isButton: true,
+          isSelected: false,
+          hasTapAction: true,
+        ),
+      );
+    }
     expect(
       tester.getSemantics(_expense),
       isSemantics(label: vi.categoryKindExpense, isSelected: true),
@@ -316,7 +345,7 @@ void main() {
     expect(_table, findsOneWidget);
     expect(_inside(_toggle, find.text(vi.reportsShowChart)), findsOneWidget);
     for (final heading in [
-      vi.reportsTableCategory,
+      vi.reportsBreakdownCategory,
       vi.reportsTableAmount,
       vi.reportsTableShare,
     ]) {

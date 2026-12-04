@@ -61,6 +61,7 @@ import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
+import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
@@ -956,8 +957,9 @@ void main() {
 
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
     // the domain adds them up, a row per category of the expense with its
-    // amount, a row opened, then Thu, then "Xem dạng bảng". It ends on the
-    // hub.
+    // amount, a row opened, then Thu, then "Xem dạng bảng". Story 4.7: the
+    // tabs Tài khoản tiền, Quỹ and Người tạo as the domain computes them,
+    // and the card without balance adjustments. It ends on the hub.
     await _reports(tester, binding, l10n);
     _expectHub(tester, l10n);
 
@@ -5052,7 +5054,11 @@ Future<void> _bookFilter(
 /// khác", its Thu and Chi are those of [incomeExpenseTotals]; on Danh mục ·
 /// Chi a row per row of [categoryBreakdown], its whole amount, and a row
 /// with subcategories opens; Thu shows the income rows; "Xem dạng bảng"
-/// shows the table. Ends on the hub, the reports back to their default.
+/// shows the table. Story 4.7: Tài khoản tiền · Chi has a row per row of
+/// [accountBreakdown] with its amount; Quỹ a row per [fundFlows] with its
+/// four cells; Người tạo a row for the user; "Loại Giao dịch điều chỉnh
+/// khỏi Thu/Chi" makes the card [incomeExpenseTotals] without adjustments,
+/// with its note. Ends on the hub, the reports back to their default.
 Future<void> _reports(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -5171,6 +5177,114 @@ Future<void> _reports(
     await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
     expect(find.byKey(const ValueKey('reports-chart-bar')), findsOneWidget);
   }
+
+  // 5. Tài khoản tiền · Chi: a row per account, its whole amount; they add
+  // up to the expense of the card.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
+  await _tap(tester, find.byKey(const ValueKey('reports-kind-expense')));
+  final byAccount = accountBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: CategoryKind.expense,
+  );
+  expect(byAccount.total, totals.expense);
+  Future<void> expectShare(String key, ReportShare share) async {
+    final found = find.byKey(ValueKey(key));
+    await _pumpUntilFound(tester, found);
+    await Scrollable.ensureVisible(tester.element(found), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: found,
+        matching: find.text(figure(share.amount, CategoryKind.expense)),
+      ),
+      findsOneWidget,
+      reason: key,
+    );
+  }
+
+  for (final share in byAccount.rows) {
+    await expectShare('reports-account-${share.id}', share);
+  }
+  await tester.drag(
+    find.byKey(const ValueKey('reports-body')),
+    const Offset(0, 5000),
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '31c-reports-account');
+
+  // 6. Quỹ: a row per fund, its four cells.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-fund')));
+  final funds = fundFlows(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  if (funds.isEmpty) {
+    expect(find.byKey(const ValueKey('reports-fund-empty')), findsOneWidget);
+  }
+  for (final fund in funds) {
+    final found = find.byKey(ValueKey('reports-fund-${fund.accountId}'));
+    await _pumpUntilFound(tester, found);
+    await Scrollable.ensureVisible(tester.element(found), alignment: 0.5);
+    await tester.pumpAndSettle();
+    for (final (cell, text) in [
+      ('income', figure(fund.income, CategoryKind.income)),
+      ('expense', figure(fund.expense, CategoryKind.expense)),
+      ('deposit', formatMoney(Money(fund.deposit, 'VND'), language)),
+      ('withdrawal', formatMoney(Money(fund.withdrawal, 'VND'), language)),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('reports-fund-${fund.accountId}-$cell')),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+        reason: '${fund.accountId} $cell',
+      );
+    }
+  }
+  await takeScreenshot(binding, tester, '31d-reports-fund');
+
+  // 7. Người tạo · Chi: a row for the user, with their expense.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-creator')));
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final byCreator = creatorBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: CategoryKind.expense,
+  );
+  expect(byCreator.total, totals.expense);
+  final mine = byCreator.rows.where((share) => share.id == uid).firstOrNull;
+  if (mine != null) await expectShare('reports-creator-$uid', mine);
+  await takeScreenshot(binding, tester, '31e-reports-creator');
+
+  // 8. "Loại Giao dịch điều chỉnh khỏi Thu/Chi": the card without balance
+  // adjustments, and its note; then counted again.
+  final adjustments = find.byKey(const ValueKey('reports-adjustments'));
+  await _tap(tester, adjustments);
+  final withoutAdjustments = incomeExpenseTotals(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    excludeAdjustments: true,
+  );
+  final excluded = tester.widget<PeriodCard>(summary);
+  expect(excluded.income, withoutAdjustments.income);
+  expect(excluded.expense, withoutAdjustments.expense);
+  expect(find.text(l10n.reportsAdjustmentsExcluded), findsOneWidget);
+  await Scrollable.ensureVisible(tester.element(summary));
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '31f-reports-no-adjustments');
+  await _tap(tester, adjustments);
+  expect(tester.widget<PeriodCard>(summary).income, totals.income);
+  expect(find.text(l10n.reportsAdjustmentsExcluded), findsNothing);
 
   // The steps after see the reports as they open by default.
   container.invalidate(reportsSelectionProvider);

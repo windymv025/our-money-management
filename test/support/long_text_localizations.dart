@@ -585,8 +585,8 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.reportsDetailHeading(tab));
 
   @override
-  String reportsChartTitle(String kind) =>
-      lengthened(_base.reportsChartTitle(kind));
+  String reportsChartTitle(String kind, String tab) =>
+      lengthened(_base.reportsChartTitle(kind, tab));
 
   @override
   String reportsChartLargest(
@@ -619,6 +619,21 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String reportsSubcategorySpoken(String name, String amount) =>
       lengthened(_base.reportsSubcategorySpoken(name, amount));
+
+  @override
+  String reportsFundCellSpoken(String label, String amount) =>
+      lengthened(_base.reportsFundCellSpoken(label, amount));
+
+  @override
+  String reportsFundRowSpoken(
+    String name,
+    String income,
+    String expense,
+    String deposit,
+    String withdrawal,
+  ) => lengthened(
+    _base.reportsFundRowSpoken(name, income, expense, deposit, withdrawal),
+  );
 
   @override
   String transactionDetailBy(String name, String moment) =>

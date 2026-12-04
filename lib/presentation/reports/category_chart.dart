@@ -205,16 +205,17 @@ class _BarPainter extends CustomPainter {
   }
 }
 
-/// DESIGN `chart-frame` of the category breakdown (UX-DR125, UX-DR19 to
-/// UX-DR22) on `surface-container-lowest`: the title "Chi theo Danh mục"
-/// ("Thu theo Danh mục") with the total of [breakdown] on the right, a line
-/// of text that sums it up ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%", from
-/// its [CategoryBreakdown.largest]), then one 100% horizontal stacked bar,
-/// a part per row above 0, in its colour ([ChartSlot]), [categoryBarGap]
-/// apart: tapping a part calls [onCategoryTap] with its category. The bar
-/// is left out of the screen reader tree: "Xem dạng bảng" puts in its place
-/// a table of the rows (Danh mục · Số tiền · Tỷ lệ), each row one item for
-/// screen readers, and "Xem dạng biểu đồ" brings the bar back.
+/// DESIGN `chart-frame` of a breakdown by category, account or creator
+/// (UX-DR125, UX-DR155, UX-DR19 to UX-DR22) on `surface-container-lowest`:
+/// the title "Chi theo <[tabLabel]>" ("Chi theo Danh mục", "Thu theo Người
+/// tạo") with the total of [breakdown] on the right, a line of text that
+/// sums it up ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%", from its
+/// [ChartBreakdown.largest]), then one 100% horizontal stacked bar, a part
+/// per row above 0, in its colour ([ChartSlot]), [categoryBarGap] apart:
+/// tapping a part calls [onRowTap] with its row's ID. The bar is left out
+/// of the screen reader tree: "Xem dạng bảng" puts in its place a table of
+/// the rows (<[tabLabel]> · Số tiền · Tỷ lệ), each row one item for screen
+/// readers, and "Xem dạng biểu đồ" brings the bar back.
 ///
 /// Only for a breakdown with a row above 0. Names come from [nameOf].
 class CategoryChart extends StatefulWidget {
@@ -222,14 +223,19 @@ class CategoryChart extends StatefulWidget {
   const new({
     super.key,
     required this.breakdown,
+    required this.tabLabel,
     required this.currency,
     required this.language,
     required this.nameOf,
-    this.onCategoryTap,
+    this.onRowTap,
   });
 
   /// The rows shown.
-  final CategoryBreakdown breakdown;
+  final ChartBreakdown breakdown;
+
+  /// The name of the breakdown ("Danh mục", "Tài khoản tiền", "Người
+  /// tạo"), in the title and the first column of the table.
+  final String tabLabel;
 
   /// The ISO 4217 code of the household's main currency.
   final String currency;
@@ -237,11 +243,11 @@ class CategoryChart extends StatefulWidget {
   /// The language of the numbers.
   final AppLanguage language;
 
-  /// The name of a category of the breakdown.
-  final String Function(String categoryId) nameOf;
+  /// The name of a row of the breakdown, by its ID.
+  final String Function(String id) nameOf;
 
-  /// Called with the category of the part tapped.
-  final ValueChanged<String>? onCategoryTap;
+  /// Called with the ID of the row of the part tapped.
+  final ValueChanged<String>? onRowTap;
 
   @override
   State<CategoryChart> createState() => _CategoryChartState();
@@ -263,14 +269,14 @@ class _CategoryChartState extends State<CategoryChart> {
     final title = Semantics(
       container: true,
       label: l10n.reportsRowSpoken(
-        l10n.reportsChartTitle(kind),
+        l10n.reportsChartTitle(kind, widget.tabLabel),
         amountSpokenLabel(l10n, language, total, tone),
       ),
       excludeSemantics: true,
       child: _NameAndAmount(
         stacked: stacked,
         name: Text(
-          l10n.reportsChartTitle(kind),
+          l10n.reportsChartTitle(kind, widget.tabLabel),
           style: AppTypography.labelLg.copyWith(color: colors.onSurface),
         ),
         amount: Text(
@@ -290,7 +296,7 @@ class _CategoryChartState extends State<CategoryChart> {
             container: true,
             label: l10n.reportsChartLargest(
               kind,
-              widget.nameOf(largest.categoryId),
+              widget.nameOf(largest.id),
               spokenMoney(
                 l10n,
                 language,
@@ -302,7 +308,7 @@ class _CategoryChartState extends State<CategoryChart> {
             child: Text(
               l10n.reportsChartLargest(
                 kind,
-                widget.nameOf(largest.categoryId),
+                widget.nameOf(largest.id),
                 formatMoney(Money(largest.amount, widget.currency), language),
                 largest.percent ?? 0,
               ),
@@ -331,6 +337,7 @@ class _CategoryChartState extends State<CategoryChart> {
             if (_table)
               _ChartTable(
                 breakdown: breakdown,
+                tabLabel: widget.tabLabel,
                 currency: widget.currency,
                 language: language,
                 nameOf: widget.nameOf,
@@ -356,8 +363,8 @@ class _CategoryChartState extends State<CategoryChart> {
     );
   }
 
-  /// The stacked bar, out of the screen reader tree; tapping a part opens
-  /// its category in the list.
+  /// The stacked bar, out of the screen reader tree; tapping a part shows
+  /// its row in the list.
   Widget _bar(AppColors colors) {
     final rows = [
       for (final row in widget.breakdown.rows)
@@ -379,7 +386,7 @@ class _CategoryChartState extends State<CategoryChart> {
                 right: places[index].right,
               ),
           ];
-          final onTap = widget.onCategoryTap;
+          final onTap = widget.onRowTap;
           return GestureDetector(
             key: const ValueKey('reports-chart-bar'),
             behavior: HitTestBehavior.opaque,
@@ -390,7 +397,7 @@ class _CategoryChartState extends State<CategoryChart> {
                     for (final (index, part) in parts.indexed) {
                       if (x >= part.left - categoryBarGap / 2 &&
                           x <= part.right + categoryBarGap / 2) {
-                        onTap(rows[index].categoryId);
+                        onTap(rows[index].id);
                         return;
                       }
                     }
@@ -413,23 +420,25 @@ class _CategoryChartState extends State<CategoryChart> {
   }
 }
 
-/// The figures of the chart as a table: Danh mục · Số tiền · Tỷ lệ, a row
-/// per top-level row, each one item for screen readers ("Ăn uống, Chi
-/// 7.600.000 đồng, 38%"). [stacked]: the amount and the share under the
-/// name.
+/// The figures of the chart as a table: <[tabLabel]> · Số tiền · Tỷ lệ, a
+/// row per row of the breakdown, each one item for screen readers ("Ăn
+/// uống, Chi 7.600.000 đồng, 38%"). [stacked]: the amount and the share
+/// under the name.
 class _ChartTable extends StatelessWidget {
   const new({
     required this.breakdown,
+    required this.tabLabel,
     required this.currency,
     required this.language,
     required this.nameOf,
     required this.stacked,
   });
 
-  final CategoryBreakdown breakdown;
+  final ChartBreakdown breakdown;
+  final String tabLabel;
   final String currency;
   final AppLanguage language;
-  final String Function(String categoryId) nameOf;
+  final String Function(String id) nameOf;
   final bool stacked;
 
   @override
@@ -481,7 +490,7 @@ class _ChartTable extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: line(
-            name: Text(l10n.reportsTableCategory, style: headingStyle),
+            name: Text(tabLabel, style: headingStyle),
             amount: Text(
               l10n.reportsTableAmount,
               textAlign: stacked ? TextAlign.start : TextAlign.end,
@@ -501,8 +510,8 @@ class _ChartTable extends StatelessWidget {
             label: _spoken(l10n, row, tone),
             excludeSemantics: true,
             child: line(
-              key: ValueKey('reports-chart-row-${row.categoryId}'),
-              name: Text(nameOf(row.categoryId), style: cellStyle),
+              key: ValueKey('reports-chart-row-${row.id}'),
+              name: Text(nameOf(row.id), style: cellStyle),
               amount: Text(
                 formatSignedMoney(Money(row.amount, currency), tone, language),
                 textAlign: stacked ? TextAlign.start : TextAlign.end,
@@ -532,9 +541,9 @@ class _ChartTable extends StatelessWidget {
     );
   }
 
-  String _spoken(AppLocalizations l10n, CategoryShare row, AmountTone tone) {
+  String _spoken(AppLocalizations l10n, ChartShare row, AmountTone tone) {
     final base = l10n.reportsRowSpoken(
-      nameOf(row.categoryId),
+      nameOf(row.id),
       amountSpokenLabel(l10n, language, Money(row.amount, currency), tone),
     );
     final percent = row.percent;

@@ -1000,6 +1000,114 @@ void main() {
           );
         });
 
+        testWidgets('S16 "Báo cáo" by account and by fund, adjustments left '
+            'out (Story 4.7)', (tester) async {
+          const fundId = 'acc-fund';
+          final server = MemoryLedgerServer();
+          for (final account in [
+            ...bookAccounts,
+            account(
+              fundId,
+              name: 'Quỹ tiết kiệm mua nhà của cả gia đình',
+              type: AccountType.fund,
+            ),
+          ]) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            bookExpense,
+            bookIncome,
+            bookTransfer,
+            bookFee,
+            expense(
+              'big',
+              amount: vnd(123456789000),
+              categoryId: bookMarketId,
+              account: owned(fundId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 7),
+            ),
+            transfer(
+              'fund-in',
+              amount: vnd(987654321000),
+              from: owned(bookBankId),
+              to: owned(fundId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 8),
+            ),
+            income(
+              'adjust',
+              amount: vnd(50000),
+              categoryId: bookSalaryId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 9),
+              origin: TransactionOrigin.adjustment,
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/reports',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final body = find.byKey(const ValueKey('reports-body'));
+          Future<void> scrollThrough() async {
+            for (var i = 0; i < 10; i++) {
+              await tester.drag(body, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+            await tester.drag(body, const Offset(0, 5000));
+            await tester.pumpAndSettle();
+          }
+
+          Future<void> tap(Finder finder) async {
+            await Scrollable.ensureVisible(
+              tester.element(finder),
+              alignment: 0.5,
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(finder);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+
+          await tap(find.byKey(const ValueKey('reports-adjustments')));
+          expect(
+            find.byKey(const ValueKey('period-card-note')),
+            findsOneWidget,
+          );
+          await tap(find.byKey(const ValueKey('reports-breakdown-account')));
+          expect(
+            find.byKey(const ValueKey('reports-account-$fundId')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-chart-toggle')));
+          expect(
+            find.byKey(const ValueKey('reports-chart-table')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-breakdown-fund')));
+          expect(
+            find.byKey(const ValueKey('reports-fund-$fundId')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-breakdown-creator')));
+          expect(
+            find.byKey(const ValueKey('reports-creator-test-uid')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+        });
+
         testWidgets('S13 "Ngày" searched and filtered on every chip, a '
             'filter sheet, and no match (Story 4.5)', (tester) async {
           final server = MemoryLedgerServer();

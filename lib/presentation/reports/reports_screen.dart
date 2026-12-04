@@ -4,9 +4,10 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
-    show bookSnapshotProvider;
+    show bookSnapshotProvider, memberNamesProvider;
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart'
     show categoryKindLabel;
@@ -15,7 +16,9 @@ import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
+import 'package:our_money/presentation/reports/fund_flow_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
+import 'package:our_money/presentation/reports/share_list.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -31,6 +34,10 @@ Widget reportsBody(BuildContext context, EdgeInsets padding) =>
 /// Height of the indicator under the selected top tab (DESIGN
 /// `primary-tabs`).
 const double primaryTabIndicatorHeight = 3;
+
+/// Minimum height of the row of the switch "Loại Giao dịch điều chỉnh khỏi
+/// Thu/Chi".
+const double reportsSwitchMinHeight = 64;
 
 /// The name of the breakdown [tab].
 String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
@@ -49,18 +56,27 @@ String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
 ///   the other two dimmed, not tappable (Epic 10);
 /// - its own [ReportRangeSelector] (apart from the book's range);
 /// - "Tóm tắt" and the [PeriodCard] of the range: Thu, Chi, Còn lại ("Còn
-///   lại trong Kỳ" for a period) and its two scope lines;
-/// - the `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo (only
-///   "Danh mục" so far, Story 4.7 brings the others) and Chi · Thu;
-/// - "Biểu đồ" and the [CategoryChart] (none without a row above 0);
-/// - "Chi tiết theo Danh mục" and the [CategoryBreakdownList]; tapping a
-///   part of the chart opens its row there and scrolls to it.
+///   lại trong Kỳ" for a period) and its two scope lines, and a third one,
+///   "Đã loại Giao dịch điều chỉnh", while balance adjustments are left
+///   out;
+/// - the switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (`reports-
+///   adjustments`, off by default, kept for the session): on, the card and
+///   every breakdown leave balance adjustments out (Story 4.7);
+/// - the `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo and,
+///   but on Quỹ, Chi · Thu (one choice for the three tabs);
+/// - Danh mục, Tài khoản tiền, Người tạo: "Biểu đồ" and the
+///   [CategoryChart] (none without a row above 0), then "Chi tiết theo"
+///   the tab and the rows: the [CategoryBreakdownList] (two levels) or the
+///   [ShareList]; tapping a part of the chart shows its row there. While
+///   the members' names load, Người tạo shows a [BookSkeleton] instead;
+/// - Quỹ: no chart, "Chi tiết theo Quỹ" and the [FundFlowList].
 ///
 /// - While the household or the ledger has its first load: the
 ///   [BookSkeleton].
-/// - A range where no income or expense counts (only transfers, say): the
-///   card at 0 and "Không có Giao dịch trong khoảng này", without the tabs,
-///   the chart or the list; the range can still change.
+/// - A range where no income or expense counts and no fund has a row (only
+///   transfers between other accounts, say): the card at 0 and "Không có
+///   Giao dịch trong khoảng này", without the tabs, the chart or the list;
+///   the range can still change and the switch stays.
 /// - No household, or one that cannot be read: the reports' own empty
 ///   state.
 ///
@@ -80,6 +96,7 @@ class ReportsBody extends ConsumerStatefulWidget {
 
 class _ReportsBodyState extends ConsumerState<ReportsBody> {
   final GlobalKey<CategoryBreakdownListState> _list = GlobalKey();
+  final GlobalKey<ShareListState> _shares = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -118,10 +135,108 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     final language = ref.watch(appLanguageProvider);
     final selection = ref.read(reportsSelectionProvider.notifier);
     final snapshot = ref.watch(bookSnapshotProvider);
-    String nameOf(String id) =>
-        snapshot.category(id)?.name ?? l10n.bookMissingCategory;
+    final tab = view.tab;
+    final tabLabel = reportsTabLabel(l10n, tab);
+    final heading = l10n.reportsDetailHeading(tabLabel);
     final breakdown = view.shownBreakdown;
     final expense = breakdown.kind == CategoryKind.expense;
+    final emptyText = expense
+        ? l10n.bookSummaryNoExpense
+        : l10n.reportsNoIncome;
+    String accountName(String id) =>
+        snapshot.account(id)?.name ?? l10n.bookMissingAccount;
+
+    /// The chart of [breakdown] under "Biểu đồ", when a row is above 0.
+    List<Widget> chart(String Function(String id) nameOf, GlobalKey list) => [
+      if (breakdown.largest != null) ...[
+        const SizedBox(height: AppSpacing.spaceLg),
+        _Heading(l10n.reportsChartHeading),
+        const SizedBox(height: AppSpacing.spaceSm),
+        CategoryChart(
+          breakdown: breakdown,
+          tabLabel: tabLabel,
+          currency: view.currency,
+          language: language,
+          nameOf: nameOf,
+          onRowTap: (id) {
+            switch (list.currentState) {
+              case final CategoryBreakdownListState state:
+                state.reveal(id);
+              case final ShareListState state:
+                state.reveal(id);
+            }
+          },
+        ),
+      ],
+      const SizedBox(height: AppSpacing.spaceLg),
+    ];
+
+    ShareList shares(String Function(String id) nameOf, String keyPrefix) =>
+        ShareList(
+          key: _shares,
+          breakdown: breakdown,
+          keyPrefix: keyPrefix,
+          currency: view.currency,
+          language: language,
+          nameOf: nameOf,
+          heading: heading,
+          emptyText: emptyText,
+        );
+
+    final List<Widget> details;
+    switch (tab) {
+      case ReportsTab.category:
+        String nameOf(String id) =>
+            snapshot.category(id)?.name ?? l10n.bookMissingCategory;
+        details = [
+          ...chart(nameOf, _list),
+          CategoryBreakdownList(
+            key: _list,
+            breakdown: expense ? view.expenseBreakdown : view.incomeBreakdown,
+            currency: view.currency,
+            language: language,
+            nameOf: nameOf,
+            heading: heading,
+            emptyText: emptyText,
+            resetKey: (view.range, view.categoryKind),
+          ),
+        ];
+      case ReportsTab.account:
+        details = [
+          ...chart(accountName, _shares),
+          shares(accountName, 'reports-account'),
+        ];
+      case ReportsTab.creator:
+        final labels = BookLabels(
+          l10n: l10n,
+          language: language,
+          snapshot: snapshot,
+          memberNames: ref.watch(memberNamesProvider).value,
+        );
+        details = labels.memberNames == null
+            ? const [
+                SizedBox(height: AppSpacing.spaceLg),
+                BookSkeleton.rows(
+                  key: ValueKey('reports-creator-loading'),
+                  rowCount: 3,
+                ),
+              ]
+            : [
+                ...chart((uid) => labels.memberName(uid)!, _shares),
+                shares((uid) => labels.memberName(uid)!, 'reports-creator'),
+              ];
+      case ReportsTab.fund:
+        details = [
+          const SizedBox(height: AppSpacing.spaceLg),
+          FundFlowList(
+            funds: view.funds,
+            currency: view.currency,
+            language: language,
+            nameOf: accountName,
+            heading: heading,
+          ),
+        ];
+    }
     return scroll([
       const _PrimaryTabs(),
       const SizedBox(height: AppSpacing.spaceMd),
@@ -152,6 +267,12 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         expense: view.expense,
         showDayOfPeriod: view.showsDayOfPeriod,
         remainingInPeriod: view.kind == ReportRangeKind.period,
+        note: view.excludeAdjustments ? l10n.reportsAdjustmentsExcluded : null,
+      ),
+      const SizedBox(height: AppSpacing.spaceSm),
+      _AdjustmentsSwitch(
+        value: view.excludeAdjustments,
+        onChanged: selection.setExcludeAdjustments,
       ),
       if (!view.hasData)
         EmptyState(
@@ -167,48 +288,59 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           label: l10n.reportsBreakdownLabel,
           keyPrefix: 'reports-breakdown',
           values: ReportsTab.values,
-          selected: view.tab,
-          enabled: (tab) => tab == ReportsTab.category,
+          selected: tab,
           labelOf: (tab) => reportsTabLabel(l10n, tab),
           onSelected: selection.selectTab,
         ),
-        const SizedBox(height: AppSpacing.spaceSm),
-        _Segments<CategoryKind>(
-          key: const ValueKey('reports-kind'),
-          label: l10n.reportsKindLabel,
-          keyPrefix: 'reports-kind',
-          values: const [CategoryKind.expense, CategoryKind.income],
-          selected: view.categoryKind,
-          labelOf: (kind) => categoryKindLabel(l10n, kind),
-          onSelected: selection.selectCategoryKind,
-        ),
-        if (breakdown.largest != null) ...[
-          const SizedBox(height: AppSpacing.spaceLg),
-          _Heading(l10n.reportsChartHeading),
+        if (tab != ReportsTab.fund) ...[
           const SizedBox(height: AppSpacing.spaceSm),
-          CategoryChart(
-            breakdown: breakdown,
-            currency: view.currency,
-            language: language,
-            nameOf: nameOf,
-            onCategoryTap: (id) => _list.currentState?.reveal(id),
+          _Segments<CategoryKind>(
+            key: const ValueKey('reports-kind'),
+            label: l10n.reportsKindLabel,
+            keyPrefix: 'reports-kind',
+            values: const [CategoryKind.expense, CategoryKind.income],
+            selected: view.categoryKind,
+            labelOf: (kind) => categoryKindLabel(l10n, kind),
+            onSelected: selection.selectCategoryKind,
           ),
         ],
-        const SizedBox(height: AppSpacing.spaceLg),
-        CategoryBreakdownList(
-          key: _list,
-          breakdown: breakdown,
-          currency: view.currency,
-          language: language,
-          nameOf: nameOf,
-          heading: l10n.reportsDetailHeading(
-            reportsTabLabel(l10n, ReportsTab.category),
-          ),
-          emptyText: expense ? l10n.bookSummaryNoExpense : l10n.reportsNoIncome,
-          resetKey: (view.range, view.categoryKind),
-        ),
+        ...details,
       ],
     ]);
+  }
+}
+
+/// The switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (`reports-
+/// adjustments`): a row on `surface-container-lowest` with `rounded.md`
+/// corners, at least [reportsSwitchMinHeight] tall, its label wrapping at
+/// large text; screen readers hear it on or off. No confirmation.
+class _AdjustmentsSwitch extends StatelessWidget {
+  const new({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    return Material(
+      color: colors.surfaceContainerLowest,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: const ValueKey('reports-adjustments'),
+        value: value,
+        onChanged: onChanged,
+        minTileHeight: reportsSwitchMinHeight,
+        shape: const RoundedRectangleBorder(borderRadius: radius),
+        title: Text(
+          l10n.reportsExcludeAdjustments,
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+        ),
+      ),
+    );
   }
 }
 
@@ -366,8 +498,7 @@ class _PrimaryTab extends StatelessWidget {
 /// DESIGN `segmented-tabs` (and the Chi · Thu switch, `view-switcher`
 /// style): a strip on `surface-container` that scrolls sideways when it does
 /// not fit, a segment per value; the [selected] one on `primary`, in bold
-/// `on-primary`. A segment that is not [enabled] is dimmed and not
-/// tappable. Each segment is a button at least
+/// `on-primary`. Each segment is a button at least
 /// [AppSpacing.minTouchTarget] tall and wide, keyed
 /// `<keyPrefix>-<value name>`, in a group read [label].
 class _Segments<T extends Enum> extends StatelessWidget {
@@ -379,7 +510,6 @@ class _Segments<T extends Enum> extends StatelessWidget {
     required this.selected,
     required this.labelOf,
     required this.onSelected,
-    this.enabled,
   });
 
   final String label;
@@ -388,7 +518,6 @@ class _Segments<T extends Enum> extends StatelessWidget {
   final T selected;
   final String Function(T value) labelOf;
   final ValueChanged<T> onSelected;
-  final bool Function(T value)? enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -425,48 +554,40 @@ class _Segments<T extends Enum> extends StatelessWidget {
 
   Widget _segment(T value, AppColors colors, BorderRadius radius) {
     final isSelected = value == selected;
-    final isEnabled = enabled?.call(value) ?? true;
-    final onTap = isEnabled
-        ? () {
-            if (!isSelected) onSelected(value);
-          }
-        : null;
     return Semantics(
       button: true,
       selected: isSelected,
-      enabled: isEnabled,
-      child: Opacity(
-        opacity: isEnabled ? 1 : 0.5,
-        child: Material(
-          key: ValueKey('$keyPrefix-${value.name}'),
-          color: isSelected ? colors.primary : Colors.transparent,
+      child: Material(
+        key: ValueKey('$keyPrefix-${value.name}'),
+        color: isSelected ? colors.primary : Colors.transparent,
+        borderRadius: radius,
+        child: FocusRing(
           borderRadius: radius,
-          child: FocusRing(
+          child: InkWell(
+            onTap: () {
+              if (!isSelected) onSelected(value);
+            },
             borderRadius: radius,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTouchTarget,
-                  minWidth: AppSpacing.minTouchTarget,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTouchTarget,
+                minWidth: AppSpacing.minTouchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceSmMd,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceSmMd,
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      labelOf(value),
-                      style: AppTypography.labelMd.copyWith(
-                        color: isSelected
-                            ? colors.onPrimary
-                            : colors.onSurfaceVariant,
-                        fontWeight: isSelected
-                            ? FontWeight.w800
-                            : FontWeight.w500,
-                      ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    labelOf(value),
+                    style: AppTypography.labelMd.copyWith(
+                      color: isSelected
+                          ? colors.onPrimary
+                          : colors.onSurfaceVariant,
+                      fontWeight: isSelected
+                          ? FontWeight.w800
+                          : FontWeight.w500,
                     ),
                   ),
                 ),

@@ -522,6 +522,82 @@ void main() {
     });
   });
 
+  test('excludeAdjustments: a balance adjustment adds nothing to its '
+      'category; the rows still add up to the totals', () {
+    final snapshot = _ledger([
+      ..._matrix(),
+      income(
+        'adjust-up',
+        amount: vnd(50000),
+        account: owned('wallet'),
+        occurredOn: _day,
+        origin: TransactionOrigin.adjustment,
+      ),
+      expense(
+        'adjust-down',
+        amount: vnd(7000),
+        categoryId: 'travel',
+        account: owned('wallet'),
+        occurredOn: _day,
+        origin: TransactionOrigin.adjustment,
+      ),
+    ]);
+    for (final exclude in [false, true]) {
+      final totals = incomeExpenseTotals(
+        snapshot,
+        from: _from,
+        to: _to,
+        mainCurrency: 'VND',
+        excludeAdjustments: exclude,
+      );
+      for (final kind in CategoryKind.values) {
+        final breakdown = categoryBreakdown(
+          snapshot,
+          from: _from,
+          to: _to,
+          mainCurrency: 'VND',
+          kind: kind,
+          subcategories: true,
+          excludeAdjustments: exclude,
+        );
+        expect(
+          breakdown.total,
+          kind == CategoryKind.income ? totals.income : totals.expense,
+          reason: '$kind, exclude: $exclude',
+        );
+      }
+    }
+    final kept = _breakdown(snapshot);
+    expect(kept.rows.map((row) => row.id), contains('travel'));
+    expect(_breakdown(snapshot, kind: CategoryKind.income).total, 5050000);
+    final left = categoryBreakdown(
+      snapshot,
+      from: _from,
+      to: _to,
+      mainCurrency: 'VND',
+      kind: CategoryKind.expense,
+      subcategories: true,
+      excludeAdjustments: true,
+    );
+    expect(left.rows.map((row) => row.id), ['food', 'fee']);
+  });
+
+  test('chartSlotAt: chart-1 to chart-8, then hatched from chart-1', () {
+    expect(
+      [for (var i = 0; i < 8; i++) chartSlotAt(i)],
+      [for (var i = 0; i < 8; i++) ChartSlot(i)],
+    );
+    expect(chartSlotAt(8), const ChartSlot(0, hatched: true));
+    expect(chartSlotAt(15), const ChartSlot(7, hatched: true));
+    expect(chartSlotAt(16), const ChartSlot(0, hatched: true));
+  });
+
+  test('a row is a ChartShare by its category', () {
+    final ChartBreakdown breakdown = _breakdown(_ledger(_matrix()));
+    expect(breakdown.rows.first.id, 'food');
+    expect(breakdown.largest?.id, 'food');
+  });
+
   test('no amount in toString', () {
     final breakdown = _breakdown(_ledger(_matrix()));
 

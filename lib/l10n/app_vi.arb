@@ -4073,12 +4073,16 @@
       }
     }
   },
-  "reportsChartTitle": "{kind, select, income{Thu theo Danh mục} other{Chi theo Danh mục}}",
+  "reportsChartTitle": "{kind, select, income{Thu theo {tab}} other{Chi theo {tab}}}",
   "@reportsChartTitle": {
-    "description": "Title of the category chart of Reports; kind is expense or income.",
+    "description": "Title of the chart of Reports; kind is expense or income, tab the name of the breakdown shown (Danh mục, Tài khoản tiền, Người tạo).",
     "placeholders": {
       "kind": {
         "type": "String"
+      },
+      "tab": {
+        "type": "String",
+        "example": "Danh mục"
       }
     }
   },
@@ -4120,10 +4124,6 @@
   "reportsShowChart": "Xem dạng biểu đồ",
   "@reportsShowChart": {
     "description": "Button of the chart of Reports that shows the chart again instead of the table."
-  },
-  "reportsTableCategory": "Danh mục",
-  "@reportsTableCategory": {
-    "description": "Column heading of the table of the chart of Reports: the category."
   },
   "reportsTableAmount": "Số tiền",
   "@reportsTableAmount": {
@@ -4214,5 +4214,65 @@
   "reportsNoIncome": "Không có khoản Thu trong khoảng này",
   "@reportsNoIncome": {
     "description": "Shown in the category breakdown of Reports, on Thu, when the range has transactions but no income."
+  },
+  "reportsExcludeAdjustments": "Loại Giao dịch điều chỉnh khỏi Thu/Chi",
+  "@reportsExcludeAdjustments": {
+    "description": "Label of the switch of Reports that leaves balance adjustments out of the summary card and the breakdowns, for this session only."
+  },
+  "reportsAdjustmentsExcluded": "Đã loại Giao dịch điều chỉnh",
+  "@reportsAdjustmentsExcluded": {
+    "description": "Third scope line of the summary card of Reports while balance adjustments are left out."
+  },
+  "reportsFundDeposit": "Nạp vào",
+  "@reportsFundDeposit": {
+    "description": "Label of a cell of a fund row in Reports: what transfers paid into the fund."
+  },
+  "reportsFundWithdrawal": "Rút ra",
+  "@reportsFundWithdrawal": {
+    "description": "Label of a cell of a fund row in Reports: what transfers took out of the fund."
+  },
+  "reportsFundCellSpoken": "{label} {amount}",
+  "@reportsFundCellSpoken": {
+    "description": "Said by screen readers for one cell of a fund row in Reports: its label and its amount spoken.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Nạp vào"
+      },
+      "amount": {
+        "type": "String",
+        "example": "1.000.000 đồng"
+      }
+    }
+  },
+  "reportsFundRowSpoken": "{name}: {income}, {expense}, {deposit}, {withdrawal}",
+  "@reportsFundRowSpoken": {
+    "description": "Said by screen readers for a fund row of Reports: the fund's name and its four cells, each already spoken.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Quỹ nhà"
+      },
+      "income": {
+        "type": "String",
+        "example": "Thu 0 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "Chi 200.000 đồng"
+      },
+      "deposit": {
+        "type": "String",
+        "example": "Nạp vào 1.000.000 đồng"
+      },
+      "withdrawal": {
+        "type": "String",
+        "example": "Rút ra 300.000 đồng"
+      }
+    }
+  },
+  "reportsFundEmpty": "Không có Giao dịch của Quỹ trong khoảng này",
+  "@reportsFundEmpty": {
+    "description": "Shown on the fund tab of Reports when no transaction of the range touches a fund."
   }
 }

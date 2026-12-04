@@ -55,6 +55,53 @@ final class ChartSlot {
       'ChartSlot(chart-${index + 1}${hatched ? ', hatched' : ''})';
 }
 
+/// The colour at [place] in a palette that keeps no colour for "Khác" (the
+/// reports by account and by creator): `chart-(place + 1)` for the first
+/// [chartPaletteSize] places, then the same colours again from `chart-1`,
+/// hatched.
+ChartSlot chartSlotAt(int place) {
+  assert(place >= 0, 'a place is 0 or more');
+  return place < chartPaletteSize
+      ? ChartSlot(place)
+      : ChartSlot((place - chartPaletteSize) % chartPaletteSize, hatched: true);
+}
+
+/// A row of a report drawn as a chart: what one category, account or
+/// creator ([id]) adds ([amount]), its whole [percent] of the rows above 0
+/// and its colour ([slot]).
+abstract interface class ChartShare {
+  /// The category, account or creator of the row.
+  String get id;
+
+  /// What its transactions add, in minor units of the main currency; 0 or
+  /// less when refunds outweigh it.
+  int get amount;
+
+  /// Its whole share of the rows above 0 ([wholePercents]), or `null` for a
+  /// row of 0 or less.
+  int? get percent;
+
+  /// Its colour in the chart and on its marker.
+  ChartSlot get slot;
+}
+
+/// The income or the expense ([kind]) of a range as the rows of a chart
+/// ([rows], largest first, adding up to [total]).
+abstract interface class ChartBreakdown {
+  /// Income or expense.
+  CategoryKind get kind;
+
+  /// The rows, largest first.
+  List<ChartShare> get rows;
+
+  /// What the rows add up to.
+  int get total;
+
+  /// The largest row above 0 (the chart's "Chi lớn nhất"), or `null` when
+  /// no row is above 0.
+  ChartShare? get largest;
+}
+
 /// A line under a top-level row of the report: a subcategory, or what was
 /// recorded on the parent itself ("Chỉ …", [parentOwn]).
 @immutable
@@ -92,7 +139,7 @@ final class SubcategoryShare {
 /// subcategories add ([amount]), its whole [percent] of the rows above 0,
 /// its chart colour ([slot]) and its lines ([children]).
 @immutable
-final class CategoryShare {
+final class CategoryShare implements ChartShare {
   /// Creates the row of [categoryId].
   new({
     required this.categoryId,
@@ -106,15 +153,22 @@ final class CategoryShare {
   /// have.
   final String categoryId;
 
+  /// [categoryId].
+  @override
+  String get id => categoryId;
+
   /// What its transactions and those of its subcategories add, in minor
   /// units of the main currency; 0 or less when refunds outweigh it.
+  @override
   final int amount;
 
   /// Its whole share of the rows above 0 ([wholePercents]), or `null` for a
   /// row of 0 or less.
+  @override
   final int? percent;
 
   /// Its colour in the chart and on its marker.
+  @override
   final ChartSlot slot;
 
   /// Its lines, largest first: a line per subcategory with transactions,
@@ -149,24 +203,28 @@ final class CategoryShare {
 /// The income or the expense ([kind]) of a range by category: its [rows],
 /// largest first, adding up to [total].
 @immutable
-final class CategoryBreakdown {
+final class CategoryBreakdown implements ChartBreakdown {
   /// Creates the breakdown of [kind].
   new({required this.kind, List<CategoryShare> rows = const []})
     : rows = List.unmodifiable(rows),
       total = rows.fold(0, (sum, row) => sum + row.amount);
 
   /// Income or expense.
+  @override
   final CategoryKind kind;
 
   /// The top-level rows, largest first.
+  @override
   final List<CategoryShare> rows;
 
   /// What the rows add up to: the income or the expense of the range
   /// ([incomeExpenseTotals]).
+  @override
   final int total;
 
   /// The largest row above 0 (the chart's "Chi lớn nhất"), or `null` when
   /// no row is above 0.
+  @override
   CategoryShare? get largest {
     for (final row in rows) {
       if (row.amount > 0) return row;
@@ -211,7 +269,9 @@ final class CategoryBreakdown {
 /// - rows and lines go by amount, largest first, then by the order of the
 ///   categories ([compareCategories]), then by ID;
 /// - each row above 0 has its [wholePercents] share of the rows above 0;
-/// - each row has the colour of [categoryChartSlots].
+/// - each row has the colour of [categoryChartSlots];
+/// - with [excludeAdjustments] (Story 4.7), balance adjustments add
+///   nothing, as in [incomeExpenseShare].
 CategoryBreakdown categoryBreakdown(
   LedgerSnapshot snapshot, {
   required CalendarDay from,
@@ -219,6 +279,7 @@ CategoryBreakdown categoryBreakdown(
   required String mainCurrency,
   required CategoryKind kind,
   required bool subcategories,
+  bool excludeAdjustments = false,
 }) {
   final tops = <String, _Top>{};
   for (final transaction in snapshot.transactions) {
@@ -233,7 +294,12 @@ CategoryBreakdown categoryBreakdown(
     }
     final day = transaction.occurredOn;
     if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
-    final share = incomeExpenseShare(transaction, snapshot, mainCurrency);
+    final share = incomeExpenseShare(
+      transaction,
+      snapshot,
+      mainCurrency,
+      excludeAdjustments: excludeAdjustments,
+    );
     if (share == null) continue;
     final amount = kind == CategoryKind.income ? share.income : share.expense;
     final category = snapshot.category(categoryId);
