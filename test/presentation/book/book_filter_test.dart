@@ -334,6 +334,24 @@ void main() {
     expect(_anyRow('tx-chi'), findsOneWidget);
   });
 
+  testWidgets('a range without transactions, searched: the no-match state, '
+      'not the empty period', (tester) async {
+    await pumpBook(tester, ledger: TestLedger(bookLedger(const [])));
+    expect(find.byType(BookEmptyPeriod), findsOneWidget);
+
+    await _type(tester, 'xyz');
+
+    expect(find.byType(BookEmptyPeriod), findsNothing);
+    expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
+    expect(tester.widget<PeriodCard>(_results).matchCount, 0);
+
+    await resizeView(tester, expandedSize);
+
+    expect(find.byType(BookEmptyPeriod), findsNothing);
+    expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-table-results')), findsOneWidget);
+  });
+
   testWidgets('another view is not filtered and has no search; back on '
       '"Ngày" the filter is still there', (tester) async {
     await pumpBook(tester);

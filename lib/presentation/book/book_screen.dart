@@ -200,12 +200,15 @@ class BookBody extends ConsumerWidget {
       );
     }
 
+    // Searched or filtered, a range without transactions has no match
+    // either: the results card at 0 and "Không có Giao dịch khớp.".
     if (expanded) {
-      if (view.days.isEmpty) return emptyRange();
+      if (view.days.isEmpty && results == null) return emptyRange();
       return BookTable(view: view, header: header, padding: padding);
     }
     return switch (view.mode) {
-      BookViewMode.day when view.days.isEmpty => emptyRange(),
+      BookViewMode.day when view.days.isEmpty && results == null =>
+        emptyRange(),
       BookViewMode.day => KeyedSubtree(
         // A new range or a new day to start at: a new list, at its start.
         key: ValueKey((view.range, view.focusDay)),
