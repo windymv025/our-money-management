@@ -391,6 +391,10 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
     final l10n = labels.l10n;
     final snapshot = labels.snapshot;
     final filter = widget.view.filter;
+    // Read before the sheet opens: the chips may be gone when it closes
+    // (the header moves when the window class changes), and the choice
+    // still applies to the session's filters.
+    final notifier = _notifier;
     switch (field) {
       case BookFilterField.accounts:
         final accounts = liveAccountsInOrder(snapshot);
@@ -418,7 +422,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
           {...filter.accountTypes, ...filter.accountIds},
         );
         if (chosen == null) return;
-        _notifier.setAccounts(
+        notifier.setAccounts(
           chosen.whereType<String>().toSet(),
           chosen.whereType<AccountType>().toSet(),
         );
@@ -429,7 +433,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
           filter.categoryIds,
         );
         if (chosen == null) return;
-        _notifier.setCategories(chosen.whereType<String>().toSet());
+        notifier.setCategories(chosen.whereType<String>().toSet());
       case BookFilterField.creators:
         final creators = [
           for (final uid in bookCreatorsOf(snapshot))
@@ -440,7 +444,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
             BookFilterOption(value: uid, label: name, keyName: uid),
         ], filter.creators);
         if (chosen == null) return;
-        _notifier.setCreators(chosen.whereType<String>().toSet());
+        notifier.setCreators(chosen.whereType<String>().toSet());
       case BookFilterField.tags:
         final chosen = await _pick(
           field,
@@ -452,7 +456,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
           empty: l10n.bookFilterNoTags,
         );
         if (chosen == null) return;
-        _notifier.setTags(chosen.whereType<String>().toSet());
+        notifier.setTags(chosen.whereType<String>().toSet());
       case BookFilterField.kinds:
         final chosen = await _pick(field, [
           for (final kind in TransactionKind.values)
@@ -463,7 +467,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
             ),
         ], filter.kinds);
         if (chosen == null) return;
-        _notifier.setKinds(chosen.whereType<TransactionKind>().toSet());
+        notifier.setKinds(chosen.whereType<TransactionKind>().toSet());
       case BookFilterField.days:
         await _pickDays(labels);
     }
