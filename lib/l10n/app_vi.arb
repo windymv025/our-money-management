@@ -4274,5 +4274,217 @@
   "reportsFundEmpty": "Không có Giao dịch của Quỹ trong khoảng này",
   "@reportsFundEmpty": {
     "description": "Shown on the fund tab of Reports when no transaction of the range touches a fund."
+  },
+  "exportTitle": "Xuất",
+  "@exportTitle": {
+    "description": "Title of the export sheet (S19), and the name of the action that opens it (Reports button, book menu item)."
+  },
+  "exportFormatHeading": "Định dạng",
+  "@exportFormatHeading": {
+    "description": "Export sheet: heading of the file format choices."
+  },
+  "exportFormatXlsx": "Excel (.xlsx)",
+  "@exportFormatXlsx": {
+    "description": "Export sheet: the Excel format choice."
+  },
+  "exportFormatCsv": "CSV",
+  "@exportFormatCsv": {
+    "description": "Export sheet: the CSV format choice."
+  },
+  "exportRangeHeading": "Khoảng",
+  "@exportRangeHeading": {
+    "description": "Export sheet: heading of the range choices."
+  },
+  "exportRangeViewed": "Kỳ đang xem",
+  "@exportRangeViewed": {
+    "description": "Export sheet: export the range shown on the screen the sheet opened from."
+  },
+  "exportRangeAll": "Toàn bộ dữ liệu",
+  "@exportRangeAll": {
+    "description": "Export sheet: export every day; also the range label of such a file and its button."
+  },
+  "exportRangeCustom": "Tuỳ chọn",
+  "@exportRangeCustom": {
+    "description": "Export sheet: choose the days with the date range picker."
+  },
+  "exportRunExcel": "Xuất Excel · {range}",
+  "@exportRunExcel": {
+    "description": "Export sheet: the main button for the Excel format.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "05/11 – 04/12/2026"
+      }
+    }
+  },
+  "exportRunCsv": "Xuất CSV · {range}",
+  "@exportRunCsv": {
+    "description": "Export sheet: the main button for the CSV format.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "Toàn bộ dữ liệu"
+      }
+    }
+  },
+  "exportWorking": "Đang tạo file…",
+  "@exportWorking": {
+    "description": "Export sheet: shown with a progress bar while the file is made."
+  },
+  "exportFailed": "Không tạo được file",
+  "@exportFailed": {
+    "description": "Export: the file could not be made or shared."
+  },
+  "exportRetry": "Thử lại",
+  "@exportRetry": {
+    "description": "Export sheet: runs the same export again after it failed."
+  },
+  "exportToFile": "Xuất ra file",
+  "@exportToFile": {
+    "description": "Button next to Drop on a refused change and on the leave screen: exports the unsynced changes to an Excel file."
+  },
+  "exportPrivateFund": "Quỹ riêng",
+  "@exportPrivateFund": {
+    "description": "Exported file: the private fund of another member, written without any name."
+  },
+  "exportYes": "Có",
+  "@exportYes": {
+    "description": "Exported file: yes in a column such as Hidden or Balance adjustment (empty means no)."
+  },
+  "exportSheetTransactions": "Giao dịch",
+  "@exportSheetTransactions": {
+    "description": "Exported file: name of the transactions sheet (at most 31 characters)."
+  },
+  "exportSheetAccounts": "Tài khoản tiền",
+  "@exportSheetAccounts": {
+    "description": "Exported file: name of the accounts sheet (at most 31 characters)."
+  },
+  "exportSheetCategories": "Danh mục",
+  "@exportSheetCategories": {
+    "description": "Exported file: name of the categories sheet (at most 31 characters)."
+  },
+  "exportSheetInfo": "Thông tin",
+  "@exportSheetInfo": {
+    "description": "Exported file: name of the info sheet (at most 31 characters)."
+  },
+  "exportInfoFormatVersion": "Phiên bản định dạng",
+  "@exportInfoFormatVersion": {
+    "description": "Exported file, info sheet: the version of the file layout."
+  },
+  "exportInfoRange": "Khoảng",
+  "@exportInfoRange": {
+    "description": "Exported file, info sheet: the days exported."
+  },
+  "exportInfoExportedAt": "Thời điểm xuất",
+  "@exportInfoExportedAt": {
+    "description": "Exported file, info sheet: when the file was made."
+  },
+  "exportColumnDate": "Ngày",
+  "@exportColumnDate": {
+    "description": "Exported file: column of the day of a transaction."
+  },
+  "exportColumnTime": "Giờ",
+  "@exportColumnTime": {
+    "description": "Exported file: column of the time of a transaction."
+  },
+  "exportColumnKind": "Loại",
+  "@exportColumnKind": {
+    "description": "Exported file: column of the kind of a transaction, the type of an account or the kind of a category."
+  },
+  "exportColumnAmount": "Số tiền",
+  "@exportColumnAmount": {
+    "description": "Exported file: column of the amount."
+  },
+  "exportColumnCurrency": "Tiền tệ",
+  "@exportColumnCurrency": {
+    "description": "Exported file: column of the currency code."
+  },
+  "exportColumnAccount": "Tài khoản tiền",
+  "@exportColumnAccount": {
+    "description": "Exported file: column of the account (the source of a transfer)."
+  },
+  "exportColumnToAccount": "Tài khoản tiền đích",
+  "@exportColumnToAccount": {
+    "description": "Exported file: column of the destination account of a transfer."
+  },
+  "exportColumnFxRate": "Tỷ giá",
+  "@exportColumnFxRate": {
+    "description": "Exported file: column of the exchange rate to the main currency."
+  },
+  "exportColumnToAmount": "Số tiền đích",
+  "@exportColumnToAmount": {
+    "description": "Exported file: column of the amount the destination of a transfer receives in its currency."
+  },
+  "exportColumnFee": "Phí",
+  "@exportColumnFee": {
+    "description": "Exported file: column of the fee of a transfer."
+  },
+  "exportColumnCategory": "Danh mục",
+  "@exportColumnCategory": {
+    "description": "Exported file: column of the category (the parent of a subcategory)."
+  },
+  "exportColumnSubcategory": "Danh mục con",
+  "@exportColumnSubcategory": {
+    "description": "Exported file: column of the subcategory."
+  },
+  "exportColumnNote": "Ghi chú",
+  "@exportColumnNote": {
+    "description": "Exported file: column of the note."
+  },
+  "exportColumnTags": "Tag",
+  "@exportColumnTags": {
+    "description": "Exported file: column of the tags."
+  },
+  "exportColumnAdjustment": "Điều chỉnh số dư",
+  "@exportColumnAdjustment": {
+    "description": "Exported file: column that marks a balance adjustment."
+  },
+  "exportColumnCreatedBy": "Người ghi",
+  "@exportColumnCreatedBy": {
+    "description": "Exported file: column of the member who recorded the transaction."
+  },
+  "exportColumnId": "ID",
+  "@exportColumnId": {
+    "description": "Exported file: column of the ID."
+  },
+  "exportColumnDeleted": "Đã xoá",
+  "@exportColumnDeleted": {
+    "description": "Exported file of unsynced changes: column that marks a deleted transaction."
+  },
+  "exportColumnName": "Tên",
+  "@exportColumnName": {
+    "description": "Exported file: column of the name of an account or category."
+  },
+  "exportColumnGroup": "Nhóm",
+  "@exportColumnGroup": {
+    "description": "Exported file: column of the group of an account."
+  },
+  "exportColumnInitialBalance": "Số dư ban đầu",
+  "@exportColumnInitialBalance": {
+    "description": "Exported file: column of the initial balance of an account."
+  },
+  "exportColumnIncludeInTotal": "Tính vào tổng",
+  "@exportColumnIncludeInTotal": {
+    "description": "Exported file: column that marks an account counted in the total."
+  },
+  "exportColumnHidden": "Ẩn",
+  "@exportColumnHidden": {
+    "description": "Exported file: column that marks a hidden account or category."
+  },
+  "exportColumnParent": "Danh mục cha",
+  "@exportColumnParent": {
+    "description": "Exported file: column of the parent of a subcategory."
+  },
+  "settingsDataHeading": "Dữ liệu",
+  "@settingsDataHeading": {
+    "description": "Settings: heading of the data section (export)."
+  },
+  "settingsExportRow": "Xuất Excel, CSV",
+  "@settingsExportRow": {
+    "description": "Settings, data section: opens the export sheet."
+  },
+  "bookMore": "Thêm",
+  "@bookMore": {
+    "description": "Book: tooltip of the more (⋮) menu button."
   }
 }

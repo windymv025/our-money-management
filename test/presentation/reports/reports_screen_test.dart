@@ -9,11 +9,13 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 
 import '../../support/book_harness.dart';
+import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/shell_harness.dart';
@@ -79,6 +81,7 @@ _pump(
   double textScale = 1,
   bool subcategoriesEnabled = true,
   HouseholdRole role = HouseholdRole.owner,
+  FakeFileSharer? fileSharer,
 }) async {
   final households = FakeHouseholdRepository.owner(
     testHousehold(
@@ -95,6 +98,7 @@ _pump(
     locale: locale,
     size: size,
     textScale: textScale,
+    fileSharer: fileSharer,
   );
   return (
     households: households,
@@ -856,6 +860,45 @@ void main() {
       }
     });
   }
+
+  testWidgets('"Xuất" opens the export sheet on the range of the reports, '
+      'not the book, and the file uses it (Story 5.1)', (tester) async {
+    final sharer = FakeFileSharer();
+    await _pump(tester, fileSharer: sharer);
+    await _tap(tester, _previous);
+    expect(_range(tester), '05/10/2026 – 04/11/2026');
+
+    final export = find.byKey(const ValueKey('reports-export'));
+    expect(tester.widget<IconButton>(export).tooltip, vi.exportTitle);
+    await tester.tap(export);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExportSheet), findsOneWidget);
+    expect(find.text('Xuất Excel · 05/10 – 04/11/2026'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('export-run')));
+    await tester.pumpAndSettle();
+
+    expect(
+      sharer.shares.single.single.name,
+      'ourmoney-2026-10-05_2026-11-04.xlsx',
+    );
+  });
+
+  testWidgets('a viewer has "Xuất" too', (tester) async {
+    await _pump(tester, role: HouseholdRole.viewer);
+
+    expect(find.byKey(const ValueKey('reports-export')), findsOneWidget);
+  });
+
+  testWidgets('no household: no "Xuất"', (tester) async {
+    await pumpShell(
+      tester,
+      location: '/reports',
+      households: FakeHouseholdRepository.none(),
+    );
+
+    expect(find.byKey(const ValueKey('reports-export')), findsNothing);
+  });
 
   testWidgets('the ledger on its first load: the skeleton', (tester) async {
     await pumpBook(

@@ -22,12 +22,14 @@ import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
+import 'fake_file_sharer.dart';
 import 'fake_household_repository.dart';
 import 'fake_local_data_repository.dart';
 import 'fake_members_repository.dart';
@@ -232,8 +234,9 @@ class FakeAuthService implements AuthService {
 /// the owner of [testHousehold]) as the [HouseholdRepository], [members]
 /// (by default a [FakeMembersRepository]) as the
 /// [HouseholdMembersRepository], [sharer] (by default one that opens) as
-/// the [TextSharer] with invite links at [testInviteOrigin], and [isWeb]
-/// for the web-only parts. The clock is at [testNow] unless [clock] is
+/// the [TextSharer] with invite links at [testInviteOrigin], [fileSharer]
+/// (by default a [FakeFileSharer]) for exported files, and [isWeb] for the
+/// web-only parts. The clock is at [testNow] unless [clock] is
 /// given.
 ///
 /// For sign-out: [localData] (by default a [FakeLocalDataRepository]),
@@ -261,6 +264,7 @@ Widget appWithAuth(
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
   TextSharer? sharer,
+  FileSharer? fileSharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   SyncIssuesRepository? syncIssues,
@@ -301,6 +305,7 @@ Widget appWithAuth(
       members ?? FakeMembersRepository(),
     ),
     textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
+    fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
     inviteLinkOriginProvider.overrideWithValue(testInviteOrigin),
     localDataRepositoryProvider.overrideWithValue(
       localData ?? FakeLocalDataRepository(),

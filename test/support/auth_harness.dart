@@ -20,6 +20,7 @@ import 'package:our_money/services/analytics_service.dart';
 import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
@@ -38,8 +39,9 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// default a user who consented), [settings] (by default settings that
 /// follow the device) and [households] (by default the owner of one
 /// household; its members and invites in [members], sharing through
-/// [sharer]) on a view of [size] and a device in [locale], opening
-/// [location] like a deep link, and lets it settle. The sign-out ports
+/// [sharer], exported files handed to [fileSharer]) on a view of [size]
+/// and a device in [locale], opening [location] like a deep link, and lets
+/// it settle. The sign-out ports
 /// ([localData], [pendingChanges], [push], [pageReloader]) and
 /// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
 /// the S7 ports ([featureFlags], [runningVersion], [appUpdateLauncher],
@@ -57,6 +59,7 @@ Future<GoRouter> pumpAuthApp(
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
   TextSharer? sharer,
+  FileSharer? fileSharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   SyncIssuesRepository? syncIssues,
@@ -101,6 +104,7 @@ Future<GoRouter> pumpAuthApp(
       households: households,
       members: members,
       sharer: sharer,
+      fileSharer: fileSharer,
       localData: localData,
       pendingChanges: pendingChanges,
       syncIssues: syncIssues,

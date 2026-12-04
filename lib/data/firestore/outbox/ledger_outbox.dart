@@ -416,6 +416,25 @@ final class LedgerOutbox
   }
 
   @override
+  Future<List<Transaction>> unsyncedTransactionsOf(String householdId) async {
+    try {
+      if (!_closed) await _load();
+      final entries =
+          _entries.values
+              .where(
+                (entry) =>
+                    entry.householdId == householdId &&
+                    entry.status != OutboxStatus.confirmed,
+              )
+              .toList()
+            ..sort((a, b) => a.editedAt.compareTo(b.editedAt));
+      return [for (final entry in entries) ...transactionsOf(entry)];
+    } on Object {
+      return const [];
+    }
+  }
+
+  @override
   Future<void> clear() async {
     if (_closed) return;
     await _load();
@@ -965,11 +984,27 @@ final class LedgerOutbox
 }
 
 /// The refused batch [entry] as the user reviews it (Story 3.12): its
-/// transactions as this device wrote them, read from its writes (a
-/// create's document, the `after` of the edit history entry of any other
-/// operation; a `pf:{m}` side reads as `PrivateFundOf(m)`), and the IDs of
-/// the documents it writes.
-RejectedChange rejectedChangeOf(OutboxEntry entry) {
+/// transactions as this device wrote them ([transactionsOf]), and the IDs
+/// of the documents it writes.
+RejectedChange rejectedChangeOf(OutboxEntry entry) => RejectedChange(
+  writeId: entry.writeId,
+  householdId: entry.householdId,
+  reason: entry.reason,
+  editedAt: entry.editedAt,
+  rejectedAt: entry.rejectedAt ?? entry.editedAt,
+  changeCount: entry.changeCount,
+  documentIds: [for (final mark in entry.marks) mark.documentId],
+  transactions: transactionsOf(entry),
+  seen: entry.seenAt != null,
+  announced: entry.announcedAt != null,
+  rejectedVersionWritten: entry.rejectedVersionWritten,
+);
+
+/// The transactions of batch [entry] as this device wrote them, in the
+/// batch's order, read from its writes: a create's document, the `after`
+/// of the edit history entry of any other operation; a `pf:{m}` side reads
+/// as `PrivateFundOf(m)`. A write that cannot be read is left out.
+List<Transaction> transactionsOf(OutboxEntry entry) {
   final byPath = {for (final write in entry.writes) write.path: write};
   AccountRef resolve(String stored) => stored.startsWith(privateFundPrefix)
       ? AccountRef.privateFundOf(stored.substring(privateFundPrefix.length))
@@ -1009,17 +1044,5 @@ RejectedChange rejectedChangeOf(OutboxEntry entry) {
     }
     if (read case Ok(:final value)) transactions.add(value);
   }
-  return RejectedChange(
-    writeId: entry.writeId,
-    householdId: entry.householdId,
-    reason: entry.reason,
-    editedAt: entry.editedAt,
-    rejectedAt: entry.rejectedAt ?? entry.editedAt,
-    changeCount: entry.changeCount,
-    documentIds: [for (final mark in entry.marks) mark.documentId],
-    transactions: transactions,
-    seen: entry.seenAt != null,
-    announced: entry.announcedAt != null,
-    rejectedVersionWritten: entry.rejectedVersionWritten,
-  );
+  return transactions;
 }

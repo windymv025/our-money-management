@@ -50,7 +50,9 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -352,6 +354,12 @@ TextSharer textSharer(Ref ref) => (text) async {
     return false;
   }
 };
+
+/// Hands the files of an export to the user (Story 5.1): the system share
+/// sheet on Android, a download of each file on the web
+/// ([createFileSharer]). Tests override it.
+@Riverpod(keepAlive: true)
+FileSharer fileSharer(Ref ref) => createFileSharer();
 
 /// Where invite links lead: on web, the origin of the page itself (right
 /// for a preview build as for production); elsewhere the web app of the

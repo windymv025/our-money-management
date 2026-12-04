@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
+import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/offline_banner.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -15,9 +19,11 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// - [HouseholdExitPhase.notice]: "Bạn không còn trong Hộ {household}"
 ///   ("… trong một Hộ" when the name is not known), why, and "Đã hiểu",
 ///   which starts the cleaning. While N changes of that household wait to
-///   sync, it says so, and its only button is "Bỏ N thay đổi", which drops
+///   sync, it says so, and its button is "Bỏ N thay đổi", which drops
 ///   them first. While changes of that household the server refused are
-///   kept on this device, it says how many will be dropped (Story 3.12);
+///   kept on this device, it says how many will be dropped (Story 3.12).
+///   While either kind is kept, "Xuất ra file" next to it exports them
+///   first (Story 5.1), dropping nothing;
 /// - [HouseholdExitPhase.cleaning]: a progress ring and "Đang xoá dữ liệu
 ///   Hộ khỏi máy…", with the count of changes still waiting in the other
 ///   households while it is above 0;
@@ -111,11 +117,39 @@ class _HouseholdExitPage extends StatelessWidget {
 }
 
 /// "Bạn không còn trong Hộ …", why, and "Đã hiểu" ([onAcknowledge]); with
-/// changes of that household waiting, how many and "Bỏ N thay đổi".
+/// changes of that household waiting, how many and "Bỏ N thay đổi"; with
+/// changes waiting or refused, "Xuất ra file" (`household-exit-export`)
+/// next to it: every unsynced transaction of that household
+/// ([PendingChangesRepository.unsyncedTransactionsOf]) to an `.xlsx` file,
+/// accounts and categories by ID (the household's ledger is gone).
 class _Notice extends ConsumerWidget {
   const new({required this.onAcknowledge});
 
   final VoidCallback onAcknowledge;
+
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref,
+    String householdId,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final repository = ref.read(pendingChangesRepositoryProvider);
+    final shared = await exportUnsynced(
+      ref,
+      l10n: l10n,
+      transactions: () => repository.unsyncedTransactionsOf(householdId),
+    );
+    if (shared || messenger == null || !messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('export-failed-snackbar'),
+          content: Text(l10n.exportFailed),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -181,17 +215,28 @@ class _Notice extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.spaceLg),
-        Center(
-          child: FilledButton(
-            autofocus: true,
-            onPressed: onAcknowledge,
-            child: Text(
-              waiting > 0
-                  ? l10n.householdExitDiscard(waiting)
-                  : l10n.householdExitConfirm,
-              textAlign: TextAlign.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppSpacing.spaceSm,
+          runSpacing: AppSpacing.spaceSm,
+          children: [
+            if (householdId != null && (waiting > 0 || refused > 0))
+              OutlinedButton(
+                key: const ValueKey('household-exit-export'),
+                onPressed: () => unawaited(_export(context, ref, householdId)),
+                child: Text(l10n.exportToFile, textAlign: TextAlign.center),
+              ),
+            FilledButton(
+              autofocus: true,
+              onPressed: onAcknowledge,
+              child: Text(
+                waiting > 0
+                    ? l10n.householdExitDiscard(waiting)
+                    : l10n.householdExitConfirm,
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );

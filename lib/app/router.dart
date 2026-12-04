@@ -483,6 +483,11 @@ List<RouteBase> appRoutes() => [
                   AppDestination.household => householdHubBody,
                   _ => null,
                 },
+                actions: switch (tab) {
+                  AppDestination.book => const [BookMoreMenu()],
+                  AppDestination.reports => const [ReportsExportButton()],
+                  _ => null,
+                },
               ),
               routes: [
                 if (tab == AppDestination.home || tab == AppDestination.book)

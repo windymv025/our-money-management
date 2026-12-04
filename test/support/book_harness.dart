@@ -16,6 +16,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/services/file_sharer.dart';
 
 import 'fake_household_repository.dart';
 import 'fake_members_repository.dart';
@@ -197,8 +198,9 @@ final class SilentMembersRepository extends FakeMembersRepository {
 
 /// The shell on [location] (the book by default) with [ledger] (by default
 /// the matrix day), as [role] (the owner by default), with [pending]
-/// changes and [members] (by default [testMembers]). [households], when
-/// given, replaces the owner's household of [role].
+/// changes and [members] (by default [testMembers]), exported files handed
+/// to [fileSharer] (by default a fake). [households], when given, replaces
+/// the owner's household of [role].
 Future<GoRouter> pumpBook(
   WidgetTester tester, {
   TestLedger? ledger,
@@ -210,6 +212,7 @@ Future<GoRouter> pumpBook(
   MemoryPendingChangesRepository? pending,
   HouseholdMembersRepository? members,
   FakeHouseholdRepository? households,
+  FileSharer? fileSharer,
   List<Override> overrides = const [],
   bool settle = true,
 }) => pumpShell(
@@ -222,6 +225,7 @@ Future<GoRouter> pumpBook(
       households ?? FakeHouseholdRepository.owner(testHousehold(role: role)),
   pendingChanges: pending,
   members: members,
+  fileSharer: fileSharer,
   overrides: [(ledger ?? TestLedger(bookLedger())).override, ...overrides],
   settle: settle,
 );

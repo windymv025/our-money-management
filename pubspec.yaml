@@ -11,6 +11,7 @@ environment:
 # Versions are pinned to the Stack table of the architecture spine; packages
 # not in the table are pinned to the version that resolved with it.
 dependencies:
+  archive: 4.7.1
   cloud_firestore: 7.2.0
   cloud_functions: 7.1.0
   connectivity_plus: 7.3.2
@@ -59,6 +60,7 @@ dev_dependencies:
   riverpod_generator: 4.0.10
   shared_preferences_platform_interface: 2.4.2
   very_good_analysis: 11.0.0
+  xml: 7.1.0
   yaml: 3.1.4
 
 flutter:

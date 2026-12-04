@@ -16,9 +16,11 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/full_screen_page.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/services/connectivity_service.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 
 import 'fake_auth_service.dart';
+import 'fake_file_sharer.dart';
 import 'fake_household_repository.dart';
 import 'fake_household_settings_repository.dart';
 import 'fake_local_data_repository.dart';
@@ -56,6 +58,7 @@ const Size expandedSize = Size(1280, 800);
 /// of [collapsedGroups] (by default kept in memory), the household
 /// settings written through [householdSettings] (by default a
 /// [FakeHouseholdSettingsRepository] on [households] when it is a fake),
+/// exported files handed to [fileSharer] (by default a [FakeFileSharer]),
 /// and [overrides] on top of them. Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
@@ -80,6 +83,7 @@ Future<GoRouter> pumpShell(
   LedgerBackend? ledger,
   CollapsedGroupsRepository? collapsedGroups,
   HouseholdSettingsRepository? householdSettings,
+  FileSharer? fileSharer,
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
@@ -134,6 +138,7 @@ Future<GoRouter> pumpShell(
           members ?? FakeMembersRepository(),
         ),
         textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
+        fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
         inviteLinkOriginProvider.overrideWithValue(
           withInviteOrigin ? inviteOrigin ?? testInviteOrigin : null,
         ),

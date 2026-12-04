@@ -988,6 +988,10 @@ class _StreamPendingChanges implements PendingChangesRepository {
   Future<void> discard(String householdId) async {}
 
   @override
+  Future<List<Transaction>> unsyncedTransactionsOf(String householdId) async =>
+      const [];
+
+  @override
   Future<void> settle() async {}
 
   @override

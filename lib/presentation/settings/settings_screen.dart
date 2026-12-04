@@ -10,6 +10,8 @@ import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -42,8 +44,10 @@ int snapTextScalePercent(double scale) {
 
 /// S34, settings (FR-1, FR-43, FR-44, NFR-11): the app language; under
 /// "Hiển thị" light or dark and the text size, with a preview line; on
-/// expanded windows the link to the trash (S33); and last, under "Tài
-/// khoản", the sign-in email and "Đăng xuất" (S36).
+/// expanded windows the link to the trash (S33); while a household is
+/// open, under "Dữ liệu", "Xuất Excel, CSV" (the export sheet S19, Story
+/// 5.1); and last, under "Tài khoản", the sign-in email and "Đăng xuất"
+/// (S36).
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The
@@ -123,6 +127,7 @@ class _SettingsContent extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.spaceSm),
                 const HubLinkRow(destination: AppDestination.trash),
               ],
+              const _DataSection(),
               _SectionHeading(l10n.settingsAccountHeading),
               if (email != null && email.isNotEmpty) ...[
                 _GroupLabel(l10n.settingsSignedInEmail),
@@ -165,6 +170,74 @@ Future<void> showSaveFailure(
       content: Text(AppLocalizations.of(messenger.context).settingsSaveFailed),
     ),
   );
+}
+
+/// "Dữ liệu" and its row "Xuất Excel, CSV" (`settings-export`), which
+/// opens the export sheet with the book's range as "Kỳ đang xem"; nothing
+/// while no household is open.
+class _DataSection extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final range = ref.watch(bookViewProvider.select((view) => view?.range));
+    if (range == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeading(l10n.settingsDataHeading),
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: FocusRing(
+                borderRadius: radius,
+                child: InkWell(
+                  key: const ValueKey('settings-export'),
+                  borderRadius: radius,
+                  onTap: () =>
+                      unawaited(showExportSheet(context, viewedRange: range)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: settingsChoiceRowMinHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.spaceSm),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.file_download_outlined,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: AppSpacing.spaceMd),
+                          Expanded(
+                            child: Text(
+                              l10n.settingsExportRow,
+                              style: AppTypography.bodyLg.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A section heading of S34 (`headline-sm`).

@@ -11,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -20,10 +21,14 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/auth_harness.dart';
+import '../../support/book_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_error_reporter.dart';
+import '../../support/fake_file_sharer.dart';
+import '../../support/fake_household_repository.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
+import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
 /// Reads through [watcher] and saves through the real Firestore adapter on
@@ -363,7 +368,11 @@ void main() {
       expect(tester.widget<Slider>(slider).onChanged, isNull);
       expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
 
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
       // Off: the system size, on the slider's steps, becomes the user's.
@@ -391,7 +400,11 @@ void main() {
 
       routerOf(tester).go('/household/settings');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
 
@@ -426,7 +439,11 @@ void main() {
 
       expect(find.text(vi.settingsTextSizeValue(200)), findsOneWidget);
 
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
 
@@ -561,6 +578,63 @@ void main() {
     expect(weightOf(vi.settingsThemeDark), FontWeight.w700);
     expect(weightOf(vi.settingsThemeLight), isNot(FontWeight.w700));
   });
+  group('data (Story 5.1)', () {
+    final exportRow = find.byKey(const ValueKey('settings-export'));
+
+    testWidgets('with a household open: "Dữ liệu" before "Tài khoản", and '
+        '"Xuất Excel, CSV" opens the export sheet on the book period', (
+      tester,
+    ) async {
+      final sharer = FakeFileSharer();
+      await pumpShell(
+        tester,
+        location: '/household/settings',
+        fileSharer: sharer,
+        overrides: [TestLedger(bookLedger()).override],
+      );
+
+      final heading = find.text(vi.settingsDataHeading);
+      expect(heading, findsOneWidget);
+      expect(
+        find.descendant(
+          of: exportRow,
+          matching: find.text(vi.settingsExportRow),
+        ),
+        findsOneWidget,
+      );
+      await Scrollable.ensureVisible(tester.element(exportRow));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(heading).dy,
+        lessThan(tester.getTopLeft(find.text(vi.settingsAccountHeading)).dy),
+      );
+      expect(tester.getSize(exportRow).height, greaterThanOrEqualTo(56));
+
+      await tester.tap(exportRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExportSheet), findsOneWidget);
+      expect(find.text('Xuất Excel · 01/11 – 30/11/2026'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('export-run')));
+      await tester.pumpAndSettle();
+      expect(
+        sharer.shares.single.single.name,
+        'ourmoney-2026-11-01_2026-11-30.xlsx',
+      );
+    });
+
+    testWidgets('no household open: no "Dữ liệu"', (tester) async {
+      await pumpShell(
+        tester,
+        location: '/household/settings',
+        households: FakeHouseholdRepository.none(),
+      );
+
+      expect(find.text(vi.settingsDataHeading), findsNothing);
+      expect(exportRow, findsNothing);
+    });
+  });
+
   group('account', () {
     Finder signOutRow() => find.ancestor(
       of: find.descendant(

@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:archive/archive.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,9 +18,11 @@ import 'package:our_money/services/home_screen_hint_service.dart';
 
 import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_file_sharer.dart';
 import '../../support/fake_home_screen_hint_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
+import '../../support/ledger_fixtures.dart';
 import '../../support/sync_issues_fixtures.dart';
 
 /// Operating systems with their own goldens: run `flutter test
@@ -46,6 +51,7 @@ void main() {
     MemoryPendingChangesRepository? pendingChanges,
     HomeScreenHintService? homeScreenHint,
     SyncIssuesRepository? syncIssues,
+    FakeFileSharer? fileSharer,
     Locale locale = fallbackLocale,
     double textScale = 1,
   }) async {
@@ -53,6 +59,7 @@ void main() {
       tester,
       auth: FakeAuthService.signedIn(),
       households: households,
+      fileSharer: fileSharer,
       localData: localData,
       pendingChanges: pendingChanges,
       syncIssues: syncIssues,
@@ -222,6 +229,82 @@ void main() {
     pending.setCount(MemoryPendingChangesRepository.someHousehold, 0);
     await tester.pumpAndSettle();
     expect(localData.clears, 1);
+  });
+
+  testWidgets('changes kept: "Xuất ra file" next to "Bỏ" shares an .xlsx of '
+      'every unsynced transaction of that household, accounts by ID, and '
+      'drops nothing (Story 5.1)', (tester) async {
+    final households = FakeHouseholdRepository.owner();
+    final pending = MemoryPendingChangesRepository(
+      count: 2,
+      householdId: testHouseholdId,
+    );
+    pending.unsyncedTransactions[testHouseholdId] = [
+      expense('t1', amount: vnd(1000), account: owned('acc-1')),
+      expense('t2', amount: vnd(2000), deletedAt: testNow.toUtc()),
+      income('t3', amount: vnd(3000)),
+    ];
+    final sharer = FakeFileSharer();
+    await pumpApp(
+      tester,
+      households,
+      pendingChanges: pending,
+      fileSharer: sharer,
+    );
+    await end(tester, households, testHouseholdId);
+
+    final export = find.byKey(const ValueKey('household-exit-export'));
+    expect(
+      find.descendant(of: export, matching: find.text(vi.exportToFile)),
+      findsOneWidget,
+    );
+    expect(find.text(vi.householdExitDiscard(2)), findsOneWidget);
+    await tester.tap(export);
+    await tester.pumpAndSettle();
+
+    final file = sharer.shares.single.single;
+    expect(file.name, 'ourmoney-unsynced-2026-11-24.xlsx');
+    final sheet = utf8.decode(
+      ZipDecoder()
+          .decodeBytes(file.bytes)
+          .findFile('xl/worksheets/sheet1.xml')!
+          .content,
+    );
+    // The header and three rows.
+    expect('<row '.allMatches(sheet), hasLength(4));
+    expect(sheet, contains('>acc-1<'));
+    expect(sheet, contains('>${vi.exportColumnDeleted}<'));
+    expect(pending.discards, isEmpty);
+    expect(find.text(vi.householdExitDiscard(2)), findsOneWidget);
+  });
+
+  testWidgets('"Xuất ra file" that fails says "Không tạo được file"', (
+    tester,
+  ) async {
+    final households = FakeHouseholdRepository.owner();
+    await pumpApp(
+      tester,
+      households,
+      pendingChanges: MemoryPendingChangesRepository(
+        count: 1,
+        householdId: testHouseholdId,
+      ),
+      fileSharer: FakeFileSharer()..throws = true,
+    );
+    await end(tester, households, testHouseholdId);
+
+    await tester.tap(find.byKey(const ValueKey('household-exit-export')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.exportFailed), findsOneWidget);
+  });
+
+  testWidgets('nothing kept: no "Xuất ra file"', (tester) async {
+    final households = FakeHouseholdRepository.owner();
+    await pumpApp(tester, households);
+    await end(tester, households, testHouseholdId);
+
+    expect(find.byKey(const ValueKey('household-exit-export')), findsNothing);
   });
 
   testWidgets('in a Safari tab, a change waiting for over a day: the notice '

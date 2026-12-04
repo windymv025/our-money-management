@@ -42,10 +42,20 @@ typedef DestinationBodyBuilder = Widget Function(
 /// or the book, passes its own [title], which replaces the destination
 /// name in both places and, below a tab root, brings the back button; the
 /// sidebar still selects [destination].
+///
+/// [actions], when given, are buttons of the screen: at the end of the
+/// [AppTopBar] on compact and medium windows, at the end of the heading row
+/// on expanded windows.
 class DestinationPage extends ConsumerWidget {
   /// Creates the screen of [destination], showing [body] when given, under
-  /// [title] when given.
-  const new({super.key, required this.destination, this.body, this.title});
+  /// [title] when given, with [actions] when given.
+  const new({
+    super.key,
+    required this.destination,
+    this.body,
+    this.title,
+    this.actions,
+  });
 
   /// The destination shown.
   final AppDestination destination;
@@ -56,6 +66,9 @@ class DestinationPage extends ConsumerWidget {
 
   /// The content; `null` shows the destination's empty state.
   final DestinationBodyBuilder? body;
+
+  /// The buttons of the screen, or `null` for none.
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,12 +90,14 @@ class DestinationPage extends ConsumerWidget {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.spaceLg),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title ?? destination.label(l10n),
-                            style: AppTypography.headlineSm.copyWith(
-                              color: context.appColors.onSurface,
+                        child: _withActions(
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              title ?? destination.label(l10n),
+                              style: AppTypography.headlineSm.copyWith(
+                                color: context.appColors.onSurface,
+                              ),
                             ),
                           ),
                         ),
@@ -113,6 +128,7 @@ class DestinationPage extends ConsumerWidget {
             ? null
             : HouseholdIdentity(household: household),
         leading: tabRoot ? AppTopBarLeading.none : AppTopBarLeading.back,
+        actions: actions,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -137,6 +153,18 @@ class DestinationPage extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+
+  /// [heading] with the [actions] after it, or [heading] alone.
+  Widget _withActions(Widget heading) {
+    final buttons = actions;
+    if (buttons == null || buttons.isEmpty) return heading;
+    return Row(
+      children: [
+        Expanded(child: heading),
+        ...buttons,
+      ],
     );
   }
 

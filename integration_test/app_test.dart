@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -44,6 +45,9 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/import_export/csv_encoder.dart';
+import 'package:our_money/domain/import_export/export_table.dart';
+import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -79,7 +83,11 @@ import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
-    show BookViewMode, bookFilterProvider, bookSelectionProvider;
+    show
+        BookViewMode,
+        bookFilterProvider,
+        bookSelectionProvider,
+        bookViewProvider;
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
@@ -104,6 +112,7 @@ import 'package:our_money/presentation/household/household_switcher_sheet.dart';
 import 'package:our_money/presentation/household/join_household_screen.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -129,6 +138,7 @@ import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/consent_gated_error_reporter.dart';
 import 'package:our_money/services/impl/firebase/firebase_analytics_service.dart';
@@ -226,6 +236,9 @@ void main() {
     // Every invite text the app shares.
     final sharedTexts = <String>[];
 
+    // The files of every export (Story 5.1), kept instead of shared.
+    final sharedFiles = _KeptFiles();
+
     // As in a Safari tab on an iPhone, on every platform: S5 shows once,
     // after the first consent.
     final homeScreenHint = _SafariIphoneTab();
@@ -319,6 +332,9 @@ void main() {
             sharedTexts.add(text);
             return true;
           }),
+          // The share sheet or the download would leave the app: the test
+          // keeps the files instead.
+          fileSharerProvider.overrideWithValue(sharedFiles),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
               reporter: reporter,
@@ -967,6 +983,14 @@ void main() {
     await _reports(tester, binding, l10n);
     _expectHub(tester, l10n);
 
+    // Story 5.1: Sổ › ⋮ › Xuất, CSV of the period of the book: three files
+    // with Vietnamese headers, one row per transaction the book shows in
+    // that range (a fee on the row of its transfer); Báo cáo › Xuất, Excel:
+    // a workbook of four sheets; Cài đặt › Dữ liệu opens the sheet too. It
+    // ends on the hub.
+    await _export(tester, binding, l10n, sharedFiles);
+    _expectHub(tester, l10n);
+
     // An expanded window: the sidebar replaces both bars.
     final ratio = tester.view.devicePixelRatio;
     tester.view.physicalSize = const Size(1280, 800) * ratio;
@@ -1109,6 +1133,17 @@ void main() {
     expect(FirebaseAuth.instance.currentUser?.email, email);
     await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
   });
+}
+
+/// Keeps the files of every export instead of sharing them.
+class _KeptFiles implements FileSharer {
+  final List<List<ExportFile>> shares = [];
+
+  @override
+  Future<bool> share(List<ExportFile> files) async {
+    shares.add(files);
+    return true;
+  }
 }
 
 /// A Safari tab on an iPhone where S5 has not shown yet; remembers
@@ -5526,6 +5561,132 @@ Future<void> _reports(
   // The steps after see the reports as they open by default.
   container.invalidate(reportsSelectionProvider);
   await tester.pumpAndSettle();
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 5.1, the export sheet (S19) from its three ways in. Ends on the
+/// hub.
+Future<void> _export(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptFiles kept,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final sheet = find.byType(ExportSheet);
+  final run = find.byKey(const ValueKey('export-run'));
+  Future<void> goTab(AppDestination destination) => _tap(
+    tester,
+    find.descendant(
+      of: find.byType(AppBottomNav),
+      matching: find.text(destination.label(l10n)),
+    ),
+  );
+  Future<List<ExportFile>> exported(int before) async {
+    await _pumpUntil(tester, () => kept.shares.length > before);
+    await _pumpUntil(tester, () => sheet.evaluate().isEmpty);
+    await tester.pumpAndSettle();
+    return kept.shares.last;
+  }
+
+  // 1. Sổ › ⋮ › Xuất: Excel and the period of the book by default.
+  await goTab(AppDestination.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  final range = container.read(bookViewProvider)!.range;
+  await _tap(tester, find.byKey(const ValueKey('book-more')));
+  await _tap(tester, find.byKey(const ValueKey('book-export')));
+  await _pumpUntilFound(tester, sheet);
+  expect(find.text(l10n.exportTitle), findsOneWidget);
+  await takeScreenshot(binding, tester, '32a-export-sheet');
+
+  // 2. CSV, then the main button: three files of that range.
+  await _tap(tester, find.byKey(const ValueKey('export-format-csv')));
+  await takeScreenshot(binding, tester, '32b-export-csv');
+  var before = kept.shares.length;
+  await _tap(tester, run);
+  final csv = await exported(before);
+  final name = 'ourmoney-${range.first.iso}_${range.last.iso}';
+  expect(
+    [for (final file in csv) file.name],
+    ['$name-transactions.csv', '$name-accounts.csv', '$name-categories.csv'],
+  );
+  expect({for (final file in csv) file.mimeType}, {csvMimeType});
+  final lines = utf8.decode(csv.first.bytes.sublist(3)).split('\r\n')
+    ..removeLast();
+  expect(
+    lines.first,
+    startsWith(
+      '${l10n.exportColumnDate},${l10n.exportColumnTime},'
+      '${l10n.exportColumnKind},${l10n.exportColumnAmount}',
+    ),
+  );
+  // One row per transaction the book shows in the range, but for the fee
+  // of a transfer that is a row too (it is on that row).
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final shown = [
+    for (final transaction in snapshot.transactions)
+      if (ledgerVisibility(transaction, snapshot).isShown &&
+          range.contains(transaction.occurredOn))
+        transaction,
+  ];
+  final transferIds = {
+    for (final transaction in shown)
+      if (transaction is Transfer) transaction.id,
+  };
+  final fees = shownFeesOf(snapshot);
+  final rows = [
+    for (final transaction in shown)
+      if (!(transaction is Expense &&
+          transferIds.contains(transaction.feeOf) &&
+          fees[transaction.feeOf]?.id == transaction.id))
+        transaction.id,
+  ];
+  expect(rows, isNotEmpty);
+  expect(lines, hasLength(rows.length + 1));
+  for (final id in rows) {
+    expect(lines.where((line) => line.endsWith(',$id')), hasLength(1));
+  }
+
+  // 3. Báo cáo › Xuất, Excel: one workbook of four sheets.
+  await goTab(AppDestination.reports);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
+  await _tap(tester, find.byKey(const ValueKey('reports-export')));
+  await _pumpUntilFound(tester, sheet);
+  await takeScreenshot(binding, tester, '32c-export-reports');
+  before = kept.shares.length;
+  await _tap(tester, run);
+  final xlsx = (await exported(before)).single;
+  expect(xlsx.name, endsWith('.xlsx'));
+  expect(xlsx.mimeType, xlsxMimeType);
+  final workbook = ZipDecoder().decodeBytes(xlsx.bytes);
+  final sheets = utf8.decode(workbook.findFile('xl/workbook.xml')!.content);
+  for (final title in [
+    l10n.exportSheetTransactions,
+    l10n.exportSheetAccounts,
+    l10n.exportSheetCategories,
+    l10n.exportSheetInfo,
+  ]) {
+    expect(sheets, contains('name="$title"'));
+  }
+  expect(workbook.findFile('xl/worksheets/sheet4.xml'), isNotNull);
+
+  // 4. Cài đặt › Dữ liệu › "Xuất Excel, CSV" opens the sheet; "Đóng".
+  router.go(AppDestination.settings.path);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('settings-export')));
+  await _tap(tester, find.byKey(const ValueKey('settings-export')));
+  await _pumpUntilFound(tester, sheet);
+  await takeScreenshot(binding, tester, '32d-export-settings');
+  await _tap(
+    tester,
+    find.descendant(of: sheet, matching: find.text(l10n.commonClose)),
+  );
+  expect(sheet, findsNothing);
 
   // Back to the hub.
   router.go(AppRoutes.household);
