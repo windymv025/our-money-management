@@ -251,7 +251,8 @@ fi
 # so anyone can open a PR from a fork with the same branch name; such PRs
 # are never picked up, watched or merged by this script.
 own_pr() {
-  gh pr list --head "$BRANCH" --state open --json number,isCrossRepository \n    --jq '[.[] | select(.isCrossRepository == false)][0].number // empty'
+  local own='[.[] | select(.isCrossRepository == false)][0].number // empty'
+  gh pr list --head "$BRANCH" --state open --json number,isCrossRepository --jq "$own"
 }
 
 
