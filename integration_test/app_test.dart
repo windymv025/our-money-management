@@ -82,6 +82,7 @@ import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
@@ -1123,8 +1124,17 @@ void main() {
     await takeScreenshot(binding, tester, '15-signed-out');
 
     // On web the terminated Firestore needs the page reload that the test
-    // skipped, so the rest runs on Android only.
-    if (kIsWeb) return;
+    // skipped, so the rest runs on Android only. S8 (Story 5.5) still opens
+    // there, signed out, without signing in.
+    if (kIsWeb) {
+      await _publicDeletePage(
+        tester,
+        binding,
+        email: email,
+        password: password,
+      );
+      return;
+    }
 
     // The cache is empty: users/{uid} is no longer on the device.
     await expectLater(
@@ -1151,7 +1161,9 @@ void main() {
     // account: step 1, step 2 (the password when asked), and the account
     // is deleted: S1, and the server keeps only the tombstone of
     // users/{uid}. Android only, like the sign-in again above.
-    if (!kIsWeb && await _commandIsLoaded(deleteAccountCommand)) {
+    final canDeleteAccount =
+        !kIsWeb && await _commandIsLoaded(deleteAccountCommand);
+    if (canDeleteAccount) {
       await _deleteAccount(
         tester,
         binding,
@@ -1160,6 +1172,18 @@ void main() {
         password: password,
       );
     }
+
+    // Story 5.5: the public deletion page S8. After the deletion above the
+    // deleted account cannot sign in on it, and a fresh account signs in and
+    // is deleted there; without the Command, the user is still signed in and
+    // S8 offers "Delete account" (not tapped).
+    await _publicDeletePage(
+      tester,
+      binding,
+      email: email,
+      password: password,
+      canDelete: canDeleteAccount,
+    );
   });
 }
 
@@ -5958,6 +5982,144 @@ Future<void> _deleteAccount(
   final user = await FirestoreRest(_emulator.emulatorHost!)
       .get('$usersCollection/$uid');
   expect(user?['deleted_at'], isNotNull);
+}
+
+/// Story 5.5: opens S8 (`/delete-account`) with the app's router, outside
+/// the navigation shell (screenshot). Signed out with an account that was
+/// deleted on the server (Android, after [_deleteAccount]), signing in with
+/// [email] and [password] says "wrong email or password" (screenshot);
+/// signed out otherwise (web, where Firestore waits for a page reload), it
+/// does not sign in. Signed in, it shows "Delete account" (screenshot),
+/// which is not tapped.
+///
+/// With [canDelete] (the Command `deleteAccount` is loaded), a fresh email
+/// account made on the Auth Emulator then signs in on S8 and is deleted
+/// there: "Delete account", step 1, step 2 (the password when asked), and
+/// S8 says the account is deleted (screenshots at each step).
+Future<void> _publicDeletePage(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  required String email,
+  required String password,
+  bool canDelete = false,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final page = find.byKey(const ValueKey('public-delete-account'));
+  final start = find.byKey(const ValueKey('public-delete-account-start'));
+  final signIn = find.byKey(const ValueKey('public-delete-account-sign-in'));
+  container.read(routerProvider).go(AppRoutes.deleteAccount);
+  await _pumpUntilFound(tester, page);
+  await _pumpUntil(
+    tester,
+    () => start.evaluate().isNotEmpty || signIn.evaluate().isNotEmpty,
+  );
+  expect(find.byType(AppShell), findsNothing);
+  expect(
+    container.read(routerProvider).state.uri.path,
+    AppRoutes.deleteAccount,
+  );
+  await takeScreenshot(binding, tester, '35a-public-delete-account');
+
+  if (start.evaluate().isNotEmpty) {
+    expect(FirebaseAuth.instance.currentUser, isNotNull);
+    await takeScreenshot(
+      binding,
+      tester,
+      '35b-public-delete-account-signed-in',
+    );
+    return;
+  }
+  if (kIsWeb) return;
+
+  // The account deleted by Story 5.4 cannot sign in any more.
+  final fields = find.descendant(of: page, matching: find.byType(TextField));
+  await tester.enterText(fields.at(0), email);
+  await tester.enterText(fields.at(1), password);
+  await _tap(tester, signIn);
+  await _pumpUntilFound(tester, find.byType(AuthErrorBanner));
+  final l10n = AppLocalizations.of(tester.element(page));
+  expect(find.text(l10n.authWrongCredentials), findsOneWidget);
+  expect(FirebaseAuth.instance.currentUser, isNull);
+  expect(start, findsNothing);
+  await takeScreenshot(binding, tester, '35b-public-delete-account-wrong');
+  if (!canDelete) return;
+
+  // A fresh account signs in on S8 and deletes itself there.
+  final freshEmail =
+      's8-${DateTime.now().microsecondsSinceEpoch}@ourmoney.test';
+  const freshPassword = 'S8-secret-1';
+  final freshUid = await _signUpOnAuthEmulator(freshEmail, freshPassword);
+  await tester.enterText(fields.at(0), freshEmail);
+  await tester.enterText(fields.at(1), freshPassword);
+  await _tap(tester, signIn);
+  await _pumpUntilFound(tester, start);
+  expect(FirebaseAuth.instance.currentUser?.uid, freshUid);
+  await takeScreenshot(binding, tester, '35c-public-delete-account-signed-in');
+
+  final step1 = find.byKey(const ValueKey('delete-account-step-1'));
+  final step2 = find.byKey(const ValueKey('delete-account-step-2'));
+  await _tap(tester, start);
+  await _pumpUntilFound(tester, step1);
+  final goOn = find.byKey(const ValueKey('delete-account-continue'));
+  await _pumpUntil(
+    tester,
+    () => tester.widget<TextButton>(goOn).onPressed != null,
+  );
+  await takeScreenshot(binding, tester, '35d-public-delete-account-step-1');
+  await _tap(tester, goOn);
+  await _pumpUntilFound(tester, step2);
+  final confirm = find.byKey(const ValueKey('delete-account-confirm'));
+  await _pumpUntil(
+    tester,
+    () => tester.widget<TextButton>(confirm).onPressed != null,
+  );
+  final passwordField = find.byKey(const ValueKey('delete-account-password'));
+  if (passwordField.evaluate().isNotEmpty) {
+    await tester.enterText(
+      find.descendant(of: passwordField, matching: find.byType(TextField)),
+      freshPassword,
+    );
+    await tester.pumpAndSettle();
+  }
+  await takeScreenshot(binding, tester, '35e-public-delete-account-step-2');
+  await _tap(tester, confirm);
+
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('public-delete-account-done')),
+    timeout: const Duration(seconds: 90),
+  );
+  expect(FirebaseAuth.instance.currentUser, isNull);
+  expect(
+    container.read(routerProvider).state.uri.path,
+    AppRoutes.deleteAccount,
+  );
+  await takeScreenshot(binding, tester, '35f-public-delete-account-done');
+  final user = await FirestoreRest(_emulator.emulatorHost!)
+      .get('$usersCollection/$freshUid');
+  expect(user?['deleted_at'], isNotNull);
+}
+
+/// Creates the email account [email] with [password] on the Auth Emulator
+/// (its REST `accounts:signUp`, no sign-in on the device); returns its uid.
+Future<String> _signUpOnAuthEmulator(String email, String password) async {
+  final response = await http.post(
+    Uri.parse(
+      'http://${_emulator.emulatorHost}:${EmulatorPorts.auth}/'
+      'identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key',
+    ),
+    headers: const {'Content-Type': 'application/json'},
+    body: jsonEncode({
+      'email': email,
+      'password': password,
+      'returnSecureToken': true,
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+  return (jsonDecode(response.body) as Map<String, Object?>)['localId']!
+      as String;
 }
 
 /// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›

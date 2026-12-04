@@ -105,6 +105,9 @@ final class SignOutFailedError implements Exception {
 ///   to [reporter] as a [SignOutFailedError] with the error code only.
 /// - Verification and password reset emails use [languageCode], which
 ///   follows the app's language through [useLanguage].
+/// - The [AuthUser] of a sign-in action says whether it created the account
+///   (`additionalUserInfo.isNewUser`, [AuthUser.isNewAccount]); the state
+///   stream never does.
 class FirebaseAuthService implements AuthService {
   /// Creates the service. [auth] and [firestore] default to the instances of
   /// the default Firebase app, read only when needed; [isWeb] defaults to
@@ -258,12 +261,18 @@ class FirebaseAuthService implements AuthService {
       // Apart from the shared-device settings, no await may come before the
       // action: a popup must open while the browser still counts the tap.
       if (isWeb && sharedDevice) await _useSharedDeviceSettings();
-      final user = (await action()).user;
+      final credential = await action();
+      final user = credential.user;
       if (user == null) {
         _report(method, SignInFailedError.unexpectedCode);
         return const Err(AuthError.unknown);
       }
-      return Ok(_toAuthUser(user));
+      return Ok(
+        _toAuthUser(
+          user,
+          isNewAccount: credential.additionalUserInfo?.isNewUser ?? false,
+        ),
+      );
     } on FirebaseException catch (error) {
       final authError = authErrorFromCode(error.code);
       if (authError == AuthError.unknown) _report(method, error.code);
@@ -412,10 +421,12 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
-  AuthUser _toAuthUser(User user) => AuthUser(
+  /// The [AuthUser] of [user]; [isNewAccount] only from a sign-in action.
+  AuthUser _toAuthUser(User user, {bool isNewAccount = false}) => AuthUser(
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
     emailVerified: user.emailVerified,
+    isNewAccount: isNewAccount,
   );
 }

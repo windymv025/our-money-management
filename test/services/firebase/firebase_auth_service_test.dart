@@ -41,10 +41,13 @@ class _FakeUser extends Fake implements User {
 }
 
 class _FakeCredential extends Fake implements UserCredential {
-  new(this.user);
+  new(this.user, {this.additionalUserInfo});
 
   @override
   final User? user;
+
+  @override
+  final AdditionalUserInfo? additionalUserInfo;
 }
 
 /// Records which Firebase Auth methods were called, in order, and answers
@@ -53,6 +56,9 @@ class _FakeFirebaseAuth extends Fake implements FirebaseAuth {
   final List<String> calls = [];
   final StreamController<User?> states = StreamController<User?>();
   User? user = _FakeUser();
+
+  /// The `additionalUserInfo` of every credential answered.
+  AdditionalUserInfo? additionalUserInfo;
   Exception? error;
   Persistence? persistence;
   String? lastLanguageCode;
@@ -62,7 +68,7 @@ class _FakeFirebaseAuth extends Fake implements FirebaseAuth {
     calls.add(call);
     final failure = error;
     if (failure != null) throw failure;
-    return _FakeCredential(user);
+    return _FakeCredential(user, additionalUserInfo: additionalUserInfo);
   }
 
   @override
@@ -191,6 +197,72 @@ void main() {
       await service(isWeb: false).signInWithGoogle(sharedDevice: false);
 
       expect(auth.calls, ['signInWithProvider']);
+    });
+
+    group('isNewAccount (Story 5.5)', () {
+      Future<bool?> newAccountOf(
+        Future<Result<AuthUser, AuthError>> Function(FirebaseAuthService s)
+        signIn,
+      ) async => switch (await signIn(service(isWeb: true))) {
+        Ok(:final value) => value.isNewAccount,
+        Err() => null,
+      };
+
+      test('from additionalUserInfo.isNewUser of the credential', () async {
+        auth.additionalUserInfo = AdditionalUserInfo(isNewUser: true);
+        expect(
+          await newAccountOf((s) => s.signInWithGoogle(sharedDevice: false)),
+          isTrue,
+        );
+        expect(
+          await newAccountOf(
+            (s) => s.signInWithEmail(
+              email: 'lan@example.com',
+              password: 'secret-1',
+              sharedDevice: false,
+            ),
+          ),
+          isTrue,
+        );
+
+        auth.additionalUserInfo = AdditionalUserInfo(isNewUser: false);
+        expect(
+          await newAccountOf((s) => s.signInWithGoogle(sharedDevice: false)),
+          isFalse,
+        );
+      });
+
+      test('false without additionalUserInfo', () async {
+        expect(
+          await newAccountOf((s) => s.signInWithGoogle(sharedDevice: false)),
+          isFalse,
+        );
+      });
+
+      test('the state stream always says false', () async {
+        auth.additionalUserInfo = AdditionalUserInfo(isNewUser: true);
+        final states = <AuthUser?>[];
+        final subscription = service(isWeb: false)
+            .authStateChanges()
+            .listen(states.add);
+        await service(isWeb: false).signInWithGoogle(sharedDevice: false);
+        auth.states.add(_FakeUser());
+        await pumpEventQueue();
+        await subscription.cancel();
+
+        expect(states.single?.isNewAccount, isFalse);
+      });
+
+      test('is part of equality, never of toString', () {
+        const user = AuthUser(uid: 'u1', email: 'lan@example.com');
+        const created = AuthUser(
+          uid: 'u1',
+          email: 'lan@example.com',
+          isNewAccount: true,
+        );
+        expect(created == user, isFalse);
+        expect(created.toString(), user.toString());
+      });
     });
 
     test('a closed popup is cancelled', () async {

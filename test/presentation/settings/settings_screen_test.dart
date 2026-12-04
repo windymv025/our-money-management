@@ -28,6 +28,7 @@ import '../../support/fake_consent_repository.dart';
 import '../../support/fake_error_reporter.dart';
 import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
 import '../../support/shell_harness.dart';
@@ -850,15 +851,48 @@ void main() {
       expect(find.text(vi.consentPolicyUnavailable), findsNothing);
     });
 
-    testWidgets('without a policy address, it says the policy cannot be '
-        'opened', (tester) async {
-      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+    testWidgets('without a policy address, it opens the privacy page of the '
+        'web app (Story 5.5)', (tester) async {
+      final opened = <Uri>[];
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        location: '/household/settings',
+      );
 
       await Scrollable.ensureVisible(tester.element(policyRow));
       await tester.pumpAndSettle();
       await tester.tap(policyRow);
       await tester.pumpAndSettle();
 
+      expect(opened, [testInviteOrigin.resolve('/privacy/')]);
+      expect(find.text(vi.consentPolicyUnavailable), findsNothing);
+    });
+
+    testWidgets('without a policy address or a web origin, it says the '
+        'policy cannot be opened', (tester) async {
+      final opened = <Uri>[];
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        withInviteOrigin: false,
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        location: '/household/settings',
+      );
+
+      await Scrollable.ensureVisible(tester.element(policyRow));
+      await tester.pumpAndSettle();
+      await tester.tap(policyRow);
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
       expect(find.text(vi.consentPolicyUnavailable), findsOneWidget);
     });
 

@@ -4752,5 +4752,39 @@
   "deleteUserAccountNetworkRequired": "Cần mạng để xoá tài khoản.",
   "@deleteUserAccountNetworkRequired": {
     "description": "Snackbar on Settings when deleting the account cannot reach the server; followed by a Try again action."
+  },
+  "deleteAccountPageTitle": "Xoá tài khoản OurMoney",
+  "@deleteAccountPageTitle": {
+    "description": "Title of S8, the public web page that deletes an OurMoney account without the app."
+  },
+  "deleteAccountPageIntro": "Trang này xoá tài khoản OurMoney và dữ liệu của bạn mà không cần cài app. Hãy đăng nhập đúng tài khoản bạn dùng trong app.",
+  "@deleteAccountPageIntro": {
+    "description": "Intro of S8, the public account deletion page: what it does and which account to sign in with."
+  },
+  "deleteAccountPageSignedInAs": "Đang đăng nhập: {account}",
+  "@deleteAccountPageSignedInAs": {
+    "description": "S8 once signed in: the email of the signed-in account, or its name when it has no email.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "lan@example.com"
+      }
+    }
+  },
+  "deleteAccountPageOtherAccount": "Dùng tài khoản khác",
+  "@deleteAccountPageOtherAccount": {
+    "description": "Secondary button of S8 once signed in: signs out (the sign-out dialog) to sign in with another account."
+  },
+  "deleteAccountPageDeletedTitle": "Tài khoản này đã được xoá",
+  "@deleteAccountPageDeletedTitle": {
+    "description": "S8 after the account was deleted; announced to screen readers."
+  },
+  "deleteAccountPageDeletedBody": "Dữ liệu đang dùng đã bị xoá, trừ phần chính sách bảo mật nêu là được giữ lại (Giao dịch trong các Hộ còn người khác, bằng chứng đồng ý và nhật ký thao tác). Bản sao lưu máy chủ tự hết trong tối đa 14 ngày.",
+  "@deleteAccountPageDeletedBody": {
+    "description": "S8 after the account was deleted: what is gone now, what the privacy policy keeps, and when the server backups expire."
+  },
+  "deleteAccountPageDeleteAnother": "Xoá một tài khoản khác",
+  "@deleteAccountPageDeleteAnother": {
+    "description": "Text button of S8 under \"This account has been deleted\", while nobody is signed in: opens the sign-in again to delete another account."
   }
 }

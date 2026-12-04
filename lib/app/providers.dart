@@ -392,6 +392,20 @@ Uri? inviteLinkOrigin(Ref ref) {
   return webOriginOf(ref.watch(flavorProvider));
 }
 
+/// The privacy policy that S2, S34 and S8 open (Story 5.5):
+/// `config/app.privacy_policy_url` when it is set, otherwise the page of the
+/// web app ([defaultPrivacyPolicyUrl] of [inviteLinkOriginProvider]: the
+/// page origin on web, the web app of the flavor elsewhere); `null` when
+/// there is neither.
+@Riverpod(keepAlive: true)
+Uri? privacyPolicyUrl(Ref ref) =>
+    ref.watch(
+      consentStateProvider.select(
+        (state) => state.value?.policy.privacyPolicyUrl,
+      ),
+    ) ??
+    defaultPrivacyPolicyUrl(ref.watch(inviteLinkOriginProvider));
+
 /// Keeps error reports and usage statistics in line with the consent state
 /// (AD-17): each is on only while its consent is on; loading, a read error,
 /// no consent and signed out all turn both off.

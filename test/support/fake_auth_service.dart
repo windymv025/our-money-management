@@ -127,6 +127,11 @@ class FakeAuthService implements AuthService {
   /// Signed in by a successful sign-in or account creation.
   AuthUser userOnSuccess = testUser;
 
+  /// Whether a successful sign-in action created the account: its answer
+  /// then carries [AuthUser.isNewAccount], while the state stream, as with
+  /// Firebase, never does.
+  bool Function(FakeAuthCall call) createsAccount = (_) => false;
+
   /// Sets the sign-in state and tells the listeners.
   void emit(AuthUser? user) {
     _hasState = true;
@@ -216,7 +221,17 @@ class FakeAuthService implements AuthService {
     final error = errorFor(call);
     if (error != null) return Err(error);
     emit(userOnSuccess);
-    return Ok(userOnSuccess);
+    if (!createsAccount(call)) return Ok(userOnSuccess);
+    final user = userOnSuccess;
+    return Ok(
+      AuthUser(
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        emailVerified: user.emailVerified,
+        isNewAccount: true,
+      ),
+    );
   }
 
   /// What [lastSignInAt] answers, [testNow] (a recent sign-in) by default;
@@ -285,7 +300,8 @@ class FakeAuthService implements AuthService {
 /// the owner of [testHousehold]) as the [HouseholdRepository], [members]
 /// (by default a [FakeMembersRepository]) as the
 /// [HouseholdMembersRepository], [sharer] (by default one that opens) as
-/// the [TextSharer] with invite links at [testInviteOrigin], [fileSharer]
+/// the [TextSharer] with invite links (and the default privacy policy) at
+/// [testInviteOrigin] (none unless [withInviteOrigin]), [fileSharer]
 /// (by default a [FakeFileSharer]) for exported files, and [isWeb] for the
 /// web-only parts. The clock is at [testNow] unless [clock] is
 /// given.
@@ -335,6 +351,7 @@ Widget appWithAuth(
   RecordDraftRepository? recordDrafts,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
+  bool withInviteOrigin = true,
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
   overrides: [
@@ -363,7 +380,9 @@ Widget appWithAuth(
     ),
     textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
     fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
-    inviteLinkOriginProvider.overrideWithValue(testInviteOrigin),
+    inviteLinkOriginProvider.overrideWithValue(
+      withInviteOrigin ? testInviteOrigin : null,
+    ),
     localDataRepositoryProvider.overrideWithValue(
       localData ?? FakeLocalDataRepository(),
     ),

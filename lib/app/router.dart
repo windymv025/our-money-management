@@ -19,6 +19,7 @@ import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
 import 'package:our_money/presentation/auth/email_sign_in_screen.dart';
+import 'package:our_money/presentation/auth/public_delete_account_screen.dart';
 import 'package:our_money/presentation/auth/reset_password_screen.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
@@ -90,6 +91,16 @@ abstract final class AppRoutes {
 
   /// The location of S4 for the invite [code]: `/join/<code>`.
   static String joinWith(String code) => '$join/${Uri.encodeComponent(code)}';
+
+  /// S8, the public account deletion page (Story 5.5): a root route,
+  /// outside the shell, open whatever the sign-in, consent and household
+  /// states, so a user without the app can delete their account on the web.
+  static const String deleteAccount = '/delete-account';
+
+  /// S8 after the account was deleted: the page reload that ends the
+  /// deletion on web opens it, and it says the account is deleted while
+  /// nobody is signed in.
+  static const String deleteAccountDone = '$deleteAccount/done';
 
   /// Path segment of [signInEmail] under [signIn].
   static const String signInEmailSegment = 'email';
@@ -334,7 +345,9 @@ abstract final class AppRoutes {
 /// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
 /// [AppRoutes.editTransaction], and the review of the changes that could
-/// not sync, at [AppRoutes.syncReview]. S12 (transaction details)
+/// not sync, at [AppRoutes.syncReview], and S8 (the public account
+/// deletion page), at [AppRoutes.deleteAccount] and
+/// [AppRoutes.deleteAccountDone]. S12 (transaction details)
 /// is a child route of Home and of the book
 /// ([AppRoutes.transactionDetail]), so the bottom bar keeps the tab it
 /// opened from. S26 (money account details) is a child route of the money
@@ -449,6 +462,14 @@ List<RouteBase> appRoutes() => [
   GoRoute(
     path: AppRoutes.syncReview,
     builder: (_, _) => const SyncReviewScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.deleteAccount,
+    builder: (_, _) => const PublicDeleteAccountScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.deleteAccountDone,
+    builder: (_, _) => const PublicDeleteAccountScreen(doneLink: true),
   ),
   GoRoute(
     path: AppRoutes.join,
@@ -591,6 +612,9 @@ String? _emailExtra(GoRouterState state) => switch (state.extra) {
 /// - While [signingOut] (sign-out is clearing the device): stay, whatever the
 ///   states, so nobody reaches S1 and signs in again before the cache is
 ///   cleared.
+/// - On S8 ([isDeleteAccountPath]): stay, whatever the states (loading,
+///   signed out, no consent, no household): S8 signs in and deletes on its
+///   own page.
 /// - Sign-in state loading: the splash screen, keeping [location] in its
 ///   `from` parameter.
 /// - Signed out, or the state failed: S1 (or the sign-in screen already
@@ -628,6 +652,7 @@ String? authRedirect({
 }) {
   if (signingOut) return null;
   final path = location.path;
+  if (isDeleteAccountPath(path)) return null;
   final onJoin = isJoinPath(path);
   final onSplash = path == AppRoutes.splash;
   final onSignIn = _isSignInPath(path);
@@ -680,6 +705,11 @@ String? _toSplash(Uri location) {
 
 bool _isSignInPath(String path) =>
     path == AppRoutes.signIn || path.startsWith('${AppRoutes.signIn}/');
+
+/// Whether [path] is S8: `/delete-account` or below it.
+bool isDeleteAccountPath(String path) =>
+    path == AppRoutes.deleteAccount ||
+    path.startsWith('${AppRoutes.deleteAccount}/');
 
 /// Whether [path] is S4: `/join` or below it.
 bool isJoinPath(String path) =>

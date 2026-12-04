@@ -23,7 +23,8 @@ enum SignInAction {
 }
 
 /// What the sign-in screens show: the action running, the last failure,
-/// and the shared-computer choice.
+/// the shared-computer choice, and whether the last successful sign-in
+/// created the account.
 @immutable
 final class SignInState {
   /// Creates a state.
@@ -32,6 +33,7 @@ final class SignInState {
     this.failedAction,
     this.error,
     this.sharedDevice = false,
+    this.createdAccount = false,
   });
 
   /// The action waiting for an answer, if any. While set, every button of
@@ -46,6 +48,11 @@ final class SignInState {
 
   /// Whether "Máy dùng chung" is ticked (web only).
   final bool sharedDevice;
+
+  /// Whether the last successful sign-in created a new account
+  /// ([AuthUser.isNewAccount]), such as a Google account new to the app. The
+  /// public deletion page (S8) reads it after "Tiếp tục với Google".
+  final bool createdAccount;
 
   /// Whether an action is running.
   bool get busy => running != null;
@@ -77,6 +84,7 @@ class SignInController extends _$SignInController {
       failedAction: state.failedAction,
       error: state.error,
       sharedDevice: value,
+      createdAccount: state.createdAccount,
     );
   }
 
@@ -87,6 +95,7 @@ class SignInController extends _$SignInController {
     state = SignInState(
       running: state.running,
       sharedDevice: state.sharedDevice,
+      createdAccount: state.createdAccount,
     );
   }
 
@@ -137,18 +146,32 @@ class SignInController extends _$SignInController {
     Future<Result<Object?, AuthError>> Function() call,
   ) async {
     if (state.busy) return false;
-    state = SignInState(running: action, sharedDevice: state.sharedDevice);
+    state = SignInState(
+      running: action,
+      sharedDevice: state.sharedDevice,
+      createdAccount: state.createdAccount,
+    );
     final result = await call();
     if (!ref.mounted) return result.isOk;
     switch (result) {
-      case Ok():
+      case Ok(:final value):
         _retry = null;
-        state = SignInState(sharedDevice: state.sharedDevice);
+        state = SignInState(
+          sharedDevice: state.sharedDevice,
+          // A password reset signs nobody in: the last sign-in still counts.
+          createdAccount: switch (value) {
+            AuthUser(:final isNewAccount) => isNewAccount,
+            _ => state.createdAccount,
+          },
+        );
         return true;
       case Err(error: AuthError.cancelled):
         // The user closed the popup or browser tab: stay, say nothing.
         _retry = null;
-        state = SignInState(sharedDevice: state.sharedDevice);
+        state = SignInState(
+          sharedDevice: state.sharedDevice,
+          createdAccount: state.createdAccount,
+        );
         return false;
       case Err(:final error):
         _retry = () => _run(action, call);
@@ -156,6 +179,7 @@ class SignInController extends _$SignInController {
           failedAction: action,
           error: error,
           sharedDevice: state.sharedDevice,
+          createdAccount: state.createdAccount,
         );
         return false;
     }

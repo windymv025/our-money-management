@@ -224,8 +224,11 @@ the current terms; nothing else in the app opens before that.
   one in the console (Vuong, on `dev` first, then `prod`): open apps go back
   to S2 with the earlier optional choices filled in.
   `config/app.privacy_policy_url` (a field of type string) is the privacy
-  policy link (`https://` only); until it is set (Story 5.5 publishes the page) the link on S2 shows
-  "Chưa mở được chính sách bảo mật".
+  policy link (`https://` only); while it is not set, S2, S34 and S8 open
+  the page the web app serves, `<web origin>/privacy/` (Story 5.5, see
+  "Public account deletion page and privacy policy" below), and show
+  "Chưa mở được chính sách bảo mật" only when there is no web origin
+  either (a `prod` Android build without `WEB_ORIGIN`) or the browser fails.
 - **Error reports and Analytics** are turned off at every start on Android
   (both SDKs keep the last setting across launches, overriding the
   manifest), and stay off while the consent state is
@@ -418,8 +421,9 @@ continues an interrupted job. `consents/*` and `audit_log` stay.
   `deleted_at` and `server_updated_at`), the job (the uid, its status and
   times), `consents/*` and the `audit_log` rows hold the uid and no name,
   email or amount. How long they are kept is still open (PRD Q7): Vuong
-  settles it with legal advice and the privacy policy states it (Story 5.5)
-  before the first release.
+  settles it with legal advice and the privacy policy states it before the
+  first release (the `consent-retention` paragraph of
+  `web/privacy/index.html`, Story 5.5).
 - **Tests:** `functions/test/delete_account.test.ts` needs the Auth
   Emulator too (port 9099 of `firebase.json`; `emulators:exec` and
   `emulators:start` start it), where it creates and deletes the test users.
@@ -434,6 +438,55 @@ continues an interrupted job. `consents/*` and `audit_log` stay.
 - **Deploy:** the functions and the rules, for example
   `--only functions,firestore:rules --project dev`.
 - **Not deployed yet** to `dev` or `prod`.
+
+## Public account deletion page and privacy policy (Story 5.5)
+
+Both live on the web app's own Worker (Cloudflare Workers Static Assets),
+so they share its domain:
+
+- **`<web origin>/delete-account`** (S8): a route of the Flutter web app,
+  outside the navigation shell and every sign-in, consent and household
+  redirect. The user signs in with Google or email on the page (no account
+  creation; on web the session stays in memory only), then "Xoá tài khoản"
+  opens the same two steps as S37 and calls `deleteAccount` (Story 5.4).
+  Once deleted the page says "Tài khoản này đã được xoá", and the page
+  reload that ends the sign-out opens `/delete-account/done`, which says
+  the same while nobody is signed in, with "Xoá một tài khoản khác" back to
+  the sign-in. A Google sign-in that creates an account (a deleted or
+  unknown Google account) deletes that account at once; if that fails, the
+  user stays signed in on S8 with the error ("Thử lại" when offline) and can
+  still tap "Xoá tài khoản". A deleted email account just gets "Email hoặc
+  mật khẩu không đúng".
+- **`<web origin>/privacy/`**: the static Vietnamese privacy policy,
+  `web/privacy/index.html`, which `flutter build web` copies into
+  `build/web` (no script, nothing loaded from elsewhere; `/privacy` is
+  redirected to `/privacy/` by Static Assets). It links to
+  `/delete-account`. The service worker (`web/sw.js`) leaves `/privacy` and
+  everything below it to the browser, so the page never opens as the cached
+  app shell, even offline.
+- **Which policy link the app opens:** `config/app.privacy_policy_url` when
+  set (see Consent above); otherwise `<origin>/privacy/`, where the origin
+  is the one of invite links (the page's own on web; `WEB_ORIGIN` or the
+  `dev` Worker on Android; none on `prod` Android until its domain is
+  chosen, which shows "Chưa mở được chính sách bảo mật"). `dev` and web
+  need nothing in `config/app`; `prod` Android does, before the first
+  release (Story 5.6): either choose the `prod` domain and build with
+  `WEB_ORIGIN`, or set `config/app.privacy_policy_url` on `prod`
+  (`deferred-work.md`).
+- **Google popup on S8** needs the page's domain in Authentication >
+  Settings > Authorized domains: the `workers.dev` domain is there on
+  `dev`; `prod` needs its real domain (Story 5.6).
+- **Still open on the page:** the retention period of the consent records,
+  the action log and the deletion marker (PRD Q7) reads "đang được xác
+  định"; the paragraph `id="consent-retention"`, marked
+  `<!-- RELEASE-GATE Q7 -->`, must state it before the first Google Play
+  release. The contact section names no developer and no privacy contact
+  yet: the `<!-- RELEASE-GATE contact -->` comment marks where Vuong writes
+  the developer's name and a privacy contact email before the first
+  release (Story 5.6).
+- **Google Play:** both links go in the Data safety section of the Play
+  listing in Story 5.6 (the deletion link and the privacy policy link), on
+  the production domain.
 
 ## Live sync and offline (Story 2.8)
 

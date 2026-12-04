@@ -132,13 +132,15 @@ class ConsentScreen extends ConsumerWidget {
   }
 }
 
-/// Opens the privacy policy (`config/app.privacy_policy_url`) in the
-/// browser, or says "Chưa mở được chính sách bảo mật" when there is no
-/// address or the browser fails. From S2 and S34 (Story 5.4).
+/// Opens the privacy policy ([privacyPolicyUrlProvider]:
+/// `config/app.privacy_policy_url`, otherwise `<web origin>/privacy/`) in
+/// the browser, or says "Chưa mở được chính sách bảo mật" when there is no
+/// address or the browser fails. From S2, S34 (Story 5.4) and S8 (Story
+/// 5.5).
 Future<void> openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final url = ref.read(consentStateProvider).value?.policy.privacyPolicyUrl;
+  final url = ref.read(privacyPolicyUrlProvider);
   var opened = false;
   if (url != null) {
     try {

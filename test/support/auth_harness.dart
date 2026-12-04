@@ -47,7 +47,9 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
 /// the S7 ports ([featureFlags], [runningVersion], [appUpdateLauncher],
 /// [flavor]), and so do [connectivity] (always online), [ledger] and
-/// [account] (the user's own account, without the tombstone).
+/// [account] (the user's own account, without the tombstone) and
+/// [withInviteOrigin] (the web origin of invite links and of the default
+/// privacy policy).
 ///
 /// With [longText], every string is 40% longer ([LongTextLocalizations]).
 /// Returns the app's [GoRouter].
@@ -78,6 +80,7 @@ Future<GoRouter> pumpAuthApp(
   RecordDraftRepository? recordDrafts,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
+  bool withInviteOrigin = true,
   String? location,
   Locale locale = fallbackLocale,
   Size size = const Size(360, 800),
@@ -124,6 +127,7 @@ Future<GoRouter> pumpAuthApp(
       recordDrafts: recordDrafts,
       flavor: flavor,
       isWeb: isWeb,
+      withInviteOrigin: withInviteOrigin,
       child: longText
           ? const OurMoneyApp(
               localizationsDelegates: LongTextLocalizations.delegates,

@@ -12,6 +12,7 @@ final class AuthUser {
     this.email,
     this.displayName,
     this.emailVerified = false,
+    this.isNewAccount = false,
   });
 
   /// The stable ID of the account.
@@ -26,16 +27,24 @@ final class AuthUser {
   /// Whether the email has been verified.
   final bool emailVerified;
 
+  /// Whether the sign-in that gave this user created the account (a Google
+  /// account new to the app). Only a sign-in action sets it; the sign-in
+  /// state stream always gives `false`. The public deletion page (S8, Story
+  /// 5.5) deletes such an account at once.
+  final bool isNewAccount;
+
   @override
   bool operator ==(Object other) =>
       other is AuthUser &&
       other.uid == uid &&
       other.email == email &&
       other.displayName == displayName &&
-      other.emailVerified == emailVerified;
+      other.emailVerified == emailVerified &&
+      other.isNewAccount == isNewAccount;
 
   @override
-  int get hashCode => Object.hash(uid, email, displayName, emailVerified);
+  int get hashCode =>
+      Object.hash(uid, email, displayName, emailVerified, isNewAccount);
 
   // Never prints the email or the name (AD-15).
   @override

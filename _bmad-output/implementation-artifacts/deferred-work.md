@@ -36,3 +36,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dong-bo-so-va-kho-so-tren-may.md`
   summary: Test Web Locks (`test/services/impl/device_lock_web_test.dart`, `@TestOn('browser')`) không chạy trong CI hay local CI.
   evidence: Cần thêm bước `flutter test --platform chrome …` vào `.github/workflows/ci.yml` và `tool/automation/local_ci.sh`; phiên tự động không được sửa `.github/`.
+
+## Deferred from: Story 5.5 (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-trang-xoa-tai-khoan-cong-khai-va-chinh-sach-bao-mat-toi-thieu.md`
+  summary: Q7 — thời hạn giữ bản ghi đồng ý, nhật ký thao tác (`audit_log`) và dấu đã xoá (`users/{uid}` chỉ còn `deleted_at`, job `delete_account`) sau khi xoá tài khoản chưa được chốt; `web/privacy/index.html` đoạn `id="consent-retention"` (dấu `RELEASE-GATE Q7`) chỉ ghi "đang được xác định".
+  evidence: PRD Q7, chỉ chủ sản phẩm cùng người có chuyên môn pháp lý quyết; phải ghi con số vào trang chính sách trước lần phát hành Google Play đầu, Story 5.6 kiểm dấu `RELEASE-GATE Q7`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-trang-xoa-tai-khoan-cong-khai-va-chinh-sach-bao-mat-toi-thieu.md`
+  summary: RELEASE-GATE contact — mục Liên hệ của `web/privacy/index.html` chưa nêu tên nhà phát triển (bên kiểm soát dữ liệu) và email liên hệ về quyền riêng tư; dấu `<!-- RELEASE-GATE contact: ... -->` đánh dấu chỗ ghi.
+  evidence: Chính sách Google Play đòi trang chính sách nêu bên kiểm soát dữ liệu và cách liên hệ; chỉ Vuong quyết tên và email (không được tự đặt); Story 5.6 kiểm dấu trước lần phát hành đầu.
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5-trang-xoa-tai-khoan-cong-khai-va-chinh-sach-bao-mat-toi-thieu.md`
+  summary: RELEASE-GATE — bản Android `prod` build không có `WEB_ORIGIN` thì link chính sách (S2, S34, S8) không có địa chỉ và báo "Chưa mở được chính sách bảo mật".
+  evidence: `privacyPolicyUrlProvider` lấy `config/app.privacy_policy_url`, không có thì `<web origin>/privacy/`, mà `webOriginOf(Flavor.prod)` là `null` khi chưa chọn tên miền (Q1); Story 5.6: chọn tên miền `prod` và build với `WEB_ORIGIN`, hoặc đặt `config/app.privacy_policy_url` trên `prod`.
