@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('one day: the Period card, the day heading with today and its '
       'totals, the rows newest first, no fee row', (tester) async {
-    await pumpBook(tester);
+    await pumpBook(tester, size: tallCompactSize);
 
     expect(find.byType(BookBody), findsOneWidget);
     expect(
@@ -100,6 +100,21 @@ void main() {
       tester.getBottomLeft(find.byType(DayGroupHeader)).dy,
       lessThan(tester.getTopLeft(bookRow('tx-chi')).dy),
     );
+  });
+
+  testWidgets('a new period start day of the household moves the period '
+      'at once (Story 4.1)', (tester) async {
+    final households = FakeHouseholdRepository.owner(
+      testHousehold(periodStartDay: 5),
+    );
+    await pumpBook(tester, households: households);
+    expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsOneWidget);
+
+    households.emit([testHousehold(periodStartDay: 25)]);
+    await tester.pumpAndSettle();
+
+    expect(_inPeriodCard(find.text('25/10/2026 – 24/11/2026')), findsOneWidget);
+    expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsNothing);
   });
 
   testWidgets('the day heading is a heading; its totals read "Thu …, Chi …"', (
@@ -176,6 +191,7 @@ void main() {
       'account have no row and do not count', (tester) async {
     await pumpBook(
       tester,
+      size: tallCompactSize,
       ledger: TestLedger(
         bookLedger(
           [
@@ -275,7 +291,12 @@ void main() {
 
     testWidgets('once loaded, the rows replace it', (tester) async {
       final ledger = TestLedger(bookLedger(), loaded: false);
-      await pumpBook(tester, ledger: ledger, settle: false);
+      await pumpBook(
+        tester,
+        ledger: ledger,
+        size: tallCompactSize,
+        settle: false,
+      );
       ledger.emit(bookLedger());
       await tester.pumpAndSettle();
 
@@ -423,7 +444,7 @@ void main() {
       bookExpenseAt('b', bookToday, 19),
       bookExpenseAt('c', bookYesterday, 18),
     ]);
-    await pumpRecord(tester, server, location: '/book');
+    await pumpRecord(tester, server, location: '/book', size: tallCompactSize);
     expect(_rowIds(tester), ['a', 'b', 'c']);
 
     Future<void> deleteRow(String id) async {
@@ -562,6 +583,7 @@ void main() {
         'lý do"', (tester) async {
       await pumpBook(
         tester,
+        size: tallCompactSize,
         overrides: [
           syncIssuesOverride(
             issuesWith(

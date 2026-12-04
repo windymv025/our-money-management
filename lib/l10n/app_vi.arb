@@ -603,7 +603,7 @@
   },
   "createHouseholdPeriodDay": "Ngày {day}",
   "@createHouseholdPeriodDay": {
-    "description": "S3: one choice of the period start day.",
+    "description": "S3 and S23: one choice of the period start day; on S23 also the value of the period start row.",
     "placeholders": {
       "day": {
         "type": "int"
@@ -1724,6 +1724,52 @@
   "householdSettingsSubcategoriesHelper": "Khi tắt, lúc ghi Giao dịch chỉ chọn được Danh mục cha. Giao dịch cũ giữ nguyên Danh mục con.",
   "@householdSettingsSubcategoriesHelper": {
     "description": "Helper under the subcategories setting."
+  },
+  "householdSettingsPeriodStart": "Ngày bắt đầu Kỳ",
+  "@householdSettingsPeriodStart": {
+    "description": "S23: label of the row of the day of the month each period starts on (1 to 28)."
+  },
+  "householdSettingsWeekStart": "Ngày đầu tuần",
+  "@householdSettingsWeekStart": {
+    "description": "S23: label of the row of the first day of the week."
+  },
+  "householdSettingsPeriodStartTitle": "Chọn ngày bắt đầu Kỳ",
+  "@householdSettingsPeriodStartTitle": {
+    "description": "S23: title of the sheet that chooses the period start day."
+  },
+  "householdSettingsWeekStartTitle": "Chọn ngày đầu tuần",
+  "@householdSettingsWeekStartTitle": {
+    "description": "S23: title of the sheet that chooses the first day of the week."
+  },
+  "householdSettingsPeriodConfirmTitle": "Đổi ngày bắt đầu Kỳ?",
+  "@householdSettingsPeriodConfirmTitle": {
+    "description": "S23: title of the dialog that confirms a new period start day."
+  },
+  "householdSettingsPeriodConfirmBody": "Mỗi Kỳ sẽ bắt đầu từ ngày {day}. Các báo cáo sẽ tính lại, cả Kỳ hiện tại. Không Giao dịch nào bị sửa. Có thể đổi lại bất cứ lúc nào.",
+  "@householdSettingsPeriodConfirmBody": {
+    "description": "S23: body of the dialog that confirms a new period start day; day is 1 to 28.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "householdSettingsWeekConfirmTitle": "Đổi ngày đầu tuần?",
+  "@householdSettingsWeekConfirmTitle": {
+    "description": "S23: title of the dialog that confirms a new first day of the week."
+  },
+  "householdSettingsWeekConfirmBody": "Mỗi tuần sẽ bắt đầu từ {weekday}. Các báo cáo sẽ tính lại. Không Giao dịch nào bị sửa. Có thể đổi lại bất cứ lúc nào.",
+  "@householdSettingsWeekConfirmBody": {
+    "description": "S23: body of the dialog that confirms a new first day of the week; weekday is the name of the day, such as \"Chủ Nhật\".",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsChange": "Đổi",
+  "@householdSettingsChange": {
+    "description": "S23: button of the confirm dialog that saves the new period or week setting."
   },
   "settingOn": "Bật",
   "@settingOn": {
@@ -3434,5 +3480,799 @@
         "type": "String"
       }
     }
+  },
+  "bookViewSwitcherLabel": "Cách xem Sổ",
+  "@bookViewSwitcherLabel": {
+    "description": "Screen reader label of the group of book views (Ngày, Lịch, Tuần, Tháng, Tổng kết)."
+  },
+  "bookViewDay": "Ngày",
+  "@bookViewDay": {
+    "description": "Book view that lists the transactions day by day."
+  },
+  "bookViewCalendar": "Lịch",
+  "@bookViewCalendar": {
+    "description": "Book view that shows the range as a calendar."
+  },
+  "bookViewWeek": "Tuần",
+  "@bookViewWeek": {
+    "description": "Book view that shows the totals of each week."
+  },
+  "bookViewMonth": "Tháng",
+  "@bookViewMonth": {
+    "description": "Book view that shows the totals of each period of the year."
+  },
+  "bookViewSummary": "Tổng kết",
+  "@bookViewSummary": {
+    "description": "Book view that sums up the range."
+  },
+  "bookRangeSheetTitle": "Khoảng báo cáo",
+  "@bookRangeSheetTitle": {
+    "description": "Title of the sheet that chooses the kind of range of the book."
+  },
+  "bookRangeWeek": "Tuần",
+  "@bookRangeWeek": {
+    "description": "Kind of range of the book: one week, from the household's first day of the week."
+  },
+  "bookRangePeriod": "Tháng (Kỳ)",
+  "@bookRangePeriod": {
+    "description": "Kind of range of the book: one period of the household."
+  },
+  "bookRangeYear": "Năm",
+  "@bookRangeYear": {
+    "description": "Kind of range of the book: twelve periods."
+  },
+  "bookRangeCustom": "Tuỳ chọn",
+  "@bookRangeCustom": {
+    "description": "Kind of range of the book: days the user chooses."
+  },
+  "bookRangeCaptionPeriod": "Kỳ bắt đầu ngày {day}",
+  "@bookRangeCaptionPeriod": {
+    "description": "Caption under the range of the book when it is a period; day is the period start day (1 to 28).",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "bookRangeCaptionYear": "Năm {year}",
+  "@bookRangeCaptionYear": {
+    "description": "Caption under the range of the book when it is a year; year is written without grouping, such as 2026.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangeButtonSpoken": "{kind}, {range}. Đổi khoảng",
+  "@bookRangeButtonSpoken": {
+    "description": "What a screen reader says for the range button of the book; kind is the kind of range, range its first and last days.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangePrevious": "{kind, select, week{Tuần trước} period{Kỳ trước} year{Năm trước} other{Khoảng trước}}",
+  "@bookRangePrevious": {
+    "description": "Tooltip of the button to the range before; kind is week, period, year or custom.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangeNext": "{kind, select, week{Tuần sau} period{Kỳ sau} year{Năm sau} other{Khoảng sau}}",
+  "@bookRangeNext": {
+    "description": "Tooltip of the button to the range after; kind is week, period, year or custom.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRemaining": "Còn lại",
+  "@bookRemaining": {
+    "description": "Label of what remains (income minus expense) of a range of the book that is not a period."
+  },
+  "bookEmptyRangeTitle": "Khoảng này chưa có Giao dịch",
+  "@bookEmptyRangeTitle": {
+    "description": "Title of the book when the range shown (not a period) has no transaction."
+  },
+  "bookEmptyRangeBody": "Giao dịch của khoảng này hiện ra ở đây, xếp theo ngày.",
+  "@bookEmptyRangeBody": {
+    "description": "Explanation of the book when the range shown (not a period) has no transaction."
+  },
+  "bookWeekdayShort": "{weekday, select, 1{T2} 2{T3} 3{T4} 4{T5} 5{T6} 6{T7} 7{CN} other{}}",
+  "@bookWeekdayShort": {
+    "description": "Short name of a day of the week, at the top of a calendar column; weekday is 1 (Monday) to 7 (Sunday).",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDate": "{day} tháng {month}",
+  "@bookCalendarDate": {
+    "description": "A day as a screen reader says it in the calendar, such as \"24 tháng 11\"; day and month are numbers.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDaySpoken": "{day}: {totals}",
+  "@bookCalendarDaySpoken": {
+    "description": "What a screen reader says for a day of the calendar with transactions; day is the day (\"Thứ Ba, 24 tháng 11\"), totals its income and expense.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "totals": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarDayEmptySpoken": "{day}, không có Giao dịch",
+  "@bookCalendarDayEmptySpoken": {
+    "description": "What a screen reader says for a day of the calendar without transactions; day is the day (\"Thứ Tư, 25 tháng 11\").",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarTodaySpoken": "{label}, hôm nay",
+  "@bookCalendarTodaySpoken": {
+    "description": "What a screen reader says for today in the calendar; label is what it says for the day.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarWeekHeading": "Tuần {range}",
+  "@bookCalendarWeekHeading": {
+    "description": "Heading of a week in the calendar shown as a list (large text); range is its first and last days in the range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCalendarOpenDay": "Mở ngày {date}",
+  "@bookCalendarOpenDay": {
+    "description": "What a screen reader says a double tap on a day of the calendar does; date is the day, such as \"24 tháng 11\".",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRangeSpoken": "{kind}, {range}",
+  "@bookRangeSpoken": {
+    "description": "What a screen reader says for the range of the book in the Month view, where it is not a button; kind is the kind of range (\"Năm\"), range its first and last days.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSpokenRangeSameMonth": "{first} đến {last} tháng {month}",
+  "@bookSpokenRangeSameMonth": {
+    "description": "A range of days within one month as a screen reader says it, such as \"16 đến 22 tháng 11\"; first and last are day numbers, month the month number.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSpokenRange": "{first} đến {last}",
+  "@bookSpokenRange": {
+    "description": "A range of days over two months as a screen reader says it, such as \"30 tháng 11 đến 4 tháng 12\"; first and last are days such as \"30 tháng 11\".",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPeriodRowSpoken": "{kind, select, week{Tuần} other{Kỳ}} {range}: Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@bookPeriodRowSpoken": {
+    "description": "What a screen reader says for a row of the Week or Month view of the book; kind is week or period, range the days spoken (\"16 đến 22 tháng 11\"), income, expense and remaining the amounts spoken.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPeriodRowOpen": "Xem Giao dịch của khoảng này",
+  "@bookPeriodRowOpen": {
+    "description": "What a screen reader says a double tap on a row of the Week or Month view does: it opens the Day view of that range."
+  },
+  "bookSummaryAccountsHeading": "Chi theo Tài khoản tiền",
+  "@bookSummaryAccountsHeading": {
+    "description": "Heading of the block of the Summary view of the book that lists the expense of each account over the range."
+  },
+  "bookSummaryExpenseTotal": "Tổng Chi",
+  "@bookSummaryExpenseTotal": {
+    "description": "Label of the last line of the expense by account block of the Summary view: the expense of the range, the sum of the lines above."
+  },
+  "bookSummaryNoExpense": "Không có khoản Chi trong khoảng này",
+  "@bookSummaryNoExpense": {
+    "description": "Shown in the expense by account block of the Summary view when the range has transactions but no expense."
+  },
+  "bookSummaryAccountSpoken": "{account}: Chi {amount}",
+  "@bookSummaryAccountSpoken": {
+    "description": "What a screen reader says for a line of the expense by account block of the Summary view; account is the account name, amount the expense spoken (\"392.000 đồng\", \"âm 50.000 đồng\").",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSummaryTotalSpoken": "Tổng Chi: {amount}",
+  "@bookSummaryTotalSpoken": {
+    "description": "What a screen reader says for the total line of the expense by account block of the Summary view; amount is the expense of the range spoken (\"392.000 đồng\").",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSearchLabel": "Tìm theo ghi chú",
+  "@bookSearchLabel": {
+    "description": "Label of the search field of the book (Day view and the book table); it searches the notes of the transactions."
+  },
+  "bookSearchClear": "Xoá từ khoá",
+  "@bookSearchClear": {
+    "description": "Tooltip and screen reader label of the button that clears the search field of the book."
+  },
+  "bookFilterFieldAccounts": "Tài khoản tiền",
+  "@bookFilterFieldAccounts": {
+    "description": "Name of the account filter chip of the book."
+  },
+  "bookFilterFieldCategories": "Danh mục",
+  "@bookFilterFieldCategories": {
+    "description": "Name of the category filter chip of the book."
+  },
+  "bookFilterFieldCreators": "Người tạo",
+  "@bookFilterFieldCreators": {
+    "description": "Name of the filter chip of the book on who created the transactions."
+  },
+  "bookFilterFieldTags": "Tag",
+  "@bookFilterFieldTags": {
+    "description": "Name of the tag filter chip of the book."
+  },
+  "bookFilterFieldKinds": "Loại",
+  "@bookFilterFieldKinds": {
+    "description": "Name of the filter chip of the book on the kind of transaction (income, expense, transfer)."
+  },
+  "bookFilterFieldDays": "Khoảng thời gian",
+  "@bookFilterFieldDays": {
+    "description": "Name of the filter chip of the book on some days of the range shown."
+  },
+  "bookFilterChip": "{field}: {value}",
+  "@bookFilterChip": {
+    "description": "Text of a filter chip of the book; field is the name of the chip (\"Danh mục\"), value what it keeps (\"Tất cả\", \"Techcombank +2\").",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      },
+      "value": {
+        "type": "String",
+        "example": "Tất cả"
+      }
+    }
+  },
+  "bookFilterAll": "Tất cả",
+  "@bookFilterAll": {
+    "description": "Value of a filter chip of the book that keeps everything."
+  },
+  "bookFilterEveryone": "Mọi người",
+  "@bookFilterEveryone": {
+    "description": "Value of the \"created by\" filter chip of the book when it keeps everyone."
+  },
+  "bookFilterWholePeriod": "Cả Kỳ",
+  "@bookFilterWholePeriod": {
+    "description": "Value of the date range filter chip of the book when it keeps the whole period shown, and its choice in the sheet."
+  },
+  "bookFilterWholeRange": "Cả khoảng",
+  "@bookFilterWholeRange": {
+    "description": "Value of the date range filter chip of the book when it keeps the whole range shown (a week, a year or a custom range), and its choice in the sheet."
+  },
+  "bookFilterMore": "{first} +{count}",
+  "@bookFilterMore": {
+    "description": "Value of a filter chip of the book with several choices: the first one and how many others.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Techcombank"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterAllOfType": "Mọi {type}",
+  "@bookFilterAllOfType": {
+    "description": "A choice of the account filter of the book: every account of a type (\"Mọi Quỹ\").",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "example": "Quỹ"
+      }
+    }
+  },
+  "bookFilterByType": "Theo loại",
+  "@bookFilterByType": {
+    "description": "Heading of the choices by account type in the account filter sheet of the book."
+  },
+  "bookFilterByAccount": "Từng Tài khoản tiền",
+  "@bookFilterByAccount": {
+    "description": "Heading of the choices of single accounts in the account filter sheet of the book."
+  },
+  "bookFilterClearField": "Xoá bộ lọc {field}",
+  "@bookFilterClearField": {
+    "description": "Screen reader label and tooltip of the ✕ of an active filter chip of the book; field is the chip name.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      }
+    }
+  },
+  "bookFilterDone": "Xong",
+  "@bookFilterDone": {
+    "description": "Button of a filter sheet of the book that applies the choices."
+  },
+  "bookFilterNoTags": "Chưa có Tag nào.",
+  "@bookFilterNoTags": {
+    "description": "Shown in the tag filter sheet of the book when no transaction has a tag."
+  },
+  "bookFilterPickDays": "Chọn ngày…",
+  "@bookFilterPickDays": {
+    "description": "Choice of the date range filter sheet of the book that opens the date range picker."
+  },
+  "bookFilterMatchCount": "{count} Giao dịch khớp",
+  "@bookFilterMatchCount": {
+    "description": "How many rows the search and filters of the book keep; shown on the results card and the footer of the book table, and announced to screen readers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "bookResultsTitle": "Tổng của kết quả",
+  "@bookResultsTitle": {
+    "description": "Screen reader name of the card (and the footer of the book table) with the totals of the search and filter results of the book."
+  },
+  "bookNoMatchTitle": "Không có Giao dịch khớp.",
+  "@bookNoMatchTitle": {
+    "description": "Title of the empty state of the book when the search and filters keep nothing."
+  },
+  "bookNoMatchBody": "Thử bỏ bớt điều kiện hoặc đổi từ khoá.",
+  "@bookNoMatchBody": {
+    "description": "Body of the empty state of the book when the search and filters keep nothing."
+  },
+  "bookFilterClearAll": "Xoá bộ lọc",
+  "@bookFilterClearAll": {
+    "description": "Button of the empty state of the book that clears the search and every filter."
+  },
+  "bookAccountCardTitle": "{account} · {range}",
+  "@bookAccountCardTitle": {
+    "description": "Title of the account card of the book table when it is filtered on one account; account is its name, range the days (\"05/11/2026 – 04/12/2026\").",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "Techcombank"
+      },
+      "range": {
+        "type": "String",
+        "example": "05/11/2026 – 04/12/2026"
+      }
+    }
+  },
+  "bookAccountOpening": "Số dư đầu",
+  "@bookAccountOpening": {
+    "description": "Label of the tile of the account card of the book table with the balance before the range."
+  },
+  "bookAccountTransferIn": "Chuyển khoản vào",
+  "@bookAccountTransferIn": {
+    "description": "Label of the tile of the account card of the book table with what internal transfers brought in."
+  },
+  "bookAccountTransferOut": "Chuyển khoản ra",
+  "@bookAccountTransferOut": {
+    "description": "Label of the tile of the account card of the book table with what internal transfers took out."
+  },
+  "bookAccountClosing": "Số dư cuối",
+  "@bookAccountClosing": {
+    "description": "Label of the balance at the end of the range on the account card of the book table."
+  },
+  "bookAccountCount": "{count} Giao dịch",
+  "@bookAccountCount": {
+    "description": "Under the income tile of the account card of the book table: how many transactions.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookAccountExpenseCount": "{count} Giao dịch + {fees} phí chuyển khoản",
+  "@bookAccountExpenseCount": {
+    "description": "Under the expense tile of the account card of the book table: how many expenses and how many transfer fees.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "11"
+      },
+      "fees": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "bookAccountTransferCount": "{count} Chuyển khoản",
+  "@bookAccountTransferCount": {
+    "description": "Under a transfer tile of the account card of the book table: how many transfers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "bookAccountFormula": "Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính vào Chi.",
+  "@bookAccountFormula": {
+    "description": "The formula line of the account card of the book table."
+  },
+  "bookAccountTileSpoken": "{label}: {amount}, {detail}",
+  "@bookAccountTileSpoken": {
+    "description": "What a screen reader says for a tile of the account card of the book table (\"Số dư đầu: 18.240.000 đồng, 05/11/2026\").",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Số dư đầu"
+      },
+      "amount": {
+        "type": "String",
+        "example": "18.240.000 đồng"
+      },
+      "detail": {
+        "type": "String",
+        "example": "05/11/2026"
+      }
+    }
+  },
+  "bookAccountNoBalance": "không có số dư riêng",
+  "@bookAccountNoBalance": {
+    "description": "What a screen reader says instead of the balance of a debit card on the account card of the book table (it shows \"—\")."
+  },
+  "reportsTabReport": "Báo cáo",
+  "@reportsTabReport": {
+    "description": "The first of the three top tabs of Reports: the report of a range (selected)."
+  },
+  "reportsTabTrend": "Xu hướng",
+  "@reportsTabTrend": {
+    "description": "The second top tab of Reports: trends over several ranges (not available yet)."
+  },
+  "reportsTabBudget": "Ngân sách",
+  "@reportsTabBudget": {
+    "description": "The third top tab of Reports: budgets (not available yet)."
+  },
+  "reportsTabSelectedSpoken": "{name}, tab {index} trên {count}, đã chọn",
+  "@reportsTabSelectedSpoken": {
+    "description": "What a screen reader says for the selected top tab of Reports (\"Báo cáo, tab 1 trên 3, đã chọn\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Báo cáo"
+      },
+      "index": {
+        "type": "int",
+        "example": "1"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "reportsTabUnavailableSpoken": "{name}, tab {index} trên {count}, chưa dùng được",
+  "@reportsTabUnavailableSpoken": {
+    "description": "What a screen reader says for a top tab of Reports that cannot be used yet (\"Xu hướng, tab 2 trên 3, chưa dùng được\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Xu hướng"
+      },
+      "index": {
+        "type": "int",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "reportsBreakdownLabel": "Báo cáo theo",
+  "@reportsBreakdownLabel": {
+    "description": "What a screen reader says for the group of breakdown tabs of Reports (Danh mục · Tài khoản tiền · Quỹ · Người tạo)."
+  },
+  "reportsBreakdownCategory": "Danh mục",
+  "@reportsBreakdownCategory": {
+    "description": "Breakdown tab of Reports: by category."
+  },
+  "reportsBreakdownAccount": "Tài khoản tiền",
+  "@reportsBreakdownAccount": {
+    "description": "Breakdown tab of Reports: by account (not available yet)."
+  },
+  "reportsBreakdownFund": "Quỹ",
+  "@reportsBreakdownFund": {
+    "description": "Breakdown tab of Reports: by fund (not available yet)."
+  },
+  "reportsBreakdownCreator": "Người tạo",
+  "@reportsBreakdownCreator": {
+    "description": "Breakdown tab of Reports: by the member who created the transaction (not available yet)."
+  },
+  "reportsKindLabel": "Chi hay Thu",
+  "@reportsKindLabel": {
+    "description": "What a screen reader says for the Chi · Thu switch of the category breakdown of Reports."
+  },
+  "reportsSummaryHeading": "Tóm tắt",
+  "@reportsSummaryHeading": {
+    "description": "Heading above the income, expense and remaining card of Reports."
+  },
+  "reportsChartHeading": "Biểu đồ",
+  "@reportsChartHeading": {
+    "description": "Heading above the chart of Reports."
+  },
+  "reportsDetailHeading": "Chi tiết theo {tab}",
+  "@reportsDetailHeading": {
+    "description": "Heading above the list of rows of the breakdown of Reports; tab is the name of the breakdown tab (\"Danh mục\").",
+    "placeholders": {
+      "tab": {
+        "type": "String",
+        "example": "Danh mục"
+      }
+    }
+  },
+  "reportsChartTitle": "{kind, select, income{Thu theo {tab}} other{Chi theo {tab}}}",
+  "@reportsChartTitle": {
+    "description": "Title of the chart of Reports; kind is expense or income, tab the name of the breakdown shown (Danh mục, Tài khoản tiền, Người tạo).",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "tab": {
+        "type": "String",
+        "example": "Danh mục"
+      }
+    }
+  },
+  "reportsChartLargest": "{kind, select, income{Thu lớn nhất} other{Chi lớn nhất}}: {name} {amount}, {percent}%",
+  "@reportsChartLargest": {
+    "description": "The line of text that sums up the category chart of Reports: the largest category, its amount and its share; kind is expense or income. Screen readers hear the amount spoken.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String",
+        "example": "Ăn uống"
+      },
+      "amount": {
+        "type": "String",
+        "example": "7.600.000 ₫"
+      },
+      "percent": {
+        "type": "int",
+        "example": "38"
+      }
+    }
+  },
+  "reportsPercent": "{percent}%",
+  "@reportsPercent": {
+    "description": "A whole percent of the category breakdown of Reports (\"38%\").",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "38"
+      }
+    }
+  },
+  "reportsShowTable": "Xem dạng bảng",
+  "@reportsShowTable": {
+    "description": "Button of the chart of Reports that shows its figures as a table."
+  },
+  "reportsShowChart": "Xem dạng biểu đồ",
+  "@reportsShowChart": {
+    "description": "Button of the chart of Reports that shows the chart again instead of the table."
+  },
+  "reportsTableAmount": "Số tiền",
+  "@reportsTableAmount": {
+    "description": "Column heading of the table of the chart of Reports: the amount."
+  },
+  "reportsTableShare": "Tỷ lệ",
+  "@reportsTableShare": {
+    "description": "Column heading of the table of the chart of Reports: the share in percent."
+  },
+  "reportsSubcategoryCount": "{count} Danh mục con",
+  "@reportsSubcategoryCount": {
+    "description": "Under a category of the breakdown of Reports: how many of its subcategories have transactions in the range.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "reportsParentOnly": "Chỉ {category}",
+  "@reportsParentOnly": {
+    "description": "A line under a category of the breakdown of Reports: what was recorded on the category itself, not on a subcategory.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "reportsRowSpoken": "{name}, {amount}",
+  "@reportsRowSpoken": {
+    "description": "What a screen reader says first for a category of the breakdown of Reports; amount is spoken with its kind (\"Chi 7.600.000 đồng\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ăn uống"
+      },
+      "amount": {
+        "type": "String",
+        "example": "Chi 7.600.000 đồng"
+      }
+    }
+  },
+  "reportsSpokenMore": "{text}, {more}",
+  "@reportsSpokenMore": {
+    "description": "What a screen reader says for a category of the breakdown of Reports: text, then one more part (how many subcategories, the share, expanded or collapsed).",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ăn uống, Chi 7.600.000 đồng"
+      },
+      "more": {
+        "type": "String",
+        "example": "38%"
+      }
+    }
+  },
+  "reportsSubcategorySpoken": "{name}: {amount}",
+  "@reportsSubcategorySpoken": {
+    "description": "What a screen reader says for a subcategory line of the breakdown of Reports; amount is spoken with its kind (\"Đi chợ: Chi 392.000 đồng\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Đi chợ"
+      },
+      "amount": {
+        "type": "String",
+        "example": "Chi 392.000 đồng"
+      }
+    }
+  },
+  "reportsExpanded": "đã mở",
+  "@reportsExpanded": {
+    "description": "Said by screen readers for a category of Reports whose subcategories are shown."
+  },
+  "reportsCollapsed": "đã gập",
+  "@reportsCollapsed": {
+    "description": "Said by screen readers for a category of Reports whose subcategories are hidden."
+  },
+  "reportsEmptyTitle": "Không có Giao dịch trong khoảng này",
+  "@reportsEmptyTitle": {
+    "description": "Shown in Reports when no income or expense of the range counts."
+  },
+  "reportsEmptyBody": "Chọn khoảng khác ở trên để xem báo cáo của khoảng đó.",
+  "@reportsEmptyBody": {
+    "description": "Under the empty state of Reports when the range has no income or expense."
+  },
+  "reportsNoIncome": "Không có khoản Thu trong khoảng này",
+  "@reportsNoIncome": {
+    "description": "Shown in the category breakdown of Reports, on Thu, when the range has transactions but no income."
+  },
+  "reportsExcludeAdjustments": "Loại Giao dịch điều chỉnh khỏi Thu/Chi",
+  "@reportsExcludeAdjustments": {
+    "description": "Label of the switch of Reports that leaves balance adjustments out of the summary card and the breakdowns, for this session only."
+  },
+  "reportsAdjustmentsExcluded": "Đã loại Giao dịch điều chỉnh",
+  "@reportsAdjustmentsExcluded": {
+    "description": "Third scope line of the summary card of Reports while balance adjustments are left out."
+  },
+  "reportsFundDeposit": "Nạp vào",
+  "@reportsFundDeposit": {
+    "description": "Label of a cell of a fund row in Reports: what transfers paid into the fund."
+  },
+  "reportsFundWithdrawal": "Rút ra",
+  "@reportsFundWithdrawal": {
+    "description": "Label of a cell of a fund row in Reports: what transfers took out of the fund."
+  },
+  "reportsFundCellSpoken": "{label} {amount}",
+  "@reportsFundCellSpoken": {
+    "description": "Said by screen readers for one cell of a fund row in Reports: its label and its amount spoken.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Nạp vào"
+      },
+      "amount": {
+        "type": "String",
+        "example": "1.000.000 đồng"
+      }
+    }
+  },
+  "reportsFundRowSpoken": "{name}: {income}, {expense}, {deposit}, {withdrawal}",
+  "@reportsFundRowSpoken": {
+    "description": "Said by screen readers for a fund row of Reports: the fund's name and its four cells, each already spoken.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Quỹ nhà"
+      },
+      "income": {
+        "type": "String",
+        "example": "Thu 0 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "Chi 200.000 đồng"
+      },
+      "deposit": {
+        "type": "String",
+        "example": "Nạp vào 1.000.000 đồng"
+      },
+      "withdrawal": {
+        "type": "String",
+        "example": "Rút ra 300.000 đồng"
+      }
+    }
+  },
+  "reportsFundEmpty": "Không có Giao dịch của Quỹ trong khoảng này",
+  "@reportsFundEmpty": {
+    "description": "Shown on the fund tab of Reports when no transaction of the range touches a fund."
   }
 }

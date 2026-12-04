@@ -85,6 +85,17 @@ int _daysBetween(DateTime from, DateTime to) => to.difference(from).inDays;
 /// The first day of the week when the household has not chosen one: Monday.
 const int defaultWeekStartDay = DateTime.monday;
 
+/// The days a week can start on, in the order the household settings offer
+/// them: `DateTime.monday` (1) to `DateTime.sunday` (7).
+final List<int> weekStartDays = List.unmodifiable([
+  for (var day = DateTime.monday; day <= DateTime.sunday; day++) day,
+]);
+
+/// Whether [day] can be the first day of the week: `DateTime.monday` to
+/// `DateTime.sunday`.
+bool isWeekStartDay(int day) =>
+    day >= DateTime.monday && day <= DateTime.sunday;
+
 /// The period that holds [day] when periods start on day [startDay] (1 to
 /// 28) of each month; [Period.dayNumber] is the place of [day] in it.
 ///

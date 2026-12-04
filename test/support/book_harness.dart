@@ -25,6 +25,14 @@ import 'shell_harness.dart';
 
 // Helpers of the book tests (Story 3.10).
 
+/// A compact window tall enough to build the search field, the filter
+/// chips, the Period card and three rows of the day list (Story 4.5).
+const Size tallCompactSize = Size(360, 1000);
+
+/// An expanded window tall enough to build the search field, the filter
+/// chips, the Period card and the rows of the book table (Story 4.5).
+const Size tallExpandedSize = Size(1280, 1000);
+
 /// The day of [testNow], a Tuesday: "Thứ Ba, 24/11/2026".
 final CalendarDay bookToday = CalendarDay(2026, 11, 24);
 
@@ -189,7 +197,8 @@ final class SilentMembersRepository extends FakeMembersRepository {
 
 /// The shell on [location] (the book by default) with [ledger] (by default
 /// the matrix day), as [role] (the owner by default), with [pending]
-/// changes and [members] (by default [testMembers]).
+/// changes and [members] (by default [testMembers]). [households], when
+/// given, replaces the owner's household of [role].
 Future<GoRouter> pumpBook(
   WidgetTester tester, {
   TestLedger? ledger,
@@ -200,6 +209,7 @@ Future<GoRouter> pumpBook(
   double textScale = 1,
   MemoryPendingChangesRepository? pending,
   HouseholdMembersRepository? members,
+  FakeHouseholdRepository? households,
   List<Override> overrides = const [],
   bool settle = true,
 }) => pumpShell(
@@ -208,7 +218,8 @@ Future<GoRouter> pumpBook(
   size: size,
   locale: locale,
   textScale: textScale,
-  households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+  households:
+      households ?? FakeHouseholdRepository.owner(testHousehold(role: role)),
   pendingChanges: pending,
   members: members,
   overrides: [(ledger ?? TestLedger(bookLedger())).override, ...overrides],

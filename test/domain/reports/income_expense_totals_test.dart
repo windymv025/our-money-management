@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../../support/ledger_fixtures.dart';
 
@@ -120,6 +121,51 @@ void main() {
 
   test('nothing recorded: zero', () {
     expect(_totals(LedgerSnapshot()), (income: 0, expense: 0));
+  });
+
+  test('excludeAdjustments: a balance adjustment adds nothing, only when '
+      'asked; by default it counts', () {
+    final day = CalendarDay(2026, 11, 15);
+    final snapshot = LedgerSnapshot(
+      accounts: [account('A')],
+      transactions: [
+        income('salary', amount: vnd(5000000), occurredOn: day),
+        income(
+          'up',
+          amount: vnd(50000),
+          occurredOn: day,
+          origin: TransactionOrigin.adjustment,
+        ),
+        expense(
+          'down',
+          amount: vnd(20000),
+          occurredOn: day,
+          origin: TransactionOrigin.adjustment,
+        ),
+        expense('food', amount: vnd(392000), occurredOn: day),
+      ],
+    );
+
+    expect(_totals(snapshot), (income: 5050000, expense: 412000));
+    expect(
+      incomeExpenseTotals(
+        snapshot,
+        from: _from,
+        to: _to,
+        mainCurrency: 'VND',
+        excludeAdjustments: true,
+      ),
+      (income: 5000000, expense: 392000),
+    );
+    final adjustment = snapshot.transaction('up')!;
+    expect(incomeExpenseShare(adjustment, snapshot, 'VND'), (
+      income: 50000,
+      expense: 0,
+    ));
+    expect(
+      incomeExpenseShare(adjustment, snapshot, 'VND', excludeAdjustments: true),
+      isNull,
+    );
   });
 
   group('incomeExpenseShare: the one rule of the totals', () {

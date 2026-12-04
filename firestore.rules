@@ -320,7 +320,9 @@ service cloud.firestore {
       }
 
       // Household settings, one small document each (AD-6): `period`
-      // (`start_day`, 1 to 28), `currency` (`main_currency`) and `display`
+      // (`start_day`, 1 to 28, and from Story 4.1 `week_start_day`, 1 =
+      // Monday to 7 = Sunday as Dart numbers the weekdays, missing meaning
+      // Monday), `currency` (`main_currency`) and `display`
       // (`subcategories_enabled`, Story 3.6). The `createHousehold` Command
       // creates `period` and `currency`; afterwards only the owner changes
       // them, one known field at a time, with `server_updated_at`. `display`
@@ -340,10 +342,15 @@ service cloud.firestore {
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
           && ((settingId == 'period'
-              && changedKeys().hasOnly(['start_day', 'server_updated_at'])
+              && changedKeys()
+                .hasOnly(['start_day', 'week_start_day', 'server_updated_at'])
               && request.resource.data.start_day is int
               && request.resource.data.start_day >= 1
-              && request.resource.data.start_day <= 28)
+              && request.resource.data.start_day <= 28
+              && (!('week_start_day' in request.resource.data)
+                || (request.resource.data.week_start_day is int
+                  && request.resource.data.week_start_day >= 1
+                  && request.resource.data.week_start_day <= 7)))
             || (settingId == 'currency'
               && changedKeys().hasOnly(['main_currency', 'server_updated_at'])
               && request.resource.data.main_currency is string

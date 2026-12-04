@@ -78,7 +78,7 @@ void main() {
       'the fee line, no account in the meta, no separate fee row', (
     tester,
   ) async {
-    await pumpBook(tester);
+    await pumpBook(tester, size: tallCompactSize);
 
     expect(_inRow('tx-ck', find.text('Techcombank → MoMo')), findsOneWidget);
     expect(_inRow('tx-ck', find.text(vi.bookTransferTag)), findsOneWidget);
@@ -118,6 +118,8 @@ void main() {
       'Chuyển khoản 2.000.000 đồng, Techcombank sang MoMo, phí 3.300 đồng, '
       'Minh, Hôm nay, 18:30',
     );
+    // Under the switcher, the period selector and the Period card.
+    await scrollBookTo(tester, bookRow('tx-thu'));
     expect(
       _spoken(tester, 'tx-thu'),
       'Thu 5.000.000 đồng, Lương, Techcombank, Minh, Hôm nay, 09:00',
@@ -134,6 +136,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpBook(
       tester,
+      size: tallCompactSize,
       ledger: TestLedger(
         bookLedger([
           expense(

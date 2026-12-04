@@ -6,16 +6,21 @@ import 'package:flutter/services.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
+import 'package:our_money/presentation/common/money_speech.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -107,12 +112,16 @@ class LinkedScrollGroup {
   }
 }
 
-/// S14 `book-table` (expanded windows, FR-25): the [periodCard] of the
-/// current period, then a `surface-container-lowest` card (`rounded.md`,
-/// `level-1`) holding the caption ("Giao dịch · 05/11/2026 – 04/12/2026 ·
-/// mới nhất trước"), the heading row (`surface-container-low`, `label-md`,
-/// each cell a heading) and one row per transaction of [view], newest
-/// first, built lazily.
+/// S14 `book-table` (expanded windows, FR-25): the [header] (the selector
+/// of the range, the search and filters, the Period card or the account
+/// card), then a `surface-container-lowest` card (`rounded.md`, `level-1`)
+/// holding the caption ("Giao dịch · 05/11/2026 – 04/12/2026 · mới nhất
+/// trước"), the heading row (`surface-container-low`, `label-md`, each
+/// cell a heading) and one row per transaction of [view], newest first,
+/// built lazily: the rows of its results ([BookView.results]) while it is
+/// searched or filtered, with the [BookResultsStrip] at the foot of the
+/// card; without results, "Không có Giao dịch khớp." ([BookNoMatch])
+/// instead of the card.
 ///
 /// The columns are Ngày (by `occurredOn`), Loại (with the `pending-pill`
 /// and the `row-tag`s under it), Danh mục ("—" for a transfer), Tài khoản
@@ -131,20 +140,20 @@ class LinkedScrollGroup {
 /// row follows its transaction when rows come or go above it. Each row
 /// reads the sentence of a `transaction-row` ([BookLabels.spokenSentence]).
 class BookTable extends ConsumerStatefulWidget {
-  /// Creates the table of [view] under [periodCard], keeping [padding]
-  /// clear of the window edges.
+  /// Creates the table of [view] under [header], keeping [padding] clear
+  /// of the window edges.
   const new({
     super.key,
     required this.view,
-    required this.periodCard,
+    required this.header,
     this.padding = EdgeInsets.zero,
   });
 
-  /// The book of the current period.
+  /// The book of the range shown.
   final BookView view;
 
-  /// The Period card shown above the table.
-  final Widget periodCard;
+  /// What shows above the table.
+  final Widget header;
 
   /// Space kept clear of the window edges.
   final EdgeInsets padding;
@@ -166,7 +175,21 @@ class _BookTableState extends ConsumerState<BookTable> {
   bool _opening = false;
 
   @override
+  void initState() {
+    super.initState();
+    _tableFocus.addListener(_onFocusChange);
+  }
+
+  /// The selected row shows the focus only while the table itself has it,
+  /// not while the search field or a chip of the header does.
+  void _onFocusChange() {
+    final focused = _tableFocus.hasPrimaryFocus;
+    if (focused != _focused) setState(() => _focused = focused);
+  }
+
+  @override
   void dispose() {
+    _tableFocus.removeListener(_onFocusChange);
     _vertical.dispose();
     _tableFocus.dispose();
     super.dispose();
@@ -216,7 +239,10 @@ class _BookTableState extends ConsumerState<BookTable> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (_entries.isEmpty) return KeyEventResult.ignored;
+    // Keys typed in the search field or on a chip of the header are theirs.
+    if (!_tableFocus.hasPrimaryFocus || _entries.isEmpty) {
+      return KeyEventResult.ignored;
+    }
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
@@ -300,7 +326,9 @@ class _BookTableState extends ConsumerState<BookTable> {
     final pendingIds = ref.watch(pendingIdsProvider);
     final review = ref.watch(syncReviewProvider);
     final today = ref.watch(appClockProvider)();
-    _entries = [for (final day in widget.view.days) ...day.entries];
+    final view = widget.view;
+    final results = view.results;
+    _entries = [for (final day in results ?? view.days) ...day.entries];
     _indexById = {
       for (final (index, entry) in _entries.indexed)
         entry.transaction.id: index,
@@ -313,17 +341,8 @@ class _BookTableState extends ConsumerState<BookTable> {
     if (kept == null && _selectedId != null && _entries.isNotEmpty) {
       _selectedId = _entries[_selected].transaction.id;
     }
-    final period = widget.view.period;
     final caption = l10n.bookTableCaption(
-      l10n.homePeriodRange(
-        formatDay(
-          period.start.year,
-          period.start.month,
-          period.start.day,
-          language,
-        ),
-        formatDay(period.end.year, period.end.month, period.end.day, language),
-      ),
+      bookRangeText(l10n, language, view.filter.effectiveRange(view.range)),
     );
     const radius = Radius.circular(AppRadius.md);
     final padding = widget.padding;
@@ -334,7 +353,6 @@ class _BookTableState extends ConsumerState<BookTable> {
         return Focus(
           focusNode: _tableFocus,
           onKeyEvent: _onKey,
-          onFocusChange: (focused) => setState(() => _focused = focused),
           child: CustomScrollView(
             key: const ValueKey('book-table'),
             controller: _vertical,
@@ -344,76 +362,209 @@ class _BookTableState extends ConsumerState<BookTable> {
                   top: padding.top + AppSpacing.spaceSmMd,
                   bottom: AppSpacing.spaceLg,
                 ),
-                sliver: SliverToBoxAdapter(child: widget.periodCard),
+                sliver: SliverToBoxAdapter(child: widget.header),
               ),
-              SliverPadding(
-                padding: padding.copyWith(
-                  top: 0,
-                  bottom: padding.bottom + AppSpacing.spaceXl,
-                ),
-                sliver: DecoratedSliver(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLowest,
-                    borderRadius: const BorderRadius.all(radius),
-                    boxShadow: context.appElevation.level1,
+              if (results != null && results.isEmpty)
+                SliverPadding(
+                  padding: padding.copyWith(
+                    top: 0,
+                    bottom: padding.bottom + AppSpacing.spaceXl,
                   ),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(AppSpacing.spaceMd),
-                              child: Text(
-                                caption,
-                                style: AppTypography.bodySm.copyWith(
-                                  color: colors.onSurfaceVariant,
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        BookResultsStrip(view: view, language: language),
+                        switch (RowFocusGroup.maybeOf(context)) {
+                          final group? => Focus(
+                            focusNode: group.emptyFocus,
+                            child: const BookNoMatch(),
+                          ),
+                          null => const BookNoMatch(),
+                        },
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: padding.copyWith(
+                    top: 0,
+                    bottom: padding.bottom + AppSpacing.spaceXl,
+                  ),
+                  sliver: DecoratedSliver(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      borderRadius: const BorderRadius.all(radius),
+                      boxShadow: context.appElevation.level1,
+                    ),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(
+                                  AppSpacing.spaceMd,
+                                ),
+                                child: Text(
+                                  caption,
+                                  style: AppTypography.bodySm.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                            _HeadingRow(group: _columns, widths: widths),
-                          ],
+                              _HeadingRow(group: _columns, widths: widths),
+                            ],
+                          ),
                         ),
-                      ),
-                      SliverList.builder(
-                        itemCount: _entries.length,
-                        findChildIndexCallback: (key) {
-                          for (final MapEntry(key: id, :value)
-                              in _rowKeys.entries) {
-                            if (value == key) return _indexById[id];
-                          }
-                          return null;
-                        },
-                        itemBuilder: (context, index) {
-                          final entry = _entries[index];
-                          return _TableRow(
-                            key: _keyOf(entry.transaction.id),
-                            entry: entry,
-                            labels: labels,
-                            language: language,
-                            pending: isEntryPending(entry, pendingIds),
-                            sync: syncRowStateOf(review, entry),
-                            today: today,
-                            group: _columns,
-                            widths: widths,
-                            focused: _focused && index == _selected,
-                            last: index == _entries.length - 1,
-                            onTap: () => unawaited(_open(index)),
-                          );
-                        },
-                      ),
-                      const SliverToBoxAdapter(
-                        child: SizedBox(height: AppSpacing.spaceSm),
-                      ),
-                    ],
+                        SliverList.builder(
+                          itemCount: _entries.length,
+                          findChildIndexCallback: (key) {
+                            for (final MapEntry(key: id, :value)
+                                in _rowKeys.entries) {
+                              if (value == key) return _indexById[id];
+                            }
+                            return null;
+                          },
+                          itemBuilder: (context, index) {
+                            final entry = _entries[index];
+                            return _TableRow(
+                              key: _keyOf(entry.transaction.id),
+                              entry: entry,
+                              labels: labels,
+                              language: language,
+                              pending: isEntryPending(entry, pendingIds),
+                              sync: syncRowStateOf(review, entry),
+                              today: today,
+                              group: _columns,
+                              widths: widths,
+                              focused: _focused && index == _selected,
+                              last: index == _entries.length - 1,
+                              onTap: () => unawaited(_open(index)),
+                            );
+                          },
+                        ),
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: AppSpacing.spaceSm),
+                        ),
+                        if (results != null)
+                          SliverToBoxAdapter(
+                            child: BookResultsStrip(
+                              view: view,
+                              language: language,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The strip "Tổng của kết quả" at the foot of the book table while the
+/// book is searched or filtered (`surface-container-low`, a hairline on
+/// top, `label-lg`): "N Giao dịch khớp · Thu +… · Chi −… · Còn lại …",
+/// then the two scope lines of the totals.
+class BookResultsStrip extends StatelessWidget {
+  /// Creates the strip of the results of [view].
+  const new({super.key, required this.view, required this.language});
+
+  /// The book shown, with its results.
+  final BookView view;
+
+  /// The language of the numbers.
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final currency = view.currency;
+    final income = view.resultIncome;
+    final expense = view.resultExpense;
+    final label = AppTypography.labelLg.copyWith(color: colors.onSurface);
+    final caption = AppTypography.bodySm.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final separator = ExcludeSemantics(
+      child: Text('·', style: label.copyWith(color: colors.onSurfaceVariant)),
+    );
+    Widget part(String name, Money figure, AmountTone tone) => MergeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(name, style: label),
+          const SizedBox(width: AppSpacing.spaceXs),
+          MoneyText(
+            figure,
+            language: language,
+            tone: tone,
+            style: AppTypography.labelLg,
+            semanticsLabel: spokenMoney(l10n, language, figure),
+          ),
+        ],
+      ),
+    );
+    const radius = Radius.circular(AppRadius.md);
+    return Semantics(
+      key: const ValueKey('book-table-results'),
+      container: true,
+      explicitChildNodes: true,
+      label: l10n.bookResultsTitle,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+          borderRadius: const BorderRadius.vertical(bottom: radius),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.spaceMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: AppSpacing.spaceSm,
+                runSpacing: AppSpacing.spaceXs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    l10n.bookFilterMatchCount(view.resultCount),
+                    style: label,
+                  ),
+                  separator,
+                  part(
+                    l10n.homePeriodIncome,
+                    Money(income, currency),
+                    AmountTone.income,
+                  ),
+                  separator,
+                  part(
+                    l10n.homePeriodExpense,
+                    Money(expense, currency),
+                    AmountTone.expense,
+                  ),
+                  separator,
+                  part(
+                    l10n.bookRemaining,
+                    Money(income - expense, currency),
+                    AmountTone.neutral,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.spaceXs),
+              Text(l10n.homePeriodScopeTransfers, style: caption),
+              Text(l10n.homePeriodScopePrivateFunds, style: caption),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

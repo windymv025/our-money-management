@@ -79,6 +79,97 @@ void main() {
     expect(reporter.recorded, isEmpty);
   });
 
+  test('merges start_day and the server time into '
+      'households/{hid}/settings/period', () async {
+    final (:repository, :firestore, :doc, :reporter) = _setUp();
+
+    expect(
+      await repository.setPeriodStartDay('h1', day: 25),
+      const Ok<void, Failure>(null),
+    );
+
+    expect(firestore.collections, ['households']);
+    expect(doc.parts, ['h1', 'settings', 'period']);
+    final (data, options) = doc.writes.single;
+    expect(data.keys.toSet(), {periodStartDayField, 'server_updated_at'});
+    expect(data[periodStartDayField], 25);
+    expect(data['server_updated_at'], isA<FieldValue>());
+    expect(options?.merge, isTrue);
+    expect(reporter.recorded, isEmpty);
+  });
+
+  test('merges week_start_day and the server time into '
+      'households/{hid}/settings/period', () async {
+    final (:repository, :firestore, :doc, :reporter) = _setUp();
+
+    expect(
+      await repository.setWeekStartDay('h1', day: DateTime.sunday),
+      const Ok<void, Failure>(null),
+    );
+
+    expect(doc.parts, ['h1', 'settings', 'period']);
+    final (data, options) = doc.writes.single;
+    expect(data.keys.toSet(), {weekStartDayField, 'server_updated_at'});
+    expect(data[weekStartDayField], 7);
+    expect(options?.merge, isTrue);
+    expect(reporter.recorded, isEmpty);
+  });
+
+  test('the first and last days of each range are saved', () async {
+    final (:repository, firestore: _, :doc, reporter: _) = _setUp();
+    for (final day in [1, 28]) {
+      expect((await repository.setPeriodStartDay('h1', day: day)).isOk, isTrue);
+    }
+    for (final day in [DateTime.monday, DateTime.sunday]) {
+      expect((await repository.setWeekStartDay('h1', day: day)).isOk, isTrue);
+    }
+    expect(doc.writes.map((write) => write.$1.values.first), [1, 28, 1, 7]);
+  });
+
+  test('a day out of range is invalid and writes nothing', () async {
+    final (:repository, :firestore, :doc, :reporter) = _setUp();
+    for (final day in [0, 29, -1]) {
+      expect(
+        await repository.setPeriodStartDay('h1', day: day),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+    }
+    for (final day in [0, 8]) {
+      expect(
+        await repository.setWeekStartDay('h1', day: day),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+    }
+    expect(firestore.collections, isEmpty);
+    expect(doc.writes, isEmpty);
+    expect(reporter.recorded, isEmpty);
+  });
+
+  test('a refused period write fails as rejected and reports only the '
+      'code', () async {
+    final (:repository, firestore: _, doc: _, :reporter) = _setUp(
+      error: FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'households/h1/settings/period',
+      ),
+    );
+
+    expect(
+      await repository.setPeriodStartDay('h1', day: 5),
+      const Err<void, Failure>(SyncRejectedFailure()),
+    );
+    expect(
+      await repository.setWeekStartDay('h1', day: 7),
+      const Err<void, Failure>(SyncRejectedFailure()),
+    );
+    await pumpEventQueue();
+    expect(reporter.recorded.map((report) => '${report.error}'), [
+      'SaveHouseholdSettingsFailedError(permission-denied)',
+      'SaveHouseholdSettingsFailedError(permission-denied)',
+    ]);
+  });
+
   test('a refused write fails as rejected and reports only the code', () async {
     final (:repository, firestore: _, doc: _, :reporter) = _setUp(
       error: FirebaseException(

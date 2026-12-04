@@ -44,6 +44,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
@@ -52,9 +53,15 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
+import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/reports/book_filter.dart';
+import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/income_expense_totals.dart';
+import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
@@ -71,7 +78,10 @@ import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show BookViewMode, bookFilterProvider, bookSelectionProvider;
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
@@ -97,6 +107,8 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/reports/reports_providers.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -643,7 +655,13 @@ void main() {
         expect(find.byType(PeriodCard), findsOneWidget);
         expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
       } else {
-        _expectEmptyState(tester, destination, l10n);
+        // The reports since Story 4.6: a new household has no income or
+        // expense, so the card at 0 and "Không có Giao dịch trong khoảng
+        // này".
+        expect(destination, AppDestination.reports);
+        await _pumpUntilFound(tester, find.text(l10n.reportsEmptyTitle));
+        expect(find.byType(ReportsBody), findsOneWidget);
+        expect(find.byKey(const ValueKey('reports-summary')), findsOneWidget);
       }
       await takeScreenshot(binding, tester, shot);
     }
@@ -904,6 +922,49 @@ void main() {
       l10n,
       householdId: householdId,
     );
+    _expectHub(tester, l10n);
+
+    // Story 4.1: S23 › "Ngày bắt đầu Kỳ" to day 25, confirmed, on the
+    // server and on Home at once (after a "Huỷ" that writes nothing); then
+    // weeks from Sunday; then the period back to day 5 and weeks from
+    // Monday; it ends on the hub.
+    await _periodSettings(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 4.2: Sổ › Lịch of the period from day 5, today's cell opens
+    // "Ngày" at today; ‹ goes to the period before; "Khoảng báo cáo" › Năm,
+    // then Tháng (Kỳ) back to the current period; Tuần, then Tuỳ chọn from
+    // the date range picker; it ends on the hub.
+    await _bookRangeAndCalendar(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.3: Sổ › Tuần, the row of today's week with its totals; it
+    // opens "Ngày" on that week; then Tháng, the year of today by period,
+    // and ‹ the year before; it ends on the hub.
+    await _bookWeeksAndMonths(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.4: Sổ › Tổng kết of the period of today: the card with its
+    // two scope lines, a line per account with an expense, and "Tổng Chi"
+    // equal to the expense of the card; it ends on the hub.
+    await _bookSummary(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.5: Sổ › Ngày searched by a word of a note, then "Loại: Chi":
+    // "N Giao dịch khớp" as the domain counts it; no match and "Xoá bộ
+    // lọc"; the search gone after Home and back; S14 filtered on one
+    // account: its card closes at the balance of the end of the period,
+    // the strip at the foot of the table says N. It ends on the hub.
+    await _bookFilter(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
+    // the domain adds them up, a row per category of the expense with its
+    // amount, a row opened, then Thu, then "Xem dạng bảng". Story 4.7: the
+    // tabs Tài khoản tiền, Quỹ and Người tạo as the domain computes them,
+    // and the card without balance adjustments; the choice kept after Home
+    // and Sổ. It ends on the hub.
+    await _reports(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -1480,7 +1541,24 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 /// does, once the focus has settled. On web the browser's own input reports
 /// its value, still empty, back to the app a moment after it takes the
 /// focus, which would wipe text sent before that.
+///
+/// A field typed in before that has lost the focus since (to a sheet, say)
+/// is tapped first, as the user would: [WidgetTester.showKeyboard] alone
+/// asks for the keyboard only when the field is not the binding's
+/// [TestWidgetsFlutterBinding.focusedEditable] already, so the text would
+/// go nowhere.
 Future<void> _enterText(WidgetTester tester, Finder finder, String text) async {
+  final editable = tester.state<EditableTextState>(
+    find.descendant(
+      of: finder,
+      matching: find.byType(EditableText),
+      matchRoot: true,
+    ),
+  );
+  if (identical(tester.binding.focusedEditable, editable) &&
+      !editable.widget.focusNode.hasFocus) {
+    await _tap(tester, finder);
+  }
   await tester.showKeyboard(finder);
   await tester.idle();
   await tester.pumpAndSettle();
@@ -2276,18 +2354,6 @@ Future<Map<String, Map<String, Object?>>> _readDocument(String path) async {
   return (body['fields']! as Map<String, Object?>).map(
     (key, value) => MapEntry(key, value! as Map<String, Object?>),
   );
-}
-
-/// Expects the visible screen to be [destination] with its empty state.
-void _expectEmptyState(
-  WidgetTester tester,
-  AppDestination destination,
-  AppLocalizations l10n,
-) {
-  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-  expect(page.destination, destination);
-  expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
-  expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
 }
 
 /// The member [_liveSyncAndOffline] adds over REST, as if they joined on
@@ -4287,6 +4353,1183 @@ Future<void> _noteSuggestions(
   expect(find.byType(RecordFormScreen), findsNothing);
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 4.1: hub › "Cài đặt Hộ" (S23) › "Ngày bắt đầu Kỳ": day 25 from the
+/// sheet, "Huỷ" in the dialog keeps day [_periodStartDay] on S23 and on the
+/// server; again, the dialog saying reports will be worked out again,
+/// "Đổi"; the server's `settings/period` has `start_day: 25`, and Home's
+/// Period card runs from day 25 at once. Back on S23, "Ngày đầu tuần" ›
+/// Sunday, so the server has `week_start_day: 7`; then the period goes back
+/// to day [_periodStartDay] and the weeks to Monday for the steps after.
+/// Ends on the hub.
+Future<void> _periodSettings(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final periodPath =
+      '$householdsCollection/$householdId/'
+      '$settingsCollection/$periodSettingsId';
+  final periodRow = find.byKey(
+    const ValueKey('household-settings-period-start'),
+  );
+  final weekRow = find.byKey(const ValueKey('household-settings-week-start'));
+  final periodValue = find.byKey(
+    const ValueKey('household-settings-period-start-value'),
+  );
+  final weekValue = find.byKey(
+    const ValueKey('household-settings-week-start-value'),
+  );
+  final dialog = find.byKey(householdSettingsConfirmKey);
+  String textOf(Finder finder) => tester.widget<Text>(finder).data!;
+
+  /// Waits until the server's `settings/period` has [field] == [value].
+  Future<Map<String, Map<String, Object?>>> serverPeriodWith(
+    String field,
+    int value,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final fields = await _readDocument(periodPath);
+      if (fields[field]?['integerValue'] == '$value' ||
+          DateTime.now().isAfter(deadline)) {
+        return fields;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// Opens the sheet of [row], chooses [value] and confirms with "Đổi".
+  Future<void> change(
+    Finder row,
+    int value, {
+    String? sheetShot,
+    String? dialogShot,
+  }) async {
+    await _tap(tester, row);
+    await _pumpUntilFound(
+      tester,
+      find.byKey(householdSettingsChoiceKey(value)),
+    );
+    if (sheetShot != null) await takeScreenshot(binding, tester, sheetShot);
+    await _tap(tester, find.byKey(householdSettingsChoiceKey(value)));
+    await _pumpUntilFound(tester, dialog);
+    if (dialogShot != null) await takeScreenshot(binding, tester, dialogShot);
+    await _tap(tester, find.text(l10n.householdSettingsChange));
+    expect(dialog, findsNothing);
+  }
+
+  // 1. S23 from the hub: the period from day 5, weeks from Monday.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  expect(textOf(periodValue), l10n.createHouseholdPeriodDay(_periodStartDay));
+  expect(textOf(weekValue), l10n.bookWeekday('${DateTime.monday}'));
+  await takeScreenshot(binding, tester, '29a-household-settings-period');
+
+  // 2. Day 25, then "Huỷ" in the dialog: nothing written, still day 5.
+  await _tap(tester, periodRow);
+  await _pumpUntilFound(tester, find.byKey(householdSettingsChoiceKey(25)));
+  await _tap(tester, find.byKey(householdSettingsChoiceKey(25)));
+  await _pumpUntilFound(tester, dialog);
+  await _tap(
+    tester,
+    find.descendant(of: dialog, matching: find.text(l10n.commonCancel)),
+  );
+  expect(dialog, findsNothing);
+  expect(textOf(periodValue), l10n.createHouseholdPeriodDay(_periodStartDay));
+  final kept = await _readDocument(periodPath);
+  expect(kept['start_day']!['integerValue'], '$_periodStartDay');
+
+  // 3. Day 25, confirmed: S23 shows it at once, then the server has it.
+  await change(
+    periodRow,
+    25,
+    sheetShot: '29b-period-start-sheet',
+    dialogShot: '29c-period-start-confirm',
+  );
+  await _pumpUntil(
+    tester,
+    () => textOf(periodValue) == l10n.createHouseholdPeriodDay(25),
+  );
+  final changed = await serverPeriodWith('start_day', 25);
+  expect(changed['start_day']!['integerValue'], '25');
+  expect(changed['server_updated_at']!['timestampValue'], isA<String>());
+
+  // 4. Home: the Period card runs from day 25 now.
+  router.go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(PeriodCard));
+  final language = container.read(appLanguageProvider);
+  final period = currentPeriod(
+    startDay: 25,
+    today: container.read(appClockProvider)(),
+  );
+  String day(DateTime date) =>
+      formatDay(date.year, date.month, date.day, language);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byType(PeriodCard),
+      matching: find.text(
+        l10n.homePeriodRange(day(period.start), day(period.end)),
+      ),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byType(PeriodCard),
+      matching: find.text(
+        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '29d-home-period-from-25');
+
+  // 5. Weeks from Sunday: S23 and the server.
+  router.go(AppRoutes.householdSettings);
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await change(weekRow, DateTime.sunday);
+  await _pumpUntil(
+    tester,
+    () => textOf(weekValue) == l10n.bookWeekday('${DateTime.sunday}'),
+  );
+  final week = await serverPeriodWith('week_start_day', DateTime.sunday);
+  expect(week['week_start_day']!['integerValue'], '7');
+  expect(week['start_day']!['integerValue'], '25');
+  await takeScreenshot(binding, tester, '29e-household-settings-week');
+
+  // 6. The period back to day 5 and the weeks to Monday for the steps
+  // after.
+  await change(periodRow, _periodStartDay);
+  await _pumpUntil(
+    tester,
+    () => textOf(periodValue) == l10n.createHouseholdPeriodDay(_periodStartDay),
+  );
+  final restored = await serverPeriodWith('start_day', _periodStartDay);
+  expect(restored['start_day']!['integerValue'], '$_periodStartDay');
+  await change(weekRow, DateTime.monday);
+  await _pumpUntil(
+    tester,
+    () => textOf(weekValue) == l10n.bookWeekday('${DateTime.monday}'),
+  );
+  final monday = await serverPeriodWith('week_start_day', DateTime.monday);
+  expect(monday['week_start_day']!['integerValue'], '${DateTime.monday}');
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.2: the book tab, "Lịch" (the period from day [_periodStartDay]
+/// as a calendar, today's cell with its totals), then today's cell, which
+/// opens "Ngày" at today's group; ‹ goes to the period before;
+/// "Khoảng báo cáo" › "Năm" shows the year of that period, then "Tháng
+/// (Kỳ)" the period of today again (or the first period of that year when
+/// it does not hold today). From the default again, "Tuần" shows the week
+/// of today and › the week after; "Tuỳ chọn" opens the date range picker,
+/// closing it keeps the week, "Lưu" makes those days a custom range, and ›
+/// moves it by its length. Ends on the hub.
+Future<void> _bookRangeAndCalendar(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  String shown() => tester.widget<Text>(rangeText).data!;
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final calendar = find.byKey(const ValueKey('book-calendar'));
+  final todayCell = find.byKey(ValueKey('book-calendar-${today.iso}'));
+  final todayGroup = find.byKey(ValueKey('book-day-${today.iso}'));
+
+  // 1. The book, back at its top (the steps before scrolled it), then
+  // "Lịch": the period of today, today's cell with its totals.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-list')));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(
+      find.byKey(const ValueKey('book-list')),
+      const Offset(0, 3000),
+    );
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+  expect(find.byKey(const ValueKey('book-view-switcher')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('book-view-calendar')));
+  await _pumpUntilFound(tester, calendar);
+  await tester.scrollUntilVisible(
+    todayCell,
+    200,
+    scrollable: find
+        .descendant(of: calendar, matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final todayTotals = bookDays(
+    snapshot,
+    from: today,
+    to: today,
+    mainCurrency: 'VND',
+  ).single;
+  if (todayTotals.expense > 0) {
+    expect(
+      find.descendant(
+        of: todayCell,
+        matching: find.text(
+          '$minusSign'
+          '${formatMoneyNumber(Money(todayTotals.expense, 'VND'), language)}',
+        ),
+      ),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '30a-book-calendar');
+
+  // 2. Today's cell: "Ngày", today's group at the top, the same period.
+  await _tap(tester, todayCell);
+  await _pumpUntilFound(tester, todayGroup);
+  expect(calendar, findsNothing);
+  expect(find.byKey(const ValueKey('book-list')), findsOneWidget);
+
+  // 3. Back to the top, then ‹: the period before.
+  await tester.drag(
+    find.byKey(const ValueKey('book-list')),
+    const Offset(0, 3000),
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('book-period-previous')));
+  final previous = shiftPeriod(period, -1, startDay: _periodStartDay);
+  expect(shown(), rangeOf(previous));
+
+  // 4. "Khoảng báo cáo": the period checked; "Năm", the year of that
+  // period.
+  await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-range-year')));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-range-period')),
+      matching: find.byIcon(Icons.check),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '30b-book-range-sheet');
+  await _tap(tester, find.byKey(const ValueKey('book-range-year')));
+  final year = yearRange(
+    yearOf(previous.first, startDay: _periodStartDay),
+    startDay: _periodStartDay,
+  );
+  expect(shown(), rangeOf(year));
+
+  // 5. "Tháng (Kỳ)": the period of today when the year holds it.
+  await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('book-range-period')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('book-range-period')));
+  expect(
+    shown(),
+    rangeOf(
+      year.contains(today)
+          ? period
+          : periodRangeOf(year.first, startDay: _periodStartDay),
+    ),
+  );
+  // Back to the default: the period of today.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  expect(shown(), rangeOf(period));
+  String caption() => tester
+      .widget<Text>(find.byKey(const ValueKey('book-period-caption')))
+      .data!;
+
+  // 6. "Tuần": the week of today, from Monday; › the week after.
+  await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-range-week')));
+  await _tap(tester, find.byKey(const ValueKey('book-range-week')));
+  final week = reportRangeOf(
+    ReportRangeKind.week,
+    today,
+    startDay: _periodStartDay,
+    weekStartDay: DateTime.monday,
+  );
+  expect(week.dayCount, DateTime.daysPerWeek);
+  expect(shown(), rangeOf(week));
+  expect(caption(), l10n.bookRangeWeek);
+  await _tap(tester, find.byKey(const ValueKey('book-period-next')));
+  final nextWeek = DayRange(week.first.addDays(7), week.last.addDays(7));
+  expect(shown(), rangeOf(nextWeek));
+
+  // 7. "Tuỳ chọn": the date range picker opens on the range shown; closing
+  // it keeps the week; "Lưu" shows the same days as a custom range, and ›
+  // moves by as many days.
+  final picker = find.byType(DateRangePickerDialog);
+  Future<void> openPicker() async {
+    await _tap(tester, find.byKey(const ValueKey('book-period-label')));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('book-range-custom')),
+    );
+    await _tap(tester, find.byKey(const ValueKey('book-range-custom')));
+    await _pumpUntilFound(tester, picker);
+  }
+
+  await openPicker();
+  await takeScreenshot(binding, tester, '30b2-book-custom-range-picker');
+  await _tap(
+    tester,
+    find.descendant(of: picker, matching: find.byType(CloseButton)),
+  );
+  expect(picker, findsNothing);
+  expect(shown(), rangeOf(nextWeek));
+  expect(caption(), l10n.bookRangeWeek);
+  await openPicker();
+  await _tap(
+    tester,
+    find.descendant(
+      of: picker,
+      matching: find.text(
+        MaterialLocalizations.of(tester.element(picker)).saveButtonLabel,
+      ),
+    ),
+  );
+  expect(picker, findsNothing);
+  expect(shown(), rangeOf(nextWeek));
+  expect(caption(), l10n.bookRangeCustom);
+  expect(container.read(bookSelectionProvider).kind, ReportRangeKind.custom);
+  await _tap(tester, find.byKey(const ValueKey('book-period-next')));
+  expect(
+    shown(),
+    rangeOf(DayRange(nextWeek.first.addDays(7), nextWeek.last.addDays(7))),
+  );
+  await takeScreenshot(binding, tester, '30b3-book-custom-range');
+
+  // The steps after see the book as it opens by default.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  expect(shown(), rangeOf(period));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.3: the book tab, "Tuần" (the weeks of the period of today from
+/// Monday, newest first): the row of today's week has the income and
+/// expense of its days ([bookDays]); a tap opens "Ngày" on exactly that
+/// week. Then "Tháng": the year of today ("Năm yyyy"), a row per period;
+/// ‹ goes to the year before. Ends on the hub, the book back to its
+/// default.
+Future<void> _bookWeeksAndMonths(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  String shown() => tester.widget<Text>(rangeText).data!;
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final week = weeksIn(
+    period,
+    weekStartDay: DateTime.monday,
+  ).singleWhere((week) => week.contains(today));
+  final weeks = find.byKey(const ValueKey('book-week-rows'));
+  final months = find.byKey(const ValueKey('book-month-rows'));
+  final weekRow = find.byKey(ValueKey('book-period-row-${week.first.iso}'));
+
+  // 1. The book at its top, on "Ngày" (the steps before reset it), then
+  // "Tuần": the period of today, today's week with its totals.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+  await _tap(tester, find.byKey(const ValueKey('book-view-week')));
+  await _pumpUntilFound(tester, weeks);
+  expect(shown(), rangeOf(period));
+  await tester.scrollUntilVisible(
+    weekRow,
+    200,
+    scrollable: find
+        .descendant(of: weeks, matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final days = bookDays(
+    snapshot,
+    from: week.first,
+    to: week.last,
+    mainCurrency: 'VND',
+  );
+  final income = days.fold(0, (total, day) => total + day.income);
+  final expense = days.fold(0, (total, day) => total + day.expense);
+  for (final (minor, tone) in [
+    (income, AmountTone.income),
+    (expense, AmountTone.expense),
+    (income - expense, AmountTone.neutral),
+  ]) {
+    final figure = formatSignedMoney(Money(minor, 'VND'), tone, language);
+    // The whole figure of a column, or of a stacked line ("Thu +…") on
+    // large text: never a figure that only ends the same way.
+    expect(
+      find.descendant(
+        of: weekRow,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data == figure ||
+                  (widget.textSpan?.toPlainText().endsWith(' $figure') ??
+                      false)),
+        ),
+      ),
+      findsWidgets,
+      reason: '$tone',
+    );
+  }
+  expect(
+    find.descendant(of: weekRow, matching: find.text(rangeOf(week))),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '30c-book-weeks');
+
+  // 2. The row: "Ngày" on exactly that week.
+  await _tap(tester, weekRow);
+  await _pumpUntilFound(tester, rangeText);
+  expect(weeks, findsNothing);
+  expect(shown(), rangeOf(week));
+  expect(container.read(bookSelectionProvider).mode, BookViewMode.day);
+
+  // 3. "Tháng": the year of today, a row per period up to today's.
+  await _tap(tester, find.byKey(const ValueKey('book-view-month')));
+  await _pumpUntilFound(tester, months);
+  final year = yearOf(today, startDay: _periodStartDay);
+  expect(shown(), rangeOf(yearRange(year, startDay: _periodStartDay)));
+  expect(
+    tester.widget<Text>(find.byKey(const ValueKey('book-period-caption'))).data,
+    l10n.bookRangeCaptionYear('$year'),
+  );
+  expect(
+    find.byKey(ValueKey('book-period-row-${period.first.iso}')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '30d-book-months');
+
+  // 4. ‹: the year before.
+  await _tap(tester, find.byKey(const ValueKey('book-period-previous')));
+  expect(shown(), rangeOf(yearRange(year - 1, startDay: _periodStartDay)));
+
+  // The steps after see the book as it opens by default.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  expect(shown(), rangeOf(period));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.4: the book tab, "Tổng kết" of the period of today: the Period
+/// card says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của
+/// người khác"; under it "Chi theo Tài khoản tiền" has a line per account
+/// of [expenseByAccount], its whole amount, and "Tổng Chi" equals the
+/// expense of the card. Ends on the hub, the book back to its default.
+Future<void> _bookSummary(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  String shown() => tester.widget<Text>(rangeText).data!;
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final summary = find.byKey(const ValueKey('book-summary'));
+  final total = find.byKey(const ValueKey('book-summary-expense-total'));
+  Finder scrollable() =>
+      find.descendant(of: summary, matching: find.byType(Scrollable)).first;
+  String figure(int minor) =>
+      formatSignedMoney(Money(minor, 'VND'), AmountTone.expense, language);
+
+  // 1. The book at its top, on "Ngày" (the steps before reset it), then
+  // "Tổng kết": the period of today, the card with its scope lines.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+  await _tap(tester, find.byKey(const ValueKey('book-view-summary')));
+  await _pumpUntilFound(tester, summary);
+  expect(shown(), rangeOf(period));
+  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  final cardExpense = tester
+      .widget<PeriodCard>(find.byType(PeriodCard))
+      .expense;
+
+  // 2. A line per account with an expense, its whole amount; they add up
+  // to "Tổng Chi", the expense of the card.
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final rows = expenseByAccount(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  expect(rows, isNotEmpty);
+  expect(rows.fold(0, (added, row) => added + row.expense), cardExpense);
+  await takeScreenshot(binding, tester, '30e-book-summary');
+  for (final row in rows) {
+    final line = find.byKey(bookSummaryAccountKey(row.account));
+    await tester.scrollUntilVisible(line, 200, scrollable: scrollable());
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: line, matching: find.text(figure(row.expense))),
+      findsOneWidget,
+      reason: '${row.account}',
+    );
+  }
+  await tester.scrollUntilVisible(total, 200, scrollable: scrollable());
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(of: total, matching: find.text(figure(cardExpense))),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: total,
+      matching: find.text(l10n.bookSummaryExpenseTotal),
+    ),
+    findsOneWidget,
+  );
+
+  // The steps after see the book as it opens by default.
+  container.invalidate(bookSelectionProvider);
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, rangeText);
+  expect(shown(), rangeOf(period));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.5: the book tab, "Ngày" of the period of today. A word of a
+/// note of the period typed in "Tìm theo ghi chú" leaves the rows that
+/// match, under "N Giao dịch khớp" (N as [bookDays] counts them with the
+/// same [BookFilter]); "Loại" › "Chi" › "Xong" narrows them to the
+/// expenses. ✕ on both gives the whole book; a word no note holds shows
+/// "Không có Giao dịch khớp." and "Xoá bộ lọc" clears it; a search is gone
+/// after Home and back from the bottom bar. Then an expanded window (S14)
+/// filtered on the account of an expense of the period: the account card
+/// closes at [accountBalanceAt] the end of the period, and the strip at the
+/// foot of the table says how many rows match. Ends on the hub, the book
+/// back to its default and the window to its size.
+Future<void> _bookFilter(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final rangeText = find.byKey(const ValueKey('book-period-range'));
+  final search = find.byKey(const ValueKey('book-search'));
+  final results = find.byKey(const ValueKey('book-results'));
+  LedgerSnapshot snapshot() =>
+      container.read(ledgerStoreProvider)!.current.snapshot;
+  int matches(BookFilter filter) {
+    final ledger = snapshot();
+    final range = filter.effectiveRange(period);
+    return bookDays(
+      ledger,
+      from: range.first,
+      to: range.last,
+      mainCurrency: 'VND',
+      where: filter.matcher(ledger),
+    ).fold(0, (rows, day) => rows + day.entries.length);
+  }
+
+  // 1. The book at its top, on "Ngày" (the steps before reset it).
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, search);
+  final days = bookDays(
+    snapshot(),
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  final entries = [for (final day in days) ...day.entries];
+  // A word of a note of the period, of at least three letters.
+  final word =
+      [
+        for (final entry in entries)
+          ...entry.transaction.note.split(RegExp(r'\s+')),
+      ].firstWhere(
+        (word) => word.runes.length >= 3,
+        orElse: () => fail(
+          'The e2e household has no transaction in the period of today with '
+          'a note word of at least three letters.',
+        ),
+      );
+
+  // 2. The word: "N Giao dịch khớp" on the results card.
+  await _enterText(tester, search, word);
+  final byWord = matches(BookFilter(query: word));
+  expect(byWord, greaterThan(0));
+  await _pumpUntilFound(tester, results);
+  expect(
+    find.descendant(
+      of: results,
+      matching: find.text(l10n.bookFilterMatchCount(byWord)),
+    ),
+    findsOneWidget,
+  );
+
+  // 3. "Loại" › "Chi" › "Xong": the expenses that match the word.
+  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds')));
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('book-filter-option-kind-expense')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  final byWordAndKind = matches(
+    BookFilter(query: word, kinds: const {TransactionKind.expense}),
+  );
+  final noMatch = find.byKey(const ValueKey('book-no-match'));
+  if (byWordAndKind == 0) {
+    expect(noMatch, findsOneWidget);
+  } else {
+    expect(
+      find.descendant(
+        of: results,
+        matching: find.text(l10n.bookFilterMatchCount(byWordAndKind)),
+      ),
+      findsOneWidget,
+    );
+  }
+  await takeScreenshot(binding, tester, '30f-book-filter');
+
+  // 4. ✕ on the chip and on the search: the whole book again.
+  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds-clear')));
+  await _tap(tester, find.byKey(const ValueKey('book-search-clear')));
+  expect(results, findsNothing);
+  expect(container.read(bookFilterProvider).isActive, isFalse);
+
+  // 5. A word no note holds: "Không có Giao dịch khớp."; "Xoá bộ lọc" gives
+  // the whole book back.
+  const nothing = 'qxzvw';
+  expect(matches(BookFilter(query: nothing)), 0);
+  await _enterText(tester, search, nothing);
+  // It may sit below the header on a small screen: scrolled to, as the
+  // user would.
+  final builtNoMatch = find.byKey(
+    const ValueKey('book-no-match'),
+    skipOffstage: false,
+  );
+  await _pumpUntilFound(tester, builtNoMatch);
+  await Scrollable.ensureVisible(tester.element(builtNoMatch));
+  await tester.pumpAndSettle();
+  expect(noMatch, findsOneWidget);
+  expect(
+    find.descendant(of: noMatch, matching: find.text(l10n.bookNoMatchTitle)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '30f2-book-no-match');
+  await _tap(tester, find.byKey(const ValueKey('book-filter-clear-all')));
+  expect(builtNoMatch, findsNothing);
+  expect(container.read(bookFilterProvider).isActive, isFalse);
+  expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+
+  // 6. Back at the top, searched again, then Home and back to Sổ from the
+  // bottom bar: the search is gone.
+  await tester.drag(
+    find.byKey(const ValueKey('book-list')),
+    const Offset(0, 3000),
+  );
+  await tester.pumpAndSettle();
+  await _enterText(tester, search, word);
+  await _pumpUntilFound(tester, results);
+  Future<void> goTab(AppDestination destination) async {
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(AppBottomNav),
+        matching: find.text(destination.label(l10n)),
+      ),
+    );
+  }
+
+  await goTab(AppDestination.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(container.read(bookFilterProvider).isActive, isFalse);
+  await goTab(AppDestination.book);
+  await _pumpUntilFound(tester, search);
+  expect(results, findsNothing);
+  expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+
+  // 7. S14 filtered on the account of an expense of the period.
+  final accountId = entries
+      .map((entry) => entry.transaction)
+      .whereType<Expense>()
+      .map((expense) => expense.account)
+      .whereType<Owned>()
+      .map((side) => side.accountId)
+      .firstWhere(
+        (id) {
+          final account = snapshot().account(id);
+          return account != null &&
+              account.deletedAt == null &&
+              account.type != AccountType.debitCard;
+        },
+        orElse: () => fail(
+          'The e2e household has no expense in the period of today on a '
+          'live account that is not a debit card.',
+        ),
+      );
+  final account = snapshot().account(accountId)!;
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = const Size(1280, 800) * ratio;
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, find.byType(BookTable));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-accounts')));
+  await _tap(tester, find.byKey(ValueKey('book-filter-option-$accountId')));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  final card = find.byKey(const ValueKey('book-account-card'));
+  await _pumpUntilFound(tester, card);
+  final closing = accountBalanceAt(snapshot(), account, day: period.last)!;
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-account-closing')),
+      matching: find.text(
+        formatSignedMoney(
+          Money(closing, account.currency),
+          AmountTone.neutral,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  final byAccount = matches(BookFilter(accountIds: {accountId}));
+  final strip = find.byKey(const ValueKey('book-table-results'));
+  await tester.scrollUntilVisible(
+    strip,
+    300,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const ValueKey('book-table')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.descendant(
+      of: strip,
+      matching: find.text(l10n.bookFilterMatchCount(byAccount)),
+    ),
+    findsOneWidget,
+  );
+  await tester.scrollUntilVisible(
+    card,
+    -300,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const ValueKey('book-table')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '30g-book-filter-account');
+
+  // The steps after see the book as it opens by default, on a compact
+  // window.
+  container.read(bookFilterProvider.notifier).clearAll();
+  container.invalidate(bookSelectionProvider);
+  tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.6: the reports tab, Báo cáo of the period of today: the card
+/// says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của người
+/// khác", its Thu and Chi are those of [incomeExpenseTotals]; on Danh mục ·
+/// Chi a row per row of [categoryBreakdown], its whole amount, and a row
+/// with subcategories opens; Thu shows the income rows; "Xem dạng bảng"
+/// shows the table. Story 4.7: Tài khoản tiền · Chi has a row per row of
+/// [accountBreakdown] with its amount; Quỹ a row per [fundFlows] with its
+/// four cells; Người tạo a row for the user; "Loại Giao dịch điều chỉnh
+/// khỏi Thu/Chi" makes the card [incomeExpenseTotals] without adjustments,
+/// with its note. Danh mục · Thu without adjustments on the period before
+/// is kept after Home and Sổ (which still shows the period of today), and
+/// "Năm" then shows the year of that period. Ends on the hub, the reports
+/// back to their default.
+Future<void> _reports(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final household = container.read(currentHouseholdProvider).value!;
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final rangeText = find.byKey(const ValueKey('reports-period-range'));
+  final summary = find.byKey(const ValueKey('reports-summary'));
+  Finder row(String id) => find.byKey(ValueKey('reports-category-$id'));
+  String figure(int minor, CategoryKind kind) => formatSignedMoney(
+    Money(minor, 'VND'),
+    kind == CategoryKind.income ? AmountTone.income : AmountTone.expense,
+    language,
+  );
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  CategoryBreakdown breakdown(CategoryKind kind) => categoryBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: kind,
+    subcategories: household.subcategoriesEnabled,
+  );
+  Future<void> expectRows(CategoryBreakdown breakdown) async {
+    for (final share in breakdown.rows) {
+      await _pumpUntilFound(tester, row(share.categoryId));
+      await Scrollable.ensureVisible(
+        tester.element(row(share.categoryId)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: row(share.categoryId),
+          matching: find.text(figure(share.amount, breakdown.kind)),
+        ),
+        findsOneWidget,
+        reason: share.categoryId,
+      );
+    }
+  }
+
+  // 1. The reports tab: the period of today, the card with its scope lines
+  // and the totals of the domain.
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AppBottomNav),
+      matching: find.text(AppDestination.reports.label(l10n)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, summary);
+  expect(find.byType(ReportsBody), findsOneWidget);
+  expect(
+    tester.widget<Text>(rangeText).data,
+    l10n.homePeriodRange(day(period.first), day(period.last)),
+  );
+  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  final totals = incomeExpenseTotals(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  final card = tester.widget<PeriodCard>(summary);
+  expect(card.income, totals.income);
+  expect(card.expense, totals.expense);
+
+  // 2. Danh mục · Chi: a row per category, its whole amount; they add up
+  // to the expense of the card.
+  final expense = breakdown(CategoryKind.expense);
+  expect(expense.rows, isNotEmpty);
+  expect(expense.total, totals.expense);
+  await takeScreenshot(binding, tester, '31a-reports-category');
+  await expectRows(expense);
+  final parent = expense.rows
+      .where((share) => share.children.isNotEmpty)
+      .firstOrNull;
+  if (parent != null) {
+    await _tap(tester, row(parent.categoryId));
+    final line = parent.children.first;
+    expect(
+      find.byKey(
+        ValueKey(
+          'reports-subcategory-${parent.categoryId}-'
+          '${line.parentOwn ? 'own' : line.categoryId}',
+        ),
+      ),
+      findsOneWidget,
+    );
+  }
+
+  // 3. Thu: the income rows.
+  await _tap(tester, find.byKey(const ValueKey('reports-kind-income')));
+  final income = breakdown(CategoryKind.income);
+  expect(income.total, totals.income);
+  await expectRows(income);
+  await takeScreenshot(binding, tester, '31b-reports-income');
+
+  // 4. "Xem dạng bảng": the table of the rows.
+  if (income.largest != null) {
+    await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
+    expect(find.byKey(const ValueKey('reports-chart-table')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reports-chart-bar')), findsNothing);
+    // "Xem dạng biểu đồ": the bar again, as the reports open by default.
+    await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
+    expect(find.byKey(const ValueKey('reports-chart-bar')), findsOneWidget);
+  }
+
+  // 5. Tài khoản tiền · Chi: a row per account, its whole amount; they add
+  // up to the expense of the card.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
+  await _tap(tester, find.byKey(const ValueKey('reports-kind-expense')));
+  final byAccount = accountBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: CategoryKind.expense,
+  );
+  expect(byAccount.total, totals.expense);
+  Future<void> expectShare(String key, ReportShare share) async {
+    final found = find.byKey(ValueKey(key));
+    await _pumpUntilFound(tester, found);
+    await Scrollable.ensureVisible(tester.element(found), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: found,
+        matching: find.text(figure(share.amount, CategoryKind.expense)),
+      ),
+      findsOneWidget,
+      reason: key,
+    );
+  }
+
+  for (final share in byAccount.rows) {
+    await expectShare('reports-account-${share.id}', share);
+  }
+  await tester.drag(
+    find.byKey(const ValueKey('reports-body')),
+    const Offset(0, 5000),
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '31c-reports-account');
+
+  // 6. Quỹ: a row per fund, its four cells.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-fund')));
+  final funds = fundFlows(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  if (funds.isEmpty) {
+    expect(find.byKey(const ValueKey('reports-fund-empty')), findsOneWidget);
+  }
+  for (final fund in funds) {
+    final found = find.byKey(ValueKey('reports-fund-${fund.accountId}'));
+    await _pumpUntilFound(tester, found);
+    await Scrollable.ensureVisible(tester.element(found), alignment: 0.5);
+    await tester.pumpAndSettle();
+    for (final (cell, text) in [
+      ('income', figure(fund.income, CategoryKind.income)),
+      ('expense', figure(fund.expense, CategoryKind.expense)),
+      ('deposit', formatMoney(Money(fund.deposit, 'VND'), language)),
+      ('withdrawal', formatMoney(Money(fund.withdrawal, 'VND'), language)),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('reports-fund-${fund.accountId}-$cell')),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+        reason: '${fund.accountId} $cell',
+      );
+    }
+  }
+  await takeScreenshot(binding, tester, '31d-reports-fund');
+
+  // 7. Người tạo · Chi: a row for the user, with their expense.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-creator')));
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final byCreator = creatorBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: CategoryKind.expense,
+  );
+  expect(byCreator.total, totals.expense);
+  final mine = byCreator.rows.where((share) => share.id == uid).firstOrNull;
+  if (mine != null) await expectShare('reports-creator-$uid', mine);
+  await takeScreenshot(binding, tester, '31e-reports-creator');
+
+  // 8. "Loại Giao dịch điều chỉnh khỏi Thu/Chi": the card without balance
+  // adjustments, and its note; then counted again.
+  final adjustments = find.byKey(const ValueKey('reports-adjustments'));
+  await _tap(tester, adjustments);
+  final withoutAdjustments = incomeExpenseTotals(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    excludeAdjustments: true,
+  );
+  final excluded = tester.widget<PeriodCard>(summary);
+  expect(excluded.income, withoutAdjustments.income);
+  expect(excluded.expense, withoutAdjustments.expense);
+  expect(find.text(l10n.reportsAdjustmentsExcluded), findsOneWidget);
+  await Scrollable.ensureVisible(tester.element(summary));
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '31f-reports-no-adjustments');
+  await _tap(tester, adjustments);
+  expect(tester.widget<PeriodCard>(summary).income, totals.income);
+  expect(find.text(l10n.reportsAdjustmentsExcluded), findsNothing);
+
+  // 9. Danh mục · Thu, adjustments left out, ‹ the period before; Home,
+  // then Sổ (still the period of today), then back to Báo cáo: the same
+  // choice.
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-category')));
+  await _tap(tester, find.byKey(const ValueKey('reports-kind-income')));
+  await _tap(tester, adjustments);
+  await Scrollable.ensureVisible(tester.element(rangeText));
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('reports-period-previous')));
+  final previous = shiftPeriod(period, -1, startDay: _periodStartDay);
+  String rangeOf(DayRange range) =>
+      l10n.homePeriodRange(day(range.first), day(range.last));
+  expect(tester.widget<Text>(rangeText).data, rangeOf(previous));
+  Future<void> goTab(AppDestination destination) async {
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(AppBottomNav),
+        matching: find.text(destination.label(l10n)),
+      ),
+    );
+  }
+
+  await goTab(AppDestination.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await goTab(AppDestination.book);
+  final bookRange = find.byKey(const ValueKey('book-period-range'));
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  for (var i = 0; i < 10 && bookRange.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+  }
+  await _pumpUntilFound(tester, bookRange);
+  expect(tester.widget<Text>(bookRange).data, rangeOf(period));
+  await goTab(AppDestination.reports);
+  await _pumpUntilFound(tester, summary);
+  expect(tester.widget<Text>(rangeText).data, rangeOf(previous));
+  expect(find.text(l10n.reportsAdjustmentsExcluded), findsOneWidget);
+  final kept = container.read(reportsSelectionProvider);
+  expect(kept.tab, ReportsTab.category);
+  expect(kept.categoryKind, CategoryKind.income);
+  expect(kept.excludeAdjustments, isTrue);
+  final keptTotals = incomeExpenseTotals(
+    snapshot,
+    from: previous.first,
+    to: previous.last,
+    mainCurrency: 'VND',
+    excludeAdjustments: true,
+  );
+  expect(tester.widget<PeriodCard>(summary).income, keptTotals.income);
+  expect(tester.widget<PeriodCard>(summary).expense, keptTotals.expense);
+  await Scrollable.ensureVisible(tester.element(rangeText));
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '31g-reports-kept');
+
+  // 10. "Khoảng báo cáo" › "Năm": the year of the period before.
+  await _tap(tester, find.byKey(const ValueKey('reports-period-label')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('reports-range-year')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('reports-range-year')));
+  expect(
+    tester.widget<Text>(rangeText).data,
+    rangeOf(
+      yearRange(
+        yearOf(previous.first, startDay: _periodStartDay),
+        startDay: _periodStartDay,
+      ),
+    ),
+  );
+
+  // The steps after see the reports as they open by default.
+  container.invalidate(reportsSelectionProvider);
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
 /// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›

@@ -97,6 +97,13 @@ bool _sameEntries(List<BookEntry> a, List<BookEntry> b) {
 /// - Within a day, rows go by `occurredAt` (newest first), then
 ///   `createdAt` (newest first), then `id` (last first).
 ///
+/// With [where] (the search and filters of the book, Story 4.5), only the
+/// transactions that show and pass it are in it, and the totals are theirs
+/// alone. The fee of a transfer goes on the transfer's row when both pass;
+/// a fee that passes when its transfer does not is a plain expense row; a
+/// transfer that passes without its fee has no fee on its row. Without
+/// [where], every transaction that shows is in it.
+///
 /// Amounts are in minor units of [mainCurrency]. Computed every time,
 /// never stored (AD-11).
 List<BookDay> bookDays(
@@ -104,6 +111,7 @@ List<BookDay> bookDays(
   required CalendarDay from,
   required CalendarDay to,
   required String mainCurrency,
+  bool Function(Transaction transaction)? where,
 }) {
   final fees = shownFeesOf(snapshot);
   final byDay = <CalendarDay, _DayBuilder>{};
@@ -111,6 +119,7 @@ List<BookDay> bookDays(
     final day = transaction.occurredOn;
     if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
     if (!ledgerVisibility(transaction, snapshot).isShown) continue;
+    if (where != null && !where(transaction)) continue;
     final builder = byDay.putIfAbsent(day, _DayBuilder.new);
     final share = incomeExpenseShare(transaction, snapshot, mainCurrency);
     if (share != null) {
@@ -118,7 +127,7 @@ List<BookDay> bookDays(
         ..income += share.income
         ..expense += share.expense;
     }
-    final entry = _entryOf(transaction, snapshot, fees);
+    final entry = _entryOf(transaction, snapshot, fees, where: where);
     if (entry != null) builder.entries.add(entry);
   }
   final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -163,19 +172,25 @@ BookEntry? bookEntryOf(LedgerSnapshot snapshot, String id) {
 }
 
 /// The row of [transaction], which shows, or `null` when it is the fee of
-/// a transfer the snapshot has (that transfer's row carries it).
+/// a transfer the snapshot has (that transfer's row carries it). With
+/// [where], a fee is on its transfer's row only when both pass it, so a fee
+/// whose transfer does not pass is a row of its own.
 BookEntry? _entryOf(
   Transaction transaction,
   LedgerSnapshot snapshot,
-  Map<String, Expense> fees,
-) {
-  if (transaction case Expense(:final feeOf?)
-      when snapshot.transaction(feeOf) is Transfer) {
-    return null;
+  Map<String, Expense> fees, {
+  bool Function(Transaction transaction)? where,
+}) {
+  if (transaction case Expense(:final feeOf?)) {
+    final transfer = snapshot.transaction(feeOf);
+    if (transfer is Transfer && (where == null || where(transfer))) {
+      return null;
+    }
   }
+  final fee = transaction is Transfer ? fees[transaction.id] : null;
   return BookEntry(
     transaction,
-    fee: transaction is Transfer ? fees[transaction.id] : null,
+    fee: fee != null && (where == null || where(fee)) ? fee : null,
   );
 }
 

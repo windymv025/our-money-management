@@ -173,6 +173,19 @@ void main() {
       );
     });
 
+    test('the days a week can start on: Monday to Sunday, in order', () {
+      expect(weekStartDays, [1, 2, 3, 4, 5, 6, 7]);
+      expect(weekStartDays.first, DateTime.monday);
+      expect(weekStartDays.last, DateTime.sunday);
+      expect(() => weekStartDays.add(8), throwsUnsupportedError);
+      for (final day in weekStartDays) {
+        expect(isWeekStartDay(day), isTrue);
+      }
+      for (final day in [0, 8, -1, 100]) {
+        expect(isWeekStartDay(day), isFalse);
+      }
+    });
+
     test('a week across the new year', () {
       expect(weekStartOf(CalendarDay(2027, 1, 1)), CalendarDay(2026, 12, 28));
     });

@@ -455,6 +455,187 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookTableCaption(range));
 
   @override
+  String bookRangeCaptionPeriod(int day) =>
+      lengthened(_base.bookRangeCaptionPeriod(day));
+
+  @override
+  String bookRangeCaptionYear(String year) =>
+      lengthened(_base.bookRangeCaptionYear(year));
+
+  @override
+  String bookRangeButtonSpoken(String kind, String range) =>
+      lengthened(_base.bookRangeButtonSpoken(kind, range));
+
+  @override
+  String bookRangePrevious(String kind) =>
+      lengthened(_base.bookRangePrevious(kind));
+
+  @override
+  String bookRangeNext(String kind) => lengthened(_base.bookRangeNext(kind));
+
+  @override
+  String bookWeekdayShort(String weekday) =>
+      lengthened(_base.bookWeekdayShort(weekday));
+
+  @override
+  String bookCalendarDate(String day, String month) =>
+      lengthened(_base.bookCalendarDate(day, month));
+
+  @override
+  String bookCalendarDaySpoken(String day, String totals) =>
+      lengthened(_base.bookCalendarDaySpoken(day, totals));
+
+  @override
+  String bookCalendarDayEmptySpoken(String day) =>
+      lengthened(_base.bookCalendarDayEmptySpoken(day));
+
+  @override
+  String bookCalendarTodaySpoken(String label) =>
+      lengthened(_base.bookCalendarTodaySpoken(label));
+
+  @override
+  String bookCalendarOpenDay(String date) =>
+      lengthened(_base.bookCalendarOpenDay(date));
+
+  @override
+  String bookCalendarWeekHeading(String range) =>
+      lengthened(_base.bookCalendarWeekHeading(range));
+
+  @override
+  String bookRangeSpoken(String kind, String range) =>
+      lengthened(_base.bookRangeSpoken(kind, range));
+
+  @override
+  String bookSpokenRangeSameMonth(String first, String last, String month) =>
+      lengthened(_base.bookSpokenRangeSameMonth(first, last, month));
+
+  @override
+  String bookSpokenRange(String first, String last) =>
+      lengthened(_base.bookSpokenRange(first, last));
+
+  @override
+  String bookPeriodRowSpoken(
+    String kind,
+    String range,
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(
+    _base.bookPeriodRowSpoken(kind, range, income, expense, remaining),
+  );
+
+  @override
+  String bookSummaryAccountSpoken(String account, String amount) =>
+      lengthened(_base.bookSummaryAccountSpoken(account, amount));
+
+  @override
+  String bookSummaryTotalSpoken(String amount) =>
+      lengthened(_base.bookSummaryTotalSpoken(amount));
+
+  @override
+  String bookFilterChip(String field, String value) =>
+      lengthened(_base.bookFilterChip(field, value));
+
+  @override
+  String bookFilterMore(String first, int count) =>
+      lengthened(_base.bookFilterMore(first, count));
+
+  @override
+  String bookFilterAllOfType(String type) =>
+      lengthened(_base.bookFilterAllOfType(type));
+
+  @override
+  String bookFilterClearField(String field) =>
+      lengthened(_base.bookFilterClearField(field));
+
+  @override
+  String bookFilterMatchCount(int count) =>
+      lengthened(_base.bookFilterMatchCount(count));
+
+  @override
+  String bookAccountCardTitle(String account, String range) =>
+      lengthened(_base.bookAccountCardTitle(account, range));
+
+  @override
+  String bookAccountCount(int count) =>
+      lengthened(_base.bookAccountCount(count));
+
+  @override
+  String bookAccountExpenseCount(int count, int fees) =>
+      lengthened(_base.bookAccountExpenseCount(count, fees));
+
+  @override
+  String bookAccountTransferCount(int count) =>
+      lengthened(_base.bookAccountTransferCount(count));
+
+  @override
+  String bookAccountTileSpoken(String label, String amount, String detail) =>
+      lengthened(_base.bookAccountTileSpoken(label, amount, detail));
+
+  @override
+  String reportsTabSelectedSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabSelectedSpoken(name, index, count));
+
+  @override
+  String reportsTabUnavailableSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabUnavailableSpoken(name, index, count));
+
+  @override
+  String reportsDetailHeading(String tab) =>
+      lengthened(_base.reportsDetailHeading(tab));
+
+  @override
+  String reportsChartTitle(String kind, String tab) =>
+      lengthened(_base.reportsChartTitle(kind, tab));
+
+  @override
+  String reportsChartLargest(
+    String kind,
+    String name,
+    String amount,
+    int percent,
+  ) => lengthened(_base.reportsChartLargest(kind, name, amount, percent));
+
+  @override
+  String reportsPercent(int percent) =>
+      lengthened(_base.reportsPercent(percent));
+
+  @override
+  String reportsSubcategoryCount(int count) =>
+      lengthened(_base.reportsSubcategoryCount(count));
+
+  @override
+  String reportsParentOnly(String category) =>
+      lengthened(_base.reportsParentOnly(category));
+
+  @override
+  String reportsRowSpoken(String name, String amount) =>
+      lengthened(_base.reportsRowSpoken(name, amount));
+
+  @override
+  String reportsSpokenMore(String text, String more) =>
+      lengthened(_base.reportsSpokenMore(text, more));
+
+  @override
+  String reportsSubcategorySpoken(String name, String amount) =>
+      lengthened(_base.reportsSubcategorySpoken(name, amount));
+
+  @override
+  String reportsFundCellSpoken(String label, String amount) =>
+      lengthened(_base.reportsFundCellSpoken(label, amount));
+
+  @override
+  String reportsFundRowSpoken(
+    String name,
+    String income,
+    String expense,
+    String deposit,
+    String withdrawal,
+  ) => lengthened(
+    _base.reportsFundRowSpoken(name, income, expense, deposit, withdrawal),
+  );
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

@@ -254,6 +254,28 @@ void main() {
       );
     });
 
+    testWidgets('a new period start day of the household moves the period '
+        'at once (Story 4.1)', (tester) async {
+      final households = FakeHouseholdRepository.owner(
+        testHousehold(periodStartDay: 5),
+      );
+      await pumpShell(tester, households: households);
+      expect(
+        _inPeriodCard(find.text('05/11/2026 – 04/12/2026')),
+        findsOneWidget,
+      );
+
+      households.emit([testHousehold(periodStartDay: 25)]);
+      await tester.pumpAndSettle();
+
+      expect(
+        _inPeriodCard(find.text('25/10/2026 – 24/11/2026')),
+        findsOneWidget,
+      );
+      expect(_inPeriodCard(find.text('Ngày 31/31')), findsOneWidget);
+      expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsNothing);
+    });
+
     testWidgets('in English', (tester) async {
       await _pumpHome(
         tester,

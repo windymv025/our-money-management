@@ -492,6 +492,179 @@ void main() {
     });
   });
 
+  group('accountStatement (Story 4.5)', () {
+    /// Whether [statement] keeps the identity of FR-7.
+    void expectBalanced(AccountStatement statement) {
+      expect(
+        statement.closing,
+        statement.opening! +
+            statement.income -
+            statement.expense +
+            statement.transferIn -
+            statement.transferOut,
+      );
+    }
+
+    test('the matrix from "Ví": opening, the four flows with their counts '
+        'and the fee in "Chi", closing as at the end of the range', () {
+      final snapshot = _ledger([
+        ..._matrix,
+        expense(
+          'before',
+          amount: vnd(10000),
+          account: owned('wallet'),
+          occurredOn: CalendarDay(2026, 11, 20),
+        ),
+        transfer(
+          'in',
+          amount: vnd(7000),
+          from: owned('bank'),
+          to: owned('wallet'),
+          occurredOn: _nov25,
+        ),
+      ]);
+      final range = DayRange(_nov24, _nov25);
+
+      final statement = accountStatement(snapshot, _wallet, range: range);
+
+      expect(statement.opening, 990000);
+      expect(statement.income, 200000);
+      expect(statement.incomeCount, 1);
+      expect(statement.expense, 53300);
+      expect(statement.expenseCount, 1);
+      expect(statement.feeCount, 1);
+      expect(statement.transferIn, 7000);
+      expect(statement.transferInCount, 1);
+      expect(statement.transferOut, 100000);
+      expect(statement.transferOutCount, 1);
+      expect(statement.closing, 1043700);
+      expect(
+        statement.closing,
+        accountBalanceAt(snapshot, _wallet, day: range.last),
+      );
+      expect(
+        statement.opening,
+        accountBalanceAt(snapshot, _wallet, day: CalendarDay(2026, 11, 23)),
+      );
+      expectBalanced(statement);
+    });
+
+    test('a refund takes off "Chi" and the identity holds', () {
+      final snapshot = _ledger([
+        ..._matrix,
+        expense(
+          'refund',
+          amount: vnd(-25000),
+          account: owned('wallet'),
+          occurredOn: _nov25,
+        ),
+      ]);
+
+      final statement = accountStatement(snapshot, _wallet, range: _november);
+
+      expect(statement.expense, 50000 + 3300 - 25000);
+      expect(statement.expenseCount, 2);
+      expectBalanced(statement);
+    });
+
+    test('a reversal (a negative income) takes off "Thu" and the identity '
+        'holds', () {
+      final snapshot = _ledger([
+        ..._matrix,
+        income(
+          'reversal',
+          amount: vnd(-30000),
+          account: owned('wallet'),
+          occurredOn: _nov25,
+        ),
+      ]);
+
+      final statement = accountStatement(snapshot, _wallet, range: _november);
+
+      expect(statement.income, 200000 - 30000);
+      expect(statement.incomeCount, 2);
+      expect(
+        statement.closing,
+        accountBalanceAt(snapshot, _wallet, day: _november.last),
+      );
+      expectBalanced(statement);
+    });
+
+    test('an account in another currency counts in its own currency', () {
+      final dollars = account(
+        'usd',
+        name: 'USD',
+        initialBalance: usd(10000),
+      ).copyWith();
+      final snapshot = _ledger(
+        [
+          expense(
+            'usd-chi',
+            amount: usd(2500),
+            account: owned('usd'),
+            fxToMain: '25000',
+            occurredOn: _nov24,
+          ),
+          transfer(
+            'usd-in',
+            amount: vnd(250000),
+            from: owned('wallet'),
+            to: owned('usd'),
+            toAmount: usd(1000),
+            toFxToMain: '25000',
+            occurredOn: _nov25,
+          ),
+        ],
+        [dollars],
+      );
+
+      final statement = accountStatement(snapshot, dollars, range: _november);
+
+      expect(statement.opening, 10000);
+      expect(statement.expense, 2500);
+      expect(statement.transferIn, 1000);
+      expect(statement.closing, 8500);
+      expectBalanced(statement);
+    });
+
+    test('a debit card has no balances', () {
+      final card = account(
+        'card',
+        type: AccountType.debitCard,
+        linkedAccountId: 'bank',
+      );
+      final snapshot = _ledger(
+        [
+          expense(
+            'card-chi',
+            amount: vnd(200000),
+            account: owned('card'),
+            occurredOn: _nov24,
+          ),
+        ],
+        [card],
+      );
+
+      final statement = accountStatement(snapshot, card, range: _november);
+
+      expect(statement.opening, isNull);
+      expect(statement.closing, isNull);
+      expect(statement.expense, 200000);
+      expect(statement.expenseCount, 1);
+    });
+
+    test('toString keeps amounts out', () {
+      final statement = accountStatement(
+        _ledger(_matrix),
+        _wallet,
+        range: _november,
+      );
+
+      expect(statement.toString(), isNot(contains('200000')));
+      expect(statement.toString(), isNot(contains('1046700')));
+    });
+  });
+
   test('toString keeps amounts out', () {
     final view = accountDays(_ledger(_matrix), _wallet, range: _november);
 

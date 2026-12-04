@@ -9,10 +9,12 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
-import 'package:our_money/domain/period/period.dart';
+import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+
+export 'package:our_money/domain/period/day_range.dart';
 
 /// What one transaction does to an account, in minor units of the
 /// account's currency: what it adds to `inflow` ("Tiền vào"), to `outflow`
@@ -127,65 +129,6 @@ final class AccountTotals {
   @override
   String toString() => 'AccountTotals()';
 }
-
-/// A range of calendar days, both ends included.
-@immutable
-final class DayRange {
-  /// Creates the range from [first] to [last].
-  const new(this.first, this.last);
-
-  /// The first day.
-  final CalendarDay first;
-
-  /// The last day.
-  final CalendarDay last;
-
-  /// Whether [day] is in the range.
-  bool contains(CalendarDay day) =>
-      day.compareTo(first) >= 0 && day.compareTo(last) <= 0;
-
-  @override
-  bool operator ==(Object other) =>
-      other is DayRange && other.first == first && other.last == last;
-
-  @override
-  int get hashCode => Object.hash(first, last);
-
-  @override
-  String toString() => 'DayRange($first – $last)';
-}
-
-/// The period (Kỳ) that holds [day] when periods start on day [startDay]
-/// (1 to 28) of each month ([periodOf]).
-DayRange periodRangeOf(CalendarDay day, {required int startDay}) {
-  final period = periodOf(day, startDay: startDay);
-  return DayRange(_dayOf(period.start), _dayOf(period.end));
-}
-
-/// The period after (or, with [step] −1, before) [range], a period.
-DayRange shiftPeriod(DayRange range, int step, {required int startDay}) {
-  final start = range.first;
-  return periodRangeOf(
-    CalendarDay(start.year, start.month + step, startDay),
-    startDay: startDay,
-  );
-}
-
-/// Year [year] of the account details: from the start day of January's
-/// period of [year] to the day before that day in the next year; with
-/// [startDay] 1 the calendar year.
-DayRange yearRange(int year, {required int startDay}) => DayRange(
-  CalendarDay(year, 1, startDay),
-  CalendarDay(year + 1, 1, startDay).addDays(-1),
-);
-
-/// The year [day] belongs to ([yearRange]): the year of the first day of
-/// its period, so a period belongs to one year only.
-int yearOf(CalendarDay day, {required int startDay}) =>
-    periodRangeOf(day, startDay: startDay).first.year;
-
-CalendarDay _dayOf(DateTime midnight) =>
-    CalendarDay(midnight.year, midnight.month, midnight.day);
 
 /// One day of the account details ("Ngày"): its totals and its rows.
 @immutable
@@ -500,5 +443,157 @@ AccountRangesView accountYears(
           totals: flows.totalsOf(yearRange(year, startDay: startDay)),
         ),
     ],
+  );
+}
+
+/// What came into and went out of one account over a range of days, by
+/// kind, with its balance before and after (the account card of S14 when
+/// the book is filtered on that account, Story 4.5, FR-7). Amounts are in
+/// minor units of the account's currency, from [accountFlowOf], so
+/// `closing == opening + income - expense + transferIn - transferOut`.
+@immutable
+final class AccountStatement {
+  /// Creates the statement.
+  const new({
+    required this.opening,
+    required this.income,
+    required this.incomeCount,
+    required this.expense,
+    required this.expenseCount,
+    required this.feeCount,
+    required this.transferIn,
+    required this.transferInCount,
+    required this.transferOut,
+    required this.transferOutCount,
+    required this.closing,
+  });
+
+  /// "Số dư đầu": the balance at the end of the day before the range;
+  /// `null` for a debit card.
+  final int? opening;
+
+  /// "Thu": the income (a negative one takes off).
+  final int income;
+
+  /// How many incomes.
+  final int incomeCount;
+
+  /// "Chi": the expense, transfer fees included (a refund takes off).
+  final int expense;
+
+  /// How many expenses that are not transfer fees.
+  final int expenseCount;
+
+  /// How many transfer fees.
+  final int feeCount;
+
+  /// "Chuyển khoản vào": what transfers brought in.
+  final int transferIn;
+
+  /// How many transfers brought money in.
+  final int transferInCount;
+
+  /// "Chuyển khoản ra": what transfers took out.
+  final int transferOut;
+
+  /// How many transfers took money out.
+  final int transferOutCount;
+
+  /// "Số dư cuối": the balance at the end of the last day of the range;
+  /// `null` for a debit card.
+  final int? closing;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountStatement &&
+      other.opening == opening &&
+      other.income == income &&
+      other.incomeCount == incomeCount &&
+      other.expense == expense &&
+      other.expenseCount == expenseCount &&
+      other.feeCount == feeCount &&
+      other.transferIn == transferIn &&
+      other.transferInCount == transferInCount &&
+      other.transferOut == transferOut &&
+      other.transferOutCount == transferOutCount &&
+      other.closing == closing;
+
+  @override
+  int get hashCode => Object.hash(
+    opening,
+    income,
+    incomeCount,
+    expense,
+    expenseCount,
+    feeCount,
+    transferIn,
+    transferInCount,
+    transferOut,
+    transferOutCount,
+    closing,
+  );
+
+  // Amounts stay out of logs: only the counts.
+  @override
+  String toString() =>
+      'AccountStatement($incomeCount, $expenseCount + $feeCount, '
+      '$transferInCount, $transferOutCount)';
+}
+
+/// The statement of [account] over [range] (see [AccountStatement]): each
+/// transaction touching it ([accountFlowOf]) on a day of [range], an income
+/// to "Thu", an expense (a fee too) to "Chi", a transfer to "Chuyển khoản
+/// vào" when it adds and "Chuyển khoản ra" otherwise; the balances at the
+/// end of the day before [range] and of its last day ([accountBalanceAt]).
+AccountStatement accountStatement(
+  LedgerSnapshot snapshot,
+  Account account, {
+  required DayRange range,
+}) {
+  final flows = _AccountFlows(account, snapshot);
+  var income = 0;
+  var incomeCount = 0;
+  var expense = 0;
+  var expenseCount = 0;
+  var feeCount = 0;
+  var transferIn = 0;
+  var transferInCount = 0;
+  var transferOut = 0;
+  var transferOutCount = 0;
+  for (final (:transaction, :flow) in flows.touches) {
+    if (!range.contains(transaction.occurredOn)) continue;
+    switch (transaction) {
+      case Income():
+        income += flow.inflow;
+        incomeCount++;
+      case Expense(:final feeOf):
+        expense += flow.outflow;
+        if (feeOf != null) {
+          feeCount++;
+        } else {
+          expenseCount++;
+        }
+      case Transfer():
+        if (flow.inflow != 0) {
+          transferIn += flow.inflow;
+          transferInCount++;
+        } else {
+          transferOut += flow.outflow;
+          transferOutCount++;
+        }
+    }
+  }
+  return AccountStatement(
+    opening: flows.balanceAt(range.first.addDays(-1)),
+    income: income,
+    incomeCount: incomeCount,
+    expense: expense,
+    expenseCount: expenseCount,
+    feeCount: feeCount,
+    transferIn: transferIn,
+    transferInCount: transferInCount,
+    transferOut: transferOut,
+    transferOutCount: transferOutCount,
+    closing: flows.balanceAt(range.last),
   );
 }

@@ -308,6 +308,27 @@ void main() {
       expect(_focusedNote(tester), 'n10');
     });
 
+    testWidgets('the search field focused: no row shows the focus; the '
+        'table focused again: its row does', (tester) async {
+      await pumpBook(
+        tester,
+        size: expandedSize,
+        ledger: TestLedger(bookLedger(_numbered(3))),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('book-search')));
+      await tester.pumpAndSettle();
+      expect(_focusedNote(tester), isNull);
+
+      final tableFocus = Focus.of(
+        tester.element(find.byKey(const ValueKey('book-table'))),
+      );
+      while (!tableFocus.hasPrimaryFocus) {
+        await _key(tester, LogicalKeyboardKey.tab);
+      }
+      expect(_focusedNote(tester), 'n0');
+    });
+
     testWidgets('a tap opens the panel of that row; ✕ closes it', (
       tester,
     ) async {
@@ -551,7 +572,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpBook(
       tester,
-      size: expandedSize,
+      size: tallExpandedSize,
       overrides: [
         syncIssuesOverride(
           MemorySyncIssuesRepository(

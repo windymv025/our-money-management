@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/household/create_household.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/period/period.dart';
 
 /// The role of a member in a household, read only from
 /// `members/{uid}.role` (AD-6), never from `owner_uid`.
@@ -141,6 +142,7 @@ final class CurrentHousehold {
     required this.role,
     this.writeLocked = false,
     this.periodStartDay = defaultPeriodStartDay,
+    this.weekStartDay = defaultWeekStartDay,
     this.mainCurrency = defaultMainCurrency,
     this.subcategoriesEnabled = true,
   });
@@ -169,6 +171,10 @@ final class CurrentHousehold {
   /// The day of the month each period starts on, 1 to 28.
   final int periodStartDay;
 
+  /// The first day of the week, `DateTime.monday` (1) to `DateTime.sunday`
+  /// (7); Monday by default.
+  final int weekStartDay;
+
   /// The ISO 4217 code of the main currency.
   final String mainCurrency;
 
@@ -184,6 +190,7 @@ final class CurrentHousehold {
       other.role == role &&
       other.writeLocked == writeLocked &&
       other.periodStartDay == periodStartDay &&
+      other.weekStartDay == weekStartDay &&
       other.mainCurrency == mainCurrency &&
       other.subcategoriesEnabled == subcategoriesEnabled;
 
@@ -194,6 +201,7 @@ final class CurrentHousehold {
     role,
     writeLocked,
     periodStartDay,
+    weekStartDay,
     mainCurrency,
     subcategoriesEnabled,
   );
@@ -218,8 +226,8 @@ final class CurrentHousehold {
 /// `null` when the household or the member does not look right: no name, a
 /// `deleted_at` set, a member that is not `active`, or an unknown role. A
 /// settings document that is missing or holds an unknown value gives the
-/// default (period from day [defaultPeriodStartDay], [defaultMainCurrency],
-/// subcategories on).
+/// default (period from day [defaultPeriodStartDay], weeks from
+/// [defaultWeekStartDay], [defaultMainCurrency], subcategories on).
 CurrentHousehold? currentHouseholdFrom({
   required String householdId,
   required Map<String, Object?>? household,
@@ -238,6 +246,7 @@ CurrentHousehold? currentHouseholdFrom({
     return null;
   }
   final startDay = period?['start_day'];
+  final weekStartDay = period?['week_start_day'];
   final mainCurrency = currency?['main_currency'];
   final subcategories = display?['subcategories_enabled'];
   return CurrentHousehold(
@@ -248,6 +257,9 @@ CurrentHousehold? currentHouseholdFrom({
     periodStartDay: startDay is int && isPeriodStartDay(startDay)
         ? startDay
         : defaultPeriodStartDay,
+    weekStartDay: weekStartDay is int && isWeekStartDay(weekStartDay)
+        ? weekStartDay
+        : defaultWeekStartDay,
     mainCurrency:
         mainCurrency is String && mainCurrencyChoices.contains(mainCurrency)
         ? mainCurrency
