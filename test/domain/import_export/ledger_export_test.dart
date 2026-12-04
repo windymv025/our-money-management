@@ -371,6 +371,26 @@ void main() {
       expect(tables[2].rows, hasLength(_categories.length));
     });
 
+    test("the type of the exporter's own private fund is \"Quỹ riêng\"", () {
+      final tables = _export(
+        LedgerSnapshot(
+          accounts: [
+            account('S', name: 'Quỹ nhà', type: AccountType.fund),
+            account(
+              'P',
+              name: 'Quỹ của tôi',
+              type: AccountType.fund,
+              visibility: const AccountVisibility.private('m1'),
+            ),
+          ],
+        ),
+      );
+
+      final rows = _text(tables[1]);
+      expect(rows.firstWhere((row) => row.last == 'S')[1], 'type:fund');
+      expect(rows.firstWhere((row) => row.last == 'P')[1], 'Quỹ riêng');
+    });
+
     test('writes a USD amount with two digits and fxToMain as stored', () {
       final table = _transactions(
         _ledger([

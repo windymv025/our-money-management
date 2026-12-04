@@ -196,7 +196,8 @@ final class ExportLabels {
   /// The name of an account type ("Quỹ chung" for a fund).
   final String Function(AccountType type) accountType;
 
-  /// "Quỹ riêng": the private fund of another member, never with a name.
+  /// "Quỹ riêng": the private fund of another member, never with a name,
+  /// and the type of the exporter's own private fund.
   final String privateFund;
 
   /// "Có": a yes in a column such as "Ẩn".
@@ -392,7 +393,12 @@ ExportTable _accountsTable(LedgerSnapshot snapshot, ExportLabels labels) {
       for (final account in liveAccountsInOrder(snapshot))
         [
           _text(account.name),
-          _text(labels.accountType(account.type)),
+          // The exporter's own private fund: never called a shared one.
+          _text(
+            account.visibility is PrivateVisibility
+                ? labels.privateFund
+                : labels.accountType(account.type),
+          ),
           _text(groupName(account)),
           _text(account.currency),
           ExportNumber.money(account.initialBalance),
