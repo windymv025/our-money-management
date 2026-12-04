@@ -202,6 +202,7 @@
   "authNetworkRequired": "Cần mạng để đăng nhập",
   "authTryAgain": "Thử lại",
   "authUnknownError": "Không đăng nhập được. Hãy thử lại.",
+  "authWrongAccount": "Hãy đăng nhập bằng đúng tài khoản đang dùng.",
   "authSharedDevice": "Máy dùng chung",
   "authSharedDeviceDescription": "Không lưu dữ liệu trên máy này; tải lại hoặc đóng trang là đăng xuất.",
   "@authTagline": {
@@ -278,6 +279,9 @@
   },
   "@authUnknownError": {
     "description": "Error when a sign-in action fails for any other reason."
+  },
+  "@authWrongAccount": {
+    "description": "Error when signing in again (before deleting) with another account than the signed-in one."
   },
   "@authSharedDevice": {
     "description": "Web only: checkbox on the sign-in screen for a computer other people also use."
@@ -4274,5 +4278,533 @@
   "reportsFundEmpty": "Không có Giao dịch của Quỹ trong khoảng này",
   "@reportsFundEmpty": {
     "description": "Shown on the fund tab of Reports when no transaction of the range touches a fund."
+  },
+  "exportTitle": "Xuất",
+  "@exportTitle": {
+    "description": "Title of the export sheet (S19), and the name of the action that opens it (Reports button, book menu item)."
+  },
+  "exportFormatHeading": "Định dạng",
+  "@exportFormatHeading": {
+    "description": "Export sheet: heading of the file format choices."
+  },
+  "exportFormatXlsx": "Excel (.xlsx)",
+  "@exportFormatXlsx": {
+    "description": "Export sheet: the Excel format choice."
+  },
+  "exportFormatCsv": "CSV",
+  "@exportFormatCsv": {
+    "description": "Export sheet: the CSV format choice."
+  },
+  "exportFormatJson": "JSON",
+  "@exportFormatJson": {
+    "description": "Export sheet: the JSON format choice (full data, only when the sheet opens from Settings)."
+  },
+  "exportRangeHeading": "Khoảng",
+  "@exportRangeHeading": {
+    "description": "Export sheet: heading of the range choices."
+  },
+  "exportRangeViewed": "Kỳ đang xem",
+  "@exportRangeViewed": {
+    "description": "Export sheet: export the range shown on the screen the sheet opened from."
+  },
+  "exportRangeAll": "Toàn bộ dữ liệu",
+  "@exportRangeAll": {
+    "description": "Export sheet: export every day; also the range label of such a file and its button."
+  },
+  "exportRangeCustom": "Tuỳ chọn",
+  "@exportRangeCustom": {
+    "description": "Export sheet: choose the days with the date range picker."
+  },
+  "exportRunExcel": "Xuất Excel · {range}",
+  "@exportRunExcel": {
+    "description": "Export sheet: the main button for the Excel format.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "05/11 – 04/12/2026"
+      }
+    }
+  },
+  "exportRunCsv": "Xuất CSV · {range}",
+  "@exportRunCsv": {
+    "description": "Export sheet: the main button for the CSV format.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "Toàn bộ dữ liệu"
+      }
+    }
+  },
+  "exportRunJson": "Xuất JSON · {range}",
+  "@exportRunJson": {
+    "description": "Export sheet: the main button for the JSON format, which always exports all data.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "Toàn bộ dữ liệu"
+      }
+    }
+  },
+  "exportWorking": "Đang tạo file…",
+  "@exportWorking": {
+    "description": "Export sheet: shown with a progress bar while the file is made."
+  },
+  "exportFailed": "Không tạo được file",
+  "@exportFailed": {
+    "description": "Export: the file could not be made or shared."
+  },
+  "exportRetry": "Thử lại",
+  "@exportRetry": {
+    "description": "Export sheet: runs the same export again after it failed."
+  },
+  "exportToFile": "Xuất ra file",
+  "@exportToFile": {
+    "description": "Button next to Drop on a refused change and on the leave screen: exports the unsynced changes to an Excel file."
+  },
+  "exportPrivateFund": "Quỹ riêng",
+  "@exportPrivateFund": {
+    "description": "Exported file: the private fund of another member, written without any name."
+  },
+  "exportYes": "Có",
+  "@exportYes": {
+    "description": "Exported file: yes in a column such as Hidden or Balance adjustment (empty means no)."
+  },
+  "exportSheetTransactions": "Giao dịch",
+  "@exportSheetTransactions": {
+    "description": "Exported file: name of the transactions sheet (at most 31 characters)."
+  },
+  "exportSheetAccounts": "Tài khoản tiền",
+  "@exportSheetAccounts": {
+    "description": "Exported file: name of the accounts sheet (at most 31 characters)."
+  },
+  "exportSheetCategories": "Danh mục",
+  "@exportSheetCategories": {
+    "description": "Exported file: name of the categories sheet (at most 31 characters)."
+  },
+  "exportSheetInfo": "Thông tin",
+  "@exportSheetInfo": {
+    "description": "Exported file: name of the info sheet (at most 31 characters)."
+  },
+  "exportInfoFormatVersion": "Phiên bản định dạng",
+  "@exportInfoFormatVersion": {
+    "description": "Exported file, info sheet: the version of the file layout."
+  },
+  "exportInfoRange": "Khoảng",
+  "@exportInfoRange": {
+    "description": "Exported file, info sheet: the days exported."
+  },
+  "exportInfoExportedAt": "Thời điểm xuất",
+  "@exportInfoExportedAt": {
+    "description": "Exported file, info sheet: when the file was made."
+  },
+  "exportColumnDate": "Ngày",
+  "@exportColumnDate": {
+    "description": "Exported file: column of the day of a transaction."
+  },
+  "exportColumnTime": "Giờ",
+  "@exportColumnTime": {
+    "description": "Exported file: column of the time of a transaction."
+  },
+  "exportColumnKind": "Loại",
+  "@exportColumnKind": {
+    "description": "Exported file: column of the kind of a transaction, the type of an account or the kind of a category."
+  },
+  "exportColumnAmount": "Số tiền",
+  "@exportColumnAmount": {
+    "description": "Exported file: column of the amount."
+  },
+  "exportColumnCurrency": "Tiền tệ",
+  "@exportColumnCurrency": {
+    "description": "Exported file: column of the currency code."
+  },
+  "exportColumnAccount": "Tài khoản tiền",
+  "@exportColumnAccount": {
+    "description": "Exported file: column of the account (the source of a transfer)."
+  },
+  "exportColumnToAccount": "Tài khoản tiền đích",
+  "@exportColumnToAccount": {
+    "description": "Exported file: column of the destination account of a transfer."
+  },
+  "exportColumnFxRate": "Tỷ giá",
+  "@exportColumnFxRate": {
+    "description": "Exported file: column of the exchange rate to the main currency."
+  },
+  "exportColumnToAmount": "Số tiền đích",
+  "@exportColumnToAmount": {
+    "description": "Exported file: column of the amount the destination of a transfer receives in its currency."
+  },
+  "exportColumnFee": "Phí",
+  "@exportColumnFee": {
+    "description": "Exported file: column of the fee of a transfer."
+  },
+  "exportColumnCategory": "Danh mục",
+  "@exportColumnCategory": {
+    "description": "Exported file: column of the category (the parent of a subcategory)."
+  },
+  "exportColumnSubcategory": "Danh mục con",
+  "@exportColumnSubcategory": {
+    "description": "Exported file: column of the subcategory."
+  },
+  "exportColumnNote": "Ghi chú",
+  "@exportColumnNote": {
+    "description": "Exported file: column of the note."
+  },
+  "exportColumnTags": "Tag",
+  "@exportColumnTags": {
+    "description": "Exported file: column of the tags."
+  },
+  "exportColumnAdjustment": "Điều chỉnh số dư",
+  "@exportColumnAdjustment": {
+    "description": "Exported file: column that marks a balance adjustment."
+  },
+  "exportColumnCreatedBy": "Người ghi",
+  "@exportColumnCreatedBy": {
+    "description": "Exported file: column of the member who recorded the transaction."
+  },
+  "exportColumnId": "ID",
+  "@exportColumnId": {
+    "description": "Exported file: column of the ID."
+  },
+  "exportColumnDeleted": "Đã xoá",
+  "@exportColumnDeleted": {
+    "description": "Exported file of unsynced changes: column that marks a deleted transaction."
+  },
+  "exportColumnName": "Tên",
+  "@exportColumnName": {
+    "description": "Exported file: column of the name of an account or category."
+  },
+  "exportColumnGroup": "Nhóm",
+  "@exportColumnGroup": {
+    "description": "Exported file: column of the group of an account."
+  },
+  "exportColumnInitialBalance": "Số dư ban đầu",
+  "@exportColumnInitialBalance": {
+    "description": "Exported file: column of the initial balance of an account."
+  },
+  "exportColumnIncludeInTotal": "Tính vào tổng",
+  "@exportColumnIncludeInTotal": {
+    "description": "Exported file: column that marks an account counted in the total."
+  },
+  "exportColumnHidden": "Ẩn",
+  "@exportColumnHidden": {
+    "description": "Exported file: column that marks a hidden account or category."
+  },
+  "exportColumnParent": "Danh mục cha",
+  "@exportColumnParent": {
+    "description": "Exported file: column of the parent of a subcategory."
+  },
+  "settingsDataHeading": "Dữ liệu",
+  "@settingsDataHeading": {
+    "description": "Settings: heading of the data section (export)."
+  },
+  "settingsExportRow": "Xuất Excel, CSV, JSON",
+  "@settingsExportRow": {
+    "description": "Settings, data section: opens the export sheet."
+  },
+  "bookMore": "Thêm",
+  "@bookMore": {
+    "description": "Book: tooltip of the more (⋮) menu button."
+  },
+  "failureRecentSignInRequired": "Vì an toàn, hãy đăng nhập lại rồi thử lại.",
+  "@failureRecentSignInRequired": {
+    "description": "Failure message: the action needs a sign-in within the last few minutes (for example deleting a household); the user must sign in again."
+  },
+  "deleteHouseholdAction": "Xoá Hộ",
+  "@deleteHouseholdAction": {
+    "description": "End of S21, owner only: button that starts deleting the household (two steps); also the confirm button of the last step."
+  },
+  "deleteHouseholdTitle": "Xoá Hộ {household}?",
+  "@deleteHouseholdTitle": {
+    "description": "Title of step 1 of deleting a household; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteHouseholdMembersBody": "{count, plural, other{Hộ có {count} Thành viên. Sau khi xoá, không ai còn xem hay ghi được sổ của Hộ này.}}",
+  "@deleteHouseholdMembersBody": {
+    "description": "Step 1 of deleting a household: how many active members it has; afterwards nobody can use its book.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdTransactionCount": "{count, plural, other{{count} Giao dịch}}",
+  "@deleteHouseholdTransactionCount": {
+    "description": "Step 1 of deleting a household: the number of transactions deleted, inserted into deleteHouseholdDataBody.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdAccountCount": "{count, plural, other{{count} Tài khoản tiền}}",
+  "@deleteHouseholdAccountCount": {
+    "description": "Step 1 of deleting a household: the number of accounts deleted, inserted into deleteHouseholdDataBody.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdDataBody": "Sẽ bị xoá hẳn: {transactions}, {accounts}, cùng mọi Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "@deleteHouseholdDataBody": {
+    "description": "Step 1 of deleting a household: what is deleted; transactions and accounts are deleteHouseholdTransactionCount and deleteHouseholdAccountCount.",
+    "placeholders": {
+      "transactions": {
+        "type": "String",
+        "example": "120 Giao dịch"
+      },
+      "accounts": {
+        "type": "String",
+        "example": "4 Tài khoản tiền"
+      }
+    }
+  },
+  "deleteHouseholdDataBodyUnknown": "Sẽ bị xoá hẳn: mọi Giao dịch, Tài khoản tiền, Danh mục, Mẫu, lịch sử sửa và Quỹ riêng của mọi Thành viên.",
+  "@deleteHouseholdDataBodyUnknown": {
+    "description": "Step 1 of deleting a household, while the book is not loaded yet: what is deleted, without numbers."
+  },
+  "deleteHouseholdKeepBody": "Không khôi phục được. Bản sao lưu trên máy chủ còn giữ tối đa 14 ngày rồi cũng bị xoá. Muốn giữ dữ liệu thì hãy xuất ra file trước.",
+  "@deleteHouseholdKeepBody": {
+    "description": "Step 1 of deleting a household: it cannot be restored; server backups keep the data at most 14 more days; export to a file first to keep it."
+  },
+  "deleteHouseholdOnlyMemberBody": "Bạn là Thành viên duy nhất, nên rời Hộ cũng là xoá Hộ.",
+  "@deleteHouseholdOnlyMemberBody": {
+    "description": "Step 1 of deleting a household, opened from Leave household by the owner alone: leaving is deleting."
+  },
+  "deleteHouseholdPendingBody": "{count, plural, other{Còn {count} thay đổi trong Hộ này chưa đồng bộ. Xoá Hộ bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@deleteHouseholdPendingBody": {
+    "description": "Added to step 1 of deleting a household when changes of this household on this device are not on the server yet: deleting now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteHouseholdContinue": "Tiếp tục",
+  "@deleteHouseholdContinue": {
+    "description": "Step 1 of deleting a household: goes on to the last step."
+  },
+  "deleteHouseholdFinalTitle": "Xoá hẳn Hộ {household}?",
+  "@deleteHouseholdFinalTitle": {
+    "description": "Title of step 2 (the last) of deleting a household; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteHouseholdFinalBody": "Đây là bước cuối. Hộ và mọi dữ liệu của Hộ sẽ bị xoá ngay cho tất cả Thành viên.",
+  "@deleteHouseholdFinalBody": {
+    "description": "Step 2 of deleting a household: the last step; everything goes at once for every member."
+  },
+  "deleteHouseholdReauthBody": "Vì an toàn, hãy đăng nhập lại để xoá Hộ.",
+  "@deleteHouseholdReauthBody": {
+    "description": "Step 2 of deleting a household when the last sign-in is too old: the user must sign in again (Google, or the password field below)."
+  },
+  "deleteHouseholdReauthAction": "Đăng nhập lại và xoá",
+  "@deleteHouseholdReauthAction": {
+    "description": "Step 2 of deleting a household when the last sign-in is too old: signs in again, then deletes."
+  },
+  "deleteHouseholdDiscardAndDelete": "Bỏ thay đổi và xoá Hộ",
+  "@deleteHouseholdDiscardAndDelete": {
+    "description": "Confirm button of step 2 of deleting a household while changes of this household wait to sync: drops them and deletes."
+  },
+  "deleteHouseholdWrongPassword": "Mật khẩu không đúng",
+  "@deleteHouseholdWrongPassword": {
+    "description": "Step 2 of deleting a household: the password typed to sign in again is wrong."
+  },
+  "deleteHouseholdNetworkRequired": "Cần mạng để xoá Hộ.",
+  "@deleteHouseholdNetworkRequired": {
+    "description": "Snackbar on S21 when deleting the household cannot reach the server; followed by a Try again action."
+  },
+  "householdDeletedTitle": "Hộ {household} đã bị xoá",
+  "@householdDeletedTitle": {
+    "description": "Title of the screen shown when the owner deleted a household the user is in, while the app was open; household is the household name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "householdDeletedTitleUnnamed": "Hộ này đã bị xoá",
+  "@householdDeletedTitleUnnamed": {
+    "description": "Title of the screen shown when a household the user is in was deleted, when its name was never seen on this device."
+  },
+  "householdDeletedBody": "Chủ hộ đã xoá Hộ cùng mọi dữ liệu trên máy chủ. Dữ liệu của Hộ trên máy này sẽ được dọn.",
+  "@householdDeletedBody": {
+    "description": "Body of the screen shown when a household the user is in was deleted: the owner deleted it with all its data; its data on this device will be cleared."
+  },
+  "settingsAboutHeading": "Giới thiệu & pháp lý",
+  "@settingsAboutHeading": {
+    "description": "Settings: heading of the section with the privacy policy and withdrawing consent, before the account section."
+  },
+  "settingsAboutPrivacyPolicy": "Chính sách bảo mật",
+  "@settingsAboutPrivacyPolicy": {
+    "description": "Settings, about and legal section: opens the privacy policy in the browser."
+  },
+  "settingsAboutWithdrawConsent": "Rút lại đồng ý",
+  "@settingsAboutWithdrawConsent": {
+    "description": "Settings, about and legal section: opens the sheet that withdraws consent (usage statistics, error reports, or data processing, which means deleting the account)."
+  },
+  "withdrawConsentTitle": "Rút lại đồng ý",
+  "@withdrawConsentTitle": {
+    "description": "Title of the sheet that withdraws or gives consent again for each purpose."
+  },
+  "withdrawConsentBody": "Tắt một mục để ngừng gửi dữ liệu đó từ bây giờ. Mỗi lần đổi được lưu thành một bản ghi đồng ý mới.",
+  "@withdrawConsentBody": {
+    "description": "Withdraw consent sheet: turning a switch off stops sending that data from now on; each change is saved as a new consent record."
+  },
+  "withdrawConsentCoreTitle": "Rút lại đồng ý xử lý dữ liệu",
+  "@withdrawConsentCoreTitle": {
+    "description": "Withdraw consent sheet: row that withdraws consent to processing the user's data, which leads to deleting the account."
+  },
+  "withdrawConsentCoreBody": "App cần xử lý dữ liệu của bạn để hoạt động, nên rút lại nghĩa là xoá tài khoản.",
+  "@withdrawConsentCoreBody": {
+    "description": "Withdraw consent sheet: under the data processing row; the app needs the data to work, so withdrawing means deleting the account."
+  },
+  "deleteUserAccountAction": "Xoá tài khoản",
+  "@deleteUserAccountAction": {
+    "description": "Settings, account section: starts deleting the user's account (two steps); also the confirm button of the last step."
+  },
+  "deleteUserAccountTitle": "Xoá tài khoản?",
+  "@deleteUserAccountTitle": {
+    "description": "Title of step 1 of deleting the user's account."
+  },
+  "deleteUserAccountFromWithdrawBody": "Rút lại đồng ý xử lý dữ liệu nghĩa là xoá tài khoản.",
+  "@deleteUserAccountFromWithdrawBody": {
+    "description": "First sentence of step 1 of deleting the account when opened from withdrawing consent to data processing."
+  },
+  "deleteUserAccountDeletedBody": "Sẽ bị xoá hẳn: tài khoản đăng nhập, cài đặt, gợi ý ghi chú và Quỹ riêng của bạn ở mọi Hộ.",
+  "@deleteUserAccountDeletedBody": {
+    "description": "Step 1 of deleting the account: what is deleted for good."
+  },
+  "deleteUserAccountHouseholdsBody": "{count, plural, other{Hộ chỉ có mình bạn cũng bị xoá cùng mọi dữ liệu: {households}.}}",
+  "@deleteUserAccountHouseholdsBody": {
+    "description": "Step 1 of deleting the account: the households where the user is the only member are deleted too; households is their names, separated by commas.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "households": {
+        "type": "String",
+        "example": "Nhà Minh, Quỹ du lịch"
+      }
+    }
+  },
+  "deleteUserAccountKeptBody": "Được giữ lại: Giao dịch bạn đã ghi trong các Hộ còn người khác, người ghi hiện là “Thành viên cũ”; bằng chứng đồng ý và nhật ký thao tác (không chứa số tiền hay ghi chú), theo chính sách bảo mật.",
+  "@deleteUserAccountKeptBody": {
+    "description": "Step 1 of deleting the account: what is kept; the transactions the user recorded in households that others stay in show Former member as their author; the consent records and the action log, without amounts or notes, as the privacy policy says."
+  },
+  "deleteUserAccountPendingBody": "{count, plural, other{Còn {count} thay đổi trên máy này chưa đồng bộ. Xoá tài khoản bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@deleteUserAccountPendingBody": {
+    "description": "Added to step 1 of deleting the account when changes on this device (any household) are not on the server yet: deleting now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteUserAccountOwnerLabel": "Chủ hộ mới của {household}",
+  "@deleteUserAccountOwnerLabel": {
+    "description": "Step 1 of deleting the account: label of the choice of the new owner of a household the user owns with other members; household is its name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteUserAccountOwnerAuto": "Tự động",
+  "@deleteUserAccountOwnerAuto": {
+    "description": "Step 1 of deleting the account: the default choice of the new owner, picked by the rule below it."
+  },
+  "deleteUserAccountOwnerOption": "{name} · {role}",
+  "@deleteUserAccountOwnerOption": {
+    "description": "Step 1 of deleting the account: one member offered as the new owner, by name and role, such as \"Lan · Người ghi\".",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteUserAccountOwnerRule": "Tự động: Người ghi vào Hộ sớm nhất; không có Người ghi thì Thành viên vào Hộ sớm nhất. Không bao giờ là Thành viên trẻ em.",
+  "@deleteUserAccountOwnerRule": {
+    "description": "Step 1 of deleting the account: the rule of the automatic choice of the new owner."
+  },
+  "deleteUserAccountLoading": "Đang tải các Hộ của bạn…",
+  "@deleteUserAccountLoading": {
+    "description": "Step 1 of deleting the account while the members of the user's households load; Continue stays off."
+  },
+  "deleteUserAccountHouseholdUnnamed": "Một Hộ",
+  "@deleteUserAccountHouseholdUnnamed": {
+    "description": "Step 1 of deleting the account: stands for a household whose name could not be read."
+  },
+  "deleteUserAccountFinalTitle": "Xoá hẳn tài khoản?",
+  "@deleteUserAccountFinalTitle": {
+    "description": "Title of step 2 (the last) of deleting the account."
+  },
+  "deleteUserAccountFinalBody": "Đây là bước cuối. Tài khoản và dữ liệu của bạn sẽ bị xoá ngay, rồi app đăng xuất khỏi máy này.",
+  "@deleteUserAccountFinalBody": {
+    "description": "Step 2 of deleting the account: the last step; everything goes at once and the app signs out of this device."
+  },
+  "deleteUserAccountReauthBody": "Vì an toàn, hãy đăng nhập lại để xoá tài khoản.",
+  "@deleteUserAccountReauthBody": {
+    "description": "Step 2 of deleting the account when the last sign-in is too old: the user must sign in again (Google, or the password field below)."
+  },
+  "deleteUserAccountDiscardAndDelete": "Bỏ thay đổi và xoá tài khoản",
+  "@deleteUserAccountDiscardAndDelete": {
+    "description": "Confirm button of step 2 of deleting the account while changes on this device would be dropped."
+  },
+  "deleteUserAccountNetworkRequired": "Cần mạng để xoá tài khoản.",
+  "@deleteUserAccountNetworkRequired": {
+    "description": "Snackbar on Settings when deleting the account cannot reach the server; followed by a Try again action."
+  },
+  "deleteAccountPageTitle": "Xoá tài khoản OurMoney",
+  "@deleteAccountPageTitle": {
+    "description": "Title of S8, the public web page that deletes an OurMoney account without the app."
+  },
+  "deleteAccountPageIntro": "Trang này xoá tài khoản OurMoney và dữ liệu của bạn mà không cần cài app. Hãy đăng nhập đúng tài khoản bạn dùng trong app.",
+  "@deleteAccountPageIntro": {
+    "description": "Intro of S8, the public account deletion page: what it does and which account to sign in with."
+  },
+  "deleteAccountPageHowTo": "Cách xoá: đăng nhập, chạm “Xoá tài khoản” rồi xác nhận hai bước. Việc xoá diễn ra ngay, không có thời gian chờ; Hộ chỉ có mình bạn cũng bị xoá cùng mọi dữ liệu. Bản sao lưu máy chủ tự hết trong tối đa 14 ngày.",
+  "@deleteAccountPageHowTo": {
+    "description": "S8 under the intro, before the deletion: the steps, that the deletion happens at once (households with only the user go too) and when the server backups expire. Followed by what is deleted and what is kept, as Google Play asks of the deletion page."
+  },
+  "deleteAccountPageSignedInAs": "Đang đăng nhập: {account}",
+  "@deleteAccountPageSignedInAs": {
+    "description": "S8 once signed in: the email of the signed-in account, or its name when it has no email.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "lan@example.com"
+      }
+    }
+  },
+  "deleteAccountPageOtherAccount": "Dùng tài khoản khác",
+  "@deleteAccountPageOtherAccount": {
+    "description": "Secondary button of S8 once signed in: signs out (the sign-out dialog) to sign in with another account."
+  },
+  "deleteAccountPageDeletedTitle": "Tài khoản này đã được xoá",
+  "@deleteAccountPageDeletedTitle": {
+    "description": "S8 after the account was deleted; announced to screen readers."
+  },
+  "deleteAccountPageDeletedBody": "Dữ liệu đang dùng đã bị xoá, trừ phần chính sách bảo mật nêu là được giữ lại (Giao dịch trong các Hộ còn người khác, bằng chứng đồng ý và nhật ký thao tác). Bản sao lưu máy chủ tự hết trong tối đa 14 ngày.",
+  "@deleteAccountPageDeletedBody": {
+    "description": "S8 after the account was deleted: what is gone now, what the privacy policy keeps, and when the server backups expire."
+  },
+  "deleteAccountPageDeleteAnother": "Xoá một tài khoản khác",
+  "@deleteAccountPageDeleteAnother": {
+    "description": "Text button of S8 under \"This account has been deleted\", while nobody is signed in: opens the sign-in again to delete another account."
   }
 }

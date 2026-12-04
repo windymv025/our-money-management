@@ -158,6 +158,18 @@ List<CategoryNode> _liveTree(LedgerSnapshot snapshot, CategoryKind kind) {
   ];
 }
 
+/// The live categories of [kind] in tree order: each top-level category,
+/// in order, then its live subcategories, in order. Hidden ones included.
+List<Category> liveCategoriesInOrder(
+  LedgerSnapshot snapshot,
+  CategoryKind kind,
+) => [
+  for (final node in _liveTree(snapshot, kind)) ...[
+    node.parent,
+    ...node.children,
+  ],
+];
+
 /// The categories of [kind] as the categories screen lists them; deleted
 /// categories left out.
 CategoryTree categoryTree(LedgerSnapshot snapshot, CategoryKind kind) {

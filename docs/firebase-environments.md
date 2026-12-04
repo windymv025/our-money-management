@@ -224,8 +224,11 @@ the current terms; nothing else in the app opens before that.
   one in the console (Vuong, on `dev` first, then `prod`): open apps go back
   to S2 with the earlier optional choices filled in.
   `config/app.privacy_policy_url` (a field of type string) is the privacy
-  policy link (`https://` only); until it is set (Story 5.5 publishes the page) the link on S2 shows
-  "Chưa mở được chính sách bảo mật".
+  policy link (`https://` only); while it is not set, S2, S34 and S8 open
+  the page the web app serves, `<web origin>/privacy/` (Story 5.5, see
+  "Public account deletion page and privacy policy" below), and show
+  "Chưa mở được chính sách bảo mật" only when there is no web origin
+  either (a `prod` Android build without `WEB_ORIGIN`) or the browser fails.
 - **Error reports and Analytics** are turned off at every start on Android
   (both SDKs keep the last setting across launches, overriding the
   manifest), and stay off while the consent state is
@@ -358,6 +361,133 @@ The rules do not change: an ended membership already reads nothing.
   does not build `functions/`.
 - **Not deployed yet** to `dev` or `prod`.
 
+## Deleting a household (Story 5.3)
+
+The owner deletes a household from the end of S21 ("Xoá Hộ", or "Rời Hộ"
+when alone) through the Command `deleteHousehold`
+(`functions/src/commands/delete_household.ts`), after a sign-in within the
+last 5 minutes (`auth_time`; the app asks to sign in again first). In one
+transaction it writes the tombstones (`households/{hid}.deleted_at` and
+`household_deleted_at` on every `members/*`) and the job
+`jobs/delete_household:{hid}` (`status: running`); after the commit, in the
+same call (timeout 540 seconds), it deletes the members' note suggestions for
+the household and the whole `households/{hid}` tree (`recursiveDelete`,
+every private zone included), then marks the job `done`. A call after an
+interruption, by the same owner, continues the job without a new sign-in.
+Nothing runs the job on its own: no trigger, no scheduler.
+
+- **Rules:** `jobs/{id}` is closed to every client (`allow read, write: if
+  false`). Members see the tombstone on their own member document through
+  the collection-group rule; the household itself stays unreadable.
+- **Deploy:** the functions and the rules, for example
+  `--only functions,firestore:rules --project dev`.
+- **On the device:** the owner's device clears itself without a notice; the
+  other members see "Hộ <tên> đã bị xoá" (also when their membership is
+  simply gone after being offline), with "Xuất ra file" and "Bỏ N thay
+  đổi" while changes of that household wait, then the device is cleared.
+- **Automation tests:** the Android run creates a test household and
+  deletes it; the CI web run skips it (the restart reloads the page).
+- **Not deployed yet** to `dev` or `prod`.
+
+## Deleting an account (Story 5.4)
+
+A user deletes their own account from S34 › Tài khoản › Xoá tài khoản (or
+"Rút lại đồng ý xử lý dữ liệu" in S34 › Giới thiệu & pháp lý) through the
+Command `deleteAccount` (`functions/src/commands/delete_account.ts`), after
+a sign-in within the last 5 minutes, with `{new_owners}` (the new owner
+chosen per household; a household left out gets the editor who joined
+first, or else the member who joined first, never a child). In one
+transaction it writes `users/{uid}` as `{deleted_at}` only, ends every
+active membership (`status: left`, `display_name: "Thành viên cũ"`, the
+owner role handed over), deletes as `deleteHousehold` every household where
+the user is alone, and writes the job `jobs/delete_account:{uid}`
+(`status: running`, the households and private zones to delete). After the
+commit, in the same call (timeout 540 seconds), it revokes the refresh
+tokens, deletes the private zones and those households (and finishes the
+deletion of a household of the user that stopped halfway), every
+sub-collection of `users/{uid}` and `invite_attempts/{uid}`, then the Auth
+account, and marks the job `done`. A second call (no new sign-in needed)
+continues an interrupted job. `consents/*` and `audit_log` stay.
+
+- **Template:** `defineCommand` refuses every other Command with
+  `permission-denied` for a uid whose `users/{uid}` has `deleted_at` (its ID
+  token stays valid for up to an hour); only `deleteAccount` runs
+  (`allowsDeletedCaller`).
+- **Rules:** `users/{uid}/clock` and `users/{uid}/note_suggestions` refuse
+  writes once `users/{uid}` has `deleted_at`, like `users/{uid}` itself; the
+  household paths refuse the uid because its memberships are no longer
+  `active`.
+- **What stays, with no end date yet:** the tombstone `users/{uid}` (only
+  `deleted_at` and `server_updated_at`), the job (the uid, its status and
+  times), `consents/*` and the `audit_log` rows hold the uid and no name,
+  email or amount. How long they are kept is still open (PRD Q7): Vuong
+  settles it with legal advice and the privacy policy states it before the
+  first release (the `consent-retention` paragraph of
+  `web/privacy/index.html`, Story 5.5).
+- **Tests:** `functions/test/delete_account.test.ts` needs the Auth
+  Emulator too (port 9099 of `firebase.json`; `emulators:exec` and
+  `emulators:start` start it), where it creates and deletes the test users.
+- **On the device:** done, the device is cleared without waiting for the
+  sync (the outbox is dropped) and opens S1, without the notices of the
+  households that ended. An app that opens on an account with the tombstone
+  calls `deleteAccount` once to continue the job, then clears the device.
+- **Withdrawing consent:** S34 › Giới thiệu & pháp lý › Rút lại đồng ý turns
+  usage statistics or error reports off with one `recordConsent` call (new
+  records, the old ones untouched); withdrawing consent to data processing
+  is deleting the account.
+- **Deploy:** the functions and the rules, for example
+  `--only functions,firestore:rules --project dev`.
+- **Not deployed yet** to `dev` or `prod`.
+
+## Public account deletion page and privacy policy (Story 5.5)
+
+Both live on the web app's own Worker (Cloudflare Workers Static Assets),
+so they share its domain:
+
+- **`<web origin>/delete-account`** (S8): a route of the Flutter web app,
+  outside the navigation shell and every sign-in, consent and household
+  redirect. The user signs in with Google or email on the page (no account
+  creation; on web the session stays in memory only), then "Xoá tài khoản"
+  opens the same two steps as S37 and calls `deleteAccount` (Story 5.4).
+  Once deleted the page says "Tài khoản này đã được xoá", and the page
+  reload that ends the sign-out opens `/delete-account/done`, which says
+  the same while nobody is signed in, with "Xoá một tài khoản khác" back to
+  the sign-in. A Google sign-in that creates an account (a deleted or
+  unknown Google account) deletes that account at once; if that fails, the
+  user stays signed in on S8 with the error ("Thử lại" when offline) and can
+  still tap "Xoá tài khoản". A deleted email account just gets "Email hoặc
+  mật khẩu không đúng".
+- **`<web origin>/privacy/`**: the static Vietnamese privacy policy,
+  `web/privacy/index.html`, which `flutter build web` copies into
+  `build/web` (no script, nothing loaded from elsewhere; `/privacy` is
+  redirected to `/privacy/` by Static Assets). It links to
+  `/delete-account`. The service worker (`web/sw.js`) leaves `/privacy` and
+  everything below it to the browser, so the page never opens as the cached
+  app shell, even offline.
+- **Which policy link the app opens:** `config/app.privacy_policy_url` when
+  set (see Consent above); otherwise `<origin>/privacy/`, where the origin
+  is the one of invite links (the page's own on web; `WEB_ORIGIN` or the
+  `dev` Worker on Android; none on `prod` Android until its domain is
+  chosen, which shows "Chưa mở được chính sách bảo mật"). `dev` and web
+  need nothing in `config/app`; `prod` Android does, before the first
+  release (Story 5.6): either choose the `prod` domain and build with
+  `WEB_ORIGIN`, or set `config/app.privacy_policy_url` on `prod`
+  (`deferred-work.md`).
+- **Google popup on S8** needs the page's domain in Authentication >
+  Settings > Authorized domains: the `workers.dev` domain is there on
+  `dev`; `prod` needs its real domain (Story 5.6).
+- **Still open on the page:** the retention period of the consent records,
+  the action log and the deletion marker (PRD Q7) reads "đang được xác
+  định"; the paragraph `id="consent-retention"`, marked
+  `<!-- RELEASE-GATE Q7 -->`, must state it before the first Google Play
+  release. The contact section names no developer and no privacy contact
+  yet: the `<!-- RELEASE-GATE contact -->` comment marks where Vuong writes
+  the developer's name and a privacy contact email before the first
+  release (Story 5.6).
+- **Google Play:** both links go in the Data safety section of the Play
+  listing in Story 5.6 (the deletion link and the privacy policy link), on
+  the production domain.
+
 ## Live sync and offline (Story 2.8)
 
 Every household screen reads through Firestore listeners, so a change made
@@ -402,9 +532,9 @@ The data the user has opened once stays readable offline.
   before every Command.
 - **Commands offline (AD-5):** offline, `createHousehold`, `redeemInvite`
   (both `checkInvite`, when an invite link or code is opened, and joining),
-  `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold` and
-  `recordConsent` fail at once with "Cần mạng…" and "Thử lại", without being
-  called. A new invite is not written at all (no queued write, no queued
+  `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold`,
+  `deleteHousehold`, `deleteAccount` and `recordConsent` fail at once with "Cần mạng…" and
+  "Thử lại", without being called. A new invite is not written at all (no queued write, no queued
   revoke); revoking an invite is written and queued, and shows "Lời mời sẽ
   bị thu hồi khi có mạng" at once. A network that is up but goes nowhere (a captive
   portal) still waits for the SDK's 60-second timeout; that timeout is not
@@ -1260,4 +1390,8 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
   - Optional spend cap on the budgets (Cloud Billing "Budgets & caps"), which
     pauses services when the cap is reached.
   - Backups of `prod` Firestore (scheduled export or point-in-time recovery)
-    before real data goes in.
+    before real data goes in: a daily backup kept for exactly 14 days, and
+    point-in-time recovery for 7 days (AD-16, D-4). Keep the retention at
+    14 days, never longer: `deleteHousehold` (Story 5.3) and
+    `deleteAccount` (Story 5.4) delete live data at once and rely on the backups to
+    drop it within 14 days, as the delete dialog and the privacy policy say.

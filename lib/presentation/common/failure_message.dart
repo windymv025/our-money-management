@@ -18,5 +18,6 @@ String failureMessage(AppLocalizations l10n, Failure failure) {
     InviteUsedFailure() => l10n.failureInviteUsed,
     InviteRevokedFailure() => l10n.failureInviteRevoked,
     TooManyAttemptsFailure() => l10n.failureTooManyAttempts,
+    RecentSignInRequiredFailure() => l10n.failureRecentSignInRequired,
   };
 }

@@ -14,6 +14,7 @@ String? authErrorMessage(AppLocalizations l10n, AuthError error) =>
       AuthError.invalidEmail => l10n.authEmailInvalid,
       AuthError.weakPassword => l10n.authPasswordTooShort,
       AuthError.networkRequired => l10n.authNetworkRequired,
+      AuthError.wrongAccount => l10n.authWrongAccount,
       AuthError.unknown => l10n.authUnknownError,
       AuthError.cancelled => null,
     };

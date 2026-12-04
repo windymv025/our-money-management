@@ -25,7 +25,7 @@ enum AppTopBarLeading {
 /// DESIGN `top-app-bar`: [title] in `headline-sm`, after a back or close
 /// button when [leading] asks for one. A tab root shows [titleWidget] (the
 /// household switcher and role chip) instead of the [title] text when
-/// given.
+/// given. [actions], when given, sit at the end of the bar.
 ///
 /// While the device is offline, the [OfflineBanner] shows right under the
 /// bar, on the same background, and the bar grows by its height.
@@ -44,6 +44,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading = AppTopBarLeading.none,
     this.titleWidget,
     this.onLeadingPressed,
+    this.actions,
   });
 
   /// The title.
@@ -58,6 +59,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// What the back or close button does; `null` pops the route.
   final VoidCallback? onLeadingPressed;
 
+  /// The buttons at the end of the bar, or `null` for none.
+  final List<Widget>? actions;
+
   @override
   Size get preferredSize => const Size.fromHeight(double.maxFinite);
 
@@ -65,6 +69,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final highContrast = MediaQuery.highContrastOf(context);
+    final trailing = actions;
     final button = switch (leading) {
       AppTopBarLeading.none => null,
       AppTopBarLeading.back => BackButton(onPressed: onLeadingPressed),
@@ -77,7 +82,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: Padding(
           padding: EdgeInsetsDirectional.only(
             start: button == null ? AppSpacing.margin : AppSpacing.spaceXs,
-            end: AppSpacing.margin,
+            end: trailing == null || trailing.isEmpty
+                ? AppSpacing.margin
+                : AppSpacing.spaceXs,
             top: AppSpacing.spaceSm,
             bottom: AppSpacing.spaceSm,
           ),
@@ -106,6 +113,14 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                       ),
                 ),
               ),
+              if (trailing != null && trailing.isNotEmpty)
+                IconTheme.merge(
+                  data: IconThemeData(color: colors.onSurface),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: trailing,
+                  ),
+                ),
             ],
           ),
         ),

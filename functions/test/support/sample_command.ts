@@ -129,3 +129,55 @@ export const refuseAfterWrite = defineCommand({
     return refuse(new HttpsError('failed-precondition', 'Refused on purpose.', { reason: 'test' }));
   },
 });
+
+/** What the `afterCommit` of [afterCommitSample] saw, by prefix. */
+export const afterCommitSeen = new Map<string, { sampleExisted: boolean; uid: string; result: unknown }>();
+
+/**
+ * Test-only Command with `afterCommit` and `timeoutSeconds: 120`: the
+ * handler writes `{prefix}-after` and returns `{prefix}`; `afterCommit`
+ * records whether that write was already committed, then throws when the
+ * prefix starts with `fail-`.
+ */
+export const afterCommitSample = defineCommand({
+  name: 'afterCommitSample',
+  parse: parsePrefix,
+  timeoutSeconds: 120,
+  handler({ data: prefix, db, writes }) {
+    writes.set(db.collection(SAMPLE_COLLECTION).doc(`${prefix}-after`), { value: 1 });
+    return Promise.resolve({ prefix });
+  },
+  async afterCommit({ db, uid, data: prefix, result }) {
+    const sample = await db.collection(SAMPLE_COLLECTION).doc(`${prefix}-after`).get();
+    afterCommitSeen.set(prefix, { sampleExisted: sample.exists, uid, result });
+    if (prefix.startsWith('fail-')) throw new Error(`Cannot finish ${prefix} with note secret`);
+  },
+});
+
+/** Test-only Command with `afterCommit` whose handler refuses: `afterCommit` must not run. */
+export const refuseBeforeAfterCommit = defineCommand({
+  name: 'refuseBeforeAfterCommit',
+  parse: parsePrefix,
+  handler() {
+    return Promise.resolve(refuse(new HttpsError('failed-precondition', 'Refused on purpose.')));
+  },
+  afterCommit({ data: prefix }) {
+    afterCommitSeen.set(prefix, { sampleExisted: false, uid: '', result: null });
+    return Promise.resolve();
+  },
+});
+
+/**
+ * Test-only Command that runs for a caller whose account carries the
+ * `deleted_at` tombstone (`allowsDeletedCaller`): writes `{prefix}-deleted`
+ * and answers `{ran: true}`.
+ */
+export const deletedCallerSample = defineCommand({
+  name: 'deletedCallerSample',
+  parse: parsePrefix,
+  allowsDeletedCaller: true,
+  handler({ data: prefix, db, writes }) {
+    writes.set(db.collection(SAMPLE_COLLECTION).doc(`${prefix}-deleted`), { value: 1 });
+    return Promise.resolve({ ran: true });
+  },
+});

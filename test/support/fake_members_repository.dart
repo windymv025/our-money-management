@@ -71,11 +71,11 @@ typedef RemoveCall = ({String householdId, String memberUid});
 /// [hold] when set. A successful create adds the invite at [testNow], and a
 /// confirmed or queued revoke marks it revoked, as the device cache would.
 /// The member Commands keep their calls ([roleChanges], [transfers],
-/// [removals], [leaves]) and answer [changeRoleResult], [transferResult],
-/// [removeResult] and [leaveResult] (success by default), after [hold]
-/// when set; on success the members change as the server would write them
-/// (a removed or departed member keeps their document with the new
-/// status), and the listeners hear it.
+/// [removals], [leaves], [deletions]) and answer [changeRoleResult],
+/// [transferResult], [removeResult], [leaveResult] and [deleteResult]
+/// (success by default), after [hold] when set; on success the members
+/// change as the server would write them (a removed or departed member
+/// keeps their document with the new status), and the listeners hear it.
 class FakeMembersRepository implements HouseholdMembersRepository {
   /// A repository with `members` (by default [testMembers]) and
   /// `invites` (by default none).
@@ -138,6 +138,17 @@ class FakeMembersRepository implements HouseholdMembersRepository {
   /// The answer of [leaveHousehold].
   Result<void, Failure> leaveResult = const Ok(null);
 
+  /// The household ID of every [deleteHousehold] call, in order.
+  final List<String> deletions = [];
+
+  /// The answer of each [deleteHousehold] call, given the number of calls
+  /// so far (1 for the first); success by default.
+  Result<void, Failure> Function(int call) deleteResult = (_) => const Ok(null);
+
+  /// Called with the household ID on every [deleteHousehold] call, before
+  /// it answers: to emit the tombstone the server would write.
+  void Function(String householdId)? onDelete;
+
   /// The uid of the user who calls [transferOwnership] (made an editor on
   /// success) and [leaveHousehold]: the signed-in test user by default.
   String callerUid = testOwnerMember.uid;
@@ -163,11 +174,20 @@ class FakeMembersRepository implements HouseholdMembersRepository {
     _inviteChanges.add(invites);
   }
 
+  /// The members of a household by ID, for a test of several households;
+  /// [watchMembers] of any other household answers [members].
+  final Map<String, List<HouseholdMember>> membersByHousehold = {};
+
   @override
   Stream<List<HouseholdMember>> watchMembers(String householdId) async* {
     final error = membersError;
     if (error != null) {
       yield* Stream.error(error);
+      return;
+    }
+    final own = membersByHousehold[householdId];
+    if (own != null) {
+      yield own;
       return;
     }
     yield _members;
@@ -299,6 +319,20 @@ class FakeMembersRepository implements HouseholdMembersRepository {
     final result = leaveResult;
     if (result.isOk) _endMembership(callerUid, MemberStatus.left);
     return result;
+  }
+
+  @override
+  Future<Result<void, Failure>> deleteHousehold(String householdId) async {
+    deletions.add(householdId);
+    await hold?.future;
+    final emitTombstone = onDelete;
+    if (emitTombstone != null) {
+      emitTombstone(householdId);
+      // Lets the listeners hear it before the answer, as the server commits
+      // the tombstone before it answers.
+      await Future<void>.delayed(Duration.zero);
+    }
+    return deleteResult(deletions.length);
   }
 
   void _endMembership(String uid, MemberStatus status) => emitMembers([

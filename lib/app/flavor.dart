@@ -88,3 +88,11 @@ Uri? webOriginOf(Flavor flavor, {String define = _webOriginDefine}) {
     Flavor.prod => null,
   };
 }
+
+/// Path of the privacy policy page on the web app (`web/privacy/index.html`,
+/// Story 5.5).
+const String privacyPolicyPath = '/privacy/';
+
+/// The privacy policy page of the web app at [origin]
+/// (`<origin>/privacy/`), or `null` without an origin.
+Uri? defaultPrivacyPolicyUrl(Uri? origin) => origin?.resolve(privacyPolicyPath);

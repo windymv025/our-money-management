@@ -179,6 +179,10 @@ class OfflineCommandsMembersRepository implements HouseholdMembersRepository {
   @override
   Future<Result<void, Failure>> leaveHousehold(String householdId) =>
       commands.leaveHousehold(householdId);
+
+  @override
+  Future<Result<void, Failure>> deleteHousehold(String householdId) =>
+      commands.deleteHousehold(householdId);
 }
 
 /// A [ConsentRepository] whose reads come from [reads] (a fake) and whose

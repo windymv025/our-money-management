@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The changes made on this device that are not on the server yet (FR-1,
 /// AD-20): how many wait in each household, since when the oldest one
@@ -101,6 +102,14 @@ abstract interface class PendingChangesRepository {
   /// refused, of household [householdId]: the user chose to drop them when
   /// leaving it. Never throws.
   Future<void> discard(String householdId);
+
+  /// The transactions of every change of household [householdId] that is
+  /// not on the server: those still waiting and those the server refused,
+  /// as this device wrote them, one per change (so a transaction changed
+  /// twice is in it twice), oldest change first. "Xuất ra file" of the
+  /// leave screen exports them (Story 5.1). Never throws: empty when they
+  /// cannot be read.
+  Future<List<Transaction>> unsyncedTransactionsOf(String householdId);
 
   /// Checks, once the device is online, which changes made in an earlier
   /// session reached the server, and sends again those the device lost

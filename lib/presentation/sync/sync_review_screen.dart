@@ -20,6 +20,7 @@ import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/sync_reason_text.dart';
@@ -164,6 +165,9 @@ class _Heading extends StatelessWidget {
 ///
 /// - "Sao chép": the card as plain text to the clipboard, "Đã sao chép";
 /// - "Xem Lịch sử sửa" (an older edit only): S12 of its transaction;
+/// - "Xuất ra file": its transactions to an `.xlsx` file, shared
+///   ([exportUnsynced], Story 5.1), "Không tạo được file" when that fails;
+///   nothing is dropped;
 /// - "Bỏ": asks "Bỏ thay đổi này?" ("Huỷ" first and focused, "Bỏ" in
 ///   `error`), then drops it ([SyncIssuesRepository.drop]).
 class RefusedChangeCard extends ConsumerWidget {
@@ -201,6 +205,31 @@ class RefusedChangeCard extends ConsumerWidget {
         SnackBar(
           key: const ValueKey('sync-review-copied-snackbar'),
           content: Text(l10n.syncReviewCopied),
+        ),
+      );
+  }
+
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref,
+    BookLabels labels,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = labels.l10n;
+    final shared = await exportUnsynced(
+      ref,
+      l10n: l10n,
+      transactions: () => change.transactions,
+      snapshot: labels.snapshot,
+      memberNames: labels.memberNames,
+    );
+    if (shared || !messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('export-failed-snackbar'),
+          content: Text(l10n.exportFailed),
         ),
       );
   }
@@ -346,6 +375,11 @@ class RefusedChangeCard extends ConsumerWidget {
                     ),
                     child: Text(l10n.syncReviewOpenHistory),
                   ),
+                TextButton(
+                  key: ValueKey('sync-review-export-${change.writeId}'),
+                  onPressed: () => unawaited(_export(context, ref, labels)),
+                  child: Text(l10n.exportToFile),
+                ),
                 TextButton(
                   key: ValueKey('sync-review-drop-${change.writeId}'),
                   style: TextButton.styleFrom(foregroundColor: colors.error),

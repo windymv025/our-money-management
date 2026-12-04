@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/presentation/auth/sign_in_controller.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -37,6 +40,83 @@ ButtonStyleButton _button(WidgetTester tester, String text) =>
     );
 
 void main() {
+  group('SignInController.createdAccount (Story 5.5)', () {
+    late FakeAuthService auth;
+    late ProviderContainer container;
+
+    setUp(() {
+      auth = FakeAuthService.signedOut();
+      container = ProviderContainer(
+        overrides: [authServiceProvider.overrideWithValue(auth)],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        signInControllerProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+    });
+
+    SignInController controller() =>
+        container.read(signInControllerProvider.notifier);
+    SignInState state() => container.read(signInControllerProvider);
+
+    test('false before any sign-in', () {
+      expect(state().createdAccount, isFalse);
+    });
+
+    test('a Google sign-in that created the account sets it; the state '
+        'stream still says false', () async {
+      auth.createsAccount = (call) => call.method == FakeAuthMethod.google;
+
+      expect(await controller().signInWithGoogle(), isTrue);
+
+      expect(state().createdAccount, isTrue);
+      expect(auth.user?.isNewAccount, isFalse);
+    });
+
+    test('kept by the shared-computer choice, clearing the error and a '
+        'failure; the next successful sign-in sets it again', () async {
+      auth.createsAccount = (call) => call.method == FakeAuthMethod.google;
+      await controller().signInWithGoogle();
+
+      controller()
+        ..setSharedDevice(value: true)
+        ..clearError();
+      expect(state().createdAccount, isTrue);
+      expect(state().sharedDevice, isTrue);
+
+      auth.errorFor = (_) => AuthError.networkRequired;
+      expect(
+        await controller().signInWithEmail(
+          email: 'lan@example.com',
+          password: 'secret-1',
+        ),
+        isFalse,
+      );
+      expect(state().createdAccount, isTrue);
+
+      auth.errorFor = (_) => null;
+      expect(
+        await controller().signInWithEmail(
+          email: 'lan@example.com',
+          password: 'secret-1',
+        ),
+        isTrue,
+      );
+      expect(state().createdAccount, isFalse);
+    });
+
+    test('a password reset signs nobody in and leaves it', () async {
+      auth.createsAccount = (_) => true;
+      await controller().signInWithGoogle();
+
+      expect(await controller().sendPasswordReset('lan@example.com'), isTrue);
+
+      expect(state().createdAccount, isTrue);
+    });
+  });
+
   group('S1', () {
     for (final (name, locale) in [
       ('vi', const Locale('vi')),

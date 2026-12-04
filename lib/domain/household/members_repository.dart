@@ -89,4 +89,15 @@ abstract interface class HouseholdMembersRepository {
   /// active member, [ConflictFailure] when the user is the owner, and
   /// [SyncRejectedFailure] otherwise.
   Future<Result<void, Failure>> leaveHousehold(String householdId);
+
+  /// Deletes household [householdId] and all its data for good through the
+  /// `deleteHousehold` Command (FR-31), which needs the network and a sign-in
+  /// within the last 5 minutes. Calling it again continues a deletion that
+  /// was interrupted.
+  ///
+  /// Never throws. Fails with [NetworkRequiredFailure] when the Command
+  /// cannot be reached, [RecentSignInRequiredFailure] when the sign-in is
+  /// too old, [PermissionDeniedFailure] when the user is not the owner, and
+  /// [SyncRejectedFailure] otherwise.
+  Future<Result<void, Failure>> deleteHousehold(String householdId);
 }

@@ -305,31 +305,39 @@ class ReportRangeSelector extends ConsumerWidget {
       onKind(chosen);
       return;
     }
-    final first = _dateOf(range.first);
-    final last = _dateOf(range.last);
-    final inBounds =
-        !first.isBefore(bookRangeFirstDate) && !last.isAfter(bookRangeLastDate);
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: bookRangeFirstDate,
-      lastDate: bookRangeLastDate,
-      currentDate: _dateOf(today),
-      initialDateRange: inBounds
-          ? DateTimeRange(start: first, end: last)
-          : null,
-    );
+    final picked = await pickDayRange(context, initial: range, today: today);
     if (picked == null || !context.mounted) return;
-    onCustom(
-      DayRange(
-        CalendarDay(picked.start.year, picked.start.month, picked.start.day),
-        CalendarDay(picked.end.year, picked.end.month, picked.end.day),
-      ),
-    );
+    onCustom(picked);
   }
-
-  static DateTime _dateOf(CalendarDay day) =>
-      DateTime(day.year, day.month, day.day);
 }
+
+/// The date range picker, from [bookRangeFirstDate] to [bookRangeLastDate],
+/// starting on [initial] when it is inside them, with [today] marked.
+/// Completes with the days chosen, or `null` when closed.
+Future<DayRange?> pickDayRange(
+  BuildContext context, {
+  required DayRange initial,
+  required CalendarDay today,
+}) async {
+  final first = _dateOf(initial.first);
+  final last = _dateOf(initial.last);
+  final inBounds =
+      !first.isBefore(bookRangeFirstDate) && !last.isAfter(bookRangeLastDate);
+  final picked = await showDateRangePicker(
+    context: context,
+    firstDate: bookRangeFirstDate,
+    lastDate: bookRangeLastDate,
+    currentDate: _dateOf(today),
+    initialDateRange: inBounds ? DateTimeRange(start: first, end: last) : null,
+  );
+  if (picked == null) return null;
+  return DayRange(
+    CalendarDay(picked.start.year, picked.start.month, picked.start.day),
+    CalendarDay(picked.end.year, picked.end.month, picked.end.day),
+  );
+}
+
+DateTime _dateOf(CalendarDay day) => DateTime(day.year, day.month, day.day);
 
 /// The sheet "Khoảng báo cáo" (DESIGN `picker-sheet`): Tuần · Tháng (Kỳ) ·
 /// Năm · Tuỳ chọn, [selected] checked with [range] under it. Closes with

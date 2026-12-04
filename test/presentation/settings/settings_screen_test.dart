@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -20,10 +22,16 @@ import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
 import '../../support/auth_harness.dart';
+import '../../support/book_harness.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_consent_repository.dart';
 import '../../support/fake_error_reporter.dart';
+import '../../support/fake_file_sharer.dart';
+import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/fake_settings_firestore.dart';
 import '../../support/fake_user_settings_repository.dart';
+import '../../support/shell_harness.dart';
 import '../../support/theme_harness.dart';
 
 /// Reads through [watcher] and saves through the real Firestore adapter on
@@ -363,7 +371,11 @@ void main() {
       expect(tester.widget<Slider>(slider).onChanged, isNull);
       expect(_textScale(tester, find.byType(SettingsScreen)), 1.3);
 
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
       // Off: the system size, on the slider's steps, becomes the user's.
@@ -371,7 +383,8 @@ void main() {
       expect(tester.widget<Slider>(slider).onChanged, isNotNull);
       expect(tester.widget<Slider>(slider).value, 130);
 
-      await tester.ensureVisible(slider);
+      // Centred, never under the bottom bar.
+      await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.drag(slider, const Offset(1000, 0));
       await tester.pumpAndSettle();
@@ -391,7 +404,11 @@ void main() {
 
       routerOf(tester).go('/household/settings');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
 
@@ -426,7 +443,11 @@ void main() {
 
       expect(find.text(vi.settingsTextSizeValue(200)), findsOneWidget);
 
-      await tester.ensureVisible(find.text(vi.settingsTextSizeSystem));
+      // In the middle of the view, never under the bottom bar.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(vi.settingsTextSizeSystem)),
+        alignment: 0.5,
+      );
       await tester.tap(find.text(vi.settingsTextSizeSystem));
       await tester.pumpAndSettle();
 
@@ -442,7 +463,8 @@ void main() {
       await _pumpSettings(tester, settings: settings);
       final slider = find.byType(Slider);
 
-      await tester.ensureVisible(slider);
+      // Centred, never under the bottom bar.
+      await Scrollable.ensureVisible(tester.element(slider), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.drag(slider, const Offset(1000, 0));
       await tester.pumpAndSettle();
@@ -561,6 +583,65 @@ void main() {
     expect(weightOf(vi.settingsThemeDark), FontWeight.w700);
     expect(weightOf(vi.settingsThemeLight), isNot(FontWeight.w700));
   });
+  group('data (Stories 5.1 and 5.2)', () {
+    final exportRow = find.byKey(const ValueKey('settings-export'));
+
+    testWidgets('with a household open: "Dữ liệu" before "Tài khoản", and '
+        '"Xuất Excel, CSV, JSON" opens the export sheet on the book period, '
+        'with JSON offered', (tester) async {
+      final sharer = FakeFileSharer();
+      await pumpShell(
+        tester,
+        location: '/household/settings',
+        fileSharer: sharer,
+        overrides: [TestLedger(bookLedger()).override],
+      );
+
+      final heading = find.text(vi.settingsDataHeading);
+      expect(heading, findsOneWidget);
+      expect(
+        find.descendant(
+          of: exportRow,
+          matching: find.text(vi.settingsExportRow),
+        ),
+        findsOneWidget,
+      );
+      await Scrollable.ensureVisible(tester.element(exportRow));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(heading).dy,
+        lessThan(tester.getTopLeft(find.text(vi.settingsAccountHeading)).dy),
+      );
+      expect(tester.getSize(exportRow).height, greaterThanOrEqualTo(56));
+
+      await tester.tap(exportRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExportSheet), findsOneWidget);
+      expect(vi.settingsExportRow, 'Xuất Excel, CSV, JSON');
+      expect(find.byKey(const ValueKey('export-format-json')), findsOneWidget);
+      expect(find.text(vi.exportFormatJson), findsOneWidget);
+      expect(find.text('Xuất Excel · 01/11 – 30/11/2026'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('export-run')));
+      await tester.pumpAndSettle();
+      expect(
+        sharer.shares.single.single.name,
+        'ourmoney-2026-11-01_2026-11-30.xlsx',
+      );
+    });
+
+    testWidgets('no household open: no "Dữ liệu"', (tester) async {
+      await pumpShell(
+        tester,
+        location: '/household/settings',
+        households: FakeHouseholdRepository.none(),
+      );
+
+      expect(find.text(vi.settingsDataHeading), findsNothing);
+      expect(exportRow, findsNothing);
+    });
+  });
+
   group('account', () {
     Finder signOutRow() => find.ancestor(
       of: find.descendant(
@@ -658,6 +739,175 @@ void main() {
       expect(find.text(en.settingsSignedInEmail), findsOneWidget);
       expect(find.text(testUser.email!), findsOneWidget);
       expect(find.text(en.signOutAction), findsOneWidget);
+      expect(find.text(en.deleteUserAccountAction), findsOneWidget);
+      expect(find.text(en.settingsAboutHeading), findsOneWidget);
+    });
+
+    testWidgets('"Xoá tài khoản" comes last, under "Đăng xuất", in the '
+        'error colour, and opens step 1 of S37 (Story 5.4)', (tester) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+      final row = find.byKey(const ValueKey('settings-delete-account'));
+
+      await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(row).dy,
+        greaterThan(tester.getTopLeft(signOutRow()).dy),
+      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
+      final text = tester.widget<Text>(
+        find.descendant(
+          of: row,
+          matching: find.text(vi.deleteUserAccountAction),
+        ),
+      );
+      expect(
+        text.style!.color,
+        Theme.of(tester.element(row)).colorScheme.error,
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('delete-account-step-1')),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('about and legal (Story 5.4)', () {
+    final policyRow = find.byKey(const ValueKey('settings-privacy-policy'));
+    final withdrawRow = find.byKey(const ValueKey('settings-withdraw-consent'));
+
+    testWidgets('"Giới thiệu & pháp lý" comes before "Tài khoản", with "Chính '
+        'sách bảo mật" (a link) and "Rút lại đồng ý"', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+      final heading = find.text(vi.settingsAboutHeading);
+      await Scrollable.ensureVisible(tester.element(heading));
+      await tester.pumpAndSettle();
+      final tops = [
+        for (final finder in [
+          heading,
+          policyRow,
+          withdrawRow,
+          find.text(vi.settingsAccountHeading),
+        ])
+          tester.getTopLeft(finder).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+      expect(
+        find.descendant(
+          of: policyRow,
+          matching: find.text(vi.settingsAboutPrivacyPolicy),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: withdrawRow,
+          matching: find.text(vi.settingsAboutWithdrawConsent),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getSize(policyRow).height, greaterThanOrEqualTo(56));
+      expect(
+        tester.getSemantics(policyRow),
+        isSemantics(
+          label: vi.settingsAboutPrivacyPolicy,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('"Chính sách bảo mật" opens the policy in the browser', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      final url = Uri.parse('https://ourmoney.example/chinh-sach');
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        consent: FakeConsentRepository.accepted(
+          acceptedConsent(policy: PolicyInfo(privacyPolicyUrl: url)),
+        ),
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        location: '/household/settings',
+      );
+
+      await Scrollable.ensureVisible(tester.element(policyRow));
+      await tester.pumpAndSettle();
+      await tester.tap(policyRow);
+      await tester.pumpAndSettle();
+
+      expect(opened, [url]);
+      expect(find.text(vi.consentPolicyUnavailable), findsNothing);
+    });
+
+    testWidgets('without a policy address, it opens the privacy page of the '
+        'web app (Story 5.5)', (tester) async {
+      final opened = <Uri>[];
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        location: '/household/settings',
+      );
+
+      await Scrollable.ensureVisible(tester.element(policyRow));
+      await tester.pumpAndSettle();
+      await tester.tap(policyRow);
+      await tester.pumpAndSettle();
+
+      expect(opened, [testInviteOrigin.resolve('/privacy/')]);
+      expect(find.text(vi.consentPolicyUnavailable), findsNothing);
+    });
+
+    testWidgets('without a policy address or a web origin, it says the '
+        'policy cannot be opened', (tester) async {
+      final opened = <Uri>[];
+      await pumpAuthApp(
+        tester,
+        auth: FakeAuthService.signedIn(),
+        withInviteOrigin: false,
+        linkOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        location: '/household/settings',
+      );
+
+      await Scrollable.ensureVisible(tester.element(policyRow));
+      await tester.pumpAndSettle();
+      await tester.tap(policyRow);
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
+      expect(find.text(vi.consentPolicyUnavailable), findsOneWidget);
+    });
+
+    testWidgets('"Rút lại đồng ý" opens its sheet', (tester) async {
+      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
+
+      await Scrollable.ensureVisible(tester.element(withdrawRow));
+      await tester.pumpAndSettle();
+      await tester.tap(withdrawRow);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('withdraw-consent-sheet')),
+        findsOneWidget,
+      );
     });
   });
 }

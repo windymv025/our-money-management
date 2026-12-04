@@ -628,9 +628,10 @@ void main() {
         failed,
       );
       expect(await repository.leaveHousehold('h1'), failed);
+      expect(await repository.deleteHousehold('h1'), failed);
       await pumpEventQueue();
 
-      expect(connectivity.checks, 4);
+      expect(connectivity.checks, 5);
       expect(functions.names, isEmpty);
       expect(functions.callable.payloads, isEmpty);
       expect(reporter.recorded, isEmpty);
@@ -701,6 +702,65 @@ void main() {
         {'household_id': householdId, 'member_uid': 'uid-lan'},
       );
       expect(leaveHouseholdPayload(householdId), {'household_id': householdId});
+      expect(deleteHouseholdPayload(householdId), {
+        'household_id': householdId,
+      });
+    });
+
+    test('deleteHouseholdFailureFromCode: unauthenticated is a sign-in too '
+        'old, the rest as the other member Commands', () {
+      expect(
+        deleteHouseholdFailureFromCode('unauthenticated'),
+        const RecentSignInRequiredFailure(),
+      );
+      for (final code in [
+        'unavailable',
+        'permission-denied',
+        'not-found',
+        'failed-precondition',
+        'internal',
+      ]) {
+        expect(
+          deleteHouseholdFailureFromCode(code),
+          memberCommandFailureFromCode(code),
+          reason: code,
+        );
+      }
+    });
+
+    test('deleteHousehold waits as long as the Command may run', () async {
+      final functions = _FakeFunctions(_FakeCallable(null));
+      final repository = FirestoreMembersRepository(
+        functions: functions,
+        isWeb: false,
+      );
+
+      await repository.deleteHousehold(householdId);
+
+      expect(functions.names, [deleteHouseholdCommand]);
+      expect(functions.options.single?.timeout, deleteHouseholdTimeout);
+      expect(deleteHouseholdTimeout, const Duration(seconds: 600));
+    });
+
+    test('deleteHousehold: unauthenticated asks to sign in again and is not '
+        'reported', () async {
+      final reporter = RecordingErrorReporter();
+      final repository = FirestoreMembersRepository(
+        reporter: reporter,
+        functions: _FakeFunctions(
+          _FakeCallable(
+            _functionsError('unauthenticated', 'Sign in again to continue.'),
+          ),
+        ),
+        isWeb: false,
+      );
+
+      expect(
+        await repository.deleteHousehold(householdId),
+        const Err<void, Failure>(RecentSignInRequiredFailure()),
+      );
+      await pumpEventQueue();
+      expect(reporter.recorded, isEmpty);
     });
 
     test('memberCommandFailureFromCode maps every code', () {
@@ -764,6 +824,9 @@ void main() {
     Future<Result<void, Failure>> leave(FirestoreMembersRepository r) =>
         r.leaveHousehold(householdId);
 
+    Future<Result<void, Failure>> delete(FirestoreMembersRepository r) =>
+        r.deleteHousehold(householdId);
+
     for (final (name, command, call, payload) in [
       (
         changeRoleCommand,
@@ -795,6 +858,12 @@ void main() {
         leave,
         'leaveHousehold',
         leaveHouseholdPayload(householdId),
+      ),
+      (
+        deleteHouseholdCommand,
+        delete,
+        'deleteHousehold',
+        deleteHouseholdPayload(householdId),
       ),
     ]) {
       group(call, () {
@@ -1031,9 +1100,13 @@ class _FakeFunctions extends Fake implements FirebaseFunctions {
   final _FakeCallable callable;
   final List<String> names = [];
 
+  /// The options of every callable, in order.
+  final List<HttpsCallableOptions?> options = [];
+
   @override
   HttpsCallable httpsCallable(String name, {HttpsCallableOptions? options}) {
     names.add(name);
+    this.options.add(options);
     return callable;
   }
 }

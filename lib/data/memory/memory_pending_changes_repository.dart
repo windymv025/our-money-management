@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 /// [PendingChangesRepository] held in memory, for tests: nothing waits
 /// until a test sets counts ([count], [setCount]), the age of the oldest
 /// change ([oldestPendingAt]) and the IDs of the documents waiting
-/// ([setPendingIds]). It counts the calls of [settle], [discard]
+/// ([setPendingIds]) and the transactions not on the server
+/// ([unsyncedTransactions]). It counts the calls of [settle], [discard]
 /// and [clear]; [discard] and [clear] drop the counts as the outbox does.
 class MemoryPendingChangesRepository implements PendingChangesRepository {
   /// Creates the repository with [count] changes waiting in household
@@ -30,6 +32,11 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
 
   final StreamController<PendingChanges> _changes =
       StreamController<PendingChanges>.broadcast();
+
+  /// The transactions of the changes not on the server, by household,
+  /// as [unsyncedTransactionsOf] returns them; [discard] and [clear] drop
+  /// them.
+  final Map<String, List<Transaction>> unsyncedTransactions = {};
 
   /// How many times [settle] was called.
   int settles = 0;
@@ -115,8 +122,13 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
       watch().map((changes) => changes.total).distinct();
 
   @override
+  Future<List<Transaction>> unsyncedTransactionsOf(String householdId) async =>
+      List.of(unsyncedTransactions[householdId] ?? const <Transaction>[]);
+
+  @override
   Future<void> discard(String householdId) async {
     discards.add(householdId);
+    unsyncedTransactions.remove(householdId);
     setCount(householdId, 0);
     setPendingIds(householdId, const {});
   }
@@ -131,6 +143,7 @@ class MemoryPendingChangesRepository implements PendingChangesRepository {
   Future<void> clear() async {
     clears++;
     onClear?.call();
+    unsyncedTransactions.clear();
     if (_counts.isEmpty && _ids.isEmpty && _oldestPendingAt == null) return;
     _counts.clear();
     _ids.clear();

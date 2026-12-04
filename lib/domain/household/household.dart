@@ -65,6 +65,7 @@ final class HouseholdMembership {
     required this.role,
     required this.status,
     required this.membershipId,
+    this.householdDeleted = false,
   });
 
   /// The household (`hid`).
@@ -82,8 +83,14 @@ final class HouseholdMembership {
   /// The ID of this time in the household (AD-3).
   final String membershipId;
 
-  /// Whether the membership is current.
-  bool get isActive => status == MemberStatus.active;
+  /// Whether the household was deleted: the `deleteHousehold` Command set
+  /// `household_deleted_at` on this member document (Story 5.3). The
+  /// household itself can no longer be read (AD-6).
+  final bool householdDeleted;
+
+  /// Whether the membership is current: `active`, in a household that was
+  /// not deleted.
+  bool get isActive => status == MemberStatus.active && !householdDeleted;
 
   @override
   bool operator ==(Object other) =>
@@ -92,19 +99,29 @@ final class HouseholdMembership {
       other.uid == uid &&
       other.role == role &&
       other.status == status &&
-      other.membershipId == membershipId;
+      other.membershipId == membershipId &&
+      other.householdDeleted == householdDeleted;
 
   @override
-  int get hashCode => Object.hash(householdId, uid, role, status, membershipId);
+  int get hashCode => Object.hash(
+    householdId,
+    uid,
+    role,
+    status,
+    membershipId,
+    householdDeleted,
+  );
 
   @override
   String toString() =>
       'HouseholdMembership($householdId, ${role.wireName}, '
-      '${status.wireName})';
+      '${status.wireName}${householdDeleted ? ', household_deleted' : ''})';
 }
 
 /// The [HouseholdMembership] of the member document [data] in household
 /// [householdId], or `null` when the data does not look like a member.
+/// [HouseholdMembership.householdDeleted] is on when `household_deleted_at`
+/// holds any value.
 HouseholdMembership? householdMembershipFrom({
   required String householdId,
   required Map<String, Object?> data,
@@ -128,6 +145,7 @@ HouseholdMembership? householdMembershipFrom({
     role: role,
     status: status,
     membershipId: membershipId,
+    householdDeleted: data['household_deleted_at'] != null,
   );
 }
 

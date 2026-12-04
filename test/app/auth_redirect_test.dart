@@ -674,4 +674,76 @@ void main() {
       expect(_redirect(signedOut, '/household/settings'), AppRoutes.signIn);
     });
   });
+
+  group('S8, the public account deletion page (Story 5.5)', () {
+    const signedOut = AsyncData<AuthUser?>(null);
+    const loading = AsyncLoading<AuthUser?>();
+    const signedIn = AsyncData<AuthUser?>(_user);
+    final failed = AsyncError<AuthUser?>(StateError('x'), StackTrace.empty);
+    const consentLoading = AsyncLoading<ConsentState?>();
+    final consentFailed = AsyncError<ConsentState?>(
+      StateError('x'),
+      StackTrace.empty,
+    );
+    const noConsent = AsyncData<ConsentState?>(
+      ConsentState(policy: PolicyInfo()),
+    );
+    const householdsLoading = AsyncLoading<String?>();
+    const noHousehold = AsyncData<String?>(null);
+
+    test('isDeleteAccountPath: the page and below it only', () {
+      expect(isDeleteAccountPath(AppRoutes.deleteAccount), isTrue);
+      expect(isDeleteAccountPath(AppRoutes.deleteAccountDone), isTrue);
+      expect(isDeleteAccountPath('/delete-accounts'), isFalse);
+      expect(isDeleteAccountPath('/home'), isFalse);
+      expect(isDeleteAccountPath('/'), isFalse);
+    });
+
+    test('stays on S8 whatever the states', () {
+      for (final location in [
+        AppRoutes.deleteAccount,
+        AppRoutes.deleteAccountDone,
+      ]) {
+        for (final (name, auth) in [
+          ('loading', loading),
+          ('signed out', signedOut),
+          ('failed', failed),
+          ('signed in', signedIn),
+        ]) {
+          expect(_redirect(auth, location), isNull, reason: '$name $location');
+          expect(
+            _redirect(auth, location, pending: _code),
+            isNull,
+            reason: '$name $location with an invite',
+          );
+          expect(
+            _redirect(auth, location, signingOut: true),
+            isNull,
+            reason: '$name $location while signing out',
+          );
+        }
+        for (final (name, consent) in [
+          ('consent loading', consentLoading),
+          ('consent failed', consentFailed),
+          ('no consent', noConsent),
+        ]) {
+          expect(
+            _redirect(signedIn, location, consent: consent),
+            isNull,
+            reason: '$name $location',
+          );
+        }
+        expect(
+          _redirect(signedIn, location, household: householdsLoading),
+          isNull,
+          reason: 'households loading $location',
+        );
+        expect(
+          _redirect(signedIn, location, household: noHousehold),
+          isNull,
+          reason: 'no household $location',
+        );
+      }
+    });
+  });
 }

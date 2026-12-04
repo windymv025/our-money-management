@@ -15,6 +15,7 @@ import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
@@ -50,7 +51,9 @@ import 'package:our_money/services/backend_target.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -332,6 +335,22 @@ AsyncValue<List<HouseholdChoice>> householdChoices(Ref ref) {
 HouseholdMembersRepository membersRepository(Ref ref) =>
     throw UnimplementedError('membersRepositoryProvider must be overridden.');
 
+/// The app's single [AccountRepository] (the user's own account, Story
+/// 5.4). Overridden in `bootstrap` with the Firestore adapter.
+@Riverpod(keepAlive: true)
+AccountRepository accountRepository(Ref ref) =>
+    throw UnimplementedError('accountRepositoryProvider must be overridden.');
+
+/// Whether the signed-in user's account carries the tombstone of
+/// `deleteAccount` (Story 5.4): `false` while nobody is signed in, loading
+/// until the repository answers, then every change.
+@Riverpod(keepAlive: true)
+Stream<bool> accountDeleted(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(false);
+  return ref.watch(accountRepositoryProvider).watchAccountDeleted(uid);
+}
+
 /// Opens the system share sheet with [text]; returns whether it opened.
 typedef TextSharer = Future<bool> Function(String text);
 
@@ -353,6 +372,12 @@ TextSharer textSharer(Ref ref) => (text) async {
   }
 };
 
+/// Hands the files of an export to the user (Story 5.1): the system share
+/// sheet on Android, a download of each file on the web
+/// ([createFileSharer]). Tests override it.
+@Riverpod(keepAlive: true)
+FileSharer fileSharer(Ref ref) => createFileSharer();
+
 /// Where invite links lead: on web, the origin of the page itself (right
 /// for a preview build as for production); elsewhere the web app of the
 /// flavor ([webOriginOf]); `null` when there is none, so invites carry only
@@ -366,6 +391,20 @@ Uri? inviteLinkOrigin(Ref ref) {
   }
   return webOriginOf(ref.watch(flavorProvider));
 }
+
+/// The privacy policy that S2, S34 and S8 open (Story 5.5):
+/// `config/app.privacy_policy_url` when it is set, otherwise the page of the
+/// web app ([defaultPrivacyPolicyUrl] of [inviteLinkOriginProvider]: the
+/// page origin on web, the web app of the flavor elsewhere); `null` when
+/// there is neither.
+@Riverpod(keepAlive: true)
+Uri? privacyPolicyUrl(Ref ref) =>
+    ref.watch(
+      consentStateProvider.select(
+        (state) => state.value?.policy.privacyPolicyUrl,
+      ),
+    ) ??
+    defaultPrivacyPolicyUrl(ref.watch(inviteLinkOriginProvider));
 
 /// Keeps error reports and usage statistics in line with the consent state
 /// (AD-17): each is on only while its consent is on; loading, a read error,

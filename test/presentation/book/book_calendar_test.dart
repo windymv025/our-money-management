@@ -69,6 +69,8 @@ Future<void> _tapInView(WidgetTester tester, Finder finder) async {
     100,
     scrollable: find.byType(Scrollable).first,
   );
+  // In the middle of the view, never under the top bar.
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();

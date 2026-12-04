@@ -67,17 +67,19 @@ CurrentHousehold testHousehold({
 );
 
 /// The membership of [uid] in [household], active unless [status] says
-/// otherwise.
+/// otherwise, in a household deleted when [householdDeleted].
 HouseholdMembership membershipOf(
   CurrentHousehold household,
   String uid, {
   MemberStatus status = MemberStatus.active,
+  bool householdDeleted = false,
 }) => HouseholdMembership(
   householdId: household.id,
   uid: uid,
   role: household.role,
   status: status,
   membershipId: 'm-${household.id}',
+  householdDeleted: householdDeleted,
 );
 
 /// A [HouseholdRepository] for tests: the households are set by hand
@@ -143,8 +145,13 @@ class FakeHouseholdRepository implements HouseholdRepository {
   bool emitOnJoin = true;
 
   /// The status of the user's membership per household ID, active when not
-  /// set, so a test can end a membership (`left`, `removed`).
+  /// set, so a test can end a membership (`left`, `removed`); see also
+  /// [deleted].
   final Map<String, MemberStatus> statuses = {};
+
+  /// The IDs of the households whose membership carries the tombstone of
+  /// `deleteHousehold` (`household_deleted_at`, Story 5.3).
+  final Set<String> deleted = {};
 
   /// When set, [watchHousehold] answers with the stream it returns instead
   /// of the household of the memberships, so a test can keep the current
@@ -187,6 +194,7 @@ class FakeHouseholdRepository implements HouseholdRepository {
               household,
               uid,
               status: statuses[household.id] ?? MemberStatus.active,
+              householdDeleted: deleted.contains(household.id),
             ),
         ],
       );

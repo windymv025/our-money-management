@@ -158,6 +158,12 @@ RemoveMember removeMember(Ref ref) =>
 LeaveHousehold leaveHousehold(Ref ref) =>
     LeaveHousehold(ref.watch(membersRepositoryProvider));
 
+/// The [DeleteHousehold] use case on the app's members repository (Story
+/// 5.3).
+@Riverpod(keepAlive: true)
+DeleteHousehold deleteHousehold(Ref ref) =>
+    DeleteHousehold(ref.watch(membersRepositoryProvider));
+
 /// The active member [memberUid] of the current household, as S22 shows
 /// them: loading while the household is read for the first time, then
 /// loading and errors as [householdMembersProvider], then the member, or

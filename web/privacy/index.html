@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index">
+  <meta name="description" content="Chính sách bảo mật của OurMoney, app quản lý tài chính gia đình.">
+  <title>Chính sách bảo mật · OurMoney</title>
+  <!-- Static page, Story 5.5: no script, nothing loaded from elsewhere.
+       Colours are the DESIGN.md tokens (primary, on-surface, surface). -->
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #0F766E;
+      --on-surface: #131B2E;
+      --on-surface-variant: #3E4947;
+      --surface: #FAF8FF;
+      --surface-container-low: #F2F3FF;
+      --outline-variant: #BDC9C6;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+      font-size: 1rem;
+      line-height: 1.6;
+      overflow-wrap: break-word;
+    }
+    main {
+      max-width: 44rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+    h1 {
+      color: var(--primary);
+      font-size: 1.75rem;
+      line-height: 1.25;
+      margin: 0 0 0.5rem;
+    }
+    h2 {
+      font-size: 1.2rem;
+      line-height: 1.3;
+      margin: 2rem 0 0.5rem;
+    }
+    p, ul { margin: 0 0 0.75rem; }
+    ul { padding-left: 1.25rem; }
+    li { margin-bottom: 0.35rem; }
+    .meta { color: var(--on-surface-variant); font-size: 0.95rem; }
+    .note {
+      background: var(--surface-container-low);
+      border-left: 4px solid var(--primary);
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+    }
+    a { color: var(--primary); text-underline-offset: 0.15em; }
+    a:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    footer {
+      border-top: 1px solid var(--outline-variant);
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      color: var(--on-surface-variant);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Chính sách bảo mật của OurMoney</h1>
+    <p class="meta">Cập nhật ngày 04/12/2026 · Phiên bản điều khoản 1</p>
+
+    <h2 id="scope">Ai và phạm vi</h2>
+    <p>OurMoney là app quản lý tài chính gia đình: các Thành viên trong một Hộ cùng ghi và xem sổ thu chi chung. Chính sách này nói OurMoney xử lý dữ liệu nào của bạn, để làm gì, lưu ở đâu, giữ bao lâu và bạn có những quyền gì.</p>
+    <p>Đây là bản tối thiểu bằng tiếng Việt và là bản có giá trị. Bản đầy đủ song ngữ (tiếng Việt và tiếng Anh) sẽ được công bố sau.</p>
+
+    <h2 id="data">Dữ liệu được xử lý</h2>
+    <p class="note">Dữ liệu tài chính (số tiền, Giao dịch, Tài khoản tiền, Quỹ) là dữ liệu nhạy cảm. OurMoney chỉ xử lý dữ liệu này khi bạn đã đồng ý.</p>
+    <ul>
+      <li><strong>Tài khoản đăng nhập:</strong> email; với tài khoản Google, thêm tên hiển thị của Google.</li>
+      <li><strong>Hộ và Thành viên:</strong> tên Hộ, tên và vai trò của từng Thành viên. Sổ chung của Hộ được các Thành viên trong Hộ xem theo vai trò; Quỹ riêng của bạn và Giao dịch trong đó chỉ mình bạn xem được, kể cả Chủ hộ cũng không xem được.</li>
+      <li><strong>Sổ:</strong> Giao dịch (số tiền, ngày, ghi chú, Danh mục, Tài khoản tiền, Quỹ), mẫu Giao dịch và gợi ý ghi chú.</li>
+      <li><strong>Cài đặt</strong> của bạn trong app.</li>
+      <li><strong>Bản ghi đồng ý:</strong> mục đích, phiên bản điều khoản, ngôn ngữ, nền tảng, phiên bản app và thời điểm đồng ý hoặc rút lại.</li>
+      <li><strong>Nhật ký thao tác</strong> trên máy chủ: thao tác nào, ai làm, lúc nào; không chứa số tiền, ghi chú hay tên.</li>
+      <li><strong>Báo lỗi và thống kê sử dụng</strong>, chỉ khi bạn đồng ý: không chứa số tiền, ghi chú hay tên, và không dùng mã quảng cáo (Advertising ID).</li>
+      <li><strong>Dữ liệu kỹ thuật khi kết nối:</strong> địa chỉ IP và loại thiết bị, trình duyệt mà Firebase, Cloudflare và dịch vụ báo lỗi nhận được khi app kết nối; thời điểm tạo tài khoản và lần đăng nhập gần nhất do Firebase Authentication lưu.</li>
+      <li><strong>Tín hiệu của thiết bị hoặc trình duyệt</strong> để Firebase App Check kiểm tra yêu cầu đến từ đúng app OurMoney (xem mục Nơi lưu).</li>
+    </ul>
+
+    <h2 id="purpose">Mục đích</h2>
+    <ul>
+      <li>Cung cấp sổ chung và đồng bộ giữa các máy của bạn và giữa các Thành viên trong Hộ.</li>
+      <li>Bảo mật tài khoản, và giữ bằng chứng về việc bạn đã đồng ý hay rút lại đồng ý.</li>
+      <li>Sửa lỗi và cải thiện app, chỉ khi bạn bật báo lỗi hoặc thống kê sử dụng.</li>
+    </ul>
+    <p>OurMoney không bán dữ liệu của bạn và không dùng dữ liệu để quảng cáo.</p>
+
+    <h2 id="storage">Nơi lưu</h2>
+    <ul>
+      <li>Google Firebase (Firestore, Cloud Functions, Authentication) tại vùng <code>asia-southeast1</code> (Singapore), tức là ngoài Việt Nam.</li>
+      <li>Một bản sao trên máy của bạn để dùng được khi mất mạng; bản sao này bị xoá khi bạn đăng xuất.</li>
+      <li>Đăng nhập bằng Google do Google xử lý, qua Firebase Authentication.</li>
+      <li>Firebase App Check kiểm tra mỗi yêu cầu đến từ đúng app OurMoney: reCAPTCHA Enterprise trên bản web, Play Integrity trên app Android; Google xử lý tín hiệu của thiết bị hoặc trình duyệt cho việc này.</li>
+      <li>Báo lỗi: Firebase Crashlytics (app Android) và Sentry, vùng EU (bản web).</li>
+      <li>Thống kê sử dụng: Google Analytics for Firebase, chỉ trên app Android và chỉ khi bạn đồng ý.</li>
+      <li>Trang web của OurMoney được phục vụ qua Cloudflare.</li>
+    </ul>
+
+    <h2 id="retention">Giữ lại và thời hạn</h2>
+    <ul>
+      <li>Khi bạn xoá tài khoản, dữ liệu đang dùng bị xoá ngay; không có thời gian chờ xoá.</li>
+      <li>Máy chủ sao lưu hằng ngày và giữ mỗi bản sao lưu 14 ngày, nên dữ liệu đã xoá hết hẳn khỏi bản sao lưu trong tối đa 14 ngày.</li>
+      <li>Được giữ lại sau khi xoá tài khoản: Giao dịch bạn đã ghi trong các Hộ còn người khác (người ghi hiện là “Thành viên cũ”); bản ghi đồng ý; nhật ký thao tác; và dấu đã xoá (chỉ gồm mã tài khoản và thời điểm xoá).</li>
+      <li>Khi Chủ hộ xoá Hộ, mọi dữ liệu của Hộ bị xoá ngay.</li>
+    </ul>
+    <!-- RELEASE-GATE Q7: the retention period of the consent records, the action log and the deletion marker is still open; it must be written here before the first Google Play release (Story 5.6 checks it). -->
+    <p id="consent-retention">Thời hạn giữ bản ghi đồng ý, nhật ký thao tác và dấu đã xoá đang được xác định cùng người có chuyên môn pháp lý và sẽ được ghi tại đây trước khi OurMoney phát hành trên Google Play.</p>
+
+    <h2 id="rights">Quyền của bạn và cách làm</h2>
+    <ul>
+      <li><strong>Xuất dữ liệu:</strong> trong app, xuất ra Excel, CSV hoặc JSON.</li>
+      <li><strong>Rút lại đồng ý:</strong> trong app, Hộ › Cài đặt › Giới thiệu &amp; pháp lý › Rút lại đồng ý. Rút lại đồng ý xử lý dữ liệu cốt lõi nghĩa là xoá tài khoản.</li>
+      <li><strong>Xoá tài khoản trong app:</strong> Hộ › Cài đặt › Xoá tài khoản.</li>
+      <li><strong>Xoá tài khoản không cần app:</strong> trên trang <a href="/delete-account">Xoá tài khoản OurMoney</a>, đăng nhập đúng tài khoản bạn dùng trong app rồi xác nhận.</li>
+    </ul>
+
+    <h2 id="contact">Liên hệ</h2>
+    <!-- RELEASE-GATE contact: the developer's name (the data controller) and a privacy contact email must be written here before the first Google Play release (Story 5.6). -->
+    <p id="contact-details">Liên hệ qua email nhà phát triển ghi trên trang Google Play của OurMoney.</p>
+
+    <footer>
+      <p>OurMoney · Chính sách bảo mật · Phiên bản điều khoản 1</p>
+    </footer>
+  </main>
+</body>
+</html>

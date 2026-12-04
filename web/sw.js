@@ -14,8 +14,10 @@
 // - fetch: page loads go to the network first (so index.html always knows
 //   the newest build id) and fall back to the cached shell when offline or
 //   slow. The app's own files and the immutable CDN files come from the
-//   cache first. Everything else (Firestore, Auth, App Check, Sentry, ...)
-//   is left to the browser.
+//   cache first. The static privacy policy (`/privacy`, `/privacy/...`,
+//   Story 5.5) is never answered with the shell: the browser loads it.
+//   Everything else (Firestore, Auth, App Check, Sentry, ...) is left to the
+//   browser.
 // - message: `cache-urls` adds the files the page loaded (CanvasKit, fonts,
 //   Firebase JS SDK); `activate-update` activates a waiting build, but only
 //   when no other window would end up running a mix of two builds.
@@ -67,6 +69,14 @@ const CACHE_NAME = CACHE_PREFIX + VERSION;
 const SHELL_URL = resolveUrl('./');
 const WORKER_PATH = new URL('sw.js', self.location.href).pathname;
 const TIMED_OUT = Symbol('timed out');
+
+/** Path of the static privacy policy page, which is not the app. */
+const PRIVACY_PATH = new URL('privacy', self.location.href).pathname;
+
+/** Whether [pathname] is the privacy policy page or below it. */
+function isPrivacyPage(pathname) {
+  return pathname === PRIVACY_PATH || pathname.startsWith(PRIVACY_PATH + '/');
+}
 
 /** [path] resolved against this script's URL. */
 function resolveUrl(path) {
@@ -378,7 +388,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-  if (new URL(request.url).pathname.startsWith('/__/')) return;
+  const pathname = new URL(request.url).pathname;
+  if (pathname.startsWith('/__/')) return;
+  // The policy page goes to the network as it is, never to the app shell.
+  if (isPrivacyPage(pathname)) return;
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request));
     return;

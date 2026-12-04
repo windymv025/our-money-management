@@ -332,7 +332,7 @@ void main() {
     testWidgets('a tap opens the panel of that row; ✕ closes it', (
       tester,
     ) async {
-      await pumpBook(tester, size: expandedSize);
+      await pumpBook(tester, size: tallExpandedSize);
 
       await tester.tap(_inTable(find.text('Lương')));
       await tester.pumpAndSettle();
@@ -422,7 +422,7 @@ void main() {
       tester,
     ) async {
       final ledger = TestLedger(bookLedger(_numbered(5)));
-      await pumpBook(tester, size: expandedSize, ledger: ledger);
+      await pumpBook(tester, size: tallExpandedSize, ledger: ledger);
       await focusTable(tester);
       await _key(tester, LogicalKeyboardKey.arrowDown);
       await _key(tester, LogicalKeyboardKey.arrowDown);
@@ -456,7 +456,7 @@ void main() {
     });
 
     testWidgets('a double tap or two Enters open one panel', (tester) async {
-      await pumpBook(tester, size: expandedSize);
+      await pumpBook(tester, size: tallExpandedSize);
       final row = _inTable(find.text('Lương'));
       await tester.tap(row);
       await tester.tap(row);

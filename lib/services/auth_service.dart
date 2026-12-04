@@ -49,6 +49,26 @@ abstract interface class AuthService {
   /// ([AuthError.networkRequired] or [AuthError.unknown]).
   Future<Result<void, AuthError>> signOut();
 
+  /// When the signed-in user last signed in (the `auth_time` of the ID
+  /// token), or `null` when nobody is signed in or it cannot be read. The
+  /// `deleteHousehold` Command needs it within the last 5 minutes (AD-5).
+  Future<DateTime?> lastSignInAt();
+
+  /// How the signed-in account signs in: [SignInMethod.google] when it has
+  /// a Google sign-in, [SignInMethod.email] when it has a password only,
+  /// `null` when nobody is signed in or neither applies.
+  SignInMethod? signInMethod();
+
+  /// Signs the signed-in Google account in again (a popup on web, the
+  /// browser flow on Android), then refreshes the ID token, so its sign-in
+  /// counts as recent. A closed popup is [AuthError.cancelled].
+  Future<Result<void, AuthError>> reauthenticateWithGoogle();
+
+  /// Signs the signed-in email account in again with [password], then
+  /// refreshes the ID token. A wrong password is
+  /// [AuthError.wrongCredentials].
+  Future<Result<void, AuthError>> reauthenticateWithEmail(String password);
+
   /// Writes the verification and password reset emails sent from now on in
   /// [languageCode] (`vi` or `en`), the language the app is shown in.
   void useLanguage(String languageCode);

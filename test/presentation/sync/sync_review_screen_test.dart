@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -17,6 +20,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/sync/sync_review_screen.dart';
 
 import '../../support/book_harness.dart';
+import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/shell_harness.dart';
 import '../../support/sync_issues_fixtures.dart';
@@ -71,10 +75,12 @@ void main() {
     WidgetTester tester,
     MemorySyncIssuesRepository repository, {
     Size size = compactSize,
+    FakeFileSharer? fileSharer,
   }) => pumpBook(
     tester,
     location: '/sync-review',
     size: size,
+    fileSharer: fileSharer,
     ledger: TestLedger(
       LedgerSnapshot(
         accounts: bookAccounts,
@@ -236,6 +242,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.dropped, [(testHouseholdId, 'w-skew')]);
     expect(find.text(vi.syncReviewEmptyTitle), findsOneWidget);
+  });
+
+  testWidgets('"Xuất ra file" shares an .xlsx of the transactions of the card, '
+      'names from the ledger, and drops nothing (Story 5.1)', (tester) async {
+    final repository = issues(rejected: [_olderEdit, _skew]);
+    final sharer = FakeFileSharer();
+    await pumpReview(tester, repository, fileSharer: sharer);
+
+    final export = find.byKey(const ValueKey('sync-review-export-w-skew'));
+    expect(
+      find.descendant(of: export, matching: find.text(vi.exportToFile)),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(export);
+    await tester.pumpAndSettle();
+    await tester.tap(export);
+    await tester.pumpAndSettle();
+
+    final file = sharer.shares.single.single;
+    expect(file.name, 'ourmoney-unsynced-2026-11-24.xlsx');
+    expect(file.mimeType, xlsxMimeType);
+    final archive = ZipDecoder().decodeBytes(file.bytes);
+    expect(archive.findFile('xl/worksheets/sheet2.xml'), isNull);
+    final sheet = utf8.decode(
+      archive.findFile('xl/worksheets/sheet1.xml')!.content,
+    );
+    expect(sheet, contains('>tx-ck<'));
+    expect(sheet, isNot(contains('>tx-thu<')));
+    expect(sheet, contains('>Techcombank<'));
+    expect(sheet, contains('>${vi.exportColumnDeleted}<'));
+    expect(repository.issues.rejected, hasLength(2));
+  });
+
+  testWidgets('"Xuất ra file" that fails says "Không tạo được file"', (
+    tester,
+  ) async {
+    await pumpReview(
+      tester,
+      issues(rejected: [_skew]),
+      fileSharer: FakeFileSharer()..succeeds = false,
+    );
+
+    final export = find.byKey(const ValueKey('sync-review-export-w-skew'));
+    await tester.ensureVisible(export);
+    await tester.pumpAndSettle();
+    await tester.tap(export);
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.exportFailed), findsOneWidget);
   });
 
   testWidgets('"Xem Lịch sử sửa" opens S12 of its transaction in the book', (

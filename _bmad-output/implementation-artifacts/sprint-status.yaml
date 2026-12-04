@@ -91,12 +91,12 @@ development_status:
   4-7-báo-cáo-theo-tài-khoản-tiền-quỹ-người-tạo-và-loại-giao-dịch: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-xuất-excel-và-csv: backlog
-  5-2-xuất-json-đầy-đủ: backlog
-  5-3-xoá-hộ: backlog
-  5-4-xoá-tài-khoản-trong-app-và-rút-lại-đồng-ý: backlog
-  5-5-trang-xoá-tài-khoản-công-khai-và-chính-sách-bảo-mật-tối-thiể: backlog
+  epic-5: in-progress
+  5-1-xuất-excel-và-csv: done
+  5-2-xuất-json-đầy-đủ: done
+  5-3-xoá-hộ: done
+  5-4-xoá-tài-khoản-trong-app-và-rút-lại-đồng-ý: done
+  5-5-trang-xoá-tài-khoản-công-khai-và-chính-sách-bảo-mật-tối-thiể: done
   5-6-sẵn-sàng-phát-hành-lên-kênh-thử-nghiệm-google-play: backlog
   epic-5-retrospective: optional
 

@@ -28,6 +28,7 @@ AuthError authErrorFromCode(String code) => switch (code) {
   'popup-closed-by-user' ||
   'cancelled-popup-request' ||
   'web-context-canceled' => AuthError.cancelled,
+  'user-mismatch' => AuthError.wrongAccount,
   _ => AuthError.unknown,
 };
 
@@ -47,7 +48,8 @@ final class SignInFailedError implements Exception {
   /// Creates the report for [method] with [code].
   const new(this.method, this.code);
 
-  /// The action that failed: `google`, `email` or `create`.
+  /// The action that failed: `google`, `email`, `create`, `reauth-google`
+  /// or `reauth-email`.
   final String method;
 
   /// The `FirebaseException.code`, or [unexpectedCode] for any other error.
@@ -96,10 +98,17 @@ final class SignOutFailedError implements Exception {
 /// - An [AuthError.unknown] from Google sign-in, email sign-in or account
 ///   creation goes to [reporter] as a [SignInFailedError] with the Firebase
 ///   error code only.
+/// - Signing in again ([reauthenticateWithGoogle], with a popup on web and
+///   no await before it; [reauthenticateWithEmail]) refreshes the ID token
+///   afterwards, so a Command sees the new `auth_time`; [lastSignInAt]
+///   reads that `auth_time`.
 /// - [signOut] only ends the Firebase session; an [AuthError.unknown] goes
 ///   to [reporter] as a [SignOutFailedError] with the error code only.
 /// - Verification and password reset emails use [languageCode], which
 ///   follows the app's language through [useLanguage].
+/// - The [AuthUser] of a sign-in action says whether it created the account
+///   (`additionalUserInfo.isNewUser`, [AuthUser.isNewAccount]); the state
+///   stream never does.
 class FirebaseAuthService implements AuthService {
   /// Creates the service. [auth] and [firestore] default to the instances of
   /// the default Firebase app, read only when needed; [isWeb] defaults to
@@ -253,12 +262,104 @@ class FirebaseAuthService implements AuthService {
       // Apart from the shared-device settings, no await may come before the
       // action: a popup must open while the browser still counts the tap.
       if (isWeb && sharedDevice) await _useSharedDeviceSettings();
-      final user = (await action()).user;
+      final credential = await action();
+      final user = credential.user;
       if (user == null) {
         _report(method, SignInFailedError.unexpectedCode);
         return const Err(AuthError.unknown);
       }
-      return Ok(_toAuthUser(user));
+      return Ok(
+        _toAuthUser(
+          user,
+          isNewAccount: credential.additionalUserInfo?.isNewUser ?? false,
+        ),
+      );
+    } on FirebaseException catch (error) {
+      final authError = authErrorFromCode(error.code);
+      if (authError == AuthError.unknown) _report(method, error.code);
+      return Err(authError);
+    } on Object {
+      _report(method, SignInFailedError.unexpectedCode);
+      return const Err(AuthError.unknown);
+    }
+  }
+
+  @override
+  Future<DateTime?> lastSignInAt() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return null;
+      return (await user.getIdTokenResult()).authTime;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  SignInMethod? signInMethod() {
+    final List<UserInfo> providers;
+    try {
+      providers = _auth.currentUser?.providerData ?? const [];
+    } on Object {
+      return null;
+    }
+    final ids = {for (final provider in providers) provider.providerId};
+    if (ids.contains(GoogleAuthProvider.PROVIDER_ID)) {
+      return SignInMethod.google;
+    }
+    if (ids.contains(EmailAuthProvider.PROVIDER_ID)) {
+      return SignInMethod.email;
+    }
+    return null;
+  }
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithGoogle() =>
+      _reauthenticate(method: 'reauth-google', (user) {
+        // No await before this: a popup must open while the browser still
+        // counts the tap.
+        final provider = GoogleAuthProvider();
+        return isWeb
+            ? user.reauthenticateWithPopup(provider)
+            : user.reauthenticateWithProvider(provider);
+      });
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithEmail(
+    String password,
+  ) async {
+    final result = await _reauthenticate(method: 'reauth-email', (user) {
+      final email = user.email;
+      if (email == null) {
+        throw FirebaseAuthException(code: 'invalid-credential');
+      }
+      return user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: password),
+      );
+    });
+    return switch (result) {
+      Err(error: AuthError.invalidEmail) => const Err(
+        AuthError.wrongCredentials,
+      ),
+      _ => result,
+    };
+  }
+
+  /// Runs [action] on the signed-in user, then refreshes the ID token so
+  /// the server sees the new `auth_time`. Errors map like [_signIn]'s.
+  Future<Result<void, AuthError>> _reauthenticate(
+    Future<UserCredential> Function(User user) action, {
+    required String method,
+  }) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        _report(method, SignInFailedError.unexpectedCode);
+        return const Err(AuthError.unknown);
+      }
+      await action(user);
+      await user.getIdToken(true);
+      return const Ok(null);
     } on FirebaseException catch (error) {
       final authError = authErrorFromCode(error.code);
       if (authError == AuthError.unknown) _report(method, error.code);
@@ -321,10 +422,12 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
-  AuthUser _toAuthUser(User user) => AuthUser(
+  /// The [AuthUser] of [user]; [isNewAccount] only from a sign-in action.
+  AuthUser _toAuthUser(User user, {bool isNewAccount = false}) => AuthUser(
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
     emailVerified: user.emailVerified,
+    isNewAccount: isNewAccount,
   );
 }
