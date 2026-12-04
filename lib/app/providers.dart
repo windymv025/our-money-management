@@ -15,6 +15,7 @@ import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
@@ -333,6 +334,22 @@ AsyncValue<List<HouseholdChoice>> householdChoices(Ref ref) {
 @Riverpod(keepAlive: true)
 HouseholdMembersRepository membersRepository(Ref ref) =>
     throw UnimplementedError('membersRepositoryProvider must be overridden.');
+
+/// The app's single [AccountRepository] (the user's own account, Story
+/// 5.4). Overridden in `bootstrap` with the Firestore adapter.
+@Riverpod(keepAlive: true)
+AccountRepository accountRepository(Ref ref) =>
+    throw UnimplementedError('accountRepositoryProvider must be overridden.');
+
+/// Whether the signed-in user's account carries the tombstone of
+/// `deleteAccount` (Story 5.4): `false` while nobody is signed in, loading
+/// until the repository answers, then every change.
+@Riverpod(keepAlive: true)
+Stream<bool> accountDeleted(Ref ref) {
+  final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  if (uid == null) return Stream.value(false);
+  return ref.watch(accountRepositoryProvider).watchAccountDeleted(uid);
+}
 
 /// Opens the system share sheet with [text]; returns whether it opened.
 typedef TextSharer = Future<bool> Function(String text);

@@ -19,7 +19,14 @@
 // - optionally runs [CommandDefinition.afterCommit] once the transaction has
 //   committed, for work that cannot run inside it (a hard delete of a whole
 //   household, Story 5.3), and passes [CommandDefinition.timeoutSeconds] to
-//   `onCall`.
+//   `onCall`;
+// - refuses a caller whose account carries the `deleted_at` tombstone of
+//   `deleteAccount` (`users/{uid}.deleted_at`, Story 5.4) with
+//   `permission-denied`, read inside the transaction before the handler:
+//   an ID token stays valid for up to an hour after its refresh tokens were
+//   revoked. Only a Command that sets
+//   [CommandDefinition.allowsDeletedCaller] (`deleteAccount`, which
+//   continues its own job) runs for such a caller.
 //
 // P1 runs on the Blaze plan: Commands are tested on the Emulator and
 // deployed to `dev` and `prod` by hand (docs/firebase-environments.md).
@@ -174,6 +181,13 @@ export interface CommandDefinition<Req, Res> {
   readonly afterCommit?: (context: AfterCommitContext<Req, Res>) => Promise<void>;
   /** Timeout of the function in seconds; `onCall`'s default when unset. */
   readonly timeoutSeconds?: number;
+  /**
+   * Whether the Command runs for a caller whose `users/{uid}` carries the
+   * `deleted_at` tombstone. Off by default: every other Command refuses
+   * such a caller with `permission-denied` before its handler runs. Only
+   * `deleteAccount` sets it, to continue its own job.
+   */
+  readonly allowsDeletedCaller?: boolean;
 }
 
 /** What [CommandDefinition.afterCommit] gets. */
@@ -187,6 +201,19 @@ export interface AfterCommitContext<Req, Res> {
 }
 
 const DEFAULT_APP_NAME = '[DEFAULT]';
+
+/** Root collection of the per-user documents, which hold the tombstone. */
+const USERS_COLLECTION = 'users';
+
+/** The refusal of a caller whose account was deleted. */
+function deletedCaller(): HttpsError {
+  return new HttpsError('permission-denied', 'This account was deleted.');
+}
+
+/** Whether a `deleted_at` [value] marks a deleted account. */
+function isTombstone(value: unknown): boolean {
+  return value !== undefined && value !== null;
+}
 
 /**
  * Firestore of the default Admin app, created on first use. firebase-functions
@@ -264,7 +291,7 @@ function errorType(error: unknown): string {
 export function defineCommand<Req, Res>(
   definition: CommandDefinition<Req, Res>,
 ): CallableFunction<unknown, Promise<Res>> {
-  const { name, parse, handler, afterCommit, timeoutSeconds } = definition;
+  const { name, parse, handler, afterCommit, timeoutSeconds, allowsDeletedCaller = false } = definition;
   if (!COMMAND_NAME.test(name)) {
     throw new Error(`Command name must be a camelCase verb: ${name}`);
   }
@@ -307,6 +334,11 @@ export function defineCommand<Req, Res>(
       data = parse(request.data);
       outcome = await db.runTransaction(async (transaction) => {
         audit.reset();
+        if (!allowsDeletedCaller) {
+          // A read like the handler's own: before any write.
+          const user = await transaction.get(db.collection(USERS_COLLECTION).doc(uid));
+          if (isTombstone(user.get('deleted_at'))) throw deletedCaller();
+        }
         const result = await handler({
           auth,
           uid,

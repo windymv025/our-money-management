@@ -8,6 +8,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
@@ -19,6 +20,7 @@ import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 
+import 'fake_account_repository.dart';
 import 'fake_auth_service.dart';
 import 'fake_file_sharer.dart';
 import 'fake_household_repository.dart';
@@ -59,8 +61,9 @@ const Size expandedSize = Size(1280, 800);
 /// settings written through [householdSettings] (by default a
 /// [FakeHouseholdSettingsRepository] on [households] when it is a fake),
 /// exported files handed to [fileSharer] (by default a [FakeFileSharer]),
-/// the sign-in of [auth] (by default [FakeAuthService.signedIn]), and
-/// [overrides] on top of them. Lets
+/// the sign-in of [auth] (by default [FakeAuthService.signedIn]), the
+/// user's own account [account] (by default a [FakeAccountRepository]
+/// without the tombstone), and [overrides] on top of them. Lets
 /// the frames settle unless [settle] is false (a progress ring never
 /// settles), then only pumps two frames. Returns the router.
 Future<GoRouter> pumpShell(
@@ -86,6 +89,7 @@ Future<GoRouter> pumpShell(
   HouseholdSettingsRepository? householdSettings,
   FileSharer? fileSharer,
   FakeAuthService? auth,
+  AccountRepository? account,
   List<Override> overrides = const [],
   bool settle = true,
 }) async {
@@ -140,6 +144,9 @@ Future<GoRouter> pumpShell(
         appClockProvider.overrideWithValue(testClock),
         membersRepositoryProvider.overrideWithValue(
           members ?? FakeMembersRepository(),
+        ),
+        accountRepositoryProvider.overrideWithValue(
+          account ?? FakeAccountRepository(),
         ),
         textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
         fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),

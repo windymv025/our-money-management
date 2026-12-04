@@ -40,11 +40,16 @@ export function memberDoc(hid: string, uid: string) {
   return householdDoc(hid).collection('members').doc(uid);
 }
 
-/** One member to seed: role, status and `write_locked`. */
+/** One member to seed: role, status, `write_locked`, `is_child` and `joined_at`. */
 export interface SeedMember {
   readonly role: string;
   readonly status?: string;
   readonly writeLocked?: boolean;
+  readonly isChild?: boolean;
+  /** `joined_at`; the seed time when unset. */
+  readonly joinedAt?: Timestamp;
+  /** The member's uid, to seed one user in several households; a new one when unset. */
+  readonly uid?: string;
 }
 
 /** A seeded household: its ID, and the uid and `membership_id` of each member by name. */
@@ -67,8 +72,8 @@ export async function seedHousehold(
   const hid = uuidv7();
   const uids: Record<string, string> = {};
   const membershipIds: Record<string, string> = {};
-  for (const name of Object.keys(members)) {
-    uids[name] = `${name}-${uuidv7()}`;
+  for (const [name, member] of Object.entries(members)) {
+    uids[name] = member.uid ?? `${name}-${uuidv7()}`;
     membershipIds[name] = uuidv7();
   }
   const now = Timestamp.now();
@@ -93,9 +98,9 @@ export async function seedHousehold(
       status,
       membership_id: membershipId,
       write_locked: member.writeLocked ?? false,
-      is_child: false,
+      is_child: member.isChild ?? false,
       display_name: SEED_NAMES[index % SEED_NAMES.length],
-      joined_at: now,
+      joined_at: member.joinedAt ?? now,
     });
     await membershipDoc(hid, membershipId).set({ id: membershipId, uid, status, created_at: now });
     index++;

@@ -21,6 +21,7 @@ import { commandLog, type CommandLogEntry } from '../src/command/logger.ts';
 import {
   afterCommitSample,
   afterCommitSeen,
+  deletedCallerSample,
   failWithBadHouseholdId,
   querySamples,
   recordSample,
@@ -40,6 +41,7 @@ const callQuerySamples = testEnv.wrap(querySamples);
 const callRefuseAfterWrite = testEnv.wrap(refuseAfterWrite);
 const callAfterCommitSample = testEnv.wrap(afterCommitSample);
 const callRefuseBeforeAfterCommit = testEnv.wrap(refuseBeforeAfterCommit);
+const callDeletedCallerSample = testEnv.wrap(deletedCallerSample);
 
 // Values that must never reach audit_log, the logs or the caller's error.
 const AMOUNT_MINOR = 987_654_321;
@@ -506,6 +508,58 @@ describe('defineCommand', () => {
 
       assert.equal(afterCommitSeen.has(prefix), false);
       assert.equal((await auditRowsOf(uid)).length, 1);
+    });
+  });
+
+  describe('a caller whose account was deleted (Story 5.4)', () => {
+    async function seedTombstone(uid: string, deletedAt: unknown = Timestamp.now()): Promise<void> {
+      await getFirestore().collection('users').doc(uid).set({ deleted_at: deletedAt });
+    }
+
+    it('is refused with permission-denied before the handler runs, with a failed audit row', async () => {
+      const uid = `user-${uuidv7()}`;
+      await seedTombstone(uid);
+      const callsBefore = sampleCalls.count;
+      const payload = samplePayload();
+
+      await assert.rejects(callRecordSample(request(payload, uid)), {
+        code: 'permission-denied',
+        message: 'This account was deleted.',
+      });
+
+      assert.equal(sampleCalls.count, callsBefore);
+      const sample = await getFirestore().collection(SAMPLE_COLLECTION).doc(payload.id as string).get();
+      assert.equal(sample.exists, false);
+      const rows = await auditRowsOf(uid);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]!.result, 'failed');
+      assert.equal(rows[0]!.failure_code, 'permission-denied');
+      assert.deepEqual(rows[0]!.target_ids, []);
+      assert.deepEqual(
+        logs.map((entry) => entry.message),
+        ['command_failed'],
+      );
+      assertNoSensitiveData(logs);
+    });
+
+    it('a user document without the tombstone, or with it null, is no refusal', async () => {
+      const uid = `user-${uuidv7()}`;
+      await seedTombstone(uid, null);
+      const payload = samplePayload();
+
+      assert.deepEqual(await callRecordSample(request(payload, uid)), { id: payload.id });
+    });
+
+    it('a Command with allowsDeletedCaller runs', async () => {
+      const uid = `user-${uuidv7()}`;
+      await seedTombstone(uid);
+      const prefix = uuidv7();
+
+      assert.deepEqual(await callDeletedCallerSample(request(prefixRequest(prefix), uid)), { ran: true });
+
+      const sample = await getFirestore().collection(SAMPLE_COLLECTION).doc(`${prefix}-deleted`).get();
+      assert.equal(sample.get('value'), 1);
+      assert.equal((await auditRowsOf(uid))[0]!.result, 'succeeded');
     });
   });
 

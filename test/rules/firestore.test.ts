@@ -2,7 +2,8 @@
 // the paths only the server writes: `config/app`, `consents` (each user
 // reads only their own), `audit_log` and `jobs` (Story 5.3); each user's own settings document
 // `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
-// 3.12) and `note_suggestions` (Story 3.15); and the household paths of
+// 3.12) and `note_suggestions` (Story 3.15), and the writes of a deleted
+// account (Story 5.4); and the household paths of
 // Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
 // the FR-5 role table on those paths through the helper of roles.ts
@@ -744,6 +745,97 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
     const id = await seedSuggestion('u-ns-delete');
     await assertFails(suggestionsOf('u-ns-delete').doc(id).delete());
     await assertFails(suggestionsOf('u-ns-delete', 'someone-else').doc(id).delete());
+  });
+});
+
+// A deleted account (Story 5.4): `deleteAccount` leaves `users/{uid}` with
+// only the `deleted_at` tombstone and ends every membership of the uid in
+// the same commit, while its ID token may stay valid for up to an hour.
+// Every write of that uid is refused: its own documents by the tombstone,
+// the household paths because its membership is no longer `active`.
+describe('a deleted account (Story 5.4)', () => {
+  const GONE = 'u-gone';
+  const HOUSEHOLD = 'hh-gone';
+  const SUGGESTION = '0190a0b0-0000-7000-8000-0000000000e1';
+  const NEW_SUGGESTION = '0190a0b0-0000-7000-8000-0000000000e2';
+  const HOUSEHOLD_ID = '0190a0b0-0000-7000-8000-00000000aa01';
+
+  function suggestion(id: string): Record<string, unknown> {
+    return { id, household_id: HOUSEHOLD_ID, text: 'Đi chợ', last_used_at: Timestamp.fromMillis(1) };
+  }
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      await db
+        .doc(`users/${GONE}`)
+        .set({ deleted_at: Timestamp.fromMillis(5), server_updated_at: Timestamp.fromMillis(5) });
+      await db.doc(`users/${GONE}/clock/now`).set({ at: Timestamp.fromMillis(1) });
+      await db.doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).set(suggestion(SUGGESTION));
+      await db.doc(`users/u-alive/clock/now`).set({ at: Timestamp.fromMillis(1) });
+      await db.doc('users/u-alive').set({ locale: 'vi' });
+      await db.doc(`households/${HOUSEHOLD}`).set({ id: HOUSEHOLD, owner_uid: 'u-new-owner', deleted_at: null });
+      await db
+        .doc(`households/${HOUSEHOLD}/members/u-new-owner`)
+        .set({ uid: 'u-new-owner', role: 'owner', status: 'active' });
+      await db.doc(`households/${HOUSEHOLD}/members/${GONE}`).set({
+        uid: GONE,
+        role: 'editor',
+        status: 'left',
+        membership_id: 'm-gone',
+        display_name: 'Thành viên cũ',
+        server_updated_at: Timestamp.fromMillis(5),
+      });
+    });
+  });
+
+  function gone() {
+    return testEnv.authenticatedContext(GONE).firestore();
+  }
+
+  it('still reads its own tombstone, which the app watches to finish the deletion', async () => {
+    await assertSucceeds(gone().doc(`users/${GONE}`).get());
+  });
+
+  it('refuses writing users/{uid}', async () => {
+    await assertFails(gone().doc(`users/${GONE}`).set({ locale: 'en' }, { merge: true }));
+    await assertFails(gone().doc(`users/${GONE}`).set({ locale: 'en' }));
+  });
+
+  it('refuses writing the clock', async () => {
+    await assertFails(gone().doc(`users/${GONE}/clock/now`).set({ at: serverTimestamp() }));
+    await assertFails(gone().doc(`users/${GONE}/clock/now`).update({ at: serverTimestamp() }));
+  });
+
+  it('refuses writing a note suggestion, new or stored', async () => {
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${NEW_SUGGESTION}`).set(suggestion(NEW_SUGGESTION)));
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).set(suggestion(SUGGESTION)));
+    await assertFails(
+      gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).update({ text: 'x', last_used_at: Timestamp.now() }),
+    );
+  });
+
+  it('refuses changing its own member document, which left', async () => {
+    await assertFails(
+      gone()
+        .doc(`households/${HOUSEHOLD}/members/${GONE}`)
+        .update({ display_name: 'Lan', server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('refuses writing the book of the household', async () => {
+    await assertFails(
+      gone()
+        .doc(`households/${HOUSEHOLD}/categories/c-gone`)
+        .set({ id: 'c-gone', name: 'Ăn uống', kind: 'expense', deleted_at: null }),
+    );
+    await assertFails(gone().doc(`households/${HOUSEHOLD}`).get());
+  });
+
+  it('an account with a user document but no tombstone still writes its clock and suggestions', async () => {
+    const alive = testEnv.authenticatedContext('u-alive').firestore();
+    await assertSucceeds(alive.doc('users/u-alive/clock/now').set({ at: serverTimestamp() }));
+    await assertSucceeds(alive.doc(`users/u-alive/note_suggestions/${NEW_SUGGESTION}`).set(suggestion(NEW_SUGGESTION)));
   });
 });
 

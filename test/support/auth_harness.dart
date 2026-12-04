@@ -6,6 +6,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
@@ -45,13 +46,15 @@ void setDeviceLocales(WidgetTester tester, List<Locale> locales) {
 /// ([localData], [pendingChanges], [push], [pageReloader]) and
 /// [homeScreenHint] (S5 never shows) default as in [appWithAuth], and so do
 /// the S7 ports ([featureFlags], [runningVersion], [appUpdateLauncher],
-/// [flavor]), and so do [connectivity] (always online) and [ledger].
+/// [flavor]), and so do [connectivity] (always online), [ledger] and
+/// [account] (the user's own account, without the tombstone).
 ///
 /// With [longText], every string is 40% longer ([LongTextLocalizations]).
 /// Returns the app's [GoRouter].
 Future<GoRouter> pumpAuthApp(
   WidgetTester tester, {
   AuthService? auth,
+  AccountRepository? account,
   RecordingErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
@@ -97,6 +100,7 @@ Future<GoRouter> pumpAuthApp(
   await tester.pumpWidget(
     appWithAuth(
       auth ?? FakeAuthService.signedOut(),
+      account: account,
       reporter: reporter,
       consent: consent,
       analytics: analytics,

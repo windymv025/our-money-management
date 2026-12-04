@@ -166,3 +166,18 @@ export const refuseBeforeAfterCommit = defineCommand({
     return Promise.resolve();
   },
 });
+
+/**
+ * Test-only Command that runs for a caller whose account carries the
+ * `deleted_at` tombstone (`allowsDeletedCaller`): writes `{prefix}-deleted`
+ * and answers `{ran: true}`.
+ */
+export const deletedCallerSample = defineCommand({
+  name: 'deletedCallerSample',
+  parse: parsePrefix,
+  allowsDeletedCaller: true,
+  handler({ data: prefix, db, writes }) {
+    writes.set(db.collection(SAMPLE_COLLECTION).doc(`${prefix}-deleted`), { value: 1 });
+    return Promise.resolve({ ran: true });
+  },
+});

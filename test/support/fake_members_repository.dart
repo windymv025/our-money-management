@@ -174,11 +174,20 @@ class FakeMembersRepository implements HouseholdMembersRepository {
     _inviteChanges.add(invites);
   }
 
+  /// The members of a household by ID, for a test of several households;
+  /// [watchMembers] of any other household answers [members].
+  final Map<String, List<HouseholdMember>> membersByHousehold = {};
+
   @override
   Stream<List<HouseholdMember>> watchMembers(String householdId) async* {
     final error = membersError;
     if (error != null) {
       yield* Stream.error(error);
+      return;
+    }
+    final own = membersByHousehold[householdId];
+    if (own != null) {
+      yield own;
       return;
     }
     yield _members;

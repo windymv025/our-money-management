@@ -9,6 +9,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/member_exit.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
+import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -123,6 +124,12 @@ final class HouseholdExitState {
 ///   the first emission after a restart included, `deleteHousehold` is
 ///   sent again for it, once per controller, without waiting for or showing
 ///   the answer ([_resumeDeletions]).
+/// - While the user's account is being deleted
+///   (`AccountDeletionController` not idle) or carries the `deleteAccount`
+///   tombstone ([accountDeletedProvider], Story 5.4), the memberships that
+///   deletion ends show no notice and no deletion is resumed (nor while the
+///   tombstone is not known yet): the device is cleared and goes to S1. A
+///   notice already showing then goes away.
 @Riverpod(keepAlive: true)
 class HouseholdExitController extends _$HouseholdExitController {
   final Map<String, String> _names = {};
@@ -151,14 +158,41 @@ class HouseholdExitController extends _$HouseholdExitController {
         fireImmediately: true,
       )
       // Known before a notice: it says how many changes would be dropped.
-      ..listen(pendingChangesProvider, (_, _) {});
+      ..listen(pendingChangesProvider, (_, _) {})
+      ..listen(accountDeletedProvider, (_, next) {
+        _dropNoticeForAccount();
+        // Held back while the tombstone was not known yet.
+        if (!next.isLoading) {
+          _resumeDeletions(ref.read(householdMembershipsProvider).value);
+        }
+      })
+      ..listen(
+        accountDeletionControllerProvider,
+        (_, _) => _dropNoticeForAccount(),
+      );
     return const HouseholdExitState();
+  }
+
+  /// Whether the user's account is being deleted, or already is: the
+  /// memberships it ends need no notice (Story 5.4).
+  bool get _accountDeletion =>
+      ref.read(accountDeletionControllerProvider) !=
+          AccountDeletionPhase.idle ||
+      (ref.read(accountDeletedProvider).value ?? false);
+
+  /// Drops a notice shown about a membership that the account deletion
+  /// ended: the device is cleared and goes to S1 anyway.
+  void _dropNoticeForAccount() {
+    if (state.phase == HouseholdExitPhase.notice && _accountDeletion) {
+      state = const HouseholdExitState();
+    }
   }
 
   void _onMemberships(
     List<HouseholdMembership>? previous,
     List<HouseholdMembership>? next,
   ) {
+    if (_accountDeletion) return;
     final deleted = deletedHouseholdIdsOf(previous, next);
     final allEnded = {...endedHouseholdIdsOf(previous, next), ...deleted};
     if (_leavingId != null && allEnded.contains(_leavingId)) {
@@ -190,6 +224,8 @@ class HouseholdExitController extends _$HouseholdExitController {
   /// tombstone and that the user owns, except the one [_exit] is running
   /// for: its job may have stopped before the hard delete was done.
   void _resumeDeletions(List<HouseholdMembership>? memberships) {
+    // `deleteAccount` deletes them itself, and refuses every other Command.
+    if (_accountDeletion || ref.read(accountDeletedProvider).isLoading) return;
     for (final membership in memberships ?? const <HouseholdMembership>[]) {
       final id = membership.householdId;
       if (!membership.householdDeleted ||

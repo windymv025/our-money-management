@@ -6,6 +6,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -26,6 +27,7 @@ import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
+import 'fake_account_repository.dart';
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
@@ -303,9 +305,12 @@ class FakeAuthService implements AuthService {
 ///
 /// [connectivity] (by default always online) says whether the device is
 /// online. With [ledger], the open household's ledger syncs on it; the
-/// record drafts are kept in [recordDrafts] (by default in memory).
+/// record drafts are kept in [recordDrafts] (by default in memory). The
+/// user's own account is [account] (by default a [FakeAccountRepository]
+/// without the tombstone).
 Widget appWithAuth(
   AuthService auth, {
+  AccountRepository? account,
   ErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
@@ -352,6 +357,9 @@ Widget appWithAuth(
     appClockProvider.overrideWithValue(clock ?? testClock),
     membersRepositoryProvider.overrideWithValue(
       members ?? FakeMembersRepository(),
+    ),
+    accountRepositoryProvider.overrideWithValue(
+      account ?? FakeAccountRepository(),
     ),
     textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
     fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),

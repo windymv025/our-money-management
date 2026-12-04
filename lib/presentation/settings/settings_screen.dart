@@ -9,11 +9,14 @@ import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/auth/delete_account_flow.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
+import 'package:our_money/presentation/settings/withdraw_consent_sheet.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -46,8 +49,10 @@ int snapTextScalePercent(double scale) {
 /// "Hiển thị" light or dark and the text size, with a preview line; on
 /// expanded windows the link to the trash (S33); while a household is
 /// open, under "Dữ liệu", "Xuất Excel, CSV" (the export sheet S19, Story
-/// 5.1); and last, under "Tài khoản", the sign-in email and "Đăng xuất"
-/// (S36).
+/// 5.1); under "Giới thiệu & pháp lý", "Chính sách bảo mật" (the browser)
+/// and "Rút lại đồng ý" (Story 5.4); and last, under "Tài khoản", the
+/// sign-in email, "Đăng xuất" (S36) and "Xoá tài khoản" (S37, Story 5.4):
+/// on a phone, Hộ › Cài đặt › Xoá tài khoản is three taps from Home.
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The
@@ -128,6 +133,22 @@ class _SettingsContent extends ConsumerWidget {
                 const HubLinkRow(destination: AppDestination.trash),
               ],
               const _DataSection(),
+              _SectionHeading(l10n.settingsAboutHeading),
+              _LinkRow(
+                key: const ValueKey('settings-privacy-policy'),
+                icon: Icons.privacy_tip_outlined,
+                label: l10n.settingsAboutPrivacyPolicy,
+                trailing: Icons.open_in_new,
+                link: true,
+                onTap: () => unawaited(openPrivacyPolicy(context, ref)),
+              ),
+              _LinkRow(
+                key: const ValueKey('settings-withdraw-consent'),
+                icon: Icons.verified_user_outlined,
+                label: l10n.settingsAboutWithdrawConsent,
+                trailing: Icons.chevron_right,
+                onTap: () => unawaited(showWithdrawConsentSheet(context)),
+              ),
               _SectionHeading(l10n.settingsAccountHeading),
               if (email != null && email.isNotEmpty) ...[
                 _GroupLabel(l10n.settingsSignedInEmail),
@@ -146,6 +167,13 @@ class _SettingsContent extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.spaceSm),
               ],
               const _SignOutRow(),
+              _LinkRow(
+                key: const ValueKey('settings-delete-account'),
+                icon: Icons.person_remove_outlined,
+                label: l10n.deleteUserAccountAction,
+                destructive: true,
+                onTap: () => unawaited(showDeleteAccountFlow(context)),
+              ),
             ],
           ),
         ),
@@ -467,6 +495,74 @@ class _SignOutRow extends StatelessWidget {
       ),
     );
     return MergeSemantics(child: Semantics(button: true, child: row));
+  }
+}
+
+/// A row of S34 that opens something: [icon], [label] and an optional
+/// [trailing] icon, at least [hubLinkRowMinHeight] tall, one button for
+/// screen readers (a link when [link], for a page outside the app). A
+/// [destructive] row is in the error colour.
+class _LinkRow extends StatelessWidget {
+  const new({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.trailing,
+    this.link = false,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final IconData? trailing;
+  final bool link;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final trailing = this.trailing;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final row = Material(
+      type: MaterialType.transparency,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: hubLinkRowMinHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.spaceSm),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: destructive ? colors.error : colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.spaceMd),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: destructive ? colors.error : colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (trailing != null)
+                    Icon(trailing, color: colors.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: Semantics(button: !link, link: link, child: row),
+    );
   }
 }
 

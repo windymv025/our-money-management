@@ -4636,5 +4636,121 @@
   "householdDeletedBody": "Chủ hộ đã xoá Hộ cùng mọi dữ liệu trên máy chủ. Dữ liệu của Hộ trên máy này sẽ được dọn.",
   "@householdDeletedBody": {
     "description": "Body of the screen shown when a household the user is in was deleted: the owner deleted it with all its data; its data on this device will be cleared."
+  },
+  "settingsAboutHeading": "Giới thiệu & pháp lý",
+  "@settingsAboutHeading": {
+    "description": "Settings: heading of the section with the privacy policy and withdrawing consent, before the account section."
+  },
+  "settingsAboutPrivacyPolicy": "Chính sách bảo mật",
+  "@settingsAboutPrivacyPolicy": {
+    "description": "Settings, about and legal section: opens the privacy policy in the browser."
+  },
+  "settingsAboutWithdrawConsent": "Rút lại đồng ý",
+  "@settingsAboutWithdrawConsent": {
+    "description": "Settings, about and legal section: opens the sheet that withdraws consent (usage statistics, error reports, or data processing, which means deleting the account)."
+  },
+  "withdrawConsentTitle": "Rút lại đồng ý",
+  "@withdrawConsentTitle": {
+    "description": "Title of the sheet that withdraws or gives consent again for each purpose."
+  },
+  "withdrawConsentBody": "Tắt một mục để ngừng gửi dữ liệu đó từ bây giờ. Mỗi lần đổi được lưu thành một bản ghi đồng ý mới.",
+  "@withdrawConsentBody": {
+    "description": "Withdraw consent sheet: turning a switch off stops sending that data from now on; each change is saved as a new consent record."
+  },
+  "withdrawConsentCoreTitle": "Rút lại đồng ý xử lý dữ liệu",
+  "@withdrawConsentCoreTitle": {
+    "description": "Withdraw consent sheet: row that withdraws consent to processing the user's data, which leads to deleting the account."
+  },
+  "withdrawConsentCoreBody": "App cần xử lý dữ liệu của bạn để hoạt động, nên rút lại nghĩa là xoá tài khoản.",
+  "@withdrawConsentCoreBody": {
+    "description": "Withdraw consent sheet: under the data processing row; the app needs the data to work, so withdrawing means deleting the account."
+  },
+  "deleteUserAccountAction": "Xoá tài khoản",
+  "@deleteUserAccountAction": {
+    "description": "Settings, account section: starts deleting the user's account (two steps); also the confirm button of the last step."
+  },
+  "deleteUserAccountTitle": "Xoá tài khoản?",
+  "@deleteUserAccountTitle": {
+    "description": "Title of step 1 of deleting the user's account."
+  },
+  "deleteUserAccountFromWithdrawBody": "Rút lại đồng ý xử lý dữ liệu nghĩa là xoá tài khoản.",
+  "@deleteUserAccountFromWithdrawBody": {
+    "description": "First sentence of step 1 of deleting the account when opened from withdrawing consent to data processing."
+  },
+  "deleteUserAccountDeletedBody": "Sẽ bị xoá hẳn: tài khoản đăng nhập, cài đặt, gợi ý ghi chú và Quỹ riêng của bạn ở mọi Hộ.",
+  "@deleteUserAccountDeletedBody": {
+    "description": "Step 1 of deleting the account: what is deleted for good."
+  },
+  "deleteUserAccountHouseholdsBody": "{count, plural, other{Hộ chỉ có mình bạn cũng bị xoá cùng mọi dữ liệu: {households}.}}",
+  "@deleteUserAccountHouseholdsBody": {
+    "description": "Step 1 of deleting the account: the households where the user is the only member are deleted too; households is their names, separated by commas.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "households": {
+        "type": "String",
+        "example": "Nhà Minh, Quỹ du lịch"
+      }
+    }
+  },
+  "deleteUserAccountKeptBody": "Được giữ lại: Giao dịch bạn đã ghi trong các Hộ còn người khác, người ghi hiện là “Thành viên cũ”; bằng chứng đồng ý và nhật ký thao tác (không chứa số tiền hay ghi chú), theo chính sách bảo mật.",
+  "@deleteUserAccountKeptBody": {
+    "description": "Step 1 of deleting the account: what is kept; the transactions the user recorded in households that others stay in show Former member as their author; the consent records and the action log, without amounts or notes, as the privacy policy says."
+  },
+  "deleteUserAccountPendingBody": "{count, plural, other{Còn {count} thay đổi trên máy này chưa đồng bộ. Xoá tài khoản bây giờ thì các thay đổi này sẽ bị bỏ.}}",
+  "@deleteUserAccountPendingBody": {
+    "description": "Added to step 1 of deleting the account when changes on this device (any household) are not on the server yet: deleting now drops them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteUserAccountOwnerLabel": "Chủ hộ mới của {household}",
+  "@deleteUserAccountOwnerLabel": {
+    "description": "Step 1 of deleting the account: label of the choice of the new owner of a household the user owns with other members; household is its name.",
+    "placeholders": {
+      "household": {
+        "type": "String",
+        "example": "Nhà Minh"
+      }
+    }
+  },
+  "deleteUserAccountOwnerAuto": "Tự động",
+  "@deleteUserAccountOwnerAuto": {
+    "description": "Step 1 of deleting the account: the default choice of the new owner, picked by the rule below it."
+  },
+  "deleteUserAccountOwnerRule": "Tự động: Người ghi vào Hộ sớm nhất; không có Người ghi thì Thành viên vào Hộ sớm nhất. Không bao giờ là Thành viên trẻ em.",
+  "@deleteUserAccountOwnerRule": {
+    "description": "Step 1 of deleting the account: the rule of the automatic choice of the new owner."
+  },
+  "deleteUserAccountLoading": "Đang tải các Hộ của bạn…",
+  "@deleteUserAccountLoading": {
+    "description": "Step 1 of deleting the account while the members of the user's households load; Continue stays off."
+  },
+  "deleteUserAccountHouseholdUnnamed": "Một Hộ",
+  "@deleteUserAccountHouseholdUnnamed": {
+    "description": "Step 1 of deleting the account: stands for a household whose name could not be read."
+  },
+  "deleteUserAccountFinalTitle": "Xoá hẳn tài khoản?",
+  "@deleteUserAccountFinalTitle": {
+    "description": "Title of step 2 (the last) of deleting the account."
+  },
+  "deleteUserAccountFinalBody": "Đây là bước cuối. Tài khoản và dữ liệu của bạn sẽ bị xoá ngay, rồi app đăng xuất khỏi máy này.",
+  "@deleteUserAccountFinalBody": {
+    "description": "Step 2 of deleting the account: the last step; everything goes at once and the app signs out of this device."
+  },
+  "deleteUserAccountReauthBody": "Vì an toàn, hãy đăng nhập lại để xoá tài khoản.",
+  "@deleteUserAccountReauthBody": {
+    "description": "Step 2 of deleting the account when the last sign-in is too old: the user must sign in again (Google, or the password field below)."
+  },
+  "deleteUserAccountDiscardAndDelete": "Bỏ thay đổi và xoá tài khoản",
+  "@deleteUserAccountDiscardAndDelete": {
+    "description": "Confirm button of step 2 of deleting the account while changes on this device would be dropped."
+  },
+  "deleteUserAccountNetworkRequired": "Cần mạng để xoá tài khoản.",
+  "@deleteUserAccountNetworkRequired": {
+    "description": "Snackbar on Settings when deleting the account cannot reach the server; followed by a Try again action."
   }
 }

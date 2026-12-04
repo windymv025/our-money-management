@@ -7,8 +7,10 @@ import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/presentation/auth/account_deletion_controller.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 
+import '../../support/fake_account_repository.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
@@ -33,10 +35,15 @@ class _FakeRestarter {
 
 /// The fakes of one test, around a container signed in as the test user.
 class _Harness {
-  new({FakeHouseholdRepository? households, this.useDefaultRestarter = false})
-    : households = households ?? FakeHouseholdRepository.owner();
+  new({
+    FakeHouseholdRepository? households,
+    FakeAccountRepository? account,
+    this.useDefaultRestarter = false,
+  }) : households = households ?? FakeHouseholdRepository.owner(),
+       account = account ?? FakeAccountRepository();
 
   final FakeHouseholdRepository households;
+  final FakeAccountRepository account;
   final bool useDefaultRestarter;
   final FakeAuthService auth = FakeAuthService.signedIn();
   final FakeMembersRepository members = FakeMembersRepository();
@@ -56,6 +63,7 @@ class _Harness {
           FakeUserSettingsRepository(),
         ),
         membersRepositoryProvider.overrideWithValue(members),
+        accountRepositoryProvider.overrideWithValue(account),
         localDataRepositoryProvider.overrideWithValue(localData),
         pendingChangesRepositoryProvider.overrideWithValue(pending),
         if (!useDefaultRestarter)
@@ -772,6 +780,64 @@ void main() {
 
         expect(harness.members.deletions, [testHouseholdId]);
       });
+    });
+
+    group('the account is being deleted (Story 5.4)', () {
+      test(
+        'a membership that ends while deleteAccount runs: no notice',
+        () async {
+          final harness = _Harness();
+          await harness.start();
+          final hold = harness.account.hold = Completer<void>();
+          final deletion = harness.container
+              .read(accountDeletionControllerProvider.notifier)
+              .deleteAccount(const {});
+          await pumpEventQueue();
+
+          await harness.end(testHouseholdId, MemberStatus.left);
+          await harness.markDeleted(testHouseholdId);
+
+          expect(harness.state, const HouseholdExitState());
+          expect(harness.members.deletions, isEmpty);
+          hold.complete();
+          await deletion;
+          expect(harness.states.map((state) => state.phase).toSet(), {
+            HouseholdExitPhase.idle,
+          });
+        },
+      );
+
+      test('with the tombstone: no notice, and no deletion of a household '
+          'is resumed', () async {
+        final harness = _Harness(
+          households: FakeHouseholdRepository.owner()
+            ..deleted.add(testHouseholdId),
+          account: FakeAccountRepository(deleted: true)
+            ..hold = Completer<void>(),
+        );
+        await harness.start();
+
+        await harness.end(testHouseholdId, MemberStatus.left);
+
+        expect(harness.state, const HouseholdExitState());
+        expect(harness.members.deletions, isEmpty);
+      });
+
+      test(
+        'a notice already showing goes away when the tombstone arrives',
+        () async {
+          final harness = _Harness();
+          await harness.start();
+          await harness.end(testHouseholdId, MemberStatus.left);
+          expect(harness.state.phase, HouseholdExitPhase.notice);
+          harness.account.hold = Completer<void>();
+
+          harness.account.emitDeleted();
+          await pumpEventQueue();
+
+          expect(harness.state, const HouseholdExitState());
+        },
+      );
     });
 
     test('left or removed stays "ended"', () async {

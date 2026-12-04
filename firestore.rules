@@ -139,15 +139,26 @@ service cloud.firestore {
     // Only that user reads the document; nobody lists users. A client may
     // change only these four fields, each to a valid value. Other fields
     // (for example a profile field, or the `deleted_at` tombstone that
-    // `deleteAccount` sets) are the server's; once `deleted_at` is set, every
-    // client write to this document is refused (spine AD-5). Nobody deletes
-    // it from a client.
+    // `deleteAccount` sets, Story 5.4) are the server's; once `deleted_at`
+    // is set, every client write to this document and to its `clock` and
+    // `note_suggestions` is refused (spine AD-5), since the ID token of a
+    // deleted account stays valid for up to an hour. `deleteAccount` keeps
+    // the document with only `deleted_at` and `server_updated_at`, so the
+    // refusal holds; the household paths refuse that uid already, as its
+    // memberships ended in the same commit. Nobody deletes it from a client.
     // The sub-collections `clock` and `note_suggestions` (Story 3.15) have
     // their own rules (below); every other sub-collection has none, so it is
     // denied.
     match /users/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
+      }
+
+      // The account has no `deleteAccount` tombstone (a missing document
+      // has none). One lookup, shared by the rules of the sub-collections.
+      function notDeleted() {
+        let user = /databases/$(database)/documents/users/$(uid);
+        return !exists(user) || get(user).data.get('deleted_at', null) == null;
       }
 
       function settingKeys() {
@@ -207,10 +218,12 @@ service cloud.firestore {
       // `users/{uid}/clock/now` with `{at: serverTimestamp()}` and reads it
       // back from the server, to tell a device whose clock runs fast apart.
       // It holds one timestamp and no personal data. Only that user reads
-      // and writes it; nobody lists or deletes it.
+      // and writes it, never once the account is deleted; nobody lists or
+      // deletes it.
       match /clock/{docId} {
         function validClock() {
           return isOwner()
+            && notDeleted()
             && docId == 'now'
             && request.resource.data.keys().hasOnly(['at'])
             && request.resource.data.keys().hasAll(['at'])
@@ -230,8 +243,9 @@ service cloud.firestore {
       // `id` (the document ID, a lowercase UUID v7), `household_id` (a
       // lowercase UUID v7), `text` (1 to 500 characters) and `last_used_at`
       // (a timestamp). The client writes whole documents (`set`, no merge).
-      // Only that user reads and writes them; a list needs a `limit` of at
-      // most 500. `id` and `household_id` never change. No client deletes
+      // Only that user reads and writes them, never once the account is
+      // deleted; a list needs a `limit` of at most 500. `id` and
+      // `household_id` never change. No client deletes
       // one (the reset comes with Story 13.4); `leaveHousehold` and
       // `removeMember` delete the suggestions of the household on the
       // server.
@@ -245,6 +259,7 @@ service cloud.firestore {
           let data = request.resource.data;
           let keys = ['id', 'household_id', 'text', 'last_used_at'];
           return isOwner()
+            && notDeleted()
             && data.keys().hasOnly(keys)
             && data.keys().hasAll(keys)
             && data.id == suggestionId

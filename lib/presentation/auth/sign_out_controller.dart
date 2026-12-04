@@ -91,6 +91,20 @@ class SignOutController extends _$SignOutController {
     return result.future;
   }
 
+  /// Signs out and clears the device at once, without waiting for the
+  /// pending changes: steps 1 to 4 of [signOut], where step 3 drops the
+  /// outbox. Only for an account that `deleteAccount` deleted (Story 5.4),
+  /// whose changes the server refuses anyway. A wait for the sync that
+  /// runs stops first. Returns `true` once the device is signed out and
+  /// cleared; `false` when signing out failed, or a sign-out is already
+  /// signing out. The phase stays [SignOutPhase.signingOut] until
+  /// [finish], like [signOut].
+  Future<bool> signOutWithoutSync() {
+    if (state == SignOutPhase.signingOut) return Future.value(false);
+    _stopWaiting(result: false);
+    return _run();
+  }
+
   /// Stops waiting for the sync, or forgets a failure: back to
   /// [SignOutPhase.idle] without signing out. Does nothing while signing
   /// out, which cannot be stopped.

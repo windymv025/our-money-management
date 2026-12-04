@@ -29,7 +29,7 @@
 import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 
-import { defineCommand, type CommandAuth } from '../command/define_command.ts';
+import { defineCommand, type CommandAuth, type CommandWrites } from '../command/define_command.ts';
 import { requireHouseholdPermission } from '../command/household_access.ts';
 import { HOUSEHOLDS_COLLECTION } from './create_household.ts';
 import { NOTE_SUGGESTIONS_COLLECTION, USERS_COLLECTION } from './end_membership.ts';
@@ -120,23 +120,56 @@ export const deleteHousehold = defineCommand<DeleteHouseholdRequest, Record<stri
     const members = await writes.query(householdRef.collection('members'));
 
     // Every read is done: the tombstones and the job follow.
-    const now = FieldValue.serverTimestamp();
-    writes.update(householdRef, { deleted_at: now });
-    for (const member of members.docs) {
-      writes.update(member.ref, { household_deleted_at: now });
-    }
-    writes.set(jobRef, {
-      kind: DELETE_HOUSEHOLD_JOB_KIND,
-      household_id: hid,
+    writeHouseholdDeletion({
+      db,
+      writes,
+      householdId: hid,
+      memberUids: members.docs.map((member) => member.id),
       uid,
-      member_uids: members.docs.map((member) => member.id),
-      status: 'running',
-      created_at: now,
     });
     return {};
   },
   afterCommit: ({ db, data }) => runHouseholdDeletion(db, data.householdId),
 });
+
+/** What [writeHouseholdDeletion] needs. */
+export interface HouseholdDeletion {
+  readonly db: Firestore;
+  readonly writes: CommandWrites;
+  readonly householdId: string;
+  /** The uid of every member document of the household, whatever its status. */
+  readonly memberUids: readonly string[];
+  /** The caller, who alone may continue the job. */
+  readonly uid: string;
+}
+
+/**
+ * Writes the tombstones of household [HouseholdDeletion.householdId] and its
+ * job, inside the Command's transaction, after every read:
+ * `households/{hid}.deleted_at`, `household_deleted_at` on every member
+ * document of [HouseholdDeletion.memberUids], and
+ * `jobs/delete_household:{hid}` with `status: 'running'`, which
+ * [runHouseholdDeletion] then runs after the commit. Shared by
+ * `deleteHousehold` and `deleteAccount` (a household the caller is the
+ * only active member of, Story 5.4).
+ */
+export function writeHouseholdDeletion(deletion: HouseholdDeletion): void {
+  const { db, writes, householdId, memberUids, uid } = deletion;
+  const householdRef = db.collection(HOUSEHOLDS_COLLECTION).doc(householdId);
+  const now = FieldValue.serverTimestamp();
+  writes.update(householdRef, { deleted_at: now });
+  for (const memberUid of memberUids) {
+    writes.update(householdRef.collection('members').doc(memberUid), { household_deleted_at: now });
+  }
+  writes.set(deleteHouseholdJobRef(db, householdId), {
+    kind: DELETE_HOUSEHOLD_JOB_KIND,
+    household_id: householdId,
+    uid,
+    member_uids: [...memberUids],
+    status: 'running',
+    created_at: now,
+  });
+}
 
 /**
  * Runs the job that hard-deletes household [householdId], as described at

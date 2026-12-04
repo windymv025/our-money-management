@@ -386,6 +386,55 @@ Nothing runs the job on its own: no trigger, no scheduler.
   deletes it; the CI web run skips it (the restart reloads the page).
 - **Not deployed yet** to `dev` or `prod`.
 
+## Deleting an account (Story 5.4)
+
+A user deletes their own account from S34 › Tài khoản › Xoá tài khoản (or
+"Rút lại đồng ý xử lý dữ liệu" in S34 › Giới thiệu & pháp lý) through the
+Command `deleteAccount` (`functions/src/commands/delete_account.ts`), after
+a sign-in within the last 5 minutes, with `{new_owners}` (the new owner
+chosen per household; a household left out gets the editor who joined
+first, or else the member who joined first, never a child). In one
+transaction it writes `users/{uid}` as `{deleted_at}` only, ends every
+active membership (`status: left`, `display_name: "Thành viên cũ"`, the
+owner role handed over), deletes as `deleteHousehold` every household where
+the user is alone, and writes the job `jobs/delete_account:{uid}`
+(`status: running`, the households and private zones to delete). After the
+commit, in the same call (timeout 540 seconds), it revokes the refresh
+tokens, deletes the private zones and those households (and finishes the
+deletion of a household of the user that stopped halfway), every
+sub-collection of `users/{uid}` and `invite_attempts/{uid}`, then the Auth
+account, and marks the job `done`. A second call (no new sign-in needed)
+continues an interrupted job. `consents/*` and `audit_log` stay.
+
+- **Template:** `defineCommand` refuses every other Command with
+  `permission-denied` for a uid whose `users/{uid}` has `deleted_at` (its ID
+  token stays valid for up to an hour); only `deleteAccount` runs
+  (`allowsDeletedCaller`).
+- **Rules:** `users/{uid}/clock` and `users/{uid}/note_suggestions` refuse
+  writes once `users/{uid}` has `deleted_at`, like `users/{uid}` itself; the
+  household paths refuse the uid because its memberships are no longer
+  `active`.
+- **What stays, with no end date yet:** the tombstone `users/{uid}` (only
+  `deleted_at` and `server_updated_at`), the job (the uid, its status and
+  times), `consents/*` and the `audit_log` rows hold the uid and no name,
+  email or amount. How long they are kept is still open (PRD Q7): Vuong
+  settles it with legal advice and the privacy policy states it (Story 5.5)
+  before the first release.
+- **Tests:** `functions/test/delete_account.test.ts` needs the Auth
+  Emulator too (port 9099 of `firebase.json`; `emulators:exec` and
+  `emulators:start` start it), where it creates and deletes the test users.
+- **On the device:** done, the device is cleared without waiting for the
+  sync (the outbox is dropped) and opens S1, without the notices of the
+  households that ended. An app that opens on an account with the tombstone
+  calls `deleteAccount` once to continue the job, then clears the device.
+- **Withdrawing consent:** S34 › Giới thiệu & pháp lý › Rút lại đồng ý turns
+  usage statistics or error reports off with one `recordConsent` call (new
+  records, the old ones untouched); withdrawing consent to data processing
+  is deleting the account.
+- **Deploy:** the functions and the rules, for example
+  `--only functions,firestore:rules --project dev`.
+- **Not deployed yet** to `dev` or `prod`.
+
 ## Live sync and offline (Story 2.8)
 
 Every household screen reads through Firestore listeners, so a change made

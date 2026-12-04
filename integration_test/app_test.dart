@@ -24,6 +24,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/data/device/shared_preferences_collapsed_groups_repository.dart';
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
+import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
@@ -1144,6 +1145,21 @@ void main() {
     await _pumpUntilFound(tester, find.byType(AppShell));
     expect(FirebaseAuth.instance.currentUser?.email, email);
     await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
+
+    // Story 5.4, the last step: S34 › About & legal › Withdraw consent shows
+    // the optional consents (closed again), then S34 › Account › Delete
+    // account: step 1, step 2 (the password when asked), and the account
+    // is deleted: S1, and the server keeps only the tombstone of
+    // users/{uid}. Android only, like the sign-in again above.
+    if (!kIsWeb && await _commandIsLoaded(deleteAccountCommand)) {
+      await _deleteAccount(
+        tester,
+        binding,
+        l10nEn,
+        uid: uid,
+        password: password,
+      );
+    }
   });
 }
 
@@ -5856,6 +5872,92 @@ Future<void> _deleteTestHousehold(
   // Back to the hub.
   container().read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 5.4: S34 › "Withdraw consent" (screenshot), closed; then
+/// "Delete account": step 1 (screenshot), step 2 (signing in again with
+/// [password] when asked; screenshot), and the app is on S1, signed out,
+/// with `users/{uid}` holding `deleted_at` on the server.
+Future<void> _deleteAccount(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String uid,
+  required String password,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  container.read(routerProvider).go(AppRoutes.settings);
+  await _pumpUntilFound(tester, find.byType(SettingsScreen));
+
+  // Withdraw consent: the sheet, then closed without a change.
+  final withdrawRow = find.byKey(const ValueKey('settings-withdraw-consent'));
+  await _pumpUntilFound(tester, withdrawRow);
+  await _tap(tester, withdrawRow);
+  final sheet = find.byKey(const ValueKey('withdraw-consent-sheet'));
+  await _pumpUntilFound(tester, sheet);
+  expect(
+    find.descendant(
+      of: sheet,
+      matching: find.text(l10n.withdrawConsentCoreTitle),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '34a-withdraw-consent');
+  await _tap(
+    tester,
+    find.descendant(of: sheet, matching: find.text(l10n.commonClose)),
+  );
+  await _pumpUntil(tester, () => sheet.evaluate().isEmpty);
+
+  // Delete account: step 1, then step 2.
+  final step1 = find.byKey(const ValueKey('delete-account-step-1'));
+  final step2 = find.byKey(const ValueKey('delete-account-step-2'));
+  await _tap(tester, find.byKey(const ValueKey('settings-delete-account')));
+  await _pumpUntilFound(tester, step1);
+  final goOn = find.byKey(const ValueKey('delete-account-continue'));
+  await _pumpUntil(
+    tester,
+    () => tester.widget<TextButton>(goOn).onPressed != null,
+  );
+  expect(
+    find.descendant(
+      of: step1,
+      matching: find.textContaining(l10n.deleteUserAccountDeletedBody),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '34b-delete-account-step-1');
+  await _tap(tester, goOn);
+  await _pumpUntilFound(tester, step2);
+  final confirm = find.byKey(const ValueKey('delete-account-confirm'));
+  await _pumpUntil(
+    tester,
+    () => tester.widget<TextButton>(confirm).onPressed != null,
+  );
+  final passwordField = find.byKey(const ValueKey('delete-account-password'));
+  if (passwordField.evaluate().isNotEmpty) {
+    await tester.enterText(
+      find.descendant(of: passwordField, matching: find.byType(TextField)),
+      password,
+    );
+    await tester.pumpAndSettle();
+  }
+  await takeScreenshot(binding, tester, '34c-delete-account-step-2');
+  await _tap(tester, confirm);
+
+  // The device is cleared and the app is on S1.
+  await _pumpUntilFound(
+    tester,
+    find.byType(SignInScreen),
+    timeout: const Duration(seconds: 90),
+  );
+  expect(FirebaseAuth.instance.currentUser, isNull);
+  await takeScreenshot(binding, tester, '34d-account-deleted');
+  final user = await FirestoreRest(_emulator.emulatorHost!)
+      .get('$usersCollection/$uid');
+  expect(user?['deleted_at'], isNotNull);
 }
 
 /// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›
