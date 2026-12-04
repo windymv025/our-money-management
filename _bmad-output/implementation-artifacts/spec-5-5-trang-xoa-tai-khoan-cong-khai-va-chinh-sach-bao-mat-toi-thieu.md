@@ -5,7 +5,7 @@ created: '2026-12-04'
 baseline_revision: '4852e3772b95deb7f8c4d1673afea454578b709c'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-5-4-xoa-tai-khoan-trong-app-va-rut-lai-dong-y.md'
@@ -147,6 +147,47 @@ deferred: []
   - `[false]` `[reject]` (Intent) Q7 lẽ ra phải chặn story — AC tự ghi "(Deferred, Q7)" và "trước khi phát hành" (Story 5.6); trang có dấu `RELEASE-GATE Q7`.
   - `[low]` `[reject]` (Intent) `isNewAccount` chỉ được test bằng mock — Google sign-in không chạy được trên Auth Emulator; adapter được test với `UserCredential` giả có `additionalUserInfo`.
 
+### 2026-12-04 — Review pass (follow-up)
+- verdicts: 37 findings — high 0, medium 1, low 26, false 10, maybe-false 0
+- findings:
+  - `[low]` `[reject]` (Blind) Chọn nhầm tài khoản Google chưa từng dùng OurMoney thì thấy "Tài khoản này đã được xoá" — Intent ghi đúng hành vi này cho tài khoản "chưa từng dùng OurMoney"; tài khoản vừa tạo thật sự đã bị xoá, tài khoản thật không bị đụng.
+  - `[low]` `[reject]` (Blind) Ai mở `/delete-account/done` khi chưa đăng nhập cũng thấy "đã xoá" — hàng I/O của intent quy định đúng như vậy; lượt trước đã thêm "Xoá một tài khoản khác" để thoát.
+  - `[low]` `[reject]` (Blind) "Quên mật khẩu?" không quay lại S8 — carried: trùng dòng "Quên mật khẩu? rời S8, đặt lại xong về S1" lượt trước; code không đổi.
+  - `[medium]` `[patch]` (Blind) Trước khi đăng nhập, S8 không nêu các bước, dữ liệu bị xoá / được giữ và thời hạn mà Google Play đòi ở trang xoá tài khoản — Vá: dưới câu giới thiệu (mọi trạng thái trừ "đã xoá") thêm `deleteAccountPageHowTo` (các bước, xoá ngay, Hộ chỉ có mình bạn, sao lưu ≤ 14 ngày) và dùng lại `deleteUserAccountDeletedBody`, `deleteUserAccountKeptBody`; test widget kiểm ba đoạn; golden Windows cập nhật.
+  - `[low]` `[reject]` (Blind) Phiên bản điều khoản và ngày trên trang viết cứng — carried: trùng dòng "Phiên bản điều khoản/ngày trên trang không gắn với `config/app.policy_version`" lượt trước.
+  - `[low]` `[patch]` (Blind) Chính sách không nói ai xem được dữ liệu — Vá: mục "Hộ và Thành viên" thêm: sổ chung được Thành viên xem theo vai trò; Quỹ riêng và Giao dịch trong đó chỉ mình bạn xem, kể cả Chủ hộ; test kiểm câu.
+  - `[false]` `[reject]` (Blind) Lời hứa bản song ngữ không có ai theo dõi — PRD CR-2 xếp "Bản đầy đủ song ngữ trên website: P2".
+  - `[low]` `[reject]` (Blind) URL `http://` cấu hình sai bị lặng lẽ thay bằng trang mặc định; S8 chưa đăng nhập luôn dùng mặc định — người dùng vẫn mở được chính sách thật của app thay vì thông báo lỗi; nửa S8 chưa đăng nhập là carried (lượt trước bác).
+  - `[low]` `[reject]` (Blind) Xoá tài khoản Google mới chạy cả Command (xác ghi, audit); lỗi không phải mạng thì tài khoản mới còn — carried: hai dòng tương ứng lượt trước (bác xác ghi/audit; vá câu chữ, nút "Xoá tài khoản" vẫn dùng được).
+  - `[low]` `[reject]` (Blind) Test web của `privacyPolicyUrlProvider` tự override origin, tham số `isWeb` không có tác dụng — nhánh web của `inviteLinkOrigin` đã có `test/app/invite_link_origin_test.dart`; provider chỉ ghép hai nguồn, test không che lỗi nào.
+  - `[low]` `[reject]` (Blind) Không có test xoá từ S8 khi là Chủ hộ Hộ có người khác, hay automation cho Google tự xoá — `accountDeletionPreview` (`account_deletion_controller.dart:69`) chỉ phụ thuộc đăng nhập và provider Hộ, không phụ thuộc khung app; luồng S37 cho Chủ hộ đã có `delete_account_flow_test.dart` (5.4); Google không chạy trên Auth Emulator (carried).
+  - `[low]` `[reject]` (Blind) Golden mỏng (chỉ chưa đăng nhập, Windows) — carried: trùng dòng "golden chỉ trạng thái chưa đăng nhập"; golden Linux là việc của epic QA (batch).
+  - `[low]` `[reject]` (Blind) `defaultPrivacyPolicyUrl` dùng đường tuyệt đối còn `sw.js` dùng đường tương đối, lệch khi `--base-href` không phải gốc — app phục vụ ở gốc tên miền; giả định chưa xảy ra.
+  - `[low]` `[reject]` (Blind) `isNewAccount` nằm trong `==`/`hashCode` của `AuthUser` — intent quy định đúng như vậy.
+  - `[low]` `[patch]` (Blind) Chính sách thiếu IP, thiết bị/trình duyệt, thời điểm tạo tài khoản/đăng nhập; không có câu về trẻ em — Vá: thêm mục "Dữ liệu kỹ thuật khi kết nối"; test kiểm "địa chỉ IP". Câu về trẻ em: không vá — là quyết định chính sách của Vuong (Story 5.6, đối tượng người dùng trên Play).
+  - `[low]` `[patch]` (Blind) Câu tiếng Anh `deleteAccountPageDeletedBody` "households others stay in" khó đọc — Vá: "households that still have other members".
+  - `[false]` `[reject]` (Blind) Hai ảnh `35b-…` (signed-in, wrong) làm GIF nhập nhằng — hai nhánh loại trừ nhau (nhánh đã đăng nhập `return` trước nhánh sai đăng nhập), một lần chạy chỉ có một ảnh `35b`.
+  - `[low]` `[reject]` (Blind) S8 không đặt tiêu đề tab — tab vẫn mang tên app OurMoney; tác hại không đáng kể, sửa cần thêm widget.
+  - `[low]` `[reject]` (Edge) "Quên mật khẩu?" về S1 — carried, như trên.
+  - `[low]` `[reject]` (Edge) `signOutWithoutSync` lỗi sau `cleaning`: báo đã xoá mà vẫn đăng nhập, URL kẹt `/done` — carried: trùng dòng Edge lượt trước.
+  - `[low]` `[reject]` (Edge) S8 chưa đăng nhập không dùng URL cấu hình — carried: trùng dòng Blind lượt trước.
+  - `[low]` `[reject]` (Edge, claim) E2E web không bao giờ thấy S8 đã đăng nhập như Tasks nói — trên web Firestore đã terminate tới lần tải lại nên test không đăng nhập lại được (`integration_test/app_test.dart:1126`); code đúng với doc comment, chỉ bản ghi spec lệch; sửa là sửa spec (bị loại). Auto Run Result lượt này ghi đúng phạm vi.
+  - `[low]` `[reject]` (Verification, other) Bản ghi spec nói bước xoá từ S8 chạy cả web — cùng gốc dòng trên; `canDeleteAccount` luôn `false` trên web; sửa là sửa spec (bị loại); ghi đúng ở Auto Run Result lượt này.
+  - `[false]` `[reject]` (Intent) Câu "đã xoá" thêm phần ngoại lệ so với câu chữ của intent — thêm đúng sự thật (vá lượt trước), không có hậu quả xấu.
+  - `[false]` `[reject]` (Intent) Nút "Xoá một tài khoản khác" so với "Không nút xoá" — nút chỉ mở lại form đăng nhập, không xoá gì.
+  - `[false]` `[reject]` (Intent) Trang chính sách thêm App Check, Analytics, đăng nhập Google — đều có thật trong repo (`firebase_backend_initializer.dart`, `firebase_analytics`).
+  - `[false]` `[reject]` (Intent) Dấu `RELEASE-GATE contact` và ba mục deferred-work — không có hậu quả xấu; ghi lại việc của Vuong trước phát hành.
+  - `[false]` `[reject]` (Intent) `web/sw.js` đổi ngoài intent — cần để `/privacy/` không bị trả vỏ app (vá lượt trước).
+  - `[false]` `[reject]` (Intent) Đường "Hộ › Cài đặt › …" khác câu chữ intent — đúng đường thật trong app (vá lượt trước).
+  - `[low]` `[reject]` (Intent) URL `http` cấu hình giờ rơi về trang mặc định thay vì báo lỗi — cùng dòng Blind tương ứng.
+  - `[false]` `[reject]` (Intent) Luồng trạng thái đăng nhập lỗi coi như chưa đăng nhập — người dùng vẫn đăng nhập được, không kẹt vòng tiến độ.
+  - `[low]` `[reject]` (Intent) Đổi địa chỉ `/done` và tải lại chưa test trong trình duyệt thật — cùng gốc dòng E2E web; web không đăng nhập lại được sau terminate.
+  - `[low]` `[reject]` (Intent) Google tạo tài khoản mới không có integration test — carried: trùng dòng "`isNewAccount` chỉ được test bằng mock".
+  - `[low]` `[reject]` (Intent) Tài khoản có xác ghi chỉ có test widget — `_resume` là code 5.4 có test riêng; integration cần helper gieo xác ghi mới.
+  - `[low]` `[reject]` (Intent) Link chính sách trên web chỉ test qua override — cùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Intent) Trang `/privacy/` không được kiểm ở `build/web`/HTTP — carried: trùng dòng "Không test nào kiểm URL được phục vụ thật".
+  - `[false]` `[reject]` (Intent) Thiếu golden Linux — batch mode giao golden Linux cho bước epic QA.
+
 ## Design Notes
 
 - **S8 là route Flutter, không phải trang JS riêng:** dùng lại đăng nhập, App Check, ARB, hai bước S37 và Command của 5.4 mà không chép cấu hình Firebase sang một trang khác; cùng Worker nên cùng tên miền (CR-10). Trang chính sách thì tĩnh: tải nhanh, không cần JS, người duyệt Google Play đọc được.
@@ -206,3 +247,23 @@ Status: done
 - Email đã xoá chỉ thấy "Email hoặc mật khẩu không đúng" (không lộ email có tồn tại).
 - Google sign-in trên S8 tạo rồi xoá ngay tài khoản mới; nếu lần xoá đó lỗi và người dùng đóng tab, tài khoản Auth mới còn lại cho tới khi họ quay lại xoá.
 - Chưa deploy; chỉ có Worker `dev` (CD sau khi merge sẽ đưa trang lên `dev`).
+
+### Lượt review tiếp (follow-up), 2026-12-04
+
+**Thay đổi:** S8 nêu ngay dưới câu giới thiệu (trước khi đăng nhập) các bước xoá, dữ liệu bị xoá, dữ liệu được giữ và hạn sao lưu ≤ 14 ngày, như Google Play đòi ở trang xoá tài khoản; chính sách bảo mật thêm ai xem được dữ liệu (sổ chung theo vai trò, Quỹ riêng chỉ mình bạn) và dữ liệu kỹ thuật khi kết nối (IP, thiết bị/trình duyệt, thời điểm tạo tài khoản và đăng nhập gần nhất); sửa câu tiếng Anh `deleteAccountPageDeletedBody`.
+
+**File thay đổi:**
+- `lib/presentation/auth/public_delete_account_screen.dart` — ba đoạn "cách xoá / bị xoá / giữ lại" dưới câu giới thiệu.
+- `lib/l10n/app_vi.arb`, `app_en.arb` — `deleteAccountPageHowTo` mới; sửa câu tiếng Anh `deleteAccountPageDeletedBody`.
+- `web/privacy/index.html` — ai xem được dữ liệu; dữ liệu kỹ thuật khi kết nối.
+- `test/presentation/auth/public_delete_account_screen_test.dart`, `test/web/privacy_page_test.dart` — kiểm các đoạn mới; `test/presentation/auth/goldens/windows/public_delete_account_compact.png` cập nhật.
+
+**Review:** 37 phát hiện (high 0, medium 1, low 26, false 10, maybe-false 0). Đã vá 4 (medium 1, low 3). Hoãn: không có. Bác: 10 false và 23 low, lý do ở Review Triage Log (nhiều dòng carried từ lượt trước).
+
+**Sửa bản ghi lượt trước:** automation test web chỉ chụp S8 khi chưa đăng nhập; đăng nhập, xoá từ S8 và đổi địa chỉ sang `/delete-account/done` chỉ có ở Android (xoá từ S8) và test widget (đổi địa chỉ, tải lại), vì Firestore web đã terminate tới lần tải lại.
+
+**Khuyến nghị review tiếp:** `false` — lượt follow-up không vá mục high nào (đã vá: medium 1, low 3).
+
+**Kiểm tra đã chạy (batch mode):** `dart format --set-exit-if-changed` trên 3 file Dart đã đổi — 0 đổi; `flutter analyze` — No issues found; `dart run tool/check_imports.dart` — OK; `flutter test --update-goldens test/presentation/auth/public_delete_account_golden_test.dart` (Windows); `flutter test test/presentation/auth/public_delete_account_screen_test.dart test/web test/l10n test/presentation/auth/public_delete_account_golden_test.dart` — qua (gồm 200% chữ ở 360 px cho vi/en). Không chạy: full suites (script chạy sau phiên), automation Android/web (deferred to epic QA), golden Linux (epic QA).
+
+**Rủi ro còn lại:** như lượt trước; thêm: câu về trẻ em / đối tượng người dùng trong chính sách là quyết định của Vuong, cùng mục An toàn dữ liệu trên Play (Story 5.6).

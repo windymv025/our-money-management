@@ -32,8 +32,9 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// shell and every sign-in, consent or household redirect, so someone who
 /// removed the app can still delete their account.
 ///
-/// Under the title, the intro and the privacy policy link, it shows, in
-/// this order of priority:
+/// Under the title, the intro (until deleted: the steps, what is deleted and
+/// what is kept) and the privacy policy link, it shows, in this order of
+/// priority:
 ///
 /// 1. **Deleted**, once this page saw the deletion reach
 ///    [AccountDeletionPhase.cleaning], or at [AppRoutes.deleteAccountDone]
@@ -236,6 +237,21 @@ class _PublicDeleteAccountScreenState
             l10n.deleteAccountPageIntro,
             style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
           ),
+          // The steps, what is deleted and what is kept, as Google Play asks
+          // of this page, before anyone signs in.
+          for (final text in [
+            l10n.deleteAccountPageHowTo,
+            l10n.deleteUserAccountDeletedBody,
+            l10n.deleteUserAccountKeptBody,
+          ]) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            Text(
+              text,
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceLg),
         ],
         ...content,

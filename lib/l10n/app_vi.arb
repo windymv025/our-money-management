@@ -4761,6 +4761,10 @@
   "@deleteAccountPageIntro": {
     "description": "Intro of S8, the public account deletion page: what it does and which account to sign in with."
   },
+  "deleteAccountPageHowTo": "Cách xoá: đăng nhập, chạm “Xoá tài khoản” rồi xác nhận hai bước. Việc xoá diễn ra ngay, không có thời gian chờ; Hộ chỉ có mình bạn cũng bị xoá cùng mọi dữ liệu. Bản sao lưu máy chủ tự hết trong tối đa 14 ngày.",
+  "@deleteAccountPageHowTo": {
+    "description": "S8 under the intro, before the deletion: the steps, that the deletion happens at once (households with only the user go too) and when the server backups expire. Followed by what is deleted and what is kept, as Google Play asks of the deletion page."
+  },
   "deleteAccountPageSignedInAs": "Đang đăng nhập: {account}",
   "@deleteAccountPageSignedInAs": {
     "description": "S8 once signed in: the email of the signed-in account, or its name when it has no email.",

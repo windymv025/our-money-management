@@ -111,6 +111,10 @@ void main() {
       expect(_page(), findsOneWidget);
       expect(find.text(vi.deleteAccountPageTitle), findsOneWidget);
       expect(find.text(vi.deleteAccountPageIntro), findsOneWidget);
+      // The steps, what is deleted and what is kept, before signing in.
+      expect(find.text(vi.deleteAccountPageHowTo), findsOneWidget);
+      expect(find.text(vi.deleteUserAccountDeletedBody), findsOneWidget);
+      expect(find.text(vi.deleteUserAccountKeptBody), findsOneWidget);
       expect(find.text(vi.settingsAboutPrivacyPolicy), findsOneWidget);
       _expectSignedOutForm(vi);
       expect(find.text(vi.authCreateAccountWithEmail), findsNothing);
