@@ -46,31 +46,34 @@ String reportRangeKindLabel(AppLocalizations l10n, ReportRangeKind kind) =>
     };
 
 /// The line under the range of [view]: "Kỳ bắt đầu ngày 5" for a period,
-/// "Tuần", "Năm 2026", or "Tuỳ chọn".
+/// "Tuần", "Năm 2026", or "Tuỳ chọn" ([reportRangeCaption]).
 String bookRangeCaption(AppLocalizations l10n, BookView view) =>
-    switch (view.kind) {
-      ReportRangeKind.week => l10n.bookRangeWeek,
-      ReportRangeKind.period => l10n.bookRangeCaptionPeriod(
-        view.periodStartDay,
-      ),
-      ReportRangeKind.year => l10n.bookRangeCaptionYear(
-        '${yearOf(view.range.first, startDay: view.periodStartDay)}',
-      ),
-      ReportRangeKind.custom => l10n.bookRangeCustom,
-    };
+    reportRangeCaption(l10n, view.kind, view.range, view.periodStartDay);
+
+/// The line under a range of [kind] ([range], periods from day
+/// [periodStartDay]): "Kỳ bắt đầu ngày 5" for a period, "Tuần", "Năm 2026"
+/// (the year of its first day), or "Tuỳ chọn".
+String reportRangeCaption(
+  AppLocalizations l10n,
+  ReportRangeKind kind,
+  DayRange range,
+  int periodStartDay,
+) => switch (kind) {
+  ReportRangeKind.week => l10n.bookRangeWeek,
+  ReportRangeKind.period => l10n.bookRangeCaptionPeriod(periodStartDay),
+  ReportRangeKind.year => l10n.bookRangeCaptionYear(
+    '${yearOf(range.first, startDay: periodStartDay)}',
+  ),
+  ReportRangeKind.custom => l10n.bookRangeCustom,
+};
 
 String _day(CalendarDay day, AppLanguage language) =>
     formatDay(day.year, day.month, day.day, language);
 
-/// DESIGN `period-selector` of the book (UX-DR187, UX-DR188): `‹ range ›`
-/// on `surface-container-low`. The range ("05/11/2026 – 04/12/2026", with
-/// a calendar icon and a caption such as "Kỳ bắt đầu ngày 5") is a button
-/// read "{kind}, {range}. Đổi khoảng" that opens the sheet "Khoảng báo
-/// cáo" (Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn, the kind shown checked with
-/// its range under it); "Tuỳ chọn" then opens the date range picker. ‹ and
-/// › go one range back and forth ([BookSelection.step]), with a tooltip
-/// that names the kind ("Kỳ trước", "Tuần sau"…). No swipe changes the
-/// range.
+/// DESIGN `period-selector` of the book (UX-DR187, UX-DR188): the
+/// [ReportRangeSelector] of the book's range ([BookSelection.step],
+/// [BookSelection.selectKind], [BookSelection.selectCustom]), with the keys
+/// `book-period-…` and `book-range-<kind>`.
 ///
 /// In the "Tháng" view the range is always a year ("Năm 2026" under it):
 /// ‹ and › go year by year ("Năm trước", "Năm sau"), and the range is not
@@ -85,19 +88,94 @@ class BookPeriodSelector extends ConsumerWidget {
   final BookView view;
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) => ReportRangeSelector(
+    range: view.range,
+    kind: view.kind,
+    caption: bookRangeCaption(AppLocalizations.of(context), view),
+    today: view.today,
+    // "Tháng" always shows a year: ‹ and › go year by year, and the range
+    // is not a button. An expanded window has no switcher: there the range
+    // stays a button, the way out of the year.
+    byYear:
+        view.mode == BookViewMode.month &&
+        windowClassOf(context) != WindowClass.expanded,
+    keyPrefix: 'book',
+    onStep: (step) =>
+        ref.read(bookSelectionProvider.notifier).step(step, shown: view),
+    onKind: (kind) =>
+        ref.read(bookSelectionProvider.notifier).selectKind(kind, shown: view),
+    onCustom: (range) =>
+        ref.read(bookSelectionProvider.notifier).selectCustom(range),
+  );
+}
+
+/// DESIGN `period-selector` (UX-DR187, UX-DR188) of the book and of the
+/// reports: `‹ range ›` on `surface-container-low`. The [range]
+/// ("05/11/2026 – 04/12/2026", with a calendar icon and [caption] under it,
+/// such as "Kỳ bắt đầu ngày 5") is a button read "{kind}, {range}. Đổi
+/// khoảng" that opens the sheet "Khoảng báo cáo" (Tuần · Tháng (Kỳ) · Năm ·
+/// Tuỳ chọn, [kind] checked with its range under it): another kind goes to
+/// [onKind]; "Tuỳ chọn" opens the date range picker (from the range shown,
+/// [today] marked), whose days go to [onCustom]. Closing either changes
+/// nothing. ‹ and › call [onStep] with −1 and 1, with a tooltip that names
+/// the kind ("Kỳ trước", "Tuần sau"…). No swipe changes the range.
+///
+/// With [byYear] the range is not a button, read "{kind}, {range}".
+///
+/// Its keys start with [keyPrefix]: `<prefix>-period-range`,
+/// `<prefix>-period-caption`, `<prefix>-period-label`,
+/// `<prefix>-period-previous`, `<prefix>-period-next`, and the rows of the
+/// sheet `<prefix>-range-<kind>`.
+class ReportRangeSelector extends ConsumerWidget {
+  /// Creates the selector of [range].
+  const new({
+    super.key,
+    required this.range,
+    required this.kind,
+    required this.caption,
+    required this.today,
+    required this.keyPrefix,
+    required this.onStep,
+    required this.onKind,
+    required this.onCustom,
+    this.byYear = false,
+  });
+
+  /// The days shown.
+  final DayRange range;
+
+  /// The kind of [range].
+  final ReportRangeKind kind;
+
+  /// The line under the range ([reportRangeCaption]).
+  final String caption;
+
+  /// Today, on the device's calendar.
+  final CalendarDay today;
+
+  /// Whether the range is not a button (the book's "Tháng" view).
+  final bool byYear;
+
+  /// The start of every key.
+  final String keyPrefix;
+
+  /// Called with −1 for ‹ and 1 for ›.
+  final ValueChanged<int> onStep;
+
+  /// Called with the kind chosen in the sheet, never
+  /// [ReportRangeKind.custom].
+  final ValueChanged<ReportRangeKind> onKind;
+
+  /// Called with the days chosen in the date range picker.
+  final ValueChanged<DayRange> onCustom;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final language = ref.watch(appLanguageProvider);
     final colors = context.appColors;
-    final range = bookRangeText(l10n, language, view.range);
-    final caption = bookRangeCaption(l10n, view);
+    final rangeText = bookRangeText(l10n, language, range);
     const labelRadius = BorderRadius.all(Radius.circular(AppRadius.base));
-    // "Tháng" always shows a year: ‹ and › go year by year, and the range
-    // is not a button. An expanded window has no switcher: there the range
-    // stays a button, the way out of the year.
-    final byYear =
-        view.mode == BookViewMode.month &&
-        windowClassOf(context) != WindowClass.expanded;
     final label = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
       child: Padding(
@@ -119,8 +197,8 @@ class BookPeriodSelector extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.spaceXs),
                 Flexible(
                   child: Text(
-                    range,
-                    key: const ValueKey('book-period-range'),
+                    rangeText,
+                    key: ValueKey('$keyPrefix-period-range'),
                     textAlign: TextAlign.center,
                     style: AppTypography.labelLg.copyWith(
                       color: colors.onSurface,
@@ -132,7 +210,7 @@ class BookPeriodSelector extends ConsumerWidget {
             ),
             Text(
               caption,
-              key: const ValueKey('book-period-caption'),
+              key: ValueKey('$keyPrefix-period-caption'),
               textAlign: TextAlign.center,
               style: AppTypography.labelMd.copyWith(
                 color: colors.onSurfaceVariant,
@@ -152,32 +230,30 @@ class BookPeriodSelector extends ConsumerWidget {
         child: Row(
           children: [
             IconButton(
-              key: const ValueKey('book-period-previous'),
-              tooltip: l10n.bookRangePrevious(view.kind.name),
+              key: ValueKey('$keyPrefix-period-previous'),
+              tooltip: l10n.bookRangePrevious(kind.name),
               color: colors.onSurfaceVariant,
               icon: const Icon(Icons.chevron_left),
-              onPressed: () => ref
-                  .read(bookSelectionProvider.notifier)
-                  .step(-1, shown: view),
+              onPressed: () => onStep(-1),
             ),
             Expanded(
               child: byYear
                   ? Semantics(
-                      key: const ValueKey('book-period-label'),
+                      key: ValueKey('$keyPrefix-period-label'),
                       container: true,
                       label: l10n.bookRangeSpoken(
-                        reportRangeKindLabel(l10n, view.kind),
-                        range,
+                        reportRangeKindLabel(l10n, kind),
+                        rangeText,
                       ),
                       excludeSemantics: true,
                       child: label,
                     )
                   : Semantics(
-                      key: const ValueKey('book-period-label'),
+                      key: ValueKey('$keyPrefix-period-label'),
                       button: true,
                       label: l10n.bookRangeButtonSpoken(
-                        reportRangeKindLabel(l10n, view.kind),
-                        range,
+                        reportRangeKindLabel(l10n, kind),
+                        rangeText,
                       ),
                       excludeSemantics: true,
                       onTap: () => unawaited(_chooseRange(context, ref)),
@@ -195,12 +271,11 @@ class BookPeriodSelector extends ConsumerWidget {
                     ),
             ),
             IconButton(
-              key: const ValueKey('book-period-next'),
-              tooltip: l10n.bookRangeNext(view.kind.name),
+              key: ValueKey('$keyPrefix-period-next'),
+              tooltip: l10n.bookRangeNext(kind.name),
               color: colors.onSurfaceVariant,
               icon: const Icon(Icons.chevron_right),
-              onPressed: () =>
-                  ref.read(bookSelectionProvider.notifier).step(1, shown: view),
+              onPressed: () => onStep(1),
             ),
           ],
         ),
@@ -220,41 +295,36 @@ class BookPeriodSelector extends ConsumerWidget {
       useSafeArea: true,
       constraints: pickerSheetConstraintsOf(context),
       builder: (_) => BookRangeSheet(
-        selected: view.kind,
-        range: bookRangeText(l10n, language, view.range),
+        selected: kind,
+        range: bookRangeText(l10n, language, range),
+        keyPrefix: keyPrefix,
       ),
     );
     if (chosen == null || !context.mounted) return;
     if (chosen != ReportRangeKind.custom) {
-      ref.read(bookSelectionProvider.notifier).selectKind(chosen, shown: view);
+      onKind(chosen);
       return;
     }
-    final first = _dateOf(view.range.first);
-    final last = _dateOf(view.range.last);
+    final first = _dateOf(range.first);
+    final last = _dateOf(range.last);
     final inBounds =
         !first.isBefore(bookRangeFirstDate) && !last.isAfter(bookRangeLastDate);
     final picked = await showDateRangePicker(
       context: context,
       firstDate: bookRangeFirstDate,
       lastDate: bookRangeLastDate,
-      currentDate: _dateOf(view.today),
+      currentDate: _dateOf(today),
       initialDateRange: inBounds
           ? DateTimeRange(start: first, end: last)
           : null,
     );
     if (picked == null || !context.mounted) return;
-    ref
-        .read(bookSelectionProvider.notifier)
-        .selectCustom(
-          DayRange(
-            CalendarDay(
-              picked.start.year,
-              picked.start.month,
-              picked.start.day,
-            ),
-            CalendarDay(picked.end.year, picked.end.month, picked.end.day),
-          ),
-        );
+    onCustom(
+      DayRange(
+        CalendarDay(picked.start.year, picked.start.month, picked.start.day),
+        CalendarDay(picked.end.year, picked.end.month, picked.end.day),
+      ),
+    );
   }
 
   static DateTime _dateOf(CalendarDay day) =>
@@ -263,16 +333,25 @@ class BookPeriodSelector extends ConsumerWidget {
 
 /// The sheet "Khoảng báo cáo" (DESIGN `picker-sheet`): Tuần · Tháng (Kỳ) ·
 /// Năm · Tuỳ chọn, [selected] checked with [range] under it. Closes with
-/// the kind tapped (the checked one too), or `null` when closed.
+/// the kind tapped (the checked one too), or `null` when closed. Its rows
+/// have the keys `<keyPrefix>-range-<kind>`.
 class BookRangeSheet extends StatelessWidget {
   /// Creates the sheet.
-  const new({super.key, required this.selected, required this.range});
+  const new({
+    super.key,
+    required this.selected,
+    required this.range,
+    this.keyPrefix = 'book',
+  });
 
   /// The kind of the range shown.
   final ReportRangeKind selected;
 
   /// The range shown, as the user reads it.
   final String range;
+
+  /// The start of the keys of the rows.
+  final String keyPrefix;
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +363,7 @@ class BookRangeSheet extends StatelessWidget {
         children: [
           for (final kind in ReportRangeKind.values)
             SettingsChoiceRow(
-              key: ValueKey('book-range-${kind.name}'),
+              key: ValueKey('$keyPrefix-range-${kind.name}'),
               label: reportRangeKindLabel(l10n, kind),
               subtitle: kind == selected ? range : null,
               selected: kind == selected,

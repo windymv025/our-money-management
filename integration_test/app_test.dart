@@ -59,6 +59,8 @@ import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
+import 'package:our_money/domain/reports/category_breakdown.dart';
+import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
@@ -104,6 +106,8 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/reports/reports_providers.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -650,7 +654,13 @@ void main() {
         expect(find.byType(PeriodCard), findsOneWidget);
         expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
       } else {
-        _expectEmptyState(tester, destination, l10n);
+        // The reports since Story 4.6: a new household has no income or
+        // expense, so the card at 0 and "Không có Giao dịch trong khoảng
+        // này".
+        expect(destination, AppDestination.reports);
+        await _pumpUntilFound(tester, find.text(l10n.reportsEmptyTitle));
+        expect(find.byType(ReportsBody), findsOneWidget);
+        expect(find.byKey(const ValueKey('reports-summary')), findsOneWidget);
       }
       await takeScreenshot(binding, tester, shot);
     }
@@ -942,6 +952,13 @@ void main() {
     // account: its card closes at the balance of the end of the period,
     // the strip at the foot of the table says N. It ends on the hub.
     await _bookFilter(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
+    // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
+    // the domain adds them up, a row per category of the expense with its
+    // amount, a row opened, then Thu, then "Xem dạng bảng". It ends on the
+    // hub.
+    await _reports(tester, binding, l10n);
     _expectHub(tester, l10n);
 
     // An expanded window: the sidebar replaces both bars.
@@ -2314,18 +2331,6 @@ Future<Map<String, Map<String, Object?>>> _readDocument(String path) async {
   return (body['fields']! as Map<String, Object?>).map(
     (key, value) => MapEntry(key, value! as Map<String, Object?>),
   );
-}
-
-/// Expects the visible screen to be [destination] with its empty state.
-void _expectEmptyState(
-  WidgetTester tester,
-  AppDestination destination,
-  AppLocalizations l10n,
-) {
-  final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-  expect(page.destination, destination);
-  expect(find.text(destination.emptyTitle(l10n)), findsOneWidget);
-  expect(find.text(destination.emptyBody(l10n)), findsOneWidget);
 }
 
 /// The member [_liveSyncAndOffline] adds over REST, as if they joined on
@@ -5035,6 +5040,140 @@ Future<void> _bookFilter(
   container.read(bookFilterProvider.notifier).clearAll();
   container.invalidate(bookSelectionProvider);
   tester.view.resetPhysicalSize();
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.6: the reports tab, Báo cáo of the period of today: the card
+/// says "Không gồm Chuyển khoản nội bộ" and "Không gồm Quỹ riêng của người
+/// khác", its Thu and Chi are those of [incomeExpenseTotals]; on Danh mục ·
+/// Chi a row per row of [categoryBreakdown], its whole amount, and a row
+/// with subcategories opens; Thu shows the income rows; "Xem dạng bảng"
+/// shows the table. Ends on the hub, the reports back to their default.
+Future<void> _reports(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = container.read(appLanguageProvider);
+  final household = container.read(currentHouseholdProvider).value!;
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  String day(CalendarDay day) =>
+      formatDay(day.year, day.month, day.day, language);
+  final period = periodRangeOf(today, startDay: _periodStartDay);
+  final rangeText = find.byKey(const ValueKey('reports-period-range'));
+  final summary = find.byKey(const ValueKey('reports-summary'));
+  Finder row(String id) => find.byKey(ValueKey('reports-category-$id'));
+  String figure(int minor, CategoryKind kind) => formatSignedMoney(
+    Money(minor, 'VND'),
+    kind == CategoryKind.income ? AmountTone.income : AmountTone.expense,
+    language,
+  );
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  CategoryBreakdown breakdown(CategoryKind kind) => categoryBreakdown(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+    kind: kind,
+    subcategories: household.subcategoriesEnabled,
+  );
+  Future<void> expectRows(CategoryBreakdown breakdown) async {
+    for (final share in breakdown.rows) {
+      await _pumpUntilFound(tester, row(share.categoryId));
+      await Scrollable.ensureVisible(
+        tester.element(row(share.categoryId)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: row(share.categoryId),
+          matching: find.text(figure(share.amount, breakdown.kind)),
+        ),
+        findsOneWidget,
+        reason: share.categoryId,
+      );
+    }
+  }
+
+  // 1. The reports tab: the period of today, the card with its scope lines
+  // and the totals of the domain.
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AppBottomNav),
+      matching: find.text(AppDestination.reports.label(l10n)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(tester, summary);
+  expect(find.byType(ReportsBody), findsOneWidget);
+  expect(
+    tester.widget<Text>(rangeText).data,
+    l10n.homePeriodRange(day(period.first), day(period.last)),
+  );
+  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  final totals = incomeExpenseTotals(
+    snapshot,
+    from: period.first,
+    to: period.last,
+    mainCurrency: 'VND',
+  );
+  final card = tester.widget<PeriodCard>(summary);
+  expect(card.income, totals.income);
+  expect(card.expense, totals.expense);
+
+  // 2. Danh mục · Chi: a row per category, its whole amount; they add up
+  // to the expense of the card.
+  final expense = breakdown(CategoryKind.expense);
+  expect(expense.rows, isNotEmpty);
+  expect(expense.total, totals.expense);
+  await takeScreenshot(binding, tester, '31a-reports-category');
+  await expectRows(expense);
+  final parent = expense.rows
+      .where((share) => share.children.isNotEmpty)
+      .firstOrNull;
+  if (parent != null) {
+    await _tap(tester, row(parent.categoryId));
+    final line = parent.children.first;
+    expect(
+      find.byKey(
+        ValueKey(
+          'reports-subcategory-${parent.categoryId}-'
+          '${line.parentOwn ? 'own' : line.categoryId}',
+        ),
+      ),
+      findsOneWidget,
+    );
+  }
+
+  // 3. Thu: the income rows.
+  await _tap(tester, find.byKey(const ValueKey('reports-kind-income')));
+  final income = breakdown(CategoryKind.income);
+  expect(income.total, totals.income);
+  await expectRows(income);
+  await takeScreenshot(binding, tester, '31b-reports-income');
+
+  // 4. "Xem dạng bảng": the table of the rows.
+  if (income.largest != null) {
+    await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
+    expect(find.byKey(const ValueKey('reports-chart-table')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reports-chart-bar')), findsNothing);
+    // "Xem dạng biểu đồ": the bar again, as the reports open by default.
+    await _tap(tester, find.byKey(const ValueKey('reports-chart-toggle')));
+    expect(find.byKey(const ValueKey('reports-chart-bar')), findsOneWidget);
+  }
+
+  // The steps after see the reports as they open by default.
+  container.invalidate(reportsSelectionProvider);
   await tester.pumpAndSettle();
 
   // Back to the hub.

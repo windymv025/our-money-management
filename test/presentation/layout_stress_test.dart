@@ -39,6 +39,7 @@ import 'package:our_money/presentation/household/household_settings_screen.dart'
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -911,6 +912,90 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(
             find.byKey(const ValueKey('book-range-custom')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('S16 "Báo cáo" by category: a row open, the table, Thu '
+            'and "Khoảng báo cáo" (Story 4.6)', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in bookAccounts) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          for (final transaction in [
+            bookExpense,
+            bookIncome,
+            bookTransfer,
+            bookFee,
+            expense(
+              'big',
+              amount: vnd(123456789000),
+              categoryId: bookMarketId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 7),
+            ),
+          ]) {
+            seedTransaction(server, transaction);
+          }
+          await pumpAt(
+            tester,
+            location: '/reports',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final body = find.byKey(const ValueKey('reports-body'));
+          Future<void> scrollThrough() async {
+            for (var i = 0; i < 10; i++) {
+              await tester.drag(body, const Offset(0, -300));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            }
+            await tester.drag(body, const Offset(0, 5000));
+            await tester.pumpAndSettle();
+          }
+
+          Future<void> tap(Finder finder) async {
+            await Scrollable.ensureVisible(
+              tester.element(finder),
+              alignment: 0.5,
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(finder);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+
+          expect(find.byType(ReportsBody), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('reports-category-$bookFoodId')),
+            findsOneWidget,
+          );
+          await tap(find.byKey(const ValueKey('reports-category-$bookFoodId')));
+          expect(
+            find.byKey(
+              const ValueKey('reports-subcategory-$bookFoodId-$bookMarketId'),
+            ),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-chart-toggle')));
+          expect(
+            find.byKey(const ValueKey('reports-chart-table')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-kind-income')));
+          expect(
+            find.byKey(const ValueKey('reports-category-$bookSalaryId')),
+            findsOneWidget,
+          );
+          await scrollThrough();
+          await tap(find.byKey(const ValueKey('reports-period-label')));
+          expect(
+            find.byKey(const ValueKey('reports-range-custom')),
             findsOneWidget,
           );
         });

@@ -3982,5 +3982,237 @@
   "bookAccountNoBalance": "không có số dư riêng",
   "@bookAccountNoBalance": {
     "description": "What a screen reader says instead of the balance of a debit card on the account card of the book table (it shows \"—\")."
+  },
+  "reportsTabReport": "Báo cáo",
+  "@reportsTabReport": {
+    "description": "The first of the three top tabs of Reports: the report of a range (selected)."
+  },
+  "reportsTabTrend": "Xu hướng",
+  "@reportsTabTrend": {
+    "description": "The second top tab of Reports: trends over several ranges (not available yet)."
+  },
+  "reportsTabBudget": "Ngân sách",
+  "@reportsTabBudget": {
+    "description": "The third top tab of Reports: budgets (not available yet)."
+  },
+  "reportsTabSelectedSpoken": "{name}, tab {index} trên {count}, đã chọn",
+  "@reportsTabSelectedSpoken": {
+    "description": "What a screen reader says for the selected top tab of Reports (\"Báo cáo, tab 1 trên 3, đã chọn\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Báo cáo"
+      },
+      "index": {
+        "type": "int",
+        "example": "1"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "reportsTabUnavailableSpoken": "{name}, tab {index} trên {count}, chưa dùng được",
+  "@reportsTabUnavailableSpoken": {
+    "description": "What a screen reader says for a top tab of Reports that cannot be used yet (\"Xu hướng, tab 2 trên 3, chưa dùng được\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Xu hướng"
+      },
+      "index": {
+        "type": "int",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "reportsBreakdownLabel": "Báo cáo theo",
+  "@reportsBreakdownLabel": {
+    "description": "What a screen reader says for the group of breakdown tabs of Reports (Danh mục · Tài khoản tiền · Quỹ · Người tạo)."
+  },
+  "reportsBreakdownCategory": "Danh mục",
+  "@reportsBreakdownCategory": {
+    "description": "Breakdown tab of Reports: by category."
+  },
+  "reportsBreakdownAccount": "Tài khoản tiền",
+  "@reportsBreakdownAccount": {
+    "description": "Breakdown tab of Reports: by account (not available yet)."
+  },
+  "reportsBreakdownFund": "Quỹ",
+  "@reportsBreakdownFund": {
+    "description": "Breakdown tab of Reports: by fund (not available yet)."
+  },
+  "reportsBreakdownCreator": "Người tạo",
+  "@reportsBreakdownCreator": {
+    "description": "Breakdown tab of Reports: by the member who created the transaction (not available yet)."
+  },
+  "reportsKindLabel": "Chi hay Thu",
+  "@reportsKindLabel": {
+    "description": "What a screen reader says for the Chi · Thu switch of the category breakdown of Reports."
+  },
+  "reportsSummaryHeading": "Tóm tắt",
+  "@reportsSummaryHeading": {
+    "description": "Heading above the income, expense and remaining card of Reports."
+  },
+  "reportsChartHeading": "Biểu đồ",
+  "@reportsChartHeading": {
+    "description": "Heading above the chart of Reports."
+  },
+  "reportsDetailHeading": "Chi tiết theo {tab}",
+  "@reportsDetailHeading": {
+    "description": "Heading above the list of rows of the breakdown of Reports; tab is the name of the breakdown tab (\"Danh mục\").",
+    "placeholders": {
+      "tab": {
+        "type": "String",
+        "example": "Danh mục"
+      }
+    }
+  },
+  "reportsChartTitle": "{kind, select, income{Thu theo Danh mục} other{Chi theo Danh mục}}",
+  "@reportsChartTitle": {
+    "description": "Title of the category chart of Reports; kind is expense or income.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "reportsChartLargest": "{kind, select, income{Thu lớn nhất} other{Chi lớn nhất}}: {name} {amount}, {percent}%",
+  "@reportsChartLargest": {
+    "description": "The line of text that sums up the category chart of Reports: the largest category, its amount and its share; kind is expense or income. Screen readers hear the amount spoken.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String",
+        "example": "Ăn uống"
+      },
+      "amount": {
+        "type": "String",
+        "example": "7.600.000 ₫"
+      },
+      "percent": {
+        "type": "int",
+        "example": "38"
+      }
+    }
+  },
+  "reportsPercent": "{percent}%",
+  "@reportsPercent": {
+    "description": "A whole percent of the category breakdown of Reports (\"38%\").",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "38"
+      }
+    }
+  },
+  "reportsShowTable": "Xem dạng bảng",
+  "@reportsShowTable": {
+    "description": "Button of the chart of Reports that shows its figures as a table."
+  },
+  "reportsShowChart": "Xem dạng biểu đồ",
+  "@reportsShowChart": {
+    "description": "Button of the chart of Reports that shows the chart again instead of the table."
+  },
+  "reportsTableCategory": "Danh mục",
+  "@reportsTableCategory": {
+    "description": "Column heading of the table of the chart of Reports: the category."
+  },
+  "reportsTableAmount": "Số tiền",
+  "@reportsTableAmount": {
+    "description": "Column heading of the table of the chart of Reports: the amount."
+  },
+  "reportsTableShare": "Tỷ lệ",
+  "@reportsTableShare": {
+    "description": "Column heading of the table of the chart of Reports: the share in percent."
+  },
+  "reportsSubcategoryCount": "{count} Danh mục con",
+  "@reportsSubcategoryCount": {
+    "description": "Under a category of the breakdown of Reports: how many of its subcategories have transactions in the range.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "reportsParentOnly": "Chỉ {category}",
+  "@reportsParentOnly": {
+    "description": "A line under a category of the breakdown of Reports: what was recorded on the category itself, not on a subcategory.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "reportsRowSpoken": "{name}, {amount}",
+  "@reportsRowSpoken": {
+    "description": "What a screen reader says first for a category of the breakdown of Reports; amount is spoken with its kind (\"Chi 7.600.000 đồng\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ăn uống"
+      },
+      "amount": {
+        "type": "String",
+        "example": "Chi 7.600.000 đồng"
+      }
+    }
+  },
+  "reportsSpokenMore": "{text}, {more}",
+  "@reportsSpokenMore": {
+    "description": "What a screen reader says for a category of the breakdown of Reports: text, then one more part (how many subcategories, the share, expanded or collapsed).",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ăn uống, Chi 7.600.000 đồng"
+      },
+      "more": {
+        "type": "String",
+        "example": "38%"
+      }
+    }
+  },
+  "reportsSubcategorySpoken": "{name}: {amount}",
+  "@reportsSubcategorySpoken": {
+    "description": "What a screen reader says for a subcategory line of the breakdown of Reports; amount is spoken with its kind (\"Đi chợ: Chi 392.000 đồng\").",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Đi chợ"
+      },
+      "amount": {
+        "type": "String",
+        "example": "Chi 392.000 đồng"
+      }
+    }
+  },
+  "reportsExpanded": "đã mở",
+  "@reportsExpanded": {
+    "description": "Said by screen readers for a category of Reports whose subcategories are shown."
+  },
+  "reportsCollapsed": "đã gập",
+  "@reportsCollapsed": {
+    "description": "Said by screen readers for a category of Reports whose subcategories are hidden."
+  },
+  "reportsEmptyTitle": "Không có Giao dịch trong khoảng này",
+  "@reportsEmptyTitle": {
+    "description": "Shown in Reports when no income or expense of the range counts."
+  },
+  "reportsEmptyBody": "Chọn khoảng khác ở trên để xem báo cáo của khoảng đó.",
+  "@reportsEmptyBody": {
+    "description": "Under the empty state of Reports when the range has no income or expense."
+  },
+  "reportsNoIncome": "Không có khoản Thu trong khoảng này",
+  "@reportsNoIncome": {
+    "description": "Shown in the category breakdown of Reports, on Thu, when the range has transactions but no income."
   }
 }

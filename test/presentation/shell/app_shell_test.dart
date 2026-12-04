@@ -20,6 +20,7 @@ import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -198,7 +199,7 @@ void main() {
     });
 
     testWidgets('content uses the 16 margin', (tester) async {
-      await pumpShell(tester, location: '/reports');
+      await pumpShell(tester, location: '/household/trash');
 
       final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(emptyState.padding.left, AppSpacing.margin);
@@ -332,7 +333,11 @@ void main() {
     });
 
     testWidgets('medium centres 680 between the system insets', (tester) async {
-      await pumpShell(tester, location: '/reports', size: const Size(800, 800));
+      await pumpShell(
+        tester,
+        location: '/household/trash',
+        size: const Size(800, 800),
+      );
       tester.view
         ..padding = const FakeViewPadding(left: 48)
         ..viewPadding = const FakeViewPadding(left: 48);
@@ -350,7 +355,11 @@ void main() {
     testWidgets('medium limits the content to 680, centred, margin 24', (
       tester,
     ) async {
-      await pumpShell(tester, location: '/reports', size: const Size(700, 800));
+      await pumpShell(
+        tester,
+        location: '/household/trash',
+        size: const Size(700, 800),
+      );
 
       expect(_topBar, findsOneWidget);
       expect(_bottomNav, findsOneWidget);
@@ -840,6 +849,14 @@ void main() {
                 expect(find.byType(BookBody), findsOneWidget);
                 expect(find.byType(PeriodCard), findsOneWidget);
                 expect(find.text(l10n.bookEmptyPeriodTitle), findsOneWidget);
+                continue;
+              }
+              if (destination == AppDestination.reports) {
+                // The reports since Story 4.6: no ledger here, so the
+                // card at 0 and "Không có Giao dịch trong khoảng này".
+                expect(find.byType(ReportsBody), findsOneWidget);
+                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.text(l10n.reportsEmptyTitle), findsOneWidget);
                 continue;
               }
               if (destination == AppDestination.home) {

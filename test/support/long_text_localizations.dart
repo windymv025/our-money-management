@@ -573,6 +573,54 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookAccountTileSpoken(label, amount, detail));
 
   @override
+  String reportsTabSelectedSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabSelectedSpoken(name, index, count));
+
+  @override
+  String reportsTabUnavailableSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabUnavailableSpoken(name, index, count));
+
+  @override
+  String reportsDetailHeading(String tab) =>
+      lengthened(_base.reportsDetailHeading(tab));
+
+  @override
+  String reportsChartTitle(String kind) =>
+      lengthened(_base.reportsChartTitle(kind));
+
+  @override
+  String reportsChartLargest(
+    String kind,
+    String name,
+    String amount,
+    int percent,
+  ) => lengthened(_base.reportsChartLargest(kind, name, amount, percent));
+
+  @override
+  String reportsPercent(int percent) =>
+      lengthened(_base.reportsPercent(percent));
+
+  @override
+  String reportsSubcategoryCount(int count) =>
+      lengthened(_base.reportsSubcategoryCount(count));
+
+  @override
+  String reportsParentOnly(String category) =>
+      lengthened(_base.reportsParentOnly(category));
+
+  @override
+  String reportsRowSpoken(String name, String amount) =>
+      lengthened(_base.reportsRowSpoken(name, amount));
+
+  @override
+  String reportsSpokenMore(String text, String more) =>
+      lengthened(_base.reportsSpokenMore(text, more));
+
+  @override
+  String reportsSubcategorySpoken(String name, String amount) =>
+      lengthened(_base.reportsSubcategorySpoken(name, amount));
+
+  @override
   String transactionDetailBy(String name, String moment) =>
       lengthened(_base.transactionDetailBy(name, moment));
 

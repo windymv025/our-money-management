@@ -37,6 +37,7 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -317,12 +318,12 @@ abstract final class AppRoutes {
 /// navigation shell with one
 /// branch per bottom-bar tab (Trang chủ, Sổ, Báo cáo, Hộ); the other
 /// destinations are child routes of Hộ. Home, the book (S13, S14 on
-/// expanded windows), the household hub (S20),
+/// expanded windows), the reports (S16), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
 /// Household settings (S23), the templates (S31) and the trash (S33) have
-/// their screens; the
-/// other destinations show their empty state until their feature exists.
+/// their screens; any other destination shows its empty state until its
+/// feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
@@ -478,6 +479,7 @@ List<RouteBase> appRoutes() => [
                 body: switch (tab) {
                   AppDestination.home => homeBody,
                   AppDestination.book => bookBody,
+                  AppDestination.reports => reportsBody,
                   AppDestination.household => householdHubBody,
                   _ => null,
                 },

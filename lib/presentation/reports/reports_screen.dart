@@ -1,0 +1,480 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_period_selector.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show bookSnapshotProvider;
+import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/categories/category_form_screen.dart'
+    show categoryKindLabel;
+import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/reports/category_breakdown_list.dart';
+import 'package:our_money/presentation/reports/category_chart.dart';
+import 'package:our_money/presentation/reports/reports_providers.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+import 'package:our_money/presentation/theme/focus_ring.dart';
+
+/// The content of the reports tab, for `DestinationPage(body:)`.
+Widget reportsBody(BuildContext context, EdgeInsets padding) =>
+    ReportsBody(padding: padding);
+
+/// Height of the indicator under the selected top tab (DESIGN
+/// `primary-tabs`).
+const double primaryTabIndicatorHeight = 3;
+
+/// The name of the breakdown [tab].
+String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
+  ReportsTab.category => l10n.reportsBreakdownCategory,
+  ReportsTab.account => l10n.reportsBreakdownAccount,
+  ReportsTab.fund => l10n.reportsBreakdownFund,
+  ReportsTab.creator => l10n.reportsBreakdownCreator,
+};
+
+/// The reports of the current household (S16, FR-24, UX-DR125, UX-DR155),
+/// for the range and the choices of this session ([reportsViewProvider],
+/// by default the expense by category of the current period). In one
+/// scroll view, from the top:
+///
+/// - the `primary-tabs` Báo cáo · Xu hướng · Ngân sách, "Báo cáo" selected;
+///   the other two dimmed, not tappable (Epic 10);
+/// - its own [ReportRangeSelector] (apart from the book's range);
+/// - "Tóm tắt" and the [PeriodCard] of the range: Thu, Chi, Còn lại ("Còn
+///   lại trong Kỳ" for a period) and its two scope lines;
+/// - the `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo (only
+///   "Danh mục" so far, Story 4.7 brings the others) and Chi · Thu;
+/// - "Biểu đồ" and the [CategoryChart] (none without a row above 0);
+/// - "Chi tiết theo Danh mục" and the [CategoryBreakdownList]; tapping a
+///   part of the chart opens its row there and scrolls to it.
+///
+/// - While the household or the ledger has its first load: the
+///   [BookSkeleton].
+/// - A range where no income or expense counts (only transfers, say): the
+///   card at 0 and "Không có Giao dịch trong khoảng này", without the tabs,
+///   the chart or the list; the range can still change.
+/// - No household, or one that cannot be read: the reports' own empty
+///   state.
+///
+/// On an expanded window the content is at most [mediumMaxContentWidth]
+/// wide, centred. Every role sees the same. Everything comes from the
+/// household's single ledger, never a query of its own.
+class ReportsBody extends ConsumerStatefulWidget {
+  /// Creates the reports, keeping [padding] clear of the bars.
+  const new({super.key, this.padding = EdgeInsets.zero});
+
+  /// Space kept clear of the bars and the window edges.
+  final EdgeInsets padding;
+
+  @override
+  ConsumerState<ReportsBody> createState() => _ReportsBodyState();
+}
+
+class _ReportsBodyState extends ConsumerState<ReportsBody> {
+  final GlobalKey<CategoryBreakdownListState> _list = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final padding = widget.padding;
+    final household = ref.watch(currentHouseholdProvider);
+    final scrollPadding = padding.copyWith(
+      top: padding.top + AppSpacing.spaceSmMd,
+      bottom: padding.bottom + AppSpacing.spaceXl,
+    );
+    Widget scroll(List<Widget> children) => SingleChildScrollView(
+      key: const ValueKey('reports-body'),
+      padding: scrollPadding,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
+    if (household.isLoading) return scroll(const [BookSkeleton()]);
+    final view = ref.watch(reportsViewProvider);
+    if (shownHouseholdOf(household) == null || view == null) {
+      return EmptyState(
+        icon: AppDestination.reports.icon,
+        title: AppDestination.reports.emptyTitle(l10n),
+        body: AppDestination.reports.emptyBody(l10n),
+        padding: padding,
+      );
+    }
+    if (!view.loaded) return scroll(const [BookSkeleton()]);
+    final language = ref.watch(appLanguageProvider);
+    final selection = ref.read(reportsSelectionProvider.notifier);
+    final snapshot = ref.watch(bookSnapshotProvider);
+    String nameOf(String id) =>
+        snapshot.category(id)?.name ?? l10n.bookMissingCategory;
+    final breakdown = view.shownBreakdown;
+    final expense = breakdown.kind == CategoryKind.expense;
+    return scroll([
+      const _PrimaryTabs(),
+      const SizedBox(height: AppSpacing.spaceMd),
+      ReportRangeSelector(
+        range: view.range,
+        kind: view.kind,
+        caption: reportRangeCaption(
+          l10n,
+          view.kind,
+          view.range,
+          view.periodStartDay,
+        ),
+        today: view.today,
+        keyPrefix: 'reports',
+        onStep: (step) => selection.step(step, shown: view),
+        onKind: (kind) => selection.selectKind(kind, shown: view),
+        onCustom: selection.selectCustom,
+      ),
+      const SizedBox(height: AppSpacing.spaceLg),
+      _Heading(l10n.reportsSummaryHeading),
+      const SizedBox(height: AppSpacing.spaceSm),
+      PeriodCard(
+        key: const ValueKey('reports-summary'),
+        period: view.period,
+        currency: view.currency,
+        language: language,
+        income: view.income,
+        expense: view.expense,
+        showDayOfPeriod: view.showsDayOfPeriod,
+        remainingInPeriod: view.kind == ReportRangeKind.period,
+      ),
+      if (!view.hasData)
+        EmptyState(
+          key: const ValueKey('reports-empty'),
+          icon: AppDestination.reports.icon,
+          title: l10n.reportsEmptyTitle,
+          body: l10n.reportsEmptyBody,
+        )
+      else ...[
+        const SizedBox(height: AppSpacing.spaceLg),
+        _Segments<ReportsTab>(
+          key: const ValueKey('reports-breakdown'),
+          label: l10n.reportsBreakdownLabel,
+          keyPrefix: 'reports-breakdown',
+          values: ReportsTab.values,
+          selected: view.tab,
+          enabled: (tab) => tab == ReportsTab.category,
+          labelOf: (tab) => reportsTabLabel(l10n, tab),
+          onSelected: selection.selectTab,
+        ),
+        const SizedBox(height: AppSpacing.spaceSm),
+        _Segments<CategoryKind>(
+          key: const ValueKey('reports-kind'),
+          label: l10n.reportsKindLabel,
+          keyPrefix: 'reports-kind',
+          values: const [CategoryKind.expense, CategoryKind.income],
+          selected: view.categoryKind,
+          labelOf: (kind) => categoryKindLabel(l10n, kind),
+          onSelected: selection.selectCategoryKind,
+        ),
+        if (breakdown.largest != null) ...[
+          const SizedBox(height: AppSpacing.spaceLg),
+          _Heading(l10n.reportsChartHeading),
+          const SizedBox(height: AppSpacing.spaceSm),
+          CategoryChart(
+            breakdown: breakdown,
+            currency: view.currency,
+            language: language,
+            nameOf: nameOf,
+            onCategoryTap: (id) => _list.currentState?.reveal(id),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.spaceLg),
+        CategoryBreakdownList(
+          key: _list,
+          breakdown: breakdown,
+          currency: view.currency,
+          language: language,
+          nameOf: nameOf,
+          heading: l10n.reportsDetailHeading(
+            reportsTabLabel(l10n, ReportsTab.category),
+          ),
+          emptyText: expense ? l10n.bookSummaryNoExpense : l10n.reportsNoIncome,
+          resetKey: (view.range, view.categoryKind),
+        ),
+      ],
+    ]);
+  }
+}
+
+/// A heading of the reports, read as a header.
+class _Heading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    header: true,
+    child: Text(
+      text,
+      style: AppTypography.headlineSm.copyWith(
+        color: context.appColors.onSurface,
+      ),
+    ),
+  );
+}
+
+/// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in
+/// a row at least 48 tall, a thin `outline-variant` line under it. "Báo
+/// cáo" is selected: bold, a [primaryTabIndicatorHeight] `primary` bar
+/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other two
+/// are dimmed and not tappable until Epic 10, read "Xu hướng, tab 2 trên
+/// 3, chưa dùng được".
+class _PrimaryTabs extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final tabs = [
+      ('report', l10n.reportsTabReport),
+      ('trend', l10n.reportsTabTrend),
+      ('budget', l10n.reportsTabBudget),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, (id, name)) in tabs.indexed)
+              Expanded(
+                child: _PrimaryTab(
+                  key: ValueKey('reports-tab-$id'),
+                  name: name,
+                  selected: index == 0,
+                  spoken: index == 0
+                      ? l10n.reportsTabSelectedSpoken(
+                          name,
+                          index + 1,
+                          tabs.length,
+                        )
+                      : l10n.reportsTabUnavailableSpoken(
+                          name,
+                          index + 1,
+                          tabs.length,
+                        ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrimaryTab extends StatelessWidget {
+  const new({
+    super.key,
+    required this.name,
+    required this.selected,
+    required this.spoken,
+  });
+
+  final String name;
+  final bool selected;
+  final String spoken;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final text = Text(
+      name,
+      textAlign: TextAlign.center,
+      style: AppTypography.labelLg.copyWith(
+        color: selected ? colors.onSurface : colors.onSurfaceVariant,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+    return Semantics(
+      container: true,
+      selected: selected,
+      label: spoken,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: selected ? 1 : 0.5,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceXs,
+                  vertical: AppSpacing.spaceSmMd,
+                ),
+                child: selected
+                    ? IntrinsicWidth(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            text,
+                            const SizedBox(height: AppSpacing.spaceXs),
+                            DecoratedBox(
+                              key: const ValueKey('reports-tab-indicator'),
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(AppRadius.full),
+                                ),
+                              ),
+                              child: const SizedBox(
+                                height: primaryTabIndicatorHeight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.only(
+                          bottom:
+                              AppSpacing.spaceXs + primaryTabIndicatorHeight,
+                        ),
+                        child: text,
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// DESIGN `segmented-tabs` (and the Chi · Thu switch, `view-switcher`
+/// style): a strip on `surface-container` that scrolls sideways when it does
+/// not fit, a segment per value; the [selected] one on `primary`, in bold
+/// `on-primary`. A segment that is not [enabled] is dimmed and not
+/// tappable. Each segment is a button at least
+/// [AppSpacing.minTouchTarget] tall and wide, keyed
+/// `<keyPrefix>-<value name>`, in a group read [label].
+class _Segments<T extends Enum> extends StatelessWidget {
+  const new({
+    super.key,
+    required this.label,
+    required this.keyPrefix,
+    required this.values,
+    required this.selected,
+    required this.labelOf,
+    required this.onSelected,
+    this.enabled,
+  });
+
+  final String label;
+  final String keyPrefix;
+  final List<T> values;
+  final T selected;
+  final String Function(T value) labelOf;
+  final ValueChanged<T> onSelected;
+  final bool Function(T value)? enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
+    const itemRadius = BorderRadius.all(Radius.circular(AppRadius.base));
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: label,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainer,
+            borderRadius: radius,
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(AppSpacing.spaceXs),
+            child: Row(
+              children: [
+                for (final (index, value) in values.indexed) ...[
+                  if (index > 0) const SizedBox(width: AppSpacing.spaceXs),
+                  _segment(value, colors, itemRadius),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(T value, AppColors colors, BorderRadius radius) {
+    final isSelected = value == selected;
+    final isEnabled = enabled?.call(value) ?? true;
+    final onTap = isEnabled
+        ? () {
+            if (!isSelected) onSelected(value);
+          }
+        : null;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: isEnabled,
+      child: Opacity(
+        opacity: isEnabled ? 1 : 0.5,
+        child: Material(
+          key: ValueKey('$keyPrefix-${value.name}'),
+          color: isSelected ? colors.primary : Colors.transparent,
+          borderRadius: radius,
+          child: FocusRing(
+            borderRadius: radius,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AppSpacing.minTouchTarget,
+                  minWidth: AppSpacing.minTouchTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceSmMd,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      labelOf(value),
+                      style: AppTypography.labelMd.copyWith(
+                        color: isSelected
+                            ? colors.onPrimary
+                            : colors.onSurfaceVariant,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
