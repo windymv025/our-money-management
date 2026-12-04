@@ -71,9 +71,15 @@ class ExportController extends _$ExportController {
   /// them; returns whether that worked. While it runs the state is
   /// [ExportStatus.working], then [ExportStatus.idle] or
   /// [ExportStatus.failed]. The files are made a frame later, so the
-  /// progress shows first.
+  /// progress shows first. While the ledger is on its first load (or has
+  /// none to give), it fails at once rather than share empty tables.
   Future<bool> run(ExportRequest request, AppLocalizations l10n) async {
     if (state == ExportStatus.working) return false;
+    final ledgerState = ref.read(ledgerStateProvider);
+    if (isLedgerLoading(ledgerState) || !ledgerState.hasValue) {
+      state = ExportStatus.failed;
+      return false;
+    }
     state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final labels = exportLabelsOf(l10n, ref.read(memberNamesProvider).value);

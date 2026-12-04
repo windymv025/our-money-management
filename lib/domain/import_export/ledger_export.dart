@@ -91,8 +91,8 @@ enum ExportColumn {
   parent,
 }
 
-/// The columns of the transactions table, in order: the 13 of FR-57, then
-/// balance adjustment, creator and ID.
+/// The columns of the transactions table, in order: the 13 of FR-57 (date
+/// to note), then tags, balance adjustment, creator and ID.
 const List<ExportColumn> transactionColumns = [
   ExportColumn.date,
   ExportColumn.time,

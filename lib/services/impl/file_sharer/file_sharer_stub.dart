@@ -5,8 +5,9 @@ import 'package:share_plus/share_plus.dart';
 /// Outside the web: the system share sheet ([SystemFileSharer]).
 FileSharer createFileSharer() => const SystemFileSharer();
 
-/// Opens the system share sheet with the files. The plugin keeps them in
-/// its temporary folder only for the share.
+/// Opens the system share sheet with the files. The plugin writes them to
+/// the app's cache folder (never its documents): its own copies are cleared
+/// at the next share, the rest when the system clears the cache.
 class SystemFileSharer implements FileSharer {
   /// Creates the sharer.
   const new();

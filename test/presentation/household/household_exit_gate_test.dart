@@ -377,5 +377,7 @@ void main() {
     );
     // The flow does not change: "Đã hiểu" as before.
     expect(find.text(vi.householdExitConfirm), findsOneWidget);
+    // Refused changes alone are enough to offer "Xuất ra file" (Story 5.1).
+    expect(find.byKey(const ValueKey('household-exit-export')), findsOneWidget);
   });
 }

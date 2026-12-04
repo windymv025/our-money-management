@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
@@ -15,7 +16,9 @@ import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:xml/xml.dart';
 
 import '../../support/book_harness.dart';
+import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_file_sharer.dart';
+import '../../support/fake_household_repository.dart' show testNow;
 
 const String _main =
     'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -264,5 +267,120 @@ void main() {
 
     expect(find.text(vi.exportFailed), findsNothing);
     expect(find.text('Xuất Excel · Toàn bộ dữ liệu'), findsOneWidget);
+  });
+
+  testWidgets('offline: the file is made from the ledger on the device as '
+      'usual', (tester) async {
+    final sharer = FakeFileSharer();
+    await pumpBook(
+      tester,
+      fileSharer: sharer,
+      overrides: [
+        connectivityServiceProvider.overrideWithValue(
+          FakeConnectivityService.offline(),
+        ),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('book-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('book-export')));
+    await tester.pumpAndSettle();
+
+    await tapInSheet(tester, 'export-format-csv');
+    await tapInSheet(tester, 'export-run');
+
+    expect(find.byType(ExportSheet), findsNothing);
+    final files = sharer.shares.single;
+    expect(files, hasLength(3));
+    // The expense, the income and the transfer with its fee on its row.
+    expect(_csvLines(files.first), hasLength(4));
+  });
+
+  testWidgets('while the ledger is on its first load: "Không tạo được file" '
+      'and nothing is shared, rather than empty tables', (tester) async {
+    final ledger = TestLedger(bookLedger());
+    final sharer = FakeFileSharer();
+    await pumpBook(tester, ledger: ledger, fileSharer: sharer);
+    await tester.tap(find.byKey(const ValueKey('book-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('book-export')));
+    await tester.pumpAndSettle();
+
+    ledger.emit(bookLedger(), loaded: false);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('export-run')));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(sharer.shares, isEmpty);
+    expect(find.text(vi.exportFailed), findsOneWidget);
+    expect(find.byType(ExportSheet), findsOneWidget);
+  });
+
+  testWidgets('"Tuỳ chọn": the days typed in the picker are the ones of the '
+      'button and of the file', (tester) async {
+    final sharer = await openFromBook(tester);
+
+    await tapInSheet(tester, 'export-range-custom');
+    final picker = find.byType(DateRangePickerDialog);
+    await tester.tap(
+      find.descendant(of: picker, matching: find.byIcon(Icons.edit_outlined)),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: picker,
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, '05/11/2026');
+    await tester.enterText(fields.last, '20/11/2026');
+    final context = tester.element(picker);
+    // In input mode the picker confirms with "OK".
+    await tester.tap(
+      find.text(MaterialLocalizations.of(context).okButtonLabel),
+    );
+    await tester.pumpAndSettle();
+
+    expect(selected(tester, 'export-range-custom'), isTrue);
+    expect(_inSheet(find.text('05/11/2026 – 20/11/2026')), findsOneWidget);
+    expect(find.text('Xuất Excel · 05/11 – 20/11/2026'), findsOneWidget);
+    await tapInSheet(tester, 'export-run');
+
+    expect(
+      sharer.shares.single.single.name,
+      'ourmoney-2026-11-05_2026-11-20.xlsx',
+    );
+  });
+
+  testWidgets('the "Thông tin" sheet: format version 1, the range and the '
+      'moment of the export', (tester) async {
+    final sharer = await openFromBook(tester);
+    await tapInSheet(tester, 'export-run');
+    await openFromBook(tester, sharer: sharer);
+    await tapInSheet(tester, 'export-range-all');
+    await tapInSheet(tester, 'export-run');
+
+    String infoOf(ExportFile file) => utf8.decode(
+      ZipDecoder()
+          .decodeBytes(file.bytes)
+          .findFile('xl/worksheets/sheet4.xml')!
+          .content,
+    );
+    final local = testNow.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final moment =
+        '${two(local.day)}/${two(local.month)}/${local.year} '
+        '${two(local.hour)}:${two(local.minute)}';
+    final period = infoOf(sharer.shares.first.single);
+    expect(period, contains('>${vi.exportInfoFormatVersion}<'));
+    expect(period, contains('<v>1</v>'));
+    expect(period, contains('>${vi.exportInfoRange}<'));
+    expect(period, contains('>01/11/2026 – 30/11/2026<'));
+    expect(period, contains('>${vi.exportInfoExportedAt}<'));
+    expect(period, contains('>$moment<'));
+    expect(
+      infoOf(sharer.shares.last.single),
+      contains('>${vi.exportRangeAll}<'),
+    );
   });
 }

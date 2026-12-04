@@ -427,7 +427,10 @@ final class LedgerOutbox
                     entry.status != OutboxStatus.confirmed,
               )
               .toList()
-            ..sort((a, b) => a.editedAt.compareTo(b.editedAt));
+            ..sort((a, b) {
+              final byTime = a.editedAt.compareTo(b.editedAt);
+              return byTime != 0 ? byTime : a.writeId.compareTo(b.writeId);
+            });
       return [for (final entry in entries) ...transactionsOf(entry)];
     } on Object {
       return const [];

@@ -3,13 +3,20 @@ title: 'Story 5.1: Xuất Excel và CSV'
 type: 'feature'
 created: '2026-12-04'
 baseline_revision: '872924b671736220e694651ff5218600b31e3a5a'
-status: 'in-progress'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
 warnings: ['oversized']
-deferred: []
+deferred:
+  - summary: >-
+      Đường tải file trên web (DownloadFileSharer: Blob, object URL, thẻ a download, 3 file CSV cách nhau 200 ms) chưa từng chạy trong test nào.
+    evidence: |-
+      maybe-false (nếu đúng: medium). Mọi widget test và integration test đều override fileSharerProvider bằng fake; file_sharer_web.dart chỉ được flutter analyze kiểm kiểu. Xác minh: xuất Excel và CSV thật trên bản web (Chrome) không override sharer, xem 1 file .xlsx và 3 file CSV tải về đủ (Chrome có thể hỏi quyền tải nhiều file).
+    location: >-
+      lib/services/impl/file_sharer/file_sharer_web.dart
+    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -129,6 +136,48 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-04 — Review pass
+- verdicts: 38 findings — high 0, medium 8, low 26, false 3, maybe-false 1
+- findings:
+  - `[medium]` `[patch]` (Blind) Xuất trong lúc ledger đang tải lần đầu dùng `LedgerSnapshot()` rỗng, chia sẻ file rỗng như thành công — `bookViewProvider` có `range` khi `loaded == false`. Sửa: `ExportController.run` trả thất bại ngay khi `isLedgerLoading(...)` hoặc ledger không có giá trị ("Không tạo được file" + "Thử lại"); test mới trong `export_sheet_test.dart`.
+  - `[low]` `[reject]` (Blind) "Xuất ra file" ra file chỉ có tiêu đề khi đọc outbox rỗng/lỗi — `unsyncedTransactionsOf` đọc `_entries` trong bộ nhớ sau `_load`, gần như không lỗi; thay đổi chỉ gồm Tài khoản tiền/Danh mục là đúng intent ("mọi Giao dịch chưa đồng bộ"); sửa cần thêm nhánh.
+  - `[low]` `[reject]` (Blind) Mã hoá chạy trên UI isolate — dữ liệu một hộ (vài nghìn tới vài chục nghìn hàng) mã hoá trong vài trăm ms; spec chọn "sau một frame"; chuyển isolate thêm độ phức tạp (web không có isolate thật).
+  - `[low]` `[reject]` (Blind) Web chặn tải nhiều file CSV — Chrome hỏi quyền rõ ràng, không mất âm thầm; intent đòi 3 file; gộp zip trái intent.
+  - `[false]` `[reject]` (Blind) Chống công thức CSV làm Epic 9 không nhập lại được — intent bắt buộc `'`; file mẫu nhập Epic 9 là `.xlsx` (Design Notes), `.xlsx` không bị thêm `'`.
+  - `[low]` `[reject]` (Blind) CSV dấu phẩy không tách cột trong Excel vi-VN — intent quy định dấu phẩy và dấu chấm thập phân; `.xlsx` là mặc định.
+  - `[low]` `[reject]` (Blind) File không ghi tiền tệ chính, "Khoảng"/"Thời điểm xuất" là chữ — intent định nghĩa đúng 3 hàng của sheet Thông tin.
+  - `[low]` `[reject]` (Blind) "Người ghi" là uid khi chưa tải danh sách thành viên và luôn là uid ở màn rời Hộ — đường hiếm (bấm xuất trước khi danh sách từ cache về; rời Hộ còn thay đổi); uid giữ đủ thông tin (mọi thay đổi outbox do người dùng máy này ghi); sửa cần luồng dữ liệu mới.
+  - `[low]` `[reject]` (Blind) "Xuất ra file" không khoá khi đang chạy: bấm đúp mở 2 bảng chia sẻ, đua với "Bỏ" — bảng chia sẻ là modal; đọc outbox trong bộ nhớ gần như tức thì; sửa cần thêm trạng thái.
+  - `[low]` `[patch]` (Blind) Chú thích `SystemFileSharer` nói sai về file tạm — share_plus ghi `XFile.fromData` vào cache dir, bản của nó chỉ xoá ở lần chia sẻ sau. Sửa: chú thích mô tả đúng.
+  - `[low]` `[patch]` (Blind) `unsyncedTransactionsOf` sắp theo `editedAt` không có tie-break, "cũ trước" không chắc khi trùng — Sửa: so sánh thêm `writeId` khi `editedAt` bằng nhau.
+  - `[false]` `[reject]` (Blind) `.xlsx` không kiểm số cột của hàng so với tiêu đề, tên sheet có `'`/"History" — mọi hàng dựng từ cùng danh sách cột; tên sheet là chuỗi ARB cố định, không chạm các trường hợp đó.
+  - `[low]` `[reject]` (Blind) Integration test đếm hàng bằng cùng quy tắc với code — spec chỉ định cách đếm này; `ledger_export_test` có kỳ vọng cố định cho phí ghép/không ghép.
+  - `[low]` `[patch]` (Blind) Chú thích `transactionColumns` bỏ sót Tag — Sửa: "13 của FR-57 (Ngày tới Ghi chú), rồi Tag, Điều chỉnh số dư, Người ghi, ID".
+  - `[medium]` `[patch]` (Edge) Xuất khi ledger đang tải/lỗi chia sẻ bảng rỗng — cùng gốc với dòng Blind đầu tiên; cùng bản sửa.
+  - `[medium]` `[patch]` (Edge) Điểm vào hiện khi `view.loaded == false` — cùng gốc; chặn ở controller nên phủ cả ba điểm vào.
+  - `[low]` `[reject]` (Edge) Web chặn tải file thứ 2, 3 — trùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) "Toàn bộ dữ liệu" làm đứng UI với ledger lớn — trùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) Màn rời Hộ chỉ có thay đổi Tài khoản tiền/Danh mục → file chỉ có tiêu đề — đúng intent (chỉ Giao dịch); hiếm; sửa cần thêm nhánh.
+  - `[low]` `[reject]` (Edge) Thẻ bị từ chối không có Giao dịch → file rỗng — thay đổi bị từ chối không phải Giao dịch rất hiếm; vô hại; sửa cần thêm nhánh.
+  - `[low]` `[reject]` (Edge) Bấm "Xuất ra file" nhiều lần — trùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) Xuất đua với "Bỏ N thay đổi" — trùng dòng Blind tương ứng.
+  - `[low]` `[patch]` (Edge) Sắp xếp outbox không ổn định khi trùng `editedAt` — cùng gốc, cùng bản sửa tie-break `writeId`.
+  - `[low]` `[reject]` (Edge) "Người ghi" là uid khi bấm trước khi thành viên tải — trùng dòng Blind tương ứng.
+  - `[low]` `[reject]` (Edge) Phí thứ hai (không được `transferFees` chọn) của một Chuyển khoản thành hàng Chi trong khi Sổ ẩn — chỉ có với dữ liệu trùng phí bất thường; ra hàng riêng không mất dữ liệu; spec chỉ ghép phí của `shownFeesOf`.
+  - `[low]` `[reject]` (Edge) Vuốt đóng S19 khi đang tạo rồi mở lại → hai lần xuất song song — lần đầu vẫn chia sẻ bình thường; hiếm; sửa cần keepAlive hoặc chặn đóng.
+  - `[low]` `[reject]` (Edge) Integration test vòng tròn — trùng dòng Blind tương ứng.
+  - `[medium]` `[patch]` (Verification) Khoảng "Tuỳ chọn" chưa được chứng minh đi tới file — Thêm test nhập ngày khác Kỳ trong picker, kiểm nút và tên file `ourmoney-2026-11-05_2026-11-20.xlsx`.
+  - `[medium]` `[patch]` (Verification) Nội dung sheet "Thông tin" do controller dựng chưa được kiểm — Thêm test đọc `sheet4.xml`: phiên bản 1, khoảng (Kỳ và "Toàn bộ dữ liệu"), thời điểm xuất `dd/MM/yyyy HH:mm`.
+  - `[low]` `[patch]` (Verification) Nhãn khoảng khác năm chưa có test — Thêm `export_range_text_test.dart` (vi/en; cùng năm, khác năm, toàn bộ).
+  - `[medium]` `[patch]` (Verification) Màn rời Hộ chỉ có thay đổi bị từ chối chưa kiểm nút "Xuất ra file" — Thêm expect `household-exit-export` trong test Story 3.12.
+  - `[medium]` `[patch]` (Verification) Sharer thật chưa chạy trong test — Thêm `test/services/impl/system_file_sharer_test.dart` (mock kênh share_plus và path_provider): đủ file, tên, MIME, bytes; đóng bảng = thành công; ném = thất bại; rỗng = thất bại. Phần web hoãn (dòng Intent bên dưới).
+  - `[maybe-false]` `[defer]` (Intent) Adapter thật (bảng chia sẻ Android, tải về trên web) không được test nào chạy — phần Android đã có test kênh; phần web cần xuất thật trên Chrome không override sharer. Ghi vào `deferred`.
+  - `[false]` `[reject]` (Intent) `.xlsx` chưa từng được mở bằng ứng dụng bảng tính — đã dựng file mẫu bằng `encodeXlsx` và mở bằng openpyxl 3.1.2: đúng sheet, tiêu đề đậm, ngày là `datetime` thật, số tiền là số (`#,##0`, `#,##0.00`), `=SUM(A1)` là chữ, ký tự điều khiển bị bỏ.
+  - `[low]` `[reject]` (Intent) Outbox thật và màn rời Hộ không được nối trong một test — mỗi lớp có test theo cùng hợp đồng `PendingChangesRepository`; nối hai lớp cần harness Firestore trong widget test.
+  - `[low]` `[reject]` (Intent) "Người ghi" ở màn rời Hộ là uid — trùng dòng Blind tương ứng.
+  - `[medium]` `[patch]` (Intent) Trường hợp chỉ có thay đổi bị từ chối ở màn rời Hộ chưa được test — cùng gốc với dòng Verification tương ứng; cùng bản sửa.
+  - `[low]` `[reject]` (Intent) "Xuất ra file" (thẻ, màn rời Hộ) không có trong integration test — widget test phủ cả hai; spec không đưa vào luồng integration.
+
 ## Design Notes
 
 - **Thư viện `.xlsx`:** tự viết SpreadsheetML tối thiểu trên `archive` (thuần Dart, đã có trong lock, còn bảo trì) thay vì `excel` (ngừng từ 8/2024). Writer nhỏ, kiểm soát được kiểu ô và escape; Epic 9 thêm reader cùng chỗ (`archive` + `xml`).
@@ -144,5 +193,38 @@ deferred: []
 - `flutter analyze` -- expected: No issues found
 - `dart run tool/check_imports.dart` -- expected: `check_imports: OK`
 - `flutter test` -- expected: mọi test qua
-- `flutter test integration_test --flavor dev` (Emulator đang chạy, thiết bị Android) -- expected: qua
+- `flutter test integration_test --flavor dev` (Emulator đang chạy, thiết bị Android) -- expected: qua -- deferred to epic QA (batch mode: `integration_test/app_test.dart` `_export` checked with `flutter analyze` only)
 - `npm --prefix functions test` và `npm --prefix test/rules test` -- expected: qua (không đổi Rules/Functions, chạy để chắc)
+
+## Auto Run Result
+
+Status: done
+
+**Tóm tắt:** Story 5.1 — S19 "Xuất" (Excel `.xlsx` tự viết trên `archive`, CSV 3 file UTF-8 BOM) mở từ Báo cáo, menu ⋮ của Sổ và Cài đặt › Dữ liệu; dữ liệu lấy từ `LedgerSnapshot` duy nhất (chạy offline); port `FileSharer` (Android: bảng chia sẻ share_plus; web: tải từng file); "Xuất ra file" cạnh "Bỏ" ở thẻ "Không đồng bộ được" và màn rời Hộ qua `PendingChangesRepository.unsyncedTransactionsOf`. Phần lớn code có từ checkpoint `76a5759` của lần chạy bị tạm dừng; phiên này kiểm lại theo spec, thêm test Offline của Matrix và áp các bản sửa review.
+
+**File thay đổi (so với baseline):**
+- `lib/domain/import_export/{export_table,ledger_export,csv_encoder,xlsx_encoder,export_files}.dart` — mô hình bảng/ô, quy tắc cột/hàng, bộ mã hoá CSV và `.xlsx`, tên file/MIME.
+- `lib/domain/categories/category_layout.dart` — `liveCategoriesInOrder`.
+- `lib/domain/sync/pending_changes_repository.dart`, `lib/data/firestore/outbox/ledger_outbox.dart`, `lib/data/memory/memory_pending_changes_repository.dart` — `unsyncedTransactionsOf`, tách `transactionsOf`.
+- `lib/services/file_sharer.dart`, `lib/services/impl/file_sharer/*` — port và adapter Android/web; `lib/app/providers.dart` — `fileSharerProvider`; `lib/app/router.dart` — `actions` của Sổ và Báo cáo.
+- `lib/presentation/import_export/{export_sheet,export_controller,export_labels,export_range_text}.dart` — S19, controller, nhãn.
+- `lib/presentation/{book/book_screen,book/book_period_selector,reports/reports_screen,settings/settings_screen,shell/destination_page,shell/app_top_bar,sync/sync_review_screen,household/household_exit_gate}.dart` — điểm vào, `pickDayRange`, `actions`, "Xuất ra file".
+- `lib/l10n/app_vi.arb`, `app_en.arb` — khoá `export*`, `settingsDataHeading`, `settingsExportRow`, `bookMore`.
+- `pubspec.yaml`, `pubspec.lock` — `archive: 4.7.1`, dev `xml: 7.1.0`.
+- Test: `test/domain/import_export/*`, `test/presentation/import_export/{export_sheet,export_range_text}_test.dart`, `test/services/impl/system_file_sharer_test.dart`, test màn Sổ/Báo cáo/Cài đặt/Sync/rời Hộ/outbox và harness; golden Windows (và Linux, do lần chạy trước tạo) của 4 màn; `integration_test/app_test.dart` luồng `_export`.
+
+**Review:** 38 phát hiện (medium 8, low 26, false 3, maybe-false 1). Đã sửa: chặn xuất khi ledger đang tải lần đầu (controller), tie-break `writeId` trong outbox, 2 chú thích, 5 nhóm test thiếu (Tuỳ chọn → file, sheet Thông tin, nhãn khác năm, màn rời Hộ chỉ có thay đổi bị từ chối, `SystemFileSharer`). Hoãn 1: tải file trên web chưa chạy thật. Bác: 29 (lý do từng dòng ở Review Triage Log).
+
+**Khuyến nghị review tiếp:** `false` — entry đã patch: high 0, medium 5, low 4; mọi bản sửa code có test mới che, không gọi tên được rủi ro chưa kiểm cụ thể nào.
+
+**Kiểm tra đã chạy (batch mode):**
+- `dart format --set-exit-if-changed` trên 49 file Dart đã đổi — 0 đổi.
+- `flutter analyze` — No issues found. `dart run tool/check_imports.dart` — OK.
+- `flutter test` các file liên quan (import_export domain/presentation, l10n, outbox, Sổ, Báo cáo, Cài đặt, Sync, rời Hộ, `system_file_sharer_test`) — tất cả qua.
+- Kiểm thủ công: `.xlsx` mẫu mở được bằng openpyxl, kiểu ô đúng.
+- Không chạy (theo batch mode): full `flutter test`, `npm --prefix functions test`, `npm --prefix test/rules test` (script chạy ngay sau phiên), automation test Android/web (`_export` chỉ qua `flutter analyze`, hoãn tới epic QA).
+
+**Rủi ro còn lại:**
+- Golden Linux của `book_table_expanded`, `settings_compact`, `sync_review_compact`, `sign_out_dialog_compact` do lần chạy trước tạo trong batch mode; bước epic QA nên tạo lại.
+- Tải file trên web (`DownloadFileSharer`) và bảng chia sẻ Android thật chưa chạy trên thiết bị/trình duyệt (integration test dùng sharer giả).
+- "Người ghi" là uid khi chưa có danh sách thành viên (màn rời Hộ luôn như vậy).
