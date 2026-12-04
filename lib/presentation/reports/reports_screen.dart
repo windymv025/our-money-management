@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
@@ -14,6 +16,7 @@ import 'package:our_money/presentation/categories/category_form_screen.dart'
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/fund_flow_list.dart';
@@ -30,6 +33,26 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// The content of the reports tab, for `DestinationPage(body:)`.
 Widget reportsBody(BuildContext context, EdgeInsets padding) =>
     ReportsBody(padding: padding);
+
+/// The "Xuất" button of the reports (`reports-export`): opens the export
+/// sheet (S19, Story 5.1) with the reports' range as "Kỳ đang xem".
+/// Nothing while no household is shown. Every role has it, viewers too.
+class ReportsExportButton extends ConsumerWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final range = ref.watch(reportsViewProvider.select((view) => view?.range));
+    if (range == null) return const SizedBox.shrink();
+    return IconButton(
+      key: const ValueKey('reports-export'),
+      tooltip: AppLocalizations.of(context).exportTitle,
+      icon: const Icon(Icons.file_download_outlined),
+      onPressed: () => unawaited(showExportSheet(context, viewedRange: range)),
+    );
+  }
+}
 
 /// Height of the indicator under the selected top tab (DESIGN
 /// `primary-tabs`).

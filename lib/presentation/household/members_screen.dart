@@ -17,6 +17,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
+import 'package:our_money/presentation/household/delete_household_flow.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
@@ -92,8 +93,8 @@ String inviteShareMessage(
 /// - On expanded windows (no household hub), a row at the top opens
 ///   household settings (S23).
 /// - At the end, once the members are read, "Rời Hộ" as [leaveOptionOf]
-///   the user's role and the number of active members says
-///   ([LeaveHouseholdSection]).
+///   the user's role and the number of active members says, and "Xoá Hộ"
+///   for the owner ([LeaveHouseholdSection]).
 class MembersScreenBody extends ConsumerWidget {
   /// Creates the content, keeping [padding] clear of the bars.
   const new({super.key, this.padding = EdgeInsets.zero});
@@ -182,7 +183,13 @@ class MembersScreenBody extends ConsumerWidget {
 /// - [LeaveOption.transferFirst] (the owner, with others): "Rời Hộ" opens
 ///   "Chọn Chủ hộ mới" ([LeaveOwnerSheet]), which leads to S22 of the
 ///   member chosen.
-/// - [LeaveOption.none] (the owner alone): nothing.
+/// - [LeaveOption.deleteHousehold] (the owner alone): "Rời Hộ" opens the
+///   "Xoá Hộ" flow ([showDeleteHouseholdFlow]), whose first step says that
+///   leaving is deleting.
+///
+/// The owner also gets "Xoá Hộ" (`delete-household`, in `error`, Story
+/// 5.3), which opens the same flow. While a leave or a deletion runs both
+/// buttons are off, the one at work with a progress ring.
 class LeaveHouseholdSection extends ConsumerWidget {
   /// Creates the section for the active [members] of the household shown,
   /// the user being [uid].
@@ -291,10 +298,26 @@ class LeaveHouseholdSection extends ConsumerWidget {
     final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     if (household == null) return const SizedBox.shrink();
     final option = leaveOptionOf(household.role, members.length);
-    if (option == LeaveOption.none) return const SizedBox.shrink();
-    final leaving = ref.watch(
+    final busy = ref.watch(
       householdExitControllerProvider.select(
-        (state) => state.phase == HouseholdExitPhase.leaving,
+        (state) =>
+            state.phase == HouseholdExitPhase.leaving ? state.reason : null,
+      ),
+    );
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: context.appColors.error,
+    );
+    const progress = SizedBox.square(
+      dimension: leaveProgressSize,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+    void delete({bool fromLeave = false}) => unawaited(
+      showDeleteHouseholdFlow(
+        context,
+        ref,
+        household: household,
+        activeMemberCount: members.length,
+        fromLeave: fromLeave,
       ),
     );
     return Padding(
@@ -305,30 +328,46 @@ class LeaveHouseholdSection extends ConsumerWidget {
       ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: context.appColors.error,
-          ),
-          onPressed: leaving
-              ? null
-              : () => unawaited(
-                  option == LeaveOption.leave
-                      ? _leave(context, ref, household)
-                      : showLeaveOwnerSheet(
+        child: Wrap(
+          spacing: AppSpacing.spaceSm,
+          runSpacing: AppSpacing.spaceSm,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('leave-household'),
+              style: style,
+              onPressed: busy != null
+                  ? null
+                  : () => switch (option) {
+                      LeaveOption.leave => unawaited(
+                        _leave(context, ref, household),
+                      ),
+                      LeaveOption.transferFirst => unawaited(
+                        showLeaveOwnerSheet(
                           context,
                           members: [
                             for (final member in members)
                               if (member.uid != uid) member,
                           ],
                         ),
-                ),
-          icon: leaving
-              ? const SizedBox.square(
-                  dimension: leaveProgressSize,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.logout),
-          label: Text(l10n.leaveHouseholdAction),
+                      ),
+                      LeaveOption.deleteHousehold => delete(fromLeave: true),
+                    },
+              icon: busy == HouseholdExitReason.ended
+                  ? progress
+                  : const Icon(Icons.logout),
+              label: Text(l10n.leaveHouseholdAction),
+            ),
+            if (household.role == HouseholdRole.owner)
+              OutlinedButton.icon(
+                key: const ValueKey('delete-household'),
+                style: style,
+                onPressed: busy != null ? null : delete,
+                icon: busy == HouseholdExitReason.deleted
+                    ? progress
+                    : const Icon(Icons.delete_forever_outlined),
+                label: Text(l10n.deleteHouseholdAction),
+              ),
+          ],
         ),
       ),
     );

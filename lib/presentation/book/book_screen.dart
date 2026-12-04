@@ -27,6 +27,7 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -35,6 +36,41 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// The content of the book tab, for `DestinationPage(body:)`.
 Widget bookBody(BuildContext context, EdgeInsets padding) =>
     RowFocusGroup(child: BookBody(padding: padding));
+
+/// The ⋮ button of the book's top bar (`book-more`, "Thêm"): its menu has
+/// "Xuất" (`book-export`), which opens the export sheet (S19, Story 5.1)
+/// with the book's range as "Kỳ đang xem". Nothing while no household is
+/// shown. Every role has it, viewers too.
+class BookMoreMenu extends ConsumerWidget {
+  /// Creates the button.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final range = ref.watch(bookViewProvider.select((view) => view?.range));
+    if (range == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<_BookMenuAction>(
+      key: const ValueKey('book-more'),
+      tooltip: l10n.bookMore,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) => switch (action) {
+        _BookMenuAction.export => unawaited(
+          showExportSheet(context, viewedRange: range),
+        ),
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const ValueKey('book-export'),
+          value: _BookMenuAction.export,
+          child: Text(l10n.exportTitle),
+        ),
+      ],
+    );
+  }
+}
+
+enum _BookMenuAction { export }
 
 /// The book of the current household (FR-25), for the range and the view
 /// chosen in this session ([bookViewProvider], by default the day list of

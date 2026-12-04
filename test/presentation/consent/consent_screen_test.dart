@@ -15,6 +15,7 @@ import '../../support/auth_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_consent_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/offline_command_repositories.dart';
 
 final Uri _policyUrl = Uri.parse('https://ourmoney.example/privacy');
@@ -419,11 +420,13 @@ void main() {
       WidgetTester tester, {
       Uri? url,
       Future<bool> Function(Uri uri)? open,
+      bool withInviteOrigin = true,
     }) async {
       final opened = <Uri>[];
       await pumpAuthApp(
         tester,
         auth: FakeAuthService.signedIn(),
+        withInviteOrigin: withInviteOrigin,
         consent: FakeConsentRepository.none(
           noConsent(policy: PolicyInfo(privacyPolicyUrl: url)),
         ),
@@ -458,22 +461,31 @@ void main() {
       expect(find.text(l10n.consentPolicyUnavailable), findsNothing);
     });
 
-    testWidgets('without an address: says it cannot be opened', (tester) async {
+    testWidgets('without an address: opens the privacy page of the web app '
+        '(Story 5.5)', (tester) async {
       final opened = await pumpWithPolicy(tester);
+
+      expect(opened, [testInviteOrigin.resolve('/privacy/')]);
+      expect(find.text(l10n.consentPolicyUnavailable), findsNothing);
+    });
+
+    testWidgets('without an address or a web origin: says it cannot be '
+        'opened', (tester) async {
+      final opened = await pumpWithPolicy(tester, withInviteOrigin: false);
 
       expect(opened, isEmpty);
       expect(find.text(l10n.consentPolicyUnavailable), findsOneWidget);
       expect(find.text(l10n.consentPolicyLink), findsOneWidget);
     });
 
-    testWidgets('an http address is not used', (tester) async {
+    testWidgets('an http address is not used: the privacy page of the web '
+        'app opens instead', (tester) async {
       final opened = await pumpWithPolicy(
         tester,
         url: privacyPolicyUrlFrom('http://ourmoney.example/privacy'),
       );
 
-      expect(opened, isEmpty);
-      expect(find.text(l10n.consentPolicyUnavailable), findsOneWidget);
+      expect(opened, [testInviteOrigin.resolve('/privacy/')]);
     });
 
     testWidgets('the browser fails: says it cannot be opened', (tester) async {

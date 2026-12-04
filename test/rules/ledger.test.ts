@@ -734,7 +734,7 @@ describe('write protocol (AD-12)', () => {
   it('server_updated_at must be the request time', async () => {
     const hid = await household('stamped');
     const db = dbOf(OWNER);
-    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), server_updated_at: ago(0) }));
+    await assertFails(db.doc(txPath(hid, 'a')).set({ ...newExpense('a', OWNER), server_updated_at: ago(MINUTE) }));
     await assertSucceeds(db.doc(txPath(hid, 'a')).set(newExpense('a', OWNER)));
   });
 
@@ -1099,7 +1099,7 @@ describe('account groups (Story 3.4)', () => {
     await assertFails(db.doc(groupPath(hid)).set(newAccountGroup(GROUP, OWNER)));
     await assertFails(db.doc(groupPath(hid, 'g-x')).set({ ...newAccountGroup('g-x', OWNER), id: 'other' }));
     await assertFails(db.doc(groupPath(hid, 'g-y')).set({ ...newAccountGroup('g-y', OWNER), created_by: EDITOR }));
-    await assertFails(db.doc(groupPath(hid, 'g-z')).set({ ...newAccountGroup('g-z', OWNER), server_updated_at: ago(0) }));
+    await assertFails(db.doc(groupPath(hid, 'g-z')).set({ ...newAccountGroup('g-z', OWNER), server_updated_at: ago(MINUTE) }));
     await assertSucceeds(db.doc(groupPath(hid, 'g-ok')).set(newAccountGroup('g-ok', OWNER)));
   });
 
@@ -1237,7 +1237,7 @@ describe('categories (Story 3.6)', () => {
     await assertFails(db.doc(categoryPath(hid)).set(newCategory('cat-1', OWNER)));
     await assertFails(db.doc(categoryPath(hid, 'c-x')).set({ ...newCategory('c-x', OWNER), id: 'other' }));
     await assertFails(db.doc(categoryPath(hid, 'c-y')).set({ ...newCategory('c-y', OWNER), created_by: EDITOR }));
-    await assertFails(db.doc(categoryPath(hid, 'c-z')).set({ ...newCategory('c-z', OWNER), server_updated_at: ago(0) }));
+    await assertFails(db.doc(categoryPath(hid, 'c-z')).set({ ...newCategory('c-z', OWNER), server_updated_at: ago(MINUTE) }));
     await assertFails(db.doc(categoryPath(hid, 'c-t')).set(newCategory('c-t', OWNER, 'transfer')));
     await assertFails(db.doc(categoryPath(hid, 'c-n')).set({ ...newCategory('c-n', OWNER), kind: null }));
     await assertSucceeds(db.doc(categoryPath(hid, 'c-in')).set(newCategory('c-in', OWNER, 'income')));

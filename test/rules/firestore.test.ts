@@ -1,8 +1,9 @@
 // Tests of firestore.rules on the Firestore Emulator (AD-6): default deny,
 // the paths only the server writes: `config/app`, `consents` (each user
-// reads only their own) and `audit_log`; each user's own settings document
+// reads only their own), `audit_log` and `jobs` (Story 5.3); each user's own settings document
 // `users/{uid}` (with `last_household_id`, Story 2.5), its `clock` (Story
-// 3.12) and `note_suggestions` (Story 3.15); and the household paths of
+// 3.12) and `note_suggestions` (Story 3.15), and the writes of a deleted
+// account (Story 5.4); and the household paths of
 // Story 2.1 (`households`, `members` and their collection group,
 // `memberships`, `settings`, `categories`); the invites of Story 2.3; and
 // the FR-5 role table on those paths through the helper of roles.ts
@@ -49,6 +50,7 @@ const BOB = 'bob';
 const ALICE_CONSENT = 'consent-alice-core';
 const BOB_CONSENT = 'consent-bob-core';
 const AUDIT_ROW = 'audit-row-1';
+const JOB = 'delete_household:hh-job';
 
 /** Paths that no rule opens, at several depths. */
 const UNMATCHED_DOCUMENTS = [
@@ -69,6 +71,7 @@ const UNMATCHED_DOCUMENTS = [
   'config/app/sub/x',
   'consents/c1/sub/x',
   'audit_log/a1/sub/x',
+  'jobs/j1/sub/x',
 ];
 
 function alice(): RulesTestContext {
@@ -100,6 +103,13 @@ before(async () => {
     await db
       .doc(`audit_log/${AUDIT_ROW}`)
       .set({ command: 'recordConsent', uid: ALICE, result: 'succeeded' });
+    await db.doc(`jobs/${JOB}`).set({
+      kind: 'delete_household',
+      household_id: 'hh-job',
+      uid: ALICE,
+      member_uids: [ALICE, BOB],
+      status: 'running',
+    });
   });
 });
 
@@ -228,6 +238,33 @@ describe('audit_log', () => {
       await assertSucceeds(
         admin.firestore().doc('audit_log/audit-row-admin').set({ command: 'recordConsent' }),
       );
+    });
+  });
+});
+
+describe('jobs (Story 5.3)', () => {
+  // Alice started the job: she still cannot read or change it.
+  const JOB_CLIENTS = [...CLIENTS, ['the job member bob', () => testEnv.authenticatedContext(BOB)]] as const;
+
+  for (const [who, context] of JOB_CLIENTS) {
+    it(`cannot be read by a client (${who})`, async () => {
+      const db = context().firestore();
+      await assertFails(db.doc(`jobs/${JOB}`).get());
+      await assertFails(db.collection('jobs').get());
+      await assertFails(db.collection('jobs').where('uid', '==', ALICE).get());
+    });
+
+    it(`cannot be written by a client (${who})`, async () => {
+      const db = context().firestore();
+      await assertFails(db.doc('jobs/delete_household:hh-new').set({ kind: 'delete_household', uid: ALICE }));
+      await assertFails(db.doc(`jobs/${JOB}`).update({ status: 'done' }));
+      await assertFails(db.doc(`jobs/${JOB}`).delete());
+    });
+  }
+
+  it('can be written by the Admin SDK', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await assertSucceeds(admin.firestore().doc(`jobs/${JOB}`).update({ status: 'done' }));
     });
   });
 });
@@ -711,6 +748,97 @@ describe('users/{uid}/note_suggestions (Story 3.15)', () => {
   });
 });
 
+// A deleted account (Story 5.4): `deleteAccount` leaves `users/{uid}` with
+// only the `deleted_at` tombstone and ends every membership of the uid in
+// the same commit, while its ID token may stay valid for up to an hour.
+// Every write of that uid is refused: its own documents by the tombstone,
+// the household paths because its membership is no longer `active`.
+describe('a deleted account (Story 5.4)', () => {
+  const GONE = 'u-gone';
+  const HOUSEHOLD = 'hh-gone';
+  const SUGGESTION = '0190a0b0-0000-7000-8000-0000000000e1';
+  const NEW_SUGGESTION = '0190a0b0-0000-7000-8000-0000000000e2';
+  const HOUSEHOLD_ID = '0190a0b0-0000-7000-8000-00000000aa01';
+
+  function suggestion(id: string): Record<string, unknown> {
+    return { id, household_id: HOUSEHOLD_ID, text: 'Đi chợ', last_used_at: Timestamp.fromMillis(1) };
+  }
+
+  before(async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore();
+      await db
+        .doc(`users/${GONE}`)
+        .set({ deleted_at: Timestamp.fromMillis(5), server_updated_at: Timestamp.fromMillis(5) });
+      await db.doc(`users/${GONE}/clock/now`).set({ at: Timestamp.fromMillis(1) });
+      await db.doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).set(suggestion(SUGGESTION));
+      await db.doc(`users/u-alive/clock/now`).set({ at: Timestamp.fromMillis(1) });
+      await db.doc('users/u-alive').set({ locale: 'vi' });
+      await db.doc(`households/${HOUSEHOLD}`).set({ id: HOUSEHOLD, owner_uid: 'u-new-owner', deleted_at: null });
+      await db
+        .doc(`households/${HOUSEHOLD}/members/u-new-owner`)
+        .set({ uid: 'u-new-owner', role: 'owner', status: 'active' });
+      await db.doc(`households/${HOUSEHOLD}/members/${GONE}`).set({
+        uid: GONE,
+        role: 'editor',
+        status: 'left',
+        membership_id: 'm-gone',
+        display_name: 'Thành viên cũ',
+        server_updated_at: Timestamp.fromMillis(5),
+      });
+    });
+  });
+
+  function gone() {
+    return testEnv.authenticatedContext(GONE).firestore();
+  }
+
+  it('still reads its own tombstone, which the app watches to finish the deletion', async () => {
+    await assertSucceeds(gone().doc(`users/${GONE}`).get());
+  });
+
+  it('refuses writing users/{uid}', async () => {
+    await assertFails(gone().doc(`users/${GONE}`).set({ locale: 'en' }, { merge: true }));
+    await assertFails(gone().doc(`users/${GONE}`).set({ locale: 'en' }));
+  });
+
+  it('refuses writing the clock', async () => {
+    await assertFails(gone().doc(`users/${GONE}/clock/now`).set({ at: serverTimestamp() }));
+    await assertFails(gone().doc(`users/${GONE}/clock/now`).update({ at: serverTimestamp() }));
+  });
+
+  it('refuses writing a note suggestion, new or stored', async () => {
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${NEW_SUGGESTION}`).set(suggestion(NEW_SUGGESTION)));
+    await assertFails(gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).set(suggestion(SUGGESTION)));
+    await assertFails(
+      gone().doc(`users/${GONE}/note_suggestions/${SUGGESTION}`).update({ text: 'x', last_used_at: Timestamp.now() }),
+    );
+  });
+
+  it('refuses changing its own member document, which left', async () => {
+    await assertFails(
+      gone()
+        .doc(`households/${HOUSEHOLD}/members/${GONE}`)
+        .update({ display_name: 'Lan', server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('refuses writing the book of the household, or reading the household', async () => {
+    await assertFails(
+      gone()
+        .doc(`households/${HOUSEHOLD}/categories/c-gone`)
+        .set({ id: 'c-gone', name: 'Ăn uống', kind: 'expense', deleted_at: null }),
+    );
+    await assertFails(gone().doc(`households/${HOUSEHOLD}`).get());
+  });
+
+  it('an account with a user document but no tombstone still writes its clock and suggestions', async () => {
+    const alive = testEnv.authenticatedContext('u-alive').firestore();
+    await assertSucceeds(alive.doc('users/u-alive/clock/now').set({ at: serverTimestamp() }));
+    await assertSucceeds(alive.doc(`users/u-alive/note_suggestions/${NEW_SUGGESTION}`).set(suggestion(NEW_SUGGESTION)));
+  });
+});
+
 // Household paths (Story 2.1). One live household with an owner, an editor,
 // a viewer and a member who left; one deleted household whose owner is
 // still `active`; and an outsider who belongs to neither.
@@ -947,6 +1075,21 @@ describe('households/{hid}/members/{uid} (Story 2.1)', () => {
     );
   });
 
+  it('no member writes household_deleted_at, not even on their own document (Story 5.3)', async () => {
+    for (const uid of ACTIVE_MEMBERS) {
+      await assertFails(
+        as(uid)
+          .doc(`households/${LIVE}/members/${uid}`)
+          .update({ household_deleted_at: serverTimestamp(), server_updated_at: serverTimestamp() }),
+      );
+    }
+    await assertFails(
+      as(OWNER)
+        .doc(`households/${LIVE}/members/${EDITOR}`)
+        .update({ household_deleted_at: serverTimestamp(), server_updated_at: serverTimestamp() }),
+    );
+  });
+
   it('no client creates or deletes a member, not even for itself', async () => {
     await assertFails(as(OUTSIDER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'owner')));
     await assertFails(as(OWNER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'viewer')));
@@ -969,6 +1112,24 @@ describe('collection group members (Story 2.1)', () => {
       throw new Error('the member who left should see their own document');
     }
     await assertSucceeds(as(DELETED_OWNER).collectionGroup('members').where('uid', '==', DELETED_OWNER).get());
+  });
+
+  it('a member of a household that deleteHousehold deleted reads their own tombstone (Story 5.3)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await admin
+        .firestore()
+        .doc(`households/${DELETED}/members/${DELETED_OWNER}`)
+        .update({ household_deleted_at: Timestamp.fromMillis(2), server_updated_at: Timestamp.fromMillis(2) });
+    });
+    const own = await assertSucceeds(
+      as(DELETED_OWNER).collectionGroup('members').where('uid', '==', DELETED_OWNER).get(),
+    );
+    if (own.size !== 1 || !(own.docs[0]!.get('household_deleted_at') instanceof Timestamp)) {
+      throw new Error('the member should see household_deleted_at on their own document');
+    }
+    // The household and its other paths stay closed.
+    await assertFails(as(DELETED_OWNER).doc(`households/${DELETED}`).get());
+    await assertFails(as(DELETED_OWNER).doc(`households/${DELETED}/settings/period`).get());
   });
 
   it("refuses a query for another user's documents, or without the uid filter", async () => {

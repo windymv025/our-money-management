@@ -2,27 +2,38 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/app/providers.dart' show ledgerStateProvider;
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/household/invite.dart';
+import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
+import 'package:our_money/services/connectivity_service.dart';
 
+import '../../support/book_harness.dart' show TestLedger;
+import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_local_data_repository.dart';
 import '../../support/fake_members_repository.dart';
+import '../../support/ledger_fixtures.dart';
 import '../../support/offline_command_repositories.dart';
 import '../../support/shell_harness.dart';
 import '../../support/sync_issues_fixtures.dart';
@@ -953,13 +964,15 @@ void main() {
       expect(members.leaves, isEmpty);
     });
 
-    testWidgets('the owner alone: no "Rời Hộ"', (tester) async {
+    testWidgets('the owner alone: "Rời Hộ" leads to deleting the household '
+        '(Story 5.3)', (tester) async {
       await pumpMembers(
         tester,
         members: FakeMembersRepository(members: const [testOwnerMember]),
       );
       expect(find.text('Minh (Bạn)'), findsOneWidget);
-      expect(find.text(vi.leaveHouseholdAction), findsNothing);
+      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+      expect(find.text(vi.deleteHouseholdAction), findsOneWidget);
     });
 
     testWidgets('not while the members cannot be read', (tester) async {
@@ -1018,6 +1031,712 @@ void main() {
         await tapLeave(tester, l10n);
         expect(tester.takeException(), isNull);
         expect(find.byType(LeaveOwnerSheet), findsOneWidget);
+      });
+    }
+  });
+
+  group('Xoá Hộ (Story 5.3)', () {
+    final deletedAt = DateTime.utc(2026, 11, 20);
+
+    /// Two live accounts and two live transactions, one of each deleted.
+    LedgerSnapshot deleteLedger() => LedgerSnapshot(
+      accounts: [
+        account('acc-1'),
+        account('acc-2'),
+        account('acc-3', deletedAt: deletedAt),
+      ],
+      transactions: [
+        expense('tx-1', amount: vnd(1000), account: owned('acc-1')),
+        income('tx-2', amount: vnd(2000), account: owned('acc-2')),
+        expense('tx-3', amount: vnd(3000), deletedAt: deletedAt),
+      ],
+    );
+
+    Finder deleteButton() => find.byKey(const ValueKey('delete-household'));
+    Finder step1() => find.byKey(const ValueKey('delete-household-step-1'));
+    Finder step2() => find.byKey(const ValueKey('delete-household-step-2'));
+    Finder confirm() => find.byKey(const ValueKey('delete-household-confirm'));
+    Finder inStep(Finder step, Finder finder) =>
+        find.descendant(of: step, matching: finder);
+
+    /// S21 as the owner, signed in with [auth], with [ledger] and [pending].
+    Future<GoRouter> pumpOwner(
+      WidgetTester tester, {
+      FakeMembersRepository? members,
+      FakeAuthService? auth,
+      TestLedger? ledger,
+      MemoryPendingChangesRepository? pending,
+      FakeLocalDataRepository? localData,
+      HouseholdMembersRepository? repository,
+      ConnectivityService? connectivity,
+      Override? ledgerOverride,
+      List<Override> overrides = const [],
+      Locale locale = fallbackLocale,
+      double textScale = 1,
+    }) => pumpShell(
+      tester,
+      location: _membersPath,
+      members: repository ?? members ?? FakeMembersRepository(),
+      auth: auth,
+      pendingChanges: pending,
+      localData: localData,
+      connectivity: connectivity,
+      locale: locale,
+      textScale: textScale,
+      overrides: [
+        ledgerOverride ?? (ledger ?? TestLedger(deleteLedger())).override,
+        ...overrides,
+      ],
+    );
+
+    Future<void> tapDelete(WidgetTester tester) async {
+      await tester.ensureVisible(deleteButton());
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> toStep2(WidgetTester tester) async {
+      await tapDelete(tester);
+      await tester.tap(find.byKey(const ValueKey('delete-household-continue')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the owner has "Xoá Hộ" in error at the end, next to "Rời '
+        'Hộ"', (tester) async {
+      await pumpOwner(tester);
+
+      expect(deleteButton(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: deleteButton(),
+          matching: find.text(vi.deleteHouseholdAction),
+        ),
+        findsOneWidget,
+      );
+      final text = find.text(vi.deleteHouseholdAction);
+      expect(
+        DefaultTextStyle.of(tester.element(text)).style.color,
+        Theme.of(tester.element(text)).colorScheme.error,
+      );
+      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+    });
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('${role.wireName}: no "Xoá Hộ"', (tester) async {
+        await pumpMembers(
+          tester,
+          households: FakeHouseholdRepository.owner(testHousehold(role: role)),
+        );
+        expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+        expect(deleteButton(), findsNothing);
+        expect(find.text(vi.deleteHouseholdAction), findsNothing);
+      });
+    }
+
+    testWidgets('step 1 says how many members, transactions and accounts go, '
+        'what else, that nothing comes back, the 14 days and to export '
+        'first; "Huỷ" is focused first and deletes nothing', (tester) async {
+      final members = FakeMembersRepository();
+      await pumpOwner(tester, members: members);
+
+      await tapDelete(tester);
+
+      expect(step1(), findsOneWidget);
+      expect(
+        inStep(step1(), find.text(vi.deleteHouseholdTitle(testHouseholdName))),
+        findsOneWidget,
+      );
+      final body = [
+        vi.deleteHouseholdMembersBody(3),
+        vi.deleteHouseholdDataBody(
+          vi.deleteHouseholdTransactionCount(2),
+          vi.deleteHouseholdAccountCount(2),
+        ),
+        vi.deleteHouseholdKeepBody,
+      ].join('\n\n');
+      expect(inStep(step1(), find.text(body)), findsOneWidget);
+      expect(body, contains('3 Thành viên'));
+      expect(body, contains('2 Giao dịch, 2 Tài khoản tiền'));
+      expect(body, contains('Danh mục, Mẫu, lịch sử sửa và Quỹ riêng'));
+      expect(body, contains('14 ngày'));
+      expect(body, contains('xuất ra file'));
+      expect(body, isNot(contains(vi.deleteHouseholdOnlyMemberBody)));
+      final cancel = tester.widget<TextButton>(
+        find.ancestor(
+          of: inStep(step1(), find.text(vi.commonCancel)),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(cancel.autofocus, isTrue);
+
+      await tester.tap(inStep(step1(), find.text(vi.commonCancel)));
+      await tester.pumpAndSettle();
+      expect(step1(), findsNothing);
+      expect(step2(), findsNothing);
+      expect(members.deletions, isEmpty);
+    });
+
+    testWidgets('step 1 while the ledger loads: no numbers', (tester) async {
+      await pumpOwner(
+        tester,
+        ledger: TestLedger(deleteLedger(), loaded: false),
+      );
+
+      await tapDelete(tester);
+
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdDataBodyUnknown)),
+        findsOneWidget,
+      );
+      expect(inStep(step1(), find.textContaining('2 Giao dịch')), findsNothing);
+    });
+
+    testWidgets('the owner alone sees "Rời Hộ" and "Xoá Hộ"; both open the '
+        'same flow, "Rời Hộ" saying that leaving is deleting', (tester) async {
+      final members = FakeMembersRepository(members: const [testOwnerMember]);
+      await pumpOwner(tester, members: members);
+      expect(find.text(vi.leaveHouseholdAction), findsOneWidget);
+      expect(deleteButton(), findsOneWidget);
+
+      final leave = find.text(vi.leaveHouseholdAction);
+      await tester.ensureVisible(leave);
+      await tester.tap(leave);
+      await tester.pumpAndSettle();
+      expect(step1(), findsOneWidget);
+      expect(find.byType(LeaveOwnerSheet), findsNothing);
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdOnlyMemberBody)),
+        findsOneWidget,
+      );
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdMembersBody(1))),
+        findsOneWidget,
+      );
+      await tester.tap(inStep(step1(), find.text(vi.commonCancel)));
+      await tester.pumpAndSettle();
+
+      await tapDelete(tester);
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdOnlyMemberBody)),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('delete-household-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+      expect(members.deletions, [testHouseholdId]);
+      expect(members.leaves, isEmpty);
+    });
+
+    testWidgets('step 2 after a recent sign-in: "Xoá hẳn Hộ …?", "Xoá Hộ" '
+        'sends deleteHousehold, then the device is cleared without a '
+        'snackbar or the notice', (tester) async {
+      final members = FakeMembersRepository();
+      final auth = FakeAuthService.signedIn()
+        ..lastSignIn = testNow.subtract(const Duration(minutes: 3));
+      final localData = FakeLocalDataRepository();
+      await pumpOwner(
+        tester,
+        members: members,
+        auth: auth,
+        localData: localData,
+      );
+
+      await toStep2(tester);
+
+      expect(step1(), findsNothing);
+      expect(
+        inStep(
+          step2(),
+          find.text(vi.deleteHouseholdFinalTitle(testHouseholdName)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        inStep(step2(), find.text(vi.deleteHouseholdFinalBody)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: confirm(),
+          matching: find.text(vi.deleteHouseholdAction),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('delete-household-password')),
+        findsNothing,
+      );
+
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(members.deletions, [testHouseholdId]);
+      expect(auth.calls, isEmpty);
+      expect(localData.clears, 1);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('step 2 while the deletion runs: both buttons off, a '
+        'progress ring', (tester) async {
+      final hold = Completer<void>();
+      final members = FakeMembersRepository()..hold = hold;
+      await pumpOwner(tester, members: members);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNull);
+      expect(
+        inStep(step2(), find.byType(CircularProgressIndicator)),
+        findsOneWidget,
+      );
+
+      // Neither the barrier nor "back" closes it while the call runs.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(step2(), findsOneWidget);
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(members.deletions, hasLength(1));
+    });
+
+    testWidgets('changes of this household waiting: both steps say how many '
+        'go, and the button is "Bỏ thay đổi và xoá Hộ"', (tester) async {
+      final pending = MemoryPendingChangesRepository(
+        count: 2,
+        householdId: testHouseholdId,
+      );
+      await pumpOwner(tester, pending: pending);
+
+      await tapDelete(tester);
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdPendingBody(2))),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('delete-household-continue')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: confirm(),
+          matching: find.text(vi.deleteHouseholdDiscardAndDelete),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a Google sign-in 10 minutes old: "Đăng nhập lại và xoá" '
+        'signs in again with Google, then deletes', (tester) async {
+      final members = FakeMembersRepository();
+      final auth = FakeAuthService.signedIn()
+        ..lastSignIn = testNow.subtract(const Duration(minutes: 10));
+      await pumpOwner(tester, members: members, auth: auth);
+
+      await toStep2(tester);
+
+      expect(
+        inStep(
+          step2(),
+          find.text(
+            [
+              vi.deleteHouseholdFinalBody,
+              vi.deleteHouseholdReauthBody,
+            ].join('\n\n'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: confirm(),
+          matching: find.text(vi.deleteHouseholdReauthAction),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('delete-household-password')),
+        findsNothing,
+      );
+
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(auth.calls.map((c) => c.method), [FakeAuthMethod.reauthGoogle]);
+      expect(members.deletions, [testHouseholdId]);
+    });
+
+    testWidgets('a closed Google popup says nothing and deletes nothing', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository();
+      final auth = FakeAuthService.signedIn()
+        ..lastSignIn = null
+        ..errorFor = ((_) => AuthError.cancelled);
+      await pumpOwner(tester, members: members, auth: auth);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(auth.calls, hasLength(1));
+      expect(members.deletions, isEmpty);
+      expect(step2(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('delete-household-error')),
+        findsNothing,
+      );
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNotNull);
+    });
+
+    testWidgets('an email account: a password field; a wrong password says '
+        'so in the dialog and sends nothing; the right one deletes', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository();
+      final auth = FakeAuthService.signedIn()
+        ..lastSignIn = testNow.subtract(const Duration(minutes: 10))
+        ..method = SignInMethod.email
+        ..errorFor = ((call) =>
+            call.password == 'right-pass' ? null : AuthError.wrongCredentials);
+      await pumpOwner(tester, members: members, auth: auth);
+
+      await toStep2(tester);
+      final password = find.byKey(const ValueKey('delete-household-password'));
+      expect(password, findsOneWidget);
+
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+      expect(find.text(vi.authPasswordRequired), findsOneWidget);
+      expect(auth.calls, isEmpty);
+
+      await tester.enterText(
+        find.descendant(of: password, matching: find.byType(TextField)),
+        'wrong-pass',
+      );
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('delete-household-error')),
+          matching: find.text(vi.deleteHouseholdWrongPassword),
+        ),
+        findsOneWidget,
+      );
+      expect(members.deletions, isEmpty);
+
+      await tester.enterText(
+        find.descendant(of: password, matching: find.byType(TextField)),
+        'right-pass',
+      );
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(auth.calls.map((c) => c.password), ['wrong-pass', 'right-pass']);
+      expect(
+        auth.calls.map((c) => c.method),
+        everyElement(FakeAuthMethod.reauthEmail),
+      );
+      expect(members.deletions, [testHouseholdId]);
+    });
+
+    testWidgets('the server asks for a recent sign-in: the dialog asks to '
+        'sign in again, then deletes', (tester) async {
+      final members = FakeMembersRepository()
+        ..deleteResult = (call) => call == 1
+            ? const Err(RecentSignInRequiredFailure())
+            : const Ok(null);
+      final auth = FakeAuthService.signedIn();
+      await pumpOwner(tester, members: members, auth: auth);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(members.deletions, hasLength(1));
+      expect(step2(), findsOneWidget);
+      expect(
+        find.descendant(
+          of: confirm(),
+          matching: find.text(vi.deleteHouseholdReauthAction),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(auth.calls.map((c) => c.method), [FakeAuthMethod.reauthGoogle]);
+      expect(members.deletions, hasLength(2));
+      expect(step2(), findsNothing);
+    });
+
+    testWidgets('no connection: "Cần mạng để xoá Hộ." with "Thử lại", which '
+        'sends it again', (tester) async {
+      final members = FakeMembersRepository()
+        ..deleteResult = (call) =>
+            call == 1 ? const Err(NetworkRequiredFailure()) : const Ok(null);
+      final localData = FakeLocalDataRepository();
+      await pumpOwner(tester, members: members, localData: localData);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(step2(), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(vi.deleteHouseholdNetworkRequired),
+        ),
+        findsOneWidget,
+      );
+      expect(localData.clears, 0);
+      expect(
+        tester.widget<OutlinedButton>(deleteButton()).onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.text(vi.authTryAgain));
+      await tester.pumpAndSettle();
+      expect(members.deletions, hasLength(2));
+      expect(localData.clears, 1);
+    });
+
+    testWidgets('offline through the Firestore adapter: "Cần mạng để xoá Hộ." '
+        'and no Command is called', (tester) async {
+      final connectivity = FakeConnectivityService.offline();
+      final repository = OfflineCommandsMembersRepository(
+        FakeMembersRepository(),
+        connectivity: connectivity,
+      );
+      await pumpOwner(
+        tester,
+        repository: repository,
+        connectivity: connectivity,
+      );
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.deleteHouseholdNetworkRequired), findsOneWidget);
+      expect(find.text(vi.authTryAgain), findsOneWidget);
+      expect(repository.functions.names, isEmpty);
+      expect(repository.reporter.recorded, isEmpty);
+    });
+
+    testWidgets('another failure shows its message, without "Thử lại"', (
+      tester,
+    ) async {
+      final members = FakeMembersRepository()
+        ..deleteResult = (_) => const Err(PermissionDeniedFailure());
+      await pumpOwner(tester, members: members);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+      expect(find.text(vi.authTryAgain), findsNothing);
+    });
+
+    testWidgets('step 1 when the ledger failed: no numbers, never "0 Giao '
+        'dịch"', (tester) async {
+      await pumpOwner(
+        tester,
+        ledgerOverride: ledgerStateProvider.overrideWith(
+          (_) => Stream<LedgerState?>.error(StateError('down')),
+        ),
+      );
+
+      await tapDelete(tester);
+
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdDataBodyUnknown)),
+        findsOneWidget,
+      );
+      expect(
+        inStep(
+          step1(),
+          find.textContaining(vi.deleteHouseholdTransactionCount(0)),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('refused changes of this household only: step 1 says how '
+        'many go, step 2 is "Bỏ thay đổi và xoá Hộ"', (tester) async {
+      await pumpOwner(
+        tester,
+        overrides: [
+          syncIssuesOverride(
+            MemorySyncIssuesRepository(
+              issues: SyncIssues(
+                rejected: [
+                  refusedChange('w1', announced: true),
+                  refusedChange('w2', announced: true),
+                  refusedChange('w3', householdId: 'other', announced: true),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      await tapDelete(tester);
+      expect(
+        inStep(step1(), find.textContaining(vi.householdExitRejectedBody(2))),
+        findsOneWidget,
+      );
+      expect(
+        inStep(step1(), find.textContaining(vi.deleteHouseholdPendingBody(2))),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('delete-household-continue')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: confirm(),
+          matching: find.text(vi.deleteHouseholdDiscardAndDelete),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Google: the sign-in again starts in the tap itself, before '
+        'anything is awaited (web popup rule)', (tester) async {
+      final members = FakeMembersRepository();
+      final auth = FakeAuthService.signedIn()..lastSignIn = null;
+      await pumpOwner(tester, members: members, auth: auth);
+      await toStep2(tester);
+
+      tester.widget<TextButton>(confirm()).onPressed!();
+
+      // No pump, no await: the call is already made.
+      expect(auth.calls.map((c) => c.method), [FakeAuthMethod.reauthGoogle]);
+      await tester.pumpAndSettle();
+      expect(members.deletions, [testHouseholdId]);
+    });
+
+    testWidgets('while "Thử lại" sends it again: "Xoá Hộ" is off with a '
+        'progress ring, "Rời Hộ" keeps its icon', (tester) async {
+      final hold = Completer<void>();
+      final members = FakeMembersRepository()
+        ..deleteResult = (call) =>
+            call == 1 ? const Err(NetworkRequiredFailure()) : const Ok(null);
+      await pumpOwner(tester, members: members);
+
+      await toStep2(tester);
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+      expect(find.text(vi.deleteHouseholdNetworkRequired), findsOneWidget);
+
+      members.hold = hold;
+      await tester.tap(find.text(vi.authTryAgain));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final leave = find.byKey(const ValueKey('leave-household'));
+      expect(tester.widget<OutlinedButton>(deleteButton()).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: deleteButton(),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<OutlinedButton>(leave).onPressed, isNull);
+      expect(
+        find.descendant(of: leave, matching: find.byIcon(Icons.logout)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: leave,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(members.deletions, hasLength(2));
+    });
+
+    testWidgets('in English', (tester) async {
+      await pumpOwner(tester, locale: const Locale('en'));
+
+      await tapDelete(tester);
+      expect(
+        inStep(step1(), find.text(en.deleteHouseholdTitle(testHouseholdName))),
+        findsOneWidget,
+      );
+      expect(
+        inStep(step1(), find.textContaining(en.deleteHouseholdMembersBody(3))),
+        findsOneWidget,
+      );
+      expect(en.deleteHouseholdTransactionCount(1), '1 transaction');
+      await tester.tap(find.byKey(const ValueKey('delete-household-continue')));
+      await tester.pumpAndSettle();
+      expect(
+        inStep(
+          step2(),
+          find.text(en.deleteHouseholdFinalTitle(testHouseholdName)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('200% text at 360 in $locale: both steps fit, the password '
+          'field included', (tester) async {
+        final l10n = locale.languageCode == 'en' ? en : vi;
+        final auth = FakeAuthService.signedIn()
+          ..lastSignIn = null
+          ..method = SignInMethod.email;
+        await pumpOwner(
+          tester,
+          auth: auth,
+          locale: locale,
+          textScale: 2,
+          pending: MemoryPendingChangesRepository(
+            count: 2,
+            householdId: testHouseholdId,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        await tapDelete(tester);
+        expect(tester.takeException(), isNull);
+        final goOn = find.byKey(const ValueKey('delete-household-continue'));
+        await tester.ensureVisible(goOn);
+        expect(goOn.hitTestable(), findsOneWidget);
+        await tester.tap(goOn);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('delete-household-password')),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(confirm());
+        expect(confirm().hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: confirm(),
+            matching: find.text(l10n.deleteHouseholdReauthAction),
+          ),
+          findsOneWidget,
+        );
       });
     }
   });

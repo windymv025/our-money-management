@@ -437,6 +437,29 @@ test('a page load of /__/ is left to the browser', () => {
   assert.deepEqual(worker.fetches, []);
 });
 
+test('a page load of the privacy policy (/privacy, /privacy/) is left to '
+  + 'the browser, never the shell, even offline', async () => {
+  const worker = loadWorker({ routes: { [at('privacy/')]: new TypeError('offline') } });
+  const cache = await worker.caches.open('ourmoney-shell-B');
+  await cache.put(`${ORIGIN}/`, response('cached index'));
+
+  for (const path of ['privacy', 'privacy/', 'privacy/index.html']) {
+    const event = worker.request(at(path), { mode: 'navigate' });
+    assert.equal(event.responded(), null, path);
+  }
+  assert.deepEqual(worker.fetches, []);
+});
+
+test('a page whose path only starts like the policy is still the app', async () => {
+  const worker = loadWorker({ routes: { [at('privacy-old')]: new TypeError('offline') } });
+  const cache = await worker.caches.open('ourmoney-shell-B');
+  await cache.put(`${ORIGIN}/`, response('cached index'));
+
+  const answer = await worker.request(at('privacy-old'), { mode: 'navigate' }).done();
+
+  assert.equal(answer.body, 'cached index');
+});
+
 test('a redirected shell is stored without the redirect, so it can answer '
   + 'an offline page load', async () => {
   const worker = loadWorker({

@@ -6,6 +6,7 @@ import 'package:our_money/app/app.dart';
 import 'package:our_money/app/flavor.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -22,12 +23,15 @@ import 'package:our_money/services/auth_service.dart';
 import 'package:our_money/services/connectivity_service.dart';
 import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
+import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/push_service.dart';
 
+import 'fake_account_repository.dart';
 import 'fake_analytics_service.dart';
 import 'fake_consent_repository.dart';
 import 'fake_error_reporter.dart';
+import 'fake_file_sharer.dart';
 import 'fake_household_repository.dart';
 import 'fake_local_data_repository.dart';
 import 'fake_members_repository.dart';
@@ -58,6 +62,12 @@ enum FakeAuthMethod {
 
   /// [AuthService.signOut].
   signOut,
+
+  /// [AuthService.reauthenticateWithGoogle].
+  reauthGoogle,
+
+  /// [AuthService.reauthenticateWithEmail].
+  reauthEmail,
 }
 
 /// One call to a [FakeAuthService].
@@ -116,6 +126,11 @@ class FakeAuthService implements AuthService {
 
   /// Signed in by a successful sign-in or account creation.
   AuthUser userOnSuccess = testUser;
+
+  /// Whether a successful sign-in action created the account: its answer
+  /// then carries [AuthUser.isNewAccount], while the state stream, as with
+  /// Firebase, never does.
+  bool Function(FakeAuthCall call) createsAccount = (_) => false;
 
   /// Sets the sign-in state and tells the listeners.
   void emit(AuthUser? user) {
@@ -206,7 +221,60 @@ class FakeAuthService implements AuthService {
     final error = errorFor(call);
     if (error != null) return Err(error);
     emit(userOnSuccess);
-    return Ok(userOnSuccess);
+    if (!createsAccount(call)) return Ok(userOnSuccess);
+    final user = userOnSuccess;
+    return Ok(
+      AuthUser(
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        emailVerified: user.emailVerified,
+        isNewAccount: true,
+      ),
+    );
+  }
+
+  /// What [lastSignInAt] answers, [testNow] (a recent sign-in) by default;
+  /// a successful reauthentication sets it to [reauthenticatedAt].
+  DateTime? lastSignIn = testNow;
+
+  /// The time a successful reauthentication records in [lastSignIn].
+  DateTime reauthenticatedAt = testNow;
+
+  /// What [signInMethod] answers.
+  SignInMethod? method = SignInMethod.google;
+
+  @override
+  Future<DateTime?> lastSignInAt() async => lastSignIn;
+
+  @override
+  SignInMethod? signInMethod() => method;
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithGoogle() =>
+      _reauthenticate(const (
+        method: FakeAuthMethod.reauthGoogle,
+        email: null,
+        password: null,
+        sharedDevice: null,
+      ));
+
+  @override
+  Future<Result<void, AuthError>> reauthenticateWithEmail(String password) =>
+      _reauthenticate((
+        method: FakeAuthMethod.reauthEmail,
+        email: null,
+        password: password,
+        sharedDevice: null,
+      ));
+
+  Future<Result<void, AuthError>> _reauthenticate(FakeAuthCall call) async {
+    _record(call);
+    await hold?.future;
+    final error = errorFor(call);
+    if (error != null) return Err(error);
+    lastSignIn = reauthenticatedAt;
+    return const Ok(null);
   }
 
   /// Every language [useLanguage] was given, in order.
@@ -232,8 +300,10 @@ class FakeAuthService implements AuthService {
 /// the owner of [testHousehold]) as the [HouseholdRepository], [members]
 /// (by default a [FakeMembersRepository]) as the
 /// [HouseholdMembersRepository], [sharer] (by default one that opens) as
-/// the [TextSharer] with invite links at [testInviteOrigin], and [isWeb]
-/// for the web-only parts. The clock is at [testNow] unless [clock] is
+/// the [TextSharer] with invite links (and the default privacy policy) at
+/// [testInviteOrigin] (none unless [withInviteOrigin]), [fileSharer]
+/// (by default a [FakeFileSharer]) for exported files, and [isWeb] for the
+/// web-only parts. The clock is at [testNow] unless [clock] is
 /// given.
 ///
 /// For sign-out: [localData] (by default a [FakeLocalDataRepository]),
@@ -251,9 +321,12 @@ class FakeAuthService implements AuthService {
 ///
 /// [connectivity] (by default always online) says whether the device is
 /// online. With [ledger], the open household's ledger syncs on it; the
-/// record drafts are kept in [recordDrafts] (by default in memory).
+/// record drafts are kept in [recordDrafts] (by default in memory). The
+/// user's own account is [account] (by default a [FakeAccountRepository]
+/// without the tombstone).
 Widget appWithAuth(
   AuthService auth, {
+  AccountRepository? account,
   ErrorReporter? reporter,
   ConsentRepository? consent,
   AnalyticsService? analytics,
@@ -261,6 +334,7 @@ Widget appWithAuth(
   HouseholdRepository? households,
   HouseholdMembersRepository? members,
   TextSharer? sharer,
+  FileSharer? fileSharer,
   LocalDataRepository? localData,
   PendingChangesRepository? pendingChanges,
   SyncIssuesRepository? syncIssues,
@@ -277,6 +351,7 @@ Widget appWithAuth(
   RecordDraftRepository? recordDrafts,
   Flavor flavor = Flavor.dev,
   bool isWeb = false,
+  bool withInviteOrigin = true,
   Widget child = const OurMoneyApp(),
 }) => ProviderScope(
   overrides: [
@@ -300,8 +375,14 @@ Widget appWithAuth(
     membersRepositoryProvider.overrideWithValue(
       members ?? FakeMembersRepository(),
     ),
+    accountRepositoryProvider.overrideWithValue(
+      account ?? FakeAccountRepository(),
+    ),
     textSharerProvider.overrideWithValue(sharer ?? FakeTextSharer().call),
-    inviteLinkOriginProvider.overrideWithValue(testInviteOrigin),
+    fileSharerProvider.overrideWithValue(fileSharer ?? FakeFileSharer()),
+    inviteLinkOriginProvider.overrideWithValue(
+      withInviteOrigin ? testInviteOrigin : null,
+    ),
     localDataRepositoryProvider.overrideWithValue(
       localData ?? FakeLocalDataRepository(),
     ),

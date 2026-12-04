@@ -16,6 +16,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
@@ -592,6 +593,93 @@ void main() {
       expect(box.liveWriteIds, isEmpty);
       expect(await storage.readAll(), isEmpty);
       expect(await box.watchCount().first, 0);
+    });
+  });
+
+  group('unsyncedTransactionsOf (Story 5.1)', () {
+    /// An entry of batch [writeId] creating [transaction] in [householdId],
+    /// made at [editedAt], as [LedgerWritePlanner] plans it.
+    OutboxEntry created(
+      String writeId,
+      Transaction transaction, {
+      String householdId = 'h1',
+      DateTime? editedAt,
+    }) {
+      final planner = LedgerWritePlanner(
+        householdId: householdId,
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: account,
+        clock: () => editedAt ?? _t0,
+        newWriteId: () => writeId,
+      );
+      final batch = switch (planner.plan([
+        LedgerOperation(TransactionChange.create(transaction)),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      return OutboxEntry.fromPlanned(
+        batch,
+        householdId: householdId,
+        uid: 'u1',
+        cacheEpoch: 0,
+      );
+    }
+
+    test(
+      'returns the transactions of the pending and refused batches of '
+      'one household, oldest batch first, a pf: side as PrivateFundOf',
+      () async {
+        await storage.write(
+          created(
+            'w2',
+            expense('t2', amount: vnd(2000)),
+            editedAt: _t0.add(const Duration(minutes: 2)),
+          ),
+        );
+        await storage.write(
+          created(
+            'w1',
+            transfer(
+              't1',
+              amount: vnd(1000),
+              to: const AccountRef.privateFundOf('m2'),
+            ),
+          ).reject(_t0),
+        );
+        await storage.write(
+          created(
+            'w3',
+            expense('t3', amount: vnd(3000)),
+          ).confirm(_t0, const []),
+        );
+        await storage.write(
+          created('w4', expense('t4', amount: vnd(4000)), householdId: 'h2'),
+        );
+        final box = outbox();
+
+        final transactions = await box.unsyncedTransactionsOf('h1');
+
+        expect([for (final t in transactions) t.id], ['t1', 't2']);
+        expect(
+          (transactions.first as Transfer).to,
+          const AccountRef.privateFundOf('m2'),
+        );
+        expect(transactions.last.amount, vnd(2000));
+        // Exporting drops nothing.
+        expect(box.current.of('h1'), 1);
+        expect(box.currentIssues.rejected, hasLength(1));
+      },
+    );
+
+    test('is empty for a household with nothing unsynced', () async {
+      final box = outbox();
+      await box.record('h1', 'u1', _batch('w1'));
+
+      expect(await box.unsyncedTransactionsOf('h2'), isEmpty);
+      // An account change has no transaction.
+      expect(await box.unsyncedTransactionsOf('h1'), isEmpty);
     });
   });
 

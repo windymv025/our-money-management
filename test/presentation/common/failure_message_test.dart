@@ -16,6 +16,7 @@ const _allFailures = <Failure>[
   InviteUsedFailure(),
   InviteRevokedFailure(),
   TooManyAttemptsFailure(),
+  RecentSignInRequiredFailure(),
 ];
 
 void main() {
@@ -35,6 +36,7 @@ void main() {
         l10n.failureInviteUsed,
         l10n.failureInviteRevoked,
         l10n.failureTooManyAttempts,
+        l10n.failureRecentSignInRequired,
       ]);
       expect(
         failureMessage(l10n, const NetworkRequiredFailure()),
@@ -61,6 +63,7 @@ void main() {
         l10n.failureInviteUsed,
         l10n.failureInviteRevoked,
         l10n.failureTooManyAttempts,
+        l10n.failureRecentSignInRequired,
       ]);
     });
 

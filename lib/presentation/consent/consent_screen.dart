@@ -74,7 +74,7 @@ class ConsentScreen extends ConsumerWidget {
             child: Semantics(
               link: true,
               child: TextButton.icon(
-                onPressed: () => unawaited(_openPolicy(context, ref, l10n)),
+                onPressed: () => unawaited(openPrivacyPolicy(context, ref)),
                 icon: const Icon(Icons.open_in_new),
                 label: Text(l10n.consentPolicyLink),
               ),
@@ -130,29 +130,29 @@ class ConsentScreen extends ConsumerWidget {
       ],
     );
   }
+}
 
-  /// Opens the privacy policy in the browser, or says it cannot be opened
-  /// when there is no address or the browser fails.
-  Future<void> _openPolicy(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final url = ref.read(consentStateProvider).value?.policy.privacyPolicyUrl;
-    var opened = false;
-    if (url != null) {
-      try {
-        opened = await ref.read(linkOpenerProvider)(url);
-      } on Object {
-        opened = false;
-      }
+/// Opens the privacy policy ([privacyPolicyUrlProvider]:
+/// `config/app.privacy_policy_url`, otherwise `<web origin>/privacy/`) in
+/// the browser, or says "Chưa mở được chính sách bảo mật" when there is no
+/// address or the browser fails. From S2, S34 (Story 5.4) and S8 (Story
+/// 5.5).
+Future<void> openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final url = ref.read(privacyPolicyUrlProvider);
+  var opened = false;
+  if (url != null) {
+    try {
+      opened = await ref.read(linkOpenerProvider)(url);
+    } on Object {
+      opened = false;
     }
-    if (opened) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(l10n.consentPolicyUnavailable)),
-    );
   }
+  if (opened || !messenger.mounted) return;
+  messenger.showSnackBar(
+    SnackBar(content: Text(l10n.consentPolicyUnavailable)),
+  );
 }
 
 /// One optional switch of S2, as a DESIGN `toggle-switch` in a list row

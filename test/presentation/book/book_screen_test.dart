@@ -17,8 +17,10 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 
 import '../../support/book_harness.dart';
@@ -53,6 +55,59 @@ void main() {
   setUpAll(() async {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
+
+  testWidgets('a screen without actions has none in its top bar', (
+    tester,
+  ) async {
+    await pumpBook(tester, location: '/home');
+
+    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, isNull);
+    expect(find.byKey(const ValueKey('book-more')), findsNothing);
+  });
+
+  for (final (name, size) in [
+    ('compact', tallCompactSize),
+    ('expanded', tallExpandedSize),
+  ]) {
+    testWidgets('$name: ⋮ "Thêm" has "Xuất", which opens the export sheet '
+        'on the period of the book (Story 5.1)', (tester) async {
+      await pumpBook(tester, size: size);
+
+      final more = find.byKey(const ValueKey('book-more'));
+      expect(
+        tester.widget<PopupMenuButton<Object?>>(more).tooltip,
+        vi.bookMore,
+      );
+      // At the end of the top bar; on an expanded window (no top bar), at
+      // the end of the heading row.
+      final topBar = find.byType(AppTopBar);
+      if (size == tallCompactSize) {
+        expect(find.descendant(of: topBar, matching: more), findsOneWidget);
+      } else {
+        expect(topBar, findsNothing);
+        final heading = find.descendant(
+          of: find.byType(DestinationPage),
+          matching: find.text(vi.navBook),
+        );
+        expect(
+          tester.getCenter(more).dy,
+          moreOrLessEquals(tester.getCenter(heading).dy, epsilon: 12),
+        );
+        expect(
+          tester.getTopLeft(more).dx,
+          greaterThanOrEqualTo(tester.getTopRight(heading).dx),
+        );
+      }
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.exportTitle), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('book-export')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ExportSheet), findsOneWidget);
+      expect(find.text('Xuất Excel · 01/11 – 30/11/2026'), findsOneWidget);
+    });
+  }
 
   testWidgets('one day: the Period card, the day heading with today and its '
       'totals, the rows newest first, no fee row', (tester) async {

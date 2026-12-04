@@ -120,3 +120,13 @@ final class TooManyAttemptsFailure extends Failure {
   @override
   String get name => 'too_many_attempts';
 }
+
+/// The action needs a recent sign-in (within the last 5 minutes, AD-5): the
+/// user must sign in again first, for example to delete a household.
+final class RecentSignInRequiredFailure extends Failure {
+  /// Creates the failure.
+  const new();
+
+  @override
+  String get name => 'recent_sign_in_required';
+}
