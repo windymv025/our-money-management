@@ -49,10 +49,11 @@ int snapTextScalePercent(double scale) {
 /// "Hiển thị" light or dark and the text size, with a preview line; on
 /// expanded windows the link to the trash (S33); while a household is
 /// open, under "Dữ liệu", "Xuất Excel, CSV, JSON" (the export sheet S19,
-/// Stories 5.1 and 5.2); under "Giới thiệu & pháp lý", "Chính sách bảo mật" (the browser)
-/// and "Rút lại đồng ý" (Story 5.4); and last, under "Tài khoản", the
-/// sign-in email, "Đăng xuất" (S36) and "Xoá tài khoản" (S37, Story 5.4):
-/// on a phone, Hộ › Cài đặt › Xoá tài khoản is three taps from Home.
+/// Stories 5.1 and 5.2); under "Giới thiệu & pháp lý", "Chính sách bảo
+/// mật" (the browser) and "Rút lại đồng ý" (Story 5.4); and last, under
+/// "Tài khoản", the sign-in email, "Đăng xuất" (S36) and "Xoá tài khoản"
+/// (S37, Story 5.4): on a phone, Hộ › Cài đặt › Xoá tài khoản is three taps
+/// from Home.
 ///
 /// A choice applies at once and is saved to the user's settings, shared by
 /// all their devices. When the server refuses it, a snackbar says so. The
