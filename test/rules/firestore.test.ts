@@ -823,7 +823,7 @@ describe('a deleted account (Story 5.4)', () => {
     );
   });
 
-  it('refuses writing the book of the household', async () => {
+  it('refuses writing the book of the household, or reading the household', async () => {
     await assertFails(
       gone()
         .doc(`households/${HOUSEHOLD}/categories/c-gone`)

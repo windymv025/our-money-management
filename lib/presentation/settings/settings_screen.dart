@@ -48,8 +48,8 @@ int snapTextScalePercent(double scale) {
 /// S34, settings (FR-1, FR-43, FR-44, NFR-11): the app language; under
 /// "Hiển thị" light or dark and the text size, with a preview line; on
 /// expanded windows the link to the trash (S33); while a household is
-/// open, under "Dữ liệu", "Xuất Excel, CSV" (the export sheet S19, Story
-/// 5.1); under "Giới thiệu & pháp lý", "Chính sách bảo mật" (the browser)
+/// open, under "Dữ liệu", "Xuất Excel, CSV, JSON" (the export sheet S19,
+/// Stories 5.1 and 5.2); under "Giới thiệu & pháp lý", "Chính sách bảo mật" (the browser)
 /// and "Rút lại đồng ý" (Story 5.4); and last, under "Tài khoản", the
 /// sign-in email, "Đăng xuất" (S36) and "Xoá tài khoản" (S37, Story 5.4):
 /// on a phone, Hộ › Cài đặt › Xoá tài khoản is three taps from Home.

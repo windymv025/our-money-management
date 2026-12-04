@@ -533,7 +533,7 @@ The data the user has opened once stays readable offline.
 - **Commands offline (AD-5):** offline, `createHousehold`, `redeemInvite`
   (both `checkInvite`, when an invite link or code is opened, and joining),
   `changeRole`, `transferOwnership`, `removeMember`, `leaveHousehold`,
-  `deleteHousehold` and `recordConsent` fail at once with "Cần mạng…" and
+  `deleteHousehold`, `deleteAccount` and `recordConsent` fail at once with "Cần mạng…" and
   "Thử lại", without being called. A new invite is not written at all (no queued write, no queued
   revoke); revoking an invite is written and queued, and shows "Lời mời sẽ
   bị thu hồi khi có mạng" at once. A network that is up but goes nowhere (a captive
@@ -1392,6 +1392,6 @@ Decided by Vuong on 2026-11-28; both projects are on Blaze.
   - Backups of `prod` Firestore (scheduled export or point-in-time recovery)
     before real data goes in: a daily backup kept for exactly 14 days, and
     point-in-time recovery for 7 days (AD-16, D-4). Keep the retention at
-    14 days, never longer: `deleteHousehold` (Story 5.3) and, later,
-    `deleteAccount` delete live data at once and rely on the backups to
+    14 days, never longer: `deleteHousehold` (Story 5.3) and
+    `deleteAccount` (Story 5.4) delete live data at once and rely on the backups to
     drop it within 14 days, as the delete dialog and the privacy policy say.

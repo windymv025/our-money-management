@@ -246,9 +246,9 @@ service cloud.firestore {
       // Only that user reads and writes them, never once the account is
       // deleted; a list needs a `limit` of at most 500. `id` and
       // `household_id` never change. No client deletes
-      // one (the reset comes with Story 13.4); `leaveHousehold` and
-      // `removeMember` delete the suggestions of the household on the
-      // server.
+      // one (the reset comes with Story 13.4); `leaveHousehold`,
+      // `removeMember` and `deleteHousehold` delete the suggestions of the
+      // household on the server, `deleteAccount` all of the user's.
       match /note_suggestions/{suggestionId} {
         function isUuidV7(value) {
           return value is string && value.matches(
