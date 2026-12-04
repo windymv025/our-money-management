@@ -2,15 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
+import 'package:our_money/domain/import_export/export_files.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
+import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/import_export/export_controller.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:xml/xml.dart';
@@ -18,7 +26,8 @@ import 'package:xml/xml.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_file_sharer.dart';
-import '../../support/fake_household_repository.dart' show testNow;
+import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
 
 const String _main =
     'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -38,6 +47,30 @@ List<String> _sheetNames(ExportFile file) {
 /// [finder] inside the export sheet.
 Finder _inSheet(Finder finder) =>
     find.descendant(of: find.byType(ExportSheet), matching: finder);
+
+/// The ledger of the JSON tests: the book's, with a deleted expense and a
+/// template.
+LedgerSnapshot _jsonLedger() => LedgerSnapshot(
+  accounts: bookAccounts,
+  categories: bookCategories,
+  transactions: [
+    bookExpense,
+    bookIncome,
+    bookTransfer,
+    bookFee,
+    expense(
+      'tx-deleted',
+      amount: vnd(45000),
+      account: owned(bookWalletId),
+      categoryId: bookFoodId,
+      occurredOn: bookToday,
+      deletedAt: testNow,
+    ),
+  ],
+  templates: [
+    template('tpl-market', accountId: bookWalletId, categoryId: bookMarketId),
+  ],
+);
 
 /// The lines of the CSV [file], without the byte order mark.
 List<String> _csvLines(ExportFile file) =>
@@ -382,5 +415,292 @@ void main() {
       infoOf(sharer.shares.last.single),
       contains('>${vi.exportRangeAll}<'),
     );
+  });
+  group('JSON (Story 5.2)', () {
+    /// Settings as [role], then "Xuất Excel, CSV, JSON".
+    Future<FakeFileSharer> openFromSettings(
+      WidgetTester tester, {
+      HouseholdRole role = HouseholdRole.owner,
+      Locale locale = fallbackLocale,
+      FakeFileSharer? sharer,
+      TestLedger? ledger,
+      FakeHouseholdRepository? households,
+      List<Override> overrides = const [],
+    }) async {
+      final files = sharer ?? FakeFileSharer();
+      await pumpBook(
+        tester,
+        location: '/household/settings',
+        role: role,
+        locale: locale,
+        fileSharer: files,
+        ledger: ledger ?? TestLedger(_jsonLedger()),
+        households: households,
+        overrides: overrides,
+      );
+      final row = find.byKey(const ValueKey('settings-export'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(ExportSheet), findsOneWidget);
+      return files;
+    }
+
+    testWidgets('from the book: only Excel and CSV', (tester) async {
+      await openFromBook(tester);
+
+      expect(find.byKey(const ValueKey('export-format-xlsx')), findsOneWidget);
+      expect(find.byKey(const ValueKey('export-format-csv')), findsOneWidget);
+      expect(find.byKey(const ValueKey('export-format-json')), findsNothing);
+      expect(find.text(vi.exportFormatJson), findsNothing);
+    });
+
+    testWidgets('from Settings: JSON after CSV; choosing it hides "Khoảng" '
+        'and the button exports all data', (tester) async {
+      await openFromSettings(tester);
+
+      final csv = find.byKey(const ValueKey('export-format-csv'));
+      final json = find.byKey(const ValueKey('export-format-json'));
+      expect(json, findsOneWidget);
+      expect(
+        tester.getTopLeft(json).dy,
+        greaterThan(tester.getTopLeft(csv).dy),
+      );
+      expect(selected(tester, 'export-format-xlsx'), isTrue);
+
+      await tapInSheet(tester, 'export-format-json');
+
+      expect(selected(tester, 'export-format-json'), isTrue);
+      expect(find.text(vi.exportRangeHeading), findsNothing);
+      expect(find.byKey(const ValueKey('export-range-viewed')), findsNothing);
+      expect(find.byKey(const ValueKey('export-range-all')), findsNothing);
+      expect(find.byKey(const ValueKey('export-range-custom')), findsNothing);
+      expect(find.text('Xuất JSON · Toàn bộ dữ liệu'), findsOneWidget);
+    });
+
+    testWidgets('a viewer exports JSON: one .json file that reads back with '
+        'every entity and the same balances, and the sheet closes', (
+      tester,
+    ) async {
+      // Settings that differ from the defaults, so a swapped or dropped
+      // field shows.
+      final household = testHousehold(
+        role: HouseholdRole.viewer,
+        periodStartDay: 5,
+        weekStartDay: DateTime.sunday,
+        mainCurrency: 'USD',
+        subcategoriesEnabled: false,
+      );
+      final sharer = await openFromSettings(
+        tester,
+        role: HouseholdRole.viewer,
+        households: FakeHouseholdRepository.owner(household),
+      );
+
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-run');
+
+      expect(find.byType(ExportSheet), findsNothing);
+      final file = sharer.shares.single.single;
+      expect(file.name, 'ourmoney-all-2026-11-24.json');
+      expect(file.mimeType, jsonMimeType);
+      final text = utf8.decode(file.bytes);
+      final read = switch (decodeLedgerJson(text, membershipId: 'm-any')) {
+        Ok(:final value) => value,
+        Err(:final error) => fail('could not read the file back: $error'),
+      };
+      final original = _jsonLedger();
+      expect(
+        {for (final account in read.snapshot.accounts) account.id},
+        {for (final account in original.accounts) account.id},
+      );
+      expect(
+        {for (final category in read.snapshot.categories) category.id},
+        {for (final category in original.categories) category.id},
+      );
+      expect(
+        {for (final transaction in read.snapshot.transactions) transaction.id},
+        {for (final transaction in original.transactions) transaction.id},
+      );
+      expect(read.snapshot.transaction('tx-deleted')!.deletedAt, isNotNull);
+      expect(
+        {for (final template in read.snapshot.templates) template.id},
+        {'tpl-market'},
+      );
+      expect(accountBalances(read.snapshot), accountBalances(original));
+      expect(read.exportedAt, testNow.toUtc());
+      expect(read.household, LedgerJsonHousehold.of(household));
+      expect(read.household.periodStartDay, 5);
+      expect(read.household.weekStartDay, DateTime.sunday);
+      expect(read.household.mainCurrency, 'USD');
+      expect(read.household.subcategoriesEnabled, isFalse);
+      // The members' names, never their roles.
+      expect(read.members['uid-lan'], 'Lan');
+      expect(text, isNot(contains('"role"')));
+    });
+
+    testWidgets('in English the button says so, and the file is the same '
+        'byte for byte', (tester) async {
+      final sharer = await openFromSettings(tester);
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-run');
+
+      await openFromSettings(
+        tester,
+        locale: const Locale('en'),
+        sharer: sharer,
+      );
+      await tapInSheet(tester, 'export-format-json');
+      expect(find.text('Export JSON · All data'), findsOneWidget);
+      await tapInSheet(tester, 'export-run');
+
+      expect(sharer.shares, hasLength(2));
+      expect(sharer.shares.last.single.bytes, sharer.shares.first.single.bytes);
+    });
+
+    testWidgets('choosing Excel or CSV again keeps the range chosen before', (
+      tester,
+    ) async {
+      await openFromSettings(tester);
+      await tapInSheet(tester, 'export-range-all');
+
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-format-xlsx');
+
+      expect(selected(tester, 'export-range-all'), isTrue);
+      expect(find.text('Xuất Excel · Toàn bộ dữ liệu'), findsOneWidget);
+
+      await tapInSheet(tester, 'export-range-viewed');
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-format-csv');
+
+      expect(selected(tester, 'export-range-viewed'), isTrue);
+      expect(find.text('Xuất CSV · 01/11 – 30/11/2026'), findsOneWidget);
+    });
+
+    testWidgets('a failure: "Không tạo được file", and "Thử lại" makes the '
+        'JSON file again', (tester) async {
+      final sharer = FakeFileSharer()..throws = true;
+      await openFromSettings(tester, sharer: sharer);
+      await tapInSheet(tester, 'export-format-json');
+
+      await tapInSheet(tester, 'export-run');
+
+      expect(find.byType(ExportSheet), findsOneWidget);
+      expect(find.text(vi.exportFailed), findsOneWidget);
+
+      sharer.throws = false;
+      await tapInSheet(tester, 'export-retry');
+
+      expect(find.byType(ExportSheet), findsNothing);
+      expect(sharer.shares, hasLength(2));
+      expect(sharer.shares.last.single.name, 'ourmoney-all-2026-11-24.json');
+    });
+
+    testWidgets('while the JSON file is made: "Đang tạo file…", a progress '
+        'bar and the choices locked; then the sheet closes', (tester) async {
+      final sharer = FakeFileSharer()..gate = Completer<void>();
+      await openFromSettings(tester, sharer: sharer);
+      await tapInSheet(tester, 'export-format-json');
+
+      await tester.tap(find.byKey(const ValueKey('export-run')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('export-working')), findsOneWidget);
+      expect(find.text(vi.exportWorking), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('export-run')), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('export-format-csv')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(selected(tester, 'export-format-json'), isTrue);
+
+      sharer.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(ExportSheet), findsNothing);
+      expect(sharer.shares.single.single.name, endsWith('.json'));
+    });
+
+    testWidgets('a share that does not work: "Không tạo được file" and the '
+        'sheet stays', (tester) async {
+      final sharer = FakeFileSharer()..succeeds = false;
+      await openFromSettings(tester, sharer: sharer);
+      await tapInSheet(tester, 'export-format-json');
+
+      await tapInSheet(tester, 'export-run');
+
+      expect(find.byType(ExportSheet), findsOneWidget);
+      expect(find.text(vi.exportFailed), findsOneWidget);
+      expect(find.byKey(const ValueKey('export-retry')), findsOneWidget);
+      expect(sharer.shares.single.single.name, endsWith('.json'));
+    });
+
+    testWidgets('with no household shown: fails at once and shares '
+        'nothing', (tester) async {
+      final sharer = FakeFileSharer();
+      final container = ProviderContainer(
+        overrides: [
+          TestLedger(_jsonLedger()).override,
+          currentHouseholdProvider.overrideWith((_) => Stream.value(null)),
+          fileSharerProvider.overrideWithValue(sharer),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+        ..listen(ledgerStateProvider, (_, _) {})
+        ..listen(currentHouseholdProvider, (_, _) {});
+      await tester.pump();
+      // The ledger is loaded: only the missing household stops the export.
+      expect(container.read(ledgerStateProvider).value?.loaded, isTrue);
+      expect(container.read(currentHouseholdProvider).hasValue, isTrue);
+      final controller = container.read(exportControllerProvider.notifier);
+
+      final shared = await controller.run(
+        const ExportRequest(format: ExportFormat.json, range: null),
+        vi,
+      );
+
+      expect(shared, isFalse);
+      expect(container.read(exportControllerProvider), ExportStatus.failed);
+      expect(sharer.shares, isEmpty);
+    });
+
+    testWidgets('while the ledger is on its first load: "Không tạo được '
+        'file" and nothing is shared', (tester) async {
+      final ledger = TestLedger(_jsonLedger());
+      final sharer = await openFromSettings(tester, ledger: ledger);
+      await tapInSheet(tester, 'export-format-json');
+
+      ledger.emit(_jsonLedger(), loaded: false);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('export-run')));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(sharer.shares, isEmpty);
+      expect(find.text(vi.exportFailed), findsOneWidget);
+    });
+
+    testWidgets('offline: the JSON file is made as usual', (tester) async {
+      final sharer = await openFromSettings(
+        tester,
+        overrides: [
+          connectivityServiceProvider.overrideWithValue(
+            FakeConnectivityService.offline(),
+          ),
+        ],
+      );
+
+      await tapInSheet(tester, 'export-format-json');
+      await tapInSheet(tester, 'export-run');
+
+      expect(find.byType(ExportSheet), findsNothing);
+      expect(sharer.shares.single.single.name, endsWith('.json'));
+    });
   });
 }

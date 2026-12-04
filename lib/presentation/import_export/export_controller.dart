@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/import_export/export_files.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/ledger_export.dart';
+import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/day_range.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -31,7 +32,7 @@ enum ExportStatus {
 }
 
 /// What an export makes: the [format] and the days ([range], every day
-/// when `null`).
+/// when `null`; always `null` for [ExportFormat.json]).
 @immutable
 final class ExportRequest {
   /// Creates the request.
@@ -54,10 +55,11 @@ final class ExportRequest {
   String toString() => 'ExportRequest(${format.name}, $range)';
 }
 
-/// Runs the exports of the export sheet (S19, Story 5.1): makes the files
-/// on the device from the household's single ledger ([bookSnapshotProvider],
-/// never a query of its own, so it works offline), then hands them to the
-/// [fileSharerProvider]. Its state is where the last export stands.
+/// Runs the exports of the export sheet (S19, Stories 5.1 and 5.2): makes
+/// the files on the device from the household's single ledger
+/// ([bookSnapshotProvider], never a query of its own, so it works offline),
+/// then hands them to the [fileSharerProvider]. Its state is where the last
+/// export stands.
 @riverpod
 class ExportController extends _$ExportController {
   @override
@@ -72,7 +74,11 @@ class ExportController extends _$ExportController {
   /// [ExportStatus.working], then [ExportStatus.idle] or
   /// [ExportStatus.failed]. The files are made a frame later, so the
   /// progress shows first. While the ledger is on its first load (or has
-  /// none to give), it fails at once rather than share empty tables.
+  /// none to give), it fails at once rather than share empty tables; so
+  /// does a JSON export while no household is shown.
+  ///
+  /// [ExportFormat.json] makes one file of every entity, whatever the
+  /// range ([encodeLedgerJson], [ledgerJsonFile]).
   Future<bool> run(ExportRequest request, AppLocalizations l10n) async {
     if (state == ExportStatus.working) return false;
     final ledgerState = ref.read(ledgerStateProvider);
@@ -80,6 +86,7 @@ class ExportController extends _$ExportController {
       state = ExportStatus.failed;
       return false;
     }
+    if (request.format == ExportFormat.json) return await _runJson();
     state = ExportStatus.working;
     final snapshot = ref.read(bookSnapshotProvider);
     final labels = exportLabelsOf(l10n, ref.read(memberNamesProvider).value);
@@ -116,6 +123,39 @@ class ExportController extends _$ExportController {
         ),
       );
       shared = await sharer.share(files);
+    } on Object {
+      shared = false;
+    }
+    if (ref.mounted) {
+      state = shared ? ExportStatus.idle : ExportStatus.failed;
+    }
+    return shared;
+  }
+
+  /// The JSON export (Story 5.2): one `ourmoney-all-<today>.json` of the
+  /// whole snapshot, deleted entities included.
+  Future<bool> _runJson() async {
+    final household = ref.read(currentHouseholdProvider).value;
+    if (household == null) {
+      state = ExportStatus.failed;
+      return false;
+    }
+    state = ExportStatus.working;
+    final snapshot = ref.read(bookSnapshotProvider);
+    final memberNames = ref.read(memberNamesProvider).value ?? const {};
+    final today = ref.read(appTodayProvider);
+    final now = ref.read(appClockProvider)();
+    final sharer = ref.read(fileSharerProvider);
+    await SchedulerBinding.instance.endOfFrame;
+    var shared = false;
+    try {
+      final json = encodeLedgerJson(
+        snapshot,
+        household: LedgerJsonHousehold.of(household),
+        memberNames: memberNames,
+        exportedAt: now,
+      );
+      shared = await sharer.share([ledgerJsonFile(json, today: today)]);
     } on Object {
       shared = false;
     }

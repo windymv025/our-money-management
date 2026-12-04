@@ -29,17 +29,19 @@ enum ExportRangeChoice {
 }
 
 /// Opens the export sheet (S19) over the whole app, with [viewedRange] as
-/// "Kỳ đang xem": the range of the reports, or of the book.
+/// "Kỳ đang xem": the range of the reports, or of the book. [withJson]
+/// offers the JSON format too: only from Settings › Dữ liệu (Story 5.2).
 Future<void> showExportSheet(
   BuildContext context, {
   required DayRange viewedRange,
+  bool withJson = false,
 }) => showAppModalBottomSheet<void>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   constraints: pickerSheetConstraintsOf(context),
-  builder: (_) => ExportSheet(viewedRange: viewedRange),
+  builder: (_) => ExportSheet(viewedRange: viewedRange, withJson: withJson),
 );
 
 /// S19, "Xuất" (Story 5.1, DESIGN `bottom-sheet`): "Định dạng" Excel
@@ -48,6 +50,11 @@ Future<void> showExportSheet(
 /// picker; closing it keeps the choice before), each choice checked, and
 /// one main button that says what it does: "Xuất Excel · 05/11 –
 /// 04/12/2026".
+///
+/// With [withJson] (from Settings only, Story 5.2) "Định dạng" also offers
+/// JSON, after CSV: it always exports all data, so "Khoảng" hides while it
+/// is chosen and the button reads "Xuất JSON · Toàn bộ dữ liệu"; choosing
+/// Excel or CSV again shows the range chosen before.
 ///
 /// - While the file is made: "Đang tạo file…" with a progress bar instead
 ///   of the button, and the choices locked.
@@ -59,10 +66,13 @@ Future<void> showExportSheet(
 /// Every role can export, viewers too.
 class ExportSheet extends ConsumerStatefulWidget {
   /// Creates the sheet.
-  const new({super.key, required this.viewedRange});
+  const new({super.key, required this.viewedRange, this.withJson = false});
 
   /// The range of the screen the sheet opened from.
   final DayRange viewedRange;
+
+  /// Whether "Định dạng" offers JSON (only from Settings).
+  final bool withJson;
 
   @override
   ConsumerState<ExportSheet> createState() => _ExportSheetState();
@@ -76,11 +86,15 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   /// The export that ran last, run again by "Thử lại".
   ExportRequest? _last;
 
-  DayRange? get _range => switch (_choice) {
-    ExportRangeChoice.viewed => widget.viewedRange,
-    ExportRangeChoice.all => null,
-    ExportRangeChoice.custom => _custom,
-  };
+  /// The days the main button exports: every day for JSON, whatever the
+  /// range chosen (kept for Excel and CSV).
+  DayRange? get _range => _format == ExportFormat.json
+      ? null
+      : switch (_choice) {
+          ExportRangeChoice.viewed => widget.viewedRange,
+          ExportRangeChoice.all => null,
+          ExportRangeChoice.custom => _custom,
+        };
 
   bool get _working =>
       ref.read(exportControllerProvider) == ExportStatus.working;
@@ -138,6 +152,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                 for (final (format, label) in [
                   (ExportFormat.xlsx, l10n.exportFormatXlsx),
                   (ExportFormat.csv, l10n.exportFormatCsv),
+                  if (widget.withJson)
+                    (ExportFormat.json, l10n.exportFormatJson),
                 ])
                   SettingsChoiceRow(
                     key: ValueKey('export-format-${format.name}'),
@@ -145,33 +161,35 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                     selected: _format == format,
                     onSelected: () => _change(() => _format = format),
                   ),
-                _GroupLabel(l10n.exportRangeHeading),
-                SettingsChoiceRow(
-                  key: const ValueKey('export-range-viewed'),
-                  label: l10n.exportRangeViewed,
-                  subtitle: bookRangeText(l10n, language, widget.viewedRange),
-                  selected: _choice == ExportRangeChoice.viewed,
-                  onSelected: () =>
-                      _change(() => _choice = ExportRangeChoice.viewed),
-                ),
-                SettingsChoiceRow(
-                  key: const ValueKey('export-range-all'),
-                  label: l10n.exportRangeAll,
-                  selected: _choice == ExportRangeChoice.all,
-                  onSelected: () =>
-                      _change(() => _choice = ExportRangeChoice.all),
-                ),
-                SettingsChoiceRow(
-                  key: const ValueKey('export-range-custom'),
-                  label: l10n.exportRangeCustom,
-                  subtitle:
-                      custom == null || _choice != ExportRangeChoice.custom
-                      ? null
-                      : bookRangeText(l10n, language, custom),
-                  selected: _choice == ExportRangeChoice.custom,
-                  onSelected: () => unawaited(_chooseCustom()),
-                  onReselected: () => unawaited(_chooseCustom()),
-                ),
+                if (_format != ExportFormat.json) ...[
+                  _GroupLabel(l10n.exportRangeHeading),
+                  SettingsChoiceRow(
+                    key: const ValueKey('export-range-viewed'),
+                    label: l10n.exportRangeViewed,
+                    subtitle: bookRangeText(l10n, language, widget.viewedRange),
+                    selected: _choice == ExportRangeChoice.viewed,
+                    onSelected: () =>
+                        _change(() => _choice = ExportRangeChoice.viewed),
+                  ),
+                  SettingsChoiceRow(
+                    key: const ValueKey('export-range-all'),
+                    label: l10n.exportRangeAll,
+                    selected: _choice == ExportRangeChoice.all,
+                    onSelected: () =>
+                        _change(() => _choice = ExportRangeChoice.all),
+                  ),
+                  SettingsChoiceRow(
+                    key: const ValueKey('export-range-custom'),
+                    label: l10n.exportRangeCustom,
+                    subtitle:
+                        custom == null || _choice != ExportRangeChoice.custom
+                        ? null
+                        : bookRangeText(l10n, language, custom),
+                    selected: _choice == ExportRangeChoice.custom,
+                    onSelected: () => unawaited(_chooseCustom()),
+                    onReselected: () => unawaited(_chooseCustom()),
+                  ),
+                ],
               ],
             ),
           ),
@@ -227,6 +245,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               child: Text(switch (_format) {
                 ExportFormat.xlsx => l10n.exportRunExcel(rangeText),
                 ExportFormat.csv => l10n.exportRunCsv(rangeText),
+                ExportFormat.json => l10n.exportRunJson(l10n.exportRangeAll),
               }, textAlign: TextAlign.center),
             ),
           },

@@ -769,12 +769,14 @@
   "exportFormatHeading": "Format",
   "exportFormatXlsx": "Excel (.xlsx)",
   "exportFormatCsv": "CSV",
+  "exportFormatJson": "JSON",
   "exportRangeHeading": "Range",
   "exportRangeViewed": "Range in view",
   "exportRangeAll": "All data",
   "exportRangeCustom": "Custom",
   "exportRunExcel": "Export Excel · {range}",
   "exportRunCsv": "Export CSV · {range}",
+  "exportRunJson": "Export JSON · {range}",
   "exportWorking": "Creating the file…",
   "exportFailed": "Couldn't create the file",
   "exportRetry": "Try again",
@@ -813,6 +815,6 @@
   "exportColumnHidden": "Hidden",
   "exportColumnParent": "Parent category",
   "settingsDataHeading": "Data",
-  "settingsExportRow": "Export Excel, CSV",
+  "settingsExportRow": "Export Excel, CSV, JSON",
   "bookMore": "More"
 }

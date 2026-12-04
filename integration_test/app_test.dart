@@ -47,6 +47,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
+import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -5567,8 +5568,8 @@ Future<void> _reports(
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
-/// Story 5.1, the export sheet (S19) from its three ways in. Ends on the
-/// hub.
+/// Stories 5.1 and 5.2, the export sheet (S19) from its three ways in;
+/// JSON from Settings only, read back. Ends on the hub.
 Future<void> _export(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -5676,7 +5677,7 @@ Future<void> _export(
   }
   expect(workbook.findFile('xl/worksheets/sheet4.xml'), isNotNull);
 
-  // 4. Cài đặt › Dữ liệu › "Xuất Excel, CSV" opens the sheet; "Đóng".
+  // 4. Cài đặt › Dữ liệu › "Xuất Excel, CSV, JSON" opens the sheet; "Đóng".
   router.go(AppDestination.settings.path);
   await _pumpUntilFound(tester, find.byKey(const ValueKey('settings-export')));
   await _tap(tester, find.byKey(const ValueKey('settings-export')));
@@ -5687,6 +5688,41 @@ Future<void> _export(
     find.descendant(of: sheet, matching: find.text(l10n.commonClose)),
   );
   expect(sheet, findsNothing);
+
+  // 5. Story 5.2: again, JSON: "Khoảng" hides, and the main button makes
+  // one .json file that reads back with every entity of the ledger and
+  // the same balances.
+  await _tap(tester, find.byKey(const ValueKey('settings-export')));
+  await _pumpUntilFound(tester, sheet);
+  await _tap(tester, find.byKey(const ValueKey('export-format-json')));
+  expect(find.text(l10n.exportRangeHeading), findsNothing);
+  expect(find.text(l10n.exportRunJson(l10n.exportRangeAll)), findsOneWidget);
+  await takeScreenshot(binding, tester, '32e-export-json');
+  before = kept.shares.length;
+  await _tap(tester, run);
+  final json = (await exported(before)).single;
+  expect(json.name, endsWith('.json'));
+  expect(json.name, startsWith('ourmoney-all-'));
+  expect(json.mimeType, jsonMimeType);
+  final read = switch (decodeLedgerJson(
+    utf8.decode(json.bytes),
+    membershipId: 'e2e-reader',
+  )) {
+    Ok(:final value) => value.snapshot,
+    Err(:final error) => fail('the JSON file does not read back: $error'),
+  };
+  final ledger = container.read(ledgerStoreProvider)!.current.snapshot;
+  expect(read.accountGroups.length, ledger.accountGroups.length);
+  expect(read.accounts.length, ledger.accounts.length);
+  expect(read.categories.length, ledger.categories.length);
+  expect(read.transactions.length, ledger.transactions.length);
+  expect(read.templates.length, ledger.templates.length);
+  expect(read.history.length, ledger.history.length);
+  expect(
+    {for (final transaction in read.transactions) transaction.id},
+    {for (final transaction in ledger.transactions) transaction.id},
+  );
+  expect(accountBalances(read), accountBalances(ledger));
 
   // Back to the hub.
   router.go(AppRoutes.household);

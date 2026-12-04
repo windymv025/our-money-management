@@ -874,6 +874,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ExportSheet), findsOneWidget);
+    // JSON only from Settings (Story 5.2).
+    expect(find.byKey(const ValueKey('export-format-json')), findsNothing);
     expect(find.text('Xuất Excel · 05/10 – 04/11/2026'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('export-run')));
     await tester.pumpAndSettle();

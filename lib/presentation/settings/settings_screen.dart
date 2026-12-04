@@ -172,9 +172,9 @@ Future<void> showSaveFailure(
   );
 }
 
-/// "Dữ liệu" and its row "Xuất Excel, CSV" (`settings-export`), which
-/// opens the export sheet with the book's range as "Kỳ đang xem"; nothing
-/// while no household is open.
+/// "Dữ liệu" and its row "Xuất Excel, CSV, JSON" (`settings-export`),
+/// which opens the export sheet with JSON offered (Story 5.2) and the
+/// book's range as "Kỳ đang xem"; nothing while no household is open.
 class _DataSection extends ConsumerWidget {
   const new();
 
@@ -199,8 +199,13 @@ class _DataSection extends ConsumerWidget {
                 child: InkWell(
                   key: const ValueKey('settings-export'),
                   borderRadius: radius,
-                  onTap: () =>
-                      unawaited(showExportSheet(context, viewedRange: range)),
+                  onTap: () => unawaited(
+                    showExportSheet(
+                      context,
+                      viewedRange: range,
+                      withJson: true,
+                    ),
+                  ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       minHeight: settingsChoiceRowMinHeight,

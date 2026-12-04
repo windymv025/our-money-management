@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_files.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
+import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_range.dart';
@@ -66,5 +69,28 @@ void main() {
 
     expect(file.name, 'ourmoney-unsynced-2026-12-04.xlsx');
     expect(file.mimeType, xlsxMimeType);
+  });
+
+  test('JSON is one ourmoney-all-<today>.json, UTF-8 with no byte order '
+      'mark', () {
+    final file = ledgerJsonFile('{"note": "Ăn sáng 🎉"}', today: _today);
+
+    expect(file.name, 'ourmoney-all-2026-12-04.json');
+    expect(file.mimeType, jsonMimeType);
+    expect(jsonMimeType, 'application/json');
+    expect(file.bytes.first, '{'.codeUnitAt(0));
+    expect(utf8.decode(file.bytes), '{"note": "Ăn sáng 🎉"}');
+  });
+
+  test('JSON is not made of tables: buildExportFiles refuses it', () {
+    expect(
+      () => buildExportFiles(
+        ExportFormat.json,
+        _tables(),
+        range: null,
+        today: _today,
+      ),
+      throwsArgumentError,
+    );
   });
 }

@@ -578,13 +578,12 @@ void main() {
     expect(weightOf(vi.settingsThemeDark), FontWeight.w700);
     expect(weightOf(vi.settingsThemeLight), isNot(FontWeight.w700));
   });
-  group('data (Story 5.1)', () {
+  group('data (Stories 5.1 and 5.2)', () {
     final exportRow = find.byKey(const ValueKey('settings-export'));
 
     testWidgets('with a household open: "Dữ liệu" before "Tài khoản", and '
-        '"Xuất Excel, CSV" opens the export sheet on the book period', (
-      tester,
-    ) async {
+        '"Xuất Excel, CSV, JSON" opens the export sheet on the book period, '
+        'with JSON offered', (tester) async {
       final sharer = FakeFileSharer();
       await pumpShell(
         tester,
@@ -614,6 +613,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ExportSheet), findsOneWidget);
+      expect(vi.settingsExportRow, 'Xuất Excel, CSV, JSON');
+      expect(find.byKey(const ValueKey('export-format-json')), findsOneWidget);
+      expect(find.text(vi.exportFormatJson), findsOneWidget);
       expect(find.text('Xuất Excel · 01/11 – 30/11/2026'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('export-run')));
       await tester.pumpAndSettle();

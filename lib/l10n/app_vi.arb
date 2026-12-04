@@ -4291,6 +4291,10 @@
   "@exportFormatCsv": {
     "description": "Export sheet: the CSV format choice."
   },
+  "exportFormatJson": "JSON",
+  "@exportFormatJson": {
+    "description": "Export sheet: the JSON format choice (full data, only when the sheet opens from Settings)."
+  },
   "exportRangeHeading": "Khoảng",
   "@exportRangeHeading": {
     "description": "Export sheet: heading of the range choices."
@@ -4320,6 +4324,16 @@
   "exportRunCsv": "Xuất CSV · {range}",
   "@exportRunCsv": {
     "description": "Export sheet: the main button for the CSV format.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "Toàn bộ dữ liệu"
+      }
+    }
+  },
+  "exportRunJson": "Xuất JSON · {range}",
+  "@exportRunJson": {
+    "description": "Export sheet: the main button for the JSON format, which always exports all data.",
     "placeholders": {
       "range": {
         "type": "String",
@@ -4479,7 +4493,7 @@
   "@settingsDataHeading": {
     "description": "Settings: heading of the data section (export)."
   },
-  "settingsExportRow": "Xuất Excel, CSV",
+  "settingsExportRow": "Xuất Excel, CSV, JSON",
   "@settingsExportRow": {
     "description": "Settings, data section: opens the export sheet."
   },
