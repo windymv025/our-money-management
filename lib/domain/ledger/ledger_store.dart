@@ -50,6 +50,10 @@ enum LedgerChannel {
   /// book (Story 3.14).
   sharedTemplates,
 
+  /// `households/{hid}/private/{membershipId}/templates`: the transaction
+  /// templates that use a private fund of the signed-in member (Story 6.2).
+  privateTemplates,
+
   /// `households/{hid}/private/{membershipId}`: the private zone document
   /// itself (Story 6.1), one document, not a collection. A missing document
   /// is a valid snapshot with no document.
@@ -67,6 +71,7 @@ enum LedgerChannel {
     privateTransactions ||
     privateTransferSides ||
     privateHistory ||
+    privateTemplates ||
     privateZone => true,
   };
 }

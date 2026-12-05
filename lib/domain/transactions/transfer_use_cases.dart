@@ -16,6 +16,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_fee.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 
@@ -269,7 +270,11 @@ final class RecordTransfer {
 /// [InvalidDataFailure], with nothing written, for the cases of
 /// [RecordTransfer] (the sides and the fee category the transfer has now
 /// stay allowed even when they could not be picked any more, as long as
-/// the account is not deleted), or when `before` is deleted.
+/// the account is not deleted), when `before` is deleted, or when the edit
+/// would not keep its zone ([keepsZone]): a move between the shared book
+/// and a private fund of the user (Story 6.5), another own fund behind its
+/// `pf:` side, or a change of a side that is another member's fund
+/// (Story 6.3).
 final class UpdateTransfer {
   /// Creates the use case writing through [_writer].
   const new(this._writer);
@@ -282,7 +287,15 @@ final class UpdateTransfer {
     required Transfer before,
     required TransferDraft draft,
   }) async {
-    if (before.deletedAt != null) return const Err(InvalidDataFailure());
+    if (before.deletedAt != null ||
+        !keepsZone(
+          snapshot,
+          before,
+          accountId: draft.fromAccountId,
+          toAccountId: draft.toAccountId,
+        )) {
+      return const Err(InvalidDataFailure());
+    }
     final from = _checkDraft(snapshot, draft, before: before);
     if (from == null) return const Err(InvalidDataFailure());
     final occurredAt = draft.occurredAt.toUtc();

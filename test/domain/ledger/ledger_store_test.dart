@@ -560,5 +560,26 @@ void main() {
       expect(store.current.loaded, isFalse);
       expect(LedgerChannel.sharedTemplates.isPrivate, isFalse);
     });
+
+    test('loaded waits for the private template channel (Story 6.2) too; it '
+        'is private', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.privateTemplates) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.privateTemplates.isPrivate, isTrue);
+
+      source.emit(
+        LedgerSourceState(loadedChannels: LedgerChannel.values.toSet()),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isTrue);
+    });
   });
 }

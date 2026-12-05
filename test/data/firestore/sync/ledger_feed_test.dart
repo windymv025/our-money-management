@@ -542,6 +542,50 @@ void main() {
       expect(channelCollection(channel), 'templates');
       expect(channel.isPrivate, isFalse);
     });
+
+    test('private templates (Story 6.2) are read with their stamps, merged '
+        'with the shared ones, and forgotten when removed', () {
+      const private = LedgerChannel.privateTemplates;
+      expect(private.isPrivate, isTrue);
+      expect(channelCollection(private), 'templates');
+      expect(
+        channelPath(_scope, private),
+        'households/h1/private/m1/templates',
+      );
+
+      feed
+        ..apply(channel, _server([templateDoc('T', micros: 100)]))
+        ..apply(
+          private,
+          _server([templateDoc('P', micros: 150, name: 'Quỹ', writeId: 'w2')]),
+        );
+      expect(feed.state.templates.keys.toSet(), {'T', 'P'});
+      expect(feed.state.templates['P'], template('P', name: 'Quỹ'));
+      expect(feed.state.templateStamps['P'], EntryStamp('w2', _edited));
+      expect(feed.mark(private), 150);
+      expect(feed.count(private), 1);
+
+      // A full read without P forgets it.
+      feed.apply(
+        private,
+        ChannelSnapshot([templateDoc('Q', micros: 300)], replaceAll: true),
+      );
+      expect(feed.state.templates.keys.toSet(), {'T', 'Q'});
+      expect(feed.state.templateStamps.keys.toSet(), {'T', 'Q'});
+    });
+
+    test('the first load waits for the private templates too', () {
+      for (final other in LedgerChannel.values) {
+        if (other == LedgerChannel.privateTemplates) continue;
+        feed.apply(other, _server(const []));
+      }
+      expect(
+        feed.state.loadedChannels,
+        isNot(contains(LedgerChannel.privateTemplates)),
+      );
+      feed.apply(LedgerChannel.privateTemplates, _server(const []));
+      expect(feed.state.loadedChannels, containsAll(LedgerChannel.values));
+    });
   });
 
   group('replaceAll', () {

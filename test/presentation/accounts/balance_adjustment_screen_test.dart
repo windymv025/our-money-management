@@ -336,6 +336,74 @@ void main() {
     );
   });
 
+  testWidgets('an editor on their own private fund (Story 6.2): no band, '
+      'Lưu records the adjustment in their private zone without the '
+      'category, and the row reads "Điều chỉnh số dư"', (tester) async {
+    final server = _server();
+    seedPrivateAccount(
+      server,
+      account(
+        'P',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        initialBalance: vnd(80000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    final router = await _pump(
+      tester,
+      server,
+      location: '/household/accounts/P',
+      role: HouseholdRole.editor,
+    );
+
+    await tapShown(tester, _key('account-detail-adjust'));
+    expect(currentPath(router), '/money-account/adjust/P');
+    expect(find.byType(WriteAccessLostBand), findsNothing);
+    await typeOnKeypad(tester, '600k');
+    await tester.pumpAndSettle();
+    await tapShown(tester, _key('balance-adjustment-save'));
+
+    expect(currentPath(router), '/household/accounts/P');
+    expect(_transactions(server), isEmpty);
+    const privatePrefix =
+        'households/$testHouseholdId/private/$testMembershipId/transactions/';
+    final stored = [
+      for (final path in server.paths)
+        if (path.startsWith(privatePrefix)) server.document(path)!,
+    ].single;
+    expect(stored['kind'], 'income');
+    expect(stored['origin'], 'adjustment');
+    expect(stored['amount'], 520000);
+    expect(stored['account_id'], 'P');
+    final categoryId = adjustmentCategoryId(
+      testHouseholdId,
+      CategoryKind.income,
+    );
+    expect(stored['category_id'], categoryId);
+    expect(
+      server.document('households/$testHouseholdId/categories/$categoryId'),
+      isNull,
+    );
+    // The row (not the button of the same words) names the category.
+    final row = _key('account-detail-tx-${stored['id']}');
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text(vi.balanceAdjustmentCategoryName),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(vi.bookMissingCategory), findsNothing);
+    expect(
+      find.descendant(
+        of: _key('account-detail-balance'),
+        matching: find.text(_money(600000)),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Enter in the amount field saves like Lưu', (tester) async {
     final server = _server();
     final router = await _pump(tester, server, location: _adjustPath);

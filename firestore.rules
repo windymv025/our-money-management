@@ -401,9 +401,12 @@ service cloud.firestore {
       // read). A transaction template (Story 3.14) that is created or
       // changes an account field costs 1 more per real account ID
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
-      // `pf:` alias. The writer counts those on every create and update,
-      // since only the server knows whether an update changes an account
-      // field. An edit history entry costs 1 more (`getAfter` of its
+      // `pf:` alias. A template of a private zone (Story 6.2) costs up to 2
+      // more per account ID instead (`existsAfter` in the zone, then in the
+      // shared book), so the writer counts 2 per account ID for it. The
+      // writer counts those on every create and update, since only the
+      // server knows whether an update changes an account field. An edit
+      // history entry costs 1 more (`getAfter` of its
       // transaction), and a category with a `parent_id` costs 1 more on
       // create and update (`getAfter` of the parent; again the writer
       // counts it on every update, since only the server knows whether the
@@ -994,6 +997,48 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // The account fields of a template of this zone (Story 6.2), checked
+        // when it is created or when they change: a private fund of this
+        // zone or an account of the shared book (as it will be after the
+        // batch), never a `pf:` alias; a transfer needs `to_account_id`,
+        // income and expense have none.
+        function zoneAccountExists(ref) {
+          return ref is string && ref.matches('^[^/:]+$')
+            && (existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(ref))
+              || existsAfter(/databases/$(database)/documents/households/$(hid)/accounts/$(ref)));
+        }
+
+        function validZoneTemplateRefs(isNew) {
+          let data = request.resource.data;
+          let accountChanged = isNew
+            || data.get('account_id', null) != resource.data.get('account_id', null);
+          let toChanged = isNew
+            || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+          return (!accountChanged || zoneAccountExists(data.get('account_id', null)))
+            && (data.kind == 'transfer'
+              ? (!toChanged || zoneAccountExists(data.get('to_account_id', null)))
+              : data.get('to_account_id', null) == null);
+        }
+
+        // Transaction templates that use a private fund of this zone (AD-3,
+        // Story 6.2): only the zone's holder reads and writes them, like the
+        // zone's transactions. Account fields hold real IDs (a fund of this
+        // zone or a shared account), never a `pf:` alias. `kind` never
+        // changes (keepsIdentity); the app soft-deletes and has no restore.
+        match /templates/{templateId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(templateId, ['create'])
+            && validKind()
+            && validTemplateContent()
+            && validZoneTemplateRefs(true);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && validTemplateContent()
+            && validZoneTemplateRefs(false);
+          allow delete: if false;
+        }
+
         // The fund behind the `pf:` side of a shared-book transfer, with
         // the transfer's ID. Create only: a fund changes only by `repin`
         // (Epic 6).
@@ -1024,11 +1069,14 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Transaction templates (Story 3.14, FR-16): shared book only (private
-      // templates come with Story 6.2). Every active member reads; the owner
-      // and unlocked editors (canRecord) create, edit and soft-delete any
-      // template, like transactions. `kind` never changes (keepsIdentity).
-      // Account fields hold real IDs of `accounts` only, never a `pf:` alias.
+      // Transaction templates (Story 3.14, FR-16) of the shared book: those
+      // that use shared accounts only; a template that uses a private fund
+      // of its writer lives in that private zone
+      // (`private/{membershipId}/templates`, Story 6.2). Every active member
+      // reads; the owner and unlocked editors (canRecord) create, edit and
+      // soft-delete any template, like transactions. `kind` never changes
+      // (keepsIdentity). Account fields hold real IDs of `accounts` only,
+      // never a `pf:` alias.
       match /templates/{templateId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()

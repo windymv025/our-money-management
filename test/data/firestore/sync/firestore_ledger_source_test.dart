@@ -369,6 +369,7 @@ void main() {
         'history',
         'history',
         'templates',
+        'templates',
         'private',
       ]),
     );

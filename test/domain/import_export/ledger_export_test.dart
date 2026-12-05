@@ -450,6 +450,30 @@ void main() {
       expect(_cell(row, ExportColumn.subcategory), const ExportEmpty());
     });
 
+    test('writes "Điều chỉnh số dư" (the adjustment header) for a balance '
+        'adjustment whose category the snapshot does not have (Story 6.2)', () {
+      final table = _transactions(
+        _ledger([
+          income(
+            'adjust',
+            amount: vnd(1000),
+            account: owned('A'),
+            categoryId: 'missing-adjustment-cat',
+            occurredOn: _day,
+            occurredAt: _at(9),
+            origin: TransactionOrigin.adjustment,
+          ),
+        ]),
+      );
+
+      final row = table.rows.single;
+      expect(
+        _cell(row, ExportColumn.category),
+        ExportText(_labels.column(ExportColumn.adjustment)),
+      );
+      expect(_cell(row, ExportColumn.subcategory), const ExportEmpty());
+    });
+
     test('takes the day from occurredOn and the time from occurredAt in '
         'device time', () {
       // 23:30 UTC on the 24th is 06:30 on the 25th in Vietnam.

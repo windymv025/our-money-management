@@ -194,11 +194,7 @@ class EditHistorySection extends StatelessWidget {
         Transfer(:final toAmount?) => formatMoney(toAmount, language),
         _ => '',
       },
-      HistoryField.category => switch (transaction) {
-        Income(:final categoryId) ||
-        Expense(:final categoryId) => labels.categoryName(categoryId),
-        Transfer() => '',
-      },
+      HistoryField.category => labels.categoryOf(transaction) ?? '',
       HistoryField.account => switch (transaction) {
         Income(:final account) ||
         Expense(:final account) => labels.accountName(account),

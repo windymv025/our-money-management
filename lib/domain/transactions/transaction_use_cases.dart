@@ -18,6 +18,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 
@@ -252,7 +253,9 @@ final class RecordTransaction {
 ///   it is the account the transaction is on now and is not deleted;
 /// - the category cannot take a new transaction of the kind
 ///   ([isPickableCategory]), unless it is the category the transaction has
-///   now.
+///   now;
+/// - the edit would move it between the shared book and a private fund of
+///   the user ([keepsZone]; Story 6.5 moves transactions).
 ///
 /// The ID, origin, `feeOf`, creator and creation time stay; the rate stays
 /// only while the currency does. The note is trimmed, the tags trimmed
@@ -278,6 +281,9 @@ final class UpdateTransaction {
     if (keptAccount == null ||
         before.deletedAt != null ||
         draft.kind != before.kind) {
+      return const Err(InvalidDataFailure());
+    }
+    if (!keepsZone(snapshot, before, accountId: draft.accountId)) {
       return const Err(InvalidDataFailure());
     }
     final account = _entryAccount(snapshot, draft.accountId, keptAccount);

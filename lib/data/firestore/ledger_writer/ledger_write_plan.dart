@@ -417,6 +417,24 @@ final class LedgerWritePlanner {
     );
   }
 
+  /// A template goes where its accounts say (Story 6.2, AD-3): in the
+  /// writer's private zone when its account or destination is a private fund
+  /// of the writer, otherwise in the shared book. Its account fields always
+  /// hold real account IDs, never a `pf:` alias.
+  ///
+  /// On create and update, an account the lookup does not have is
+  /// [NotFoundFailure] and another member's fund [PermissionDeniedFailure];
+  /// an update that would move the template to the other zone is
+  /// [InvalidDataFailure] (the use case deletes it and creates a new one
+  /// instead). The rules check each account with `existsAfter`: once in the
+  /// shared book, or in the zone and then in the shared book (2 lookups) for
+  /// a private template.
+  ///
+  /// A delete never fails on its accounts: it takes the zone from the
+  /// stored template, where a fund of the writer is still in the lookup
+  /// once soft-deleted, and a fund removed for good went with its whole
+  /// zone, templates included. An account the lookup does not have, or
+  /// another member's fund, counts as not the writer's.
   Result<_ResolvedChange, Failure> _resolveTemplateChange(
     TemplateChange change,
   ) {
@@ -432,33 +450,69 @@ final class LedgerWritePlanner {
         (before.id != after.id || before.kind != after.kind)) {
       return const Err(InvalidDataFailure());
     }
-    final checksRefs = switch (change.op) {
-      WriteOp.create || WriteOp.update => true,
-      _ => false,
-    };
-    var refLookups = 0;
-    if (checksRefs) {
-      if (validateTemplate(after) case Err(:final error)) return Err(error);
-      // Real accounts of the shared book only: the rules check each with
-      // `exists()`, and a template never holds a `pf:` alias.
-      for (final accountId in [after.accountId, ?after.toAccountId]) {
-        final account = accountLookup(accountId);
-        if (account == null) return const Err(NotFoundFailure());
-        if (account.visibility is! SharedVisibility) {
-          return const Err(InvalidDataFailure());
-        }
-        refLookups++;
+    if (change.op == WriteOp.delete) {
+      return Ok(
+        _ResolvedChange(
+          change: change,
+          key: '$templatesCollection/${after.id}',
+          documentLookups: const [baseDocumentLookups],
+          placement: _Placement(
+            zone: _storedTemplateZone(after),
+            accountId: after.accountId,
+            toAccountId: after.toAccountId,
+          ),
+        ),
+      );
+    }
+    if (validateTemplate(after) case Err(:final error)) return Err(error);
+    final refs = [after.accountId, ?after.toAccountId];
+    var private = false;
+    for (final accountId in refs) {
+      final account = accountLookup(accountId);
+      if (account == null) return const Err(NotFoundFailure());
+      switch (account.visibility) {
+        case SharedVisibility():
+          break;
+        case PrivateVisibility(:final membershipId)
+            when membershipId == this.membershipId:
+          private = true;
+        case PrivateVisibility():
+          return const Err(PermissionDeniedFailure());
       }
     }
-    // Templates live in the shared book only.
+    final zone = private ? membershipId : null;
+    // An update stays in its zone; the rules compare it with the stored
+    // document, so every update counts the account checks.
+    if (before != null && _storedTemplateZone(before) != zone) {
+      return const Err(InvalidDataFailure());
+    }
+    final lookupsPerRef = zone == null ? 1 : 2;
     return Ok(
       _ResolvedChange(
         change: change,
         key: '$templatesCollection/${after.id}',
-        documentLookups: [baseDocumentLookups + refLookups],
-        placement: _Placement(zone: null, accountId: after.id),
+        documentLookups: [baseDocumentLookups + lookupsPerRef * refs.length],
+        placement: _Placement(
+          zone: zone,
+          accountId: after.accountId,
+          toAccountId: after.toAccountId,
+        ),
       ),
     );
+  }
+
+  /// The zone of a stored [template]: the writer's private zone when its
+  /// account or destination is a fund of the writer the lookup has, the
+  /// shared book otherwise. Never fails, see [_resolveTemplateChange].
+  String? _storedTemplateZone(TransactionTemplate template) {
+    for (final accountId in [template.accountId, ?template.toAccountId]) {
+      if (accountLookup(accountId)?.visibility
+          case PrivateVisibility(:final membershipId)
+          when membershipId == this.membershipId) {
+        return membershipId;
+      }
+    }
+    return null;
   }
 
   /// The zone document of the writer only; it names a fund the rules check
@@ -610,7 +664,7 @@ final class LedgerWritePlanner {
           case final CategoryChange change:
             changes.add(_writeCategory(change, stamp, writes));
           case final TemplateChange change:
-            changes.add(_writeTemplate(change, stamp, writes));
+            changes.add(_writeTemplate(change, resolved, stamp, writes));
           case final PrivateZoneChange change:
             changes.add(_writeZone(change, stamp, writes, householdId, uid));
         }
@@ -818,12 +872,14 @@ final class LedgerWritePlanner {
     return CategoryChange(change.op, before: change.before, after: stamped);
   }
 
-  /// The `templates` write of [change]: as for a category, a create sets
-  /// the whole document, an update merges the whole DTO, and a delete
-  /// changes only `deleted_at` and the protocol fields. Templates have no
-  /// edit history and no restore.
+  /// The `templates` write of [change], in the shared book or the writer's
+  /// private zone as resolved: as for a category, a create sets the whole
+  /// document, an update merges the whole DTO, and a delete changes only
+  /// `deleted_at` and the protocol fields. Templates have no edit history
+  /// and no restore.
   TemplateChange _writeTemplate(
     TemplateChange change,
+    _ResolvedChange resolved,
     WriteStamp stamp,
     List<PlannedWrite> writes,
   ) {
@@ -831,7 +887,11 @@ final class LedgerWritePlanner {
     final stamped = change.after.copyWith(
       deletedAt: change.op == WriteOp.delete ? editedAt : null,
     );
-    final path = _path(null, templatesCollection, stamped.id);
+    final path = _path(
+      resolved.placement.zone,
+      templatesCollection,
+      stamped.id,
+    );
     final data = switch (change.op) {
       WriteOp.create => TemplateDto.fromTemplate(
         stamped,

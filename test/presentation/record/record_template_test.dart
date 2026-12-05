@@ -6,8 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -128,6 +133,66 @@ final class _Steps {
 }
 
 void main() {
+  testWidgets("a template on the editor's own private fund (Story 6.2): its "
+      'chip shows on Home, and recording from it writes the transaction into '
+      "the editor's private zone", (tester) async {
+    final server = MemoryLedgerServer();
+    seedRecordLedger(server);
+    seedPrivateAccount(
+      server,
+      account(
+        'fund-own',
+        name: 'Quỹ riêng',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    final zone = ledgerZonePath(testHouseholdId, testMembershipId);
+    server.serverWrite(
+      '$zone/$templatesCollection/own-coffee',
+      TemplateDto.fromTemplate(
+        template(
+          'own-coffee',
+          name: 'Cà phê riêng',
+          amount: vnd(45000),
+          accountId: 'fund-own',
+          categoryId: travelId,
+        ),
+        stamp: WriteStamp(
+          writeOp: WriteOp.create,
+          writeId: 'seed-own-coffee',
+          editedAt: seededAt,
+          updatedBy: 'test-uid',
+        ),
+        createdBy: 'test-uid',
+        createdAt: seededAt,
+      ).toMap()..remove(LedgerFields.serverUpdatedAt),
+    );
+    await pumpRecord(tester, server, role: HouseholdRole.editor);
+
+    expect(_chip('own-coffee'), findsOneWidget);
+    await _tapChip(tester, 'own-coffee');
+    expect(
+      find.descendant(
+        of: find.byKey(recordAccount),
+        matching: find.text('Quỹ riêng'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(recordSave));
+    await tester.pumpAndSettle();
+
+    expect(storedTransactions(server), isEmpty);
+    final private = [
+      for (final path in server.paths)
+        if (path.startsWith('$zone/$transactionsCollection/'))
+          server.document(path)!,
+    ];
+    expect(private, hasLength(1));
+    expect(private.single['account_id'], 'fund-own');
+    expect(private.single['amount'], 45000);
+  });
+
   testWidgets('offline: recorded from a template on the device at once, the '
       'offline snackbar, the row on Home at once', (tester) async {
     final server = _seeded();

@@ -1,10 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
@@ -51,6 +61,72 @@ Future<void> _retypeNote(WidgetTester tester, String text) async {
   await tester.enterText(find.byKey(recordNote), text);
   await tester.pumpAndSettle();
 }
+
+/// The private fund "Quỹ riêng A" of the user (Story 6.1).
+const String _fundA = 'acc-fund-a';
+
+/// The private fund "Quỹ riêng B" of the user.
+const String _fundB = 'acc-fund-b';
+
+/// Seeds the user's private funds [_fundA] and [_fundB].
+void _seedFunds(MemoryLedgerServer server) {
+  for (final (id, name) in [(_fundA, 'Quỹ riêng A'), (_fundB, 'Quỹ riêng B')]) {
+    seedPrivateAccount(
+      server,
+      account(
+        id,
+        name: name,
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+  }
+}
+
+/// Seeds the transfer "tx-to-fund", 100.000 ₫ "Techcombank" → [_fundA],
+/// as the app writes it: the shared-book transfer with the `pf:` alias
+/// and its side in the private zone of the user (AD-4).
+void _seedTransferToFund(MemoryLedgerServer server) {
+  const id = 'tx-to-fund';
+  seedTransaction(
+    server,
+    transfer(
+      id,
+      amount: vnd(100000),
+      from: owned(bookBankId),
+      to: const AccountRef.privateFundOf(testMembershipId),
+      createdBy: testUser.uid,
+    ),
+  );
+  server.serverWrite(
+    '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+    '$transferSidesCollection/$id',
+    TransferSideDto(
+      id: id,
+      side: TransferSide.dest,
+      fundId: _fundA,
+      createdBy: testUser.uid,
+      createdAt: seededAt,
+      // The same write as the transfer's seed.
+      stamp: WriteStamp(
+        writeOp: WriteOp.create,
+        writeId: 'seed-$id',
+        editedAt: seededAt,
+        updatedBy: 'owner-uid',
+      ),
+    ).toMap()..remove(LedgerFields.serverUpdatedAt),
+  );
+}
+
+Finder _accountRow(String id) => find.byKey(ValueKey('account-picker-$id'));
+
+/// The ⇄ button of the form.
+IconButton _swapButton(WidgetTester tester) => tester.widget<IconButton>(
+  find.descendant(
+    of: find.byKey(recordSwap),
+    matching: find.byType(IconButton),
+  ),
+);
 
 /// Opens S12 of [id] in the book, then "Sửa".
 Future<void> _openEdit(WidgetTester tester, String id) async {
@@ -349,5 +425,136 @@ void main() {
     expect(find.byType(TransactionDetailPanel), findsOneWidget);
     expect(storedTransaction(server, 'tx-chi')!['note'], 'Chợ chiều');
     expect(hasFocusIn(find.byKey(_edit)), isTrue);
+  });
+
+  group('an edit keeps the zone (Story 6.2)', () {
+    testWidgets('a shared-book expense: the account picker has no private '
+        'fund of the user', (tester) async {
+      final server = bookServer();
+      _seedFunds(server);
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-chi');
+      await tapShown(tester, find.byKey(recordAccount));
+
+      expect(_accountRow(bookWalletId), findsOneWidget);
+      expect(_accountRow(bookBankId), findsOneWidget);
+      expect(_accountRow(_fundA), findsNothing);
+      expect(_accountRow(_fundB), findsNothing);
+    });
+
+    testWidgets('a transfer to a private fund: Đích offers only that fund, '
+        'Nguồn only shared accounts; ⇄ is off and says why', (tester) async {
+      final handle = tester.ensureSemantics();
+      final server = bookServer();
+      _seedFunds(server);
+      _seedTransferToFund(server);
+      await pumpRecord(
+        tester,
+        server,
+        location: '/transaction/edit/tx-to-fund',
+      );
+      expect(find.text('Techcombank'), findsOneWidget);
+      expect(find.text('Quỹ riêng A'), findsOneWidget);
+
+      final swap = _swapButton(tester);
+      expect(swap.onPressed, isNull);
+      expect(swap.tooltip, vi.recordSwapKeepsZone);
+      expect(find.byTooltip(vi.recordSwapKeepsZone), findsOneWidget);
+      expect(find.byTooltip(vi.recordSwap), findsNothing);
+      expect(
+        tester
+            .getSemantics(
+              find.descendant(
+                of: find.byKey(recordSwap),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .tooltip,
+        vi.recordSwapKeepsZone,
+      );
+
+      await tapShown(tester, find.byKey(recordTo));
+      expect(_accountRow(_fundA), findsOneWidget);
+      expect(_accountRow(_fundB), findsNothing);
+      expect(_accountRow(bookWalletId), findsNothing);
+      expect(_accountRow(bookMomoId), findsNothing);
+      expect(_accountRow(bookBankId), findsNothing);
+      await tester.tap(find.text(vi.commonClose));
+      await tester.pumpAndSettle();
+
+      await tapShown(tester, find.byKey(recordFrom));
+      expect(_accountRow(bookWalletId), findsOneWidget);
+      expect(_accountRow(bookBankId), findsOneWidget);
+      expect(_accountRow(_fundA), findsNothing);
+      expect(_accountRow(_fundB), findsNothing);
+      await tapShown(tester, _accountRow(bookWalletId));
+      await tapShown(tester, find.byKey(recordSave));
+
+      final doc = storedTransaction(server, 'tx-to-fund')!;
+      expect(doc['write_op'], 'update');
+      expect(doc['account_id'], bookWalletId);
+      expect(doc['to_account_id'], 'pf:$testMembershipId');
+      handle.dispose();
+    });
+
+    testWidgets("an editor's adjustment of their own fund, whose adjustment "
+        'category has no document: the category field says "Điều chỉnh số '
+        'dư"', (tester) async {
+      final server = bookServer();
+      _seedFunds(server);
+      const id = 'tx-own-adjust';
+      final adjustment = income(
+        id,
+        amount: vnd(50000),
+        categoryId: adjustmentCategoryId(testHouseholdId, CategoryKind.income),
+        account: owned(_fundA),
+        createdBy: testUser.uid,
+        origin: TransactionOrigin.adjustment,
+      );
+      server.serverWrite(
+        '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+        '$transactionsCollection/$id',
+        TransactionDto.fromTransaction(
+          adjustment,
+          accountId: _fundA,
+          toAccountId: null,
+          stamp: WriteStamp(
+            writeOp: WriteOp.create,
+            writeId: 'seed-$id',
+            editedAt: seededAt,
+            updatedBy: testUser.uid,
+          ),
+        ).toMap()..remove(LedgerFields.serverUpdatedAt),
+      );
+      await pumpRecord(
+        tester,
+        server,
+        role: HouseholdRole.editor,
+        location: '/transaction/edit/$id',
+      );
+
+      expect(
+        find.descendant(
+          of: find.byKey(recordCategory),
+          matching: find.text(vi.balanceAdjustmentCategoryName),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.recordPickCategory), findsNothing);
+    });
+
+    testWidgets('a transfer between shared accounts: ⇄ stays on', (
+      tester,
+    ) async {
+      final server = bookServer();
+      _seedFunds(server);
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-ck');
+
+      final swap = _swapButton(tester);
+      expect(swap.onPressed, isNotNull);
+      expect(swap.tooltip, vi.recordSwap);
+      await tapShown(tester, find.byKey(recordTo));
+      expect(_accountRow(bookWalletId), findsOneWidget);
+      expect(_accountRow(_fundA), findsNothing);
+    });
   });
 }

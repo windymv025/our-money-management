@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
@@ -146,7 +147,8 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     );
     if (household.isLoading) return scroll(const [BookSkeleton()]);
     final view = ref.watch(reportsViewProvider);
-    if (shownHouseholdOf(household) == null || view == null) {
+    final shown = shownHouseholdOf(household);
+    if (shown == null || view == null) {
       return EmptyState(
         icon: AppDestination.reports.icon,
         title: AppDestination.reports.emptyTitle(l10n),
@@ -209,8 +211,18 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     final List<Widget> details;
     switch (tab) {
       case ReportsTab.category:
+        // An editor's balance adjustment of their own private fund has no
+        // category document (Story 6.2): its fixed category is "Điều chỉnh
+        // số dư".
+        final adjustmentIds = {
+          for (final kind in CategoryKind.values)
+            adjustmentCategoryId(shown.id, kind),
+        };
         String nameOf(String id) =>
-            snapshot.category(id)?.name ?? l10n.bookMissingCategory;
+            snapshot.category(id)?.name ??
+            (adjustmentIds.contains(id)
+                ? l10n.balanceAdjustmentCategoryName
+                : l10n.bookMissingCategory);
         details = [
           ...chart(nameOf, _list),
           CategoryBreakdownList(

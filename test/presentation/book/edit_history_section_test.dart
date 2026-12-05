@@ -204,6 +204,43 @@ void main() {
     expect(find.text('Danh mục: Phí'), findsOneWidget);
   });
 
+  testWidgets('a balance adjustment whose category is missing: "Danh mục: '
+      '… Điều chỉnh số dư" (Story 6.2)', (tester) async {
+    final before = income(
+      'tx-adjust',
+      amount: vnd(50000),
+      categoryId: bookSalaryId,
+      account: owned(bookWalletId),
+      occurredOn: bookToday,
+      occurredAt: localAt(bookToday, 10),
+      createdBy: 'test-uid',
+      origin: TransactionOrigin.adjustment,
+    );
+    final after = (before as Income).copyWith(categoryId: 'gone-adjustment');
+    await pumpHistory(
+      tester,
+      id: 'tx-adjust',
+      ledger: _ledger(
+        transactions: [after],
+        history: [
+          historyEntry(
+            'h-adjust',
+            before: before,
+            after: after,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('Danh mục: Lương → ${vi.balanceAdjustmentCategoryName}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(vi.bookMissingCategory), findsNothing);
+  });
+
   testWidgets('a version not kept: "Bản sửa không được giữ" with "Không '
       'được giữ"; the user\'s own overwritten edit gets the tag too', (
     tester,

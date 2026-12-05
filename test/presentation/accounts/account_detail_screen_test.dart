@@ -403,6 +403,37 @@ void main() {
     });
   }
 
+  testWidgets('editor: "Điều chỉnh số dư" and "Sửa" on their own private '
+      'fund (Story 6.2), not on a shared account', (tester) async {
+    final server = _server();
+    seedPrivateAccount(
+      server,
+      account(
+        'P',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        initialBalance: vnd(80000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    final router = await _pump(
+      tester,
+      server: server,
+      role: HouseholdRole.editor,
+      location: '/household/accounts/P',
+    );
+
+    expect(_key('account-detail-adjust'), findsOneWidget);
+    expect(_key('account-detail-edit'), findsOneWidget);
+    expect(find.text(vi.balanceAdjustmentTitle), findsOneWidget);
+
+    router.go('/household/accounts/$bookWalletId');
+    await tester.pumpAndSettle();
+    expect(_row('ck'), findsOneWidget);
+    expect(_key('account-detail-adjust'), findsNothing);
+    expect(_key('account-detail-edit'), findsNothing);
+  });
+
   testWidgets('a debit card: its own side, no balance, no adjustment', (
     tester,
   ) async {

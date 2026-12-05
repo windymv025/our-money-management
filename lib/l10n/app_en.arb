@@ -460,6 +460,7 @@
   "recordPickFrom": "Choose the source",
   "recordPickTo": "Choose the destination",
   "recordSwap": "Swap source and destination",
+  "recordSwapKeepsZone": "While editing, the private fund side stays, so it can't be swapped",
   "recordToIsFrom": "Already the source",
   "recordToNeedsAnother": "A transfer needs another money account",
   "recordFeeLabel": "Fee",

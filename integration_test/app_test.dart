@@ -2966,7 +2966,10 @@ void _expectFunds(WidgetTester tester) {
 ///    account (`type: fund`) in it, not hidden.
 /// 5. Story 6.1: "Tạo Quỹ" with "Phạm vi" Riêng, a name and 200.000 makes
 ///    a private fund: S29 shows its card with the `private-fund-badge` and
-///    the total with it (`18d-private-fund`). Deleting it (the only private
+///    the total with it (`18d-private-fund`). Story 6.2: an expense of
+///    50.000 from it through S11 lowers the fund and the S29 total, and is
+///    on the server in the owner's private zone, not in the shared book
+///    (`18e-private-fund-expense`). Deleting the fund (the only private
 ///    fund, so the dialog warns nobody can transfer to the owner) keeps the
 ///    later steps as they were.
 ///
@@ -3137,6 +3140,76 @@ Future<void> _funds(
   );
   expect(accepting?['accepts_private_transfers']?['booleanValue'], isTrue);
   expect(accepting?['private_receiving_currency']?['stringValue'], 'VND');
+
+  // Story 6.2: an expense of 50.000 from the private fund through S11.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  final accountPicker = find.byType(AccountPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(
+    tester,
+    find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
+  );
+  expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(50000))),
+  );
+  // S29: the fund and the total are down by 50.000.
+  container.read(routerProvider).go(AppRoutes.funds);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(money(650000)));
+  expect(
+    find.descendant(of: privateCard, matching: find.text(money(150000))),
+    findsOneWidget,
+  );
+  // The server: the expense is in the owner's private zone, not in the
+  // shared book.
+  final privateTransactions = await _readLedgerDocs(
+    householdId,
+    'private/${scope.membershipId}/transactions',
+    1,
+  );
+  final privateExpense = privateTransactions.singleWhere(
+    (doc) => doc['account_id']?['stringValue'] == privateFund.id,
+  );
+  expect(privateExpense['kind']!['stringValue'], 'expense');
+  expect(privateExpense['amount']!['integerValue'], '50000');
+  expect(privateExpense['created_by']!['stringValue'], scope.uid);
+  final sharedTransactions = await _readLedgerDocs(
+    householdId,
+    'transactions',
+    0,
+  );
+  expect(
+    sharedTransactions.where(
+      (doc) => doc['account_id']?['stringValue'] == privateFund.id,
+    ),
+    isEmpty,
+  );
+  await takeScreenshot(binding, tester, '18e-private-fund-expense');
+
   await _tap(tester, find.text(_privateFundName));
   await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
   final deletePrivate = find.byKey(const ValueKey('account-form-delete'));

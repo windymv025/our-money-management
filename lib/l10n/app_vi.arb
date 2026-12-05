@@ -2357,6 +2357,10 @@
   "@recordSwap": {
     "description": "Tooltip and screen reader label of the button that swaps the source and the destination of a transfer."
   },
+  "recordSwapKeepsZone": "Khi sửa, phía Quỹ riêng giữ nguyên nên không đổi chiều được",
+  "@recordSwapKeepsZone": {
+    "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would move the transfer between the shared book and a private fund of the user."
+  },
   "recordToIsFrom": "Đang là Nguồn",
   "@recordToIsFrom": {
     "description": "Line under the account in the destination picker that is the source of the transfer, and why it cannot be chosen."

@@ -30,7 +30,10 @@ const String bookTableNoValue = '—';
 ///   fund of another member is "Quỹ riêng của Thành viên khác", never the
 ///   fund's name.
 /// - A category goes by its label ("Cha › Con", [categoryLabel]), or
-///   "Danh mục không còn".
+///   "Danh mục không còn". A balance adjustment whose category the
+///   snapshot does not have is "Điều chỉnh số dư": an editor's adjustment
+///   of their own private fund carries the fixed adjustment category ID
+///   without writing the category (Story 6.2, D-1).
 /// - A member goes by the name of their member document, whatever its
 ///   status (FR-6 keeps the name of a member who left); a document without
 ///   a name is "Thành viên chưa đặt tên", a uid without a document "Thành
@@ -69,19 +72,27 @@ final class BookLabels {
   String categoryName(String id) =>
       categoryLabel(snapshot, id) ?? l10n.bookMissingCategory;
 
-  /// The name of the category of [transaction], or `null` for a transfer.
+  /// The name of the category of [transaction], or `null` for a transfer;
+  /// "Điều chỉnh số dư" for a balance adjustment whose category is missing.
   String? categoryOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) || Expense(:final categoryId)
+        when transaction.origin == TransactionOrigin.adjustment =>
+      categoryLabel(snapshot, categoryId) ?? l10n.balanceAdjustmentCategoryName,
     Income(:final categoryId) ||
     Expense(:final categoryId) => categoryName(categoryId),
     Transfer() => null,
   };
 
   /// The own name of the category of [transaction] (without its parent),
-  /// for its round icon; empty when the snapshot does not have it, `null`
-  /// for a transfer.
+  /// for its round icon; empty when the snapshot does not have it ("Điều
+  /// chỉnh số dư" for a balance adjustment, as [categoryOf]), `null` for a
+  /// transfer.
   String? categoryIconNameOf(Transaction transaction) => switch (transaction) {
-    Income(:final categoryId) ||
-    Expense(:final categoryId) => snapshot.category(categoryId)?.name ?? '',
+    Income(:final categoryId) || Expense(:final categoryId) =>
+      snapshot.category(categoryId)?.name ??
+          (transaction.origin == TransactionOrigin.adjustment
+              ? l10n.balanceAdjustmentCategoryName
+              : ''),
     Transfer() => null,
   };
 

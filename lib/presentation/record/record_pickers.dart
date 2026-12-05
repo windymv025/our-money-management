@@ -568,6 +568,9 @@ class _CategoryTile extends StatelessWidget {
 /// [title] is the title of the sheet ("Chọn Tài khoản tiền" by default).
 /// The account [disabledId] (the source, in the destination picker of a
 /// transfer) shows but cannot be chosen, with [disabledReason] under it.
+/// When [offers] is given, only the accounts it returns `true` for are
+/// listed (S11 editing a transaction offers only the accounts that keep
+/// its zone, Story 6.2).
 Future<String?> showAccountPicker(
   BuildContext context, {
   required LedgerSnapshot snapshot,
@@ -578,6 +581,7 @@ Future<String?> showAccountPicker(
   String? title,
   String? disabledId,
   String? disabledReason,
+  bool Function(Account)? offers,
 }) => showAppModalBottomSheet<String>(
   context: context,
   useRootNavigator: true,
@@ -593,6 +597,7 @@ Future<String?> showAccountPicker(
     title: title,
     disabledId: disabledId,
     disabledReason: disabledReason,
+    offers: offers,
   ),
 );
 
@@ -602,10 +607,14 @@ Future<String?> showAccountPicker(
 /// and its balance (a debit card shows its linked account's). Funds are in
 /// their group like any account.
 ///
+/// When [offers] is given, the accounts it returns `false` for are left
+/// out, and so is a section left with none; the empty state and the
+/// sentence below count only what is listed.
+///
 /// The account [disabledId] shows, off, with [disabledReason] as its line
 /// (the source of a transfer in its destination picker). When it is the
-/// only account, a sentence under the list says a transfer needs another
-/// one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
+/// only account listed, a sentence under the list says a transfer needs
+/// another one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
 class AccountPickerSheet extends StatelessWidget {
   /// Creates the picker.
   const new({
@@ -618,6 +627,7 @@ class AccountPickerSheet extends StatelessWidget {
     this.title,
     this.disabledId,
     this.disabledReason,
+    this.offers,
   });
 
   /// The ledger.
@@ -644,14 +654,26 @@ class AccountPickerSheet extends StatelessWidget {
   /// Why [disabledId] cannot be chosen.
   final String? disabledReason;
 
+  /// Which accounts are listed, or `null` for all of them.
+  final bool Function(Account)? offers;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final sections = [
-      for (final section in accountLayout(snapshot, mainCurrency).sections)
-        if (!section.isEmpty) section,
-    ];
+    final offers = this.offers;
+    // Each section with the entries it lists; a section with none is left
+    // out.
+    final sections = <({AccountSection section, List<AccountEntry> entries})>[];
+    for (final section in accountLayout(snapshot, mainCurrency).sections) {
+      final entries = [
+        for (final entry in section.entries)
+          if (offers == null || offers(entry.account)) entry,
+      ];
+      if (entries.isNotEmpty) {
+        sections.add((section: section, entries: entries));
+      }
+    }
     final balances = accountBalances(snapshot);
     Money balanceOf(AccountEntry entry) {
       final linked = entry.linked;
@@ -681,7 +703,7 @@ class AccountPickerSheet extends StatelessWidget {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (index, section) in sections.indexed) ...[
+          for (final (index, (:section, :entries)) in sections.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -698,7 +720,7 @@ class AccountPickerSheet extends StatelessWidget {
                 ),
               ),
             ),
-            for (final entry in section.entries)
+            for (final entry in entries)
               PickerRow(
                 key: ValueKey('account-picker-${entry.account.id}'),
                 title: entry.account.name,
@@ -729,9 +751,8 @@ class AccountPickerSheet extends StatelessWidget {
               ),
           ],
           if (sections.every(
-            (section) => section.entries.every(
-              (entry) => entry.account.id == disabledId,
-            ),
+            (listed) =>
+                listed.entries.every((entry) => entry.account.id == disabledId),
           )) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             Text(

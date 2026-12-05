@@ -27,6 +27,7 @@ import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_error_message.dart';
@@ -96,7 +97,10 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
 /// from or kept as a draft (the draft of a new transaction stays as it is),
 /// and "Lưu" writes an update ([UpdateTransaction], [UpdateTransfer]); a
 /// day and time left as they were keep the stored `occurredOn` and
-/// `occurredAt`. Closing with changes asks "Bỏ thay đổi?".
+/// `occurredAt`. Closing with changes asks "Bỏ thay đổi?". An edit keeps
+/// where the transaction is stored (Story 6.2, [keepsZone]): the account
+/// pickers list only the accounts that keep it, and ⇄ is off, saying why,
+/// when swapping would not.
 ///
 /// With [templateId] of a live template (Story 3.14) it records a new
 /// transaction from that template, titled "Mẫu: (name)": the fields start
@@ -215,6 +219,40 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final id = widget.transactionId;
     return id == null ? null : snapshot.transaction(id);
   }
+
+  /// Whether the transaction being edited, on [accountId] (the source of a
+  /// transfer) and [toAccountId], keeps where it is stored ([keepsZone]);
+  /// always `true` for a new transaction or one no longer in [snapshot].
+  bool _keepsZone(
+    LedgerSnapshot snapshot, {
+    required String? accountId,
+    String? toAccountId,
+  }) {
+    final stored = _stored(snapshot);
+    return stored == null ||
+        keepsZone(
+          snapshot,
+          stored,
+          accountId: accountId,
+          toAccountId: toAccountId,
+        );
+  }
+
+  /// "Điều chỉnh số dư" when [categoryId] is the category of the balance
+  /// adjustment being edited: an editor's adjustment of their own private
+  /// fund has no category document (Story 6.2). Otherwise `null`.
+  String? _adjustmentLabel(
+    AppLocalizations l10n,
+    LedgerSnapshot snapshot,
+    String categoryId,
+  ) => switch (_stored(snapshot)) {
+    Income(origin: TransactionOrigin.adjustment, categoryId: final id) ||
+    Expense(
+      origin: TransactionOrigin.adjustment,
+      categoryId: final id,
+    ) when id == categoryId => l10n.balanceAdjustmentCategoryName,
+    _ => null,
+  };
 
   @override
   void dispose() {
@@ -697,13 +735,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// Opens the account picker for the account of an income or expense, or
-  /// the source of a transfer.
+  /// the source of a transfer. When editing, it lists only the accounts
+  /// that keep where the transaction is stored.
   Future<void> _pickAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
     AppLanguage language,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final transfer = _kind == TransactionKind.transfer;
+    final toAccountId = _toAccountId;
     final id = await showAccountPicker(
       context,
       snapshot: snapshot,
@@ -711,7 +752,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       language: language,
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _accountId,
-      title: _kind == TransactionKind.transfer ? l10n.recordPickFrom : null,
+      title: transfer ? l10n.recordPickFrom : null,
+      offers: _editing
+          ? (account) => _keepsZone(
+              snapshot,
+              accountId: account.id,
+              toAccountId: transfer ? toAccountId : null,
+            )
+          : null,
     );
     if (!mounted || id == null) return;
     if (id == createAccountChoice) {
@@ -722,13 +770,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// Opens the account picker for the destination of a transfer: the
-  /// source shows there, off, with "Đang là Nguồn".
+  /// source shows there, off, with "Đang là Nguồn". When editing, it lists
+  /// only the accounts that keep where the transfer is stored.
   Future<void> _pickToAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
     AppLanguage language,
   ) async {
     final l10n = AppLocalizations.of(context);
+    final accountId = _accountId;
     final id = await showAccountPicker(
       context,
       snapshot: snapshot,
@@ -737,8 +787,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _toAccountId,
       title: l10n.recordPickTo,
-      disabledId: _accountId,
+      disabledId: accountId,
       disabledReason: l10n.recordToIsFrom,
+      offers: _editing
+          ? (account) => _keepsZone(
+              snapshot,
+              accountId: accountId,
+              toAccountId: account.id,
+            )
+          : null,
     );
     if (!mounted || id == null) return;
     if (id == createAccountChoice) {
@@ -1125,6 +1182,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final sourceName = accountId == null
         ? null
         : snapshot.account(accountId)?.name;
+    // When editing, ⇄ is off while swapping would not keep the zone.
+    final swapKeepsZone =
+        !transfer ||
+        _keepsZone(snapshot, accountId: toAccountId, toAccountId: accountId);
 
     // Focus follows the order of the fields, not where they are on the
     // screen: a field scrolled under the "Lưu" bar still comes before it.
@@ -1212,7 +1273,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             const SizedBox(height: AppSpacing.spaceXs),
             RecordSwapButton(
               key: const ValueKey('record-form-swap'),
-              onPressed: enabled ? () => _swap(snapshot, household) : null,
+              onPressed: enabled && swapKeepsZone
+                  ? () => _swap(snapshot, household)
+                  : null,
+              tooltip: swapKeepsZone ? null : l10n.recordSwapKeepsZone,
             ),
             const SizedBox(height: AppSpacing.spaceXs),
             RecordPickerField(
@@ -1233,7 +1297,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               label: l10n.recordCategoryLabel,
               value: categoryId == null
                   ? null
-                  : categoryLabel(snapshot, categoryId),
+                  : categoryLabel(snapshot, categoryId) ??
+                        _adjustmentLabel(l10n, snapshot, categoryId),
               placeholder: l10n.recordPickCategory,
               onTap: enabled
                   ? () => unawaited(_pickCategory(snapshot, household))

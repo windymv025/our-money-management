@@ -15,8 +15,11 @@ const int templateNameMaxLength = 50;
 /// transaction starts with, to record a frequent one (going to the market)
 /// in a few taps. It has no day, time, fee or rate.
 ///
-/// Templates live in the shared book and refer to real account IDs only,
-/// never a private fund alias (Story 6.2 adds private templates).
+/// Where a template lives follows its content (AD-3, Story 6.2): in the
+/// private zone of the member who writes it when its account or its
+/// destination is one of that member's private funds, otherwise in the
+/// shared book. Either way it refers to real account IDs only, never a
+/// private fund alias (`pf:`).
 @freezed
 abstract class TransactionTemplate with _$TransactionTemplate {
   /// Creates a template.

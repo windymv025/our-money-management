@@ -7,6 +7,7 @@ import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -22,6 +23,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
+import '../../support/theme_harness.dart';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -347,6 +349,93 @@ void main() {
         findsOneWidget,
       );
       handle.dispose();
+    });
+
+    group('offers (Story 6.2)', () {
+      // "Ví" with no group; "Techcombank" and "Thẻ TCB" in "Ngân hàng".
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account(walletId, name: 'Ví', type: AccountType.cash),
+          account(bankId, name: 'Techcombank', groupId: bankGroupId),
+          account('acc-card', name: 'Thẻ TCB', groupId: bankGroupId),
+        ],
+        accountGroups: [accountGroup(bankGroupId, name: 'Ngân hàng')],
+      );
+
+      Future<void> pumpSheet(
+        WidgetTester tester, {
+        required bool Function(Account) offers,
+        String? disabledId,
+      }) async {
+        setUpTestView(tester);
+        await tester.pumpWidget(
+          themedApp(
+            home: Scaffold(
+              body: AccountPickerSheet(
+                snapshot: snapshot,
+                mainCurrency: 'VND',
+                language: AppLanguage.vi,
+                canCreate: true,
+                disabledId: disabledId,
+                disabledReason: disabledId == null ? null : vi.recordToIsFrom,
+                offers: offers,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('accounts not offered are left out, and so is a section '
+          'left empty', (tester) async {
+        await pumpSheet(tester, offers: (account) => account.id == walletId);
+        expect(_accountRow(walletId), findsOneWidget);
+        expect(_accountRow(bankId), findsNothing);
+        expect(_accountRow('acc-card'), findsNothing);
+        expect(find.text('Ngân hàng'), findsNothing);
+        expect(find.text(vi.accountSectionUngrouped), findsOneWidget);
+      });
+
+      testWidgets('a section keeps only its offered accounts', (tester) async {
+        await pumpSheet(tester, offers: (account) => account.id != bankId);
+        expect(find.text('Ngân hàng'), findsOneWidget);
+        expect(_accountRow('acc-card'), findsOneWidget);
+        expect(_accountRow(bankId), findsNothing);
+        expect(_accountRow(walletId), findsOneWidget);
+      });
+
+      testWidgets('nothing offered: the empty state', (tester) async {
+        await pumpSheet(tester, offers: (_) => false);
+        expect(find.text(vi.emptyMoneyAccountsTitle), findsOneWidget);
+        expect(find.text('Ngân hàng'), findsNothing);
+      });
+
+      testWidgets('only the off account offered: the "needs another" '
+          'sentence', (tester) async {
+        await pumpSheet(
+          tester,
+          offers: (account) => account.id == walletId,
+          disabledId: walletId,
+        );
+        expect(
+          find.byKey(const ValueKey('account-picker-needs-another')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('another account offered: no "needs another" sentence', (
+        tester,
+      ) async {
+        await pumpSheet(
+          tester,
+          offers: (account) => account.id != bankId,
+          disabledId: walletId,
+        );
+        expect(
+          find.byKey(const ValueKey('account-picker-needs-another')),
+          findsNothing,
+        );
+      });
     });
 
     testWidgets('no account yet: the owner creates one on S25 and comes '

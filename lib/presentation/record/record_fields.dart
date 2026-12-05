@@ -242,13 +242,18 @@ const double recordCollapsibleHeaderMinHeight = 48;
 /// DESIGN `swap-button`: the round ⇄ between the source and the destination
 /// of a transfer, `primary` `swap_vert` on `surface-container-high`, centred
 /// between the two rows. One tap swaps them ([onPressed]); its tooltip and
-/// screen reader label are "Đổi chiều Nguồn và Đích".
+/// screen reader label are [tooltip], by default "Đổi chiều Nguồn và Đích".
+/// Off, it keeps its tooltip, so the reason it is off can be read.
 class RecordSwapButton extends StatelessWidget {
   /// Creates the button.
-  const new({super.key, required this.onPressed});
+  const new({super.key, required this.onPressed, this.tooltip});
 
   /// Swaps the source and the destination, or `null` when off.
   final VoidCallback? onPressed;
+
+  /// The tooltip and screen reader label, or `null` for "Đổi chiều Nguồn
+  /// và Đích" (such as why it is off).
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +262,7 @@ class RecordSwapButton extends StatelessWidget {
     return Center(
       child: IconButton(
         onPressed: onPressed,
-        tooltip: l10n.recordSwap,
+        tooltip: tooltip ?? l10n.recordSwap,
         icon: const Icon(Icons.swap_vert),
         color: colors.primary,
         disabledColor: colors.outline,

@@ -31,11 +31,14 @@ import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
-/// "Điều chỉnh số dư" (FR-8, UX HV-18), the owner's balance adjustment of
-/// money account [accountId]: a root route outside the navigation shell
-/// ([FullScreenPage], ✕, no bottom bar or sidebar), behind a
-/// [WriteAccessGate] of manage_accounts_and_categories, laid out by
-/// [AmountFormLayout].
+/// "Điều chỉnh số dư" (FR-8, UX HV-18), the balance adjustment of money
+/// account [accountId]: a root route outside the navigation shell
+/// ([FullScreenPage], ✕, no bottom bar or sidebar), laid out by
+/// [AmountFormLayout]. It sits behind a [WriteAccessGate] of
+/// manage_accounts_and_categories for a shared account (the owner), and of
+/// manage_own_private_funds for a private fund, which only its owner reads
+/// (an editor too; Story 6.2, D-1). Only a member who may manage categories
+/// lets [AdjustBalance] create the hidden adjustment category.
 ///
 /// It shows the account's name and "Số dư hiện tại: X", then the amount
 /// field "Số dư thực tế" (zero allowed, negative with a `−` first; its
@@ -130,22 +133,25 @@ class _BalanceAdjustmentScreenState
     final l10n = AppLocalizations.of(context);
     final useCases = ref.read(transactionUseCasesProvider);
     final snapshot = ref.read(ledgerStateProvider).value?.snapshot;
-    final householdId = ref.read(currentHouseholdProvider).value?.id;
+    final household = ref.read(currentHouseholdProvider).value;
     final messenger = ScaffoldMessenger.of(context);
     final Result<void, Failure> result;
-    if (useCases == null || snapshot == null || householdId == null) {
+    if (useCases == null || snapshot == null || household == null) {
       result = const Err(NotFoundFailure());
     } else {
       setState(() => _busy = true);
       final now = ref.read(appClockProvider)();
       result = await useCases.adjustBalance(
         snapshot: snapshot,
-        householdId: householdId,
+        householdId: household.id,
         accountId: widget.accountId,
         actual: actual,
         today: CalendarDay.localDateOf(now),
         now: now,
         categoryName: l10n.balanceAdjustmentCategoryName,
+        canManageCategories: household.can(
+          HouseholdPermission.manageAccountsAndCategories,
+        ),
       );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -194,7 +200,9 @@ class _BalanceAdjustmentScreenState
     } else {
       final amount = _controllerFor(account.currency);
       body = WriteAccessGate(
-        permission: HouseholdPermission.manageAccountsAndCategories,
+        permission: account.visibility is PrivateVisibility
+            ? HouseholdPermission.manageOwnPrivateFunds
+            : HouseholdPermission.manageAccountsAndCategories,
         builder: (context, canWrite) => _buildForm(
           context,
           account: account,

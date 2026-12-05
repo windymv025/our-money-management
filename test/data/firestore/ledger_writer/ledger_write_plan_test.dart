@@ -923,8 +923,8 @@ void main() {
   });
 
   group('templates (Story 3.14)', () {
-    test('a template goes to the shared book; each account costs a lookup '
-        'on create and update, none on delete', () {
+    test('a template of shared accounts goes to the shared book; each '
+        'account costs a lookup on create and update, none on delete', () {
       final expense = template('T', accountId: 'A');
       final batch = _plan([LedgerOperation(TemplateChange.create(expense))])
           .single;
@@ -976,14 +976,14 @@ void main() {
       );
     });
 
-    test('a private fund, an unknown account, a change of kind or a shape '
-        'that is not valid are refused', () {
+    test("another member's fund, an unknown account, a change of kind or a "
+        'shape that is not valid are refused', () {
       final expense = template('T', accountId: 'A');
       expect(
         _failureOf([
-          LedgerOperation(TemplateChange.create(template('T', accountId: 'F'))),
+          LedgerOperation(TemplateChange.create(template('T', accountId: 'G'))),
         ]),
-        const InvalidDataFailure(),
+        const PermissionDeniedFailure(),
       );
       expect(
         _failureOf([
@@ -992,13 +992,13 @@ void main() {
               template(
                 'T',
                 kind: TransactionKind.transfer,
-                accountId: 'A',
+                accountId: 'F',
                 toAccountId: 'G',
               ),
             ),
           ),
         ]),
-        const InvalidDataFailure(),
+        const PermissionDeniedFailure(),
       );
       expect(
         _failureOf([
@@ -1029,6 +1029,124 @@ void main() {
       ]) {
         expect(_failureOf(operations), const InvalidDataFailure());
       }
+    });
+  });
+
+  group('private templates (Story 6.2)', () {
+    test('a template on an own fund goes to the private zone with real IDs; '
+        'each account costs 2 lookups', () {
+      final expense = template('T', accountId: 'F');
+      final batch = _plan([LedgerOperation(TemplateChange.create(expense))])
+          .single;
+      final write = batch.writes.single;
+      expect(write.path, '$_zone/templates/T');
+      expect(write.merge, isFalse);
+      expect(write.data['account_id'], 'F');
+      expect(write.data['created_by'], 'u1');
+      expect(batch.lookups, 3 + 2);
+
+      // A transfer from an own fund to a shared account: private, and the
+      // shared account is still a real ID.
+      final transfer = template(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'F',
+        toAccountId: 'A',
+      );
+      final transferBatch = _plan([
+        LedgerOperation(TemplateChange.create(transfer)),
+      ]).single;
+      expect(transferBatch.writes.single.path, '$_zone/templates/X');
+      expect(transferBatch.writes.single.data['account_id'], 'F');
+      expect(transferBatch.writes.single.data['to_account_id'], 'A');
+      expect(transferBatch.lookups, 3 + 2 * 2);
+
+      // Into an own fund from a shared account: private too.
+      final into = template(
+        'Y',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'F2',
+      );
+      final intoWrite = _plan([LedgerOperation(TemplateChange.create(into))])
+          .single
+          .writes
+          .single;
+      expect(intoWrite.path, '$_zone/templates/Y');
+      expect(intoWrite.data['account_id'], 'A');
+      expect(intoWrite.data['to_account_id'], 'F2');
+    });
+
+    test('an update stays in the private zone and counts its checks', () {
+      final expense = template('T', accountId: 'F');
+      final update = _plan([
+        LedgerOperation(
+          TemplateChange.update(
+            before: expense,
+            after: expense.copyWith(accountId: 'F2', name: 'Chợ'),
+          ),
+        ),
+      ]).single;
+      expect(update.writes.single.path, '$_zone/templates/T');
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+      expect(update.lookups, 3 + 2);
+    });
+
+    test('an update that changes the zone is refused', () {
+      final shared = template('T', accountId: 'A');
+      final private = template('T', accountId: 'F');
+      for (final (before, after) in [(shared, private), (private, shared)]) {
+        expect(
+          _failureOf([
+            LedgerOperation(
+              TemplateChange.update(before: before, after: after),
+            ),
+          ]),
+          const InvalidDataFailure(),
+        );
+      }
+    });
+
+    test('a delete goes to the zone of the stored template and costs 3', () {
+      final private = template(
+        'T',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'F',
+      );
+      final deleted = _plan([LedgerOperation(TemplateChange.delete(private))])
+          .single;
+      expect(deleted.writes.single.path, '$_zone/templates/T');
+      expect(deleted.writes.single.merge, isTrue);
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(deleted.lookups, 3);
+
+      // An account the lookup no longer has does not stop a delete: the
+      // zone comes from the accounts it still has.
+      final unknown = _plan([
+        LedgerOperation(TemplateChange.delete(template('U', accountId: 'Z'))),
+      ]).single;
+      expect(unknown.writes.single.path, '$_book/templates/U');
+    });
+
+    test('moving a template is one write: delete in one zone, create in the '
+        'other', () {
+      final shared = template('T', accountId: 'A', sortOrder: 4);
+      final moved = shared.copyWith(id: 'T2', accountId: 'F');
+      final batch = _plan([
+        LedgerOperation(TemplateChange.delete(shared)),
+        LedgerOperation(TemplateChange.create(moved)),
+      ]).single;
+      expect(batch.writes.map((write) => write.path), [
+        '$_book/templates/T',
+        '$_zone/templates/T2',
+      ]);
+      expect(batch.writes.last.data['sort_order'], 4);
+      expect(batch.lookups, 3 + (3 + 2));
     });
   });
 

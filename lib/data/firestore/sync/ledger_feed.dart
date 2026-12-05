@@ -36,7 +36,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.privateTransferSides => transferSidesCollection,
   LedgerChannel.sharedAccountGroups => accountGroupsCollection,
   LedgerChannel.sharedCategories => categoriesCollection,
-  LedgerChannel.sharedTemplates => templatesCollection,
+  LedgerChannel.sharedTemplates ||
+  LedgerChannel.privateTemplates => templatesCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
   LedgerChannel.privateZone => privateCollection,
@@ -135,6 +136,8 @@ final class ChannelSnapshot {
 ///   `after` of an edit history entry are read the same way as the
 ///   transactions of its zone (an entry whose `after` cannot be read is
 ///   left out; a `before` that cannot be read is `null`);
+/// - merges the templates of the shared book and of the private zone into
+///   one map by ID (a template lives in one zone only, Story 6.2);
 /// - sends a [LedgerSourceState] on [states] whenever something changed.
 ///
 /// A document it cannot read is left out and reported once to [reporter]
@@ -171,6 +174,8 @@ final class LedgerFeed {
   final Map<String, EntryStamp> _categoryStamps = {};
   final Map<String, TransactionTemplate> _templates = {};
   final Map<String, EntryStamp> _templateStamps = {};
+  final Map<String, TransactionTemplate> _privateTemplates = {};
+  final Map<String, EntryStamp> _privateTemplateStamps = {};
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
   final Map<String, HistoryEntry> _privateHistory = {};
@@ -460,6 +465,19 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.privateTemplates:
+        // A private zone holds real account IDs only, never an alias.
+        final dto = sameId ? TemplateDto.fromMap(data) : null;
+        if (dto case Ok(value: final template)) {
+          _privateTemplates[id] = template.toTemplate();
+          _privateTemplateStamps[id] = EntryStamp(
+            template.stamp.writeId,
+            template.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.privateZone:
         // Only the zone document of the signed-in membership.
         final dto = sameId && id == scope.membershipId
@@ -506,6 +524,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedTemplates:
         _templates.remove(id);
         _templateStamps.remove(id);
+      case LedgerChannel.privateTemplates:
+        _privateTemplates.remove(id);
+        _privateTemplateStamps.remove(id);
       case LedgerChannel.privateZone:
         _zone = null;
         _zoneStamp = null;
@@ -615,8 +636,10 @@ final class LedgerFeed {
       accountGroupStamps: _groupStamps,
       categories: _categories,
       categoryStamps: _categoryStamps,
-      templates: _templates,
-      templateStamps: _templateStamps,
+      // A template is in one zone at a time: a change of zone gives it a
+      // new ID (Story 6.2).
+      templates: {..._templates, ..._privateTemplates},
+      templateStamps: {..._templateStamps, ..._privateTemplateStamps},
       privateZone: _zone,
       privateZoneStamp: _zoneStamp,
       history: {..._sharedHistory, ..._privateHistory},

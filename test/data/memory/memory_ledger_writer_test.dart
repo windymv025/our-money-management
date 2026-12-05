@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 
+import '../../contract/ledger_store_contract.dart';
 import '../../contract/ledger_writer_contract.dart';
 import '../../support/ledger_fixtures.dart';
 
@@ -60,6 +64,71 @@ void main() {
   ledgerWriterContract(() async => _MemoryHarness());
 
   group('MemoryLedgerServer', () {
+    test('a template on an own fund (Story 6.2) is stored in the private '
+        'zone and read back into the store', () async {
+      const scope = LedgerScope(
+        householdId: _householdId,
+        uid: 'u1',
+        membershipId: 'm1',
+      );
+      final server = MemoryLedgerServer();
+      final backend = MemoryLedgerBackend(server);
+      final store = LedgerStore(backend.source(scope));
+      addTearDown(store.dispose);
+      final writer = OptimisticLedgerWriter(
+        backend.writer(scope, (id) => store.current.snapshot.account(id)),
+        store,
+      );
+      final fund = account(
+        'F',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private('m1'),
+      );
+      Future<void> write(LedgerOperation operation) async {
+        final result = await writer.write([operation]);
+        final batch = switch (result) {
+          Ok(:final value) => value.single,
+          Err(:final error) => fail('$error'),
+        };
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+
+      await write(LedgerOperation(AccountChange.create(fund)));
+      await write(
+        LedgerOperation(TemplateChange.create(template('T', accountId: 'F'))),
+      );
+
+      final stored = server.document(
+        'households/$_householdId/private/m1/templates/T',
+      );
+      expect(stored?['account_id'], 'F');
+      expect(server.document('households/$_householdId/templates/T'), isNull);
+      // A second store has no pending writes: it reads T from the server.
+      final reader = LedgerStore(backend.source(scope));
+      addTearDown(reader.dispose);
+      final state = await waitForLedger(
+        reader,
+        (state) => state.loaded && state.snapshot.template('T') != null,
+      );
+      expect(state.snapshot.template('T')!.accountId, 'F');
+
+      // Another member (the owner too) on the same server never sees it.
+      const other = LedgerScope(
+        householdId: _householdId,
+        uid: 'u2',
+        membershipId: 'm2',
+      );
+      final otherStore = LedgerStore(backend.source(other));
+      addTearDown(otherStore.dispose);
+      final otherState = await waitForLedger(
+        otherStore,
+        (state) => state.loaded,
+      );
+      expect(otherState.snapshot.template('T'), isNull);
+      expect(otherState.snapshot.templates, isEmpty);
+      expect(otherState.snapshot.account('F'), isNull);
+    });
+
     test('takes a private zone write only from its holder', () {
       final server = MemoryLedgerServer();
       final planned =

@@ -335,6 +335,33 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a new transfer offers the private funds of the user on both '
+      'sides, and ⇄ stays on with one chosen (Story 6.2)', (tester) async {
+    seedPrivateAccount(
+      server,
+      account(
+        'acc-private',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    seedLastUsed(server, bankId);
+    await pumpRecord(tester, server, location: '/transaction/new/transfer');
+    await tapShown(tester, find.byKey(recordFrom));
+    expect(_accountRow('acc-private'), findsOneWidget);
+    await tester.tap(find.text(vi.commonClose));
+    await tester.pumpAndSettle();
+
+    await chooseTo(tester, 'acc-private');
+    expect(_fieldValue(tester, recordTo), 'Tiết kiệm');
+    expect(find.byTooltip(vi.recordSwap), findsOneWidget);
+    expect(find.byTooltip(vi.recordSwapKeepsZone), findsNothing);
+    await tapShown(tester, find.byKey(recordSwap));
+    expect(_fieldValue(tester, recordFrom), 'Tiết kiệm');
+    expect(_fieldValue(tester, recordTo), 'Techcombank');
+  });
+
   testWidgets('the Đích picker shows Nguồn off, read "Đang là Nguồn"; a tap '
       'chooses nothing', (tester) async {
     final semantics = tester.ensureSemantics();

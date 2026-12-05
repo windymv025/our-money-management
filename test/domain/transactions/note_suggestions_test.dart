@@ -1,10 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/memory/memory_ledger_source.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/failure.dart';
+import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 
 import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
 
 const String _hid = '019a0000-0000-7000-8000-000000000001';
 
@@ -44,6 +52,55 @@ List<String> _texts(List<NoteSuggestionMatch> matches) => [
 
 String _bold(NoteSuggestionMatch match) =>
     match.text.substring(match.matchStart, match.matchEnd);
+
+/// One member of household [_hid] on a shared memory server: their own
+/// store (the ledger as they see it) and use cases writing as them.
+final class _Member {
+  new(MemoryLedgerServer server, this.scope) {
+    final backend = MemoryLedgerBackend(server);
+    store = LedgerStore(backend.source(scope));
+    var count = 0;
+    useCases = TransactionUseCases(
+      OptimisticLedgerWriter(
+        backend.writer(scope, (id) => store.current.snapshot.account(id)),
+        store,
+      ),
+      newId: () => '${scope.membershipId}-tx${++count}',
+    );
+  }
+
+  final LedgerScope scope;
+  late final LedgerStore store;
+  late final TransactionUseCases useCases;
+
+  Future<LedgerSnapshot> loaded() async =>
+      (await store.watch().firstWhere((state) => state.loaded)).snapshot;
+
+  /// Records an expense of 50.000 in "food" from [accountId] with [note],
+  /// and returns its ID.
+  Future<String> recordExpense(String accountId, String note) async {
+    final result = await useCases.record(
+      snapshot: await loaded(),
+      draft: TransactionDraft(
+        kind: TransactionKind.expense,
+        amount: vnd(50000),
+        categoryId: 'food',
+        accountId: accountId,
+        occurredOn: fixedDay,
+        occurredAt: fixedMoment,
+        note: note,
+      ),
+    );
+    expect(result.isOk, isTrue, reason: '$result');
+    return (result as Ok<Transaction, Failure>).value.id;
+  }
+
+  /// The snapshot once the store has transaction [id].
+  Future<LedgerSnapshot> having(String id) async =>
+      (await store.watch().firstWhere(
+        (state) => state.snapshot.transaction(id) != null,
+      )).snapshot;
+}
 
 void main() {
   group('noteSuggestionKey', () {
@@ -317,5 +374,58 @@ void main() {
       ], stored: full);
       expect(writes.map((s) => s.text), ['Newer']);
     });
+  });
+
+  test("two members on one server (Story 6.2): the note of an editor's "
+      'private fund expense is harvested for that editor only', () async {
+    final server = MemoryLedgerServer();
+    seedAccount(server, account('shared', name: 'Ví'));
+    seedCategory(server, category('food', name: 'Ăn uống'));
+    seedPrivateAccount(
+      server,
+      account(
+        'fund',
+        name: 'Quỹ của B',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private('mB'),
+      ),
+      membershipId: 'mB',
+    );
+    final owner = _Member(
+      server,
+      const LedgerScope(householdId: _hid, uid: 'uA', membershipId: 'mA'),
+    );
+    final editor = _Member(
+      server,
+      const LedgerScope(householdId: _hid, uid: 'uB', membershipId: 'mB'),
+    );
+
+    final privateId = await editor.recordExpense('fund', 'Quà sinh nhật');
+    final sharedId = await owner.recordExpense('shared', 'Đi chợ');
+    expect(
+      server.document('households/$_hid/private/mB/transactions/$privateId'),
+      isNotNull,
+    );
+
+    List<String> harvested(LedgerSnapshot snapshot) => [
+      for (final suggestion in harvestNoteSuggestions(
+        snapshot: snapshot,
+        stored: const [],
+        householdId: _hid,
+        newId: () => 'id',
+      ))
+        suggestion.text,
+    ];
+
+    final ownerView = await owner.having(sharedId);
+    expect(ownerView.transaction(privateId), isNull);
+    expect(harvested(ownerView), ['Đi chợ']);
+
+    final editorView = await editor.having(sharedId);
+    expect(editorView.transaction(privateId), isNotNull);
+    expect(harvested(editorView), unorderedEquals(['Quà sinh nhật', 'Đi chợ']));
+
+    await owner.store.dispose();
+    await editor.store.dispose();
   });
 }

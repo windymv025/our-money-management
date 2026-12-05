@@ -1,8 +1,8 @@
-// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4, 3.6, 3.14;
-// AD-3, AD-4, AD-6, AD-12) on the Firestore Emulator: who reads and writes
-// the shared book (`transactions`, `history`, `accounts`, `account_groups`,
-// `categories`, `templates`) and the private zones
-// (`private/{membershipId}/…`), every check of the write protocol with a
+// Tests of the ledger rules of firestore.rules (Story 3.2, 3.4, 3.6, 3.14,
+// 6.1, 6.2; AD-3, AD-4, AD-6, AD-12) on the Firestore Emulator: who reads
+// and writes the shared book (`transactions`, `history`, `accounts`,
+// `account_groups`, `categories`, `templates`) and the private zones
+// (`private/{membershipId}/…`, their templates included), every check of the write protocol with a
 // case it takes and a case it refuses, and the account references of the
 // shared book.
 // "Admin" seeds run with the rules disabled, as the Commands do.
@@ -349,6 +349,9 @@ describe('ledger role table (Story 3.2)', () => {
       const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
       await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
       await admin.doc(`${zone}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
+      await admin
+        .doc(`${zone}/templates/${TEMPLATE}`)
+        .set({ ...newTemplate(TEMPLATE, uid, 'expense', { account_id: FUND }), created_at: ago(DAY), ...stored('create', uid) });
     }
   };
   /** Seeds [seedZoneFunds] and every member's zone document (Story 6.1). */
@@ -668,6 +671,40 @@ describe('ledger role table (Story 3.2)', () => {
         }),
       seedZones,
     ],
+    // Templates that use an own private fund (Story 6.2).
+    ['get-own-private-template', READERS, ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/templates/${TEMPLATE}`).get(), seedZones],
+    ['list-own-private-templates', READERS, ({ db, hid, uid }) => db.collection(`${zoneOf(hid, uid)}/templates`).get(), seedZones],
+    [
+      'create-own-private-template',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`${zoneOf(hid, uid)}/templates/tpl-new`).set(newTemplate('tpl-new', uid, 'expense', { account_id: FUND })),
+      seedZones,
+    ],
+    [
+      'update-own-private-template',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/templates/${TEMPLATE}`)
+          .set({ name: 'Đổ xăng', amount: 60000, ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'soft-delete-own-private-template',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/templates/${TEMPLATE}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'delete-own-private-template-for-real',
+      NOBODY,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/templates/${TEMPLATE}`).delete(),
+      seedZones,
+    ],
     [
       'delete-own-private-transaction-for-real',
       NOBODY,
@@ -810,6 +847,220 @@ describe('private zone of another member (AD-3)', () => {
       dbOf(OWNER)
         .doc(`${zone}/transactions/tx-x`)
         .set({ ...newExpense('tx-x', OWNER), kind: 'transfer', to_account_id: 'pf:m-x', category_id: null }),
+    );
+  });
+
+  it('refuses the owner reading or writing the templates of an editor zone; the editor may (Story 6.2)', async () => {
+    const hid = await household('other-zone-templates', async (admin, id) => {
+      const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`${zone}/templates/${TEMPLATE}`).set({
+        ...newTemplate(TEMPLATE, EDITOR, 'expense', { account_id: FUND }),
+        created_at: ago(DAY),
+        ...stored('create', EDITOR),
+      });
+    });
+    const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
+    const owner = dbOf(OWNER);
+    const editor = dbOf(EDITOR);
+    await assertFails(owner.doc(`${zone}/templates/${TEMPLATE}`).get());
+    await assertFails(owner.collection(`${zone}/templates`).get());
+    await assertFails(owner.doc(`${zone}/templates/tpl-x`).set(newTemplate('tpl-x', OWNER, 'expense', { account_id: FUND })));
+    await assertFails(
+      owner
+        .doc(`${zone}/templates/${TEMPLATE}`)
+        .set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(editor.doc(`${zone}/templates/${TEMPLATE}`).get());
+    await assertSucceeds(editor.collection(`${zone}/templates`).get());
+    await assertSucceeds(
+      editor.doc(`${zone}/templates/tpl-x`).set(newTemplate('tpl-x', EDITOR, 'expense', { account_id: FUND })),
+    );
+  });
+});
+
+describe('private zone templates (Story 6.2)', () => {
+  const me = membershipIdOf(EDITOR);
+  const zoneIn = (hid: string, membershipId = me): string => `households/${hid}/private/${membershipId}`;
+  const OTHER_FUND = 'fund-other';
+  /** A household whose editor zone has fund [FUND] and, when [withTemplate], template [TEMPLATE] on it. */
+  const zoneHousehold = (name: string, withTemplate = false): Promise<string> =>
+    household(name, async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      // A fund of another member's zone, which the editor's zone does not have.
+      const other = membershipIdOf(OTHER_MEMBER_UID);
+      await admin
+        .doc(`${zoneIn(id, other)}/accounts/${OTHER_FUND}`)
+        .set({ ...newAccount(OTHER_FUND, OTHER_MEMBER_UID), ...stored('create', OTHER_MEMBER_UID) });
+      if (withTemplate) {
+        await admin.doc(`${zoneIn(id)}/templates/${TEMPLATE}`).set({
+          ...newTemplate(TEMPLATE, EDITOR, 'expense', { account_id: FUND }),
+          created_at: ago(DAY),
+          ...stored('create', EDITOR, { editedAt: ago(10 * MINUTE) }),
+        });
+      }
+    });
+
+  it('account fields: a fund of the zone or a shared account, never a pf: alias or an unknown ID', async () => {
+    const hid = await zoneHousehold('zone-template-refs');
+    const db = dbOf(EDITOR);
+    const create = (id: string, kind: string, extra: Record<string, unknown>): Promise<void> =>
+      db.doc(`${zoneIn(hid)}/templates/${id}`).set(newTemplate(id, EDITOR, kind, extra));
+    const alias = `pf:${me}`;
+    await assertSucceeds(create('z1', 'expense', { account_id: FUND }));
+    await assertSucceeds(create('z2', 'expense', { account_id: ACCOUNT_A }));
+    await assertSucceeds(create('z3', 'transfer', { account_id: FUND, to_account_id: ACCOUNT_B }));
+    await assertSucceeds(create('z4', 'transfer', { account_id: ACCOUNT_A, to_account_id: FUND }));
+    await assertFails(create('z5', 'expense', { account_id: alias }));
+    await assertFails(create('z6', 'transfer', { account_id: FUND, to_account_id: alias }));
+    await assertFails(create('z7', 'expense', { account_id: 'acc-missing' }));
+    await assertFails(create('z8', 'transfer', { account_id: FUND, to_account_id: 'acc-missing' }));
+    await assertFails(create('z9', 'expense', { account_id: OTHER_FUND }));
+    await assertFails(create('z10', 'expense', { account_id: FUND, to_account_id: ACCOUNT_B }));
+    await assertFails(create('z11', 'transfer', { account_id: FUND, to_account_id: null }));
+    await assertFails(create('z12', 'expense', { account_id: 'a/b' }));
+  });
+
+  it('an update changing an account field is checked again', async () => {
+    const hid = await zoneHousehold('zone-template-update', true);
+    const db = dbOf(EDITOR);
+    const update = (changes: Record<string, unknown>): Promise<void> =>
+      db.doc(`${zoneIn(hid)}/templates/${TEMPLATE}`).set({ ...changes, ...stamp('update', EDITOR) }, { merge: true });
+    await assertFails(update({ account_id: 'acc-missing' }));
+    await assertFails(update({ account_id: `pf:${me}` }));
+    await assertFails(update({ account_id: OTHER_FUND }));
+    await assertSucceeds(update({ account_id: ACCOUNT_B }));
+  });
+
+  it('a fund created in the same batch counts', async () => {
+    const hid = await zoneHousehold('zone-template-same-batch');
+    const db = dbOf(EDITOR);
+    const writeId = `w-zone-template-${++writeCount}`;
+    const batch = db.batch();
+    batch.set(db.doc(`${zoneIn(hid)}/accounts/fund-new`), {
+      ...newAccount('fund-new', EDITOR),
+      type: 'fund',
+      ...stamp('create', EDITOR, { writeId }),
+    });
+    batch.set(db.doc(`${zoneIn(hid)}/templates/t-new`), {
+      ...newTemplate('t-new', EDITOR, 'expense', { account_id: 'fund-new' }),
+      ...stamp('create', EDITOR, { writeId }),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('the kind never changes', async () => {
+    const hid = await zoneHousehold('zone-template-kind', true);
+    await assertFails(
+      dbOf(EDITOR)
+        .doc(`${zoneIn(hid)}/templates/${TEMPLATE}`)
+        .set({ kind: 'income', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+  });
+
+  it('soft delete succeeds; a deleted template refuses an update; nobody deletes for real', async () => {
+    const hid = await zoneHousehold('zone-template-delete', true);
+    const db = dbOf(EDITOR);
+    const path = `${zoneIn(hid)}/templates/${TEMPLATE}`;
+    await assertFails(db.doc(path).delete());
+    await assertSucceeds(db.doc(path).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    await assertFails(
+      db.doc(path).set({ name: 'x', ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+    await assertFails(db.doc(path).delete());
+  });
+
+  // The rule takes the write protocol (validChange) like the shared-book
+  // templates: a restore within 30 days that changes only `deleted_at` is
+  // taken, though the app has none. Anything else is refused.
+  it('a restore of a deleted template is refused after 30 days or when it changes another field', async () => {
+    const hid = await household('zone-template-restore', async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      for (const [templateId, deletedAgo] of [
+        ['t-old', 31 * DAY],
+        ['t-recent', MINUTE],
+      ] as const) {
+        await admin.doc(`${zoneIn(id)}/templates/${templateId}`).set({
+          ...newTemplate(templateId, EDITOR, 'expense', { account_id: FUND }),
+          created_at: ago(40 * DAY),
+          ...stored('delete', EDITOR, { editedAt: ago(deletedAgo), serverAt: ago(deletedAgo) }),
+          deleted_at: ago(deletedAgo),
+        });
+      }
+    });
+    const db = dbOf(EDITOR);
+    const restore = (templateId: string, extra: Record<string, unknown> = {}): Promise<void> =>
+      db
+        .doc(`${zoneIn(hid)}/templates/${templateId}`)
+        .set({ deleted_at: null, ...stamp('restore', EDITOR), ...extra }, { merge: true });
+    await assertFails(restore('t-old'));
+    await assertFails(restore('t-recent', { name: 'Đổi tên' }));
+    await assertFails(restore('t-recent', { kind: 'income' }));
+    // The protocol's own restore, for contrast.
+    await assertSucceeds(restore('t-recent'));
+  });
+});
+
+describe('transfers of a private fund with the shared book (Story 6.2)', () => {
+  /** A household with fund [FUND] in the zone of [uid]. */
+  const fundHousehold = (name: string, uid: string): Promise<string> =>
+    household(name, async (admin, id) => {
+      await admin
+        .doc(`households/${id}/private/${membershipIdOf(uid)}/accounts/${FUND}`)
+        .set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+    });
+
+  /**
+   * The batch of the fund's owner [uid]: a shared-book transfer from their
+   * `pf:` alias to [ACCOUNT_A], its transfer side and, with [withFee], its fee
+   * in the zone, all with one `write_id`.
+   */
+  function transferOut(db: RoleDb, hid: string, uid: string, withFee: boolean): Promise<void> {
+    const zone = `households/${hid}/private/${membershipIdOf(uid)}`;
+    const writeId = `w-pf-out-${++writeCount}`;
+    const batch = db.batch();
+    batch.set(db.doc(`households/${hid}/transactions/tx-pf`), {
+      ...transferContent('tx-pf', uid, `pf:${membershipIdOf(uid)}`, ACCOUNT_A),
+      ...stamp('create', uid, { writeId }),
+    });
+    batch.set(db.doc(`${zone}/transfer_sides/tx-pf`), {
+      id: 'tx-pf',
+      side: 'source',
+      fund_id: FUND,
+      created_by: uid,
+      created_at: ago(0),
+      ...stamp('create', uid, { writeId }),
+    });
+    if (withFee) {
+      batch.set(db.doc(`${zone}/transactions/tx-pf-fee`), {
+        ...expenseContent('tx-pf-fee', uid, FUND),
+        amount: 5000,
+        origin: 'fee',
+        fee_of: 'tx-pf',
+        ...stamp('create', uid, { writeId }),
+      });
+    }
+    return batch.commit();
+  }
+
+  it('the fund owner writes the pf: transfer and its transfer side in one batch', async () => {
+    for (const uid of [OWNER, EDITOR]) {
+      const hid = await fundHousehold(`pf-out-${uid}`, uid);
+      await assertSucceeds(transferOut(dbOf(uid), hid, uid, false));
+    }
+  });
+
+  it('with a fee of the fund in the zone, in the same batch', async () => {
+    const hid = await fundHousehold('pf-out-fee', EDITOR);
+    await assertSucceeds(transferOut(dbOf(EDITOR), hid, EDITOR, true));
+  });
+
+  it('nobody moves money out of the fund of another member', async () => {
+    const hid = await fundHousehold('pf-out-other', EDITOR);
+    await assertFails(
+      dbOf(OWNER)
+        .doc(`households/${hid}/transactions/tx-x`)
+        .set({ ...transferContent('tx-x', OWNER, `pf:${membershipIdOf(EDITOR)}`, ACCOUNT_A), ...stamp('create', OWNER) }),
     );
   });
 });
@@ -2037,6 +2288,22 @@ describe('origin and fee (epic 3 retro)', () => {
     await assertSucceeds(dbOf(OWNER).doc(txPath(hid, 'b')).set(adjustment('b', OWNER)));
     await assertSucceeds(
       dbOf(EDITOR).doc(txPath(hid, TX)).set({ note: 'Sửa', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+  });
+
+  it('the holder of a private zone, an editor too, adjusts a fund of it (Story 6.2)', async () => {
+    const hid = await household('origin-adjustment-zone', async (admin, id) => {
+      await admin
+        .doc(`${zoneOf(id, EDITOR)}/accounts/${FUND}`)
+        .set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+    });
+    await assertSucceeds(
+      dbOf(EDITOR)
+        .doc(`${zoneOf(hid, EDITOR)}/transactions/adj`)
+        .set({ ...newExpense('adj', EDITOR, FUND), kind: 'income', origin: 'adjustment' }),
+    );
+    await assertFails(
+      dbOf(EDITOR).doc(txPath(hid, 'adj-shared')).set({ ...newExpense('adj-shared', EDITOR), origin: 'adjustment' }),
     );
   });
 
