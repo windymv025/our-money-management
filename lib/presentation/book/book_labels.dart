@@ -29,7 +29,11 @@ const String bookTableNoValue = '—';
 ///   snapshot does not have is "Tài khoản tiền không còn"; the private
 ///   fund of another member is "Quỹ riêng của `tên`" by [fundOwnerNames]
 ///   (Story 6.3), or "Quỹ riêng của Thành viên khác" without a name, never
-///   the fund's name.
+///   the fund's name. The name stays after the membership ends: a member
+///   who left or was removed keeps their name, one who deleted their
+///   account reads "Thành viên cũ" (the server renames them, AD-23), and
+///   one who joined again keeps it on the `pf:` of their past memberships
+///   (Story 6.6).
 /// - A category goes by its label ("Cha › Con", [categoryLabel]), or
 ///   "Danh mục không còn". A balance adjustment whose category the
 ///   snapshot does not have is "Điều chỉnh số dư": an editor's adjustment
@@ -64,8 +68,9 @@ final class BookLabels {
   final Map<String, String?>? memberNames;
 
   /// The name of the member of every membership of the household by
-  /// `membership_id`, whatever its status (`null` for a member without a
-  /// name), or `null` while the members load or when not given.
+  /// `membership_id`, past memberships included (Story 6.6), whatever its
+  /// status (`null` for a member without a name), or `null` while the
+  /// members load or when not given.
   final Map<String, String?>? fundOwnerNames;
 
   /// The name of the member holding membership [membershipId], or `null`

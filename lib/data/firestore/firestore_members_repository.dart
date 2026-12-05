@@ -254,7 +254,8 @@ Invite? inviteFromData(
 /// that is not a non-empty string counts as no name. The private fund
 /// fields (`membership_id`, `accepts_private_transfers`,
 /// `private_receiving_currency`, Story 6.3) of the wrong type count as not
-/// set.
+/// set. `past_membership_ids` (Story 6.6) keeps only its non-empty strings,
+/// in order; one that is not a list counts as empty.
 HouseholdMember? memberFromData(String uid, Map<String, Object?> data) {
   final role = HouseholdRole.fromWire(data['role']);
   final status = MemberStatus.fromWire(data['status']);
@@ -262,6 +263,7 @@ HouseholdMember? memberFromData(String uid, Map<String, Object?> data) {
   final name = data['display_name'];
   final membershipId = data['membership_id'];
   final currency = data['private_receiving_currency'];
+  final pastIds = data['past_membership_ids'];
   return HouseholdMember(
     uid: uid,
     displayName: name is String && name.trim().isNotEmpty ? name : null,
@@ -274,6 +276,12 @@ HouseholdMember? memberFromData(String uid, Map<String, Object?> data) {
     privateReceivingCurrency: currency is String && currency.isNotEmpty
         ? currency
         : null,
+    pastMembershipIds: pastIds is List
+        ? List.unmodifiable([
+            for (final id in pastIds)
+              if (id is String && id.isNotEmpty) id,
+          ])
+        : const [],
   );
 }
 

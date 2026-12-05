@@ -23,7 +23,12 @@
 //    invite's role; the old `display_name` is kept on a new join), a new
 //    `memberships/{membership_id}` and the invite's `used_at` / `used_by`,
 //    then `joined`. Two people using one invite at the same time: the
-//    transaction lets one join; the other then finds it `used`.
+//    transaction lets one join; the other then finds it `used`. On a join
+//    back (Story 6.6), the member's earlier `membership_id`s go into
+//    `past_membership_ids` (the old list, then the last `membership_id`, no
+//    repeats), so other members still see "Quỹ riêng của <tên>" on old
+//    transfers to or from `pf:{old membership_id}`. A first join writes no
+//    such field.
 //
 // Wrong codes are counted per user in `invite_attempts/{uid}` (server only):
 // `{uid, failed_count, window_started_at, blocked_until?}`. Only step 2
@@ -40,6 +45,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { defineCommand, refuse } from '../command/define_command.ts';
 import { displayNameOf, HOUSEHOLDS_COLLECTION } from './create_household.ts';
+import { storedMembershipId } from './end_membership.ts';
 import { hasExactKeys, isPlainObject } from './request_checks.ts';
 
 /** How long an invite can be used after `created_at` (7 days, [ASSUMPTION]). */
@@ -171,6 +177,24 @@ function isSet(snapshot: DocumentSnapshot, field: string): boolean {
   return value !== undefined && value !== null;
 }
 
+/**
+ * The `past_membership_ids` of a member who joins again (Story 6.6): the
+ * valid IDs of [previous] in order, then [lastMembershipId] always last,
+ * without repeats. `undefined` when [lastMembershipId] is not a valid
+ * `membership_id` (a first join), so no such field is written.
+ */
+export function pastMembershipIdsOf(previous: unknown, lastMembershipId: unknown): string[] | undefined {
+  const last = storedMembershipId(lastMembershipId);
+  if (last === undefined) return undefined;
+  const ids: string[] = [];
+  for (const value of Array.isArray(previous) ? (previous as unknown[]) : []) {
+    const id = storedMembershipId(value);
+    if (id !== undefined && id !== last && !ids.includes(id)) ids.push(id);
+  }
+  ids.push(last);
+  return ids;
+}
+
 /** Checks an invite code and, with `join: true`, joins its household. */
 export const redeemInvite = defineCommand<RedeemInviteRequest, RedeemInviteResponse>({
   name: 'redeemInvite',
@@ -237,6 +261,7 @@ export const redeemInvite = defineCommand<RedeemInviteRequest, RedeemInviteRespo
     const now = FieldValue.serverTimestamp();
     const membershipId = uuidv7();
     const oldName: unknown = member.get('display_name');
+    const pastMembershipIds = pastMembershipIdsOf(member.get('past_membership_ids'), member.get('membership_id'));
     writes.set(memberRef, {
       uid,
       role,
@@ -246,6 +271,7 @@ export const redeemInvite = defineCommand<RedeemInviteRequest, RedeemInviteRespo
       is_child: false,
       display_name: typeof oldName === 'string' ? oldName : displayNameOf(auth),
       joined_at: now,
+      ...(pastMembershipIds === undefined ? {} : { past_membership_ids: pastMembershipIds }),
     });
     writes.create(householdRef.collection('memberships').doc(membershipId), {
       id: membershipId,

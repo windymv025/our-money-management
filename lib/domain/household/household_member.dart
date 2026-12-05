@@ -14,6 +14,7 @@ final class HouseholdMember {
     this.membershipId,
     this.acceptsPrivateTransfers = false,
     this.privateReceivingCurrency,
+    this.pastMembershipIds = const [],
   });
 
   /// The member's uid.
@@ -42,6 +43,12 @@ final class HouseholdMember {
   /// (`private_receiving_currency`, Story 6.1), or `null`.
   final String? privateReceivingCurrency;
 
+  /// The IDs of the member's earlier memberships in this household
+  /// (`past_membership_ids`, Story 6.6), oldest first: kept when they join
+  /// again, so old transfers to or from `pf:{old membership_id}` still read
+  /// "Quỹ riêng của `tên`". Never a transfer destination.
+  final List<String> pastMembershipIds;
+
   @override
   bool operator ==(Object other) =>
       other is HouseholdMember &&
@@ -51,7 +58,8 @@ final class HouseholdMember {
       other.status == status &&
       other.membershipId == membershipId &&
       other.acceptsPrivateTransfers == acceptsPrivateTransfers &&
-      other.privateReceivingCurrency == privateReceivingCurrency;
+      other.privateReceivingCurrency == privateReceivingCurrency &&
+      _sameList(other.pastMembershipIds, pastMembershipIds);
 
   @override
   int get hashCode => Object.hash(
@@ -62,12 +70,21 @@ final class HouseholdMember {
     membershipId,
     acceptsPrivateTransfers,
     privateReceivingCurrency,
+    Object.hashAll(pastMembershipIds),
   );
 
   // The name is user data: kept out of logs.
   @override
   String toString() =>
       'HouseholdMember($uid, ${role.wireName}, ${status.wireName})';
+}
+
+bool _sameList<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// The members of [members] the list shows: only `active` ones, the owner

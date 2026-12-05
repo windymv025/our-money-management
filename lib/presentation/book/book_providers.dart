@@ -5,6 +5,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/create_household.dart'
     show defaultPeriodStartDay;
+import 'package:our_money/domain/household/private_fund_targets.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -731,7 +732,9 @@ Stream<Map<String, String?>> memberNames(Ref ref) {
 /// `membership_id` (`null` for a member without a name), whatever the
 /// member's status, so the private fund of another member reads "Quỹ riêng
 /// của `tên`" (Story 6.3): loading until the members are read, then every
-/// change. A member document without a membership is left out.
+/// change. Past memberships of a member who joined again count too
+/// ([fundOwnerNamesOf], Story 6.6), so old transfers keep the name. A
+/// member document without any membership is left out.
 @riverpod
 Stream<Map<String, String?>> fundOwnerNames(Ref ref) {
   final householdId = ref.watch(
@@ -741,12 +744,7 @@ Stream<Map<String, String?>> fundOwnerNames(Ref ref) {
   return ref
       .watch(membersRepositoryProvider)
       .watchMembers(householdId)
-      .map(
-        (members) => {
-          for (final member in members)
-            ?member.membershipId: member.displayName,
-        },
-      );
+      .map(fundOwnerNamesOf);
 }
 
 /// The IDs of the documents of the current household that wait to sync on

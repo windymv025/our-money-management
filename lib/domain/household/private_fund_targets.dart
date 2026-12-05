@@ -44,12 +44,26 @@ final class PrivateFundTarget {
   String toString() => 'PrivateFundTarget($membershipId)';
 }
 
+/// The name of the member of every membership of [members] by
+/// `membership_id` (`null` for a member without a name), whatever the
+/// member's status: their current [HouseholdMember.membershipId] and every
+/// [HouseholdMember.pastMembershipIds] (Story 6.6), so a transfer to or
+/// from the private fund of a membership that ended still reads "Quỹ riêng
+/// của `tên`" after the member joined again. When two members share an ID,
+/// a current membership wins over a past one.
+Map<String, String?> fundOwnerNamesOf(Iterable<HouseholdMember> members) => {
+  for (final member in members)
+    for (final id in member.pastMembershipIds) id: member.displayName,
+  for (final member in members) ?member.membershipId: member.displayName,
+};
+
 /// The other members whose private funds take a transfer from the
 /// signed-in member (membership [ownMembershipId]): `active`, taking
 /// private transfers, with a membership other than [ownMembershipId], and
 /// owner or editor (a viewer cannot write their private zone, so their
 /// device could never pin the transfer). One per member, in the order of
-/// [membersForDisplay].
+/// [membersForDisplay]. Only the current membership is a destination,
+/// never a [HouseholdMember.pastMembershipIds] (Story 6.6).
 List<PrivateFundTarget> privateFundTargets(
   Iterable<HouseholdMember> members, {
   required String? ownMembershipId,

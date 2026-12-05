@@ -814,6 +814,57 @@ describe('private zone of another member (AD-3)', () => {
     }
   });
 
+  it('refuses everyone the old zone of a member who joined again, the owner included (Story 6.6)', async () => {
+    const uid = ROLE_UIDS.removed;
+    const oldMembership = membershipIdOf(uid);
+    const newMembership = `${oldMembership}-2`;
+    const hid = await household('rejoined-old-zone', async (admin, id) => {
+      // As `redeemInvite` writes a join back: a new membership_id, the old one in past_membership_ids.
+      await admin.doc(`households/${id}/members/${uid}`).set({
+        uid,
+        role: 'editor',
+        status: 'active',
+        membership_id: newMembership,
+        past_membership_ids: [oldMembership],
+        write_locked: false,
+        is_child: false,
+        display_name: null,
+        joined_at: ago(DAY),
+        server_updated_at: ago(DAY),
+      });
+      await admin
+        .doc(`households/${id}/memberships/${newMembership}`)
+        .set({ id: newMembership, uid, status: 'active', server_updated_at: ago(DAY) });
+      // Documents left in the old zone (the Command deletes it; prove the rules hold anyway).
+      const oldZone = `households/${id}/private/${oldMembership}`;
+      await admin.doc(oldZone).set(storedZoneDocument(oldMembership, uid, FUND));
+      await admin.doc(`${oldZone}/accounts/${FUND}`).set({ ...newAccount(FUND, uid), ...stored('create', uid) });
+      await admin
+        .doc(`${oldZone}/transactions/${TX}`)
+        .set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
+      const newZone = `households/${id}/private/${newMembership}`;
+      await admin.doc(`${newZone}/accounts/fund-new`).set({ ...newAccount('fund-new', uid), ...stored('create', uid) });
+    });
+    const oldZone = `households/${hid}/private/${oldMembership}`;
+    for (const actor of [uid, OWNER]) {
+      const db = dbOf(actor);
+      await assertFails(db.doc(oldZone).get());
+      await assertFails(db.doc(`${oldZone}/accounts/${FUND}`).get());
+      await assertFails(db.collection(`${oldZone}/accounts`).get());
+      await assertFails(db.doc(`${oldZone}/transactions/${TX}`).get());
+      await assertFails(db.collection(`${oldZone}/transactions`).get());
+      await assertFails(db.doc(`${oldZone}/accounts/fund-x`).set(newAccount('fund-x', actor)));
+      await assertFails(db.doc(`${oldZone}/transactions/tx-x`).set(newExpense('tx-x', actor, FUND)));
+      await assertFails(
+        db
+          .doc(oldZone)
+          .set({ id: oldMembership, default_receiving_fund_id: null, ...stamp('update', actor) }, { merge: true }),
+      );
+    }
+    // The member reads their new zone: the refusals above come from the old membership.
+    await assertSucceeds(dbOf(uid).doc(`households/${hid}/private/${newMembership}/accounts/fund-new`).get());
+  });
+
   it('refuses the owner reading or writing the zone document of an editor; the editor may (Story 6.1)', async () => {
     const editorZoneOf = (id: string): string => `households/${id}/private/${membershipIdOf(EDITOR)}`;
     const hid = await household('other-zone-doc', async (admin, id) => {

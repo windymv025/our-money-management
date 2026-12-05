@@ -46,6 +46,7 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
@@ -2976,6 +2977,13 @@ void _expectFunds(WidgetTester tester) {
 ///    is deleted. Deleting the fund (the only private
 ///    fund, so the dialog warns nobody can transfer to the owner) keeps the
 ///    later steps as they were.
+/// 6. Story 6.6, with the `removeMember` Command loaded: after the Story
+///    6.3 and 6.4 steps, the owner removes "Lan" through the real Command.
+///    Her private zone is gone on the server (404), the transfer to her
+///    `pf:` alias stays in the shared book, and the book still shows it as
+///    "Quỹ riêng của Lan E2E" with the badge
+///    (`18g2-member-removed-transfer-kept`). Without the Command (CI web),
+///    Lan leaves over REST instead.
 ///
 /// Ends on S21.
 Future<void> _funds(
@@ -3314,9 +3322,71 @@ Future<void> _funds(
   expect(ownerLedger.account(lanFundId), isNull);
   expect(ownerLedger.transaction(lanExpenseId), isNull);
   await takeScreenshot(binding, tester, '18g-private-fund-sealed');
-  // Lan leaves again, as the flow had no such member.
-  await _setStatus(householdId, _lanUid, 'removed');
-  await _setMembershipStatus(householdId, lanMembership, 'removed');
+  // Story 6.6: the owner removes Lan with the real `removeMember`. Her
+  // private zone is gone for good, the transfer to `pf:{her membership}`
+  // stays in the shared book, and the book still reads "Quỹ riêng của Lan
+  // E2E" with the badge. Without the Command (CI web), Lan leaves over
+  // REST, as the flow had no such member.
+  if (await _commandIsLoaded(removeMemberCommand)) {
+    await FirebaseFunctions.instanceFor(region: functionsRegion)
+        .httpsCallable(removeMemberCommand)
+        .call<Object?>(
+          removeMemberPayload(householdId: householdId, memberUid: _lanUid),
+        );
+    final lanZone = '$householdsCollection/$householdId/private/$lanMembership';
+    for (final path in [
+      '$lanZone/accounts/$lanFundId',
+      '$lanZone/transactions/$lanExpenseId',
+    ]) {
+      final response = await http.get(
+        Uri.parse('$_firestoreRest/$path'),
+        headers: _ownerHeaders,
+      );
+      expect(response.statusCode, 404, reason: '$path: ${response.body}');
+    }
+    final keptDocs = await _readLedgerDocs(householdId, 'transactions', 1);
+    expect(
+      keptDocs.where(
+        (doc) => doc['to_account_id']?['stringValue'] == 'pf:$lanMembership',
+      ),
+      hasLength(1),
+    );
+    final lan = await _readDocument(
+      '$householdsCollection/$householdId/$membersCollection/$_lanUid',
+    );
+    expect(lan['status']!['stringValue'], 'removed');
+    // Wait until the device itself sees Lan removed before checking the book.
+    await container
+        .read(membersRepositoryProvider)
+        .watchMembers(householdId)
+        .firstWhere(
+          (members) => members.any(
+            (m) => m.uid == _lanUid && m.status == MemberStatus.removed,
+          ),
+        )
+        .timeout(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+    container.read(routerProvider).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, lanRowTitle);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: lanRowTitle,
+          matching: find.byType(TransactionRow),
+        ),
+        matching: find.byType(PrivateFundBadge),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining(l10n.bookOthersPrivateFund), findsNothing);
+    await takeScreenshot(binding, tester, '18g2-member-removed-transfer-kept');
+  } else {
+    await _setStatus(householdId, _lanUid, 'removed');
+    await _setMembershipStatus(householdId, lanMembership, 'removed');
+  }
 
   // Story 6.5: the owner records an expense of 20.000 on the shared fund,
   // then moves it into their private fund and back through S11. Each move

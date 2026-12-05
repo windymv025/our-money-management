@@ -289,6 +289,7 @@ describe('removeMember', () => {
       assert.equal(member.display_name, name);
       assert.equal(typeof member.membership_id, 'string');
       assert.notEqual(member.membership_id, oldMembershipId);
+      assert.deepEqual(member.past_membership_ids, [oldMembershipId]);
       assert.equal(member.ended_at, undefined);
       assert.deepEqual(await privateZoneDocs(seeded.hid, oldMembershipId), []);
       assert.deepEqual(await privateZoneDocs(seeded.hid, member.membership_id as string), []);

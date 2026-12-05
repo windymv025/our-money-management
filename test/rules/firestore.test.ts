@@ -1087,6 +1087,24 @@ describe('households/{hid}/members/{uid} (Story 2.1)', () => {
     );
   });
 
+  it('no member writes past_membership_ids, alone or with display_name, not even the owner (Story 6.6)', async () => {
+    for (const uid of ACTIVE_MEMBERS) {
+      const ref = as(uid).doc(`households/${LIVE}/members/${uid}`);
+      await assertFails(ref.update({ past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }));
+      await assertFails(
+        ref.update({ display_name: 'Lan', past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }),
+      );
+      await assertFails(
+        ref.set({ display_name: 'Lan', past_membership_ids: [], server_updated_at: serverTimestamp() }, { merge: true }),
+      );
+    }
+    await assertFails(
+      as(OWNER)
+        .doc(`households/${LIVE}/members/${EDITOR}`)
+        .update({ past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }),
+    );
+  });
+
   it('no client creates or deletes a member, not even for itself', async () => {
     await assertFails(as(OUTSIDER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'owner')));
     await assertFails(as(OWNER).doc(`households/${LIVE}/members/${OUTSIDER}`).set(memberData(OUTSIDER, 'viewer')));

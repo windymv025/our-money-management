@@ -11,6 +11,7 @@ HouseholdMember _member(
   String? membershipId,
   bool accepts = true,
   String? currency,
+  List<String> past = const [],
 }) => HouseholdMember(
   uid: uid,
   displayName: name,
@@ -19,6 +20,7 @@ HouseholdMember _member(
   membershipId: membershipId ?? 'm-$uid',
   acceptsPrivateTransfers: accepts,
   privateReceivingCurrency: currency,
+  pastMembershipIds: past,
 );
 
 void main() {
@@ -62,5 +64,70 @@ void main() {
       privateFundTargets([_member('lan')], ownMembershipId: null),
       hasLength(1),
     );
+  });
+
+  test('never a past membership nor a member who left or was removed '
+      '(Story 6.6)', () {
+    final targets = privateFundTargets([
+      _member('minh', name: 'Minh', role: HouseholdRole.owner),
+      _member('lan', name: 'Lan', membershipId: 'm-lan-2', past: ['m-lan']),
+      _member('hung', name: 'Hùng', status: MemberStatus.left),
+      _member('mai', name: 'Mai', status: MemberStatus.removed),
+    ], ownMembershipId: 'm-minh');
+    expect(targets.map((target) => target.membershipId), ['m-lan-2']);
+  });
+
+  group('fundOwnerNamesOf (Story 6.6)', () {
+    test('maps the current and every past membership to the name, whatever '
+        'the status', () {
+      expect(
+        fundOwnerNamesOf([
+          _member('minh', name: 'Minh', role: HouseholdRole.owner),
+          _member('lan', name: 'Lan', membershipId: 'm3', past: ['m1', 'm2']),
+          _member('hung', name: 'Hùng', status: MemberStatus.left),
+          _member(
+            'mai',
+            name: 'Thành viên cũ',
+            status: MemberStatus.left,
+            past: ['m-mai-0'],
+          ),
+          _member('bin', status: MemberStatus.removed),
+        ]),
+        {
+          'm-minh': 'Minh',
+          'm3': 'Lan',
+          'm1': 'Lan',
+          'm2': 'Lan',
+          'm-hung': 'Hùng',
+          'm-mai': 'Thành viên cũ',
+          'm-mai-0': 'Thành viên cũ',
+          'm-bin': null,
+        },
+      );
+    });
+
+    test('a current membership wins over a past one with the same ID', () {
+      final names = fundOwnerNamesOf([
+        _member('lan', name: 'Lan', membershipId: 'm2', past: ['m1']),
+        _member('an', name: 'An', membershipId: 'm1'),
+      ]);
+      expect(names, {'m1': 'An', 'm2': 'Lan'});
+      final reversed = fundOwnerNamesOf([
+        _member('an', name: 'An', membershipId: 'm1'),
+        _member('lan', name: 'Lan', membershipId: 'm2', past: ['m1']),
+      ]);
+      expect(reversed, {'m1': 'An', 'm2': 'Lan'});
+    });
+
+    test('leaves out a member without any membership', () {
+      const noMembership = HouseholdMember(
+        uid: 'x',
+        displayName: 'X',
+        role: HouseholdRole.editor,
+        status: MemberStatus.active,
+      );
+      expect(fundOwnerNamesOf([noMembership]), isEmpty);
+      expect(fundOwnerNamesOf(const []), isEmpty);
+    });
   });
 }
