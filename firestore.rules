@@ -618,6 +618,9 @@ service cloud.firestore {
       // that side, updates, deletes or restores a transfer with a `pf:`
       // side (AD-3; the fund's owner records, edits and deletes every
       // transaction with their own private fund, PRD FR-13, Story 6.3).
+      // The holder of one side never changes a transfer whose other side
+      // is, before or after, another member's fund: only that fund's owner
+      // writes what goes out of or into it.
       function creatorOrFundHolder() {
         let alias = 'pf:' + myMember().get('membership_id', '');
         let stored = resource.data;
@@ -625,9 +628,18 @@ service cloud.firestore {
         return !(hasFundAlias(stored) || hasFundAlias(data))
           || stored.created_by == request.auth.uid
           || (stored.get('account_id', null) == alias
-            && data.get('account_id', null) == alias)
+            && data.get('account_id', null) == alias
+            && !othersFundAlias(stored.get('to_account_id', null), alias)
+            && !othersFundAlias(data.get('to_account_id', null), alias))
           || (stored.get('to_account_id', null) == alias
-            && data.get('to_account_id', null) == alias);
+            && data.get('to_account_id', null) == alias
+            && !othersFundAlias(stored.get('account_id', null), alias)
+            && !othersFundAlias(data.get('account_id', null), alias));
+      }
+
+      // Whether [ref] is the `pf:` alias of a fund other than [alias].
+      function othersFundAlias(ref, alias) {
+        return isFundAlias(ref) && ref != alias;
       }
 
       // ---- Moves between the shared book and a private zone ----
@@ -652,12 +664,17 @@ service cloud.firestore {
 
       // Whether `tx`, the transaction in the other zone as it will be after
       // the batch, is the moved transaction: alive, written in this very
-      // request with the tombstone's `write_id`, as a `create` or `move_in`.
+      // request with the tombstone's `write_id` and `edited_at`, as a
+      // `create` or `move_in`, with the tombstone's `kind` and `created_at`
+      // (a move never changes them, AD-12).
       function movedInto(tx) {
         let data = request.resource.data;
         return tx != null
           && tx.data.get('deleted_at', null) == null
           && tx.data.get('moved', null) == null
+          && tx.data.get('kind', null) == data.kind
+          && tx.data.get('created_at', null) == data.created_at
+          && tx.data.get('edited_at', null) == data.edited_at
           && tx.data.get('write_id', null) == data.write_id
           && tx.data.get('write_op', null) in ['create', 'move_in']
           && tx.data.get('server_updated_at', null) == request.time;
@@ -743,14 +760,18 @@ service cloud.firestore {
       // int, `currency` an ISO 4217 code, `occurred_on` a `YYYY-MM-DD` day
       // (AD-9); a transfer to another currency also has `to_amount` (an
       // int) and `to_currency` (an ISO 4217 code), which are null or absent
-      // otherwise.
+      // otherwise. A transfer moves a positive amount, and receives one
+      // (a negative transfer into another member's fund would take money
+      // out of it).
       function validTransactionContent() {
         let data = request.resource.data;
         return data.amount is int
+          && (data.kind != 'transfer' || data.amount > 0)
           && isCurrency(data.currency)
           && data.occurred_on is string
           && data.occurred_on.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && (data.get('to_amount', null) == null || data.to_amount is int)
+          && (data.get('to_amount', null) == null
+            || (data.to_amount is int && data.to_amount > 0))
           && (data.get('to_currency', null) == null
             || isCurrency(data.to_currency))
           && validNoteAndTags(data);

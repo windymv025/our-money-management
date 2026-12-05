@@ -1299,6 +1299,26 @@ describe('a move between the shared book and a private zone (Story 6.5)', () => 
     }
   });
 
+  it('a first move keeps the kind, created_at and edited_at of the transaction', async () => {
+    const hid = await moveHousehold('move-identity', OWNER, seedExpense(OWNER));
+    const db = dbOf(OWNER);
+    const shared = expenseContent(TX, OWNER);
+    const inFund = expenseContent(TX, OWNER, FUND);
+    const into = (content: Record<string, unknown>, options = {}): Promise<void> =>
+      move(db, OWNER, [{ from: sharedIn(hid), to: zoneIn(hid, OWNER), content, op: 'create', before: shared }], {
+        tombstoneChanges: { kind: 'expense' },
+        ...options,
+      });
+    await assertFails(into({ ...inFund, kind: 'income' }));
+    await assertFails(into({ ...inFund, created_at: ago(DAY) }));
+    await assertFails(
+      move(db, OWNER, [{ from: sharedIn(hid), to: zoneIn(hid, OWNER), content: inFund, op: 'create', before: shared }], {
+        tombstoneChanges: { edited_at: ago(-MINUTE), deleted_at: ago(-MINUTE) },
+      }),
+    );
+    await assertSucceeds(into(inFund));
+  });
+
   it('a transfer between two own funds moves into the shared book with its fee and transfer side, and back', async () => {
     const uid = EDITOR;
     const hid = await moveHousehold('move-transfer', uid, async (admin, id) => {
@@ -2608,6 +2628,39 @@ describe('transfers into the private fund of another member (Story 6.3)', () => 
     await assertSucceeds(lan.doc(path).set({ deleted_at: null, ...stamp('restore', LAN) }, { merge: true }));
     // The creator still may.
     await assertSucceeds(dbOf(MINH).doc(path).set({ note: 'Minh sửa', ...stamp('update', MINH) }, { merge: true }));
+  });
+
+  it("the holder of the destination never changes a transfer out of another member's fund; its creator may", async () => {
+    const MINH_ALIAS = `pf:${membershipIdOf(MINH)}`;
+    const hid = await household('pf-in-from-fund', async (admin, id) => {
+      await acceptPrivateTransfers(admin, id, LAN);
+      await admin.doc(txPath(id, TX)).set({ ...transferContent(TX, MINH, MINH_ALIAS, LAN_ALIAS), ...stored('create', MINH) });
+      await admin
+        .doc(txPath(id, 'gone'))
+        .set({ ...transferContent('gone', MINH, MINH_ALIAS, LAN_ALIAS), ...stored('create', MINH), deleted_at: ago(0) });
+    });
+    const lan = dbOf(LAN);
+    const path = txPath(hid, TX);
+    await assertFails(lan.doc(path).set({ amount: 50000000, ...stamp('update', LAN) }, { merge: true }));
+    await assertFails(lan.doc(path).set({ account_id: ACCOUNT_A, ...stamp('update', LAN) }, { merge: true }));
+    await assertFails(lan.doc(path).set({ deleted_at: ago(0), ...stamp('delete', LAN) }, { merge: true }));
+    await assertFails(lan.doc(txPath(hid, 'gone')).set({ deleted_at: null, ...stamp('restore', LAN) }, { merge: true }));
+    const minh = dbOf(MINH);
+    await assertSucceeds(minh.doc(path).set({ amount: 600000, ...stamp('update', MINH) }, { merge: true }));
+    await assertSucceeds(minh.doc(path).set({ deleted_at: ago(0), ...stamp('delete', MINH) }, { merge: true }));
+    await assertSucceeds(minh.doc(txPath(hid, 'gone')).set({ deleted_at: null, ...stamp('restore', MINH) }, { merge: true }));
+  });
+
+  it('a transfer into the fund moves a positive amount', async () => {
+    const hid = await household('pf-in-positive', (admin, id) => acceptPrivateTransfers(admin, id, LAN));
+    const create = (id: string, extra: Record<string, unknown>): Promise<void> =>
+      dbOf(MINH)
+        .doc(txPath(hid, id))
+        .set({ ...transferContent(id, MINH, ACCOUNT_A, LAN_ALIAS), ...stamp('create', MINH), ...extra });
+    await assertFails(create('t1', { amount: -500000 }));
+    await assertFails(create('t2', { amount: 0 }));
+    await assertFails(create('t3', { to_amount: -20, to_currency: 'USD', to_fx_to_main: '1' }));
+    await assertSucceeds(create('t4', { to_amount: 20, to_currency: 'USD', to_fx_to_main: '1' }));
   });
 
   it('only the fund holder pins and repins the side; nobody else writes it', async () => {
