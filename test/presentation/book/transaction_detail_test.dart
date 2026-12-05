@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
+import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -262,46 +263,7 @@ void main() {
     tester,
   ) async {
     final server = bookServer();
-    for (final (id, name) in [('fund-a', 'Quỹ A'), ('fund-b', 'Quỹ B')]) {
-      seedPrivateAccount(
-        server,
-        account(
-          id,
-          name: name,
-          type: AccountType.fund,
-          visibility: const AccountVisibility.private(testMembershipId),
-        ),
-      );
-    }
-    seedTransaction(
-      server,
-      transfer(
-        'to-me',
-        amount: vnd(200000),
-        from: owned(bookBankId),
-        to: const AccountRef.privateFundOf(testMembershipId),
-        createdBy: 'uid-lan',
-      ),
-    );
-    final sidePath =
-        '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
-        '$transferSidesCollection/to-me';
-    server.serverWrite(
-      sidePath,
-      TransferSideDto(
-        id: 'to-me',
-        side: TransferSide.dest,
-        fundId: 'fund-a',
-        createdBy: testUser.uid,
-        createdAt: seededAt,
-        stamp: WriteStamp(
-          writeOp: WriteOp.create,
-          writeId: 'seed-side',
-          editedAt: seededAt,
-          updatedBy: testUser.uid,
-        ),
-      ).toMap()..remove(LedgerFields.serverUpdatedAt),
-    );
+    final sidePath = _seedTransferToMe(server);
     await pumpRecord(tester, server, location: '/book/transaction/to-me');
 
     expect(_inDetail(find.text('Quỹ A')), findsOneWidget);
@@ -327,6 +289,36 @@ void main() {
     expect(_inDetail(find.text('Quỹ B')), findsOneWidget);
     // Back to the first fund stays possible.
     expect(find.byKey(_repin), findsOneWidget);
+  });
+
+  testWidgets('"Đổi Quỹ riêng" refused: a snackbar says why, the side stays '
+      'on its fund and S12 stays', (tester) async {
+    final server = bookServer();
+    final sidePath = _seedTransferToMe(server);
+    final router = await pumpRecord(
+      tester,
+      server,
+      location: '/book/transaction/to-me',
+      overrides: [
+        transactionUseCasesProvider.overrideWithValue(
+          TransactionUseCases(_RefusingWriter()),
+        ),
+      ],
+    );
+    await tester.ensureVisible(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-picker-fund-b')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('transaction-repin-failed-snackbar')),
+      findsOneWidget,
+    );
+    expect(find.text(vi.failurePermissionDenied), findsOneWidget);
+    expect(server.document(sidePath)!['fund_id'], 'fund-a');
+    expect(currentPath(router), '/book/transaction/to-me');
   });
 
   testWidgets('a transfer to the private fund of a member who is gone: the '
@@ -813,6 +805,53 @@ void main() {
 }
 
 /// A writer the server always refuses.
+/// Seeds the user's private funds "Quỹ A" and "Quỹ B" and the transfer
+/// "to-me" Lan made from "Techcombank" into the user's private funds,
+/// pinned to "Quỹ A" (Story 6.3); returns the path of its transfer side.
+String _seedTransferToMe(MemoryLedgerServer server) {
+  for (final (id, name) in [('fund-a', 'Quỹ A'), ('fund-b', 'Quỹ B')]) {
+    seedPrivateAccount(
+      server,
+      account(
+        id,
+        name: name,
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+  }
+  seedTransaction(
+    server,
+    transfer(
+      'to-me',
+      amount: vnd(200000),
+      from: owned(bookBankId),
+      to: const AccountRef.privateFundOf(testMembershipId),
+      createdBy: 'uid-lan',
+    ),
+  );
+  final sidePath =
+      '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+      '$transferSidesCollection/to-me';
+  server.serverWrite(
+    sidePath,
+    TransferSideDto(
+      id: 'to-me',
+      side: TransferSide.dest,
+      fundId: 'fund-a',
+      createdBy: testUser.uid,
+      createdAt: seededAt,
+      stamp: WriteStamp(
+        writeOp: WriteOp.create,
+        writeId: 'seed-side',
+        editedAt: seededAt,
+        updatedBy: testUser.uid,
+      ),
+    ).toMap()..remove(LedgerFields.serverUpdatedAt),
+  );
+  return sidePath;
+}
+
 final class _RefusingWriter implements LedgerWriter {
   @override
   Future<Result<List<LedgerBatch>, Failure>> write(
