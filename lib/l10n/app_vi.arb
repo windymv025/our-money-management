@@ -2359,7 +2359,7 @@
   },
   "recordSwapKeepsZone": "Khi sửa, phía Quỹ riêng giữ nguyên nên không đổi chiều được",
   "@recordSwapKeepsZone": {
-    "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would move the transfer between the shared book and a private fund of the user."
+    "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would change the side that holds a private fund of the user; while editing, that fund stays on the same side, so the transfer stays where it is stored."
   },
   "recordToIsFrom": "Đang là Nguồn",
   "@recordToIsFrom": {

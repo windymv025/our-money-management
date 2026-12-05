@@ -2,9 +2,9 @@
 // 6.1, 6.2; AD-3, AD-4, AD-6, AD-12) on the Firestore Emulator: who reads
 // and writes the shared book (`transactions`, `history`, `accounts`,
 // `account_groups`, `categories`, `templates`) and the private zones
-// (`private/{membershipId}/…`, their templates included), every check of the write protocol with a
-// case it takes and a case it refuses, and the account references of the
-// shared book.
+// (`private/{membershipId}/…`, their templates included), every check of
+// the write protocol with a case it takes and a case it refuses, and the
+// account references of the shared book.
 // "Admin" seeds run with the rules disabled, as the Commands do.
 import { after, before, describe, it } from 'node:test';
 
@@ -930,6 +930,55 @@ describe('private zone templates (Story 6.2)', () => {
     await assertFails(update({ account_id: `pf:${me}` }));
     await assertFails(update({ account_id: OTHER_FUND }));
     await assertSucceeds(update({ account_id: ACCOUNT_B }));
+  });
+
+  it("an update changing a transfer's destination is checked again", async () => {
+    const hid = await household('zone-template-to', async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`${zoneIn(id)}/templates/${TEMPLATE}`).set({
+        ...newTemplate(TEMPLATE, EDITOR, 'transfer', { account_id: FUND }),
+        created_at: ago(DAY),
+        ...stored('create', EDITOR, { editedAt: ago(10 * MINUTE) }),
+      });
+      await admin.doc(`${zoneIn(id)}/templates/t-expense`).set({
+        ...newTemplate('t-expense', EDITOR, 'expense', { account_id: FUND }),
+        created_at: ago(DAY),
+        ...stored('create', EDITOR, { editedAt: ago(10 * MINUTE) }),
+      });
+    });
+    const db = dbOf(EDITOR);
+    const update = (changes: Record<string, unknown>, id = TEMPLATE): Promise<void> =>
+      db.doc(`${zoneIn(hid)}/templates/${id}`).set({ ...changes, ...stamp('update', EDITOR) }, { merge: true });
+    await assertFails(update({ to_account_id: `pf:${me}` }));
+    await assertFails(update({ to_account_id: 'acc-missing' }));
+    await assertFails(update({ to_account_id: OTHER_FUND }));
+    await assertFails(update({ to_account_id: null }));
+    await assertFails(update({ to_account_id: ACCOUNT_B }, 't-expense'));
+    await assertSucceeds(update({ to_account_id: ACCOUNT_A }));
+  });
+
+  it('moving a shared template made by the owner into the zone is one batch', async () => {
+    const hid = await household('zone-template-move', async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`households/${id}/templates/t-shared`).set({
+        ...newTemplate('t-shared', OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER),
+      });
+    });
+    const db = dbOf(EDITOR);
+    const writeId = `w-zone-template-move-${++writeCount}`;
+    const batch = db.batch();
+    batch.set(
+      db.doc(`households/${hid}/templates/t-shared`),
+      { deleted_at: ago(0), ...stamp('delete', EDITOR, { writeId }) },
+      { merge: true },
+    );
+    batch.set(db.doc(`${zoneIn(hid)}/templates/t-moved`), {
+      ...newTemplate('t-moved', EDITOR, 'transfer', { account_id: ACCOUNT_A, to_account_id: FUND }),
+      ...stamp('create', EDITOR, { writeId }),
+    });
+    await assertSucceeds(batch.commit());
   });
 
   it('a fund created in the same batch counts', async () => {

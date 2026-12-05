@@ -5,7 +5,7 @@ created: '2026-12-05'
 baseline_revision: 'a4b729dc1381d26c60396538bb9f3e5b1e6ebdce'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -245,6 +245,44 @@ deferred: []
     - `[medium]` `[patch]` (nhóm T) Chưa có test bề mặt danh sách Mẫu và ghi từ Mẫu riêng. Đã vá cùng nhóm T.
     - `[low]` `[reject]` Chưa có kiểm thử đầu-cuối trên Firestore thật cho Chuyển khoản `pf:`, Mẫu riêng và khoản điều chỉnh của Người ghi. Nguồn Firestore chạy chung theo `LedgerChannel.values`; feed và Rules có test riêng. Bước QA của epic sinh e2e cho cả epic.
 
+### 2026-12-05 — Review pass (follow-up)
+- verdicts: 26 findings — high 0, medium 0, low 23, false 3, maybe-false 0
+- Các nhóm được vá (tự vá, vì phiên subagent triển khai của lượt trước không còn):
+  - **P:** test Rules cho Mẫu ở vùng riêng: sửa Đích của Mẫu Chuyển khoản, và batch "chuyển Mẫu" (xoá mềm Mẫu sổ chung do Chủ hộ tạo cộng tạo Mẫu ở vùng của Người ghi). Cả hai qua trên Emulator.
+  - **A:** mô tả `@recordSwapKeepsZone` trong `app_vi.arb` nêu đúng lý do.
+  - **C:** ngắt dòng chú thích đầu file `ledger.test.ts`.
+- findings:
+  - **Intent:**
+    - `[false]` `[reject]` Nhãn dự phòng lan sang Báo cáo và file xuất, vốn thuộc 6.4. Never chỉ cấm "rà kín" báo cáo và file xuất; lượt trước cố ý vá từng chỗ hiện sai nhãn (nhóm L), không rà toàn bộ.
+    - `[low]` `[reject]` File xuất dựa vào `origin == adjustment`, Báo cáo dựa vào ID danh mục điều chỉnh cố định. Không Giao dịch nào mang ID đó mà không phải khoản điều chỉnh (danh mục ẩn), nên hai cách cho cùng kết quả. Gộp về một helper là refactor.
+    - `[low]` `[reject]` `keepsZone` và `_Placement.keepsZoneOf` không có test chạy cả hai trên cùng ca. Các ca được phép chạy qua planner thật trong `private_fund_use_cases_test` (memory backend), các ca bị từ chối có test domain và use case. Thêm test đối chiếu không sửa lỗi cụ thể nào.
+    - `[low]` `[reject]` Widget S11 chỉ phủ 3 trong các ca "Sửa đổi vùng"; các ca còn lại chỉ có test domain và use case. Bộ chọn và ⇄ chỉ gọi `keepsZone`, vốn đã có test mọi nhánh.
+    - `[low]` `[patch]` (nhóm P) Batch "chuyển Mẫu" chưa có test Rules trên Emulator. Đã thêm `moving a shared template made by the owner into the zone is one batch`; Rules nhận batch đó.
+    - `[low]` `[reject]` carried — e2e chỉ có bước Chi trong Quỹ riêng. Cùng dòng "Chưa có kiểm thử đầu-cuối" của lượt trước; e2e của epic do bước QA làm.
+    - `[false]` `[reject]` Điều chỉnh của Người ghi ở vùng riêng chỉ có test, không đổi Rules. Rules vùng riêng không chặn `origin: adjustment` và không kiểm `category_id`; test hiện có chứng minh điều đó.
+  - **Edge:**
+    - `[low]` `[reject]` carried — Khi `offers` lọc hết, bộ chọn hiện trạng thái trống sai và nút tạo.
+    - `[low]` `[reject]` carried — Nhánh tạo tài khoản khi sửa bỏ qua `keepsZone`.
+    - `[low]` `[reject]` carried — Mẫu vùng riêng chỉ có tài khoản chung làm `_storedTemplateZone` đoán sai vùng.
+  - **Blind:**
+    - `[low]` `[reject]` carried — Planner đoán vùng của Mẫu đang lưu từ `accountLookup`.
+    - `[low]` `[reject]` carried — Rules nhận Mẫu vùng riêng không dùng Quỹ nào.
+    - `[low]` `[reject]` carried — Đổi vùng của Mẫu không báo, Mẫu sổ chung mất với mọi người.
+    - `[low]` `[reject]` carried (phần bộ chọn khi sửa). Phần mới: form không giải thích vì sao Chuyển khoản có phía `PrivateFundOf` không sửa được. Chuyển khoản như vậy chỉ có từ 6.3, và rủi ro này đã ghi ở Auto Run Result.
+    - `[low]` `[reject]` Nhãn dự phòng theo ba quy tắc khác nhau, và file xuất dùng nhãn cột làm giá trị ô. `exportColumnAdjustment` và `balanceAdjustmentCategoryName` cùng là "Điều chỉnh số dư"; gộp lại cần thêm nhãn vào giao diện nhãn xuất, tức là refactor.
+    - `[false]` `[reject]` carried — `book_filter_bar` thiếu nhãn dự phòng. Bộ lọc chỉ chọn được danh mục có trong snapshot.
+    - `[low]` `[reject]` Chủ hộ điều chỉnh Quỹ riêng của mình vẫn tạo hoặc khôi phục danh mục điều chỉnh ở sổ chung. Spec chỉ định truyền `can(manageAccountsAndCategories)`. Danh mục ẩn, chỉ tạo một lần cho cả Hộ, và không mang số tiền hay tên Quỹ; người khác chỉ biết được là Chủ hộ đã điều chỉnh một tài khoản nào đó.
+    - `[low]` `[patch]` (nhóm P) Test Rules không phủ các lần ghi thật của 6.2. Phần điều chỉnh là false: Rules không kiểm `category_id`, nên dùng danh mục Chi hay ID cố định cho cùng kết quả. Phần batch "chuyển Mẫu" là thật; đã thêm test (xem dòng nhóm P ở trên).
+    - `[low]` `[reject]` Rules cho khôi phục Mẫu, nên client tự chế có thể tạo hai bản sống của một Mẫu sau khi chuyển vùng. Chỉ client tự chế làm được, chỉ trong dữ liệu của chính họ; đã ghi là rủi ro còn lại ở lượt trước.
+    - `[low]` `[reject]` carried — Thiếu automation test cho Mẫu riêng, điều chỉnh của Người ghi và S11 khi sửa.
+    - `[low]` `[reject]` carried — Feed gộp Mẫu không kiểm ID trùng và tạo map mới mỗi lần publish.
+    - `[low]` `[patch]` (nhóm A) Mô tả `@recordSwapKeepsZone` nói ⇄ tắt vì "chuyển giữa sổ chung và Quỹ riêng", trong khi ca chính (X → A đổi thành A → X) vẫn ở sổ chung. Đã sửa mô tả thành: phía Quỹ riêng của người dùng phải giữ nguyên bên, nên Giao dịch giữ nguyên chỗ lưu.
+    - `[low]` `[reject]` `note_suggestions_test` và `record_edit_test` dọn store và `SemanticsHandle` ở cuối test thay vì `addTearDown`. Đây là cách của repo (10 file gọi `handle.dispose()` cuối test, không file nào dùng `addTearDown(handle.dispose)`); chỉ gây thêm một lỗi phụ khi test đã hỏng.
+    - `[low]` `[patch]` (nhóm C) Một dòng chú thích đầu `ledger.test.ts` dài 101 ký tự. Đã ngắt lại cho vừa 80 cột như phần còn lại.
+  - **Verification gap:**
+    - `[low]` `[patch]` (nhóm P) Không test Rules nào sửa `to_account_id` của Mẫu vùng riêng. Đã thêm `an update changing a transfer's destination is checked again`: `pf:`, ID không tồn tại, Quỹ của người khác, `null`, và thêm Đích cho Mẫu Chi đều bị từ chối; tài khoản sổ chung thì qua.
+    - `[low]` `[reject]` carried — Nhánh tạo tài khoản khi sửa bỏ qua bộ lọc vùng.
+
 ## Design Notes
 
 - **Vì sao chặn đổi vùng thay vì làm luôn:** đổi vùng của Giao dịch là `move_out`/`move_in` (AD-22, Story 6.5), đổi Quỹ sau `pf:` là `repin` (6.3). Planner đã từ chối cả hai. 6.2 chỉ đưa quy tắc đó lên domain để form không cho chọn, thay vì báo "Dữ liệu chưa hợp lệ" sau khi bấm Lưu. 6.5 sẽ nới `keepsZone` cho đổi vùng.
@@ -333,3 +371,26 @@ Status: done
 - Rules cho khôi phục thuần một Mẫu vùng riêng trong 30 ngày, giống Mẫu sổ chung, dù app không có chức năng khôi phục Mẫu.
 - Sửa một Chuyển khoản có phía là Quỹ của người khác (chỉ có từ 6.3) thì bộ chọn của phía đó trống; 6.3 cần xử lý.
 - Golden Linux không đổi (không có golden nào đổi).
+
+### Lượt review tiếp theo (2026-12-05)
+
+**Tóm tắt:** review lại toàn bộ diff từ `a4b729dc1381d26c60396538bb9f3e5b1e6ebdce` bằng bốn lớp (Blind, Edge, Verification gap, Intent). Không có lỗi high hay medium. Chỉ thêm test Rules và sửa hai chỗ chữ; code chạy không đổi.
+
+**File đã đổi:**
+- `test/rules/ledger.test.ts`: hai test mới trong `private zone templates (Story 6.2)` (sửa Đích của Mẫu Chuyển khoản; batch chuyển Mẫu sổ chung vào vùng riêng); ngắt lại dòng chú thích đầu file.
+- `lib/l10n/app_vi.arb`: mô tả `@recordSwapKeepsZone` nêu đúng lý do ⇄ tắt.
+
+**Review:** 26 phát hiện: 0 high, 0 medium, 23 low, 3 false.
+- **Đã vá:** 3 nhóm, đều low (P: test Rules Mẫu vùng riêng; A: mô tả ARB; C: chú thích).
+- **Hoãn:** 0.
+- **Bác bỏ:** 3 false và 18 low; 11 dòng trong số đó carried từ lượt trước. Lý do từng dòng ở triage log.
+
+**Đề xuất review tiếp:** `false`. Đây là lượt tiếp theo và không vá phát hiện high nào (đã vá: 0 high, 0 medium, 5 low).
+
+**Kiểm chứng:**
+- `flutter pub get`: ok (sinh lại l10n). `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK. `flutter test test/l10n`: qua.
+- Trong `test/rules/`: `npx tsc --noEmit` ok; `node --test --test-concurrency=1 ledger.test.ts`: 152/152 qua (Emulator đang chạy).
+- Không đổi file `.dart` nào, nên không cần chạy lại test Dart hay golden.
+- Deferred: full `flutter test`, `npm --prefix functions test`, `npm --prefix test/rules test` (script batch chạy sau phiên); `flutter test integration_test --flavor dev` (deferred to epic QA).
+
+**Rủi ro còn lại:** như lượt trước. Batch chuyển Mẫu nay đã được Rules nhận trên Emulator; vẫn chưa có lần chạy nào qua Rules đã deploy.
