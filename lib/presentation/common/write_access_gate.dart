@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -81,7 +82,10 @@ class WriteAccessLostBand extends StatelessWidget {
           child: Row(
             children: [
               ExcludeSemantics(
-                child: Icon(Icons.edit_off, color: colors.onSurfaceVariant),
+                child: Icon(
+                  Symbols.edit_off_rounded,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
               const SizedBox(width: AppSpacing.spaceSm),
               Expanded(

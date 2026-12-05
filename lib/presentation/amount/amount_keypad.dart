@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -189,7 +190,7 @@ class _KeypadKeyState extends State<KeypadKey> {
         .clamp(maxScaleFactor: keypadGlyphMaxScale);
     final glyph = key == AmountKey.backspace
         ? Icon(
-            Icons.backspace_outlined,
+            Symbols.backspace_rounded,
             size: textScaler.scale(keypadDeleteIconSize),
             color: foreground,
           )

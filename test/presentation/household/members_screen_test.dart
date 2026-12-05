@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart' show ledgerStateProvider;
@@ -149,7 +150,7 @@ void main() {
 
     Finder chevronOf(String name) => find.descendant(
       of: memberRow(name),
-      matching: find.byIcon(Icons.chevron_right),
+      matching: find.byIcon(Symbols.chevron_right_rounded),
     );
 
     testWidgets('the owner taps another member: S22 of that member', (
@@ -211,7 +212,7 @@ void main() {
           location: _membersPath,
           households: FakeHouseholdRepository.owner(household),
         );
-        expect(find.byIcon(Icons.chevron_right), findsNothing);
+        expect(find.byIcon(Symbols.chevron_right_rounded), findsNothing);
 
         await tester.tap(find.text('Lan'));
         await tester.pumpAndSettle();
@@ -1656,7 +1657,10 @@ void main() {
       );
       expect(tester.widget<OutlinedButton>(leave).onPressed, isNull);
       expect(
-        find.descendant(of: leave, matching: find.byIcon(Icons.logout)),
+        find.descendant(
+          of: leave,
+          matching: find.byIcon(Symbols.logout_rounded),
+        ),
         findsOneWidget,
       );
       expect(

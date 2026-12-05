@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -89,7 +90,10 @@ class ReorderRow extends StatelessWidget {
               label: l10n.reorderDragHandle(title),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.spaceSmMd),
-                child: Icon(Icons.drag_handle, color: colors.onSurfaceVariant),
+                child: Icon(
+                  Symbols.drag_handle_rounded,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
           ),

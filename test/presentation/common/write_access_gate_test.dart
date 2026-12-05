@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
@@ -110,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(vi.writeAccessLost), findsOneWidget);
-    expect(find.byIcon(Icons.edit_off), findsOneWidget);
+    expect(find.byIcon(Symbols.edit_off_rounded), findsOneWidget);
     expect(saveButton(tester).onPressed, isNull);
     expect(find.text('Phở bò 50k'), findsOneWidget);
     // The same field, not a new one.

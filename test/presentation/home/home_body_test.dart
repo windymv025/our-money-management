@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
@@ -86,7 +87,7 @@ void main() {
       await pumpShell(tester, pendingChanges: MemoryPendingChangesRepository());
 
       expect(find.byType(PendingSyncPill), findsNothing);
-      expect(find.byIcon(Icons.sync), findsNothing);
+      expect(find.byIcon(Symbols.sync_rounded), findsNothing);
       expect(find.textContaining('đồng bộ'), findsNothing);
     });
 
@@ -545,7 +546,7 @@ void main() {
         final icon = tester.widget<Icon>(
           find.descendant(of: transfer, matching: find.byType(Icon)),
         );
-        expect(icon.icon, Icons.swap_horiz);
+        expect(icon.icon, Symbols.swap_horiz_rounded);
         expect(icon.size, quickRecordIconSize);
         expect(icon.color, AppColors.light.transfer);
         // Opening S11 on the transfer tab: record_transfer_test.dart.
@@ -863,7 +864,10 @@ void main() {
       expect(node.flagsCollection.isButton, isTrue);
       expect(node.hint, vi.householdSwitcherHint);
       expect(
-        find.descendant(of: switcher, matching: find.byIcon(Icons.expand_more)),
+        find.descendant(
+          of: switcher,
+          matching: find.byIcon(Symbols.expand_more_rounded),
+        ),
         findsOneWidget,
       );
       semantics.dispose();
@@ -908,7 +912,7 @@ void main() {
       final icon = tester.widget<Icon>(
         find.descendant(
           of: find.byType(HouseholdSwitcher),
-          matching: find.byIcon(Icons.house_outlined),
+          matching: find.byIcon(Symbols.house_rounded),
         ),
       );
       expect(icon.color, colors.primary);
@@ -1295,7 +1299,10 @@ void main() {
       expect(seeAll, findsOneWidget);
       expect(find.text(vi.homeRecentSeeAll), findsOneWidget);
       expect(
-        find.descendant(of: seeAll, matching: find.byIcon(Icons.arrow_forward)),
+        find.descendant(
+          of: seeAll,
+          matching: find.byIcon(Symbols.arrow_forward_rounded),
+        ),
         findsOneWidget,
       );
       await tester.ensureVisible(seeAll);
@@ -1429,7 +1436,7 @@ void main() {
       );
       expect(vi.syncReviewCount(2), '2 thay đổi cần xem lại');
       expect(
-        find.descendant(of: row, matching: find.byIcon(Icons.error_outline)),
+        find.descendant(of: row, matching: find.byIcon(Symbols.error_rounded)),
         findsOneWidget,
       );
       expect(tester.getSize(row).height, greaterThanOrEqualTo(48));

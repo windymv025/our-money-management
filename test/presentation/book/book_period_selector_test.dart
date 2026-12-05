@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
@@ -172,7 +173,7 @@ void main() {
       );
     }
     expect(
-      find.descendant(of: period, matching: find.byIcon(Icons.check)),
+      find.descendant(of: period, matching: find.byIcon(Symbols.check_rounded)),
       findsOneWidget,
     );
     expect(
@@ -185,7 +186,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('book-range-week')),
-        matching: find.byIcon(Icons.check),
+        matching: find.byIcon(Symbols.check_rounded),
       ),
       findsNothing,
     );
@@ -286,7 +287,7 @@ void main() {
     expect(picker, findsOneWidget);
     await _tap(
       tester,
-      find.descendant(of: picker, matching: find.byIcon(Icons.close)),
+      find.descendant(of: picker, matching: find.byIcon(Symbols.close_rounded)),
     );
     expect(picker, findsNothing);
     expect(_range(tester), '13/11/2026 – 15/11/2026');

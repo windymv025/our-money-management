@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -86,7 +87,10 @@ class AccountGroupHeader extends StatelessWidget {
             const SizedBox(width: AppSpacing.spaceXs),
             RotatedBox(
               quarterTurns: collapsed ? 3 : 0,
-              child: Icon(Icons.expand_more, color: colors.onSurfaceVariant),
+              child: Icon(
+                Symbols.expand_more_rounded,
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ],
         ),

@@ -65,6 +65,7 @@ Category category(
   String? parentId,
   int sortOrder = 0,
   bool hidden = false,
+  String? icon,
   DateTime? deletedAt,
 }) => Category(
   id: id,
@@ -73,6 +74,7 @@ Category category(
   parentId: parentId,
   sortOrder: sortOrder,
   hidden: hidden,
+  icon: icon,
   deletedAt: deletedAt,
 );
 

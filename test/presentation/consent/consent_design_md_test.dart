@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -40,7 +41,7 @@ void main() {
         expect(data.trackOutlineColor!.resolve(on), Colors.transparent);
         final icon = data.thumbIcon!.resolve(on)!;
         expect(toggle['thumbOnIcon'], 'check');
-        expect(icon.icon, Icons.check);
+        expect(icon.icon, Symbols.check_rounded);
         expect(icon.color, color(toggle['thumbOnIconColor'], colors));
       });
 

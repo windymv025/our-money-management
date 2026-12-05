@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -202,13 +203,13 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
               FilledButton.icon(
                 key: const ValueKey('account-detail-adjust'),
                 onPressed: _openAdjust,
-                icon: const Icon(Icons.tune),
+                icon: const Icon(Symbols.tune_rounded),
                 label: Text(l10n.balanceAdjustmentTitle),
               ),
             OutlinedButton.icon(
               key: const ValueKey('account-detail-edit'),
               onPressed: _openEdit,
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Symbols.edit_rounded),
               label: Text(l10n.accountDetailEdit),
             ),
           ],
@@ -619,7 +620,7 @@ class _RangeNavigator extends StatelessWidget {
         IconButton(
           key: const ValueKey('account-detail-previous'),
           tooltip: previous,
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(Symbols.chevron_left_rounded),
           onPressed: () => onStep(-1),
         ),
         Expanded(
@@ -636,7 +637,7 @@ class _RangeNavigator extends StatelessWidget {
         IconButton(
           key: const ValueKey('account-detail-next'),
           tooltip: next,
-          icon: const Icon(Icons.chevron_right),
+          icon: const Icon(Symbols.chevron_right_rounded),
           onPressed: () => onStep(1),
         ),
       ],
@@ -943,7 +944,10 @@ class _RangeRow extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                      Icon(
+                        Symbols.chevron_right_rounded,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ],
                   ),
                 ),

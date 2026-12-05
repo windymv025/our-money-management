@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
@@ -34,6 +35,9 @@ const double switchTrackOffBorderWidth = 2;
 /// Opacity of a disabled control, as DESIGN gives for its other controls
 /// (`disabledOpacity`).
 const double disabledOpacity = 0.38;
+
+/// Weight of every icon (Material Symbols Rounded, UX-DR28).
+const double appIconWeight = 300;
 
 /// Reads the DESIGN tokens of the current [Theme].
 extension AppThemeContext on BuildContext {
@@ -84,6 +88,14 @@ ThemeData buildAppTheme(Brightness brightness, {TargetPlatform? platform}) {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: _elevatedButtonStyle(colors),
+    ),
+    // Material Symbols Rounded, weight 300, fill 0 (UX-DR28); a selected
+    // nav item passes `fill: 1` itself.
+    iconTheme: const IconThemeData(weight: appIconWeight, fill: 0),
+    // The framework's own back and close buttons draw from the same set.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Symbols.arrow_back_rounded),
+      closeButtonIconBuilder: (_) => const Icon(Symbols.close_rounded),
     ),
     iconButtonTheme: IconButtonThemeData(style: _iconButtonStyle()),
     inputDecorationTheme: _inputDecorationTheme(colors),
@@ -320,7 +332,7 @@ SwitchThemeData _switchTheme(AppColors colors) {
     trackOutlineWidth: const WidgetStatePropertyAll(switchTrackOffBorderWidth),
     thumbIcon: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.selected)
-          ? Icon(Icons.check, color: faded(colors.primary, states))
+          ? Icon(Symbols.check_rounded, color: faded(colors.primary, states))
           : null,
     ),
   );

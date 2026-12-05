@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -137,17 +138,17 @@ class _SettingsContent extends ConsumerWidget {
               _SectionHeading(l10n.settingsAboutHeading),
               _LinkRow(
                 key: const ValueKey('settings-privacy-policy'),
-                icon: Icons.privacy_tip_outlined,
+                icon: Symbols.privacy_tip_rounded,
                 label: l10n.settingsAboutPrivacyPolicy,
-                trailing: Icons.open_in_new,
+                trailing: Symbols.open_in_new_rounded,
                 link: true,
                 onTap: () => unawaited(openPrivacyPolicy(context, ref)),
               ),
               _LinkRow(
                 key: const ValueKey('settings-withdraw-consent'),
-                icon: Icons.verified_user_outlined,
+                icon: Symbols.verified_user_rounded,
                 label: l10n.settingsAboutWithdrawConsent,
-                trailing: Icons.chevron_right,
+                trailing: Symbols.chevron_right_rounded,
                 onTap: () => unawaited(showWithdrawConsentSheet(context)),
               ),
               _SectionHeading(l10n.settingsAccountHeading),
@@ -170,7 +171,7 @@ class _SettingsContent extends ConsumerWidget {
               const _SignOutRow(),
               _LinkRow(
                 key: const ValueKey('settings-delete-account'),
-                icon: Icons.person_remove_outlined,
+                icon: Symbols.person_remove_rounded,
                 label: l10n.deleteUserAccountAction,
                 destructive: true,
                 onTap: () => unawaited(showDeleteAccountFlow(context)),
@@ -244,7 +245,7 @@ class _DataSection extends ConsumerWidget {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.file_download_outlined,
+                            Symbols.file_download_rounded,
                             color: colors.onSurfaceVariant,
                           ),
                           const SizedBox(width: AppSpacing.spaceMd),
@@ -257,7 +258,7 @@ class _DataSection extends ConsumerWidget {
                             ),
                           ),
                           Icon(
-                            Icons.chevron_right,
+                            Symbols.chevron_right_rounded,
                             color: colors.onSurfaceVariant,
                           ),
                         ],
@@ -478,7 +479,7 @@ class _SignOutRow extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.spaceSm),
               child: Row(
                 children: [
-                  Icon(Icons.logout, color: colors.onSurfaceVariant),
+                  Icon(Symbols.logout_rounded, color: colors.onSurfaceVariant),
                   const SizedBox(width: AppSpacing.spaceMd),
                   Expanded(
                     child: Text(

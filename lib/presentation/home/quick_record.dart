@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -116,9 +117,9 @@ class QuickRecordButton extends StatelessWidget {
     final icon = ExcludeSemantics(
       child: Icon(
         switch (kind) {
-          TransactionKind.income => Icons.arrow_downward,
-          TransactionKind.expense => Icons.arrow_upward,
-          TransactionKind.transfer => Icons.swap_horiz,
+          TransactionKind.income => Symbols.arrow_downward_rounded,
+          TransactionKind.expense => Symbols.arrow_upward_rounded,
+          TransactionKind.transfer => Symbols.swap_horiz_rounded,
         },
         size: quickRecordIconSize,
         color: switch (kind) {

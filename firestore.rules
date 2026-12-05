@@ -848,6 +848,16 @@ service cloud.firestore {
               data.kind));
       }
 
+      // The `icon` of a category (Story 4.9): null or absent, or a key of
+      // the app's category icon catalog: 1 to 40 characters of [a-z0-9-].
+      // Rules do not know the catalog; an unknown key shows the first
+      // letter in the app.
+      function validCategoryIcon() {
+        let icon = request.resource.data.get('icon', null);
+        return icon == null
+          || (icon is string && icon.size() <= 40 && icon.matches('^[a-z0-9-]+$'));
+      }
+
       function isTopLevelParent(parent, kind) {
         return parent != null
           && parent.data.get('deleted_at', null) == null
@@ -1269,10 +1279,12 @@ service cloud.firestore {
         allow create: if isHouseholdOwner(hid) && stampedWrite()
           && validCreate(categoryId, ['create'])
           && request.resource.data.kind in ['income', 'expense']
-          && validParent(true);
+          && validParent(true)
+          && validCategoryIcon();
         allow update: if isHouseholdOwner(hid) && stampedWrite()
           && validChange(false)
-          && validParent(false);
+          && validParent(false)
+          && validCategoryIcon();
         allow delete: if false;
       }
 

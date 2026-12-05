@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -43,7 +44,7 @@ class PendingSyncPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.sync,
+                Symbols.sync_rounded,
                 size: pendingPillIconSize,
                 color: colors.pending,
               ),

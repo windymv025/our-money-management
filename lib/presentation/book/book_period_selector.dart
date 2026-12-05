@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -190,7 +191,7 @@ class ReportRangeSelector extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.calendar_today_outlined,
+                  Symbols.calendar_today_rounded,
                   size: 18,
                   color: colors.primary,
                 ),
@@ -233,7 +234,7 @@ class ReportRangeSelector extends ConsumerWidget {
               key: ValueKey('$keyPrefix-period-previous'),
               tooltip: l10n.bookRangePrevious(kind.name),
               color: colors.onSurfaceVariant,
-              icon: const Icon(Icons.chevron_left),
+              icon: const Icon(Symbols.chevron_left_rounded),
               onPressed: () => onStep(-1),
             ),
             Expanded(
@@ -274,7 +275,7 @@ class ReportRangeSelector extends ConsumerWidget {
               key: ValueKey('$keyPrefix-period-next'),
               tooltip: l10n.bookRangeNext(kind.name),
               color: colors.onSurfaceVariant,
-              icon: const Icon(Icons.chevron_right),
+              icon: const Icon(Symbols.chevron_right_rounded),
               onPressed: () => onStep(1),
             ),
           ],

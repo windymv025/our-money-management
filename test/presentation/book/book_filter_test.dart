@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -199,7 +200,7 @@ void main() {
     expect(
       find.descendant(
         of: _chip(BookFilterField.accounts),
-        matching: find.byIcon(Icons.check),
+        matching: find.byIcon(Symbols.check_rounded),
       ),
       findsOneWidget,
     );
@@ -921,7 +922,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('book-filter-pick-days')));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(of: picker, matching: find.byIcon(Icons.close)),
+      find.descendant(of: picker, matching: find.byIcon(Symbols.close_rounded)),
     );
     await tester.pumpAndSettle();
     expect(picker, findsNothing);

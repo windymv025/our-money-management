@@ -2,6 +2,17 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'category.freezed.dart';
 
+/// The longest category icon key, in characters.
+const int categoryIconMaxLength = 40;
+
+final RegExp _iconKey = RegExp(r'^[a-z0-9-]+$');
+
+/// Whether [key] has the shape of a category icon key: 1 to
+/// [categoryIconMaxLength] characters of `a-z`, `0-9` and `-`. Whether the
+/// app's catalog knows it is a presentation matter.
+bool isCategoryIconKey(String key) =>
+    key.length <= categoryIconMaxLength && _iconKey.hasMatch(key);
+
 /// Whether a category (Danh mục) is for income or for expenses. It never
 /// changes after the category is created.
 enum CategoryKind {
@@ -42,6 +53,10 @@ abstract class Category with _$Category {
     /// Where the category shows among its siblings: categories sort by
     /// (`sortOrder`, name, id). Every member sees the same order.
     @Default(0) int sortOrder,
+
+    /// The key of the category's icon in the app's category icon catalog, or
+    /// `null` for none. A key the app does not know shows the first letter.
+    String? icon,
 
     /// Whether the category is hidden from the pickers for new
     /// transactions. Its transactions keep its name and still count.

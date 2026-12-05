@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -66,7 +67,7 @@ class SyncReviewRow extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline, color: colors.error),
+                    Icon(Symbols.error_rounded, color: colors.error),
                     const SizedBox(width: AppSpacing.spaceSm),
                     Expanded(
                       child: Text(
@@ -79,7 +80,7 @@ class SyncReviewRow extends StatelessWidget {
                     const SizedBox(width: AppSpacing.spaceSm),
                     ExcludeSemantics(
                       child: Icon(
-                        Icons.chevron_right,
+                        Symbols.chevron_right_rounded,
                         color: colors.onSurfaceVariant,
                       ),
                     ),
@@ -315,7 +316,7 @@ class _RecentTransactionsList extends ConsumerWidget {
               TextButton.icon(
                 key: const ValueKey('home-recent-see-all'),
                 onPressed: () => context.go(AppRoutes.book),
-                icon: const Icon(Icons.arrow_forward),
+                icon: const Icon(Symbols.arrow_forward_rounded),
                 iconAlignment: IconAlignment.end,
                 label: Text(l10n.homeRecentSeeAll),
               ),

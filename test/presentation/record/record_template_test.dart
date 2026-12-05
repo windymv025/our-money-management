@@ -4,6 +4,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -308,7 +309,7 @@ void main() {
       'the chip', (tester) async {
     await pumpRecord(tester, _seeded());
     await _tapChip(tester, 'coffee');
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text(_vi.recordDiscardTitle), findsNothing);
     expect(find.byType(RecordFormScreen), findsNothing);

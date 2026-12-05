@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -247,14 +248,14 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                 FilledButton.icon(
                   key: const ValueKey('categories-create'),
                   onPressed: _openNew,
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Symbols.add_rounded),
                   label: Text(l10n.categoryCreate),
                 ),
                 if (tree.active.isNotEmpty)
                   OutlinedButton.icon(
                     key: const ValueKey('categories-reorder'),
                     onPressed: () => setState(() => _reordering = true),
-                    icon: const Icon(Icons.swap_vert),
+                    icon: const Icon(Symbols.swap_vert_rounded),
                     label: Text(l10n.moneyAccountsReorder),
                   ),
               ],

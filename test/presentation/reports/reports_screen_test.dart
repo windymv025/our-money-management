@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -341,7 +342,10 @@ void main() {
     await _pump(tester);
     expect(_table, findsNothing);
     expect(_inside(_toggle, find.text(vi.reportsShowTable)), findsOneWidget);
-    expect(_inside(_toggle, find.byIcon(Icons.table_chart)), findsOneWidget);
+    expect(
+      _inside(_toggle, find.byIcon(Symbols.table_chart_rounded)),
+      findsOneWidget,
+    );
 
     await _tap(tester, _toggle);
 
@@ -387,7 +391,10 @@ void main() {
         hasTapAction: true,
       ),
     );
-    expect(_inside(food, find.byIcon(Icons.expand_more)), findsOneWidget);
+    expect(
+      _inside(food, find.byIcon(Symbols.expand_more_rounded)),
+      findsOneWidget,
+    );
     expect(_line(bookFoodId, bookMarketId), findsNothing);
 
     await _tap(tester, food);
@@ -396,7 +403,10 @@ void main() {
       tester.getSemantics(food).label,
       'Ăn uống, 1 Danh mục con, Chi 392.000 đồng, 99%, đã mở',
     );
-    expect(_inside(food, find.byIcon(Icons.expand_less)), findsOneWidget);
+    expect(
+      _inside(food, find.byIcon(Symbols.expand_less_rounded)),
+      findsOneWidget,
+    );
     final market = _line(bookFoodId, bookMarketId);
     expect(_inside(market, find.text('Đi chợ')), findsOneWidget);
     expect(_inside(market, find.text('−392.000$_nbsp₫')), findsOneWidget);
@@ -421,7 +431,10 @@ void main() {
         hasTapAction: false,
       ),
     );
-    expect(_inside(fee, find.byIcon(Icons.expand_more)), findsNothing);
+    expect(
+      _inside(fee, find.byIcon(Symbols.expand_more_rounded)),
+      findsNothing,
+    );
     semantics.dispose();
   });
 
@@ -603,7 +616,10 @@ void main() {
 
     final food = _row(bookFoodId);
     expect(_inside(food, find.text('−392.000$_nbsp₫')), findsOneWidget);
-    expect(_inside(food, find.byIcon(Icons.expand_more)), findsNothing);
+    expect(
+      _inside(food, find.byIcon(Symbols.expand_more_rounded)),
+      findsNothing,
+    );
     expect(_inside(food, find.text('1 Danh mục con')), findsNothing);
     expect(
       tester.getSemantics(food),
@@ -703,7 +719,7 @@ void main() {
     final picker = find.byType(DateRangePickerDialog);
     expect(picker, findsOneWidget);
     await tester.tap(
-      find.descendant(of: picker, matching: find.byIcon(Icons.close)),
+      find.descendant(of: picker, matching: find.byIcon(Symbols.close_rounded)),
     );
     await tester.pumpAndSettle();
     expect(_range(tester), '05/01/2026 – 04/01/2027');

@@ -22,6 +22,9 @@ abstract final class CategoryFields {
   /// `hidden`: see [CategoryDto.hidden].
   static const String hidden = 'hidden';
 
+  /// `icon`: see [CategoryDto.icon].
+  static const String icon = 'icon';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -30,6 +33,7 @@ abstract final class CategoryFields {
     parentId,
     sortOrder,
     hidden,
+    icon,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -54,6 +58,7 @@ final class CategoryDto {
     this.parentId,
     this.sortOrder = 0,
     this.hidden = false,
+    this.icon,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -74,6 +79,7 @@ final class CategoryDto {
     parentId: category.parentId,
     sortOrder: category.sortOrder,
     hidden: category.hidden,
+    icon: category.icon,
     deletedAt: category.deletedAt?.toUtc(),
     createdBy: createdBy,
     createdAt: createdAt?.toUtc(),
@@ -83,7 +89,7 @@ final class CategoryDto {
   /// Reads a stored document, or returns [InvalidDataFailure] when a known
   /// field is missing or has the wrong type, or the kind is not one this
   /// app knows. A missing `sort_order` reads as 0, a missing `hidden` as
-  /// `false`, a missing `parent_id` as `null`.
+  /// `false`, a missing `parent_id` or `icon` as `null`.
   static Result<CategoryDto, Failure> fromMap(Map<String, Object?> map) {
     final stamp = WriteStamp.fromMap(map);
     final reader = FieldReader(map);
@@ -95,6 +101,7 @@ final class CategoryDto {
       parentId: reader.optionalString(CategoryFields.parentId),
       sortOrder: reader.optionalInteger(CategoryFields.sortOrder) ?? 0,
       hidden: reader.optionalBoolean(CategoryFields.hidden) ?? false,
+      icon: reader.optionalString(CategoryFields.icon),
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.optionalString(LedgerFields.createdBy),
       createdAt: reader.optionalTime(LedgerFields.createdAt),
@@ -133,6 +140,9 @@ final class CategoryDto {
   /// Whether the category is hidden from the pickers.
   final bool hidden;
 
+  /// The key of the icon in the category icon catalog, or `null`.
+  final String? icon;
+
   /// When the category was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -158,6 +168,7 @@ final class CategoryDto {
     CategoryFields.parentId: parentId,
     CategoryFields.sortOrder: sortOrder,
     CategoryFields.hidden: hidden,
+    CategoryFields.icon: icon,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: ?createdBy,
     LedgerFields.createdAt: ?createdAt?.toUtc(),
@@ -172,6 +183,7 @@ final class CategoryDto {
     parentId: parentId,
     sortOrder: sortOrder,
     hidden: hidden,
+    icon: icon,
     deletedAt: deletedAt,
   );
 }

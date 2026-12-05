@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/consent/consent.dart';
@@ -214,7 +215,7 @@ void main() {
       expect(_isOn(tester, l10n.consentAnalyticsTitle), isFalse);
       expect(_isOn(tester, l10n.consentErrorReportsTitle), isFalse);
       expect(find.byType(FilledButton), findsOneWidget);
-      expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+      expect(find.byIcon(Symbols.open_in_new_rounded), findsOneWidget);
       // The sensitive data and the transfer outside Vietnam are named.
       expect(l10n.consentSensitiveData, contains('lịch sử giao dịch'));
       expect(l10n.consentStorageBody, contains('ngoài Việt Nam'));

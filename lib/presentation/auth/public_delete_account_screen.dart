@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -265,7 +266,7 @@ class _PublicDeleteAccountScreenState
               child: TextButton.icon(
                 key: const ValueKey('public-delete-account-policy'),
                 onPressed: () => unawaited(openPrivacyPolicy(context, ref)),
-                icon: const Icon(Icons.open_in_new),
+                icon: const Icon(Symbols.open_in_new_rounded),
                 label: Text(l10n.settingsAboutPrivacyPolicy),
               ),
             ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -143,7 +144,7 @@ class _HomeTemplatesState extends ConsumerState<HomeTemplates> {
         child: OutlinedButton.icon(
           key: const ValueKey('home-templates-create'),
           onPressed: () => unawaited(context.push<void>(AppRoutes.newTemplate)),
-          icon: const Icon(Icons.add),
+          icon: const Icon(Symbols.add_rounded),
           label: Text(l10n.templateCreate),
         ),
       );
@@ -246,14 +247,14 @@ class _PagedRowState extends State<_PagedRow> {
             key: const ValueKey('home-templates-prev'),
             tooltip: l10n.templatesPrevious,
             onPressed: canBack ? () => widget.onPage(forward: false) : null,
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(Symbols.chevron_left_rounded),
           ),
           Expanded(child: widget.child),
           IconButton(
             key: const ValueKey('home-templates-next'),
             tooltip: l10n.templatesNext,
             onPressed: canForward ? () => widget.onPage(forward: true) : null,
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(Symbols.chevron_right_rounded),
           ),
         ],
       ),

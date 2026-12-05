@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
@@ -127,7 +128,7 @@ void main() {
     expect(_inSheet(find.text('01/11/2026 – 30/11/2026')), findsOneWidget);
     expect(find.text('Xuất Excel · 01/11 – 30/11/2026'), findsOneWidget);
     // The choice shows with a check, not colour alone.
-    expect(_inSheet(find.byIcon(Icons.check)), findsNWidgets(2));
+    expect(_inSheet(find.byIcon(Symbols.check_rounded)), findsNWidgets(2));
   });
 
   testWidgets('a viewer exports CSV of the period: three files of the '
@@ -214,7 +215,7 @@ void main() {
 
     await tapInSheet(tester, 'export-range-custom');
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(selected(tester, 'export-range-viewed'), isTrue);
     expect(selected(tester, 'export-range-custom'), isFalse);

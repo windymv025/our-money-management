@@ -10,6 +10,8 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
+import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
 
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
@@ -301,5 +303,52 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('the icon row opens the picker; the chosen icon shows and '
+      'saves', (tester) async {
+    final server = _seeded();
+    await _pump(tester, server, '/category/new/expense');
+    final row = find.byKey(const ValueKey('category-form-icon'));
+    expect(
+      find.descendant(of: row, matching: find.text(vi.categoryIconNone)),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(categoryIconTileKey('bus')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text('Xe buýt')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byType(DuotoneIcon)),
+      findsOneWidget,
+    );
+    await tester.enterText(_name, 'Xăng xe');
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(_created(server).single['icon'], 'bus');
+  });
+
+  testWidgets('editing keeps the icon, even a key this app does not know, '
+      'and "Không icon" clears it', (tester) async {
+    final server = MemoryLedgerServer();
+    seedCategory(server, category('F', name: 'Ăn uống', icon: 'future-key'));
+    await _pump(tester, server, '/category/edit/F');
+    await tester.enterText(_name, 'Ăn ngoài');
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(_doc(server, 'F')!['icon'], 'future-key');
+
+    await _pump(tester, server, '/category/edit/F');
+    await tester.tap(find.byKey(const ValueKey('category-form-icon')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(categoryIconNoneKey));
+    await tester.pumpAndSettle();
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(_doc(server, 'F')!['icon'], isNull);
   });
 }

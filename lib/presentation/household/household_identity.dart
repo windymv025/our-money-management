@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -83,7 +84,7 @@ class HouseholdSwitcher extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.house_outlined,
+                  Symbols.house_rounded,
                   size: householdSwitcherIconSize,
                   color: colors.primary,
                 ),
@@ -99,7 +100,7 @@ class HouseholdSwitcher extends StatelessWidget {
                 if (onTap != null) ...[
                   const SizedBox(width: AppSpacing.spaceXs),
                   Icon(
-                    Icons.expand_more,
+                    Symbols.expand_more_rounded,
                     size: householdSwitcherChevronSize,
                     color: colors.onSurfaceVariant,
                   ),

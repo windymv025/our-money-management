@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -33,9 +34,9 @@ String defaultGroupName(AppLocalizations l10n, AccountType type) =>
 
 /// The icon of account [type].
 IconData accountTypeIcon(AccountType type) => switch (type) {
-  AccountType.cash => Icons.payments_outlined,
-  AccountType.bank => Icons.account_balance_outlined,
-  AccountType.debitCard => Icons.credit_card,
-  AccountType.eWallet => Icons.account_balance_wallet_outlined,
-  AccountType.fund => Icons.savings_outlined,
+  AccountType.cash => Symbols.payments_rounded,
+  AccountType.bank => Symbols.account_balance_rounded,
+  AccountType.debitCard => Symbols.credit_card_rounded,
+  AccountType.eWallet => Symbols.account_balance_wallet_rounded,
+  AccountType.fund => Symbols.savings_rounded,
 };

@@ -190,6 +190,7 @@ export const createHousehold = defineCommand<CreateHouseholdRequest, CreateHouse
       writes.create(householdRef.collection('categories').doc(id), {
         id,
         name: category.name,
+        icon: category.icon,
         kind: category.kind,
         parent_id: null,
         sort_order: sortOrder,

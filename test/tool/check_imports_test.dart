@@ -180,6 +180,22 @@ import 'package:material_ui/material_ui.dart';
     expect(findViolations(root), isEmpty);
   });
 
+  test('fails on Flutter Icons.* in lib/ but not on Symbols or comments', () {
+    writeFile('lib/presentation/a.dart', '''
+// Icons.home in a comment is fine.
+const ok = Icon(Symbols.home_rounded);
+const alsoOk = MyIcons.home;
+const bad = Icon(Icons.home);
+''');
+    final out = StringBuffer();
+
+    expect(findViolations(root).map((v) => v.toString()), [
+      'lib/presentation/a.dart:4: uses Flutter Icons.*',
+    ]);
+    expect(runCheck(root, out), isNot(0));
+    expect(out.toString(), contains('never Flutter Icons.*'));
+  });
+
   test('the real project passes', () {
     expect(findViolations(Directory.current), isEmpty);
   });

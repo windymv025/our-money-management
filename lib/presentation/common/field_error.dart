@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -28,7 +29,11 @@ class FieldError extends StatelessWidget {
           // Centres the icon on the first 18px line of `body-sm`.
           padding: const EdgeInsets.only(top: 1),
           child: ExcludeSemantics(
-            child: Icon(Icons.error, size: fieldErrorIconSize, color: color),
+            child: Icon(
+              Symbols.error_rounded,
+              size: fieldErrorIconSize,
+              color: color,
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.spaceXs),

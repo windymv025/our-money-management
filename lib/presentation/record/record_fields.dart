@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -128,7 +129,7 @@ class RecordPickerField extends StatelessWidget {
               decoration: recordFieldDecoration(
                 label,
                 suffixIcon: Icon(
-                  Icons.expand_more,
+                  Symbols.expand_more_rounded,
                   color: colors.onSurfaceVariant,
                 ),
               ),
@@ -136,7 +137,7 @@ class RecordPickerField extends StatelessWidget {
                   ? Row(
                       children: [
                         Icon(
-                          Icons.lock_outline,
+                          Symbols.lock_rounded,
                           size: recordFieldLockSize,
                           color: colors.onSurfaceVariant,
                         ),
@@ -203,7 +204,7 @@ class RecordDateTimeField extends StatelessWidget {
       children: [
         step(
           key: const ValueKey('record-form-date-prev'),
-          icon: Icons.chevron_left,
+          icon: Symbols.chevron_left_rounded,
           label: l10n.recordPreviousDay,
           onPressed: onPrevious,
         ),
@@ -228,7 +229,7 @@ class RecordDateTimeField extends StatelessWidget {
                     decoration: recordFieldDecoration(l10n.recordDateLabel)
                         .copyWith(
                           prefixIcon: Icon(
-                            Icons.calendar_today,
+                            Symbols.calendar_today_rounded,
                             color: colors.primary,
                           ),
                         ),
@@ -246,7 +247,7 @@ class RecordDateTimeField extends StatelessWidget {
         ),
         step(
           key: const ValueKey('record-form-date-next'),
-          icon: Icons.chevron_right,
+          icon: Symbols.chevron_right_rounded,
           label: l10n.recordNextDay,
           onPressed: onNext,
         ),
@@ -287,7 +288,7 @@ class RecordSwapButton extends StatelessWidget {
       child: IconButton(
         onPressed: onPressed,
         tooltip: tooltip ?? l10n.recordSwap,
-        icon: const Icon(Icons.swap_vert),
+        icon: const Icon(Symbols.swap_vert_rounded),
         color: colors.primary,
         disabledColor: colors.outline,
         style: IconButton.styleFrom(
@@ -419,7 +420,7 @@ class RecordFeeField extends StatelessWidget {
                         ? Duration.zero
                         : const Duration(milliseconds: 150),
                     child: Icon(
-                      Icons.expand_more,
+                      Symbols.expand_more_rounded,
                       color: colors.onSurfaceVariant,
                     ),
                   ),
@@ -498,7 +499,7 @@ class RecordTagChip extends StatelessWidget {
     final colors = context.appColors;
     return ActionChip(
       avatar: Icon(
-        Icons.sell_outlined,
+        Symbols.sell_rounded,
         size: recordTagChipIconSize,
         color: colors.primary,
       ),
@@ -656,7 +657,7 @@ class _RecordTagSheetState extends State<RecordTagSheet> {
                 for (final tag in suggestions)
                   ActionChip(
                     key: ValueKey('record-tag-suggestion-$tag'),
-                    avatar: const Icon(Icons.add),
+                    avatar: const Icon(Symbols.add_rounded),
                     label: Text(tag),
                     onPressed: () => setState(() => _tags.add(tag)),
                   ),

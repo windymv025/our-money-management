@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -82,17 +83,17 @@ class HomeScreenHintSheet extends StatelessWidget {
                     Text(l10n.homeScreenHintIntro, style: bodyStyle),
                     const SizedBox(height: AppSpacing.spaceMd),
                     _Step(
-                      icon: Icons.ios_share,
+                      icon: Symbols.ios_share_rounded,
                       text: l10n.homeScreenHintStepShare,
                     ),
                     const SizedBox(height: AppSpacing.spaceSmMd),
                     _Step(
-                      icon: Icons.add_box_outlined,
+                      icon: Symbols.add_box_rounded,
                       text: l10n.homeScreenHintStepAdd,
                     ),
                     const SizedBox(height: AppSpacing.spaceSmMd),
                     _Step(
-                      icon: Icons.check_circle_outline,
+                      icon: Symbols.check_circle_rounded,
                       text: l10n.homeScreenHintStepConfirm,
                     ),
                     const SizedBox(height: AppSpacing.spaceLg),

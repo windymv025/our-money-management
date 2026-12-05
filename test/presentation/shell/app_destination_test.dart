@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -84,12 +85,10 @@ void main() {
     expect(AppDestination.sidebarItems, isNot(contains(AppDestination.trash)));
   });
 
-  test('icons are outlined at rest and filled when selected', () {
-    for (final destination in AppDestination.values) {
-      expect(destination.icon, isNot(destination.selectedIcon));
-    }
-    expect(AppDestination.home.icon, Icons.home_outlined);
-    expect(AppDestination.home.selectedIcon, Icons.home);
+  test('each destination has its own Material Symbols Rounded icon', () {
+    final icons = AppDestination.values.map((d) => d.icon).toSet();
+    expect(icons, hasLength(AppDestination.values.length));
+    expect(AppDestination.home.icon, Symbols.home_rounded);
   });
 
   group('sidebarDestinationFor', () {

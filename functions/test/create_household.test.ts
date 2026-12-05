@@ -238,6 +238,8 @@ describe('createHousehold', () => {
         income.map((c) => c.sort_order as number),
         VI_INCOME.map((_, i) => i),
       );
+      assert.equal(expense[0]?.icon, 'fork-knife');
+      assert.equal(income.find((c) => c.name === 'Lương')?.icon, 'money');
       for (const category of categories) {
         assert.deepEqual(Object.keys(withoutId(category)).sort(), [
           'created_at',
@@ -245,6 +247,7 @@ describe('createHousehold', () => {
           'deleted_at',
           'edited_at',
           'hidden',
+          'icon',
           'id',
           'kind',
           'name',
@@ -258,6 +261,7 @@ describe('createHousehold', () => {
         ]);
         assertUuidV7(category.id);
         assert.equal(category.id, category.__id);
+        assert.match(String(category.icon), /^[a-z0-9-]{1,40}$/);
         assert.equal(category.parent_id, null);
         assert.equal(category.created_by, uid);
         assert.equal(category.deleted_at, null);

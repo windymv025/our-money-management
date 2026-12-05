@@ -228,7 +228,8 @@ class _BottomNavItem extends StatelessWidget {
                     child: SizedBox.fromSize(
                       size: bottomNavIndicatorSize,
                       child: Icon(
-                        selected ? destination.selectedIcon : destination.icon,
+                        destination.icon,
+                        fill: selected ? 1 : 0,
                         size: bottomNavIconSize,
                         color: selected
                             ? colors.onPrimary

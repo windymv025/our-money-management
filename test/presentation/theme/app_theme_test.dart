@@ -344,4 +344,12 @@ void main() {
       );
     });
   });
+
+  test('icons default to weight 300 and fill 0 (UX-DR28)', () {
+    for (final brightness in Brightness.values) {
+      final icons = buildAppTheme(brightness).iconTheme;
+      expect(icons.weight, 300);
+      expect(icons.fill, 0);
+    }
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -205,7 +206,8 @@ class _SidebarItem extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        selected ? destination.selectedIcon : destination.icon,
+                        destination.icon,
+                        fill: selected ? 1 : 0,
                         size: sidebarIconSize,
                         color: foreground,
                       ),
@@ -373,7 +375,10 @@ class _AccountMenuButton extends StatelessWidget {
     return MenuAnchor(
       menuChildren: [
         MenuItemButton(
-          leadingIcon: Icon(Icons.logout, color: colors.onSurfaceVariant),
+          leadingIcon: Icon(
+            Symbols.logout_rounded,
+            color: colors.onSurfaceVariant,
+          ),
           onPressed: onSignOut,
           child: Text(
             l10n.signOutAction,
@@ -401,7 +406,10 @@ class _AccountMenuButton extends StatelessWidget {
                 focusColor: Colors.transparent,
                 child: SizedBox.square(
                   dimension: AppSpacing.minTouchTarget,
-                  child: Icon(Icons.more_vert, color: colors.onSurfaceVariant),
+                  child: Icon(
+                    Symbols.more_vert_rounded,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

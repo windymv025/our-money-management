@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -351,7 +352,11 @@ class _CategoryChartState extends State<CategoryChart> {
               child: TextButton.icon(
                 key: const ValueKey('reports-chart-toggle'),
                 onPressed: () => setState(() => _table = !_table),
-                icon: Icon(_table ? Icons.bar_chart : Icons.table_chart),
+                icon: Icon(
+                  _table
+                      ? Symbols.bar_chart_rounded
+                      : Symbols.table_chart_rounded,
+                ),
                 label: Text(
                   _table ? l10n.reportsShowChart : l10n.reportsShowTable,
                 ),

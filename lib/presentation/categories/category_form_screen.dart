@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -17,6 +18,9 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
+import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/categories/category_icons.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
@@ -83,7 +87,7 @@ class CategoryFormScreen extends ConsumerStatefulWidget {
 }
 
 /// The values of the form, compared to tell whether something changed.
-typedef _Values = ({String name, String parent, bool hidden});
+typedef _Values = ({String name, String parent, bool hidden, String? icon});
 
 class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
@@ -93,6 +97,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   // Rebuilds the parent field when its value had to change under it.
   int _parentField = 0;
   bool _hidden = false;
+  String? _icon;
   bool _busy = false;
   Failure? _failure;
   _Values? _initial;
@@ -116,7 +121,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     if (mounted) setState(() {});
   }
 
-  _Values get _values => (name: _name.text, parent: _parent, hidden: _hidden);
+  _Values get _values =>
+      (name: _name.text, parent: _parent, hidden: _hidden, icon: _icon);
 
   bool get _dirty => _initial != null && _values != _initial;
 
@@ -128,6 +134,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       _name.text = category.name;
       _parent = parentOf(snapshot, category)?.id ?? noParentValue;
       _hidden = category.hidden;
+      _icon = category.icon;
       return;
     }
     final parentId = widget.initialParentId;
@@ -172,6 +179,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     }
   }
 
+  Future<void> _pickIcon() async {
+    final choice = await showCategoryIconPicker(context, current: _icon);
+    if (choice != null && mounted) setState(() => _icon = choice.key);
+  }
+
   Future<void> _save(LedgerSnapshot snapshot) async {
     if (_busy) return;
     setState(() => _failure = null);
@@ -186,6 +198,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       name: _name.text,
       parentId: _parent == noParentValue ? null : _parent,
       hidden: _hidden,
+      icon: _icon,
     );
     setState(() => _busy = true);
     final result = await useCases.save(
@@ -279,6 +292,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           name: initial.name,
           parent: noParentValue,
           hidden: initial.hidden,
+          icon: initial.icon,
         );
       }
       _parent = noParentValue;
@@ -309,6 +323,13 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           return error == null ? null : categoryNameErrorMessage(l10n, error);
         },
         errorBuilder: fieldErrorBuilder,
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      _IconRow(
+        key: const ValueKey('category-form-icon'),
+        name: _name.text,
+        iconKey: _icon,
+        onTap: _busy ? null : () => unawaited(_pickIcon()),
       ),
       const SizedBox(height: AppSpacing.spaceMd),
       KeyedSubtree(
@@ -416,6 +437,60 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The "Icon" row of the form: the icon now chosen (or the first letter of
+/// the name) and its name; a tap opens the icon picker.
+class _IconRow extends StatelessWidget {
+  const new({
+    super.key,
+    required this.name,
+    required this.iconKey,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? iconKey;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final entry = categoryIconOf(iconKey);
+    final value = entry == null
+        ? l10n.categoryIconNone
+        : categoryIconName(context, entry);
+    return Semantics(
+      button: true,
+      label: l10n.categoryFormIconLabel,
+      value: value,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: l10n.categoryFormIconLabel,
+            enabled: onTap != null,
+            suffixIcon: const Icon(Symbols.chevron_right_rounded),
+          ),
+          child: Row(
+            children: [
+              CategoryIcon(name.isEmpty ? '?' : name, iconKey: iconKey),
+              const SizedBox(width: AppSpacing.spaceSm),
+              Expanded(
+                child: Text(
+                  value,
+                  style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

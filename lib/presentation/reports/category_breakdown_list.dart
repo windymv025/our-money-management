@@ -1,9 +1,11 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/category_breakdown.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/reports/category_chart.dart';
@@ -16,8 +18,13 @@ import 'package:our_money/presentation/theme/motion.dart';
 /// Minimum height of a top-level row of the breakdown.
 const double categoryRowMinHeight = 64;
 
-/// How far a subcategory line is indented: past the marker of its parent.
-const double subcategoryIndent = categoryMarkerSize + AppSpacing.spaceSmMd;
+/// How far a subcategory line is indented: past the marker and the round
+/// icon of its parent.
+const double subcategoryIndent =
+    categoryMarkerSize +
+    AppSpacing.spaceSmMd +
+    categoryIconSize +
+    AppSpacing.spaceSmMd;
 
 /// Size of the chevron of a row with subcategories (Material icon size).
 const double _chevronSize = 24;
@@ -62,6 +69,7 @@ class CategoryBreakdownList extends StatefulWidget {
     required this.nameOf,
     required this.heading,
     required this.emptyText,
+    this.iconKeyOf,
     this.resetKey,
   });
 
@@ -76,6 +84,10 @@ class CategoryBreakdownList extends StatefulWidget {
 
   /// The name of a category of the breakdown.
   final String Function(String categoryId) nameOf;
+
+  /// The icon key of a category of the breakdown, or `null` (the first
+  /// letter shows).
+  final String? Function(String categoryId)? iconKeyOf;
 
   /// The heading above the rows ("Chi tiết theo Danh mục").
   final String heading;
@@ -189,6 +201,7 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
                         currency: widget.currency,
                         language: widget.language,
                         name: widget.nameOf(row.categoryId),
+                        iconKey: widget.iconKeyOf?.call(row.categoryId),
                         open: _open.contains(row.categoryId),
                         stacked: stacked,
                         onToggle: row.children.isEmpty
@@ -230,6 +243,7 @@ class _CategoryRow extends StatelessWidget {
     required this.currency,
     required this.language,
     required this.name,
+    required this.iconKey,
     required this.open,
     required this.stacked,
     required this.onToggle,
@@ -240,6 +254,7 @@ class _CategoryRow extends StatelessWidget {
   final String currency;
   final AppLanguage language;
   final String name;
+  final String? iconKey;
   final bool open;
   final bool stacked;
   final VoidCallback? onToggle;
@@ -294,7 +309,7 @@ class _CategoryRow extends StatelessWidget {
     final chevron = onToggle == null
         ? null
         : Icon(
-            open ? Icons.expand_less : Icons.expand_more,
+            open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
             color: colors.onSurfaceVariant,
           );
     final content = ConstrainedBox(
@@ -307,6 +322,8 @@ class _CategoryRow extends StatelessWidget {
         child: Row(
           children: [
             ChartSlotMarker(slot: row.slot),
+            const SizedBox(width: AppSpacing.spaceSmMd),
+            CategoryIcon(name, iconKey: iconKey),
             const SizedBox(width: AppSpacing.spaceSmMd),
             Expanded(
               child: stacked

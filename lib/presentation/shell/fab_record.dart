@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -64,7 +65,7 @@ class FabRecord extends StatelessWidget {
                   child: SizedBox.square(
                     dimension: fabRecordSize,
                     child: Icon(
-                      Icons.add,
+                      Symbols.add_rounded,
                       size: fabRecordIconSize,
                       color: colors.onPrimary,
                     ),

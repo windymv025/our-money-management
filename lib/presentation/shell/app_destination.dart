@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 
@@ -6,68 +7,55 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 /// [home], [book], [reports] and [household] are the roots of the four
 /// bottom-bar tabs (one navigation branch each); the others are child
 /// screens of [household] that the sidebar lists on expanded windows. Icons
-/// are the bundled Material Icons: [icon] (outlined) at rest and
-/// [selectedIcon] (filled) while selected; DESIGN asks for Material Symbols,
-/// which the stack has no package for, so they are kept here to change in
-/// one place.
+/// are Material Symbols Rounded (UX-DR28): one [icon] per destination, drawn
+/// with fill 0 at rest and fill 1 while selected (the nav items pass `fill`).
 enum AppDestination {
   /// Home.
-  home('/home', Icons.home_outlined, Icons.home),
+  home('/home', Symbols.home_rounded),
 
   /// The book.
-  book('/book', Icons.menu_book_outlined, Icons.menu_book),
+  book('/book', Symbols.menu_book_rounded),
 
   /// Reports.
-  reports('/reports', Icons.pie_chart_outline, Icons.pie_chart),
+  reports('/reports', Symbols.pie_chart_rounded),
 
   /// The hub of the household branch.
-  household('/household', Icons.groups_outlined, Icons.groups),
+  household('/household', Symbols.groups_rounded),
 
   /// Money accounts.
-  moneyAccounts(
-    '/household/accounts',
-    Icons.account_balance_wallet_outlined,
-    Icons.account_balance_wallet,
-  ),
+  moneyAccounts('/household/accounts', Symbols.account_balance_wallet_rounded),
 
   /// Funds.
-  funds('/household/funds', Icons.savings_outlined, Icons.savings),
+  funds('/household/funds', Symbols.savings_rounded),
 
   /// Categories.
-  categories('/household/categories', Icons.category_outlined, Icons.category),
+  categories('/household/categories', Symbols.category_rounded),
 
   /// Transaction templates (S31, Story 3.14). Not a sidebar item: on
   /// expanded windows it opens from Settings, like the trash.
-  templates('/household/templates', Icons.bolt_outlined, Icons.bolt),
+  templates('/household/templates', Symbols.bolt_rounded),
 
   /// Household and members.
-  householdMembers('/household/members', Icons.people_outline, Icons.people),
+  householdMembers('/household/members', Symbols.people_rounded),
 
   /// Household settings (S23). Not a sidebar item: on expanded windows it
   /// opens from Household and members (UX-DR127).
-  householdSettings(
-    '/household/household-settings',
-    Icons.tune_outlined,
-    Icons.tune,
-  ),
+  householdSettings('/household/household-settings', Symbols.tune_rounded),
 
   /// The trash (S33). Not a sidebar item: on expanded windows it opens
   /// from Settings (EXPERIENCE "Settings › Trash").
-  trash('/household/trash', Icons.delete_outline, Icons.delete),
+  trash('/household/trash', Symbols.delete_rounded),
 
   /// Settings.
-  settings('/household/settings', Icons.settings_outlined, Icons.settings);
+  settings('/household/settings', Symbols.settings_rounded);
 
-  new(this.path, this.icon, this.selectedIcon);
+  new(this.path, this.icon);
 
   /// The full route path.
   final String path;
 
-  /// The icon at rest (outlined).
+  /// The icon; fill 0 at rest, fill 1 while selected.
   final IconData icon;
-
-  /// The icon while selected (filled).
-  final IconData selectedIcon;
 
   /// The four bottom-bar tabs, in branch order. The `[+]` button sits between
   /// the second and the third.

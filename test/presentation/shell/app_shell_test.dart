@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -172,9 +173,9 @@ void main() {
       await pumpShell(tester);
       final colors = AppColors.light;
 
-      final selectedIcon = _inBottomNav(find.byIcon(Icons.home));
+      final selectedIcon = _inBottomNav(find.byIcon(Symbols.home_rounded));
       expect(selectedIcon, findsOneWidget);
-      expect(_inBottomNav(find.byIcon(Icons.home_outlined)), findsNothing);
+      expect(tester.widget<Icon>(selectedIcon).fill, 1);
       expect(tester.widget<Icon>(selectedIcon).color, colors.onPrimary);
       expect(tester.widget<Icon>(selectedIcon).size, bottomNavIconSize);
       final pill = find
@@ -190,8 +191,9 @@ void main() {
       expect(selectedLabel.style!.fontWeight, FontWeight.w700);
       expect(selectedLabel.style!.color, colors.onSurface);
 
-      final restingIcon = _inBottomNav(find.byIcon(Icons.menu_book_outlined));
+      final restingIcon = _inBottomNav(find.byIcon(Symbols.menu_book_rounded));
       expect(restingIcon, findsOneWidget);
+      expect(tester.widget<Icon>(restingIcon).fill, 0);
       expect(tester.widget<Icon>(restingIcon).color, colors.onSurfaceVariant);
       final restingLabel = tester.widget<Text>(_inBottomNav(find.text('Sổ')));
       expect(restingLabel.style!.fontWeight, FontWeight.w600);
@@ -439,8 +441,9 @@ void main() {
       await pumpShell(tester, size: expandedSize);
       final colors = AppColors.light;
 
-      final icon = _inSidebar(find.byIcon(Icons.home));
+      final icon = _inSidebar(find.byIcon(Symbols.home_rounded));
       expect(icon, findsOneWidget);
+      expect(tester.widget<Icon>(icon).fill, 1);
       expect(tester.widget<Icon>(icon).color, colors.onPrimaryContainer);
       final material = tester.widget<Material>(
         find.ancestor(of: icon, matching: find.byType(Material)).first,
@@ -449,7 +452,8 @@ void main() {
       final label = tester.widget<Text>(_inSidebar(find.text('Trang chủ')));
       expect(label.style!.color, colors.onPrimaryContainer);
 
-      final resting = _inSidebar(find.byIcon(Icons.menu_book_outlined));
+      final resting = _inSidebar(find.byIcon(Symbols.menu_book_rounded));
+      expect(tester.widget<Icon>(resting).fill, 0);
       expect(tester.widget<Icon>(resting).color, colors.onSurfaceVariant);
       expect(
         tester
@@ -515,18 +519,18 @@ void main() {
       expect(footer.onSignOut, isNotNull);
       expect(_inSidebar(find.text('L')), findsOneWidget);
       expect(_inSidebar(find.text('Lan')), findsOneWidget);
-      expect(find.byIcon(Icons.sync), findsNothing);
+      expect(find.byIcon(Symbols.sync_rounded), findsNothing);
 
       pending.count = 2;
       await tester.pumpAndSettle();
       expect(_inSidebar(find.text(vi.pendingSyncCount(2))), findsOneWidget);
-      expect(_inSidebar(find.byIcon(Icons.sync)), findsOneWidget);
+      expect(_inSidebar(find.byIcon(Symbols.sync_rounded)), findsOneWidget);
       // Home shows its own line (UX-DR384).
       expect(find.text(vi.homePendingSyncCount(2)), findsOneWidget);
 
       pending.count = 0;
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.sync), findsNothing);
+      expect(find.byIcon(Symbols.sync_rounded), findsNothing);
     });
 
     testWidgets('the account menu button is labelled, at least 48, and '
@@ -534,7 +538,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpShell(tester, size: expandedSize);
 
-      final button = _inSidebar(find.byIcon(Icons.more_vert));
+      final button = _inSidebar(find.byIcon(Symbols.more_vert_rounded));
       expect(button, findsOneWidget);
       final size = tester.getSize(
         find.ancestor(of: button, matching: find.byType(InkWell)).first,
@@ -561,7 +565,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text(vi.signOutAction), findsOneWidget);
-      expect(find.byIcon(Icons.logout), findsOneWidget);
+      expect(find.byIcon(Symbols.logout_rounded), findsOneWidget);
       semantics.dispose();
     });
 
@@ -610,7 +614,7 @@ void main() {
       );
 
       expect(find.text('3 thay đổi chờ đồng bộ'), findsOneWidget);
-      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(find.byIcon(Symbols.sync_rounded), findsOneWidget);
       expect(find.text('M'), findsOneWidget);
       expect(find.text('minh'), findsOneWidget);
       expect(find.text('Chủ hộ'), findsOneWidget);
@@ -693,10 +697,10 @@ void main() {
       );
 
       await pumpFooter();
-      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.byIcon(Symbols.more_vert_rounded), findsNothing);
 
       await pumpFooter(onSignOut: () => signOuts++);
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(Symbols.more_vert_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text(vi.signOutAction));
       await tester.pumpAndSettle();
@@ -1315,7 +1319,7 @@ void main() {
   testWidgets('dark mode uses the dark tokens', (tester) async {
     await pumpShell(tester, brightness: Brightness.dark);
 
-    final icon = _inBottomNav(find.byIcon(Icons.home));
+    final icon = _inBottomNav(find.byIcon(Symbols.home_rounded));
     expect(tester.widget<Icon>(icon).color, AppColors.dark.onPrimary);
     _expectBar(
       tester,

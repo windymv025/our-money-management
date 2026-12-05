@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -324,7 +325,10 @@ class _SettingValueRow extends StatelessWidget {
             ),
             if (onTap != null) ...[
               const SizedBox(width: AppSpacing.spaceXs),
-              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              Icon(
+                Symbols.chevron_right_rounded,
+                color: colors.onSurfaceVariant,
+              ),
             ],
           ],
         ),

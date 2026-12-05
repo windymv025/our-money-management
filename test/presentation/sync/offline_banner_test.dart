@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/providers.dart';
@@ -62,7 +63,10 @@ void main() {
 
     expect(bannerText(vi), findsOneWidget);
     expect(
-      find.descendant(of: _banner, matching: find.byIcon(Icons.cloud_off)),
+      find.descendant(
+        of: _banner,
+        matching: find.byIcon(Symbols.cloud_off_rounded),
+      ),
       findsOneWidget,
     );
     final topBar = find.byType(AppTopBar);
@@ -291,7 +295,10 @@ void main() {
       expect(message, findsOneWidget);
       expect(find.text(vi.offlineBanner), findsNothing);
       expect(
-        find.descendant(of: _banner, matching: find.byIcon(Icons.warning)),
+        find.descendant(
+          of: _banner,
+          matching: find.byIcon(Symbols.warning_rounded),
+        ),
         findsOneWidget,
       );
       final colors = tester.element(_banner).appColors;

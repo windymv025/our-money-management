@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_restart_scope.dart';
@@ -104,6 +105,9 @@ import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
+import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/common/category_icon.dart'
+    show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
@@ -2113,7 +2117,7 @@ Future<void> _changeRoleAndTransfer(
   expect(
     find.descendant(
       of: roleRow(l10n.roleEditor),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
     findsOneWidget,
   );
@@ -2136,7 +2140,7 @@ Future<void> _changeRoleAndTransfer(
     tester,
     find.descendant(
       of: roleRow(l10n.roleViewer),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
   );
   final viewer = await _readDocument(
@@ -2413,7 +2417,7 @@ Future<void> _switchHouseholds(
   await _tap(tester, find.byType(HouseholdSwitcher));
   await _pumpUntilFound(tester, inSheet(find.text(_householdName)));
   expect(inSheet(find.text(l10n.roleEditor)), findsOneWidget);
-  expect(inSheet(find.byIcon(Icons.check)), findsOneWidget);
+  expect(inSheet(find.byIcon(Symbols.check_rounded)), findsOneWidget);
   expect(inSheet(find.text(l10n.householdSwitcherCreate)), findsOneWidget);
   expect(inSheet(find.text(l10n.householdSwitcherJoin)), findsOneWidget);
   await takeScreenshot(binding, tester, '09g-switcher');
@@ -3945,7 +3949,23 @@ Future<void> _categories(
     _subcategoryName,
   );
   await tester.pumpAndSettle();
-  await takeScreenshot(binding, tester, '19b-category-form');
+  // Story 4.9: the icon picker, and the chosen icon on the form.
+  await _tap(tester, find.byKey(const ValueKey('category-form-icon')));
+  await _pumpUntilFound(tester, find.byKey(categoryIconSearchKey));
+  await takeScreenshot(binding, tester, '19b-category-form-icon-picker');
+  await _tap(tester, find.byKey(categoryIconTileKey('shopping-cart')));
+  await _pumpUntil(
+    tester,
+    () => find.byKey(categoryIconSearchKey).evaluate().isEmpty,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('category-form-icon')),
+      matching: find.byType(DuotoneIcon),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '19b-category-form-icon');
   await _tap(tester, find.byKey(const ValueKey('category-form-save')));
   await _pumpUntilFound(tester, find.byType(CategoriesBody));
   await _pumpUntilFound(tester, find.text(_subcategoryName));
@@ -4034,6 +4054,8 @@ Future<void> _categories(
   expect(child!['parent_id']!['stringValue'], foodId);
   expect(child['kind']!['stringValue'], 'expense');
   expect(child['hidden']!['booleanValue'], isTrue);
+  // Story 4.9: the key picked in the icon picker reached the server.
+  expect(child['icon']!['stringValue'], 'shopping-cart');
   expect(child['server_updated_at']!['timestampValue'], isA<String>());
   Map<String, Object?>? display;
   final displayDeadline = DateTime.now().add(const Duration(seconds: 20));
@@ -5627,7 +5649,7 @@ Future<void> _bookRangeAndCalendar(
   expect(
     find.descendant(
       of: find.byKey(const ValueKey('book-range-period')),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
     findsOneWidget,
   );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
@@ -275,14 +276,14 @@ void main() {
     await tapShown(tester, _key('account-detail-adjust'));
     await typeOnKeypad(tester, '5');
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text(vi.discardChangesTitle), findsOneWidget);
     await tester.tap(find.text(vi.discardChangesKeepEditing));
     await tester.pumpAndSettle();
     expect(currentPath(router), _adjustPath);
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     await tester.tap(_key('balance-adjustment-discard'));
     await tester.pumpAndSettle();
@@ -293,7 +294,7 @@ void main() {
     final router = await _pump(tester, _server());
     await tapShown(tester, _key('account-detail-adjust'));
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text(vi.discardChangesTitle), findsNothing);
     expect(currentPath(router), _detailPath);

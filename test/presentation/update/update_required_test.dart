@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_version.dart';
@@ -348,7 +349,9 @@ void main() {
       final colors = readDesignFrontmatter()['colors'] as YamlMap;
       final onSurfaceVariant = parseHexColor('${colors['on-surface-variant']}');
       final onSurface = parseHexColor('${colors['on-surface']}');
-      final icon = tester.widget<Icon>(find.byIcon(Icons.system_update));
+      final icon = tester.widget<Icon>(
+        find.byIcon(Symbols.system_update_rounded),
+      );
       expect(icon.size, 48);
       expect(icon.color, onSurfaceVariant);
       final title = tester.widget<Text>(find.text(vi.updateRequiredTitle));
