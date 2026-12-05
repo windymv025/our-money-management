@@ -2265,13 +2265,13 @@ So that app trông chuyên nghiệp, dễ chịu và hợp gu của tôi.
 
 **Given** `flex_color_scheme` 9.0.0 (ghim đúng phiên bản, dùng chung `material_ui`)
 **When** dựng theme sáng và tối
-**Then** `ThemeData` được tạo bằng `FlexThemeData.light`/`dark` từ `FlexScheme` của chủ đề đang chọn, mặc định `FlexScheme.deepBlue`; mọi tham số của `flex_color_scheme` (surface mode, blend level, sub-theme) nằm ở một chỗ trong `lib/presentation/theme/` và dùng chung cho mọi chủ đề; bo góc và viền theo token radius của DESIGN.md (FR-25, DESIGN §Chủ đề màu)
+**Then** `ThemeData` được tạo bằng `FlexThemeData.light`/`dark` từ `FlexScheme` của chủ đề đang chọn, mặc định `FlexScheme.deepBlue`; mọi tham số của `flex_color_scheme` (surface mode, blend level, sub-theme) nằm ở một chỗ trong `lib/presentation/theme/` và dùng chung cho mọi chủ đề; ngoại lệ duy nhất: sakura được chỉnh riêng `primary`/`on-primary` (và cặp container nếu cần), vẫn giữ tông hồng, chỉ đậm hoặc nhạt vừa đủ để đạt ngưỡng tương phản (quyết định của chủ sản phẩm, 05/12/2026); bo góc và viền theo token radius của DESIGN.md (FR-25, DESIGN §Chủ đề màu)
 **And** các token mang nghĩa (Thu, Chi, Chuyển khoản, chờ đồng bộ, biểu đồ, lỗi) vẫn lấy từ file token, không đổi theo chủ đề; màu thương hiệu và màu nền lấy từ `ColorScheme` của chủ đề, không còn mã hex riêng
 
 **Given** danh sách chủ đề app cho chọn
 **When** chạy test độ tương phản
 **Then** với mỗi chủ đề, ở cả sáng lẫn tối, mọi cặp bắt buộc ở DESIGN §Độ tương phản đều đạt ngưỡng, kể cả chữ Thu/Chi trên `surface` và `surface-container-lowest`; chủ đề không đạt thì không có trong danh sách (UX-DR14–UX-DR18)
-**And** 5 chủ đề miễn phí (deepBlue, bigStone, money, indigoM3, sakura) bắt buộc phải đạt; nếu một chủ đề không đạt thì dừng story ở trạng thái blocked và báo chủ sản phẩm, không tự thay chủ đề khác
+**And** 5 chủ đề miễn phí (deepBlue, bigStone, money, indigoM3, sakura) bắt buộc phải đạt. Quyết định của chủ sản phẩm (05/12/2026), sau lần đo đầu với `levelSurfacesLowScaffold`, blend 4 (deepBlue tối `on-primary`/`primary` 3.48; bigStone tối `primary`/`surface-container-lowest` 4.29; sakura sáng 3.89 và 3.82, tối 3.73): chọn lại tham số dùng chung (surface mode, blend level, blendOnLevel) sao cho cả 5 đạt, ghi tham số đã chọn và bảng đo vào spec; sakura chỉnh màu riêng như AC trên. Không thay chủ đề khác vào danh sách miễn phí; chỉ dừng ở trạng thái blocked nếu sau hai cách này vẫn còn chủ đề miễn phí không đạt
 
 **Given** Cài đặt › Hiển thị (S34)
 **When** mở "Chủ đề màu"
