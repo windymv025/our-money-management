@@ -2460,6 +2460,10 @@
   "@recordTransferSameCurrency": {
     "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
   },
+  "recordTransferZonePair": "Để chuyển vào Quỹ riêng, chọn Quỹ riêng của bạn cho cả Nguồn và Đích",
+  "@recordTransferZonePair": {
+    "description": "Reason Save is off when editing a transfer between two shared accounts after only one side was changed to the user's own private fund: the shared book takes no new private fund side, so both sides must be the user's private funds to move it into their private zone (Story 6.5)."
+  },
   "homeRecentHeading": "Giao dịch gần đây",
   "@homeRecentHeading": {
     "description": "Heading of the recent transactions block on Home."

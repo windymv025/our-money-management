@@ -252,6 +252,61 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             ZoneEdit.refused;
   }
 
+  /// Whether a picker of the transfer being edited offers [accountId] as
+  /// its source (or [toAccountId] as its destination): the writer takes
+  /// it with the other side as it is now ([_takesEdit]), or, for a
+  /// transfer stored between two shared accounts, with some other account
+  /// on that side. Such a transfer moves into the private zone only with
+  /// an own private fund on each side, so the first one picked makes a
+  /// pair the writer refuses until the second one is ([_reason] keeps
+  /// "Lưu" off meanwhile).
+  bool _offersForTransfer(
+    LedgerSnapshot snapshot, {
+    String? accountId,
+    String? toAccountId,
+  }) {
+    final source = accountId;
+    final destination = toAccountId;
+    bool shared(AccountRef side) =>
+        side is Owned && !isOwnPrivate(snapshot, side.accountId);
+    final betweenShared = switch (_stored(snapshot)) {
+      Transfer(:final from, :final to) => shared(from) && shared(to),
+      _ => false,
+    };
+    if (source != null) {
+      return _takesEdit(
+            snapshot,
+            accountId: source,
+            toAccountId: _toAccountId,
+          ) ||
+          betweenShared &&
+              pickableAccounts(snapshot).any(
+                (other) =>
+                    other.id != source &&
+                    _takesEdit(
+                      snapshot,
+                      accountId: source,
+                      toAccountId: other.id,
+                    ),
+              );
+    }
+    return _takesEdit(
+          snapshot,
+          accountId: _accountId,
+          toAccountId: destination,
+        ) ||
+        betweenShared &&
+            pickableAccounts(snapshot).any(
+              (other) =>
+                  other.id != destination &&
+                  _takesEdit(
+                    snapshot,
+                    accountId: other.id,
+                    toAccountId: destination,
+                  ),
+            );
+  }
+
   /// "Điều chỉnh số dư" when [categoryId] is the category of the balance
   /// adjustment being edited: an editor's adjustment of their own private
   /// fund has no category document (Story 6.2). Otherwise `null`.
@@ -793,7 +848,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Opens the account picker for the account of an income or expense, or
   /// the source of a transfer. When editing, it lists only the accounts
-  /// the writer takes for the edit ([_takesEdit]).
+  /// the writer takes for the edit ([_takesEdit], [_offersForTransfer]).
   Future<void> _pickAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
@@ -801,7 +856,6 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   ) async {
     final l10n = AppLocalizations.of(context);
     final transfer = _kind == TransactionKind.transfer;
-    final toAccountId = _toAccountId;
     final id = await showAccountPicker(
       context,
       snapshot: snapshot,
@@ -810,13 +864,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       canCreate: household.can(HouseholdPermission.manageAccountsAndCategories),
       selectedId: _accountId,
       title: transfer ? l10n.recordPickFrom : null,
-      offers: _editing
-          ? (account) => _takesEdit(
-              snapshot,
-              accountId: account.id,
-              toAccountId: transfer ? toAccountId : null,
-            )
-          : null,
+      offers: !_editing
+          ? null
+          : transfer
+          ? (account) => _offersForTransfer(snapshot, accountId: account.id)
+          : (account) => _takesEdit(snapshot, accountId: account.id),
     );
     if (!mounted || id == null) return;
     if (id == createAccountChoice) {
@@ -830,7 +882,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// source shows there, off, with "Đang là Nguồn". A new transfer also
   /// offers the private funds of the other members who take transfers
   /// (Story 6.3). When editing, it lists only the accounts the writer takes
-  /// for the edit ([_takesEdit]).
+  /// for the edit ([_offersForTransfer]).
   Future<void> _pickToAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
@@ -849,11 +901,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       disabledId: accountId,
       disabledReason: l10n.recordToIsFrom,
       offers: _editing
-          ? (account) => _takesEdit(
-              snapshot,
-              accountId: accountId,
-              toAccountId: account.id,
-            )
+          ? (account) => _offersForTransfer(snapshot, toAccountId: account.id)
           : null,
       memberFunds: _editing ? const [] : _memberFunds(),
       selectedMemberFund: _toMemberFund,
@@ -939,7 +987,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// wins over editing). Income and expense: the amount, the category, the
   /// account. A transfer: the amount, an amount not above 0, the source,
   /// the destination, a destination in another currency than the source
-  /// (transfers across currencies come in Epic 7), the fee, a negative fee,
+  /// (transfers across currencies come in Epic 7), when editing a pair of
+  /// accounts the writer refuses (half way through a move into the
+  /// private zone), the fee, a negative fee,
   /// a fee without a category, and when editing a fee typed for a transfer
   /// whose fee an earlier edit removed ([UpdateTransfer] cannot add it
   /// back).
@@ -971,12 +1021,20 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final toAccountId = _toAccountId;
     final toMemberFund = _toMemberFund;
     if (toMemberFund != null) {
+      final targets = [
+        for (final target in _memberFunds())
+          if (target.membershipId == toMemberFund) target,
+      ];
+      // A new transfer, once the members are loaded: only while that
+      // member still takes transfers (they left or stopped meanwhile).
+      if (!_editing &&
+          targets.isEmpty &&
+          ref.read(householdMembersProvider).hasValue) {
+        return l10n.recordPickTo;
+      }
       // The currency the member's default receiving fund published, when
       // known (Story 6.3).
-      final currency = [
-        for (final target in _memberFunds())
-          if (target.membershipId == toMemberFund) target.currency,
-      ].firstOrNull;
+      final currency = targets.firstOrNull?.currency;
       if (currency != null && currency != amount.currency) {
         return l10n.recordTransferSameCurrency;
       }
@@ -984,6 +1042,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       return l10n.recordPickTo;
     } else if (snapshot.account(toAccountId)?.currency != amount.currency) {
       return l10n.recordTransferSameCurrency;
+    } else if (!_takesEdit(
+      snapshot,
+      accountId: _accountId,
+      toAccountId: toAccountId,
+    )) {
+      // Half way through moving a transfer into the private zone
+      // ([_offersForTransfer]).
+      return l10n.recordTransferZonePair;
     }
     switch (_feeOf(language)) {
       case Err(:final error):

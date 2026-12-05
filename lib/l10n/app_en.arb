@@ -480,6 +480,7 @@
   "recordFeeNegative": "The fee can't be negative",
   "recordTransferAmountPositive": "A transfer amount must be more than 0",
   "recordTransferSameCurrency": "The source and the destination need the same currency",
+  "recordTransferZonePair": "To move it into your private funds, choose your private funds for both the source and the destination",
   "homeRecentHeading": "Recent transactions",
   "homeRecentSeeAll": "See all in Book",
   "homeRecentEmpty": "No transactions yet.",

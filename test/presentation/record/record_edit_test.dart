@@ -639,7 +639,35 @@ void main() {
       expect(swap.tooltip, vi.recordSwap);
       await tapShown(tester, find.byKey(recordTo));
       expect(_accountRow(bookWalletId), findsOneWidget);
-      expect(_accountRow(_fundA), findsNothing);
+      expect(_accountRow(_fundA), findsOneWidget);
+    });
+
+    testWidgets('a transfer between shared accounts the user recorded moves '
+        'into their private zone with an own fund on each side; "Lưu" is '
+        'off half way (Story 6.5)', (tester) async {
+      final server = bookServer();
+      _seedFunds(server);
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-ck');
+
+      await tapShown(tester, find.byKey(recordFrom));
+      expect(_accountRow(_fundA), findsOneWidget);
+      expect(_accountRow(_fundB), findsOneWidget);
+      await tapShown(tester, _accountRow(_fundA));
+      expect(_reason(tester), vi.recordTransferZonePair);
+
+      await tapShown(tester, find.byKey(recordTo));
+      expect(_accountRow(_fundB), findsOneWidget);
+      await tapShown(tester, _accountRow(_fundB));
+      expect(find.byKey(recordSaveReason), findsNothing);
+      await tapShown(tester, find.byKey(recordSave));
+
+      expect(storedTransaction(server, 'tx-ck')!['moved'], isTrue);
+      final moved = server.document(
+        '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+        '$transactionsCollection/tx-ck',
+      )!;
+      expect(moved['account_id'], _fundA);
+      expect(moved['to_account_id'], _fundB);
     });
   });
 }

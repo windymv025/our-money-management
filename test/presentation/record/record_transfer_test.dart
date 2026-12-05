@@ -492,6 +492,36 @@ void main() {
       expect(saveEnabled(tester), isFalse);
       expect(_reason(tester), vi.recordTransferSameCurrency);
     });
+
+    testWidgets('the member stops taking transfers after being chosen: '
+        '"Lưu" is off, asking for a Đích', (tester) async {
+      final members = FakeMembersRepository();
+      seedLastUsed(server, bankId);
+      await pumpRecord(
+        tester,
+        server,
+        location: '/transaction/new/transfer',
+        members: members,
+      );
+      await typeOnKeypad(tester, '200k');
+      await tapShown(tester, find.byKey(recordTo));
+      await tapShown(tester, memberRow);
+      expect(saveEnabled(tester), isTrue);
+
+      members.emitMembers([
+        testOwnerMember,
+        const HouseholdMember(
+          uid: 'uid-lan',
+          displayName: 'Lan',
+          role: HouseholdRole.editor,
+          status: MemberStatus.active,
+          membershipId: lanMembershipId,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(saveEnabled(tester), isFalse);
+      expect(_reason(tester), vi.recordPickTo);
+    });
   });
 
   testWidgets('the Đích picker shows Nguồn off, read "Đang là Nguồn"; a tap '
