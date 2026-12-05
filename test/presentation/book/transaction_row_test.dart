@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -74,6 +75,23 @@ void main() {
     );
     expect(_inRow('tx-chi', find.byType(CategoryIcon)), findsOneWidget);
     expect(_inRow('tx-chi', find.text('Đ')), findsOneWidget);
+  });
+
+  testWidgets('an expense whose category has an icon shows it, not the '
+      'first letter', (tester) async {
+    final base = bookLedger();
+    final snapshot = LedgerSnapshot(
+      accounts: base.accounts,
+      categories: [
+        for (final c in base.categories)
+          if (c.id == bookMarketId) c.copyWith(icon: 'fork-knife') else c,
+      ],
+      transactions: base.transactions,
+    );
+    await pumpBook(tester, ledger: TestLedger(snapshot));
+
+    expect(_inRow('tx-chi', find.byType(DuotoneIcon)), findsOneWidget);
+    expect(_inRow('tx-chi', find.text('Đ')), findsNothing);
   });
 
   testWidgets('a transfer: "Techcombank → MoMo", the transfer tag, no sign, '
