@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -312,6 +313,7 @@ void main() {
         'members',
         'account_groups',
         'accounts',
+        'default_receiving_fund_id',
         'categories',
         'transactions',
         'templates',
@@ -615,6 +617,71 @@ void main() {
         const AccountRef.privateFundOf('2'),
       );
       expect(accountBalances(snapshot), accountBalances(ledger()));
+    });
+  });
+
+  group('the default receiving fund (Story 6.4)', () {
+    LedgerSnapshot withZone(String? fundId) => LedgerSnapshot(
+      accounts: _fullLedger().accounts,
+      privateZone: PrivateZone(
+        membershipId: _me,
+        defaultReceivingFundId: fundId,
+      ),
+    );
+
+    test('is written right after the accounts and reads back as the '
+        "reader's private zone", () {
+      final text = _encode(withZone('P'));
+
+      expect(_document(text)['default_receiving_fund_id'], 'P');
+      expect(
+        _decode(text).snapshot.privateZone,
+        const PrivateZone(membershipId: _me, defaultReceivingFundId: 'P'),
+      );
+      // The membership of the zone is never in the file.
+      expect(text, isNot(contains(_me)));
+    });
+
+    test('is null with no zone, or a zone without one, and reads back as '
+        'no private zone', () {
+      for (final snapshot in [_fullLedger(), withZone(null)]) {
+        final text = _encode(snapshot);
+
+        expect(
+          _document(text).containsKey('default_receiving_fund_id'),
+          isTrue,
+        );
+        expect(_document(text)['default_receiving_fund_id'], isNull);
+        expect(_decode(text).snapshot.privateZone, isNull);
+      }
+    });
+
+    test('a file made before it, without the key, still reads', () {
+      final document = _document(_encode(withZone('P')))
+        ..remove('default_receiving_fund_id');
+
+      final read = _decode(jsonEncode(document));
+
+      expect(read.snapshot.privateZone, isNull);
+      expect(read.snapshot.accounts, hasLength(_fullLedger().accounts.length));
+    });
+
+    test('a value that is not text is refused', () {
+      for (final value in [
+        1,
+        true,
+        <Object?>['P'],
+        <String, Object?>{},
+      ]) {
+        final document = _document(_encode(withZone('P')))
+          ..['default_receiving_fund_id'] = value;
+
+        expect(
+          decodeLedgerJson(jsonEncode(document), membershipId: _me),
+          const Err<LedgerJson, Failure>(InvalidDataFailure()),
+          reason: '$value',
+        );
+      }
     });
   });
 

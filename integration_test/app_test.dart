@@ -3278,6 +3278,38 @@ Future<void> _funds(
   expect(toLan['account_id']!['stringValue'], sharedFundId);
   expect(toLan['amount']!['integerValue'], '30000');
   await takeScreenshot(binding, tester, '18f-transfer-to-member-fund');
+
+  // Story 6.4: Lan's own private fund and an expense in it, written to her
+  // private zone on the server as her device would write them (skipping
+  // the rules, as a seed does). The
+  // owner's device never reads them: Home and the book show neither the
+  // note nor the fund's name, only "Quỹ riêng của Lan E2E" on the transfer
+  // and the note "Không gồm Quỹ riêng của người khác".
+  final lanFundId = newId();
+  final lanExpenseId = newId();
+  await _writeLanPrivateExpense(
+    householdId,
+    lanMembership,
+    fundId: lanFundId,
+    expenseId: lanExpenseId,
+    categoryId: privateExpense['category_id']!['stringValue']! as String,
+  );
+  await Future<void>.delayed(const Duration(seconds: 2));
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.textContaining(_lanPrivateNote), findsNothing);
+  expect(find.textContaining(_lanPrivateFundName), findsNothing);
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, lanRowTitle);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.textContaining(_lanPrivateNote), findsNothing);
+  expect(find.textContaining(_lanPrivateFundName), findsNothing);
+  final ownerLedger = container.read(ledgerStoreProvider)!.current.snapshot;
+  expect(ownerLedger.account(lanFundId), isNull);
+  expect(ownerLedger.transaction(lanExpenseId), isNull);
+  await takeScreenshot(binding, tester, '18g-private-fund-sealed');
   // Lan leaves again, as the flow had no such member.
   await _setStatus(householdId, _lanUid, 'removed');
   await _setMembershipStatus(householdId, lanMembership, 'removed');
@@ -6030,6 +6062,24 @@ Future<void> _export(
   for (final id in rows) {
     expect(lines.where((line) => line.endsWith(',$id')), hasLength(1));
   }
+  // Story 6.4: the transfer to Lan's private funds (Story 6.3) is "Quỹ
+  // riêng" in the file, never with a name or her membership ID.
+  final toMemberFunds = [
+    for (final transaction in shown)
+      if (transaction case final Transfer transfer
+          when transfer.to is PrivateFundOf)
+        transfer,
+  ];
+  expect(toMemberFunds, isNotEmpty);
+  final csvText = [for (final file in csv) utf8.decode(file.bytes)].join('\n');
+  for (final transfer in toMemberFunds) {
+    final line = lines.singleWhere((line) => line.endsWith(',${transfer.id}'));
+    expect(line, contains(',${l10n.exportPrivateFund},'));
+    final membershipId = (transfer.to as PrivateFundOf).membershipId;
+    expect(csvText, isNot(contains(membershipId)));
+  }
+  expect(csvText, isNot(contains(l10n.bookPrivateFundOf(_lanName))));
+  expect(csvText, isNot(contains(l10n.bookPrivateFundOf('').trim())));
 
   // 3. Báo cáo › Xuất, Excel: one workbook of four sheets.
   await goTab(AppDestination.reports);
@@ -6100,6 +6150,29 @@ Future<void> _export(
     {for (final transaction in ledger.transactions) transaction.id},
   );
   expect(accountBalances(read), accountBalances(ledger));
+  // Story 6.4: the transfer to Lan's private funds is `pf:<n>`, never her
+  // membership ID or name; the exporter's own private fund (Story 6.1,
+  // deleted since) is in the file, in the private zone.
+  final jsonText = utf8.decode(json.bytes);
+  final document = jsonDecode(jsonText) as Map<String, Object?>;
+  Iterable<Map<String, Object?>> entities(String key) =>
+      (document[key]! as List<Object?>).cast<Map<String, Object?>>();
+  for (final transfer in toMemberFunds) {
+    final stored = entities('transactions')
+        .singleWhere((item) => item['id'] == transfer.id);
+    expect(stored['to_account_id'], startsWith(privateFundAliasPrefix));
+    final membershipId = (transfer.to as PrivateFundOf).membershipId;
+    expect(jsonText, isNot(contains(membershipId)));
+  }
+  expect(jsonText, isNot(contains(l10n.bookPrivateFundOf(_lanName))));
+  expect(jsonText, isNot(contains(l10n.bookPrivateFundOf('').trim())));
+  final ownFunds = entities('accounts')
+      .where((item) => item['name'] == _privateFundName);
+  expect(ownFunds, isNotEmpty);
+  expect(ownFunds.map((item) => item['zone']), everyElement('private'));
+  // Its only private fund is deleted, so it has no default receiving fund.
+  expect(document.containsKey('default_receiving_fund_id'), isTrue);
+  expect(document['default_receiving_fund_id'], isNull);
 
   // Back to the hub.
   router.go(AppRoutes.household);
@@ -7614,6 +7687,96 @@ const String _lanUid = 'e2e-lan';
 
 /// The display name of [_lanUid].
 const String _lanName = 'Lan E2E';
+
+/// The name of the private fund of [_lanUid] (Story 6.4).
+const String _lanPrivateFundName = 'Quỹ bí mật của Lan E2E';
+
+/// The note of the expense in [_lanPrivateFundName] (Story 6.4).
+const String _lanPrivateNote = 'Chi riêng của Lan E2E';
+
+/// Writes the private fund [fundId] ([_lanPrivateFundName]) of membership
+/// [membershipId] ([_lanUid]) and an expense [expenseId] of 77.000 ₫ in it
+/// today, in [categoryId], with the note [_lanPrivateNote], to that
+/// member's private zone of household [householdId] on the Emulator: the
+/// documents her device would write, skipping the rules as a Command or a
+/// seed does (Story 6.4).
+Future<void> _writeLanPrivateExpense(
+  String householdId,
+  String membershipId, {
+  required String fundId,
+  required String expenseId,
+  required String categoryId,
+}) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  final today = DateTime.now();
+  final day = CalendarDay(today.year, today.month, today.day);
+  Map<String, Object?> text(String value) => {'stringValue': value};
+  Map<String, Object?> time(String value) => {'timestampValue': value};
+  Map<String, Object?> stamp() => {
+    'write_op': text('create'),
+    'write_id': text(newId()),
+    'edited_at': time(now),
+    'updated_by': text(_lanUid),
+    'schema_version': {'integerValue': '1'},
+    'created_by': text(_lanUid),
+    'created_at': time(now),
+  };
+  final zone =
+      'projects/$emulatorProjectId/databases/(default)/documents/'
+      '$householdsCollection/$householdId/private/$membershipId';
+  final serverTime = [
+    {'fieldPath': 'server_updated_at', 'setToServerValue': 'REQUEST_TIME'},
+  ];
+  final response = await http.post(
+    Uri.parse('$_firestoreRest:commit'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'writes': [
+        {
+          'update': {
+            'name': '$zone/accounts/$fundId',
+            'fields': {
+              'id': text(fundId),
+              'name': text(_lanPrivateFundName),
+              'type': text('fund'),
+              'initial_balance': {'integerValue': '500000'},
+              'currency': text('VND'),
+              'group_id': {'nullValue': null},
+              'linked_account_id': {'nullValue': null},
+              'include_in_total': {'booleanValue': true},
+              'hidden': {'booleanValue': false},
+              'sort_order': {'integerValue': '0'},
+              'deleted_at': {'nullValue': null},
+              ...stamp(),
+            },
+          },
+          'updateTransforms': serverTime,
+        },
+        {
+          'update': {
+            'name': '$zone/transactions/$expenseId',
+            'fields': {
+              'id': text(expenseId),
+              'kind': text('expense'),
+              'amount': {'integerValue': '77000'},
+              'currency': text('VND'),
+              'occurred_on': text(day.iso),
+              'occurred_at': time(now),
+              'account_id': text(fundId),
+              'category_id': text(categoryId),
+              'note': text(_lanPrivateNote),
+              'tags': {'arrayValue': <String, Object?>{}},
+              'origin': text('normal'),
+              ...stamp(),
+            },
+          },
+          'updateTransforms': serverTime,
+        },
+      ],
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
 
 /// Adds [uid] (by default [_syncMemberUid], named [name]) to household
 /// [householdId] as an active editor, with a new membership, on the
