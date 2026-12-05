@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -155,7 +156,7 @@ class TransactionDetailPanel extends StatelessWidget {
                           IconButton(
                             key: const ValueKey('transaction-detail-close'),
                             tooltip: l10n.commonClose,
-                            icon: const Icon(Icons.close),
+                            icon: const Icon(Symbols.close_rounded),
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                         ],

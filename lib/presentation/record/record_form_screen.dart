@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -1633,7 +1634,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                     child: TextButton.icon(
                       key: const ValueKey('record-form-hide-keypad'),
                       onPressed: () => setState(() => _keypadOpen = false),
-                      icon: const Icon(Icons.keyboard_hide),
+                      icon: const Icon(Symbols.keyboard_hide_rounded),
                       label: Text(l10n.recordHideKeypad),
                     ),
                   ),
@@ -1679,7 +1680,7 @@ class _PanelFrame extends StatelessWidget {
               key: const ValueKey('record-form-panel-close'),
               onPressed: onClose,
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: const Icon(Icons.close),
+              icon: const Icon(Symbols.close_rounded),
               color: colors.onSurfaceVariant,
             ),
           ],

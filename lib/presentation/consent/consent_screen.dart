@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -75,7 +76,7 @@ class ConsentScreen extends ConsumerWidget {
               link: true,
               child: TextButton.icon(
                 onPressed: () => unawaited(openPrivacyPolicy(context, ref)),
-                icon: const Icon(Icons.open_in_new),
+                icon: const Icon(Symbols.open_in_new_rounded),
                 label: Text(l10n.consentPolicyLink),
               ),
             ),

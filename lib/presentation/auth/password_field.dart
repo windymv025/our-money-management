@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/field_error.dart';
@@ -127,7 +128,11 @@ class _PasswordFieldState extends State<PasswordField> {
         suffixIcon: IconButton(
           onPressed: () => setState(() => _obscured = !_obscured),
           tooltip: _obscured ? l10n.authShowPassword : l10n.authHidePassword,
-          icon: Icon(_obscured ? Icons.visibility : Icons.visibility_off),
+          icon: Icon(
+            _obscured
+                ? Symbols.visibility_rounded
+                : Symbols.visibility_off_rounded,
+          ),
         ),
       ),
       textInputAction: TextInputAction.done,

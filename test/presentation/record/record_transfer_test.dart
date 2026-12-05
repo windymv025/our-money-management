@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -399,7 +400,7 @@ void main() {
       expect(
         find.descendant(
           of: memberRow,
-          matching: find.byIcon(Icons.lock_outline),
+          matching: find.byIcon(Symbols.lock_rounded),
         ),
         findsOneWidget,
       );

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_collapsed_groups_repository.dart';
@@ -532,7 +533,7 @@ void main() {
       final handle = find
           .descendant(
             of: find.byKey(const ValueKey('reorder-account-V')),
-            matching: find.byIcon(Icons.drag_handle),
+            matching: find.byIcon(Symbols.drag_handle_rounded),
           )
           .first;
       final above = tester
@@ -572,7 +573,7 @@ void main() {
       await tester.tap(find.text(vi.moneyAccountsReorder));
       await tester.pumpAndSettle();
       expect(find.text(vi.moneyAccountsReorderDone), findsOneWidget);
-      expect(find.byIcon(Icons.drag_handle), findsWidgets);
+      expect(find.byIcon(Symbols.drag_handle_rounded), findsWidgets);
       // The hidden account cannot move.
       expect(find.byKey(const ValueKey('reorder-account-M')), findsNothing);
 

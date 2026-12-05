@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
@@ -312,14 +313,14 @@ void main() {
       expect(
         find.descendant(
           of: _row(vi.languageVietnamese),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: _row(vi.languageEnglish),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsNothing,
       );
@@ -680,7 +681,7 @@ void main() {
 
       expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
       expect(
-        find.descendant(of: row, matching: find.byIcon(Icons.logout)),
+        find.descendant(of: row, matching: find.byIcon(Symbols.logout_rounded)),
         findsOneWidget,
       );
       expect(

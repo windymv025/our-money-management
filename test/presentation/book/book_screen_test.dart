@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -558,7 +559,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: row, matching: find.byIcon(Icons.history)),
+        find.descendant(
+          of: row,
+          matching: find.byIcon(Symbols.history_rounded),
+        ),
         findsOneWidget,
       );
       expect(

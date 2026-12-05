@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
@@ -99,7 +100,7 @@ class SyncRowNotice extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 1),
           child: Icon(
-            Icons.history,
+            Symbols.history_rounded,
             size: syncRowNoticeIconSize,
             color: colors.onSurfaceVariant,
           ),

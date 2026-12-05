@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/day_format.dart';
@@ -122,7 +123,7 @@ class PeriodCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.calendar_today_outlined,
+                        Symbols.calendar_today_rounded,
                         size: periodCardIconSize,
                         color: colors.primary,
                       ),
@@ -190,7 +191,7 @@ class PeriodCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _PeriodTile(
-                    icon: Icons.arrow_downward,
+                    icon: Symbols.arrow_downward_rounded,
                     iconColor: colors.income,
                     label: l10n.homePeriodIncome,
                     figure: Money(income, currency),
@@ -201,7 +202,7 @@ class PeriodCard extends StatelessWidget {
                 const SizedBox(width: AppSpacing.spaceSm),
                 Expanded(
                   child: _PeriodTile(
-                    icon: Icons.arrow_upward,
+                    icon: Symbols.arrow_upward_rounded,
                     iconColor: colors.expense,
                     label: l10n.homePeriodExpense,
                     figure: Money(expense, currency),

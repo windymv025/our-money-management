@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/app/app_restart_scope.dart';
@@ -2113,7 +2114,7 @@ Future<void> _changeRoleAndTransfer(
   expect(
     find.descendant(
       of: roleRow(l10n.roleEditor),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
     findsOneWidget,
   );
@@ -2136,7 +2137,7 @@ Future<void> _changeRoleAndTransfer(
     tester,
     find.descendant(
       of: roleRow(l10n.roleViewer),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
   );
   final viewer = await _readDocument(
@@ -2413,7 +2414,7 @@ Future<void> _switchHouseholds(
   await _tap(tester, find.byType(HouseholdSwitcher));
   await _pumpUntilFound(tester, inSheet(find.text(_householdName)));
   expect(inSheet(find.text(l10n.roleEditor)), findsOneWidget);
-  expect(inSheet(find.byIcon(Icons.check)), findsOneWidget);
+  expect(inSheet(find.byIcon(Symbols.check_rounded)), findsOneWidget);
   expect(inSheet(find.text(l10n.householdSwitcherCreate)), findsOneWidget);
   expect(inSheet(find.text(l10n.householdSwitcherJoin)), findsOneWidget);
   await takeScreenshot(binding, tester, '09g-switcher');
@@ -5627,7 +5628,7 @@ Future<void> _bookRangeAndCalendar(
   expect(
     find.descendant(
       of: find.byKey(const ValueKey('book-range-period')),
-      matching: find.byIcon(Icons.check),
+      matching: find.byIcon(Symbols.check_rounded),
     ),
     findsOneWidget,
   );

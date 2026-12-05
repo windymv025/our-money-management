@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -91,7 +92,7 @@ class SyncReviewBody extends ConsumerWidget {
     if (overwritten.isEmpty && review.rejected.isEmpty) {
       return EmptyState(
         key: const ValueKey('sync-review-empty'),
-        icon: Icons.task_alt,
+        icon: Symbols.task_alt_rounded,
         title: l10n.syncReviewEmptyTitle,
         body: l10n.syncReviewEmptyBody,
         padding: EdgeInsets.symmetric(horizontal: margin),
@@ -324,7 +325,7 @@ class RefusedChangeCard extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.error_outline, color: colors.error),
+                      Icon(Symbols.error_rounded, color: colors.error),
                       const SizedBox(width: AppSpacing.spaceSm),
                       Expanded(
                         child: Text(

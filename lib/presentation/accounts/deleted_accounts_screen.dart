@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -381,7 +382,7 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
             key: ValueKey('deleted-account-restore-${account.id}'),
             focusNode: _focus,
             onPressed: onPressed,
-            icon: const Icon(Icons.restore),
+            icon: const Icon(Symbols.restore_rounded),
             label: Text(l10n.trashRestore),
           ),
         ),

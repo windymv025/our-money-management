@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -294,7 +295,7 @@ class _CategoryRow extends StatelessWidget {
     final chevron = onToggle == null
         ? null
         : Icon(
-            open ? Icons.expand_less : Icons.expand_more,
+            open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
             color: colors.onSurfaceVariant,
           );
     final content = ConstrainedBox(

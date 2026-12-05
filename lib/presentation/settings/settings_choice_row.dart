@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -96,7 +97,7 @@ class SettingsChoiceRow extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.spaceMd),
                         if (selected)
-                          Icon(Icons.check, color: colors.primary)
+                          Icon(Symbols.check_rounded, color: colors.primary)
                         else
                           const SizedBox.square(dimension: 24),
                       ],

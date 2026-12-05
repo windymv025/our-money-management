@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -177,9 +178,9 @@ void main() {
       expect(_inSheet(find.text(text)), findsOneWidget, reason: text);
     }
     for (final icon in [
-      Icons.ios_share,
-      Icons.add_box_outlined,
-      Icons.check_circle_outline,
+      Symbols.ios_share_rounded,
+      Symbols.add_box_rounded,
+      Symbols.check_circle_rounded,
     ]) {
       expect(_inSheet(find.byIcon(icon)), findsOneWidget);
     }

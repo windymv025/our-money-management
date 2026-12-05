@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/domain/core/failure.dart';
@@ -83,7 +84,10 @@ void main() {
 
   /// Whether the role row titled [label] shows the check.
   bool isChecked(String label) => find
-      .descendant(of: roleRow(label), matching: find.byIcon(Icons.check))
+      .descendant(
+        of: roleRow(label),
+        matching: find.byIcon(Symbols.check_rounded),
+      )
       .evaluate()
       .isNotEmpty;
 

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -463,20 +464,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('templates-create')));
     await tester.pumpAndSettle();
     expect(find.byKey(_delete), findsNothing);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household/templates');
 
     await tester.tap(find.byKey(const ValueKey('templates-create')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_name), 'x');
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(find.text(_vi.discardChangesTitle), findsOneWidget);
     await tester.tap(find.text(_vi.discardChangesKeepEditing));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/template/new');
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text(_vi.discardChangesDiscard));
     await tester.pumpAndSettle();
@@ -500,7 +501,7 @@ void main() {
       location: '/template/new',
     );
     expect(find.byType(TemplateFormScreen), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Symbols.close_rounded));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/household/templates');
   });

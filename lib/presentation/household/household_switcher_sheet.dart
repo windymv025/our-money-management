@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -120,7 +121,7 @@ class HouseholdSwitcherSheet extends ConsumerWidget {
                         children: [
                           for (final choice in value)
                             _SheetRow(
-                              icon: Icons.house_outlined,
+                              icon: Symbols.house_rounded,
                               iconColor: colors.primary,
                               title: choice.name,
                               subtitle: roleLabel(l10n, choice.role),
@@ -141,14 +142,14 @@ class HouseholdSwitcherSheet extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.spaceXs),
                     const Divider(height: AppSpacing.spaceMd),
                     _SheetRow(
-                      icon: Icons.add,
+                      icon: Symbols.add_rounded,
                       iconColor: colors.onSurfaceVariant,
                       title: l10n.householdSwitcherCreate,
                       onTap: () =>
                           _closeAndGo(context, AppRoutes.createHousehold),
                     ),
                     _SheetRow(
-                      icon: Icons.vpn_key_outlined,
+                      icon: Symbols.vpn_key_rounded,
                       iconColor: colors.onSurfaceVariant,
                       title: l10n.householdSwitcherJoin,
                       onTap: () => _closeAndGo(context, AppRoutes.join),
@@ -234,7 +235,7 @@ class _SheetRow extends StatelessWidget {
                   if (selected ?? false) ...[
                     const SizedBox(width: AppSpacing.spaceSm),
                     ExcludeSemantics(
-                      child: Icon(Icons.check, color: colors.primary),
+                      child: Icon(Symbols.check_rounded, color: colors.primary),
                     ),
                   ],
                 ],

@@ -1,6 +1,7 @@
 // What a transaction template shows besides its name (Story 3.14), shared
 // by the rows of S31 and the chips of the Home template row.
 
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -21,9 +22,9 @@ const double templateIconGlyphSize = 20;
 /// The glyph of a template of [kind]: the arrows of the quick record
 /// buttons.
 IconData templateKindIcon(TransactionKind kind) => switch (kind) {
-  TransactionKind.income => Icons.arrow_downward,
-  TransactionKind.expense => Icons.arrow_upward,
-  TransactionKind.transfer => Icons.swap_horiz,
+  TransactionKind.income => Symbols.arrow_downward_rounded,
+  TransactionKind.expense => Symbols.arrow_upward_rounded,
+  TransactionKind.transfer => Symbols.swap_horiz_rounded,
 };
 
 /// The name of account [id] when it is in [snapshot] and not deleted,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -976,7 +977,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             key: const ValueKey('account-form-delete'),
             style: OutlinedButton.styleFrom(foregroundColor: colors.error),
             onPressed: _busy ? null : () => unawaited(_delete()),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(Symbols.delete_rounded),
             label: Text(l10n.accountDelete),
           ),
         ),

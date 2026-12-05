@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -99,7 +100,7 @@ class SignOutDialog extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              Icons.error_outline,
+              Symbols.error_rounded,
               size: signOutProgressSize,
               color: colors.error,
             ),

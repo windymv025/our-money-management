@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -298,7 +299,7 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
                         onPressed: busy
                             ? null
                             : () => unawaited(_transfer(value)),
-                        icon: const Icon(Icons.swap_horiz),
+                        icon: const Icon(Symbols.swap_horiz_rounded),
                         label: Text(l10n.transferOwnershipAction),
                       ),
                     ),
@@ -317,7 +318,7 @@ class _MemberDetailBodyState extends ConsumerState<MemberDetailBody> {
                         onPressed: busy
                             ? null
                             : () => unawaited(_remove(value)),
-                        icon: const Icon(Icons.person_remove_outlined),
+                        icon: const Icon(Symbols.person_remove_rounded),
                         label: Text(l10n.memberRemoveAction),
                       ),
                     ),
@@ -354,7 +355,7 @@ class _MemberHeader extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: Icon(
-              Icons.person_outline,
+              Symbols.person_rounded,
               size: 40,
               color: colors.onSurfaceVariant,
             ),
@@ -425,7 +426,7 @@ class _RoleOptions extends StatelessWidget {
                   title: roleLabel(l10n, role),
                   subtitle: description,
                   trailing: ExcludeSemantics(
-                    child: Icon(Icons.check, color: colors.primary),
+                    child: Icon(Symbols.check_rounded, color: colors.primary),
                   ),
                 ),
               ),

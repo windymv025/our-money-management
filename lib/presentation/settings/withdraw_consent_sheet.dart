@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/consent/consent.dart';
@@ -172,8 +173,11 @@ class _WithdrawConsentSheetState extends ConsumerState<WithdrawConsentSheet> {
             key: const ValueKey('withdraw-consent-core'),
             title: l10n.withdrawConsentCoreTitle,
             subtitle: l10n.withdrawConsentCoreBody,
-            leading: Icon(Icons.no_accounts_outlined, color: colors.error),
-            trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            leading: Icon(Symbols.no_accounts_rounded, color: colors.error),
+            trailing: Icon(
+              Symbols.chevron_right_rounded,
+              color: colors.onSurfaceVariant,
+            ),
             enabled: !_busy,
             onTap: () => Navigator.of(context).pop(true),
           ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -406,7 +407,7 @@ class _TrashRowState extends ConsumerState<TrashRow> {
                       onPressed: _restoring
                           ? null
                           : () => unawaited(_restore()),
-                      icon: const Icon(Icons.restore),
+                      icon: const Icon(Symbols.restore_rounded),
                       label: Text(l10n.trashRestore),
                     ),
                   ),

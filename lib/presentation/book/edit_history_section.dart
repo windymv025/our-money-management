@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -274,7 +275,7 @@ class _HistoryBlock extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.history,
+                  Symbols.history_rounded,
                   size: editHistoryTagIconSize,
                   color: colors.onSurfaceVariant,
                 ),

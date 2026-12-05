@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -176,7 +177,7 @@ void main() {
     final icon = tester.widget<Icon>(
       find.descendant(of: find.byType(FieldError), matching: find.byType(Icon)),
     );
-    expect(icon.icon, Icons.error);
+    expect(icon.icon, Symbols.error_rounded);
     expect(icon.size, fieldErrorIconSize);
     expect(icon.color, AppColors.light.error);
   });

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/domain/core/failure.dart';
@@ -339,7 +340,7 @@ void main() {
         );
         expect(_textOf(tester, _periodValue), vi.createHouseholdPeriodDay(25));
         expect(_textOf(tester, _weekValue), vi.bookWeekday('7'));
-        expect(find.byIcon(Icons.chevron_right), findsNothing);
+        expect(find.byIcon(Symbols.chevron_right_rounded), findsNothing);
         final period = tester.getSemantics(_periodRow);
         expect(period.label, contains(vi.householdSettingsPeriodStart));
         expect(period.label, contains(vi.createHouseholdPeriodDay(25)));

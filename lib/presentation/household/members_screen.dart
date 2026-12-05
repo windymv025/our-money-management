@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -133,7 +134,7 @@ class MembersScreenBody extends ConsumerWidget {
                     alignment: AlignmentDirectional.centerStart,
                     child: FilledButton.icon(
                       onPressed: () => unawaited(showInviteSheet(context)),
-                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      icon: const Icon(Symbols.person_add_alt_rounded),
                       label: Text(l10n.inviteCreateAction),
                     ),
                   ),
@@ -354,7 +355,7 @@ class LeaveHouseholdSection extends ConsumerWidget {
                     },
               icon: busy == HouseholdExitReason.ended
                   ? progress
-                  : const Icon(Icons.logout),
+                  : const Icon(Symbols.logout_rounded),
               label: Text(l10n.leaveHouseholdAction),
             ),
             if (household.role == HouseholdRole.owner)
@@ -364,7 +365,7 @@ class LeaveHouseholdSection extends ConsumerWidget {
                 onPressed: busy != null ? null : delete,
                 icon: busy == HouseholdExitReason.deleted
                     ? progress
-                    : const Icon(Icons.delete_forever_outlined),
+                    : const Icon(Symbols.delete_forever_rounded),
                 label: Text(l10n.deleteHouseholdAction),
               ),
           ],
@@ -468,7 +469,7 @@ class LeaveOwnerSheet extends StatelessWidget {
                               child: TwoLineRow(
                                 leading: ExcludeSemantics(
                                   child: Icon(
-                                    Icons.person_outline,
+                                    Symbols.person_rounded,
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
@@ -476,7 +477,7 @@ class LeaveOwnerSheet extends StatelessWidget {
                                 subtitle: roleLabel(l10n, member.role),
                                 trailing: ExcludeSemantics(
                                   child: Icon(
-                                    Icons.chevron_right,
+                                    Symbols.chevron_right_rounded,
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
@@ -662,13 +663,16 @@ class _MemberRow extends StatelessWidget {
     final colors = context.appColors;
     final row = TwoLineRow(
       leading: ExcludeSemantics(
-        child: Icon(Icons.person_outline, color: colors.onSurfaceVariant),
+        child: Icon(Symbols.person_rounded, color: colors.onSurfaceVariant),
       ),
       title: memberLabel(l10n, member, isYou: isYou),
       subtitle: roleLabel(l10n, member.role),
       trailing: opensDetail
           ? ExcludeSemantics(
-              child: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              child: Icon(
+                Symbols.chevron_right_rounded,
+                color: colors.onSurfaceVariant,
+              ),
             )
           : null,
     );
@@ -775,7 +779,7 @@ class _InviteRow extends ConsumerWidget {
     return TwoLineRow(
       leading: ExcludeSemantics(
         child: Icon(
-          Icons.mail_outline,
+          Symbols.mail_rounded,
           color: context.appColors.onSurfaceVariant,
         ),
       ),
@@ -972,7 +976,7 @@ class _RoleChoice extends StatelessWidget {
                     title: roleLabel(l10n, role),
                     subtitle: description,
                     trailing: Icon(
-                      Icons.chevron_right,
+                      Symbols.chevron_right_rounded,
                       color: context.appColors.onSurfaceVariant,
                     ),
                   ),
@@ -1114,12 +1118,12 @@ class _InviteResult extends ConsumerWidget {
             ),
             OutlinedButton.icon(
               onPressed: onCopy,
-              icon: const Icon(Icons.copy),
+              icon: const Icon(Symbols.content_copy_rounded),
               label: Text(l10n.inviteCopyAction),
             ),
             FilledButton.icon(
               onPressed: onShare,
-              icon: const Icon(Icons.share),
+              icon: const Icon(Symbols.share_rounded),
               label: Text(l10n.inviteShareAction),
             ),
           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -595,7 +596,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                               returnFocus: _editFocus,
                             ),
                           ),
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Symbols.edit_rounded),
                     label: Text(l10n.transactionDetailEdit),
                   ),
                   OutlinedButton.icon(
@@ -603,7 +604,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                     onPressed: _deleting
                         ? null
                         : () => unawaited(_delete(entry)),
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Symbols.delete_rounded),
                     label: Text(l10n.commonDelete),
                   ),
                 ],
@@ -615,7 +616,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                         : () => unawaited(
                             _repin(transaction, repinTo, pinnedFundId),
                           ),
-                    icon: const Icon(Icons.lock_outline),
+                    icon: const Icon(Symbols.lock_rounded),
                     label: Text(l10n.transactionDetailRepin),
                   ),
               ],

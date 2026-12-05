@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
@@ -199,7 +200,7 @@ Future<void> _openFromSidebar(
   await tester.tap(
     find.descendant(
       of: find.byType(AppSidebarNav),
-      matching: find.byIcon(Icons.more_vert),
+      matching: find.byIcon(Symbols.more_vert_rounded),
     ),
   );
   await tester.pumpAndSettle();

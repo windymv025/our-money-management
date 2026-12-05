@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -199,7 +200,7 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
       decoration: InputDecoration(
         labelText: l10n.bookSearchLabel,
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(Symbols.search_rounded),
         suffixIcon: ValueListenableBuilder(
           valueListenable: _controller,
           builder: (context, value, _) => value.text.isEmpty
@@ -207,7 +208,7 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
               : IconButton(
                   key: const ValueKey('book-search-clear'),
                   tooltip: l10n.bookSearchClear,
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Symbols.close_rounded),
                   onPressed: () {
                     _controller.clear();
                     _changed('');
@@ -701,7 +702,7 @@ class _FilterChip extends StatelessWidget {
                     children: [
                       if (active) ...[
                         Icon(
-                          Icons.check,
+                          Symbols.check_rounded,
                           size: bookFilterChipIconSize,
                           color: foreground,
                         ),
@@ -716,7 +717,7 @@ class _FilterChip extends StatelessWidget {
                       if (!active) ...[
                         const SizedBox(width: AppSpacing.spaceXs),
                         Icon(
-                          Icons.expand_more,
+                          Symbols.expand_more_rounded,
                           size: bookFilterChipIconSize,
                           color: foreground,
                         ),
@@ -801,7 +802,7 @@ class _ClearButton extends StatelessWidget {
                   ),
                   child: Center(
                     child: Icon(
-                      Icons.close,
+                      Symbols.close_rounded,
                       size: bookFilterChipIconSize,
                       color: foreground,
                     ),
@@ -924,7 +925,7 @@ class BookNoMatch extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     return EmptyState(
       key: const ValueKey('book-no-match'),
-      icon: Icons.search_off,
+      icon: Symbols.search_off_rounded,
       title: l10n.bookNoMatchTitle,
       body: l10n.bookNoMatchBody,
       action: OutlinedButton(

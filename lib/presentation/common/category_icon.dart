@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -31,7 +32,7 @@ class CategoryIcon extends StatelessWidget {
     final Widget glyph;
     if (name == null) {
       glyph = Icon(
-        Icons.swap_horiz,
+        Symbols.swap_horiz_rounded,
         size: transferIconGlyphSize,
         color: colors.onSurfaceVariant,
       );

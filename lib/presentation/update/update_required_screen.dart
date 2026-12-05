@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -70,7 +71,7 @@ class _UpdateRequiredScreenState extends ConsumerState<UpdateRequiredScreen> {
       child: AuthPage(
         children: [
           Icon(
-            Icons.system_update,
+            Symbols.system_update_rounded,
             size: updateRequiredIconSize,
             color: colors.onSurfaceVariant,
           ),

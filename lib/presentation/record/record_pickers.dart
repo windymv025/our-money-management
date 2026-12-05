@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
@@ -266,7 +267,7 @@ class PickerRow extends StatelessWidget {
                   if (selected) ...[
                     const SizedBox(width: AppSpacing.spaceSm),
                     ExcludeSemantics(
-                      child: Icon(Icons.check, color: colors.primary),
+                      child: Icon(Symbols.check_rounded, color: colors.primary),
                     ),
                   ],
                 ],
@@ -413,7 +414,7 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
         children: [
           PickerRow(
             key: const ValueKey('category-picker-back'),
-            leading: const Icon(Icons.chevron_left),
+            leading: const Icon(Symbols.chevron_left_rounded),
             title: parent.name,
             semanticsLabel: l10n.recordCategoryBack(parent.name),
             onTap: () => setState(() => _open = null),
@@ -447,7 +448,9 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
               selected: _isSelected(entry),
               trailing: entry.children.isEmpty
                   ? null
-                  : const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                  : const ExcludeSemantics(
+                      child: Icon(Symbols.chevron_right_rounded),
+                    ),
               onTap: () => _tapParent(entry),
             ),
         ],
@@ -545,7 +548,7 @@ class _CategoryTile extends StatelessWidget {
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
-                                    Icons.check,
+                                    Symbols.check_rounded,
                                     size: 16,
                                     color: colors.onPrimary,
                                   ),
@@ -811,7 +814,7 @@ class AccountPickerSheet extends StatelessWidget {
                   key: ValueKey('account-picker-member-${target.membershipId}'),
                   leading: ExcludeSemantics(
                     child: Icon(
-                      Icons.lock_outline,
+                      Symbols.lock_rounded,
                       color: colors.onSurfaceVariant,
                     ),
                   ),

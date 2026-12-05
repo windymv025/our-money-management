@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -53,7 +54,7 @@ class BookMoreMenu extends ConsumerWidget {
     return PopupMenuButton<_BookMenuAction>(
       key: const ValueKey('book-more'),
       tooltip: l10n.bookMore,
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(Symbols.more_vert_rounded),
       onSelected: (action) => switch (action) {
         _BookMenuAction.export => unawaited(
           showExportSheet(context, viewedRange: range),

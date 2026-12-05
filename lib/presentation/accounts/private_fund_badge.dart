@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -52,7 +53,7 @@ class PrivateFundBadge extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.lock_outline,
+                Symbols.lock_rounded,
                 size: privateFundBadgeIconSize,
                 color: colors.onSurfaceVariant,
               ),

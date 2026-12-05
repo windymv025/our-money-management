@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
@@ -314,7 +315,7 @@ void main() {
       final handle = find
           .descendant(
             of: find.byKey(const ValueKey('reorder-category-H')),
-            matching: find.byIcon(Icons.drag_handle),
+            matching: find.byIcon(Symbols.drag_handle_rounded),
           )
           .first;
       final above = _top(

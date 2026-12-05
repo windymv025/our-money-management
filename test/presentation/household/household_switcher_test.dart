@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -121,7 +122,7 @@ void main() {
       expect(
         find.descendant(
           of: _switcher(),
-          matching: find.byIcon(Icons.expand_more),
+          matching: find.byIcon(Symbols.expand_more_rounded),
         ),
         findsOneWidget,
       );
@@ -177,11 +178,11 @@ void main() {
       expect(_inSheet(find.text(vi.roleOwner)), findsOneWidget);
 
       // Only the current household has the check, and is selected.
-      expect(_inSheet(find.byIcon(Icons.check)), findsOneWidget);
+      expect(_inSheet(find.byIcon(Symbols.check_rounded)), findsOneWidget);
       expect(
         find.descendant(
           of: _row('Nhà Minh'),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsOneWidget,
       );
@@ -246,8 +247,8 @@ void main() {
         households: FakeHouseholdRepository.owner(_minh),
       );
 
-      expect(_inSheet(find.byIcon(Icons.house_outlined)), findsOneWidget);
-      expect(_inSheet(find.byIcon(Icons.check)), findsOneWidget);
+      expect(_inSheet(find.byIcon(Symbols.house_rounded)), findsOneWidget);
+      expect(_inSheet(find.byIcon(Symbols.check_rounded)), findsOneWidget);
       expect(_inSheet(find.text(vi.householdSwitcherCreate)), findsOneWidget);
       expect(_inSheet(find.text(vi.householdSwitcherJoin)), findsOneWidget);
     });
@@ -337,11 +338,11 @@ void main() {
       expect(
         find.descendant(
           of: _row('Nhà Lan'),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsOneWidget,
       );
-      expect(_inSheet(find.byIcon(Icons.check)), findsOneWidget);
+      expect(_inSheet(find.byIcon(Symbols.check_rounded)), findsOneWidget);
     });
 
     testWidgets('a refused save keeps the household chosen', (tester) async {
@@ -442,7 +443,10 @@ void main() {
       expect(_inSheet(find.text('Nhà 2')), findsOneWidget);
       expect(_inSheet(find.text('Nhà Lan')), findsOneWidget);
       expect(
-        find.descendant(of: _row('Nhà 2'), matching: find.byIcon(Icons.check)),
+        find.descendant(
+          of: _row('Nhà 2'),
+          matching: find.byIcon(Symbols.check_rounded),
+        ),
         findsOneWidget,
       );
     });

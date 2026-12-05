@@ -1,6 +1,8 @@
 // Checks the layering rules of AD-1: only `lib/data/` and `lib/services/impl/`
 // may import the Firebase, Sentry, AdMob or RevenueCat SDKs, and
 // `lib/domain/` stays pure Dart (no Flutter, `material_ui` or `dart:ui`).
+// It also keeps the Flutter `Icons.*` set out of `lib/`: icons come from
+// `material_symbols_icons` (Story 4.8, UX-DR28).
 //
 // Usage: dart run tool/check_imports.dart [project_root]
 // Exits with code 1 and lists every violation when one is found.
@@ -26,7 +28,13 @@ const List<String> allowedFolders = ['lib/data/', 'lib/services/impl/'];
 final RegExp _directive = RegExp(r'\b(?:import|export)\b[^;]*;');
 final RegExp _uri = RegExp('''['"](package:[A-Za-z0-9_]+/|dart:ui['"])''');
 
-/// An SDK import in a file that may not import it.
+/// Marks a use of the Flutter `Icons.*` set, in place of a package name.
+const String flutterIconsUse = 'Icons.';
+
+// `Icons.` as a whole word, so `Symbols.` and `MyIcons.` do not match.
+final RegExp _flutterIcons = RegExp(r'(?<![\w.])Icons\.[A-Za-z_]');
+
+/// An SDK import in a file that may not import it, or a use of `Icons.*`.
 class ImportViolation {
   /// Creates a violation.
   const new(this.path, this.line, this.package);
@@ -37,13 +45,15 @@ class ImportViolation {
   /// 1-based line of the directive.
   final int line;
 
-  /// The forbidden package name, or `dart:ui`.
+  /// The forbidden package name, `dart:ui` or [flutterIconsUse].
   final String package;
 
   @override
-  String toString() => package.startsWith('dart:')
-      ? '$path:$line: imports $package'
-      : '$path:$line: imports package:$package';
+  String toString() => switch (package) {
+    flutterIconsUse => '$path:$line: uses Flutter Icons.*',
+    _ when package.startsWith('dart:') => '$path:$line: imports $package',
+    _ => '$path:$line: imports package:$package',
+  };
 }
 
 String? _forbiddenTarget(String relative, String uri) {
@@ -89,6 +99,13 @@ List<ImportViolation> findViolations(Directory projectRoot) {
         violations.add(ImportViolation(relative, line, package));
       }
     }
+    final lines = source.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trimLeft().startsWith('//')) continue;
+      if (_flutterIcons.hasMatch(lines[i])) {
+        violations.add(ImportViolation(relative, i + 1, flutterIconsUse));
+      }
+    }
   }
   return violations;
 }
@@ -105,7 +122,8 @@ int runCheck(Directory projectRoot, StringSink out) {
     'check_imports: only ${allowedFolders.join(' and ')} may import '
     'Firebase, Sentry, AdMob or RevenueCat SDKs, and $domainFolder may not '
     'import '
-    'Flutter, material_ui or dart:ui (AD-1).',
+    'Flutter, material_ui or dart:ui (AD-1), and icons come from '
+    'material_symbols_icons, never Flutter Icons.* (UX-DR28).',
   );
   violations.forEach(out.writeln);
   return 1;

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -97,7 +98,10 @@ void main() {
     );
     expect(vi.bookRowFee(_money(3300, AmountTone.expense)), 'Phí −3.300 ₫');
     expect(_inRow('tx-ck', find.text('Minh • 18:30')), findsOneWidget);
-    expect(_inRow('tx-ck', find.byIcon(Icons.swap_horiz)), findsOneWidget);
+    expect(
+      _inRow('tx-ck', find.byIcon(Symbols.swap_horiz_rounded)),
+      findsOneWidget,
+    );
     expect(bookRow('tx-ck-fee'), findsNothing);
     expect(find.byType(TransactionRow), findsNWidgets(3));
   });
