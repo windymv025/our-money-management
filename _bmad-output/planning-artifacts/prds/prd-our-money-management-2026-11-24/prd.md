@@ -299,6 +299,8 @@ Chủ hộ có thể tạo, sửa, ẩn, sắp xếp Danh mục Thu/Chi hai cấ
 - Danh mục đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch cũ vẫn giữ Danh mục đó, vẫn hiện tên và vẫn được tính trong báo cáo. `[ASSUMPTION]`
 - Chủ hộ bật/tắt được Danh mục con (mặc định bật). Khi tắt, lúc ghi Giao dịch chỉ chọn Danh mục cấp cha; Giao dịch cũ đã gắn Danh mục con vẫn giữ nguyên và báo cáo vẫn đúng. (Theo Money Manager.)
 - **Khác Money Manager có chủ đích:** ở Money Manager đây là cài đặt của app trên từng máy; ở OurMoney đây là cài đặt của Hộ. Lý do: nhiều người cùng ghi một sổ; nếu mỗi người một cài đặt thì người này ghi Danh mục con, người kia chỉ ghi Danh mục cha, và báo cáo theo Danh mục con của Hộ mất ý nghĩa.
+- Mỗi Danh mục có thể có một icon, chọn từ bộ icon tuyển sẵn của app (Phosphor duotone); Danh mục chưa có icon hiện chữ cái đầu của tên. Bộ Danh mục mặc định (FR-44) có sẵn icon. Chỉ Chủ hộ đổi icon (cùng quyền với sửa Danh mục). Danh mục nhập từ Money Manager (FR-30) hoặc từ Excel (FR-57) không mang icon. `[ASSUMPTION]`
+- **Khác Money Manager có chủ đích:** Money Manager dùng emoji làm icon Danh mục; OurMoney dùng một bộ icon vẽ đồng bộ (Phosphor duotone) để icon trông như nhau trên Android và web, không phụ thuộc phông emoji của máy (quyết định của chủ sản phẩm, 05/12/2026).
 
 #### FR-13: Quỹ chung và Quỹ riêng (F04)
 Quỹ là Tài khoản tiền loại Quỹ (§3): tiền để dành cho một mục đích, như quỹ nhóm MoMo của cả nhà. Chủ hộ có thể tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Người ghi có thể tạo, sửa, lưu trữ Quỹ riêng của mình (FR-5). Mô hình này thay mô hình "Quỹ là nhãn phân bổ gắn trên Giao dịch" của tài liệu kỹ thuật, theo quyết định của chủ sản phẩm (25/11/2026).
