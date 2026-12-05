@@ -38,6 +38,7 @@ dependencies:
   material_ui: 1.11.1
   meta: 1.19.0
   package_info_plus: 10.2.2
+  phosphor_flutter: 2.1.0
   riverpod_annotation: 4.0.8
   sentry: 10.7.0
   share_plus: 13.3.1

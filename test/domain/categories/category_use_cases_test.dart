@@ -73,6 +73,7 @@ final class _Env {
     CategoryKind kind = CategoryKind.expense,
     String? parentId,
     bool hidden = false,
+    String? icon,
     String? categoryId,
   }) => useCases.save(
     snapshot: snapshot,
@@ -81,6 +82,7 @@ final class _Env {
       name: name,
       parentId: parentId,
       hidden: hidden,
+      icon: icon,
     ),
     categoryId: categoryId,
   );
@@ -108,6 +110,40 @@ void main() {
   tearDown(() => env.store.dispose());
 
   group('SaveCategory', () {
+    test(
+      'saves the icon of a new category, changes it and clears it',
+      () async {
+        expect(
+          await env.save('Ăn uống', icon: 'fork-knife'),
+          const Ok<void, Failure>(null),
+        );
+        final id = env.lastChanges.single.after.id;
+        expect(env.category(id).icon, 'fork-knife');
+        expect(env.doc(id)!['icon'], 'fork-knife');
+
+        await env.save('Ăn uống', icon: 'bus', categoryId: id);
+        expect(env.category(id).icon, 'bus');
+        await env.save('Ăn uống', categoryId: id);
+        expect(env.category(id).icon, isNull);
+        expect(env.doc(id)!['icon'], isNull);
+      },
+    );
+
+    test('refuses an icon key of the wrong shape and writes nothing', () async {
+      final writes = env.writer.calls.length;
+      for (final icon in ['', 'Fork', 'fork_knife', 'a b', 'a' * 41]) {
+        expect(
+          await env.save('Ăn uống', icon: icon),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      }
+      expect(env.writer.calls.length, writes);
+      expect(
+        await env.save('Ăn uống', icon: 'a' * 40),
+        const Ok<void, Failure>(null),
+      );
+    });
+
     test('creates a top-level category last among the parents of its kind, '
         'with the write protocol', () async {
       final food = await env.create('  Ăn uống ');

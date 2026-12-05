@@ -23,6 +23,7 @@ final class CategoryDraft {
     required this.name,
     this.parentId,
     this.hidden = false,
+    this.icon,
   });
 
   /// Income or expense; fixed once the category exists.
@@ -37,6 +38,10 @@ final class CategoryDraft {
 
   /// Whether the category is hidden from the pickers.
   final bool hidden;
+
+  /// The key of the category's icon, or `null` for none. Only the shape is
+  /// checked (`isCategoryIconKey`): a key the app does not know is kept.
+  final String? icon;
 }
 
 Future<Result<void, Failure>> _write(
@@ -102,6 +107,7 @@ int nextCategoryOrder(
 ///
 /// - The name must be 1 to [categoryNameMaxLength] characters after
 ///   trimming; two categories may share a name.
+/// - The icon is `null` or a key of the shape `isCategoryIconKey` accepts.
 /// - The kind never changes.
 /// - A parent must be a live category of the same kind shown as top-level
 ///   (`parentOf` gives none), not the category itself; a category with live
@@ -130,6 +136,10 @@ final class SaveCategory {
       return const Err(InvalidDataFailure());
     }
     final name = draft.name.trim();
+    final icon = draft.icon;
+    if (icon != null && !isCategoryIconKey(icon)) {
+      return const Err(InvalidDataFailure());
+    }
 
     Category? before;
     if (categoryId != null) {
@@ -165,6 +175,7 @@ final class SaveCategory {
         parentId: parentId,
         sortOrder: _nextOrder(snapshot, draft.kind, parentId),
         hidden: draft.hidden,
+        icon: icon,
       );
       return await _write(_writer, [
         LedgerOperation(CategoryChange.create(category)),
@@ -176,6 +187,7 @@ final class SaveCategory {
       name: name,
       parentId: parentId,
       hidden: draft.hidden,
+      icon: icon,
       sortOrder: movesLevel
           ? _nextOrder(snapshot, draft.kind, parentId, except: before.id)
           : before.sortOrder,

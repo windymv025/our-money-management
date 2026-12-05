@@ -126,6 +126,14 @@ final class BookLabels {
     Transfer() => null,
   };
 
+  /// The icon key of the category of [transaction], or `null` when it has
+  /// none, the snapshot does not have the category, or it is a transfer.
+  String? categoryIconKeyOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) ||
+    Expense(:final categoryId) => snapshot.category(categoryId)?.icon,
+    Transfer() => null,
+  };
+
   /// The account of an income or an expense, or `null` for a transfer.
   String? accountOf(Transaction transaction) => switch (transaction) {
     Income(:final account) || Expense(:final account) => accountName(account),

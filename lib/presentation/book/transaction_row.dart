@@ -329,7 +329,10 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
             constraints.maxWidth * transactionRowAmountMaxShare;
         final leading = transaction is Transfer
             ? const CategoryIcon.transfer()
-            : CategoryIcon(labels.categoryIconNameOf(transaction)!);
+            : CategoryIcon(
+                labels.categoryIconNameOf(transaction)!,
+                iconKey: labels.categoryIconKeyOf(transaction),
+              );
         if (beside) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -290,7 +290,10 @@ class _TrashRowState extends ConsumerState<TrashRow> {
     );
     final leading = transaction is Transfer
         ? const CategoryIcon.transfer()
-        : CategoryIcon(labels.categoryIconNameOf(transaction)!);
+        : CategoryIcon(
+            labels.categoryIconNameOf(transaction)!,
+            iconKey: labels.categoryIconKeyOf(transaction),
+          );
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

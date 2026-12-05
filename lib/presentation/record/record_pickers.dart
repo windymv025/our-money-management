@@ -443,7 +443,10 @@ class _CategoryPickerSheetState extends State<CategoryPickerSheet> {
           for (final entry in widget.entries)
             PickerRow(
               key: ValueKey('category-picker-${entry.parent.id}'),
-              leading: CategoryIcon(entry.parent.name),
+              leading: CategoryIcon(
+                entry.parent.name,
+                iconKey: entry.parent.icon,
+              ),
               title: entry.parent.name,
               selected: _isSelected(entry),
               trailing: entry.children.isEmpty
@@ -536,7 +539,7 @@ class _CategoryTile extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          CategoryIcon(category.name),
+                          CategoryIcon(category.name, iconKey: category.icon),
                           if (selected)
                             PositionedDirectional(
                               end: -4,

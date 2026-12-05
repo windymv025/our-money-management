@@ -232,6 +232,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
             currency: view.currency,
             language: language,
             nameOf: nameOf,
+            iconKeyOf: (id) => snapshot.category(id)?.icon,
             heading: heading,
             emptyText: emptyText,
             resetKey: (view.range, view.categoryKind),

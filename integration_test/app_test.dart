@@ -105,6 +105,9 @@ import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
+import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/common/category_icon.dart'
+    show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
@@ -3946,7 +3949,23 @@ Future<void> _categories(
     _subcategoryName,
   );
   await tester.pumpAndSettle();
-  await takeScreenshot(binding, tester, '19b-category-form');
+  // Story 4.9: the icon picker, and the chosen icon on the form.
+  await _tap(tester, find.byKey(const ValueKey('category-form-icon')));
+  await _pumpUntilFound(tester, find.byKey(categoryIconSearchKey));
+  await takeScreenshot(binding, tester, '19b-category-form-icon-picker');
+  await _tap(tester, find.byKey(categoryIconTileKey('shopping-cart')));
+  await _pumpUntil(
+    tester,
+    () => find.byKey(categoryIconSearchKey).evaluate().isEmpty,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('category-form-icon')),
+      matching: find.byType(DuotoneIcon),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '19b-category-form-icon');
   await _tap(tester, find.byKey(const ValueKey('category-form-save')));
   await _pumpUntilFound(tester, find.byType(CategoriesBody));
   await _pumpUntilFound(tester, find.text(_subcategoryName));

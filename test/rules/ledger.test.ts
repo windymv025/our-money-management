@@ -2376,6 +2376,27 @@ describe('categories (Story 3.6)', () => {
     await assertSucceeds(db.doc(categoryPath(hid, 'c-ex')).set(newCategory('c-ex', OWNER, 'expense')));
   });
 
+  it('the icon is null or a key of 1 to 40 characters of a-z, 0-9 and -', async () => {
+    const hid = await household('category-icon', seedCategory());
+    const db = dbOf(OWNER);
+    const create = (id: string, icon: unknown): Promise<void> =>
+      db.doc(categoryPath(hid, id)).set({ ...newCategory(id, OWNER), icon });
+    await assertSucceeds(create('c-i1', 'fork-knife'));
+    await assertSucceeds(create('c-i2', null));
+    await assertSucceeds(create('c-i3', 'a'.repeat(40)));
+    await assertFails(create('c-i4', 'a'.repeat(41)));
+    await assertFails(create('c-i5', ''));
+    await assertFails(create('c-i6', 'Fork-Knife'));
+    await assertFails(create('c-i7', 'fork_knife'));
+    await assertFails(create('c-i8', 5));
+    const update = (icon: unknown, at = ago(0)): Promise<void> =>
+      db.doc(categoryPath(hid)).set({ icon, ...stamp('update', OWNER, { editedAt: at }) }, { merge: true });
+    await assertFails(update('bad key'));
+    await assertFails(update(['bus']));
+    await assertSucceeds(update('bus'));
+    await assertSucceeds(update(null, ago(-MINUTE)));
+  });
+
   it('the kind never changes', async () => {
     const hid = await household('category-kind', seedCategory());
     const db = dbOf(OWNER);

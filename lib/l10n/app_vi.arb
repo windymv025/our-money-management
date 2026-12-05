@@ -4943,5 +4943,65 @@
   "emptyFundsEditorBody": "Chủ hộ chưa tạo Quỹ chung. Bạn có thể tạo Quỹ riêng: chỉ bạn thấy tên, Số dư và Giao dịch của nó.",
   "@emptyFundsEditorBody": {
     "description": "Funds screen empty state body for an editor, who may create private funds."
+  },
+  "categoryFormIconLabel": "Icon",
+  "@categoryFormIconLabel": {
+    "description": "Label of the icon row of the category form."
+  },
+  "categoryIconNone": "Không icon",
+  "@categoryIconNone": {
+    "description": "Choice of no icon in the category icon picker and the icon row of the category form: the first letter of the name shows."
+  },
+  "categoryIconPickerTitle": "Chọn icon",
+  "@categoryIconPickerTitle": {
+    "description": "Title of the category icon picker sheet."
+  },
+  "categoryIconPickerSearch": "Tìm icon",
+  "@categoryIconPickerSearch": {
+    "description": "Label of the search field of the category icon picker; it matches Vietnamese and English names."
+  },
+  "categoryIconPickerEmpty": "Không có icon nào khớp.",
+  "@categoryIconPickerEmpty": {
+    "description": "Shown in the category icon picker when the search matches no icon."
+  },
+  "categoryIconGroupFood": "Ăn uống",
+  "@categoryIconGroupFood": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupTransport": "Đi lại",
+  "@categoryIconGroupTransport": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupHome": "Nhà cửa",
+  "@categoryIconGroupHome": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupShopping": "Mua sắm",
+  "@categoryIconGroupShopping": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupHealth": "Sức khoẻ",
+  "@categoryIconGroupHealth": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupEducation": "Giáo dục",
+  "@categoryIconGroupEducation": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupFun": "Giải trí",
+  "@categoryIconGroupFun": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupFamily": "Gia đình",
+  "@categoryIconGroupFamily": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupIncome": "Thu nhập",
+  "@categoryIconGroupIncome": {
+    "description": "Group of the category icon picker."
+  },
+  "categoryIconGroupOther": "Khác",
+  "@categoryIconGroupOther": {
+    "description": "Group of the category icon picker."
   }
 }

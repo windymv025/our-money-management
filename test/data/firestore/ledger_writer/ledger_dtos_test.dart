@@ -374,6 +374,7 @@ void main() {
         'parent_id': 'F',
         'sort_order': 2,
         'hidden': true,
+        'icon': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': _edited,
@@ -395,10 +396,10 @@ void main() {
           createdBy: 'u1',
           createdAt: _edited,
         ).toMap(),
-        'icon': 'cart',
+        'color': 'red',
       };
       final read = _ok(CategoryDto.fromMap(map));
-      expect(read.extra, {'icon': 'cart'});
+      expect(read.extra, {'color': 'red'});
       expect(read.toMap(), map);
       expect(read.toCategory(), market);
       final income = category('S', kind: CategoryKind.income);
@@ -423,6 +424,25 @@ void main() {
       expect(read.sortOrder, 0);
       expect(read.hidden, isFalse);
       expect(read.parentId, isNull);
+    });
+
+    test('the icon round-trips; a missing one reads as none, an unknown key '
+        'stays', () {
+      final withIcon = market.copyWith(icon: 'fork-knife');
+      final map = CategoryDto.fromCategory(withIcon, stamp: _stamp()).toMap();
+      expect(map['icon'], 'fork-knife');
+      expect(_ok(CategoryDto.fromMap(map)).toCategory(), withIcon);
+      final future = {...map, 'icon': 'a-key-from-a-newer-app'};
+      expect(
+        _ok(CategoryDto.fromMap(future)).toCategory().icon,
+        'a-key-from-a-newer-app',
+      );
+      final old = {...map}..remove('icon');
+      expect(_ok(CategoryDto.fromMap(old)).toCategory().icon, isNull);
+      expect(
+        CategoryDto.fromMap({...map, 'icon': 5}),
+        isA<Err<CategoryDto, Failure>>(),
+      );
     });
 
     test('reads the defaults seeded by createHousehold', () {
