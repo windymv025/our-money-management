@@ -1,31 +1,34 @@
-# Tóm tắt test tự động — Epic 5 (2026-12-05)
+# Tóm tắt test tự động — Epic 6 (2026-12-05)
 
-Framework sẵn có: Flutter `integration_test` trên Firebase Emulator Suite (`demo-ourmoney`), một luồng dài trong `integration_test/app_test.dart`, chụp màn hình bằng `takeScreenshot`. Phạm vi: story 5.1–5.5; story 5.6 không thuộc lượt này.
+Framework sẵn có: Flutter `integration_test` trên Firebase Emulator Suite (`demo-ourmoney`), một luồng dài trong `integration_test/app_test.dart` (bước `_funds`), chụp màn hình bằng `takeScreenshot`. Phạm vi: story 6.1–6.6 (Quỹ riêng).
 
-## Đã có từ lúc build (mỗi story một bước)
+## Đã có từ lúc build
 
-- 5.1 — S19 từ Sổ › ⋮ › Xuất (CSV: 3 file, tiêu đề tiếng Việt, một hàng mỗi Giao dịch của Kỳ), Báo cáo › Xuất (Excel 4 sheet), Cài đặt › Dữ liệu (`32a`–`32d`).
-- 5.2 — JSON từ Cài đặt: ẩn "Khoảng", một file `.json` đọc lại đủ entity và đúng số dư (`32e`).
-- 5.3 — "Tạo Hộ mới" rồi S21 › "Xoá Hộ" bước 1, bước 2 (mật khẩu khi cần): app khởi động lại trên "Nhà E2E", máy chủ hết `households/<hid>` (`33a`, `33b`). Chỉ Android.
-- 5.4 — S34 › "Rút lại đồng ý" (mở, đóng), "Xoá tài khoản" bước 1, bước 2: về S1, `users/{uid}` có `deleted_at` (`34a`–`34d`). Chỉ Android.
-- 5.5 — S8 `/delete-account` ngoài khung điều hướng; tài khoản đã xoá đăng nhập → "Email hoặc mật khẩu không đúng"; tài khoản mới đăng nhập rồi tự xoá trên S8 (`35a`–`35f`). Web: S8 mở khi đã đăng xuất.
+- 6.1 — S25 "Phạm vi" Riêng: Quỹ riêng đầu tiên là Quỹ nhận mặc định (bật và khoá), thẻ ở S29 có `private-fund-badge`, máy chủ có `default_receiving_fund_id` và `accepts_private_transfers` (`18d`). Xoá Quỹ riêng cuối cùng: cảnh báo không ai chuyển vào được, mặc định thành rỗng.
+- 6.2 — Chi 50.000 từ Quỹ riêng qua S11: nằm ở vùng riêng, không ở sổ chung (`18e`).
+- 6.3 — Chuyển khoản 30.000 tới "Quỹ riêng của Lan E2E": nhóm "Quỹ riêng của Thành viên khác" ở bộ chọn Đích, dòng Sổ có badge, sổ chung có `pf:` (`18f`).
+- 6.4 — Quỹ riêng và Giao dịch riêng của Lan không tới máy Chủ hộ; Home và Sổ có "Không gồm Quỹ riêng của người khác" (`18g`); file CSV/JSON chỉ có "Quỹ riêng" / `pf:`.
+- 6.5 — Chi 20.000 chuyển từ Quỹ chung sang Quỹ riêng và ngược lại qua S11: xác ghi `move_out`, `move_in` cùng ID (`18h`).
+- 6.6 — `removeMember` thật: vùng riêng của Lan bị xoá, Chuyển khoản tới `pf:` của Lan còn, Sổ vẫn ghi tên Lan (`18g2`).
 
 ## Test thêm trong lượt QA này
 
-- [x] 5.1 — "Xuất ra file" ở "Thay đổi cần xem lại": một workbook một sheet, có hàng của khoản Chi với ghi chú của máy này.
-- [x] 5.3 — Hộ bị xoá nhìn từ máy Thành viên khác: `household_deleted_at` trên member → "Hộ Nhà E2E xoá 2 đã bị xoá", không có "Xuất ra file" khi không có gì chờ, "Đã hiểu" → về "Nhà E2E" (`33c`).
-- [x] 5.4 — "Rút lại đồng ý": tắt báo lỗi → thêm đúng một bản ghi `error_reports: false`, bộ báo lỗi ngừng thu; bật lại → thêm một bản ghi, thu lại (`34a2`).
-- [x] Sửa test: thêm override `accountRepositoryProvider` như `bootstrap.dart` (bước 5.4/5.5 chưa từng chạy trên Android và dừng ở đây).
-- [x] Firestore Emulator đôi khi trả lỗi cho một commit đã áp dụng khi máy đang đóng một listen stream ("Stream is already completed" trong `firestore-debug.log`), làm `deleteHousehold`/`deleteAccount` dừng giữa job. Bước 5.3/5.4 giờ chờ job `done`; nếu job vẫn `running` thì gửi lại Command như các lần thử lại của app (mỗi 15 giây, tối đa 5 phút), và chấp nhận thông báo "đã bị xoá" mà app hiện khi mất câu trả lời.
+- [x] 6.1 — Quỹ riêng thứ hai (công tắc mặc định tắt, bật được); xoá Quỹ đang là mặc định: "Xoá" tắt cho tới khi chọn mặc định mới, máy chủ chuyển `default_receiving_fund_id` sang Quỹ đó và vẫn `accepts_private_transfers` (`18i`); xoá Quỹ cuối cùng mới cảnh báo.
+- [x] 6.2 — "Điều chỉnh số dư" ở S26 của Quỹ riêng: Thu điều chỉnh nằm ở vùng riêng, dòng có nhãn "Điều chỉnh" (`18e2`).
+- [x] 6.2 — Chuyển khoản từ Quỹ chung vào Quỹ riêng của mình: sổ chung có `pf:{membership}`, `transfer_sides` cùng batch trỏ đúng Quỹ, Sổ ghi tên Quỹ thật (`18e3`).
+- [x] 6.3 — S12 của Chuyển khoản tới Lan với người tạo: có Sửa/Xoá, không có dòng lý do; S11 khoá Đích (ổ khoá, gợi ý cho trình đọc màn hình) (`18f2`).
+- [x] 6.3 — Lan chuyển 40.000 vào Quỹ riêng của Chủ hộ: máy Chủ hộ tự ghim vào Quỹ nhận mặc định (`transfer_sides` do chính họ ghi), Sổ ghi tên Quỹ, S29 tăng 40.000 (`18f3`).
+- [x] 6.3/6.6 — Sau khi Lan bị xoá khỏi Hộ, bộ chọn Đích không còn "Quỹ riêng của Lan E2E" (`18g3`).
+- [x] Sửa app: `currentHouseholdProvider` còn theo dõi ID Hộ khi đã đăng xuất, nên lúc đăng xuất bị rebuild hai lần trong một frame; ở bản debug Riverpod 3.5.0 ném lỗi và kẹt scheduler, test Android treo hoặc hỏng ở các lần đăng xuất của luồng Lời mời (3/8 lần chạy).
+- [x] Sửa test (lần đầu các bước epic 6 chạy trên Android): chờ snackbar che bàn phím số và nút "Lưu"; S11 giờ mở với "Quỹ chi tiêu nhà" (Nguồn của Chuyển khoản tới Lan là Giao dịch mới nhất của Chủ hộ); tìm Chuyển khoản của Story 3.9 theo số tiền vì luồng đã có Chuyển khoản khác; trên S8 chờ snackbar của `deleteAccount` thử lại.
 
 ## Độ phủ
 
-- Mọi luồng người dùng của 5.1–5.5 chạy đầu-cuối trên Emulator (5.3, 5.4 và phần xoá trên S8 chỉ trên Android: khởi động lại sẽ tải lại trang trên web).
-- Còn ngoài E2E (đã có unit/widget test): lỗi chia sẻ + "Thử lại" của S19, khoảng Tuỳ chọn, offline, Người xem, "Xuất ra file" ở màn rời Hộ khi có thay đổi chờ, chọn Chủ hộ mới ở S37, đăng nhập Google trên S8, trang `web/privacy/`.
+- Mọi luồng người dùng của 6.1–6.6 thấy được trên một máy chạy đầu-cuối trên Emulator. Phía máy của Lan (6.4, 6.6) được giả lập bằng ghi REST như máy cô ấy.
+- Còn ngoài E2E (đã có unit/widget/Rules test): Người ghi chỉ tạo được Quỹ riêng, Mẫu dùng Quỹ riêng, "Đổi Quỹ riêng" ở S12, khác tiền tệ khi ghim (`to_amount`), `leaveHousehold`/`deleteAccount` với Quỹ riêng, vào lại Hộ bằng Lời mời mới.
 
 ## Kết quả chạy
 
-- `flutter test integration_test --flavor dev -d emulator-5554 --concurrency=1`: 59 test, đạt (16:20).
-- Web như CI (`flutter drive … -d web-server --headless`, Chrome 390×844): đạt, 119 ảnh.
-- `flutter test`: 3634 đạt, 1 bỏ qua. Format, analyze, `check_imports`: sạch.
-- `npm --prefix functions` lint, build, test 382/382; `npm --prefix test/rules test` 341/341.
+- `flutter test integration_test --flavor dev -d emulator-5554 --concurrency=1`: 63 test, đạt (18:04; `app_test.dart` 14:00).
+- `flutter test`: 3930 đạt, 1 bỏ qua. Format, analyze, `check_imports`: sạch.
+- Golden Linux sinh lại trong WSL: `funds_compact`, `account_form_private_compact` (mới), `record_to_picker`.
