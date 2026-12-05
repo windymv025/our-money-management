@@ -61,6 +61,10 @@ class _RefusingRepository implements UserSettingsRepository {
       saver.saveTextScale(uid, percent);
 
   @override
+  Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
+      saver.saveThemeScheme(uid, name);
+
+  @override
   Future<Result<void, Failure>> saveLastHousehold(
     String uid,
     String householdId,

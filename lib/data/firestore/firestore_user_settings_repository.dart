@@ -25,6 +25,10 @@ const String textScalePercentField = 'text_scale_percent';
 /// used last (Story 2.5).
 const String lastHouseholdIdField = 'last_household_id';
 
+/// Field of `users/{uid}`: the name of the chosen colour theme (a string of 1
+/// to 32 characters).
+const String themeSchemeField = 'theme_scheme';
+
 /// Fixed `reason` of every [SaveSettingsFailedError] report.
 const String saveSettingsFailedReason = 'save settings failed';
 
@@ -51,12 +55,16 @@ final class SaveSettingsFailedError implements Exception {
 /// `null`.
 UserSettings userSettingsFrom(Map<String, Object?>? data) {
   final lastHouseholdId = data?[lastHouseholdIdField];
+  final themeScheme = data?[themeSchemeField];
   return UserSettings(
     language: AppLanguage.fromCode(data?[localeField]),
     theme: ThemePreference.fromWire(data?[themeModeField]),
     textScalePercent: textScalePercentFrom(data?[textScalePercentField]),
     lastHouseholdId: lastHouseholdId is String && lastHouseholdId.isNotEmpty
         ? lastHouseholdId
+        : null,
+    themeScheme: themeScheme is String && themeScheme.isNotEmpty
+        ? themeScheme
         : null,
   );
 }
@@ -115,6 +123,10 @@ class FirestoreUserSettingsRepository implements UserSettingsRepository {
   @override
   Future<Result<void, Failure>> saveTextScale(String uid, int? percent) =>
       _save(uid, textScalePercentField, percent);
+
+  @override
+  Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
+      _save(uid, themeSchemeField, name);
 
   @override
   Future<Result<void, Failure>> saveLastHousehold(

@@ -23,6 +23,7 @@ dependencies:
   firebase_crashlytics: 6.1.0
   firebase_remote_config: 7.1.0
   firebase_storage: 14.1.0
+  flex_color_scheme: 9.0.0
   flutter:
     sdk: flutter
   flutter_localizations:

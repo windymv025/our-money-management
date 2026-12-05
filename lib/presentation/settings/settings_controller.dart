@@ -29,6 +29,10 @@ class SettingsController extends _$SettingsController {
   Future<Failure?> setTheme(ThemePreference theme) =>
       _save((repository, uid) => repository.saveTheme(uid, theme));
 
+  /// Saves the colour theme by its name (`theme_scheme`).
+  Future<Failure?> setThemeScheme(String name) =>
+      _save((repository, uid) => repository.saveThemeScheme(uid, name));
+
   /// Saves the text size in percent; `null` follows the system text size.
   Future<Failure?> setTextScale(int? percent) =>
       _save((repository, uid) => repository.saveTextScale(uid, percent));

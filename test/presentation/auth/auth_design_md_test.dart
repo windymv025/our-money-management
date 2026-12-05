@@ -45,8 +45,8 @@ void main() {
 
   for (final brightness in Brightness.values) {
     final colors = brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
+        ? AppColors.defaultDark
+        : AppColors.defaultLight;
     final theme = buildAppTheme(brightness);
 
     group(brightness.name, () {
@@ -179,6 +179,6 @@ void main() {
     );
     expect(icon.icon, Symbols.error_rounded);
     expect(icon.size, fieldErrorIconSize);
-    expect(icon.color, AppColors.light.error);
+    expect(icon.color, AppColors.defaultLight.error);
   });
 }

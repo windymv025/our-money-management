@@ -319,7 +319,10 @@ void main() {
       final style = Theme.of(tester.element(_button(vi.signOutAction)))
           .textButtonTheme
           .style!;
-      expect(style.foregroundColor!.resolve(const {}), AppColors.light.primary);
+      expect(
+        style.foregroundColor!.resolve(const {}),
+        AppColors.defaultLight.primary,
+      );
       final button = tester.widget<TextButton>(_button(vi.signOutAction));
       expect(button.style, isNull);
     });
@@ -466,7 +469,7 @@ void main() {
         final failed = tester.widget<Text>(
           _inDialog(find.text(vi.signOutFailed)),
         );
-        expect(failed.style!.color, AppColors.light.error);
+        expect(failed.style!.color, AppColors.defaultLight.error);
         expect(_enabled(tester, vi.commonCancel), isTrue);
         expect(_enabled(tester, vi.signOutAction), isTrue);
 
@@ -812,7 +815,7 @@ void main() {
       await _pump(tester, _Ports());
       await _openFromSettings(tester, vi);
 
-      final colors = AppColors.light;
+      final colors = AppColors.defaultLight;
       final box = tester.widget<DecoratedBox>(
         find
             .descendant(

@@ -39,6 +39,7 @@ import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_shell.dart';
@@ -110,6 +111,13 @@ abstract final class AppRoutes {
 
   /// Path segment of [signInReset] under [signIn].
   static const String signInResetSegment = 'reset';
+
+  /// The color theme screen (Story 1.11), a child of S34.
+  static final String colorTheme =
+      '${AppDestination.settings.path}/$colorThemeSegment';
+
+  /// Path segment of [colorTheme] under S34.
+  static const String colorThemeSegment = 'color-theme';
 
   /// Home, where the app opens.
   static final String home = AppDestination.home.path;
@@ -555,6 +563,11 @@ List<RouteBase> appRoutes() => [
                         _ => DestinationPage(destination: child),
                       },
                       routes: [
+                        if (child == AppDestination.settings)
+                          GoRoute(
+                            path: AppRoutes.colorThemeSegment,
+                            builder: (_, _) => const ColorThemeScreen(),
+                          ),
                         if (child == AppDestination.moneyAccounts)
                           _accountDetailRoute(
                             child,

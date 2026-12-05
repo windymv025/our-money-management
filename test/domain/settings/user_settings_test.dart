@@ -124,4 +124,19 @@ void main() {
       'UserSettings(en, dark, 200, 019a0000-0000-7000-8000-000000000001)',
     );
   });
+
+  test('the colour theme is kept as stored and part of the value', () {
+    const bigStone = UserSettings(themeScheme: 'bigStone');
+    expect(UserSettings.defaults.themeScheme, isNull);
+    expect(bigStone, const UserSettings(themeScheme: 'bigStone'));
+    expect(
+      bigStone.hashCode,
+      const UserSettings(themeScheme: 'bigStone').hashCode,
+    );
+    expect(bigStone, isNot(UserSettings.defaults));
+    expect(bigStone, isNot(const UserSettings(themeScheme: 'sakura')));
+    // A name the app does not know is kept, not cleared.
+    expect(const UserSettings(themeScheme: 'oldTheme').themeScheme, 'oldTheme');
+    expect('$bigStone', 'UserSettings(null, system, null, bigStone)');
+  });
 }

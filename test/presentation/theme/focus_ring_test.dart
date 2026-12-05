@@ -42,8 +42,8 @@ Widget _page() => Scaffold(
 void main() {
   for (final brightness in Brightness.values) {
     final colors = brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
+        ? AppColors.defaultDark
+        : AppColors.defaultLight;
 
     group('${brightness.name} theme', () {
       testWidgets('Tab to the jade FilledButton draws both rings outside it', (
@@ -222,8 +222,8 @@ void main() {
                 .foregroundPainter!
             as FocusRingPainter;
     // No Theme: the light tokens are used.
-    expect(painter.innerColor, AppColors.light.surface);
-    expect(painter.outerColor, AppColors.light.onSurface);
+    expect(painter.innerColor, AppColors.defaultLight.surface);
+    expect(painter.outerColor, AppColors.defaultLight.onSurface);
 
     node.unfocus();
     // The focus change lands in a microtask after the first frame.
@@ -243,18 +243,18 @@ void main() {
   test('FocusRingPainter repaints only when its values change', () {
     final a = FocusRingPainter(
       borderRadius: BorderRadius.circular(4),
-      innerColor: AppColors.light.surface,
-      outerColor: AppColors.light.onSurface,
+      innerColor: AppColors.defaultLight.surface,
+      outerColor: AppColors.defaultLight.onSurface,
     );
     final same = FocusRingPainter(
       borderRadius: BorderRadius.circular(4),
-      innerColor: AppColors.light.surface,
-      outerColor: AppColors.light.onSurface,
+      innerColor: AppColors.defaultLight.surface,
+      outerColor: AppColors.defaultLight.onSurface,
     );
     final dark = FocusRingPainter(
       borderRadius: BorderRadius.circular(4),
-      innerColor: AppColors.dark.surface,
-      outerColor: AppColors.dark.onSurface,
+      innerColor: AppColors.defaultDark.surface,
+      outerColor: AppColors.defaultDark.onSurface,
     );
     expect(a.shouldRepaint(same), isFalse);
     expect(a.shouldRepaint(dark), isTrue);

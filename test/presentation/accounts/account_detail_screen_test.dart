@@ -473,7 +473,7 @@ void main() {
   testWidgets('a negative closing balance is in expense-text, by day and '
       'by period; a positive one is not', (tester) async {
     Color? colorOf(Finder finder) => tester.widget<Text>(finder).style!.color;
-    final colors = AppColors.light;
+    final colors = AppColors.defaultLight;
 
     await _pump(tester, location: '/household/accounts/$bookBankId');
     final dayClosing = _key('account-detail-day-closing-${bookToday.iso}');

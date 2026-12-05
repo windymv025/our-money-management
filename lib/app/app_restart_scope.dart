@@ -97,7 +97,7 @@ class _AppRestartScopeState extends State<AppRestartScope> {
       final dark =
           MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
       return ColoredBox(
-        color: (dark ? AppColors.dark : AppColors.light).surface,
+        color: (dark ? AppColors.defaultDark : AppColors.defaultLight).surface,
         child: const SizedBox.expand(),
       );
     }

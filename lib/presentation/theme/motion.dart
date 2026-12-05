@@ -12,6 +12,10 @@ bool reduceMotionOf(BuildContext context) =>
 /// How long a bottom sheet fades in and out under reduced motion.
 const Duration reducedMotionFadeDuration = Duration(milliseconds: 200);
 
+/// How long the colours take to fade to another colour theme (the
+/// `themeAnimationDuration` of the app); none under reduced motion.
+const Duration colorThemeFadeDuration = Duration(milliseconds: 300);
+
 /// Scale of a [PressScale] child while it is pressed.
 const double pressedScale = 0.97;
 

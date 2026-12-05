@@ -25,10 +25,8 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/update/update_required_gate.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 import 'package:our_money/services/feature_flags.dart';
-import 'package:yaml/yaml.dart';
 
 import '../../support/auth_harness.dart';
-import '../../support/design_md.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_consent_repository.dart';
 import '../../support/fake_feature_flags.dart';
@@ -284,7 +282,7 @@ void main() {
           find.text(vi.updateRequiredOpenFailed),
         );
         expect(text.style!.fontSize, AppTypography.bodySm.fontSize);
-        expect(text.style!.color, AppColors.light.error);
+        expect(text.style!.color, AppColors.defaultLight.error);
       });
     }
 
@@ -346,9 +344,10 @@ void main() {
       );
       semantics.dispose();
 
-      final colors = readDesignFrontmatter()['colors'] as YamlMap;
-      final onSurfaceVariant = parseHexColor('${colors['on-surface-variant']}');
-      final onSurface = parseHexColor('${colors['on-surface']}');
+      // The brand and surface colours come from the colour theme (deepBlue
+      // by default), not from the DESIGN.md hex values.
+      final onSurfaceVariant = AppColors.defaultLight.onSurfaceVariant;
+      final onSurface = AppColors.defaultLight.onSurface;
       final icon = tester.widget<Icon>(
         find.byIcon(Symbols.system_update_rounded),
       );

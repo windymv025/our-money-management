@@ -171,7 +171,7 @@ void main() {
       tester,
     ) async {
       await pumpShell(tester);
-      final colors = AppColors.light;
+      final colors = AppColors.defaultLight;
 
       final selectedIcon = _inBottomNav(find.byIcon(Symbols.home_rounded));
       expect(selectedIcon, findsOneWidget);
@@ -439,7 +439,7 @@ void main() {
       tester,
     ) async {
       await pumpShell(tester, size: expandedSize);
-      final colors = AppColors.light;
+      final colors = AppColors.defaultLight;
 
       final icon = _inSidebar(find.byIcon(Symbols.home_rounded));
       expect(icon, findsOneWidget);
@@ -1320,13 +1320,13 @@ void main() {
     await pumpShell(tester, brightness: Brightness.dark);
 
     final icon = _inBottomNav(find.byIcon(Symbols.home_rounded));
-    expect(tester.widget<Icon>(icon).color, AppColors.dark.onPrimary);
+    expect(tester.widget<Icon>(icon).color, AppColors.defaultDark.onPrimary);
     _expectBar(
       tester,
       _bottomNav,
       opacity: bottomNavOpacity,
       blurred: true,
-      colors: AppColors.dark,
+      colors: AppColors.defaultDark,
     );
   });
 }
@@ -1338,7 +1338,7 @@ void _expectBar(
   required bool blurred,
   AppColors? colors,
 }) {
-  final surface = (colors ?? AppColors.light).surface;
+  final surface = (colors ?? AppColors.defaultLight).surface;
   final filter = tester.widget<BackdropFilter>(
     find.descendant(of: bar, matching: find.byType(BackdropFilter)),
   );

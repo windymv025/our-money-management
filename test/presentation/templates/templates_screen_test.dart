@@ -181,6 +181,8 @@ void main() {
 
     router.go(AppDestination.settings.path);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_vi.navTemplates));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(_vi.navTemplates));
     await tester.pumpAndSettle();
     expect(currentPath(router), _path);

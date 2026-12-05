@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -15,6 +17,7 @@ import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
+import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
 import 'package:our_money/presentation/settings/withdraw_consent_sheet.dart';
@@ -23,6 +26,8 @@ import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/color_theme_provider.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
@@ -81,6 +86,7 @@ class _SettingsContent extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final email = ref.watch(authStateProvider.select((a) => a.value?.email));
+    final colorThemeInUse = ref.watch(appColorThemeProvider);
     // Watched so the controller lives as long as S34 is open.
     ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -123,6 +129,13 @@ class _SettingsContent extends ConsumerWidget {
                     showSaveFailure(context, controller.setTheme(option)),
                   ),
                 ),
+              _GroupLabel(l10n.settingsColorThemeRow),
+              _ColorThemeRow(
+                name: colorThemeNameOf(
+                  l10n,
+                  colorThemeNamed(colorThemeInUse.name) ?? colorThemes.first,
+                ),
+              ),
               const _TextSizeSection(),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
@@ -273,6 +286,23 @@ class _DataSection extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "Chủ đề màu" (`settings-color-theme`): opens the color theme screen,
+/// showing the name of the theme in use.
+class _ColorThemeRow extends StatelessWidget {
+  const new({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => _LinkRow(
+    key: const ValueKey('settings-color-theme'),
+    icon: Symbols.palette_rounded,
+    label: name,
+    trailing: Symbols.chevron_right_rounded,
+    onTap: () => unawaited(context.push(AppRoutes.colorTheme)),
+  );
 }
 
 /// A section heading of S34 (`headline-sm`).

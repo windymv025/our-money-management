@@ -1,8 +1,10 @@
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 import 'package:our_money/presentation/theme/motion.dart';
@@ -46,8 +48,8 @@ extension AppThemeContext on BuildContext {
     final theme = Theme.of(this);
     return theme.extension<AppColors>() ??
         (theme.brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light);
+            ? AppColors.defaultDark
+            : AppColors.defaultLight);
   }
 
   /// The DESIGN shadows of the current brightness.
@@ -63,9 +65,18 @@ extension AppThemeContext on BuildContext {
 /// Builds the OurMoney [ThemeData] for [brightness] from the DESIGN tokens.
 ///
 /// [platform] defaults to the current platform, as in [ThemeData].
-ThemeData buildAppTheme(Brightness brightness, {TargetPlatform? platform}) {
+/// [colorTheme] is the scheme the brand and surface colours come from
+/// ([defaultColorScheme], deepBlue, by default); the meaning tokens do not
+/// change with it.
+ThemeData buildAppTheme(
+  Brightness brightness, {
+  TargetPlatform? platform,
+  FlexScheme colorTheme = defaultColorScheme,
+}) {
   final dark = brightness == Brightness.dark;
-  final colors = dark ? AppColors.dark : AppColors.light;
+  final colors = (dark ? AppColors.dark : AppColors.light).withColorScheme(
+    colorSchemeFor(colorTheme, brightness),
+  );
   final elevation = dark ? AppElevation.dark : AppElevation.light;
   return ThemeData(
     useMaterial3: true,

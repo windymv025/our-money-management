@@ -31,6 +31,7 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
@@ -56,6 +57,7 @@ import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
+import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -505,6 +507,16 @@ UserSettings currentUserSettings(Ref ref) {
   if (settings.isLoading || settings.hasError) return UserSettings.defaults;
   return settings.value ?? UserSettings.defaults;
 }
+
+/// Whether the user may use the paid colour themes.
+@Riverpod(keepAlive: true)
+ThemeEntitlement themeEntitlement(Ref ref) => const FreeThemeEntitlement();
+
+/// Whether the paid colour themes are unlocked now: `false` until the
+/// entitlement answers and when it fails.
+@Riverpod(keepAlive: true)
+Stream<bool> paidThemesUnlocked(Ref ref) =>
+    ref.watch(themeEntitlementProvider).watchPaidThemes();
 
 /// The device's language codes, in the user's order (`['vi']`, `['fr',
 /// 'en']`), updated as soon as they change while the app is open.

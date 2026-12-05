@@ -411,6 +411,45 @@ describe('users/{uid} (settings, Story 1.7)', () => {
     });
   });
 
+  describe('theme_scheme (Story 1.11)', () => {
+    it('the owner can create it and change it to a string of 1 to 32 characters', async () => {
+      await assertSucceeds(userDoc('u-scheme-create').set({ theme_scheme: 'deepBlue' }, { merge: true }));
+      await seedUser('u-scheme', { locale: 'vi' });
+      const ref = userDoc('u-scheme');
+      for (const theme_scheme of ['bigStone', 'x', 'a'.repeat(32), 'oldTheme']) {
+        await assertSucceeds(ref.set({ theme_scheme }, { merge: true }));
+      }
+      await assertSucceeds(ref.update({ theme_scheme: 'sakura' }));
+    });
+
+    it('refuses an empty, longer than 32, or non-string value, on create and on update', async () => {
+      const invalid: Record<string, unknown>[] = [
+        { theme_scheme: '' },
+        { theme_scheme: 'a'.repeat(33) },
+        { theme_scheme: null },
+        { theme_scheme: 1 },
+        { theme_scheme: true },
+        { theme_scheme: ['deepBlue'] },
+      ];
+      await seedUser('u-scheme-invalid', { theme_scheme: 'deepBlue' });
+      for (const [i, data] of invalid.entries()) {
+        await assertFails(userDoc(`u-scheme-invalid-create-${i}`).set(data));
+        await assertFails(userDoc('u-scheme-invalid').set(data, { merge: true }));
+      }
+    });
+
+    it('refuses removing it', async () => {
+      await seedUser('u-scheme-remove', { locale: 'vi', theme_scheme: 'money' });
+      await assertFails(userDoc('u-scheme-remove').set({ locale: 'vi' }));
+    });
+
+    it("refuses another user's or a signed-out write", async () => {
+      await seedUser('u-scheme-victim', { theme_scheme: 'money' });
+      await assertFails(userDoc('u-scheme-victim', 'someone-else').set({ theme_scheme: 'sakura' }, { merge: true }));
+      await assertFails(signedOut().firestore().doc('users/u-scheme-victim').set({ theme_scheme: 'sakura' }, { merge: true }));
+    });
+  });
+
   describe('last_household_id (Story 2.5)', () => {
     const HOUSEHOLD_A = '019a0000-0000-7000-8000-000000000001';
     const HOUSEHOLD_B = '019b1234-abcd-7def-b123-0123456789ab';

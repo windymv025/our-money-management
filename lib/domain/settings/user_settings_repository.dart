@@ -28,6 +28,10 @@ abstract interface class UserSettingsRepository {
   /// Same contract as [saveLanguage].
   Future<Result<void, Failure>> saveTextScale(String uid, int? percent);
 
+  /// Saves the name of the colour theme of [uid] (`theme_scheme`, 1 to 32
+  /// characters). Same contract as [saveLanguage].
+  Future<Result<void, Failure>> saveThemeScheme(String uid, String name);
+
   /// Saves [householdId] as the household [uid] used last
   /// (`last_household_id`), read when a session starts. Same contract as
   /// [saveLanguage].
