@@ -4054,6 +4054,8 @@ Future<void> _categories(
   expect(child!['parent_id']!['stringValue'], foodId);
   expect(child['kind']!['stringValue'], 'expense');
   expect(child['hidden']!['booleanValue'], isTrue);
+  // Story 4.9: the key picked in the icon picker reached the server.
+  expect(child['icon']!['stringValue'], 'shopping-cart');
   expect(child['server_updated_at']!['timestampValue'], isA<String>());
   Map<String, Object?>? display;
   final displayDeadline = DateTime.now().add(const Duration(seconds: 20));
