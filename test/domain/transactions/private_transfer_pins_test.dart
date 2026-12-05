@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -543,6 +544,38 @@ void main() {
             (snapshot.transaction(sent.id)! as Transfer).to == owned('B'),
       );
       expect(env.lan.balance('B'), 200000);
+    });
+
+    test('a side left behind once the destination went elsewhere is not '
+        'repinned', () async {
+      env = _Env();
+      await env.loaded();
+      final sent = await env.send();
+      await env.pinner()();
+      final deletedAt = env.tick();
+      env.server.serverWrite('$_lanZone/accounts/A', {
+        LedgerFields.deletedAt: deletedAt,
+      });
+      seedPrivateZone(
+        env.server,
+        'B',
+        membershipId: 'm-lan',
+        householdId: _hid,
+      );
+      // After that, another client of Minh sends the transfer to his own
+      // account X instead (the rules let its creator change it).
+      env.server.serverWrite('households/h1/transactions/${sent.id}', {
+        TransactionFields.toAccountId: 'X',
+        LedgerFields.editedAt: env.tick(),
+      });
+      await env.lan.until(
+        (snapshot) =>
+            snapshot.privateZone?.defaultReceivingFundId == 'B' &&
+            (snapshot.transaction(sent.id)! as Transfer).to == owned('X'),
+      );
+
+      expect(await env.pinner()(), const Ok<int, Failure>(0));
+      expect(env.side(sent.id)!['fund_id'], 'A');
     });
 
     test('writes each pin on its own: one refused holds back no other, and '

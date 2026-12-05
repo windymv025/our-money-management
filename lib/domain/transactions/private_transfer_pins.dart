@@ -75,10 +75,10 @@ Result<TransferSidePin, Failure> pinFor(
 /// - a live transfer whose destination is still `PrivateFundOf(me)` and has
 ///   no transfer side is pinned ([TransferSideChange.create]) to the
 ///   default receiving fund ([receivingFundOf]) as it is now;
-/// - a live transfer whose destination side is pinned to a fund deleted
-///   before the transfer's last edit (it was restored or edited after the
-///   fund went) is repinned to the default receiving fund, when that is
-///   another fund.
+/// - a live transfer of the shared book whose destination is still the
+///   fund its side is pinned to, a fund deleted before the transfer's last
+///   edit (it was restored or edited after the fund went), is repinned to
+///   the default receiving fund, when that is another fund.
 ///
 /// Without a default receiving fund, or when [pinFor] cannot pin a
 /// transfer, that transfer is left for a later run. A change of the
@@ -126,6 +126,13 @@ final class PinIncomingPrivateTransfers {
         continue;
       }
       if (stored.side != FundSide.dest || stored.fundId == fund.id) continue;
+      // A side left from when the destination was `pf:me` of the shared
+      // book: the transfer went to another account, or into the private
+      // zone (Story 6.5), since.
+      if (transaction.to != AccountRef.owned(stored.fundId) ||
+          inOwnPrivateZone(snapshot, transaction)) {
+        continue;
+      }
       final deletedAt = snapshot.account(stored.fundId)?.deletedAt;
       if (deletedAt == null || !transaction.editedAt.isAfter(deletedAt)) {
         continue;
