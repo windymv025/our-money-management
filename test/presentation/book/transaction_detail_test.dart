@@ -35,6 +35,7 @@ import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
@@ -326,6 +327,93 @@ void main() {
     expect(_inDetail(find.text('Quỹ B')), findsOneWidget);
     // Back to the first fund stays possible.
     expect(find.byKey(_repin), findsOneWidget);
+  });
+
+  testWidgets('a transfer to the private fund of a member who is gone: the '
+      'reason names a former member (Story 6.3)', (tester) async {
+    await pumpDetail(
+      tester,
+      id: 'to-gone',
+      ledger: TestLedger(
+        bookLedger([
+          (bookTransfer as Transfer).copyWith(
+            id: 'to-gone',
+            to: const AccountRef.privateFundOf('m-gone'),
+            createdBy: 'uid-lan',
+          ),
+        ]),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(_privateReason)).data,
+      vi.transactionDetailPrivateFundReason(vi.bookFormerMember),
+    );
+  });
+
+  testWidgets("from another member's private fund into the user's: no "
+      '"Sửa" or "Xoá", yet the fund owner moves it to another fund '
+      '(Story 6.3)', (tester) async {
+    final server = bookServer();
+    for (final (id, name) in [('fund-a', 'Quỹ A'), ('fund-b', 'Quỹ B')]) {
+      seedPrivateAccount(
+        server,
+        account(
+          id,
+          name: name,
+          type: AccountType.fund,
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
+      );
+    }
+    seedTransaction(
+      server,
+      transfer(
+        'pf-to-me',
+        amount: vnd(200000),
+        from: const AccountRef.privateFundOf(lanMembershipId),
+        to: const AccountRef.privateFundOf(testMembershipId),
+        createdBy: 'uid-lan',
+      ),
+    );
+    final sidePath =
+        '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+        '$transferSidesCollection/pf-to-me';
+    server.serverWrite(
+      sidePath,
+      TransferSideDto(
+        id: 'pf-to-me',
+        side: TransferSide.dest,
+        fundId: 'fund-a',
+        createdBy: testUser.uid,
+        createdAt: seededAt,
+        stamp: WriteStamp(
+          writeOp: WriteOp.create,
+          writeId: 'seed-side',
+          editedAt: seededAt,
+          updatedBy: testUser.uid,
+        ),
+      ).toMap()..remove(LedgerFields.serverUpdatedAt),
+    );
+    await pumpRecord(tester, server, location: '/book/transaction/pf-to-me');
+
+    expect(_inDetail(find.text('Quỹ A')), findsOneWidget);
+    expect(find.byKey(_edit), findsNothing);
+    expect(find.byKey(_delete), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(_privateReason)).data,
+      vi.transactionDetailPrivateFundReason('Lan'),
+    );
+    await tester.ensureVisible(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-picker-fund-b')));
+    await tester.pumpAndSettle();
+
+    final side = server.document(sidePath)!;
+    expect(side['write_op'], 'repin');
+    expect(side['fund_id'], 'fund-b');
+    expect(_inDetail(find.text('Quỹ B')), findsOneWidget);
   });
 
   testWidgets('a transfer with a private fund side created by the user: '

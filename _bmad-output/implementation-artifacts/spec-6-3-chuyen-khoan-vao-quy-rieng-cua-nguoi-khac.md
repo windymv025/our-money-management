@@ -5,7 +5,7 @@ created: '2026-12-05'
 baseline_revision: '13dc0ed70d5da5180464bf1e7bd38ae9149d2b08'
 status: 'done'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/architecture/architecture-our-money-management-2026-11-25/ARCHITECTURE-SPINE.md'
@@ -328,6 +328,63 @@ deferred: []
     - `[low]` `[reject]` Chưa kiểm ⇄ tắt vẫn nhận tiêu điểm. Cùng khuôn `RecordSwapButton` của 6.2.
     - `[low]` `[reject]` Automation test chỉ phía người gửi, và contract test một scope. Ca hai máy có ở `private_transfer_pins_test` (memory, hai scope, Số dư); e2e của epic do bước QA làm.
 
+### 2026-12-05 — Review pass (follow-up)
+- verdicts: 44 findings — high 0, medium 1, low 33, false 10, maybe-false 0
+- Vá (tự vá; subagent triển khai của step-03 thuộc phiên trước, không gọi lại được):
+  - **P11:** nút "Đổi Quỹ riêng" ở S12 không còn cần `canChange`, chỉ cần quyền ghi. Chủ Quỹ đổi được khoản đi từ Quỹ riêng của người khác vào Quỹ của mình.
+  - **P12:** test overlay của side nhường cho side đồng bộ có cùng `write_id` nhưng Quỹ khác.
+  - **P13:** test dòng lý do ở S12 cho Thành viên đã rời Hộ.
+  - **P14:** harness Emulator của contract writer seed `members/` của Thành viên kia có `accepts_private_transfers`.
+- findings:
+  - **Blind:**
+    - `[low]` `[reject]` `to_amount` cũ sau khi sửa — carried: không tới được trước Story 7.8 (mọi Tài khoản tiền dùng Tiền chính).
+    - `[low]` `[reject]` Khoản không ghim được thì kẹt mãi, S12 hứa ghim — carried: không tới được (receiving currency luôn được publish cùng `accepts`, chỉ có Tiền chính).
+    - `[low]` `[reject]` Client và Rules khác nhau về người nhận (Người ghi bị khoá vẫn được chọn, Rules nhận Người xem) — khoản tới người bị khoá được ghim ngay khi mở khoá; Người xem không bật được `accepts` (cần `manageOwnPrivateFunds`). Sửa phải thêm kiểm vai trò vào Rules và trường `write_locked` vào `HouseholdMember`.
+    - `[false]` `[reject]` Rules cho chủ Quỹ sửa số tiền và Nguồn chung — đúng ý định: PRD FR-13 cho chủ Quỹ "ghi, sửa, xoá mọi Giao dịch có Quỹ riêng của mình", spec ghi `creatorOrFundHolder` chỉ giữ alias cùng phía.
+    - `[low]` `[reject]` Chủ Quỹ không sửa được khoản khác tiền tệ đã ghim — carried: không tới được.
+    - `[low]` `[reject]` Form và `pinFor` khác luật tiền tệ, `currency == null` cho mọi tiền tệ — carried: không tới được trước 7.8.
+    - `[low]` `[reject]` Lưu không kiểm lại Thành viên đã chọn — carried (Rules từ chối, vào "Không đồng bộ được"). Phần "`_scope` null thì không loại chính mình" là false: form chỉ dựng khi `_scope` có giá trị (`record_form_screen.dart` build, nhánh `_scope == null` hiện vòng xoay).
+    - `[low]` `[reject]` Writer nhận pin Rules không xét (Quỹ lưu trữ, tiền tệ, Giao dịch tồn tại) — carried (P4): chỉ client tự chế, trong vùng của chính họ.
+    - `[low]` `[reject]` Lịch sử sửa không có số tiền nhận (carried, không tới được); S12 Nguồn/Đích dùng `accountName` thay `spokenAccountName` — thật nhưng nhỏ: ô vẫn đọc "Quỹ riêng của Lan"; sửa cần thêm tham số đọc riêng cho `_DetailField`.
+    - `[low]` `[reject]` Thành viên không tên hiện hai kiểu — carried: chỉ thẩm mỹ.
+    - `[low]` `[reject]` Dòng lý do S12 sai cho Người xem/người bị khoá — carried (P5).
+    - `[low]` `[reject]` `fundOwnerNamesProvider` mở thêm listener — carried.
+    - `[low]` `[reject]` Pinner: `_written` không thử lại khi máy chủ từ chối, lần chạy `failed` không tự hẹn lại, quét mọi Giao dịch — hiếm (từ chối chỉ khi bị khoá hay Quỹ bị xoá giữa chừng; phiên sau thử lại), lần chạy kế đến với thay đổi sổ kế tiếp; quét trong bộ nhớ, cỡ sổ gia đình.
+    - `[low]` `[reject]` Automation chỉ phía người gửi — carried: batch mode, bước QA của epic.
+    - `[false]` `[reject]` Điều kiện ⇄ thừa — không thừa: vế `toMemberFund != null` tránh gọi `_keepsZone` với Nguồn `null` khi Đích là Quỹ của người khác; tooltip vẫn xét `toMemberFund` trước.
+    - `[false]` `[reject]` Viết hoa "Số dư"/"số dư" — carried: cả hai lấy nguyên văn từ UX.
+  - **Edge:**
+    - `[low]` `[reject]` Khoản không ghim được vì tiền tệ — carried.
+    - `[low]` `[reject]` Thành viên thôi nhận khi đang có nháp — carried.
+    - `[low]` `[reject]` `private_receiving_currency` null — trùng Blind; không tới được.
+    - `[low]` `[reject]` Rời rồi vào lại Hộ: `pf:` cũ hiện "Thành viên khác" — hiếm; sửa cần thêm listener `memberships`.
+    - `[low]` `[reject]` Người xem/bị khoá thấy "đang chờ xếp" mãi — carried (P5).
+    - `[low]` `[reject]` Lý do S12 sai cho Người xem — carried.
+    - `[low]` `[reject]` `_written` sau từ chối của máy chủ — trùng Blind; hiếm.
+    - `[false]` `[reject]` Quỹ đã ghim bị xoá hẳn khỏi snapshot — Tài khoản tiền chỉ xoá mềm (`AccountChange.delete` đặt `deletedAt`); xoá hẳn chỉ khi xoá cả vùng (6.6) hay cả Hộ, lúc đó `transfer_sides` mất theo.
+    - `[low]` `[reject]` Bộ chọn Đích mất nút "Tạo Tài khoản tiền" khi có nhóm Quỹ của người khác — có chủ ý: đã có Đích hợp lệ nên câu "Cần thêm Tài khoản tiền khác" sẽ sai; vẫn tạo được ở màn Tài khoản tiền.
+    - `[low]` `[reject]` Picker và ô Đích khác nhau khi không có tên — carried.
+    - `[low]` `[reject]` Chủ Quỹ không sửa được khoản khác tiền tệ — carried.
+    - `[low]` `[patch]` (P11) Khoản từ Quỹ riêng của A vào Quỹ của Lan: trên máy Lan `canChangeTransaction` sai vì phía `PrivateFundOf(A)`, nên S12 ẩn cả "Đổi Quỹ riêng". Đã đổi điều kiện nút repin sang `canRecord` (spec không gắn repin với `canChange`), có test S12 mới. Sửa/Xoá cho Lan ở ca này vẫn tắt: `canChangeTransaction` giữ nguyên theo spec, và Nguồn là alias người khác nên không dựng được `TransferDraft`; hiếm, sửa cần thêm nhánh.
+    - `[false]` `[reject]` Quỹ khác Tiền chính không bao giờ nhận — carried: thiết kế (Design Notes).
+  - **Verification gap:**
+    - `[low]` `[reject]` Listener của pinner ở `app.dart` không có test chạy app thật — carried: trùng dòng "Thiếu automation test cho ghim"; batch mode, bước QA của epic.
+    - `[low]` `[patch]` (P12) Test overlay side không chứng minh overlay được bỏ. Đã thêm test `ledger_store_test` "once the synced side has the write_id of the pin, the synced fund shows": side đồng bộ `G` với `w1` thắng pin `F` ghi tại máy.
+    - `[low]` `[patch]` (P13) Dòng lý do S12 cho Thành viên đã rời chưa có test. Đã thêm test với `pf:m-gone`, mong `transactionDetailPrivateFundReason(bookFormerMember)`.
+    - `[medium]` `[patch]` (P14) Contract writer trên Emulator sẽ fail ở ca "a transfer into another member's fund uses their alias": `takesPrivateTransfers` đọc `members/{uid}` mà harness không seed. Đã seed `members/other-<m>` (`editor`, `active`, `accepts_private_transfers: true`) trong `_EmulatorHarness._seed()`; kiểm bằng `flutter analyze` (batch mode).
+  - **Intent:**
+    - `[low]` `[reject]` Ghim mỗi pin một lần `write` thay vì một lần cho tất cả — chủ ý từ P1 của lượt trước: một pin bị từ chối không giữ các pin khác.
+    - `[false]` `[reject]` S11 chặn khác tiền tệ — carried.
+    - `[low]` `[reject]` UI bỏ Người xem, Rules nhận — trùng Blind; không tới được.
+    - `[false]` `[reject]` Pinner chặn bằng `manageOwnPrivateFunds` — vá P2 của lượt trước, không phải lỗi: Rules từ chối ghi vùng của họ.
+    - `[false]` `[reject]` `RepinTransfer` nhận cả phía Nguồn — spec ghi "đúng một phía là Quỹ riêng của mình", gồm cả Nguồn.
+    - `[false]` `[reject]` Badge chỉ cho phía `PrivateFundOf` — đúng chữ của spec.
+    - `[low]` `[patch]` (P11) Nút repin cần `canChange`, spec không yêu cầu — cùng gốc với Edge P11; đã vá.
+    - `[false]` `[reject]` Khác biệt nhỏ (chữ ký `RepinTransfer`, `isCurrency`, `null` coi như vắng, nháp giữ Đích) — tinh chỉnh, không làm sai dòng nào của bảng I/O.
+    - `[low]` `[reject]` Memory backend không mô phỏng `creatorOrFundHolder` — carried.
+    - `[low]` `[reject]` Automation chỉ phía người gửi — carried.
+    - `[low]` `[patch]` (P13) `fundOwnerNames` cho Thành viên cũ chưa có test — cùng gốc Verification P13; đã vá.
+
 ## Design Notes
 
 - **Chủ Quỹ sửa được khoản người khác chuyển vào:** PRD FR-13 ("Chủ Quỹ ghi, sửa, xoá mọi Giao dịch có Quỹ riêng của mình") và UX-DR335 thắng câu "chỉ người tạo" của spine AD-3 (thứ tự ưu tiên ở AGENTS.md). Vì vậy Rules mở thêm cho người giữ alias, còn `canChangeTransaction` không đổi: trên máy Lan, phía của Lan đã giải thành `Owned`.
@@ -428,3 +485,29 @@ Status: done
 - Golden Linux `record_to_picker.png` cần sinh lại ở bước QA của epic.
 - Nhánh khác tiền tệ chỉ được test ở mức unit. Story 7.8 cần xem lại `to_amount` khi người tạo sửa số tiền.
 - Bước e2e để lại một Chuyển khoản 30.000 từ Quỹ chung; các bước sau tính kỳ vọng từ sổ, nhưng mới chỉ biết chắc khi QA chạy.
+
+### Lượt review tiếp theo (2026-12-05)
+
+**Thay đổi:**
+- `lib/presentation/book/transaction_detail.dart`: "Đổi Quỹ riêng" chỉ cần quyền ghi, không cần `canChange`. Chủ Quỹ đổi được khoản đi từ Quỹ riêng của người khác vào Quỹ của mình; Sửa/Xoá ở ca đó vẫn tắt.
+- `integration_test/ledger_writer_contract_test.dart`: seed `members/` của Thành viên kia có `accepts_private_transfers: true`, để ca Chuyển khoản tới alias của họ qua Rules mới trên Emulator.
+- `test/support/ledger_seed.dart`: `seedTransaction` nhận `pf:` ở cả phía Nguồn.
+- Test mới: `transaction_detail_test` (Thành viên đã rời; Quỹ người khác → Quỹ mình có repin, không Sửa/Xoá), `ledger_store_test` (side đồng bộ thắng pin cục bộ cùng `write_id`).
+
+**Review:** 44 phát hiện: 0 high, 1 medium, 33 low, 10 false.
+- **Đã vá:** 4 nhóm — 1 medium (P14 seed contract Emulator), 3 low (P11 repin, P12, P13 test).
+- **Hoãn:** 0.
+- **Bác bỏ:** 28 low và 10 false, lý do từng dòng ở triage log (đa số carried từ lượt trước).
+
+**Đề xuất review tiếp:** `false` (lượt follow-up, không vá high; vá theo mức: 0 high, 1 medium, 3 low).
+
+**Kiểm chứng (sau vá):**
+- `dart format --set-exit-if-changed` trên 5 file đã đổi: 0 file đổi.
+- `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test test/domain/ledger test/domain/transactions test/contract test/presentation/book test/presentation/record test/data/firestore/sync`: 653 qua.
+- Không đổi ARB, codegen hay Rules: không chạy lại `flutter pub get`, `build_runner`, test Rules.
+- Deferred: full `flutter test`, `npm --prefix functions test`, `npm --prefix test/rules test` (script batch chạy sau phiên); `integration_test/ledger_writer_contract_test.dart` và `flutter test integration_test --flavor dev` (deferred to epic QA).
+
+**Rủi ro còn lại (thêm):**
+- Seed mới của contract Emulator mới chỉ qua `flutter analyze`; bước QA của epic chạy nó.
+- Chủ Quỹ không Sửa/Xoá được khoản đi từ Quỹ riêng của người khác vào Quỹ của mình (chỉ đổi Quỹ được), dù Rules cho phép.

@@ -119,26 +119,21 @@ void seedCategory(
 );
 
 /// Stores [transaction], on owned accounts, in the shared book of
-/// [householdId]; the destination of a transfer may also be the private
-/// fund of a member (its `pf:` alias).
+/// [householdId]; a side of a transfer may also be the private fund of a
+/// member (its `pf:` alias).
 void seedTransaction(
   MemoryLedgerServer server,
   Transaction transaction, {
   String householdId = testHouseholdId,
 }) {
+  String stored(AccountRef side) => switch (side) {
+    Owned(:final accountId) => accountId,
+    PrivateFundOf(:final membershipId) => '$privateFundPrefix$membershipId',
+  };
   final (accountId, toAccountId) = switch (transaction) {
     Income(account: Owned(:final accountId)) ||
     Expense(account: Owned(:final accountId)) => (accountId, null),
-    Transfer(
-      from: Owned(accountId: final from),
-      to: Owned(accountId: final to),
-    ) =>
-      (from, to),
-    Transfer(
-      from: Owned(accountId: final from),
-      to: PrivateFundOf(:final membershipId),
-    ) =>
-      (from, '$privateFundPrefix$membershipId'),
+    Transfer(:final from, :final to) => (stored(from), stored(to)),
     _ => throw ArgumentError('a transaction on owned accounts'),
   };
   server.serverWrite(

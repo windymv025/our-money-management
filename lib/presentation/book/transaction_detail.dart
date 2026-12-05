@@ -100,8 +100,9 @@ class TransactionDetailScreen extends StatelessWidget {
 ///   chỉ `tên` hoặc người tạo sửa được" for another member's fund (the
 ///   destination first), or that it waits to be put in the user's default
 ///   receiving fund;
-/// - for the owner of the private fund of a transfer, "Đổi Quỹ riêng" with
-///   "Sửa" and "Xoá" while another of their funds may take it
+/// - for the owner of the private fund of a transfer, "Đổi Quỹ riêng"
+///   while another of their funds may take it, also when the other side is
+///   another member's private fund and "Sửa" and "Xoá" are off
 ///   ([repinCandidates]): it opens the account picker on those funds and
 ///   moves the side there ([RepinTransfer]); a failure shows in a snackbar;
 /// - when a change of it could not sync (Story 3.12), the title of the
@@ -413,10 +414,11 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
       pinPending = false;
     }
     // The fund owner moves the private fund side to another of their
-    // funds (Story 6.3).
+    // funds (Story 6.3), even when another member's private fund on the
+    // other side keeps "Sửa" and "Xoá" from them.
     final mainCurrency = shownHouseholdOf(ref.watch(currentHouseholdProvider))
         ?.mainCurrency;
-    final repinTo = canChange && mainCurrency != null
+    final repinTo = canRecord && uid != null && mainCurrency != null
         ? [
             for (final fund in repinCandidates(
               snapshot,
@@ -574,33 +576,37 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               ),
             ),
           ],
-          if (canChange) ...[
+          if (canChange || repinTo.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(
               spacing: AppSpacing.spaceSm,
               runSpacing: AppSpacing.spaceSm,
               children: [
-                OutlinedButton.icon(
-                  key: const ValueKey('transaction-detail-edit'),
-                  focusNode: _editFocus,
-                  onPressed: _deleting
-                      ? null
-                      : () => unawaited(
-                          openEditForm(
-                            context,
-                            transactionId: transaction.id,
-                            returnFocus: _editFocus,
+                if (canChange) ...[
+                  OutlinedButton.icon(
+                    key: const ValueKey('transaction-detail-edit'),
+                    focusNode: _editFocus,
+                    onPressed: _deleting
+                        ? null
+                        : () => unawaited(
+                            openEditForm(
+                              context,
+                              transactionId: transaction.id,
+                              returnFocus: _editFocus,
+                            ),
                           ),
-                        ),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(l10n.transactionDetailEdit),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('transaction-detail-delete'),
-                  onPressed: _deleting ? null : () => unawaited(_delete(entry)),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(l10n.commonDelete),
-                ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.transactionDetailEdit),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('transaction-detail-delete'),
+                    onPressed: _deleting
+                        ? null
+                        : () => unawaited(_delete(entry)),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l10n.commonDelete),
+                  ),
+                ],
                 if (transaction is Transfer && repinTo.isNotEmpty)
                   OutlinedButton.icon(
                     key: const ValueKey('transaction-detail-repin'),

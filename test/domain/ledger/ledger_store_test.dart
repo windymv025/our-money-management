@@ -325,6 +325,29 @@ void main() {
       expect(shown.to, owned('F'));
     });
 
+    test('once the synced side has the write_id of the pin, the synced '
+        'fund shows, not the one written here', () async {
+      source.emit(_synced(incoming, EntryStamp('w0', _t1)));
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [TransferSideChange.create(pin('F'))]),
+      ]);
+      await pumpEventQueue();
+      // A repin from another device of the member got there after it.
+      source.emit(
+        LedgerSourceState(
+          transactions: {'t1': incoming.copyWith(to: owned('G'))},
+          transactionStamps: {'t1': EntryStamp('w0', _t1)},
+          transferSides: {'t1': pin('G')},
+          transferSideStamps: {'t1': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      final shown = store.current.snapshot.transaction('t1')! as Transfer;
+      expect(shown.to, owned('G'));
+      expect(store.current.snapshot.transferSides['t1']!.fundId, 'G');
+    });
+
     test('a repin moves the side to the new fund and drops the amount the '
         'side gave; a refused batch puts it back', () async {
       final confirmed = Completer<Result<void, Failure>>();
