@@ -17,7 +17,9 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
+import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
+import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 
@@ -252,17 +254,26 @@ final class RecordTransaction {
 ///   it is the account the transaction is on now and is not deleted;
 /// - the category cannot take a new transaction of the kind
 ///   ([isPickableCategory]), unless it is the category the transaction has
-///   now.
+///   now;
+/// - the edit would change its zone in a way [zoneEditOf] refuses for the
+///   signed-in user (for example a transaction someone else created).
+///
+/// An edit that moves it between the shared book and the user's private
+/// zone ([ZoneEdit.move], Story 6.5) is written as a move
+/// ([TransactionChange.move]): over the tombstone of an earlier move when
+/// the snapshot names its ID in `movedTransactionIds`.
 ///
 /// The ID, origin, `feeOf`, creator and creation time stay; the rate stays
 /// only while the currency does. The note is trimmed, the tags trimmed
 /// without blanks and repeats. The writer stamps who edited it and when,
 /// and adds the history entry.
 final class UpdateTransaction {
-  /// Creates the use case writing through [_writer].
-  const new(this._writer);
+  /// Creates the use case writing through [_writer] for the signed-in user
+  /// [_uid] (when known; without it, no edit moves a transaction).
+  const new(this._writer, {this._uid});
 
   final LedgerWriter _writer;
+  final String? _uid;
 
   /// Edits [before] into [draft] and returns the transaction as written.
   Future<Result<Transaction, Failure>> call({
@@ -280,6 +291,13 @@ final class UpdateTransaction {
         draft.kind != before.kind) {
       return const Err(InvalidDataFailure());
     }
+    final zoneEdit = zoneEditOf(
+      snapshot,
+      before,
+      uid: _uid,
+      accountId: draft.accountId,
+    );
+    if (zoneEdit == ZoneEdit.refused) return const Err(InvalidDataFailure());
     final account = _entryAccount(snapshot, draft.accountId, keptAccount);
     if (account == null ||
         (draft.categoryId != keptCategory &&
@@ -325,9 +343,14 @@ final class UpdateTransaction {
     if (validateTransaction(after).isErr) {
       return const Err(InvalidDataFailure());
     }
-    final result = await _writer.write([
-      LedgerOperation(TransactionChange.update(before: before, after: after)),
-    ]);
+    final change = zoneEdit == ZoneEdit.move
+        ? TransactionChange.move(
+            before: before,
+            after: after,
+            overTombstone: snapshot.movedTransactionIds.contains(after.id),
+          )
+        : TransactionChange.update(before: before, after: after);
+    final result = await _writer.write([LedgerOperation(change)]);
     return switch (result) {
       Err(:final error) => Err(error),
       Ok(:final value) => Ok(
@@ -414,8 +437,11 @@ final class RestoreTransaction {
 }
 
 /// Whether user [uid] may edit, delete or restore [tx]: not when one of its
-/// sides is a private fund alias and someone else created it (the rules'
-/// `creatorIfFundAlias`). The role is checked apart.
+/// sides is a private fund alias (`PrivateFundOf`) and someone else created
+/// it (the rules' `creatorOrFundHolder`). The fund's owner sees their own
+/// pinned side as the fund itself, so they may (Story 6.3); a side still
+/// waiting for its pin is blocked until it is pinned. The role is checked
+/// apart.
 bool canChangeTransaction(Transaction tx, String uid) {
   final sides = switch (tx) {
     Income(:final account) || Expense(:final account) => [account],
@@ -424,21 +450,35 @@ bool canChangeTransaction(Transaction tx, String uid) {
   return !sides.any((side) => side is PrivateFundOf) || tx.createdBy == uid;
 }
 
-/// Every transaction use case (Stories 3.8, 3.9, 3.11 and 3.13), on one
-/// writer.
+/// Every transaction use case (Stories 3.8, 3.9, 3.11, 3.13, 6.3 and 6.5),
+/// on one writer.
 final class TransactionUseCases {
-  /// Creates the use cases writing through [writer]; [newId] makes the IDs
-  /// of new transactions (UUID v7 by default).
-  new(LedgerWriter writer, {String Function()? newId})
-    : record = RecordTransaction(writer, newId: newId),
-      update = UpdateTransaction(writer),
-      delete = DeleteTransaction(writer),
-      restore = RestoreTransaction(writer),
-      recordTransfer = RecordTransfer(writer, newId: newId),
-      updateTransfer = UpdateTransfer(writer),
-      deleteTransfer = DeleteTransfer(writer),
-      restoreTransfer = RestoreTransfer(writer),
-      adjustBalance = AdjustBalance(writer, newId: newId);
+  /// Creates the use cases writing through [writer] for the signed-in user
+  /// [uid] holding membership [membershipId] (when known); [newId] makes the
+  /// IDs of new transactions (UUID v7 by default).
+  new(
+    LedgerWriter writer, {
+    String Function()? newId,
+    String? membershipId,
+    String? uid,
+  }) : record = RecordTransaction(writer, newId: newId),
+       update = UpdateTransaction(writer, uid: uid),
+       delete = DeleteTransaction(writer),
+       restore = RestoreTransaction(writer),
+       recordTransfer = RecordTransfer(
+         writer,
+         newId: newId,
+         membershipId: membershipId,
+       ),
+       updateTransfer = UpdateTransfer(
+         writer,
+         membershipId: membershipId,
+         uid: uid,
+       ),
+       deleteTransfer = DeleteTransfer(writer),
+       restoreTransfer = RestoreTransfer(writer),
+       repinTransfer = RepinTransfer(writer),
+       adjustBalance = AdjustBalance(writer, newId: newId);
 
   /// See [RecordTransaction].
   final RecordTransaction record;
@@ -463,6 +503,9 @@ final class TransactionUseCases {
 
   /// See [RestoreTransfer].
   final RestoreTransfer restoreTransfer;
+
+  /// See [RepinTransfer].
+  final RepinTransfer repinTransfer;
 
   /// See [AdjustBalance].
   final AdjustBalance adjustBalance;

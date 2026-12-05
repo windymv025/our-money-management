@@ -4,11 +4,13 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -247,6 +249,60 @@ void main() {
       expect(resolved.to, owned('A'));
     });
 
+    test('keeps the transfer sides as pins, and a destination side with '
+        'to_amount gives the transfer what the fund receives (Story 6.3)', () {
+      // A transfer of USD into pf:me, pinned to F (in the main currency).
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        _server([
+          _txDoc(
+            transfer('t1', amount: usd(10), from: owned('A'), to: owned('F')),
+            toAccountId: 'pf:m1',
+          ),
+        ]),
+      );
+      expect(feed.state.transferSides, isEmpty);
+      final side = TransferSideDto(
+        id: 't1',
+        side: TransferSide.dest,
+        fundId: 'F',
+        toAmount: 25000000,
+        toCurrency: 'VND',
+        toFxToMain: '1',
+        createdBy: 'u1',
+        createdAt: _edited,
+        stamp: _stamp('w2', 100),
+      );
+      feed.apply(
+        LedgerChannel.privateTransferSides,
+        _server([RawLedgerDoc('t1', side.toMap(), serverMicros: 100)]),
+      );
+      final resolved = feed.state.transactions['t1']! as Transfer;
+      expect(resolved.to, owned('F'));
+      expect(resolved.toAmount, vnd(25000000));
+      expect(resolved.toFxToMain, '1');
+      expect(feed.state.transferSides['t1'], side.toPin());
+      expect(feed.state.transferSideStamps['t1'], EntryStamp('w2', _edited));
+      // A source side never gives an amount.
+      feed
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([
+            _txDoc(
+              transfer('t2', amount: vnd(10), from: owned('F'), to: owned('A')),
+              accountId: 'pf:m1',
+              toAccountId: 'A',
+            ),
+          ]),
+        )
+        ..apply(
+          LedgerChannel.privateTransferSides,
+          _server([_sideDoc('t2', 'F')]),
+        );
+      expect((feed.state.transactions['t2']! as Transfer).toAmount, isNull);
+      expect(feed.state.transferSides['t2']!.side, FundSide.source);
+    });
+
     test("another member's pf: stays PrivateFundOf", () {
       feed.apply(
         LedgerChannel.sharedTransactions,
@@ -279,6 +335,110 @@ void main() {
         ]),
       );
       expect(feed.state.transactions['e1']!.amount, vnd(2));
+    });
+  });
+
+  group('moved transactions (Story 6.5, AD-22)', () {
+    /// The `move_out` tombstone of [id] at server time [micros].
+    RawLedgerDoc tombstone(String id, {int micros = 200}) => RawLedgerDoc(id, {
+      LedgerFields.id: id,
+      'kind': 'expense',
+      LedgerFields.createdBy: 'u1',
+      LedgerFields.createdAt: _edited,
+      LedgerFields.moved: true,
+      LedgerFields.deletedAt: _edited,
+      ...WriteStamp(
+        writeOp: WriteOp.moveOut,
+        writeId: 'w2',
+        editedAt: _edited,
+        updatedBy: 'u1',
+        serverUpdatedAt: DateTime.fromMicrosecondsSinceEpoch(
+          micros,
+          isUtc: true,
+        ),
+      ).toMap(),
+    }, serverMicros: micros);
+
+    test(
+      'a tombstone in the shared book is left out without a report; the '
+      'live document of the private zone shows, and its ID is moved',
+      () async {
+        feed.apply(
+          LedgerChannel.sharedTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(1)))]),
+        );
+        expect(feed.state.transactions['e1'], isNotNull);
+
+        feed
+          ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]))
+          ..apply(
+            LedgerChannel.privateTransactions,
+            _server([_txDoc(expense('e1', amount: vnd(2)), writeId: 'w2')]),
+          );
+
+        expect(feed.state.transactions['e1']!.amount, vnd(2));
+        expect(feed.state.transactionStamps['e1']!.writeId, 'w2');
+        expect(feed.state.movedTransactionIds, {'e1'});
+        expect(feed.count(LedgerChannel.sharedTransactions), 1);
+        await pumpEventQueue();
+        expect(reporter.recorded, isEmpty);
+      },
+    );
+
+    test('another member sees the transaction go: only the tombstone '
+        'reaches them', () async {
+      final other = LedgerFeed(
+        const LedgerScope(householdId: 'h1', uid: 'u2', membershipId: 'm2'),
+        reporter: reporter,
+      );
+      addTearDown(other.close);
+      other
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(1)))]),
+        )
+        ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]));
+      expect(other.state.transactions, isEmpty);
+      expect(other.state.transactionStamps, isEmpty);
+      await pumpEventQueue();
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('moved back, the live document replaces the tombstone; the '
+        'tombstone of the private zone keeps the ID moved', () {
+      feed
+        ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]))
+        ..apply(
+          LedgerChannel.privateTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(2)), writeId: 'w2')]),
+        )
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([
+            _txDoc(expense('e1', amount: vnd(3)), micros: 300, writeId: 'w3'),
+          ]),
+        )
+        ..apply(
+          LedgerChannel.privateTransactions,
+          _server([tombstone('e1', micros: 300)]),
+        );
+
+      expect(feed.state.transactions['e1']!.amount, vnd(3));
+      expect(feed.state.transactionStamps['e1']!.writeId, 'w3');
+      expect(feed.state.movedTransactionIds, {'e1'});
+    });
+
+    test('a full reload without the tombstone (and newer than it) forgets '
+        'the moved ID', () {
+      feed.apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]));
+      expect(feed.state.movedTransactionIds, {'e1'});
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        ChannelSnapshot([
+          _txDoc(expense('e2', amount: vnd(1)), micros: 500),
+        ], replaceAll: true),
+      );
+      expect(feed.state.movedTransactionIds, isEmpty);
     });
   });
 
@@ -539,6 +699,50 @@ void main() {
       expect(channelPath(_scope, channel), 'households/h1/templates');
       expect(channelCollection(channel), 'templates');
       expect(channel.isPrivate, isFalse);
+    });
+
+    test('private templates (Story 6.2) are read with their stamps, merged '
+        'with the shared ones, and forgotten when removed', () {
+      const private = LedgerChannel.privateTemplates;
+      expect(private.isPrivate, isTrue);
+      expect(channelCollection(private), 'templates');
+      expect(
+        channelPath(_scope, private),
+        'households/h1/private/m1/templates',
+      );
+
+      feed
+        ..apply(channel, _server([templateDoc('T', micros: 100)]))
+        ..apply(
+          private,
+          _server([templateDoc('P', micros: 150, name: 'Quỹ', writeId: 'w2')]),
+        );
+      expect(feed.state.templates.keys.toSet(), {'T', 'P'});
+      expect(feed.state.templates['P'], template('P', name: 'Quỹ'));
+      expect(feed.state.templateStamps['P'], EntryStamp('w2', _edited));
+      expect(feed.mark(private), 150);
+      expect(feed.count(private), 1);
+
+      // A full read without P forgets it.
+      feed.apply(
+        private,
+        ChannelSnapshot([templateDoc('Q', micros: 300)], replaceAll: true),
+      );
+      expect(feed.state.templates.keys.toSet(), {'T', 'Q'});
+      expect(feed.state.templateStamps.keys.toSet(), {'T', 'Q'});
+    });
+
+    test('the first load waits for the private templates too', () {
+      for (final other in LedgerChannel.values) {
+        if (other == LedgerChannel.privateTemplates) continue;
+        feed.apply(other, _server(const []));
+      }
+      expect(
+        feed.state.loadedChannels,
+        isNot(contains(LedgerChannel.privateTemplates)),
+      );
+      feed.apply(LedgerChannel.privateTemplates, _server(const []));
+      expect(feed.state.loadedChannels, containsAll(LedgerChannel.values));
     });
   });
 
@@ -805,6 +1009,80 @@ void main() {
         channelPath(_scope, LedgerChannel.sharedHistory),
         'households/h1/history',
       );
+    });
+  });
+
+  group('private zone document (Story 6.1)', () {
+    const channel = LedgerChannel.privateZone;
+
+    RawLedgerDoc zoneDoc(
+      String? fundId, {
+      int? micros = 100,
+      String id = 'm1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        PrivateZoneDto(
+          id: id,
+          defaultReceivingFundId: fundId,
+          createdBy: 'u1',
+          createdAt: _edited,
+          stamp: _stamp('w-zone', micros),
+        ).createMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('the channel is the zone document itself, in the private zone', () {
+      expect(channel.isPrivate, isTrue);
+      expect(channelPath(_scope, channel), 'households/h1/private/m1');
+      expect(channelCollection(channel), 'private');
+    });
+
+    test('reads the default receiving fund with its stamp', () {
+      feed.apply(channel, _server([zoneDoc('F')]));
+      expect(
+        feed.state.privateZone,
+        const PrivateZone(membershipId: 'm1', defaultReceivingFundId: 'F'),
+      );
+      expect(feed.state.privateZoneStamp, EntryStamp('w-zone', _edited));
+      feed.apply(channel, _server([zoneDoc(null, micros: 200)]));
+      expect(feed.state.privateZone?.defaultReceivingFundId, isNull);
+    });
+
+    test('a missing document is a snapshot with no document: the channel '
+        'loads and syncs, with no zone', () {
+      feed.apply(channel, _server(const []));
+      expect(feed.state.loadedChannels, contains(channel));
+      expect(feed.state.serverSyncedChannels, contains(channel));
+      expect(feed.state.privateZone, isNull);
+    });
+
+    test('an unreadable document, or another member zone, is left out and '
+        'reported with the collection only', () async {
+      feed.apply(
+        channel,
+        _server([
+          const RawLedgerDoc('m1', {'id': 'm1'}, serverMicros: 1),
+          zoneDoc('F', id: 'm2'),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(feed.state.privateZone, isNull);
+      expect(reporter.recorded.map((report) => '${report.error}').toSet(), {
+        'LedgerReadError(private)',
+      });
+    });
+
+    test('a pending create the server refused goes away with the next '
+        'snapshot from the server', () {
+      feed.apply(
+        channel,
+        ChannelSnapshot([zoneDoc('F', micros: null)], hasPendingWrites: true),
+      );
+      expect(feed.state.privateZone, isNotNull);
+      feed.apply(channel, _server(const []));
+      expect(feed.state.privateZone, isNull);
     });
   });
 }

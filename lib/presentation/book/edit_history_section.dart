@@ -17,10 +17,12 @@ const double editHistoryTagIconSize = 16;
 /// "Lịch sử sửa" of S12 (FR-15, Story 3.12): the [entries] of the
 /// transaction ([transactionHistory]: its own and those of its fee, latest
 /// first), then always "Tạo · Người tạo · lúc tạo" from [transaction]
-/// itself (creating writes no entry).
+/// itself (creating writes no entry; a move into another zone does, Story
+/// 6.5).
 ///
 /// Each entry is one block, read as one node: the action (Sửa, Xoá, Khôi
-/// phục, Bản sửa không được giữ), the member and the device date and time,
+/// phục, Bản sửa không được giữ, Đổi nơi ghi for a move into a private
+/// fund, Story 6.5), the member and the device date and time,
 /// joined by " · " ("Phí: …" for an entry of the fee; no member while the
 /// names load), then one line per changed field "field: before → after"
 /// ([historyChanges]; an empty value is "Trống", categories and accounts go
@@ -93,9 +95,12 @@ class EditHistorySection extends StatelessWidget {
           }(),
           changes: [
             // A fee added by an edit of its transfer (or the losing version
-            // of one): what it was added as.
-            if (entry.op == WriteOp.create ||
-                (entry.op == WriteOp.update && entry.before == null))
+            // of one), or a move into the shared book (Story 6.5): what it
+            // was added as.
+            if (!entry.isMove &&
+                (entry.op == WriteOp.create ||
+                    entry.op == WriteOp.moveIn ||
+                    (entry.op == WriteOp.update && entry.before == null)))
               for (final field in const [
                 HistoryField.amount,
                 HistoryField.category,
@@ -159,8 +164,11 @@ class EditHistorySection extends StatelessWidget {
 
   static String _actionOf(AppLocalizations l10n, HistoryEntry entry) {
     if (entry.rejectedVersion) return l10n.editHistoryRejected;
+    // A move into this zone (Story 6.5): "Đổi nơi ghi" when it shows where
+    // it came from, a creation otherwise.
+    if (entry.isMove) return l10n.editHistoryMove;
     return switch (entry.op) {
-      WriteOp.create => l10n.editHistoryCreate,
+      WriteOp.create || WriteOp.moveIn => l10n.editHistoryCreate,
       WriteOp.delete => l10n.editHistoryDelete,
       WriteOp.restore => l10n.editHistoryRestore,
       _ => l10n.editHistoryUpdate,
@@ -194,11 +202,7 @@ class EditHistorySection extends StatelessWidget {
         Transfer(:final toAmount?) => formatMoney(toAmount, language),
         _ => '',
       },
-      HistoryField.category => switch (transaction) {
-        Income(:final categoryId) ||
-        Expense(:final categoryId) => labels.categoryName(categoryId),
-        Transfer() => '',
-      },
+      HistoryField.category => labels.categoryOf(transaction) ?? '',
       HistoryField.account => switch (transaction) {
         Income(:final account) ||
         Expense(:final account) => labels.accountName(account),

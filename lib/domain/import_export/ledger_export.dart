@@ -314,8 +314,10 @@ final class _TransactionCells {
   List<ExportCell> of(Transaction transaction, {Expense? fee}) {
     final local = toLocal(transaction.occurredAt);
     final (category, subcategory) = switch (transaction) {
-      Income(:final categoryId) ||
-      Expense(:final categoryId) => _categoryCells(categoryId),
+      Income(:final categoryId) || Expense(:final categoryId) => _categoryCells(
+        categoryId,
+        adjustment: transaction.origin == TransactionOrigin.adjustment,
+      ),
       Transfer() => (_empty, _empty),
     };
     return [
@@ -367,10 +369,21 @@ final class _TransactionCells {
 
   /// The "Danh mục" and "Danh mục con" cells of category [id]: the parent
   /// and the subcategory, or the category and nothing; the ID of a
-  /// category the snapshot does not have.
-  (ExportCell, ExportCell) _categoryCells(String id) {
+  /// category the snapshot does not have, except for a balance
+  /// [adjustment], which is "Điều chỉnh số dư" (the header of its column):
+  /// an editor's adjustment of their own private fund writes no category
+  /// (Story 6.2).
+  (ExportCell, ExportCell) _categoryCells(
+    String id, {
+    required bool adjustment,
+  }) {
     final category = snapshot.category(id);
-    if (category == null) return (_text(id), _empty);
+    if (category == null) {
+      return (
+        _text(adjustment ? labels.column(ExportColumn.adjustment) : id),
+        _empty,
+      );
+    }
     final parent = parentOf(snapshot, category);
     return parent == null
         ? (_text(category.name), _empty)

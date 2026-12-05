@@ -8,6 +8,7 @@ import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
@@ -80,6 +81,7 @@ List<Widget> transactionTags(
   required bool pending,
 }) => [
   if (transaction is Transfer) RowTag(l10n.bookTransferTag),
+  if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
   for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
   if (pending) PendingSyncPill(l10n.bookPendingSync),
 ];
@@ -244,6 +246,7 @@ class _TransactionRowState extends ConsumerState<TransactionRow> {
       language: language,
       snapshot: ref.watch(bookSnapshotProvider),
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
     final sync = ref.watch(

@@ -58,6 +58,18 @@ final class _Env {
         createdAt: seededAt,
       ).toMap()..remove(LedgerFields.serverUpdatedAt),
     );
+    // Another member's fund, in their zone: never in this member's ledger.
+    seedPrivateAccount(
+      server,
+      account(
+        'theirs',
+        name: 'Quỹ của người khác',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private('m2'),
+      ),
+      membershipId: 'm2',
+      householdId: 'h1',
+    );
     for (final c in [
       category('food', name: 'Chợ'),
       category('salary', name: 'Lương', kind: CategoryKind.income),
@@ -87,6 +99,10 @@ final class _Env {
 
   Map<String, Object?>? doc(String id) =>
       server.document('households/h1/templates/$id');
+
+  /// Template [id] in the private zone of the signed-in member.
+  Map<String, Object?>? privateDoc(String id) =>
+      server.document('households/h1/private/m1/templates/$id');
 
   Future<Result<void, Failure>> save(
     TemplateDraft draft, {
@@ -193,6 +209,131 @@ void main() {
       );
     });
 
+    test('an own private fund may be the account or a side: the template '
+        'lives in the private zone (Story 6.2)', () async {
+      expect(
+        await env.save(
+          const TemplateDraft(
+            kind: TransactionKind.expense,
+            name: 'Quỹ riêng',
+            accountId: 'mine',
+            categoryId: 'food',
+          ),
+        ),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.doc('t1'), isNull);
+      final doc = env.privateDoc('t1')!;
+      expect(doc['account_id'], 'mine');
+      expect(doc['write_op'], 'create');
+      expect(env.snapshot.template('t1')!.accountId, 'mine');
+
+      expect(
+        await env.save(
+          const TemplateDraft(
+            kind: TransactionKind.transfer,
+            name: 'Để dành',
+            accountId: 'wallet',
+            toAccountId: 'mine',
+          ),
+        ),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.doc('t2'), isNull);
+      expect(env.privateDoc('t2')!['account_id'], 'wallet');
+      expect(env.privateDoc('t2')!['to_account_id'], 'mine');
+      expect(env.privateDoc('t2')!['sort_order'], 1);
+    });
+
+    test('an edit that changes the zone deletes the template and creates a '
+        'new one in the other zone, in one write', () async {
+      await env.save(_market);
+      await env.save(
+        const TemplateDraft(
+          kind: TransactionKind.expense,
+          name: 'Cà phê',
+          accountId: 'wallet',
+          categoryId: 'food',
+        ),
+      );
+      // Shared t2 onto the own fund: t2 deleted, t3 created in the zone.
+      expect(
+        await env.save(
+          const TemplateDraft(
+            kind: TransactionKind.expense,
+            name: 'Cà phê riêng',
+            accountId: 'mine',
+            categoryId: 'food',
+          ),
+          templateId: 't2',
+        ),
+        const Ok<void, Failure>(null),
+      );
+      final deleted = env.doc('t2')!;
+      expect(deleted['write_op'], 'delete');
+      expect(deleted['deleted_at'], isA<DateTime>());
+      expect(deleted['name'], 'Cà phê');
+      expect(env.privateDoc('t2'), isNull);
+      final created = env.privateDoc('t3')!;
+      expect(created['write_op'], 'create');
+      expect(created['write_id'], deleted['write_id']);
+      expect(created['name'], 'Cà phê riêng');
+      expect(created['account_id'], 'mine');
+      expect(created['sort_order'], 1);
+      expect(env.snapshot.template('t2')!.deletedAt, isNotNull);
+      expect(env.snapshot.template('t3')!.sortOrder, 1);
+
+      // And back: private t3 deleted, shared t4 created at the same place.
+      expect(
+        await env.save(
+          const TemplateDraft(
+            kind: TransactionKind.expense,
+            name: 'Cà phê',
+            accountId: 'bank',
+            categoryId: 'food',
+          ),
+          templateId: 't3',
+        ),
+        const Ok<void, Failure>(null),
+      );
+      expect(env.privateDoc('t3')!['write_op'], 'delete');
+      expect(env.privateDoc('t3')!['deleted_at'], isA<DateTime>());
+      final back = env.doc('t4')!;
+      expect(back['write_op'], 'create');
+      expect(back['write_id'], env.privateDoc('t3')!['write_id']);
+      expect(back['account_id'], 'bank');
+      expect(back['sort_order'], 1);
+      expect(env.doc('t3'), isNull);
+    });
+
+    test('an edit that keeps the private zone stays an update', () async {
+      await env.save(
+        const TemplateDraft(
+          kind: TransactionKind.transfer,
+          name: 'Để dành',
+          accountId: 'wallet',
+          toAccountId: 'mine',
+        ),
+      );
+      expect(
+        await env.save(
+          const TemplateDraft(
+            kind: TransactionKind.transfer,
+            name: 'Để dành',
+            accountId: 'mine',
+            toAccountId: 'bank',
+          ),
+          templateId: 't1',
+        ),
+        const Ok<void, Failure>(null),
+      );
+      final doc = env.privateDoc('t1')!;
+      expect(doc['write_op'], 'update');
+      expect(doc['account_id'], 'mine');
+      expect(doc['to_account_id'], 'bank');
+      expect(env.snapshot.templates.map((template) => template.id), ['t1']);
+    });
+
     test('refuses what is not valid, writing nothing', () async {
       Future<void> refused(TemplateDraft draft) async {
         expect(
@@ -224,7 +365,8 @@ void main() {
       await refused(with_(categoryId: 'old'));
       await refused(with_(accountId: 'hidden'));
       await refused(with_(accountId: 'gone'));
-      await refused(with_(accountId: 'mine'));
+      // Another member's fund: the snapshot does not have it.
+      await refused(with_(accountId: 'theirs'));
       await refused(with_(accountId: 'nope'));
       await refused(with_(amount: vnd(0)));
       await refused(with_(amount: usd(100)));

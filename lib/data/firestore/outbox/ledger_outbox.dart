@@ -129,10 +129,37 @@ bool memberCanWrite(Map<String, Object?>? data) =>
     (data['role'] == 'owner' || data['role'] == 'editor') &&
     data['write_locked'] != true;
 
+/// The path of the `move_out` tombstone [entry] writes for the transaction
+/// a move mark names ([documentId], AD-22, Story 6.5): the document the
+/// transaction moves out of, or `null` when the batch moves no
+/// transaction of that ID.
+String? movedOutPathOf(OutboxEntry entry, String documentId) {
+  for (final write in entry.writes) {
+    final segments = write.path.split('/');
+    if (segments.length >= 2 &&
+        segments[segments.length - 2] == transactionsCollection &&
+        segments.last == documentId &&
+        write.data[LedgerFields.writeOp] == WriteOp.moveOut.wireName) {
+      return write.path;
+    }
+  }
+  return null;
+}
+
+/// The documents [rejectionFactsOf] reads for refused [entry]: the
+/// document of each mark and, for a move (Story 6.5), the transaction where
+/// it was, which the batch would have turned into a tombstone.
+List<String> rejectionTargetPaths(OutboxEntry entry) => [
+  for (final mark in entry.marks) ...[
+    mark.path,
+    if (mark.op == WriteOp.moveIn) ?movedOutPathOf(entry, mark.documentId),
+  ],
+];
+
 /// The facts of refused [entry] from what the server shows: whether the
 /// writer [canWrite], [minWriteSchema], the [targets] (the document of
-/// each mark by path, `null` when there is none; moments as `DateTime`s)
-/// and [serverNow].
+/// each path of [rejectionTargetPaths], `null` when there is none; moments
+/// as `DateTime`s) and [serverNow].
 ///
 /// - `batchSchema`: the `schema_version` of the batch's writes;
 /// - `targetDeleted`: a document an `update` or `delete` mark changes has
@@ -142,6 +169,10 @@ bool memberCanWrite(Map<String, Object?>? data) =>
 ///   has no history to keep a losing version in;
 /// - `serverEditedAt`: the latest `edited_at` of the documents of those
 ///   marks (`null` when none has one).
+///
+/// A move of a transaction (`move_in` mark, Story 6.5) counts as an edit
+/// of it: it is read from the document it moves out of, never from the
+/// tombstone or the document the batch writes in the other zone.
 RejectionFacts rejectionFactsOf(
   OutboxEntry entry, {
   required bool canWrite,
@@ -161,10 +192,15 @@ RejectionFacts rejectionFactsOf(
   var isUpdate = false;
   DateTime? serverEditedAt;
   for (final mark in entry.marks) {
-    final changes = mark.op == WriteOp.update || mark.op == WriteOp.delete;
-    final data = targets[mark.path];
+    final moves = mark.op == WriteOp.moveIn;
+    final changes =
+        mark.op == WriteOp.update || mark.op == WriteOp.delete || moves;
+    final path = moves ? movedOutPathOf(entry, mark.documentId) : mark.path;
+    final data = path == null ? null : targets[path];
     if (changes && data?[LedgerFields.deletedAt] != null) deleted = true;
-    if (mark.op != WriteOp.update || mark.historyPath == null) continue;
+    if (!(mark.op == WriteOp.update || moves) || mark.historyPath == null) {
+      continue;
+    }
     isUpdate = true;
     final editedAt = data?[LedgerFields.editedAt];
     if (editedAt is DateTime &&

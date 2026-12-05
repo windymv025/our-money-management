@@ -60,8 +60,8 @@ abstract final class TemplateFields {
 }
 
 /// The one DTO of the `templates` collection (AD-20), in the shared book
-/// only (Story 3.14). The account fields hold real account IDs, never a
-/// `pf:` alias.
+/// (Story 3.14) or a private zone (Story 6.2). The account fields hold real
+/// account IDs, never a `pf:` alias.
 ///
 /// [amount] and [currency] are both set or both absent. [createdBy] and
 /// [createdAt] are set only when the writer creates the document, and left

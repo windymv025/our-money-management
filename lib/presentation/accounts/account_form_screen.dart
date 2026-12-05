@@ -9,6 +9,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/accounts/private_funds.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -22,6 +23,8 @@ import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/book/book_labels.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show fundOwnerNamesProvider;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
@@ -36,6 +39,10 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The value of the group choice that creates the type's default group.
 const String newDefaultGroupValue = '_new_default_group';
+
+/// The value of the group choice "Chưa xếp nhóm" (no group): the private
+/// fund of an editor when there is no default fund group (Story 6.1).
+const String noGroupValue = '_no_group';
 
 /// The message under the account name field for [error].
 String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
@@ -61,9 +68,23 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// choice and "Lưu" is off.
 ///
 /// A shared fund (Story 3.5) is an account of type [AccountType.fund]: while
-/// that type is chosen the title is "Tạo Quỹ" / "Sửa Quỹ", a read-only
-/// "Phạm vi" field says "Chung" after the type, and the hidden switch reads
-/// "Lưu trữ" (archiving a fund is hiding it, FR-13).
+/// that type is chosen the title is "Tạo Quỹ" / "Sửa Quỹ", a "Phạm vi"
+/// field comes after the type, and the hidden switch reads "Lưu trữ"
+/// (archiving a fund is hiding it, FR-13).
+///
+/// Private funds (Story 6.1): creating a fund, the owner chooses the scope
+/// "Chung" or "Riêng" (`account-form-scope`); an editor only has the fund
+/// type and the scope "Riêng", read only; editing, the scope is read only.
+/// While the scope is "Riêng" the gate needs manage_own_private_funds
+/// instead, a helper says who sees the fund, the default group is the fund
+/// type's (else "Nhóm mới: Quỹ" for the owner, "Chưa xếp nhóm" for an
+/// editor), and a "Quỹ nhận mặc định" switch (`account-form-receiving-
+/// default`) follows: on and locked while there is no valid default
+/// receiving fund or the fund is it, off and locked while "Lưu trữ" is on,
+/// otherwise free (off when creating). Archiving the default fund needs a
+/// new one (`account-form-new-receiving`) when another usable private fund
+/// is left; with none left, a sentence warns that other members will not
+/// be able to transfer money to the user.
 ///
 /// Saving writes on the device and goes back where the form was opened
 /// from, online or not (S29 for a fund, otherwise S24, when there is
@@ -76,7 +97,9 @@ String accountNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// expenses hide until it is restored at any time from S28, the accounts
 /// whose transfers with it keep showing and counting there, the debit
 /// cards deleted with a bank account, and, for a debit card, that its
-/// expenses stop drawing on its bank ([accountDeletionImpact]). Deleting
+/// expenses stop drawing on its bank ([accountDeletionImpact]); deleting
+/// the default receiving fund asks for a new one, "Xoá" off until chosen,
+/// or warns when none is left. Deleting
 /// goes to S24 (S29 for a fund), never back to S26, which shows nothing
 /// any more, and says "Đã xoá {tên}."; a failure shows in a snackbar and
 /// the form stays.
@@ -104,6 +127,9 @@ typedef _Values = ({
   String? linked,
   bool includeInTotal,
   bool hidden,
+  bool private,
+  bool makeDefault,
+  String? newDefault,
 });
 
 class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
@@ -116,6 +142,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String? _linked;
   bool _includeInTotal = true;
   bool _hidden = false;
+  bool _private = false;
+  bool _makeDefault = false;
+  String? _newDefault;
+  bool _canManageShared = false;
   bool _busy = false;
   Failure? _failure;
   _Values? _initial;
@@ -150,7 +180,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     linked: _linked,
     includeInTotal: _includeInTotal,
     hidden: _hidden,
+    private: _private,
+    makeDefault: _makeDefault,
+    newDefault: _newDefault,
   );
+
+  /// Whether the form is for a private fund now.
+  bool get _isPrivate => _type == AccountType.fund && _private;
 
   bool get _dirty => _initial != null && _values != _initial;
 
@@ -164,6 +200,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final groupId = account.groupId;
     final group = groupId == null ? null : snapshot.accountGroup(groupId);
     _group = group != null && group.deletedAt == null ? groupId : null;
+    _private = account.visibility is PrivateVisibility;
+    // A private fund without a group stays without one.
+    if (_group == null && _private) _group = noGroupValue;
     _groupPicked = _group != null;
     _linked = account.linkedAccountId;
     _includeInTotal = account.includeInTotal;
@@ -185,9 +224,25 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   /// The group the type goes to when the user has not picked one: its
-  /// default group, or a new one.
+  /// default group, or a new one (no group for a user who may not create
+  /// groups).
   String _defaultGroupValue(LedgerSnapshot snapshot) =>
-      defaultGroupFor(_type, snapshot)?.id ?? newDefaultGroupValue;
+      defaultGroupFor(_type, snapshot)?.id ??
+      (_canManageShared ? newDefaultGroupValue : noGroupValue);
+
+  /// The default receiving fund now, and whether the edited fund is it.
+  (Account?, bool) _receiving(LedgerSnapshot snapshot) {
+    final receiving = receivingFundOf(snapshot);
+    return (
+      receiving,
+      _editing && receiving != null && receiving.id == widget.accountId,
+    );
+  }
+
+  /// The private funds that may take over from the default receiving fund
+  /// when it is archived or deleted.
+  List<Account> _candidates(LedgerSnapshot snapshot) =>
+      receivingCandidates(snapshot, excludeId: widget.accountId);
 
   Future<void> _close() async {
     if (_closing) return;
@@ -246,16 +301,23 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       }
     }
     final group = _group ?? _defaultGroupValue(snapshot);
+    final (_, isDefault) = _receiving(snapshot);
+    final archivingDefault = _isPrivate && isDefault && _hidden;
     final draft = AccountDraft(
       type: _type,
       name: _name.text,
       initialBalance: balance,
-      group: group == newDefaultGroupValue
-          ? NewDefaultGroup(defaultGroupName(l10n, _type))
-          : ExistingGroup(group),
+      group: switch (group) {
+        newDefaultGroupValue => NewDefaultGroup(defaultGroupName(l10n, _type)),
+        noGroupValue => const NoGroup(),
+        _ => ExistingGroup(group),
+      },
       linkedAccountId: isCard ? _linked : null,
       includeInTotal: isCard || _includeInTotal,
       hidden: _hidden,
+      private: _isPrivate,
+      makeDefault: _isPrivate && !_hidden && _makeDefault,
+      newDefaultId: archivingDefault ? _newDefault : null,
     );
     final useCases = ref.read(accountUseCasesProvider);
     if (useCases == null) {
@@ -294,6 +356,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       language: language,
       snapshot: snapshot,
       memberNames: null,
+      fundOwnerNames: ref.read(fundOwnerNamesProvider).value,
     );
     final linkedId = account.linkedAccountId;
     final bank = account.type == AccountType.debitCard && linkedId != null
@@ -334,37 +397,80 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (bank != null)
         Text(l10n.accountDeleteDebitCardNote(bank.name), style: textStyle),
     ];
+    // Deleting the default receiving fund (Story 6.1): another one first.
+    final (_, isDefault) = _receiving(snapshot);
+    final deletingDefault =
+        account.visibility is PrivateVisibility && isDefault;
+    final candidates = deletingDefault
+        ? _candidates(snapshot)
+        : const <Account>[];
+    if (deletingDefault && candidates.isEmpty) {
+      blocks.add(
+        Text(
+          l10n.fundNoReceivingWarning,
+          key: const ValueKey('account-delete-no-receiving'),
+          style: textStyle,
+        ),
+      );
+    }
+    String? newDefault;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => ConfirmDialog(
-        title: l10n.accountDeleteTitle(account.name),
-        body: l10n.accountDeleteBody(impact.transactionCount),
-        status: blocks.isEmpty
-            ? null
-            : Column(
-                key: const ValueKey('account-delete-impact'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, block) in blocks.indexed) ...[
-                    if (i > 0) const SizedBox(height: AppSpacing.spaceSm),
-                    block,
-                  ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final needsNew = candidates.isNotEmpty;
+          final children = [
+            ...blocks,
+            if (needsNew)
+              DropdownButtonFormField<String>(
+                key: const ValueKey('account-delete-new-receiving'),
+                initialValue: newDefault,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l10n.fundFormNewReceivingLabel,
+                  helperText: l10n.fundFormNewReceivingHelper,
+                  helperMaxLines: 3,
+                ),
+                items: [
+                  for (final fund in candidates)
+                    DropdownMenuItem(value: fund.id, child: Text(fund.name)),
                 ],
+                onChanged: (id) => setDialogState(() => newDefault = id),
               ),
-        actions: [
-          TextButton(
-            key: const ValueKey('account-delete-cancel'),
-            autofocus: true,
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            key: const ValueKey('account-delete-confirm'),
-            style: TextButton.styleFrom(foregroundColor: colors.error),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.commonDelete),
-          ),
-        ],
+          ];
+          return ConfirmDialog(
+            title: l10n.accountDeleteTitle(account.name),
+            body: l10n.accountDeleteBody(impact.transactionCount),
+            status: children.isEmpty
+                ? null
+                : Column(
+                    key: const ValueKey('account-delete-impact'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, block) in children.indexed) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.spaceSm),
+                        block,
+                      ],
+                    ],
+                  ),
+            actions: [
+              TextButton(
+                key: const ValueKey('account-delete-cancel'),
+                autofocus: true,
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(l10n.commonCancel),
+              ),
+              TextButton(
+                key: const ValueKey('account-delete-confirm'),
+                style: TextButton.styleFrom(foregroundColor: colors.error),
+                onPressed: needsNew && newDefault == null
+                    ? null
+                    : () => Navigator.of(context).pop(true),
+                child: Text(l10n.commonDelete),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -378,7 +484,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (useCases == null || current == null) {
       result = const Err(NotFoundFailure());
     } else {
-      result = await useCases.deleteAccount(current, id);
+      result = await useCases.deleteAccount(
+        current,
+        id,
+        newDefaultId: newDefault,
+      );
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -430,6 +540,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final household = ref.watch(currentHouseholdProvider).value;
     final ledger = ref.watch(ledgerStateProvider).value;
     final language = ref.watch(appLanguageProvider);
+    // Kept loaded for the names of the delete dialog (Story 6.3).
+    ref.watch(fundOwnerNamesProvider);
     final id = widget.accountId;
     final account = id == null ? null : ledger?.snapshot.account(id);
     // Before the form is filled, an edited account's type is its stored one.
@@ -461,12 +573,23 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             )
           : const Center(child: CircularProgressIndicator());
     } else {
+      _canManageShared = household.can(
+        HouseholdPermission.manageAccountsAndCategories,
+      );
       if (_initial == null) {
-        if (account != null) _load(account, ledger.snapshot, language);
+        if (account != null) {
+          _load(account, ledger.snapshot, language);
+        } else if (!_canManageShared) {
+          // An editor creates private funds only (Story 6.1).
+          _type = AccountType.fund;
+          _private = true;
+        }
         _initial = _values;
       }
       body = WriteAccessGate(
-        permission: HouseholdPermission.manageAccountsAndCategories,
+        permission: _isPrivate
+            ? HouseholdPermission.manageOwnPrivateFunds
+            : HouseholdPermission.manageAccountsAndCategories,
         builder: (context, canWrite) => _buildForm(
           context,
           snapshot: ledger.snapshot,
@@ -489,6 +612,81 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
   }
 
+  /// The "Quỹ nhận mặc định" switch of a private fund and, while the
+  /// default fund is being archived, the choice of a new one or the
+  /// warning that none is left (Story 6.1).
+  List<Widget> _receivingFields(
+    BuildContext context,
+    LedgerSnapshot snapshot,
+    TextStyle choiceStyle,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final (receiving, isDefault) = _receiving(snapshot);
+    final lockedOff = _hidden;
+    final lockedOn = !lockedOff && (receiving == null || isDefault);
+    final candidates = isDefault && _hidden
+        ? _candidates(snapshot)
+        : const <Account>[];
+    final helper = lockedOff
+        ? l10n.fundFormReceivingDefaultArchivedHelper
+        : isDefault
+        ? l10n.fundFormReceivingDefaultCurrentHelper
+        : receiving == null
+        ? l10n.fundFormReceivingDefaultFirstHelper
+        : l10n.fundFormReceivingDefaultHelper;
+    return [
+      SwitchListTile(
+        key: const ValueKey('account-form-receiving-default'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.fundFormReceivingDefault),
+        subtitle: Text(helper),
+        value: !lockedOff && (lockedOn || _makeDefault),
+        onChanged: lockedOn || lockedOff || _busy
+            ? null
+            : (value) => setState(() => _makeDefault = value),
+      ),
+      if (isDefault && _hidden) ...[
+        const SizedBox(height: AppSpacing.spaceSm),
+        if (candidates.isEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.fundNoReceivingWarning,
+              key: const ValueKey('account-form-no-receiving'),
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          DropdownButtonFormField<String>(
+            key: const ValueKey('account-form-new-receiving'),
+            initialValue: candidates.any((fund) => fund.id == _newDefault)
+                ? _newDefault
+                : null,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.fundFormNewReceivingLabel,
+              helperText: l10n.fundFormNewReceivingHelper,
+              helperMaxLines: 3,
+            ),
+            items: [
+              for (final fund in candidates)
+                DropdownMenuItem(
+                  value: fund.id,
+                  child: Text(fund.name, style: choiceStyle),
+                ),
+            ],
+            validator: (value) =>
+                value == null ? l10n.fundFormNewReceivingEmpty : null,
+            errorBuilder: fieldErrorBuilder,
+            onChanged: _busy ? null : (id) => setState(() => _newDefault = id),
+          ),
+      ],
+    ];
+  }
+
   Widget _buildForm(
     BuildContext context, {
     required LedgerSnapshot snapshot,
@@ -501,12 +699,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final isCard = _type == AccountType.debitCard;
     final isFund = _type == AccountType.fund;
     final choiceStyle = AppTypography.bodyLg.copyWith(color: colors.onSurface);
+    final isPrivate = _isPrivate;
     final groups = liveGroupsInOrder(snapshot);
     final defaultGroup = defaultGroupFor(_type, snapshot);
-    final fallbackGroup = defaultGroup?.id ?? newDefaultGroupValue;
-    // A group deleted meanwhile is no longer a choice.
+    final fallbackGroup = _defaultGroupValue(snapshot);
+    // A group deleted meanwhile is no longer a choice. Only a user who
+    // manages shared accounts creates a group; anyone else may leave a
+    // private fund without one.
     final groupChoices = {
-      if (defaultGroup == null) newDefaultGroupValue,
+      if (defaultGroup == null) fallbackGroup,
+      if (isPrivate && _groupPicked && _group == noGroupValue) noGroupValue,
       for (final group in groups) group.id,
     };
     if (!_groupPicked || !groupChoices.contains(_group)) {
@@ -535,7 +737,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           helperMaxLines: 3,
         ),
         items: [
-          for (final type in _editing ? [_type] : creatableAccountTypes)
+          for (final type
+              in _editing
+                  ? [_type]
+                  : _canManageShared
+                  ? creatableAccountTypes
+                  : const [AccountType.fund])
             DropdownMenuItem(
               value: type,
               child: Text(
@@ -551,31 +758,65 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 setState(() {
                   _type = type;
                   if (!_groupPicked) {
-                    _group =
-                        defaultGroupFor(type, snapshot)?.id ??
-                        newDefaultGroupValue;
-                  } else if (_group == newDefaultGroupValue) {
+                    _group = _defaultGroupValue(snapshot);
+                  } else if (_group == newDefaultGroupValue ||
+                      _group == noGroupValue) {
                     // The "new group" choice belongs to the old type.
                     _groupPicked = false;
-                    _group =
-                        defaultGroupFor(type, snapshot)?.id ??
-                        newDefaultGroupValue;
+                    _group = _defaultGroupValue(snapshot);
                   }
                 });
               },
       ),
       const SizedBox(height: AppSpacing.spaceMd),
       if (isFund) ...[
-        InputDecorator(
-          key: const ValueKey('account-form-scope'),
-          decoration: InputDecoration(
-            labelText: l10n.fundFormScopeLabel,
-            helperText: l10n.fundFormScopeHelper,
-            helperMaxLines: 3,
-            enabled: false,
+        // The owner chooses the scope of a new fund; anyone else, and any
+        // edit, reads it (Story 6.1).
+        if (!_editing && _canManageShared)
+          DropdownButtonFormField<bool>(
+            key: const ValueKey('account-form-scope'),
+            initialValue: _private,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.fundFormScopeLabel,
+              helperText: _private
+                  ? l10n.fundFormScopePrivateHelper
+                  : l10n.fundFormScopeHelper,
+              helperMaxLines: 4,
+            ),
+            items: [
+              DropdownMenuItem(
+                value: false,
+                child: Text(l10n.fundFormScopeShared, style: choiceStyle),
+              ),
+              DropdownMenuItem(
+                value: true,
+                child: Text(l10n.fundFormScopePrivate, style: choiceStyle),
+              ),
+            ],
+            onChanged: _busy
+                ? null
+                : (private) {
+                    if (private == null) return;
+                    setState(() => _private = private);
+                  },
+          )
+        else
+          InputDecorator(
+            key: const ValueKey('account-form-scope'),
+            decoration: InputDecoration(
+              labelText: l10n.fundFormScopeLabel,
+              helperText: _private
+                  ? l10n.fundFormScopePrivateHelper
+                  : l10n.fundFormScopeHelper,
+              helperMaxLines: 4,
+              enabled: false,
+            ),
+            child: Text(
+              _private ? l10n.fundFormScopePrivate : l10n.fundFormScopeShared,
+              style: choiceStyle,
+            ),
           ),
-          child: Text(l10n.fundFormScopeShared, style: choiceStyle),
-        ),
         const SizedBox(height: AppSpacing.spaceMd),
       ],
       TextFormField(
@@ -675,13 +916,18 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         isExpanded: true,
         decoration: InputDecoration(labelText: l10n.accountFormGroupLabel),
         items: [
-          if (defaultGroup == null)
+          if (groupChoices.contains(newDefaultGroupValue))
             DropdownMenuItem(
               value: newDefaultGroupValue,
               child: Text(
                 l10n.accountFormNewGroup(defaultGroupName(l10n, _type)),
                 style: choiceStyle,
               ),
+            ),
+          if (groupChoices.contains(noGroupValue))
+            DropdownMenuItem(
+              value: noGroupValue,
+              child: Text(l10n.accountSectionUngrouped, style: choiceStyle),
             ),
           for (final group in groups)
             DropdownMenuItem(
@@ -718,7 +964,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
-      // Only the owner deletes: others get no button at all (Story 3.16).
+      if (isPrivate) ..._receivingFields(context, snapshot, choiceStyle),
+      // Only who manages the account deletes it, the owner a shared one and
+      // its holder a private fund: others get no button at all (Stories
+      // 3.16, 6.1).
       if (_editing && canWrite) ...[
         const SizedBox(height: AppSpacing.spaceLg),
         Align(

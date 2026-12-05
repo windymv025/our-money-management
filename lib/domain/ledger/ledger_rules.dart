@@ -1,7 +1,9 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -10,13 +12,16 @@ import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The accounts, account groups, categories, transactions, edit history
 /// entries and transaction templates the ledger rules look things up in,
-/// by ID.
+/// by ID, the signed-in member's private zone document, the transfer
+/// sides of their private zone and the IDs of the transactions moved
+/// between zones.
 ///
 /// Built from any lists; when two entries share an ID, the last one wins.
 @immutable
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
-  /// [transactions], [history] and [templates].
+  /// [transactions], [history], [templates], [privateZone],
+  /// [transferSides] and [movedTransactionIds].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
@@ -24,7 +29,12 @@ final class LedgerSnapshot {
     Iterable<Category> categories = const [],
     Iterable<HistoryEntry> history = const [],
     Iterable<TransactionTemplate> templates = const [],
-  }) : _history = Map.unmodifiable({
+    this.privateZone,
+    Map<String, TransferSidePin> transferSides = const {},
+    Set<String> movedTransactionIds = const {},
+  }) : transferSides = Map.unmodifiable(transferSides),
+       movedTransactionIds = Set.unmodifiable(movedTransactionIds),
+       _history = Map.unmodifiable({
          for (final entry in history) entry.id: entry,
        }),
        _historyByTransaction = _groupHistory(history),
@@ -51,6 +61,23 @@ final class LedgerSnapshot {
   final Map<String, TransactionTemplate> _templates;
   final Map<String, HistoryEntry> _history;
   final Map<String, List<HistoryEntry>> _historyByTransaction;
+
+  /// The signed-in member's private zone document (Story 6.1), or `null`
+  /// while it does not exist.
+  final PrivateZone? privateZone;
+
+  /// The transfer sides of the signed-in member's private zone (Story 6.3),
+  /// by transfer ID: which of their funds stands behind each `pf:` side of
+  /// theirs. Only their own sides, so it shows nothing of anyone else.
+  final Map<String, TransferSidePin> transferSides;
+
+  /// The IDs of the transactions that have a `moved` tombstone in a zone
+  /// the signed-in member reads (AD-22, Story 6.5), or a move waiting on
+  /// this device. A transaction lives in the shared book or in its
+  /// creator's private zone, and a move leaves a tombstone where it was, so
+  /// for the creator a move of such an ID writes over a tombstone
+  /// (`move_in`), and a move of any other ID creates its document.
+  final Set<String> movedTransactionIds;
 
   /// Every account, one per ID.
   Iterable<Account> get accounts => _accounts.values;

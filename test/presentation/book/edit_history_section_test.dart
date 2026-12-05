@@ -9,6 +9,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -115,6 +116,52 @@ void main() {
     expect(find.text(vi.editHistoryNotKept), findsNothing);
   });
 
+  testWidgets('a move into a private fund (Story 6.5): "Đổi nơi ghi" with '
+      'the account before → after; a move into the shared book reads as '
+      '"Tạo" with what it holds', (tester) async {
+    final moved = (bookExpense as Expense).copyWith(
+      account: owned(bookMomoId),
+      updatedBy: 'uid-lan',
+      editedAt: localAt(bookToday, 20, 10),
+    );
+    await pumpHistory(
+      tester,
+      ledger: _ledger(
+        transactions: [moved],
+        history: [
+          historyEntry(
+            'h-move',
+            op: WriteOp.create,
+            before: bookExpense,
+            after: moved,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 10),
+          ),
+          historyEntry(
+            'h-back',
+            op: WriteOp.moveIn,
+            after: moved,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 20),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('${vi.editHistoryMove} · Lan · 24/11/2026, 20:10'),
+      findsOneWidget,
+    );
+    expect(find.text('${vi.recordAccountLabel}: Ví → MoMo'), findsOneWidget);
+    expect(find.text('Tạo · Lan · 24/11/2026, 20:20'), findsOneWidget);
+    expect(
+      find.text('${vi.editHistoryAmount}: ${_money(392000)}'),
+      findsOneWidget,
+    );
+    // Only the move with `before` has a field line.
+    expect(find.textContaining('→'), findsOneWidget);
+  });
+
   testWidgets('each entry is one node for screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpHistory(tester);
@@ -202,6 +249,77 @@ void main() {
     expect(find.text('Phí: Tạo · Minh · 24/11/2026, 19:00'), findsOneWidget);
     expect(find.text('Số tiền: ${_money(3300)}'), findsOneWidget);
     expect(find.text('Danh mục: Phí'), findsOneWidget);
+  });
+
+  testWidgets("another member's private fund side reads \"Quỹ riêng của "
+      'Lan" in every version (Story 6.3)', (tester) async {
+    final before = (bookTransfer as Transfer).copyWith(
+      id: 'tx-lan',
+      to: owned(bookWalletId),
+    );
+    final after = before.copyWith(
+      to: const AccountRef.privateFundOf('m-lan'),
+      amount: vnd(5000),
+    );
+    await pumpHistory(
+      tester,
+      id: 'tx-lan',
+      ledger: _ledger(
+        transactions: [after],
+        history: [
+          historyEntry(
+            'h-lan',
+            before: before,
+            after: after,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('${vi.recordToLabel}: Ví → ${vi.bookPrivateFundOf('Lan')}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(vi.bookOthersPrivateFund), findsNothing);
+  });
+
+  testWidgets('a balance adjustment whose category is missing: "Danh mục: '
+      '… Điều chỉnh số dư" (Story 6.2)', (tester) async {
+    final before = income(
+      'tx-adjust',
+      amount: vnd(50000),
+      categoryId: bookSalaryId,
+      account: owned(bookWalletId),
+      occurredOn: bookToday,
+      occurredAt: localAt(bookToday, 10),
+      createdBy: 'test-uid',
+      origin: TransactionOrigin.adjustment,
+    );
+    final after = (before as Income).copyWith(categoryId: 'gone-adjustment');
+    await pumpHistory(
+      tester,
+      id: 'tx-adjust',
+      ledger: _ledger(
+        transactions: [after],
+        history: [
+          historyEntry(
+            'h-adjust',
+            before: before,
+            after: after,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('Danh mục: Lương → ${vi.balanceAdjustmentCategoryName}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(vi.bookMissingCategory), findsNothing);
   });
 
   testWidgets('a version not kept: "Bản sửa không được giữ" with "Không '

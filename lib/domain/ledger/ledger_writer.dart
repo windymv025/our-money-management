@@ -1,9 +1,11 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -70,43 +72,65 @@ sealed class LedgerChange {
 
 /// A change to a transaction (Giao dịch).
 final class TransactionChange extends LedgerChange {
-  /// A change of any [op]. Prefer the named constructors; this one exists
-  /// for the operations of later epics (`repin`, `move_out`, `move_in`),
-  /// which the writer refuses for now.
-  const new(this.op, {required this.after, this.before});
+  /// A change of any [op]. Prefer the named constructors: the writer takes
+  /// `create`, `update`, `delete` and `restore` from here, and a move only
+  /// from [TransactionChange.move].
+  const new(this.op, {required this.after, this.before})
+    : overTombstone = false;
 
   /// Creates [transaction].
   const new create(Transaction transaction)
     : op = WriteOp.create,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
 
-  /// Changes [before] (as stored) into [after]; both have the same ID.
+  /// Changes [before] (as stored) into [after]; both have the same ID and
+  /// are stored in the same zone ([TransactionChange.move] otherwise).
   const new update({required Transaction this.before, required this.after})
-    : op = WriteOp.update;
+    : op = WriteOp.update,
+      overTombstone = false;
 
   /// Soft-deletes [transaction] (as stored).
   const new delete(Transaction transaction)
     : op = WriteOp.delete,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
 
   /// Restores the deleted [transaction] (as stored).
   const new restore(Transaction transaction)
     : op = WriteOp.restore,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
+
+  /// Changes the live [before] (as stored) into [after], which is stored in
+  /// the other zone (AD-22, Story 6.5): between the shared book and the
+  /// writer's private zone. Both have the same ID and kind. The writer
+  /// writes [after] in its zone under the same ID (`create`, or `move_in`
+  /// when [overTombstone]: that zone holds the tombstone of an earlier
+  /// move of this ID) and turns [before] into a `move_out` tombstone.
+  const new move({
+    required Transaction this.before,
+    required this.after,
+    required this.overTombstone,
+  }) : op = WriteOp.moveIn;
 
   @override
   final WriteOp op;
 
-  /// The stored transaction an update starts from; `null` for other
-  /// operations.
+  /// The stored transaction an update or a move starts from; `null` for
+  /// other operations.
   final Transaction? before;
 
-  /// The transaction to write: the new one for create and update, the
+  /// The transaction to write: the new one for create, update and move, the
   /// stored one for delete and restore.
   final Transaction after;
+
+  /// For a move: whether the zone of [after] holds a `moved` tombstone of
+  /// this ID already; `false` for every other operation.
+  final bool overTombstone;
 
   @override
   String get id => after.id;
@@ -116,10 +140,11 @@ final class TransactionChange extends LedgerChange {
       other is TransactionChange &&
       other.op == op &&
       other.before == before &&
-      other.after == after;
+      other.after == after &&
+      other.overTombstone == overTombstone;
 
   @override
-  int get hashCode => Object.hash(op, before, after);
+  int get hashCode => Object.hash(op, before, after, overTombstone);
 
   @override
   String toString() => 'TransactionChange(${op.wireName}, $id)';
@@ -345,6 +370,183 @@ final class TemplateChange extends LedgerChange {
   String toString() => 'TemplateChange(${op.wireName}, $id)';
 }
 
+/// A change to the writer's private zone document
+/// (`private/{membership_id}`, Story 6.1): its default receiving fund. The
+/// writer refuses the zone of another member ([PermissionDeniedFailure]).
+///
+/// It goes alone, or as a companion of an [AccountChange] of one of the
+/// writer's private funds, in the same batch.
+final class PrivateZoneChange extends LedgerChange {
+  /// Creates the zone document [zone], which does not exist yet.
+  const new create(PrivateZone zone)
+    : op = WriteOp.create,
+      after = zone,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same
+  /// membership.
+  const new update({required PrivateZone this.before, required this.after})
+    : op = WriteOp.update;
+
+  @override
+  final WriteOp op;
+
+  /// The stored document an update starts from; `null` for a create.
+  final PrivateZone? before;
+
+  /// The document to write.
+  final PrivateZone after;
+
+  @override
+  String get id => after.membershipId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrivateZoneChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'PrivateZoneChange(${op.wireName})';
+}
+
+/// Which side of a transfer a private fund is on (`side` of a
+/// `transfer_sides` document, AD-3).
+enum FundSide {
+  /// The money leaves the fund.
+  source,
+
+  /// The money enters the fund.
+  dest,
+}
+
+/// Which real private fund of its owner stands behind the `pf:` side of a
+/// shared-book transfer (`private/{m}/transfer_sides/{transactionId}`, AD-3,
+/// Story 6.3).
+@immutable
+final class TransferSidePin {
+  /// Creates a pin.
+  const new({
+    required this.transactionId,
+    required this.side,
+    required this.fundId,
+    required this.createdBy,
+    required this.createdAt,
+    this.toAmount,
+    this.toFxToMain,
+  });
+
+  /// The ID of the transfer, also the ID of the pin.
+  final String transactionId;
+
+  /// The side of the transfer the fund is on.
+  final FundSide side;
+
+  /// The real ID of the private fund.
+  final String fundId;
+
+  /// What the fund receives when its currency differs from the transfer's
+  /// (destination only), with [toFxToMain]; `null` otherwise.
+  final Money? toAmount;
+
+  /// The rate of [toAmount] to the main currency, a decimal string; `null`
+  /// without [toAmount].
+  final String? toFxToMain;
+
+  /// Who pinned it first; kept by a repin.
+  final String createdBy;
+
+  /// When it was pinned first; kept by a repin.
+  final DateTime createdAt;
+
+  /// This pin with [fundId], [toAmount] and [toFxToMain] changed.
+  TransferSidePin repinned({
+    required String fundId,
+    Money? toAmount,
+    String? toFxToMain,
+  }) => TransferSidePin(
+    transactionId: transactionId,
+    side: side,
+    fundId: fundId,
+    toAmount: toAmount,
+    toFxToMain: toFxToMain,
+    createdBy: createdBy,
+    createdAt: createdAt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransferSidePin &&
+      other.transactionId == transactionId &&
+      other.side == side &&
+      other.fundId == fundId &&
+      other.toAmount == toAmount &&
+      other.toFxToMain == toFxToMain &&
+      other.createdBy == createdBy &&
+      other.createdAt == createdAt;
+
+  @override
+  int get hashCode => Object.hash(
+    transactionId,
+    side,
+    fundId,
+    toAmount,
+    toFxToMain,
+    createdBy,
+    createdAt,
+  );
+
+  @override
+  String toString() => 'TransferSidePin($transactionId, ${side.name})';
+}
+
+/// A change to a transfer side of the writer's private zone (Story 6.3): a
+/// pin of a transfer another member made into the writer's `pf:` alias
+/// (`TransferSideChange.create`), or a move of a pinned side to another
+/// fund of the writer (`TransferSideChange.repin`). The writer refuses a
+/// fund that is not its own. It has no edit history.
+final class TransferSideChange extends LedgerChange {
+  /// Pins [pin], which does not exist yet.
+  const new create(TransferSidePin pin)
+    : op = WriteOp.create,
+      after = pin,
+      before = null;
+
+  /// Moves the stored [before] to the fund of [after]; both are of the same
+  /// transfer and side, and [after] keeps who and when of [before].
+  const new repin({required TransferSidePin this.before, required this.after})
+    : op = WriteOp.repin;
+
+  @override
+  final WriteOp op;
+
+  /// The stored pin a repin starts from; `null` for a create.
+  final TransferSidePin? before;
+
+  /// The pin to write.
+  final TransferSidePin after;
+
+  @override
+  String get id => after.transactionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransferSideChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'TransferSideChange(${op.wireName}, $id)';
+}
+
 /// A main change and the companion records that must be written in the
 /// same batch (AD-8), for example a transfer and its fee expense.
 ///
@@ -358,9 +560,10 @@ final class LedgerOperation {
   final LedgerChange primary;
 
   /// Changes to the companion records of [primary]: the fee expense of a
-  /// transfer (`feeOf` set to the transfer's ID), or the debit cards
-  /// linked to a bank account that is deleted or restored (Story 3.16),
-  /// with the same operation.
+  /// transfer (`feeOf` set to the transfer's ID), the debit cards linked to
+  /// a bank account that is deleted or restored (Story 3.16), with the same
+  /// operation, or the writer's private zone document when [primary]
+  /// changes one of the writer's private funds (Story 6.1).
   final List<LedgerChange> companions;
 
   /// [primary] followed by [companions].

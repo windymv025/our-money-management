@@ -12,6 +12,7 @@ import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
@@ -322,6 +323,7 @@ class _BookTableState extends ConsumerState<BookTable> {
       language: language,
       snapshot: ref.watch(bookSnapshotProvider),
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final pendingIds = ref.watch(pendingIdsProvider);
     final review = ref.watch(syncReviewProvider);
@@ -770,6 +772,10 @@ class _TableRow extends StatelessWidget {
             if (sync.any) ...[
               const SizedBox(height: AppSpacing.spaceXs),
               SyncRowNotice(state: sync),
+            ],
+            if (showsMemberFundBadge(transaction)) ...[
+              const SizedBox(height: AppSpacing.spaceXs),
+              const PrivateFundBadge(),
             ],
             for (final tag in labels.rowTagsOf(transaction)) ...[
               const SizedBox(height: AppSpacing.spaceXs),

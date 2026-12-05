@@ -534,10 +534,58 @@ void main() {
     });
 
     test('reads back what it writes and keeps unknown fields', () {
-      final map = {...side.toMap(), 'to_amount': 400};
+      final map = {...side.toMap(), 'future_field': 400};
       final read = _ok(TransferSideDto.fromMap(map));
-      expect(read.extra, {'to_amount': 400});
+      expect(read.extra, {'future_field': 400});
       expect(read.toMap(), map);
+    });
+
+    test('what the fund receives: all three to_* fields, or none (Story '
+        '6.3)', () {
+      final received = {
+        ...side.toMap(),
+        'to_amount': 2500000,
+        'to_currency': 'VND',
+        'to_fx_to_main': '1',
+      };
+      final read = _ok(TransferSideDto.fromMap(received));
+      expect(read.receivedAmount, vnd(2500000));
+      expect(read.toMap(), received);
+      expect(read.toPin().toAmount, vnd(2500000));
+      expect(read.toPin().toFxToMain, '1');
+      expect(_ok(TransferSideDto.fromMap(side.toMap())).toPin().toAmount, null);
+      expect(
+        TransferSideDto.fromMap({...side.toMap(), 'to_amount': 2500000}),
+        const Err<TransferSideDto, Failure>(InvalidDataFailure()),
+      );
+      expect(
+        TransferSideDto.fromMap({...received, 'to_amount': '2500000'}),
+        const Err<TransferSideDto, Failure>(InvalidDataFailure()),
+      );
+      // Nulls count as none: a repin clears the fields so.
+      final cleared = {
+        ...side.toMap(),
+        'to_amount': null,
+        'to_currency': null,
+        'to_fx_to_main': null,
+      };
+      expect(_ok(TransferSideDto.fromMap(cleared)).receivedAmount, null);
+      expect(side.repinMap(), cleared);
+    });
+
+    test('a pin goes to the DTO and back unchanged', () {
+      final pin = TransferSidePin(
+        transactionId: 't1',
+        side: FundSide.dest,
+        fundId: 'F',
+        toAmount: vnd(2500000),
+        toFxToMain: '1',
+        createdBy: 'u1',
+        createdAt: _edited,
+      );
+      final dto = TransferSideDto.fromPin(pin, stamp: _stamp());
+      expect(dto.side, TransferSide.dest);
+      expect(_ok(TransferSideDto.fromMap(dto.toMap())).toPin(), pin);
     });
 
     test('refuses a missing or wrong field', () {

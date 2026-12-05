@@ -117,6 +117,75 @@ void main() {
       }
     });
 
+    test('reads the private fund fields; a wrong type counts as not set '
+        '(Story 6.3)', () {
+      expect(
+        memberFromData('u2', {
+          'role': 'editor',
+          'status': 'active',
+          'display_name': 'Lan',
+          'membership_id': 'm-lan',
+          'accepts_private_transfers': true,
+          'private_receiving_currency': 'VND',
+        }),
+        const HouseholdMember(
+          uid: 'u2',
+          displayName: 'Lan',
+          role: HouseholdRole.editor,
+          status: MemberStatus.active,
+          membershipId: 'm-lan',
+          acceptsPrivateTransfers: true,
+          privateReceivingCurrency: 'VND',
+        ),
+      );
+      final wrong = memberFromData('u2', {
+        'role': 'editor',
+        'status': 'active',
+        'membership_id': 7,
+        'accepts_private_transfers': 'yes',
+        'private_receiving_currency': 1,
+      })!;
+      expect(wrong.membershipId, isNull);
+      expect(wrong.acceptsPrivateTransfers, isFalse);
+      expect(wrong.privateReceivingCurrency, isNull);
+      final missing = memberFromData('u2', {
+        'role': 'editor',
+        'status': 'active',
+      })!;
+      expect(missing.membershipId, isNull);
+      expect(missing.acceptsPrivateTransfers, isFalse);
+    });
+
+    test('reads past_membership_ids, keeping only non-empty strings in order; '
+        'a wrong type counts as empty (Story 6.6)', () {
+      HouseholdMember read(Object? past) => memberFromData('u2', {
+        'role': 'editor',
+        'status': 'active',
+        'membership_id': 'm3',
+        'past_membership_ids': past,
+      })!;
+      expect(read(['m1', 'm2']).pastMembershipIds, ['m1', 'm2']);
+      expect(read([1, '', 'm1', null]).pastMembershipIds, ['m1']);
+      expect(read('x').pastMembershipIds, isEmpty);
+      expect(read({'m1': true}).pastMembershipIds, isEmpty);
+      expect(read(null).pastMembershipIds, isEmpty);
+      expect(
+        memberFromData('u2', {
+          'role': 'editor',
+          'status': 'left',
+          'membership_id': 'm2',
+          'past_membership_ids': ['m1'],
+        }),
+        const HouseholdMember(
+          uid: 'u2',
+          role: HouseholdRole.editor,
+          status: MemberStatus.left,
+          membershipId: 'm2',
+          pastMembershipIds: ['m1'],
+        ),
+      );
+    });
+
     test('leaves out an unknown role or status', () {
       expect(
         memberFromData('u1', {'role': 'boss', 'status': 'active'}),

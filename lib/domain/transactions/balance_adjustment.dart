@@ -1,6 +1,10 @@
-// Balance adjustment (Story 3.13, FR-8): the owner brings the balance of a
-// money account in line with the bank by recording the difference as an
-// income or an expense with `origin = adjustment`.
+// Balance adjustment (Story 3.13, FR-8; Story 6.2, D-1): the owner brings
+// the balance of a shared money account in line with the bank, and the
+// owner of a private fund (an editor too) does the same for their own fund,
+// by recording the difference as an income or an expense with
+// `origin = adjustment`. An adjustment of a private fund lands in its
+// owner's private zone, like any transaction on it (the writer picks the
+// zone).
 
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
@@ -38,16 +42,26 @@ Money? adjustmentDifference(
 }
 
 /// Records the difference between the balance of an account and the
-/// `actual` balance the owner entered (the screen checks the role): an
-/// income when the balance goes up, an expense when it goes down, of the
+/// `actual` balance entered (the screen checks the role: the owner for a
+/// shared account, the fund's owner for their own private fund): an income
+/// when the balance goes up, an expense when it goes down, of the
 /// difference as an amount above zero, with `origin = adjustment`, on
 /// `today` at `now`, without note or tag.
 ///
 /// It is filed under the hidden category [adjustmentCategoryId] of its
-/// kind: created (named `categoryName`, hidden, last at the top level) in
-/// a write of its own just before the transaction when the ledger does not
-/// have it, restored the same way when it is deleted, used as it is
-/// otherwise (even renamed or shown).
+/// kind. When `canManageCategories` is true (the owner), that category is
+/// created (named `categoryName`, hidden, last at the top level) in a write
+/// of its own just before the transaction when the ledger does not have it,
+/// restored the same way when it is deleted, and used as it is otherwise
+/// (even renamed or shown).
+///
+/// When `canManageCategories` is false (an editor adjusting their own
+/// private fund), no category is written at all: the Rules let only the
+/// owner write categories, and a refused category write would block the
+/// adjustment. The transaction still carries the fixed category ID: the
+/// owner's first adjustment creates the real category with that same ID,
+/// and until then the book labels the row "Điều chỉnh số dư" by its
+/// `adjustment` origin.
 ///
 /// [InvalidDataFailure], with nothing written, when the account is missing,
 /// deleted or a debit card, `actual` is in another currency, or the
@@ -70,6 +84,7 @@ final class AdjustBalance {
     required CalendarDay today,
     required DateTime now,
     required String categoryName,
+    required bool canManageCategories,
   }) async {
     final account = snapshot.account(accountId);
     if (account == null ||
@@ -124,6 +139,7 @@ final class AdjustBalance {
     }
     final stored = snapshot.category(categoryId);
     final LedgerChange? categoryChange = switch (stored) {
+      _ when !canManageCategories => null,
       null => CategoryChange.create(
         Category(
           id: categoryId,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -270,6 +271,52 @@ void ledgerWriterContract(
       },
     );
 
+    define('a private fund and its zone document go in one batch; the zone '
+        'changes its fund later (Story 6.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final zone = PrivateZone(
+        membershipId: h.membershipId,
+        defaultReceivingFundId: 'F',
+      );
+      final created = (await _write(h, clock, [
+        LedgerOperation(
+          AccountChange.create(_privateFund(h, 'F')),
+          companions: [PrivateZoneChange.create(zone)],
+        ),
+      ])).single;
+      h.registerAccount(_privateFund(h, 'F'));
+      final doc = await _doc(h, 'private/${h.membershipId}');
+      expect(doc['id'], h.membershipId);
+      expect(doc['default_receiving_fund_id'], 'F');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, created, WriteOp.create);
+      final updated = (await _write(h, clock, [
+        LedgerOperation(
+          PrivateZoneChange.update(
+            before: zone,
+            after: zone.copyWith(defaultReceivingFundId: null),
+          ),
+        ),
+      ])).single;
+      final after = await _doc(h, 'private/${h.membershipId}');
+      expect(after['default_receiving_fund_id'], isNull);
+      expect(after['created_at'], doc['created_at']);
+      _expectStamped(after, h, updated, WriteOp.update);
+      // Another member's zone document never reaches the server.
+      expect(
+        await h.writer.write([
+          LedgerOperation(
+            PrivateZoneChange.create(
+              PrivateZone(membershipId: h.otherMembershipId),
+            ),
+          ),
+        ]),
+        const Err<List<LedgerBatch>, Failure>(PermissionDeniedFailure()),
+      );
+    });
+
     define(
       'an expense on an own private fund stays in the private zone',
       () async {
@@ -387,6 +434,49 @@ void ledgerWriterContract(
         await h.serverDoc('private/${h.membershipId}/transfer_sides/$id'),
         isNull,
       );
+    });
+
+    define("pins a transfer another member made into the writer's fund, "
+        'then repins it (Story 6.3)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, _privateFund(h, 'F1'));
+      await _addAccount(h, clock, _privateFund(h, 'F2'));
+      final id = newId();
+      final pin = TransferSidePin(
+        transactionId: id,
+        side: FundSide.dest,
+        fundId: 'F1',
+        createdBy: '',
+        createdAt: DateTime.utc(2000),
+      );
+      final created = (await _write(h, clock, [
+        LedgerOperation(TransferSideChange.create(pin)),
+      ])).single;
+      final path = 'private/${h.membershipId}/transfer_sides/$id';
+      final doc = await _doc(h, path);
+      expect(doc['side'], 'dest');
+      expect(doc['fund_id'], 'F1');
+      _expectStamped(doc, h, created, WriteOp.create);
+      final stored = (created.changes.single as TransferSideChange).after;
+      expect(stored.createdBy, h.uid);
+
+      final repinned = (await _write(h, clock, [
+        LedgerOperation(
+          TransferSideChange.repin(
+            before: stored,
+            after: stored.repinned(fundId: 'F2'),
+          ),
+        ),
+      ])).single;
+      final after = await _doc(h, path);
+      expect(after['fund_id'], 'F2');
+      expect(after['side'], 'dest');
+      expect(after['write_op'], WriteOp.repin.wireName);
+      expect(after['write_id'], repinned.writeId);
+      expect(after['created_by'], doc['created_by']);
+      expect(after['created_at'], doc['created_at']);
+      expect(await repinned.confirmed, const Ok<void, Failure>(null));
     });
 
     define('accounts go to the shared book or the own private zone', () async {
@@ -896,6 +986,72 @@ void ledgerWriterContract(
       expect(feeDoc['deleted_at'], isNull);
       expect(feeDoc['amount'], 4400);
       expect(feeDoc['fee_of'], stored.id);
+    });
+
+    define('an expense moves into an own fund and back (Story 6.5): the '
+        'same ID in its new zone, a tombstone where it was', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, _privateFund(h, 'F'));
+      final id = newId();
+      final shared = _written(
+        await _write(h, clock, [
+          _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+        ]),
+      );
+      final zonePath = 'private/${h.membershipId}/transactions/$id';
+
+      final out = (await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: (shared as Expense).copyWith(account: owned('F')),
+            overTombstone: false,
+          ),
+        ),
+      ])).single;
+      final inFund = await _doc(h, zonePath);
+      expect(inFund['account_id'], 'F');
+      expect(inFund['created_at'], shared.createdAt);
+      _expectStamped(inFund, h, out, WriteOp.create);
+      final tombstone = await _doc(h, 'transactions/$id');
+      expect(tombstone['moved'], isTrue);
+      expect(tombstone['deleted_at'], out.editedAt);
+      expect(tombstone.containsKey('amount'), isFalse);
+      _expectStamped(tombstone, h, out, WriteOp.moveOut);
+
+      final moved = (out.changes.single as TransactionChange).after;
+      final back = (await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.move(
+            before: moved,
+            after: (moved as Expense).copyWith(account: owned('A')),
+            overTombstone: true,
+          ),
+        ),
+      ])).single;
+      final again = await _doc(h, 'transactions/$id');
+      expect(again['account_id'], 'A');
+      expect(again['amount'], 50000);
+      expect(again.containsKey('moved'), isFalse);
+      _expectStamped(again, h, back, WriteOp.moveIn);
+      expect((await _doc(h, zonePath))['moved'], isTrue);
+
+      // A tombstone is no transaction: no restore of it.
+      clock.tick();
+      final restore = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            TransactionChange.restore(moved.copyWith(deletedAt: back.editedAt)),
+          ),
+        ]),
+      );
+      expect(
+        await restore.single.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, zonePath))['moved'], isTrue);
     });
   });
 }

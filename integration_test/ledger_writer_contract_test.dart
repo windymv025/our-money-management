@@ -95,6 +95,21 @@ final class _EmulatorHarness implements LedgerWriterHarness {
         'server_updated_at': now,
       });
     }
+    // The other member takes transfers into their private funds (Story
+    // 6.3): the rules read it on a transfer to their alias.
+    final otherUid = 'other-$otherMembershipId';
+    await _rest.set('$_household/members/$otherUid', {
+      'uid': otherUid,
+      'role': 'editor',
+      'status': 'active',
+      'membership_id': otherMembershipId,
+      'write_locked': false,
+      'is_child': false,
+      'display_name': null,
+      'accepts_private_transfers': true,
+      'joined_at': now,
+      'server_updated_at': now,
+    });
   }
 
   @override

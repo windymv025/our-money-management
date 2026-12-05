@@ -286,6 +286,7 @@ class RefusedChangeCard extends ConsumerWidget {
       language: language,
       snapshot: ref.watch(bookSnapshotProvider),
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final local = change.editedAt.toLocal();
     final editedAt = l10n.recordDateOther(

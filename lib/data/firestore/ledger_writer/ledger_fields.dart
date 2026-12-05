@@ -100,6 +100,24 @@ abstract final class LedgerFields {
   /// When the document was soft-deleted, or `null`.
   static const String deletedAt = 'deleted_at';
 
+  /// `true` on the tombstone a transaction leaves in the zone it moved out
+  /// of (`write_op: move_out`, AD-22, Story 6.5); absent otherwise. A
+  /// tombstone holds only `id`, `kind`, `created_by`, `created_at`, this,
+  /// `deleted_at` and the protocol fields ([tombstoneKeys]), and is never
+  /// restored.
+  static const String moved = 'moved';
+
+  /// Every field of a `move_out` tombstone.
+  static const List<String> tombstoneKeys = [
+    id,
+    'kind',
+    createdBy,
+    createdAt,
+    moved,
+    deletedAt,
+    ...protocol,
+  ];
+
   /// The fields every write sets (AD-12). A history entry keeps a
   /// transaction's content without them.
   static const List<String> protocol = [

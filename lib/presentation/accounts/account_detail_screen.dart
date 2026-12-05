@@ -18,6 +18,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
@@ -90,8 +91,9 @@ class AccountDetailScreen extends ConsumerWidget {
 /// - at the top the type line (as on its `account-card`), the "Không tính
 ///   vào tổng" and "Đã ẩn" tags, and the balance now ([accountBalance]; a
 ///   negative one with `−` in `expense-text`; none for a debit card);
-/// - for the owner, "Điều chỉnh số dư" (not for a debit card) and "Sửa"
-///   (S25); the other members have neither;
+/// - "Điều chỉnh số dư" (not for a debit card) and "Sửa" (S25): on a
+///   shared account for the owner only, on a private fund for its owner
+///   (an editor too, Story 6.2); the other members have neither;
 /// - the Ngày / Tháng / Năm switcher (Ngày and the current period first;
 ///   kept by the screen only), with ‹ label › for the period (Ngày) or the
 ///   year (Tháng);
@@ -179,8 +181,12 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     final startDay = current.periodStartDay;
     final today = todayOf(ref);
     final isCard = account.type == AccountType.debitCard;
+    // The owner manages shared accounts; anyone with their own private
+    // fund (an editor too) adjusts and edits it (Story 6.2, D-1).
     final canManage = current.can(
-      HouseholdPermission.manageAccountsAndCategories,
+      account.visibility is PrivateVisibility
+          ? HouseholdPermission.manageOwnPrivateFunds
+          : HouseholdPermission.manageAccountsAndCategories,
     );
     final labels = _Labels(l10n, language, startDay, account.currency);
 
@@ -495,12 +501,21 @@ class _AccountHeader extends StatelessWidget {
                 runSpacing: AppSpacing.spaceXs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    typeLine,
-                    style: AppTypography.bodyMd.copyWith(
-                      color: colors.onSurfaceVariant,
+                  // A private fund: the badge in place of the type line
+                  // (Story 6.1); the page title already reads the name.
+                  if (showsPrivateFundBadge(account))
+                    Semantics(
+                      label: l10n.privateFundHeaderLabel,
+                      excludeSemantics: true,
+                      child: const PrivateFundBadge(),
+                    )
+                  else
+                    Text(
+                      typeLine,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                   if (!account.includeInTotal && !isCard)
                     AccountTag(l10n.accountTagNotInTotal),
                   if (account.hidden) AccountTag(l10n.accountTagHidden),

@@ -14,12 +14,7 @@ const String _householdId = 'h1';
 final class _MemoryStoreHarness implements LedgerStoreHarness {
   new({required bool startOffline}) {
     server.reachable = !startOffline;
-    final backend = MemoryLedgerBackend(server, clock: () => _now);
-    const scope = LedgerScope(
-      householdId: _householdId,
-      uid: 'u1',
-      membershipId: 'm1',
-    );
+    backend = MemoryLedgerBackend(server, clock: () => _now);
     store = LedgerStore(backend.source(scope));
     writer = OptimisticLedgerWriter(
       backend.writer(scope, (id) => store.current.snapshot.account(id)),
@@ -27,8 +22,23 @@ final class _MemoryStoreHarness implements LedgerStoreHarness {
     );
   }
 
+  static const LedgerScope scope = LedgerScope(
+    householdId: _householdId,
+    uid: 'u1',
+    membershipId: 'm1',
+  );
+
   final MemoryLedgerServer server = MemoryLedgerServer();
+  late final MemoryLedgerBackend backend;
+  final List<LedgerStore> _others = [];
   DateTime _now = DateTime.now().toUtc();
+
+  @override
+  Future<LedgerStore> openSecondStore() async {
+    final other = LedgerStore(backend.source(scope));
+    _others.add(other);
+    return other;
+  }
 
   @override
   late final LedgerStore store;
@@ -72,6 +82,9 @@ final class _MemoryStoreHarness implements LedgerStoreHarness {
   Future<void> dispose() async {
     server.reachable = true;
     await store.dispose();
+    for (final other in _others) {
+      await other.dispose();
+    }
   }
 }
 

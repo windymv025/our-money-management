@@ -57,13 +57,17 @@ InputDecoration recordFieldDecoration(String label, {Widget? suffixIcon}) =>
       suffixIcon: suffixIcon,
     );
 
+/// Size of the lock of a [RecordPickerField.locked] field.
+const double recordFieldLockSize = 18;
+
 /// A field of the record form opened by a tap, such as "Danh mục" and "Tài
 /// khoản tiền": a [recordFieldDecoration] box, at least
 /// [recordFieldMinHeight] tall, with the [value] or, when it is `null`, the
 /// [placeholder] in `on-surface-variant`.
 ///
 /// Screen readers read it as one button: the label, then the value or the
-/// placeholder.
+/// placeholder, then [hint] when given. With [locked], a decorative lock
+/// comes before the value (another member's private funds, Story 6.3).
 class RecordPickerField extends StatelessWidget {
   /// Creates the field.
   const new({
@@ -72,7 +76,15 @@ class RecordPickerField extends StatelessWidget {
     required this.value,
     required this.placeholder,
     required this.onTap,
+    this.locked = false,
+    this.hint,
   });
+
+  /// Whether a lock shows before the value.
+  final bool locked;
+
+  /// What screen readers say after the value, or `null`.
+  final String? hint;
 
   /// The fixed label.
   final String label;
@@ -92,10 +104,17 @@ class RecordPickerField extends StatelessWidget {
     final colors = context.appColors;
     final value = this.value;
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final text = Text(
+      value ?? placeholder,
+      style: AppTypography.bodyLg.copyWith(
+        color: value == null ? colors.onSurfaceVariant : colors.onSurface,
+      ),
+    );
     return Semantics(
       button: true,
       enabled: onTap != null,
       label: l10n.recordFieldSemantics(label, value ?? placeholder),
+      hint: hint,
       onTap: onTap,
       excludeSemantics: true,
       child: FocusRing(
@@ -113,14 +132,19 @@ class RecordPickerField extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              child: Text(
-                value ?? placeholder,
-                style: AppTypography.bodyLg.copyWith(
-                  color: value == null
-                      ? colors.onSurfaceVariant
-                      : colors.onSurface,
-                ),
-              ),
+              child: locked
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: recordFieldLockSize,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.spaceSm),
+                        Expanded(child: text),
+                      ],
+                    )
+                  : text,
             ),
           ),
         ),
@@ -242,13 +266,18 @@ const double recordCollapsibleHeaderMinHeight = 48;
 /// DESIGN `swap-button`: the round ⇄ between the source and the destination
 /// of a transfer, `primary` `swap_vert` on `surface-container-high`, centred
 /// between the two rows. One tap swaps them ([onPressed]); its tooltip and
-/// screen reader label are "Đổi chiều Nguồn và Đích".
+/// screen reader label are [tooltip], by default "Đổi chiều Nguồn và Đích".
+/// Off, it keeps its tooltip, so the reason it is off can be read.
 class RecordSwapButton extends StatelessWidget {
   /// Creates the button.
-  const new({super.key, required this.onPressed});
+  const new({super.key, required this.onPressed, this.tooltip});
 
   /// Swaps the source and the destination, or `null` when off.
   final VoidCallback? onPressed;
+
+  /// The tooltip and screen reader label, or `null` for "Đổi chiều Nguồn
+  /// và Đích" (such as why it is off).
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +286,7 @@ class RecordSwapButton extends StatelessWidget {
     return Center(
       child: IconButton(
         onPressed: onPressed,
-        tooltip: l10n.recordSwap,
+        tooltip: tooltip ?? l10n.recordSwap,
         icon: const Icon(Icons.swap_vert),
         color: colors.primary,
         disabledColor: colors.outline,

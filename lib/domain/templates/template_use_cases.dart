@@ -13,6 +13,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
+import 'package:our_money/domain/transactions/transaction_zone.dart';
 
 /// What the template form sends to save a template.
 @immutable
@@ -80,10 +81,11 @@ Result<TransactionTemplate, Failure> _liveTemplate(
   return Ok(template);
 }
 
-/// The shared account [id] when a template may use it: one a new
-/// transaction may use ([pickableAccount]), or one of [kept] (the accounts
-/// the template has now, in either field, so ⇄ keeps them) as long as it
-/// is not deleted. Templates refer to the shared book only.
+/// The account [id] when a template may use it: one a new transaction may
+/// use ([pickableAccount]), or one of [kept] (the accounts the template has
+/// now, in either field, so ⇄ keeps them) as long as it is not deleted.
+/// It is an account of the shared book or a private fund of the signed-in
+/// member (the snapshot holds no other member's funds).
 Account? _templateAccount(
   LedgerSnapshot snapshot,
   String id,
@@ -92,13 +94,20 @@ Account? _templateAccount(
   final account =
       pickableAccount(snapshot, id) ??
       (kept.contains(id) ? snapshot.account(id) : null);
-  if (account == null ||
-      account.deletedAt != null ||
-      account.visibility is! SharedVisibility) {
-    return null;
-  }
+  if (account == null || account.deletedAt != null) return null;
   return account;
 }
+
+/// Whether [template] lives in the private zone of the signed-in member:
+/// its account or its destination is one of their private funds
+/// ([isOwnPrivate]). Otherwise it lives in the shared book.
+bool _isPrivateTemplate(
+  LedgerSnapshot snapshot,
+  TransactionTemplate template,
+) =>
+    isOwnPrivate(snapshot, template.accountId) ||
+    (template.toAccountId != null &&
+        isOwnPrivate(snapshot, template.toAccountId!));
 
 /// Saves a new template or the edit of one (the owner and editors).
 ///
@@ -109,17 +118,23 @@ Account? _templateAccount(
 /// - the kind of an edited template changes (it never does);
 /// - the account (the source of a transfer) or the destination cannot be
 ///   used: not one a new transaction may use, unless the template has it
-///   now (as its account or its destination) and it is not deleted, or not
-///   in the shared book;
+///   now (as its account or its destination) and it is not deleted;
 /// - the category cannot take a new transaction of the kind
 ///   ([isPickableCategory]), unless it is the one the template has now;
 /// - the amount is in another currency than the account, or the
 ///   destination of a transfer has another currency than the source.
 ///
+/// The accounts may be in the shared book or private funds of the signed-in
+/// member; a template with such a fund lives in their private zone, any
+/// other in the shared book (AD-3, Story 6.2).
+///
 /// A new template goes last ([nextTemplateOrder]); an edited one keeps its
 /// place and kind. The name and the note are trimmed, the tags trimmed
-/// without blanks and repeats. [NotFoundFailure] for an edited template
-/// the snapshot does not have. Nothing is written when nothing changed.
+/// without blanks and repeats. An edit that keeps the zone updates the
+/// template; one that moves it to the other zone deletes it and creates a
+/// new template (a new ID, the same place) in the other zone, in one write.
+/// [NotFoundFailure] for an edited template the snapshot does not have.
+/// Nothing is written when nothing changed.
 final class SaveTemplate {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
   /// of new templates (UUID v7 by default).
@@ -188,6 +203,17 @@ final class SaveTemplate {
       return await _write([LedgerOperation(TemplateChange.create(template))]);
     }
     if (template == before) return const Ok(null);
+    if (_isPrivateTemplate(snapshot, template) !=
+        _isPrivateTemplate(snapshot, before)) {
+      // A template never moves between zones: the old one is deleted and a
+      // new one, with a new ID, takes its place in the other zone.
+      return await _write([
+        LedgerOperation(TemplateChange.delete(before)),
+        LedgerOperation(
+          TemplateChange.create(template.copyWith(id: (_newId ?? newId)())),
+        ),
+      ]);
+    }
     return await _write([
       LedgerOperation(TemplateChange.update(before: before, after: template)),
     ]);

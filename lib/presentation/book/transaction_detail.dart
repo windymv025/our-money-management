@@ -12,11 +12,14 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
+import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/trash.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
@@ -28,6 +31,7 @@ import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -91,6 +95,16 @@ class TransactionDetailScreen extends StatelessWidget {
 ///   with its fee), closes S12 with [TransactionDetailResult.deleted] and
 ///   says "Đã chuyển Giao dịch vào Thùng rác."; a failure shows in a
 ///   snackbar and S12 stays;
+/// - for a transfer with a private fund the user may not change (Story
+///   6.3), a line saying why instead: "Giao dịch có Quỹ riêng của `tên` —
+///   chỉ `tên` hoặc người tạo sửa được" for another member's fund (the
+///   destination first), or that it waits to be put in the user's default
+///   receiving fund;
+/// - for the owner of the private fund of a transfer, "Đổi Quỹ riêng"
+///   while another of their funds may take it, also when the other side is
+///   another member's private fund and "Sửa" and "Xoá" are off
+///   ([repinCandidates]): it opens the account picker on those funds and
+///   moves the side there ([RepinTransfer]); a failure shows in a snackbar;
 /// - when a change of it could not sync (Story 3.12), the title of the
 ///   reason in `field-error` and "Xem thay đổi cần xem lại" (the review
 ///   screen);
@@ -181,6 +195,52 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
     final router = GoRouter.of(context);
     _close(null);
     router.go(AppRoutes.trash);
+  }
+
+  /// Opens the account picker on [candidates] and moves the private fund
+  /// side of [transfer] to the fund chosen ([RepinTransfer], Story 6.3).
+  Future<void> _repin(
+    Transfer transfer,
+    List<String> candidates,
+    String? currentFundId,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final household = shownHouseholdOf(ref.read(currentHouseholdProvider));
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    if (household == null || snapshot == null) return;
+    final fundId = await showAccountPicker(
+      context,
+      snapshot: snapshot,
+      mainCurrency: household.mainCurrency,
+      language: ref.read(appLanguageProvider),
+      canCreate: false,
+      title: l10n.transactionDetailRepin,
+      selectedId: currentFundId,
+      offers: (account) => candidates.contains(account.id),
+    );
+    if (!mounted || fundId == null || !candidates.contains(fundId)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final useCases = ref.read(transactionUseCasesProvider);
+    final now = ref.read(ledgerStoreProvider)?.current.snapshot;
+    final result = useCases == null || now == null
+        ? const Err<void, Failure>(NotFoundFailure())
+        : await useCases.repinTransfer(
+            snapshot: now,
+            transactionId: transfer.id,
+            fundId: fundId,
+            mainCurrency: household.mainCurrency,
+          );
+    if (!mounted) return;
+    if (result case Err(:final error)) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const ValueKey('transaction-repin-failed-snackbar'),
+            content: Text(failureMessage(l10n, error)),
+          ),
+        );
+    }
   }
 
   Future<void> _delete(BookEntry entry) async {
@@ -302,6 +362,7 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
       language: language,
       snapshot: snapshot,
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final pending = isEntryPending(entry, ref.watch(pendingIdsProvider));
     final transaction = entry.transaction;
@@ -321,7 +382,55 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
         false;
     final canChange =
         canRecord && uid != null && canChangeTransaction(transaction, uid);
+    // Why a transfer with a private fund cannot be changed (Story 6.3):
+    // the destination's fund first, then the source's.
+    final ownMembership = ref.watch(ledgerScopeProvider)?.membershipId;
+    final fundSide = switch (transaction) {
+      Transfer(:final from, :final to) when !canChange => [
+        to,
+        from,
+      ].whereType<PrivateFundOf>().firstOrNull,
+      _ => null,
+    };
+    final String? privateReason;
+    final bool pinPending;
+    if (fundSide == null) {
+      privateReason = null;
+      pinPending = false;
+    } else if (fundSide.membershipId == ownMembership) {
+      privateReason = null;
+      pinPending = true;
+    } else {
+      // No line until the names load, so a member is never shown as gone.
+      final names = labels.fundOwnerNames;
+      final membershipId = fundSide.membershipId;
+      privateReason = names == null
+          ? null
+          : l10n.transactionDetailPrivateFundReason(
+              names.containsKey(membershipId)
+                  ? names[membershipId] ?? l10n.membersUnnamed
+                  : l10n.bookFormerMember,
+            );
+      pinPending = false;
+    }
+    // The fund owner moves the private fund side to another of their
+    // funds (Story 6.3), even when another member's private fund on the
+    // other side keeps "Sửa" and "Xoá" from them.
+    final mainCurrency = shownHouseholdOf(ref.watch(currentHouseholdProvider))
+        ?.mainCurrency;
+    final repinTo = canRecord && uid != null && mainCurrency != null
+        ? [
+            for (final fund in repinCandidates(
+              snapshot,
+              transaction,
+              mainCurrency,
+            ))
+              fund.id,
+          ]
+        : const <String>[];
+    final pinnedFundId = snapshot.transferSides[transaction.id]?.fundId;
     final tags = [
+      if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
       for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
       if (pending) PendingSyncPill(l10n.bookPendingSync),
     ];
@@ -453,33 +562,62 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
             uid: uid,
             overwrittenEdits: review.overwrittenEdits,
           ),
-          if (canChange) ...[
+          if (privateReason != null || pinPending) ...[
+            const SizedBox(height: AppSpacing.spaceLg),
+            Text(
+              privateReason ?? l10n.transactionDetailPinPending,
+              key: ValueKey(
+                privateReason != null
+                    ? 'transaction-detail-private-reason'
+                    : 'transaction-detail-pin-pending',
+              ),
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (canChange || repinTo.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(
               spacing: AppSpacing.spaceSm,
               runSpacing: AppSpacing.spaceSm,
               children: [
-                OutlinedButton.icon(
-                  key: const ValueKey('transaction-detail-edit'),
-                  focusNode: _editFocus,
-                  onPressed: _deleting
-                      ? null
-                      : () => unawaited(
-                          openEditForm(
-                            context,
-                            transactionId: transaction.id,
-                            returnFocus: _editFocus,
+                if (canChange) ...[
+                  OutlinedButton.icon(
+                    key: const ValueKey('transaction-detail-edit'),
+                    focusNode: _editFocus,
+                    onPressed: _deleting
+                        ? null
+                        : () => unawaited(
+                            openEditForm(
+                              context,
+                              transactionId: transaction.id,
+                              returnFocus: _editFocus,
+                            ),
                           ),
-                        ),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(l10n.transactionDetailEdit),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('transaction-detail-delete'),
-                  onPressed: _deleting ? null : () => unawaited(_delete(entry)),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(l10n.commonDelete),
-                ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.transactionDetailEdit),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('transaction-detail-delete'),
+                    onPressed: _deleting
+                        ? null
+                        : () => unawaited(_delete(entry)),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l10n.commonDelete),
+                  ),
+                ],
+                if (transaction is Transfer && repinTo.isNotEmpty)
+                  OutlinedButton.icon(
+                    key: const ValueKey('transaction-detail-repin'),
+                    onPressed: _deleting
+                        ? null
+                        : () => unawaited(
+                            _repin(transaction, repinTo, pinnedFundId),
+                          ),
+                    icon: const Icon(Icons.lock_outline),
+                    label: Text(l10n.transactionDetailRepin),
+                  ),
               ],
             ),
           ],

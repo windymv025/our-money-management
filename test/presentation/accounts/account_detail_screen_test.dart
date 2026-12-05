@@ -16,6 +16,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
@@ -263,6 +264,33 @@ void main() {
     expect(_row('card-chi'), findsNothing);
   });
 
+  testWidgets('a private fund of the user has the badge in place of its type '
+      'line (Story 6.1); the header reads the name once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final server = _server();
+    seedPrivateAccount(
+      server,
+      account(
+        'P',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        initialBalance: vnd(80000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    await _pump(tester, server: server, location: '/household/accounts/P');
+    expect(find.byType(PrivateFundBadge), findsOneWidget);
+    expect(find.text(vi.accountTypeFund), findsNothing);
+    expect(find.text(_money(80000)), findsWidgets);
+    // The title gives the name; the badge only says what the fund is.
+    expect(find.bySemanticsLabel(vi.privateFundHeaderLabel), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(vi.privateFundOwnerLabel('Tiết kiệm')),
+      findsNothing,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('a day heading reads as one sentence', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
@@ -374,6 +402,37 @@ void main() {
       expect(_key('account-detail-edit'), findsNothing);
     });
   }
+
+  testWidgets('editor: "Điều chỉnh số dư" and "Sửa" on their own private '
+      'fund (Story 6.2), not on a shared account', (tester) async {
+    final server = _server();
+    seedPrivateAccount(
+      server,
+      account(
+        'P',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        initialBalance: vnd(80000),
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    final router = await _pump(
+      tester,
+      server: server,
+      role: HouseholdRole.editor,
+      location: '/household/accounts/P',
+    );
+
+    expect(_key('account-detail-adjust'), findsOneWidget);
+    expect(_key('account-detail-edit'), findsOneWidget);
+    expect(find.text(vi.balanceAdjustmentTitle), findsOneWidget);
+
+    router.go('/household/accounts/$bookWalletId');
+    await tester.pumpAndSettle();
+    expect(_row('ck'), findsOneWidget);
+    expect(_key('account-detail-adjust'), findsNothing);
+    expect(_key('account-detail-edit'), findsNothing);
+  });
 
   testWidgets('a debit card: its own side, no balance, no adjustment', (
     tester,

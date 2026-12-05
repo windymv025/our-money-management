@@ -433,8 +433,9 @@ void main() {
       expect(layout.isEmpty, isFalse);
     });
 
-    test('only live shared funds, in the order of liveAccountsInOrder; other '
-        'types, deleted funds and private funds are left out', () {
+    test("live shared funds and the user's own private funds, in the order "
+        'of liveAccountsInOrder; other types and deleted funds are left out '
+        '(Story 6.1)', () {
       final snapshot = LedgerSnapshot(
         accountGroups: [
           accountGroup('cash'),
@@ -461,18 +462,20 @@ void main() {
             'FP',
             type: AccountType.fund,
             visibility: const AccountVisibility.private('m1'),
+            initialBalance: vnd(700),
           ),
         ],
       );
       final layout = fundLayout(snapshot, 'VND');
-      expect(activeIds(layout), ['F0', 'F1', 'F2', 'FN']);
+      expect(activeIds(layout), ['F0', 'F1', 'F2', 'FN', 'FP']);
       expect(
         activeIds(layout),
         liveAccountsInOrder(snapshot)
-            .where((a) => a.type == AccountType.fund && a.id != 'FP')
+            .where((a) => a.type == AccountType.fund)
             .map((a) => a.id),
       );
-      expect(layout.total, vnd(0));
+      // The private fund's balance is in the total of its owner.
+      expect(layout.total, vnd(700));
     });
 
     test('archived (hidden) funds are in "Đã lưu trữ" and still in the '
@@ -532,16 +535,17 @@ void main() {
       expect(layout.total, vnd(100));
     });
 
-    test('no shared fund: empty', () {
+    test('no live fund: empty', () {
       final layout = fundLayout(
         LedgerSnapshot(
           accounts: [
             account('C', type: AccountType.cash),
             account('FD', type: AccountType.fund, deletedAt: _deleted),
             account(
-              'FP',
+              'FPD',
               type: AccountType.fund,
               visibility: const AccountVisibility.private('m1'),
+              deletedAt: _deleted,
             ),
           ],
         ),

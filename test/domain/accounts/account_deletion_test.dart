@@ -259,8 +259,8 @@ void main() {
   });
 
   group('deletedAccounts', () {
-    test('deleted shared accounts only, the latest deleted first, then in '
-        'display order', () {
+    test("deleted shared accounts and the user's own private funds (Story "
+        '6.1), the latest deleted first, then in display order', () {
       final snapshot = LedgerSnapshot(
         accounts: [
           account('live'),
@@ -278,6 +278,7 @@ void main() {
       );
       expect(deletedAccounts(snapshot).map((account) => account.id), [
         'first',
+        'private',
         'a',
         'b',
         'old',

@@ -264,6 +264,7 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
       language: language,
       snapshot: snapshot,
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final view = widget.view;
     final filter = view.filter;

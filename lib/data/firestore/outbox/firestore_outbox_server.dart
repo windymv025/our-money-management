@@ -160,19 +160,19 @@ final class FirestoreOutboxServer implements OutboxServer {
         if (error.code != _denied) rethrow;
       }
       final targets = <String, Map<String, Object?>?>{};
-      for (final mark in entry.marks) {
+      for (final path in rejectionTargetPaths(entry)) {
         try {
           final snapshot = await firestore
-              .doc(mark.path)
+              .doc(path)
               .get(server)
               .timeout(resendTimeout);
           final data = snapshot.data();
-          targets[mark.path] = data == null ? null : dataFromFirestore(data);
+          targets[path] = data == null ? null : dataFromFirestore(data);
         } on FirebaseException catch (error) {
           if (error.code != _denied) rethrow;
           // Not readable any more: the membership ended.
           canWrite = false;
-          targets[mark.path] = null;
+          targets[path] = null;
         }
       }
       var now = await serverNow(entry.uid);

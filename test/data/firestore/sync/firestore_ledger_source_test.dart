@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
@@ -5,7 +7,7 @@ import 'package:our_money/data/firestore/sync/firestore_ledger_backend.dart';
 import 'package:our_money/data/firestore/sync/firestore_ledger_source.dart';
 import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
-import 'package:our_money/domain/ledger/ledger_store.dart' show LedgerChannel;
+import 'package:our_money/domain/ledger/ledger_store.dart';
 
 import '../../../support/fake_error_reporter.dart';
 
@@ -21,6 +23,28 @@ final class _FailingFirestore extends Fake implements FirebaseFirestore {
     paths.add(path);
     return _FailingCollection(code);
   }
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc(String path) {
+    paths.add(path);
+    return _FailingDocument(code);
+  }
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+/// The private zone document (Story 6.1), whose listener fails with [code].
+final class _FailingDocument extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  new(this.code);
+
+  final String code;
+
+  @override
+  Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => Stream.error(FirebaseException(plugin: 'cloud_firestore', code: code));
 }
 
 // Firestore marks its references sealed; a fake is fine in tests.
@@ -50,6 +74,21 @@ final class _EmptyCacheFirestore extends Fake implements FirebaseFirestore {
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
       _EmptyCollection();
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc(String path) => _SilentDocument();
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+/// A document whose listener never delivers.
+final class _SilentDocument extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  @override
+  Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => const Stream.empty();
 }
 
 // Firestore marks its references sealed; a fake is fine in tests.
@@ -131,12 +170,171 @@ Future<RecordingErrorReporter> _listenFailing(String code) async {
   final subscription = source.watch().listen((_) {});
   addTearDown(subscription.cancel);
   await pumpEventQueue();
-  // One collection per channel, each listened to.
+  // One collection per channel, and the zone document, each listened to.
   expect(firestore.paths, hasLength(LedgerChannel.values.length));
+  expect(
+    firestore.paths,
+    contains('households/household-1/private/membership-1'),
+  );
   return reporter;
 }
 
+/// A Firestore whose collections hold nothing and never deliver, and whose
+/// zone document delivers what the test adds to [zone] (Story 6.1).
+final class _ZoneFirestore extends Fake implements FirebaseFirestore {
+  final StreamController<DocumentSnapshot<Map<String, dynamic>>> zone =
+      StreamController<DocumentSnapshot<Map<String, dynamic>>>();
+  final List<String> docPaths = [];
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _EmptyCollection();
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc(String path) {
+    docPaths.add(path);
+    return _ZoneDocument(zone.stream);
+  }
+}
+
+// Firestore marks its references sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+/// A document whose listener delivers [_snapshots].
+final class _ZoneDocument extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  new(this._snapshots);
+
+  final Stream<DocumentSnapshot<Map<String, dynamic>>> _snapshots;
+
+  @override
+  Stream<DocumentSnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => _snapshots;
+}
+
+// Firestore marks its snapshots sealed; a fake is fine in tests.
+// ignore: subtype_of_sealed_class
+/// One snapshot of the zone document: [_data], or none when missing.
+final class _ZoneSnapshot extends Fake
+    implements DocumentSnapshot<Map<String, dynamic>> {
+  new(this._data, {bool fromCache = false, bool pending = false})
+    : metadata = _Metadata(fromCache: fromCache, pending: pending);
+
+  final Map<String, dynamic>? _data;
+
+  @override
+  String get id => 'membership-1';
+
+  @override
+  Map<String, dynamic>? data() => _data;
+
+  @override
+  final SnapshotMetadata metadata;
+}
+
+final class _Metadata extends Fake implements SnapshotMetadata {
+  new({required bool fromCache, required bool pending})
+    : isFromCache = fromCache,
+      hasPendingWrites = pending;
+
+  @override
+  final bool isFromCache;
+
+  @override
+  final bool hasPendingWrites;
+}
+
+/// The zone document as the server stores it, naming [fundId]; pending
+/// (no `server_updated_at` yet) when [serverAt] is `null`.
+Map<String, dynamic> _zoneData(String? fundId, {Timestamp? serverAt}) {
+  final at = Timestamp.fromDate(DateTime.utc(2026, 12));
+  return {
+    'id': 'membership-1',
+    'default_receiving_fund_id': fundId,
+    'created_by': 'uid-1',
+    'created_at': at,
+    'deleted_at': null,
+    'write_op': 'create',
+    'write_id': 'w-zone',
+    'edited_at': at,
+    'updated_by': 'uid-1',
+    'schema_version': 1,
+    'server_updated_at': serverAt,
+  };
+}
+
 void main() {
+  test('the zone document (Story 6.1): a pending version from the cache, '
+      'then the server version, then a missing document forgets it', () async {
+    final firestore = _ZoneFirestore();
+    final source = FirestoreLedgerSource(
+      firestore: () => firestore,
+      scope: _scope,
+      marks: MemorySyncMarks(),
+      reconcileEvery: const Duration(days: 1),
+    );
+    addTearDown(source.close);
+    late LedgerSourceState state;
+    final subscription = source.watch().listen((value) => state = value);
+    addTearDown(subscription.cancel);
+    await pumpEventQueue();
+    expect(firestore.docPaths, ['households/household-1/private/membership-1']);
+
+    firestore.zone.add(
+      _ZoneSnapshot(_zoneData('F1'), fromCache: true, pending: true),
+    );
+    await pumpEventQueue();
+    expect(state.privateZone?.defaultReceivingFundId, 'F1');
+    expect(state.loadedChannels, contains(LedgerChannel.privateZone));
+    expect(
+      state.serverSyncedChannels,
+      isNot(contains(LedgerChannel.privateZone)),
+    );
+
+    firestore.zone.add(
+      _ZoneSnapshot(
+        _zoneData('F2', serverAt: Timestamp.fromMicrosecondsSinceEpoch(500)),
+      ),
+    );
+    await pumpEventQueue();
+    expect(state.privateZone?.membershipId, 'membership-1');
+    expect(state.privateZone?.defaultReceivingFundId, 'F2');
+    expect(
+      state.privateZoneStamp,
+      EntryStamp('w-zone', DateTime.utc(2026, 12)),
+    );
+    expect(state.serverSyncedChannels, contains(LedgerChannel.privateZone));
+
+    // Gone on the server (a Command deleted the zone).
+    firestore.zone.add(_ZoneSnapshot(null));
+    await pumpEventQueue();
+    expect(state.privateZone, isNull);
+    expect(state.privateZoneStamp, isNull);
+  });
+
+  test('a missing zone document still loads and syncs the channel', () async {
+    final firestore = _ZoneFirestore();
+    final source = FirestoreLedgerSource(
+      firestore: () => firestore,
+      scope: _scope,
+      marks: MemorySyncMarks(),
+      reconcileEvery: const Duration(days: 1),
+    );
+    addTearDown(source.close);
+    late LedgerSourceState state;
+    final subscription = source.watch().listen((value) => state = value);
+    addTearDown(subscription.cancel);
+    await pumpEventQueue();
+    firestore.zone.add(_ZoneSnapshot(null, fromCache: true));
+    await pumpEventQueue();
+    expect(state.loadedChannels, contains(LedgerChannel.privateZone));
+    firestore.zone.add(_ZoneSnapshot(null));
+    await pumpEventQueue();
+    expect(state.serverSyncedChannels, contains(LedgerChannel.privateZone));
+    expect(state.privateZone, isNull);
+  });
+
   test('a listener refused with permission-denied is not reported', () async {
     final reporter = await _listenFailing('permission-denied');
     expect(reporter.recorded, isEmpty);
@@ -171,6 +369,8 @@ void main() {
         'history',
         'history',
         'templates',
+        'templates',
+        'private',
       ]),
     );
   });

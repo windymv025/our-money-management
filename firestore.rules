@@ -397,17 +397,34 @@ service cloud.firestore {
       // caller's member document, `config/app`); a shared-book transaction
       // that is created or changes an account field costs 1 more per real
       // account ID (`existsAfter`, so an account created in the same batch
-      // counts) and per `pf:` destination of another member (`memberships`
-      // read). A transaction template (Story 3.14) that is created or
+      // counts), and 2 more per `pf:` destination of another member (a
+      // `memberships` read and a `members` read, Story 6.3). A transaction
+      // template (Story 3.14) that is created or
       // changes an account field costs 1 more per real account ID
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
-      // `pf:` alias. The writer counts those on every create and update,
-      // since only the server knows whether an update changes an account
-      // field. An edit history entry costs 1 more (`getAfter` of its
+      // `pf:` alias. A template of a private zone (Story 6.2) costs up to 2
+      // more per account ID instead (`existsAfter` in the zone, then in the
+      // shared book), so the writer counts 2 per account ID for it. The
+      // writer counts those on every create and update, since only the
+      // server knows whether an update changes an account field. An edit
+      // history entry costs 1 more (`getAfter` of its
       // transaction), and a category with a `parent_id` costs 1 more on
       // create and update (`getAfter` of the parent; again the writer
       // counts it on every update, since only the server knows whether the
-      // parent changes). A batch may cost at most 20.
+      // parent changes). The private zone document (Story 6.1) costs 1 more
+      // when its `default_receiving_fund_id` is not null (`existsAfter` of
+      // the fund). A transfer side of a private zone (created or repinned,
+      // Story 6.3) costs 1 more (`existsAfter` of its fund). A move of a
+      // transaction between zones (Story 6.5, AD-22) costs, for the
+      // document in its new zone, what a create there costs (`create` or
+      // `move_in`: the account checks in the shared book, the `getAfter`
+      // of the transfer of a fee; a `move_in` 1 more, the `getAfter` of
+      // the tombstone in the other zone), and 1 more each for the
+      // `move_out` tombstone and the edit history entry (`getAfter` of the
+      // moved transaction): their base documents are those the moved
+      // transaction reads in the same request, which a request reads once
+      // (the Emulator counts each document once per batch). A batch may
+      // cost at most 20.
 
       function myMember() {
         return get(memberDoc(hid, request.auth.uid)).data;
@@ -450,7 +467,8 @@ service cloud.firestore {
           && data.id == docId
           && data.created_by == request.auth.uid
           && data.created_at is timestamp
-          && data.get('deleted_at', null) == null;
+          && data.get('deleted_at', null) == null
+          && data.get('moved', null) == null;
       }
 
       // `id`, `created_by`, `created_at` and `kind` never change, even on a
@@ -492,10 +510,14 @@ service cloud.firestore {
       //   protocol fields;
       // - the same write sent again is taken, only unchanged: it may
       //   differ from the stored document only in `server_updated_at`.
+      // None of them on the tombstone of a moved transaction (Story 6.5),
+      // nor sets `moved`.
       function validChange(restoreAnyTime) {
         let data = request.resource.data;
         let op = data.write_op;
         return keepsIdentity()
+          && resource.data.get('moved', false) != true
+          && data.get('moved', null) == null
           && op in ['update', 'delete', 'restore']
           && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
             || (op == 'update' && isAlive()
@@ -539,13 +561,23 @@ service cloud.firestore {
           : accountExists(ref);
       }
 
+      // Whether the member of membership [membershipId] takes transfers
+      // into their private funds (AD-3, Story 6.3): the membership is
+      // active and its member has `accepts_private_transfers` on.
+      function takesPrivateTransfers(membershipId) {
+        let membership = get(/databases/$(database)/documents/households/$(hid)/memberships/$(membershipId)).data;
+        return membership.status == 'active'
+          && get(/databases/$(database)/documents/households/$(hid)/members/$(membership.uid))
+            .data.get('accepts_private_transfers', false) == true;
+      }
+
       // The destination of a shared-book transfer: a shared account, the
-      // caller's own fund, or the fund of another active membership.
+      // caller's own fund, or the fund of another member who takes private
+      // transfers (an active membership with `accepts_private_transfers`).
       function validDest(ref) {
         return isFundAlias(ref)
           ? (ref.split(':')[1] == myMember().membership_id
-            || get(/databases/$(database)/documents/households/$(hid)/memberships/$(ref.split(':')[1]))
-              .data.status == 'active')
+            || takesPrivateTransfers(ref.split(':')[1]))
           : accountExists(ref);
       }
 
@@ -582,11 +614,120 @@ service cloud.firestore {
             : data.get('to_account_id', null) == null);
       }
 
-      // Only the creator updates, deletes or restores a transfer with a
-      // `pf:` side (AD-3).
-      function creatorIfFundAlias() {
-        return !(hasFundAlias(resource.data) || hasFundAlias(request.resource.data))
-          || resource.data.created_by == request.auth.uid;
+      // Only the creator, or the member holding a `pf:` side that stays
+      // that side, updates, deletes or restores a transfer with a `pf:`
+      // side (AD-3; the fund's owner records, edits and deletes every
+      // transaction with their own private fund, PRD FR-13, Story 6.3).
+      // The holder of one side never changes a transfer whose other side
+      // is, before or after, another member's fund: only that fund's owner
+      // writes what goes out of or into it.
+      function creatorOrFundHolder() {
+        let alias = 'pf:' + myMember().get('membership_id', '');
+        let stored = resource.data;
+        let data = request.resource.data;
+        return !(hasFundAlias(stored) || hasFundAlias(data))
+          || stored.created_by == request.auth.uid
+          || (stored.get('account_id', null) == alias
+            && data.get('account_id', null) == alias
+            && !othersFundAlias(stored.get('to_account_id', null), alias)
+            && !othersFundAlias(data.get('to_account_id', null), alias))
+          || (stored.get('to_account_id', null) == alias
+            && data.get('to_account_id', null) == alias
+            && !othersFundAlias(stored.get('account_id', null), alias)
+            && !othersFundAlias(data.get('account_id', null), alias));
+      }
+
+      // Whether [ref] is the `pf:` alias of a fund other than [alias].
+      function othersFundAlias(ref, alias) {
+        return isFundAlias(ref) && ref != alias;
+      }
+
+      // ---- Moves between the shared book and a private zone ----
+      //
+      // Story 6.5, AD-22: an edit that moves a transaction between the
+      // shared book and its creator's private zone keeps its ID. One batch
+      // writes it alive in its new zone (`create`, or `move_in` over the
+      // tombstone an earlier move left there) and turns the document where
+      // it was into a tombstone (`move_out`): only `id`, `kind`,
+      // `created_by`, `created_at`, `moved: true`, `deleted_at` (equal to
+      // its `edited_at`) and the protocol fields: only the transaction
+      // document is stripped, and its earlier edit history entries stay in
+      // the zone they were written in. Only the creator moves a
+      // transaction (the rules take only the caller as creator of the new
+      // document). A tombstone is never restored, updated or deleted, and a
+      // create on it is refused (it exists).
+
+      function tombstoneKeys() {
+        return ['id', 'kind', 'created_by', 'created_at', 'moved',
+          'deleted_at'].concat(protocolKeys());
+      }
+
+      // Whether `tx`, the transaction in the other zone as it will be after
+      // the batch, is the moved transaction: alive, written in this very
+      // request with the tombstone's `write_id` and `edited_at`, as a
+      // `create` or `move_in`, with the tombstone's `kind` and `created_at`
+      // (a move never changes them, AD-12).
+      function movedInto(tx) {
+        let data = request.resource.data;
+        return tx != null
+          && tx.data.get('deleted_at', null) == null
+          && tx.data.get('moved', null) == null
+          && tx.data.get('kind', null) == data.kind
+          && tx.data.get('created_at', null) == data.created_at
+          && tx.data.get('edited_at', null) == data.edited_at
+          && tx.data.get('write_id', null) == data.write_id
+          && tx.data.get('write_op', null) in ['create', 'move_in']
+          && tx.data.get('server_updated_at', null) == request.time;
+      }
+
+      // A `move_out`: the creator turns a live transaction into a
+      // tombstone, later than its last edit, while the same request moves
+      // it into the other zone ([other], see movedInto). The same write
+      // sent again is taken unchanged.
+      function isMoveOut(other) {
+        let data = request.resource.data;
+        return data.write_op == 'move_out'
+          && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+            || (isAlive()
+              && resource.data.get('moved', false) != true
+              && request.auth.uid == resource.data.get('created_by', null)
+              && keepsIdentity()
+              && data.keys().hasOnly(tombstoneKeys())
+              && data.moved == true
+              && data.deleted_at == data.edited_at
+              && data.edited_at > resource.data.edited_at
+              && movedInto(other)));
+      }
+
+      // Whether `tx`, the transaction in the other zone as it will be after
+      // the batch, is the tombstone the same request leaves there: `moved`,
+      // written in this very request as a `move_out` with this write's
+      // `write_id`.
+      function movedOutOf(tx) {
+        let data = request.resource.data;
+        return tx != null
+          && tx.data.get('moved', false) == true
+          && tx.data.get('write_id', null) == data.write_id
+          && tx.data.get('write_op', null) == 'move_out'
+          && tx.data.get('server_updated_at', null) == request.time;
+      }
+
+      // A `move_in`: the creator writes a live transaction over the
+      // tombstone of an earlier move out of this zone, while the same
+      // request turns it into a tombstone in the other zone ([other], see
+      // movedOutOf), so it is never alive in both. Its content is checked
+      // as a create of the zone is, by the caller. The same write sent
+      // again is taken unchanged.
+      function isMoveIn(other) {
+        let data = request.resource.data;
+        return data.write_op == 'move_in'
+          && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+            || (resource.data.get('moved', false) == true
+              && request.auth.uid == resource.data.get('created_by', null)
+              && keepsIdentity()
+              && data.get('moved', null) == null
+              && data.get('deleted_at', null) == null
+              && movedOutOf(other)));
       }
 
       // ---- Content checks (epic 3 review) ----
@@ -619,14 +760,18 @@ service cloud.firestore {
       // int, `currency` an ISO 4217 code, `occurred_on` a `YYYY-MM-DD` day
       // (AD-9); a transfer to another currency also has `to_amount` (an
       // int) and `to_currency` (an ISO 4217 code), which are null or absent
-      // otherwise.
+      // otherwise. A transfer moves a positive amount, and receives one
+      // (a negative transfer into another member's fund would take money
+      // out of it).
       function validTransactionContent() {
         let data = request.resource.data;
         return data.amount is int
+          && (data.kind != 'transfer' || data.amount > 0)
           && isCurrency(data.currency)
           && data.occurred_on is string
           && data.occurred_on.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && (data.get('to_amount', null) == null || data.to_amount is int)
+          && (data.get('to_amount', null) == null
+            || (data.to_amount is int && data.to_amount > 0))
           && (data.get('to_currency', null) == null
             || isCurrency(data.to_currency))
           && validNoteAndTags(data);
@@ -778,6 +923,7 @@ service cloud.firestore {
           && data.created_by == request.auth.uid
           && data.created_at is timestamp
           && data.get('deleted_at', null) == null
+          && data.get('moved', null) == null
           && data.schema_version >= stored.get('schema_version', 0)
           && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
             || !isAlive()
@@ -822,25 +968,38 @@ service cloud.firestore {
           && validSharedFee()
           && validSharedRefs(true);
         allow update: if canRecord() && stampedWrite()
-          && (validChange(false) || isFeeRecreate())
-          && validTransactionContent()
-          && validOrigin(false)
-          && validSharedFee()
-          && creatorIfFundAlias()
-          && validSharedRefs(false);
+          && (((validChange(false) || isFeeRecreate())
+              && validTransactionContent()
+              && validOrigin(false)
+              && validSharedFee()
+              && creatorOrFundHolder()
+              && validSharedRefs(false))
+            // Into the caller's private zone (Story 6.5).
+            || isMoveOut(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
+            // Back from the caller's private zone, checked as a create.
+            || (isMoveIn(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
+              && validKind()
+              && validTransactionContent()
+              && validOrigin(true)
+              && (request.resource.data.get('origin', 'normal') != 'adjustment'
+                || isHouseholdOwner(hid))
+              && validSharedFee()
+              && validSharedRefs(true)));
         allow delete: if false;
       }
 
       // Edit history of the shared book (AD-8): the writer creates one entry
-      // per update, delete or restore in the batch of that write, and one
-      // per fee an edit of its transfer creates (epic 3 retro, B6). The rule
+      // per update, delete or restore in the batch of that write, one per
+      // fee an edit of its transfer creates (epic 3 retro, B6), and one per
+      // move into the shared book (`create` or `move_in`, Story 6.5). The rule
       // checks the entry's shape, ties it to its transaction in the shared
       // book (linkedToTransaction), and keeps it from changing afterwards
       // except by the same write sent again, unchanged.
       match /history/{entryId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
-          && validCreate(entryId, ['create', 'update', 'delete', 'restore'])
+          && validCreate(entryId,
+            ['create', 'update', 'delete', 'restore', 'move_in'])
           && isDocId(request.resource.data.transaction_id)
           && (linkedToTransaction(sharedTransactionAfter(request.resource.data.transaction_id))
             || (sharedTransactionAfter(request.resource.data.transaction_id) == null
@@ -881,7 +1040,13 @@ service cloud.firestore {
       // `membershipId`, while active, reads it; they write it when they are
       // an owner or editor whose writes are not locked
       // (manage_own_private_funds). The owner of the household has no
-      // exception. The zone document itself has no rule yet.
+      // exception.
+      //
+      // The zone document itself holds `default_receiving_fund_id`, the
+      // private fund that takes incoming transfers (Story 6.1; AD-3). Its
+      // holder writes it with the write protocol (no deletion, no restore):
+      // `null`, or the ID of a fund of this zone as it is after the batch
+      // (the fund may be created in the same batch).
       match /private/{membershipId} {
         function holdsZone() {
           return isActiveMember(hid)
@@ -893,6 +1058,27 @@ service cloud.firestore {
             && myMember().role in ['owner', 'editor']
             && myMember().get('write_locked', false) != true;
         }
+
+        function validReceivingFund() {
+          let fund = request.resource.data.get('default_receiving_fund_id', null);
+          return fund == null
+            || (isDocId(fund)
+              && existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(fund)));
+        }
+
+        allow get: if holdsZone();
+        allow create: if canWriteZone() && stampedWrite()
+          && validCreate(membershipId, ['create'])
+          && request.resource.data.keys().hasOnly(
+            ['id', 'default_receiving_fund_id', 'created_by', 'created_at',
+              'deleted_at'].concat(protocolKeys()))
+          && validReceivingFund();
+        allow update: if canWriteZone() && stampedWrite()
+          && validChange(false)
+          && changedKeys().hasOnly(
+            protocolKeys().concat(['default_receiving_fund_id']))
+          && validReceivingFund();
+        allow list, delete: if false;
 
         function zoneTransactionAfter(id) {
           return getAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/transactions/$(id));
@@ -927,23 +1113,34 @@ service cloud.firestore {
             && validPrivateFee()
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
-            && (validChange(false) || isFeeRecreate())
-            && validTransactionContent()
-            && validOrigin(false)
-            && validPrivateFee()
-            && !hasFundAlias(request.resource.data);
+            && (((validChange(false) || isFeeRecreate())
+                && validTransactionContent()
+                && validOrigin(false)
+                && validPrivateFee()
+                && !hasFundAlias(request.resource.data))
+              // Into the shared book (Story 6.5).
+              || isMoveOut(sharedTransactionAfter(transactionId))
+              // Back from the shared book, checked as a create.
+              || (isMoveIn(sharedTransactionAfter(transactionId))
+                && validKind()
+                && validTransactionContent()
+                && validOrigin(true)
+                && validPrivateFee()
+                && !hasFundAlias(request.resource.data)));
           allow delete: if false;
         }
 
         // Edit history of the private zone: as the shared `history` above,
-        // the writer creates each entry in the batch of its write; the rule
+        // the writer creates each entry in the batch of its write (a move
+        // into this zone included, Story 6.5); the rule
         // checks its shape, ties it to its transaction in this zone
         // (linkedToTransaction), and keeps it from changing afterwards
         // except by the same write sent again, unchanged.
         match /history/{entryId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
-            && validCreate(entryId, ['create', 'update', 'delete', 'restore'])
+            && validCreate(entryId,
+              ['create', 'update', 'delete', 'restore', 'move_in'])
             && isDocId(request.resource.data.transaction_id)
             && (linkedToTransaction(zoneTransactionAfter(request.resource.data.transaction_id))
               || (zoneTransactionAfter(request.resource.data.transaction_id) == null
@@ -965,16 +1162,100 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // The account fields of a template of this zone (Story 6.2), checked
+        // when it is created or when they change: a private fund of this
+        // zone or an account of the shared book (as it will be after the
+        // batch), never a `pf:` alias; a transfer needs `to_account_id`,
+        // income and expense have none.
+        function zoneAccountExists(ref) {
+          return ref is string && ref.matches('^[^/:]+$')
+            && (existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(ref))
+              || existsAfter(/databases/$(database)/documents/households/$(hid)/accounts/$(ref)));
+        }
+
+        function validZoneTemplateRefs(isNew) {
+          let data = request.resource.data;
+          let accountChanged = isNew
+            || data.get('account_id', null) != resource.data.get('account_id', null);
+          let toChanged = isNew
+            || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+          return (!accountChanged || zoneAccountExists(data.get('account_id', null)))
+            && (data.kind == 'transfer'
+              ? (!toChanged || zoneAccountExists(data.get('to_account_id', null)))
+              : data.get('to_account_id', null) == null);
+        }
+
+        // Transaction templates that use a private fund of this zone (AD-3,
+        // Story 6.2): only the zone's holder reads and writes them, like the
+        // zone's transactions. Account fields hold real IDs (a fund of this
+        // zone or a shared account), never a `pf:` alias. `kind` never
+        // changes (keepsIdentity); the app soft-deletes and has no restore.
+        match /templates/{templateId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(templateId, ['create'])
+            && validKind()
+            && validTemplateContent()
+            && validZoneTemplateRefs(true);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && validTemplateContent()
+            && validZoneTemplateRefs(false);
+          allow delete: if false;
+        }
+
+        function transferSideKeys() {
+          return ['id', 'side', 'fund_id', 'to_amount', 'to_currency',
+            'to_fx_to_main', 'created_by', 'created_at'].concat(protocolKeys());
+        }
+
+        // The fund of the side being written: a fund of this zone as it is
+        // after the batch (it may be created in the same batch).
+        function validSideFund() {
+          return isDocId(request.resource.data.get('fund_id', null))
+            && existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(request.resource.data.fund_id));
+        }
+
+        // What the fund receives when its currency differs from the
+        // transfer's, on a destination side only: `to_amount` (an int above
+        // zero), `to_currency` (an ISO 4217 code) and `to_fx_to_main` (a
+        // string), all three or none; a null value counts as none (a repin
+        // clears them so).
+        function validSideAmount() {
+          let data = request.resource.data;
+          let amount = data.get('to_amount', null);
+          let currency = data.get('to_currency', null);
+          let rate = data.get('to_fx_to_main', null);
+          return (amount == null && currency == null && rate == null)
+            || (data.side == 'dest' && amount is int && amount > 0
+              && isCurrency(currency) && rate is string);
+        }
+
         // The fund behind the `pf:` side of a shared-book transfer, with
-        // the transfer's ID. Create only: a fund changes only by `repin`
-        // (Epic 6).
+        // the transfer's ID (AD-3). The zone's holder creates it, in the
+        // transfer's batch or later when their device pins a transfer
+        // another member made (Story 6.3), and changes only its fund (and
+        // what the fund receives) by `repin`: the same side, `id`,
+        // `created_by` and `created_at`, a later `edited_at` or the same
+        // write sent again. No client deletes it.
         match /transfer_sides/{transactionId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(transactionId, ['create'])
+            && request.resource.data.keys().hasOnly(transferSideKeys())
             && request.resource.data.side in ['source', 'dest']
-            && request.resource.data.fund_id is string;
-          allow update, delete: if false;
+            && validSideFund()
+            && validSideAmount();
+          allow update: if canWriteZone() && stampedWrite()
+            && request.resource.data.write_op == 'repin'
+            && keepsIdentity()
+            && request.resource.data.keys().hasOnly(transferSideKeys())
+            && request.resource.data.side == resource.data.side
+            && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+              || request.resource.data.edited_at > resource.data.edited_at)
+            && validSideFund()
+            && validSideAmount();
+          allow delete: if false;
         }
       }
 
@@ -995,11 +1276,14 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Transaction templates (Story 3.14, FR-16): shared book only (private
-      // templates come with Story 6.2). Every active member reads; the owner
-      // and unlocked editors (canRecord) create, edit and soft-delete any
-      // template, like transactions. `kind` never changes (keepsIdentity).
-      // Account fields hold real IDs of `accounts` only, never a `pf:` alias.
+      // Transaction templates (Story 3.14, FR-16) of the shared book: those
+      // that use shared accounts only; a template that uses a private fund
+      // of its writer lives in that private zone
+      // (`private/{membershipId}/templates`, Story 6.2). Every active member
+      // reads; the owner and unlocked editors (canRecord) create, edit and
+      // soft-delete any template, like transactions. `kind` never changes
+      // (keepsIdentity). Account fields hold real IDs of `accounts` only,
+      // never a `pf:` alias.
       match /templates/{templateId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()

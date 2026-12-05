@@ -16,6 +16,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart'
     show accountCardIconSize, accountCardMinHeight;
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -30,11 +31,17 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// S28, the deleted money accounts (FR-7, UX-DR167, Story 3.16): a root
 /// route outside the navigation shell ([FullScreenPage], ✕, no bottom bar
 /// or sidebar), behind a [WriteAccessGate] of
-/// manage_accounts_and_categories. The owner opens it from the end of S24.
+/// manage_accounts_and_categories for the owner, of
+/// manage_own_private_funds for anyone else. The owner opens it from the
+/// end of S24; anyone with a deleted private fund from the end of S29.
 ///
-/// A line says what restoring does, then one card per deleted shared
-/// account ([deletedAccounts], the latest deleted first): its name, its
-/// type, "Đã xoá {ngày}" (the day on the device's clock) and "Khôi phục".
+/// A line says what restoring does, then one card per deleted account
+/// ([deletedAccounts]: shared accounts and the user's own private funds,
+/// the latest deleted first): its name, its type (the `private-fund-badge`
+/// for a private fund), "Đã xoá {ngày}" (the day on the device's clock)
+/// and "Khôi phục", on when the user may restore that row (a shared
+/// account: manage_accounts_and_categories; a private fund:
+/// manage_own_private_funds).
 /// No balance: with the account deleted its incomes and expenses count for
 /// nothing, so a number would mislead. A debit card whose bank is deleted
 /// too has "Khôi phục {ngân hàng} trước" instead of the button.
@@ -60,12 +67,21 @@ class DeletedAccountsScreen extends ConsumerWidget {
         (state != null && !state.loaded)) {
       body = const Center(child: CircularProgressIndicator());
     } else {
+      final current = household.value;
+      final canShared =
+          current?.can(HouseholdPermission.manageAccountsAndCategories) ??
+          false;
+      final canPrivate =
+          current?.can(HouseholdPermission.manageOwnPrivateFunds) ?? false;
       body = WriteAccessGate(
-        permission: HouseholdPermission.manageAccountsAndCategories,
+        permission: canShared
+            ? HouseholdPermission.manageAccountsAndCategories
+            : HouseholdPermission.manageOwnPrivateFunds,
         builder: (context, canWrite) => RowFocusGroup(
           child: _DeletedAccountsList(
             snapshot: state?.snapshot ?? LedgerSnapshot(),
-            canWrite: canWrite,
+            canRestoreShared: canWrite && canShared,
+            canRestorePrivate: canWrite && canPrivate,
           ),
         ),
       );
@@ -85,10 +101,15 @@ class DeletedAccountsScreen extends ConsumerWidget {
 }
 
 class _DeletedAccountsList extends StatelessWidget {
-  const new({required this.snapshot, required this.canWrite});
+  const new({
+    required this.snapshot,
+    required this.canRestoreShared,
+    required this.canRestorePrivate,
+  });
 
   final LedgerSnapshot snapshot;
-  final bool canWrite;
+  final bool canRestoreShared;
+  final bool canRestorePrivate;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +177,9 @@ class _DeletedAccountsList extends StatelessWidget {
                   child: DeletedAccountRow(
                     account: account,
                     blocker: restoreBlockerOf(snapshot, account),
-                    canRestore: canWrite,
+                    canRestore: account.visibility is PrivateVisibility
+                        ? canRestorePrivate
+                        : canRestoreShared,
                   ),
                 );
               },
@@ -295,14 +318,25 @@ class _DeletedAccountRowState extends ConsumerState<DeletedAccountRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  account.name,
-                  style: AppTypography.labelLg.copyWith(
-                    color: colors.onSurface,
+                // A private fund's name is in the badge's label already.
+                ExcludeSemantics(
+                  excluding: showsPrivateFundBadge(account),
+                  child: Text(
+                    account.name,
+                    style: AppTypography.labelLg.copyWith(
+                      color: colors.onSurface,
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.space2xs),
-                Text(accountTypeLabel(l10n, account.type), style: secondary),
+                if (showsPrivateFundBadge(account))
+                  Semantics(
+                    label: privateFundOwnerLabel(l10n, account),
+                    excludeSemantics: true,
+                    child: const PrivateFundBadge(),
+                  )
+                else
+                  Text(accountTypeLabel(l10n, account.type), style: secondary),
                 Text(
                   l10n.deletedAccountsDeletedOn(
                     formatDay(

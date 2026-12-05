@@ -63,12 +63,11 @@ final class MemoryLedgerSource implements LedgerSource {
   void _deliverAll() {
     if (_closed) return;
     for (final channel in LedgerChannel.values) {
-      final prefix = '${channelPath(scope, channel)}/';
       _feed.apply(
         channel,
         ChannelSnapshot([
           for (final path in _server.paths)
-            if (_inCollection(path, prefix)) _raw(path),
+            if (_inChannel(path, channel)) _raw(path),
         ]),
       );
     }
@@ -77,15 +76,22 @@ final class MemoryLedgerSource implements LedgerSource {
   void _onChange(String path) {
     if (_closed || !_server.reachable) return;
     for (final channel in LedgerChannel.values) {
-      if (_inCollection(path, '${channelPath(scope, channel)}/')) {
+      if (_inChannel(path, channel)) {
         _feed.apply(channel, ChannelSnapshot([_raw(path)]));
         return;
       }
     }
   }
 
-  static bool _inCollection(String path, String prefix) =>
-      path.startsWith(prefix) && !path.substring(prefix.length).contains('/');
+  /// Whether [path] is a document of [channel]: a document of its
+  /// collection, or, for the zone document, exactly its path.
+  bool _inChannel(String path, LedgerChannel channel) {
+    final channelAt = channelPath(scope, channel);
+    if (channel == LedgerChannel.privateZone) return path == channelAt;
+    final prefix = '$channelAt/';
+    return path.startsWith(prefix) &&
+        !path.substring(prefix.length).contains('/');
+  }
 
   RawLedgerDoc _raw(String path) {
     final data = _server.document(path) ?? const {};

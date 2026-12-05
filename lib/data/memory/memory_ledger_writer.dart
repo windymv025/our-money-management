@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/outbox/ledger_outbox.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -23,9 +24,24 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// - `delete` only on a live document and `restore` only on a deleted one,
 ///   within 30 days (accounts: any time), both changing only `deleted_at`
 ///   and the protocol fields;
-/// - history entries are created once, transfer sides are create only;
+/// - history entries are created once; a transfer side is created once,
+///   then changed only by a `repin` that keeps its `side` (Story 6.3);
+/// - a move of a transaction between zones (AD-22, Story 6.5): `move_out`
+///   turns a live transaction its caller created into a tombstone
+///   (`moved: true`, only the tombstone fields, `deleted_at` equal to
+///   `edited_at`, a later `edited_at`), and only when the same batch leaves
+///   the transaction alive in the other zone (the caller's private zone
+///   for one leaving the shared book, the shared book for one leaving the
+///   private zone) with the batch's `write_id` and `write_op` `create` or
+///   `move_in`; `move_in` writes a live transaction over a tombstone its
+///   caller created, only when the same batch leaves a `move_out`
+///   tombstone of it with the batch's `write_id` in the other zone; a
+///   tombstone takes nothing else (no create, update,
+///   delete or restore), and no other write sets `moved`;
 /// - account groups and categories live in the shared book only;
-/// - a caller writes only their own private zone.
+/// - a caller writes only their own private zone, and its zone document
+///   (Story 6.1) changes only in `default_receiving_fund_id` and the
+///   protocol fields.
 ///
 /// A caller whose member document `households/{hid}/members/{uid}` exists
 /// writes only while it is active, as an owner or editor, with writes not
@@ -164,6 +180,10 @@ final class MemoryLedgerServer {
       if (member != null && !memberCanWrite(member)) return false;
     }
     final staged = <String, Map<String, Object?>>{};
+    // The tombstones of moves, each checked against the batch once it is
+    // all staged, as the rules' `getAfter` does.
+    final movedOut = <String>[];
+    final movedIn = <String>[];
     for (final write in writes) {
       final stored = staged[write.path] ?? _documents[write.path];
       final data = {
@@ -179,9 +199,34 @@ final class MemoryLedgerServer {
         now: now,
         uid: uid,
         membershipId: membershipId,
+        movedOut: movedOut,
+        movedIn: movedIn,
       );
       if (!allowed) return false;
       staged[write.path] = next;
+    }
+    for (final path in movedIn) {
+      final written = staged[path]!;
+      final other = _otherZonePath(path, membershipId);
+      final left = other == null ? null : staged[other] ?? _documents[other];
+      if (left == null ||
+          left[LedgerFields.moved] != true ||
+          left[LedgerFields.writeId] != written[LedgerFields.writeId] ||
+          left[LedgerFields.writeOp] != WriteOp.moveOut.wireName) {
+        return false;
+      }
+    }
+    for (final path in movedOut) {
+      final tombstone = staged[path]!;
+      final other = _otherZonePath(path, membershipId);
+      final moved = other == null ? null : staged[other] ?? _documents[other];
+      if (moved == null ||
+          moved[LedgerFields.deletedAt] != null ||
+          moved[LedgerFields.moved] != null ||
+          moved[LedgerFields.writeId] != tombstone[LedgerFields.writeId] ||
+          !_movedInOps.contains(moved[LedgerFields.writeOp])) {
+        return false;
+      }
     }
     _documents.addAll(staged);
     staged.keys.forEach(_changes.add);
@@ -196,19 +241,33 @@ final class MemoryLedgerServer {
     required DateTime now,
     required String uid,
     required String membershipId,
+    required List<String> movedOut,
+    required List<String> movedIn,
   }) {
     final segments = path.split('/');
-    final private = segments.length == 6 && segments[2] == privateCollection;
+    final zoneDocument =
+        segments.length == 4 && segments[2] == privateCollection;
+    final private =
+        zoneDocument ||
+        (segments.length == 6 && segments[2] == privateCollection);
     if (segments.length != 4 && !private) return false;
     if (segments.first != householdsPath) return false;
     if (private && segments[3] != membershipId) return false;
     final collection = segments[segments.length - 2];
     final id = segments.last;
+    if (zoneDocument &&
+        stored != null &&
+        !_changedKeys(stored, next).every(
+          (key) =>
+              key == PrivateZoneFields.defaultReceivingFundId ||
+              LedgerFields.protocol.contains(key),
+        )) {
+      return false;
+    }
     if (collection == transferSidesCollection && !private) return false;
     if (collection == accountGroupsCollection && private) return false;
     if (collection == categoriesCollection && private) return false;
-    if (collection == templatesCollection && private) return false;
-    if (!_collections.contains(collection)) return false;
+    if (!_collections.contains(collection) && !zoneDocument) return false;
 
     // Every write.
     final editedAt = next[LedgerFields.editedAt];
@@ -229,10 +288,73 @@ final class MemoryLedgerServer {
           next[LedgerFields.id] == id &&
           next[LedgerFields.createdBy] == uid &&
           next[LedgerFields.createdAt] is DateTime &&
-          next[LedgerFields.deletedAt] == null;
+          next[LedgerFields.deletedAt] == null &&
+          next[LedgerFields.moved] == null;
     }
 
-    if (collection == transferSidesCollection) return false;
+    if (collection == transactionsCollection) {
+      final resend =
+          next[LedgerFields.writeId] == stored[LedgerFields.writeId] &&
+          editedAt == stored[LedgerFields.editedAt] &&
+          op == stored[LedgerFields.writeOp] &&
+          _changedKeys(
+            stored,
+            next,
+          ).every((key) => key == LedgerFields.serverUpdatedAt);
+      final keepsIdentity = _immutable.every(
+        (key) => _deepEquals(stored[key], next[key]),
+      );
+      final storedSchema = stored[LedgerFields.schemaVersion];
+      final schemaKept = storedSchema is! int || schema >= storedSchema;
+      final storedEditedAt = stored[LedgerFields.editedAt];
+      if (stored[LedgerFields.moved] == true) {
+        // A tombstone takes only a move back in (or itself sent again).
+        if (resend) return true;
+        final ok =
+            op == WriteOp.moveIn.wireName &&
+            uid == stored[LedgerFields.createdBy] &&
+            keepsIdentity &&
+            schemaKept &&
+            next[LedgerFields.moved] == null &&
+            next[LedgerFields.deletedAt] == null;
+        if (ok) movedIn.add(path);
+        return ok;
+      }
+      if (op == WriteOp.moveOut.wireName) {
+        if (resend) return true;
+        final ok =
+            stored[LedgerFields.deletedAt] == null &&
+            uid == stored[LedgerFields.createdBy] &&
+            keepsIdentity &&
+            schemaKept &&
+            next.keys.every(LedgerFields.tombstoneKeys.contains) &&
+            next[LedgerFields.moved] == true &&
+            next[LedgerFields.deletedAt] == editedAt &&
+            storedEditedAt is DateTime &&
+            editedAt.isAfter(storedEditedAt);
+        if (ok) movedOut.add(path);
+        return ok;
+      }
+      // A `move_in` over a live document is only its own write sent again.
+      if (op == WriteOp.moveIn.wireName) return resend;
+      if (next[LedgerFields.moved] != null) return false;
+    }
+
+    if (collection == transferSidesCollection) {
+      // Only a repin changes a stored side (Story 6.3), keeping who made
+      // it, when, and its side; a later edit, or the same repin sent again.
+      final storedEditedAt = stored[LedgerFields.editedAt];
+      final resend =
+          next[LedgerFields.writeId] == stored[LedgerFields.writeId] &&
+          editedAt == stored[LedgerFields.editedAt];
+      return op == WriteOp.repin.wireName &&
+          next[LedgerFields.id] == stored[LedgerFields.id] &&
+          next[LedgerFields.createdBy] == stored[LedgerFields.createdBy] &&
+          next[LedgerFields.createdAt] == stored[LedgerFields.createdAt] &&
+          next[_side] == stored[_side] &&
+          (resend ||
+              (storedEditedAt is DateTime && editedAt.isAfter(storedEditedAt)));
+    }
     if (collection == historyCollection) {
       return _changedKeys(
         stored,
@@ -326,11 +448,40 @@ final class MemoryLedgerServer {
 
   static const String _origin = 'origin';
   static const String _feeOf = 'fee_of';
+  static const String _side = 'side';
 
   static final Set<String> _historyOps = {
     WriteOp.create.wireName,
+    WriteOp.moveIn.wireName,
     ..._existingOps,
   };
+
+  /// The `write_op` of the transaction a move leaves alive in its new zone.
+  static final Set<String> _movedInOps = {
+    WriteOp.create.wireName,
+    WriteOp.moveIn.wireName,
+  };
+
+  /// The path of the transaction at [path] in the other zone of a move:
+  /// the caller's private zone ([membershipId]) for one of the shared book,
+  /// the shared book for one of a private zone; `null` for any other path.
+  static String? _otherZonePath(String path, String membershipId) {
+    final segments = path.split('/');
+    if (segments.length == 4) {
+      return [
+        segments[0],
+        segments[1],
+        privateCollection,
+        membershipId,
+        segments[2],
+        segments[3],
+      ].join('/');
+    }
+    if (segments.length == 6 && segments[2] == privateCollection) {
+      return [segments[0], segments[1], segments[4], segments[5]].join('/');
+    }
+    return null;
+  }
 
   static final Set<String> _existingOps = {
     WriteOp.update.wireName,

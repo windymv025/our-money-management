@@ -125,17 +125,12 @@ AccountDeletionImpact accountDeletionImpact(
   );
 }
 
-/// The deleted shared accounts of [snapshot], as the deleted accounts
-/// screen (S28) lists them: the latest deleted first, then by
-/// (`sortOrder`, name, id).
+/// The deleted accounts of [snapshot], as the deleted accounts screen (S28)
+/// lists them: shared accounts and the signed-in member's own private funds
+/// (Story 6.1; the snapshot never has anyone else's), the latest deleted
+/// first, then by (`sortOrder`, name, id).
 List<Account> deletedAccounts(LedgerSnapshot snapshot) =>
-    snapshot.accounts
-        .where(
-          (account) =>
-              account.deletedAt != null &&
-              account.visibility is SharedVisibility,
-        )
-        .toList()
+    snapshot.accounts.where((account) => account.deletedAt != null).toList()
       ..sort((a, b) {
         final byDeletion = b.deletedAt!.compareTo(a.deletedAt!);
         return byDeletion != 0 ? byDeletion : compareAccounts(a, b);

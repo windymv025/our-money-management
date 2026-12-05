@@ -95,7 +95,8 @@ final class MemoryOutboxServer implements OutboxServer {
       canWrite: member == null || memberCanWrite(member),
       minWriteSchema: server.minWriteSchema,
       targets: {
-        for (final mark in entry.marks) mark.path: server.document(mark.path),
+        for (final path in rejectionTargetPaths(entry))
+          path: server.document(path),
       },
       serverNow: server.clock(),
     );
@@ -136,7 +137,9 @@ final class MemoryOutboxServer implements OutboxServer {
   static String? _membershipOf(OutboxEntry entry) {
     for (final write in entry.writes) {
       final segments = write.path.split('/');
-      if (segments.length == 6 && segments[2] == privateCollection) {
+      // A zone collection document, or the zone document itself.
+      if ((segments.length == 6 || segments.length == 4) &&
+          segments[2] == privateCollection) {
         return segments[3];
       }
     }

@@ -72,6 +72,7 @@ class BookSummary extends ConsumerWidget {
       language: language,
       snapshot: ref.watch(bookSnapshotProvider),
       memberNames: null,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final stacked =
         MediaQuery.textScalerOf(context).scale(10) / 10 >

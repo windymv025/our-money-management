@@ -69,4 +69,21 @@ void main() {
     expect(a, isNot(_member('u', HouseholdRole.owner, name: 'Lan')));
     expect(a.toString(), isNot(contains('Minh')));
   });
+
+  test('past membership IDs are part of equality, empty by default '
+      '(Story 6.6)', () {
+    HouseholdMember withPast(List<String> past) => HouseholdMember(
+      uid: 'u',
+      role: HouseholdRole.editor,
+      status: MemberStatus.active,
+      membershipId: 'm3',
+      pastMembershipIds: past,
+    );
+    expect(_member('u', HouseholdRole.editor).pastMembershipIds, isEmpty);
+    expect(withPast(['m1', 'm2']), withPast(['m1', 'm2']));
+    expect(withPast(['m1', 'm2']).hashCode, withPast(['m1', 'm2']).hashCode);
+    expect(withPast(['m1', 'm2']), isNot(withPast(['m2', 'm1'])));
+    expect(withPast(['m1']), isNot(withPast(const [])));
+    expect(withPast(['m1']).toString(), isNot(contains('m1')));
+  });
 }

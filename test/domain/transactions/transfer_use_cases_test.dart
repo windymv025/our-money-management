@@ -128,7 +128,7 @@ TransferDraft _draft({
 }) => TransferDraft(
   amount: amount ?? vnd(2000000),
   fromAccountId: from,
-  toAccountId: to,
+  to: AccountRef.owned(to),
   occurredOn: occurredOn ?? CalendarDay(2026, 11, 27),
   occurredAt: DateTime(2026, 11, 27, 9, 15),
   note: note,

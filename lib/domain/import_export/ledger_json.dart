@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -131,7 +132,9 @@ final class LedgerJson {
   /// Every entity of the file, deleted ones included. The exporter's own
   /// private funds are [AccountVisibility.private] of the reader's
   /// membership; another member's private fund is [PrivateFundOf] its
-  /// alias number (`'1'`, `'2'`, …).
+  /// alias number (`'1'`, `'2'`, …). When the file names a default
+  /// receiving fund, [LedgerSnapshot.privateZone] is a zone of the reader's
+  /// membership naming that fund.
   final LedgerSnapshot snapshot;
 
   // Names, notes and amounts stay out of logs.
@@ -151,6 +154,9 @@ final class LedgerJson {
 /// and an ISO 4217 code; a moment is UTC ISO 8601. Another member's
 /// private fund is written `pf:<n>`, numbered by first appearance through
 /// `transactions` then `history`, so the file never holds a membership ID.
+/// `default_receiving_fund_id`, right after `accounts`, is the exporter's
+/// own default receiving fund (`null` when they have none), so the file
+/// holds all of their private fund data (Story 6.4).
 String encodeLedgerJson(
   LedgerSnapshot snapshot, {
   required LedgerJsonHousehold household,
@@ -256,6 +262,9 @@ String encodeLedgerJson(
           'deleted_at': _momentOrNull(account.deletedAt),
         },
     ],
+    // The exporter's own default receiving fund (Story 6.4), `null` when
+    // they have none.
+    'default_receiving_fund_id': snapshot.privateZone?.defaultReceivingFundId,
     'categories': [
       for (final category in _byId(snapshot.categories, (c) => c.id))
         {
@@ -315,8 +324,11 @@ String encodeLedgerJson(
 /// their original IDs as a [LedgerSnapshot], its household and members.
 ///
 /// An account in the `private` zone is the private fund of [membershipId],
-/// the reader's own; a side `pf:<n>` is [PrivateFundOf] `'<n>'`. Every
-/// moment reads back as UTC.
+/// the reader's own; a side `pf:<n>` is [PrivateFundOf] `'<n>'`. A string
+/// `default_receiving_fund_id` gives the snapshot a [PrivateZone] of
+/// [membershipId] naming it; when the key is missing (a file made before
+/// Story 6.4) or `null`, the snapshot has no private zone. Every moment
+/// reads back as UTC.
 ///
 /// Returns [InvalidDataFailure], never throws, when [text] is not JSON, is
 /// not an export of this app, has a `schema_version` other than
@@ -371,6 +383,10 @@ final class _Reader {
     final version = _int(document, 'schema_version');
     if (version != ledgerJsonSchemaVersion) _invalid();
     final household = _object(document['household']);
+    final defaultReceivingFundId = _stringOrNull(
+      document,
+      'default_receiving_fund_id',
+    );
     return LedgerJson(
       schemaVersion: version,
       exportedAt: _momentOf(document, 'exported_at'),
@@ -393,6 +409,12 @@ final class _Reader {
         transactions: _list(document, 'transactions').map(_transaction),
         templates: _list(document, 'templates').map(_template),
         history: _list(document, 'history').map(_historyEntry),
+        privateZone: defaultReceivingFundId == null
+            ? null
+            : PrivateZone(
+                membershipId: membershipId,
+                defaultReceivingFundId: defaultReceivingFundId,
+              ),
       ),
     );
   }

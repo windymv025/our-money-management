@@ -27,10 +27,18 @@ const String bookTableNoValue = '—';
 ///
 /// - An account goes by its name, deleted or hidden ones included; one the
 ///   snapshot does not have is "Tài khoản tiền không còn"; the private
-///   fund of another member is "Quỹ riêng của Thành viên khác", never the
-///   fund's name.
+///   fund of another member is "Quỹ riêng của `tên`" by [fundOwnerNames]
+///   (Story 6.3), or "Quỹ riêng của Thành viên khác" without a name, never
+///   the fund's name. The name stays after the membership ends: a member
+///   who left or was removed keeps their name, one who deleted their
+///   account reads "Thành viên cũ" (the server renames them, AD-23), and
+///   one who joined again keeps it on the `pf:` of their past memberships
+///   (Story 6.6).
 /// - A category goes by its label ("Cha › Con", [categoryLabel]), or
-///   "Danh mục không còn".
+///   "Danh mục không còn". A balance adjustment whose category the
+///   snapshot does not have is "Điều chỉnh số dư": an editor's adjustment
+///   of their own private fund carries the fixed adjustment category ID
+///   without writing the category (Story 6.2, D-1).
 /// - A member goes by the name of their member document, whatever its
 ///   status (FR-6 keeps the name of a member who left); a document without
 ///   a name is "Thành viên chưa đặt tên", a uid without a document "Thành
@@ -43,6 +51,7 @@ final class BookLabels {
     required this.language,
     required this.snapshot,
     required this.memberNames,
+    this.fundOwnerNames,
   });
 
   /// The strings.
@@ -58,30 +67,62 @@ final class BookLabels {
   /// name), or `null` while the members load.
   final Map<String, String?>? memberNames;
 
+  /// The name of the member of every membership of the household by
+  /// `membership_id`, past memberships included (Story 6.6), whatever its
+  /// status (`null` for a member without a name), or `null` while the
+  /// members load or when not given.
+  final Map<String, String?>? fundOwnerNames;
+
+  /// The name of the member holding membership [membershipId], or `null`
+  /// when not known.
+  String? fundOwnerName(String membershipId) => fundOwnerNames?[membershipId];
+
   /// The name of the side [side].
   String accountName(AccountRef side) => switch (side) {
     Owned(:final accountId) =>
       snapshot.account(accountId)?.name ?? l10n.bookMissingAccount,
-    PrivateFundOf() => l10n.bookOthersPrivateFund,
+    PrivateFundOf(:final membershipId) => switch (fundOwnerName(membershipId)) {
+      final name? => l10n.bookPrivateFundOf(name),
+      null => l10n.bookOthersPrivateFund,
+    },
+  };
+
+  /// What a screen reader says for the side [side]: as [accountName], and
+  /// for another member's private fund that its name and balance are
+  /// hidden.
+  String spokenAccountName(AccountRef side) => switch (side) {
+    Owned() => accountName(side),
+    PrivateFundOf(:final membershipId) => switch (fundOwnerName(membershipId)) {
+      final name? => l10n.bookPrivateFundOfSpoken(name),
+      null => l10n.bookOthersPrivateFund,
+    },
   };
 
   /// The label of category [id].
   String categoryName(String id) =>
       categoryLabel(snapshot, id) ?? l10n.bookMissingCategory;
 
-  /// The name of the category of [transaction], or `null` for a transfer.
+  /// The name of the category of [transaction], or `null` for a transfer;
+  /// "Điều chỉnh số dư" for a balance adjustment whose category is missing.
   String? categoryOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) || Expense(:final categoryId)
+        when transaction.origin == TransactionOrigin.adjustment =>
+      categoryLabel(snapshot, categoryId) ?? l10n.balanceAdjustmentCategoryName,
     Income(:final categoryId) ||
     Expense(:final categoryId) => categoryName(categoryId),
     Transfer() => null,
   };
 
   /// The own name of the category of [transaction] (without its parent),
-  /// for its round icon; empty when the snapshot does not have it, `null`
-  /// for a transfer.
+  /// for its round icon; empty when the snapshot does not have it ("Điều
+  /// chỉnh số dư" for a balance adjustment, as [categoryOf]), `null` for a
+  /// transfer.
   String? categoryIconNameOf(Transaction transaction) => switch (transaction) {
-    Income(:final categoryId) ||
-    Expense(:final categoryId) => snapshot.category(categoryId)?.name ?? '',
+    Income(:final categoryId) || Expense(:final categoryId) =>
+      snapshot.category(categoryId)?.name ??
+          (transaction.origin == TransactionOrigin.adjustment
+              ? l10n.balanceAdjustmentCategoryName
+              : ''),
     Transfer() => null,
   };
 
@@ -163,8 +204,8 @@ final class BookLabels {
       ),
       switch (transaction) {
         final Transfer transfer => l10n.bookTransferSidesSpoken(
-          accountName(transfer.from),
-          accountName(transfer.to),
+          spokenAccountName(transfer.from),
+          spokenAccountName(transfer.to),
         ),
         _ => categoryOf(transaction)!,
       },
@@ -179,6 +220,15 @@ final class BookLabels {
     ].join(bookSpokenSeparator);
   }
 }
+
+/// Whether [transaction] shows the `private-fund-badge` in the book: a
+/// transfer with a private fund side the signed-in member cannot see
+/// (`PrivateFundOf`, Story 6.3).
+bool showsMemberFundBadge(Transaction transaction) => switch (transaction) {
+  Transfer(:final from, :final to) =>
+    from is PrivateFundOf || to is PrivateFundOf,
+  _ => false,
+};
 
 /// How the amount of [transaction] is signed, coloured and read.
 AmountTone amountToneOfTransaction(Transaction transaction) =>

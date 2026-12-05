@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_note_suggestion_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 
@@ -22,6 +24,7 @@ import '../support/fake_auth_service.dart';
 import '../support/fake_household_repository.dart';
 import '../support/fake_user_settings_repository.dart';
 import '../support/ledger_fixtures.dart';
+import '../support/ledger_seed.dart';
 
 const String _olderId = testHouseholdId;
 const String _newerId = '019b0000-0000-7000-8000-000000000001';
@@ -302,5 +305,72 @@ void main() {
     expect(texts(), isEmpty);
     expect(container.read(noteSuggestionHarvesterProvider), isNull);
     expect(repository.listening[_olderId], 0);
+  });
+
+  test('the private transfer pinner (Story 6.3) pins a transfer into the '
+      "member's private funds with the scope's membership; another "
+      'household makes a new one, a viewer or sign-out none', () async {
+    const membershipId = 'm-$_newerId';
+    seedAccount(server, account('X'), householdId: _newerId);
+    seedPrivateAccount(
+      server,
+      account(
+        'A',
+        type: AccountType.fund,
+        visibility: const AccountVisibility.private(membershipId),
+      ),
+      membershipId: membershipId,
+      householdId: _newerId,
+    );
+    seedPrivateZone(
+      server,
+      'A',
+      membershipId: membershipId,
+      householdId: _newerId,
+    );
+    seedTransaction(
+      server,
+      transfer(
+        't-in',
+        amount: vnd(200000),
+        createdBy: 'user-b',
+        from: owned('X'),
+        to: const AccountRef.privateFundOf(membershipId),
+      ),
+      householdId: _newerId,
+    );
+    final container = _container(
+      auth: auth,
+      households: households,
+      backend: MemoryLedgerBackend(server),
+    )..listen(privateTransferPinnerProvider, (_, _) {});
+    await pumpEventQueue();
+    final first = container.read(privateTransferPinnerProvider);
+    expect(first, isNotNull);
+
+    // After its delay, the pin is in the member's zone, on fund A.
+    const sidePath =
+        'households/$_newerId/private/$membershipId/transfer_sides/t-in';
+    for (var i = 0; i < 50 && server.document(sidePath) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(server.document(sidePath)?['fund_id'], 'A');
+
+    container.read(preferredHouseholdIdProvider.notifier).set(_olderId);
+    await pumpEventQueue();
+    final second = container.read(privateTransferPinnerProvider);
+    expect(second, isNotNull);
+    expect(second, isNot(same(first)));
+
+    households.emit([
+      testHousehold(role: HouseholdRole.viewer),
+      testHousehold(id: _newerId, name: 'Nhà mới'),
+    ]);
+    await pumpEventQueue();
+    expect(container.read(privateTransferPinnerProvider), isNull);
+
+    auth.emit(null);
+    await pumpEventQueue();
+    expect(container.read(privateTransferPinnerProvider), isNull);
   });
 }

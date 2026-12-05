@@ -451,6 +451,22 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookFeeSpoken(amount));
 
   @override
+  String bookPrivateFundOf(String name) =>
+      lengthened(_base.bookPrivateFundOf(name));
+
+  @override
+  String bookPrivateFundOfSpoken(String name) =>
+      lengthened(_base.bookPrivateFundOfSpoken(name));
+
+  @override
+  String recordMemberFundSpoken(String name) =>
+      lengthened(_base.recordMemberFundSpoken(name));
+
+  @override
+  String transactionDetailPrivateFundReason(String name) =>
+      lengthened(_base.transactionDetailPrivateFundReason(name));
+
+  @override
   String bookTableCaption(String range) =>
       lengthened(_base.bookTableCaption(range));
 

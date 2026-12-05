@@ -6,6 +6,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
@@ -390,13 +391,17 @@ void main() {
     );
 
     expect(
-      _inRow('to-pf', find.text('Techcombank → ${vi.bookOthersPrivateFund}')),
+      _inRow(
+        'to-pf',
+        find.text('Techcombank → ${vi.bookPrivateFundOf('Lan')}'),
+      ),
       findsOneWidget,
     );
+    expect(_inRow('to-pf', find.byType(PrivateFundBadge)), findsOneWidget);
     expect(
       _spoken(tester, 'to-pf'),
       'Chuyển khoản 1.000 đồng, Techcombank sang '
-      '${vi.bookOthersPrivateFund}, Minh, Hôm nay, 08:00',
+      '${vi.bookPrivateFundOfSpoken('Lan')}, Minh, Hôm nay, 08:00',
     );
     semantics.dispose();
   });

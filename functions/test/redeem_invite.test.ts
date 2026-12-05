@@ -559,12 +559,77 @@ describe('redeemInvite', () => {
       assert.notEqual(member.membership_id, 'm-old');
       // A new join starts over: the old member's other fields are gone.
       assert.equal(member.accepts_private_transfers, undefined);
+      // Story 6.6: the old membership_id is kept so old `pf:` transfers keep a name.
+      assert.deepEqual(member.past_membership_ids, ['m-old']);
       const memberships = await documentsOf(seeded.hid, 'memberships');
       assert.deepEqual(
         memberships.map((m) => m.__id as string),
         [member.membership_id],
       );
       assert.equal(withoutId(memberships[0]!).uid, uid);
+    });
+
+    it('a second join back adds the last membership_id to past_membership_ids (Story 6.6)', async () => {
+      const seeded = await seedInvite();
+      const uid = newUid();
+      const memberRef = householdDoc(seeded.hid).collection('members').doc(uid);
+      await memberRef.set({
+        uid,
+        role: 'editor',
+        status: 'removed',
+        membership_id: 'm2',
+        past_membership_ids: ['m1'],
+        write_locked: true,
+        is_child: false,
+        display_name: 'Lan',
+      });
+
+      await redeem(seeded.code, uid, true);
+
+      const member = (await memberRef.get()).data()!;
+      assert.deepEqual(member.past_membership_ids, ['m1', 'm2']);
+      assert.ok(!['m1', 'm2'].includes(member.membership_id as string));
+    });
+
+    it('a join back drops broken and repeated past_membership_ids (Story 6.6)', async () => {
+      const seeded = await seedInvite();
+      const uid = newUid();
+      const memberRef = householdDoc(seeded.hid).collection('members').doc(uid);
+      await memberRef.set({
+        uid,
+        role: 'editor',
+        status: 'left',
+        membership_id: 'm3',
+        past_membership_ids: [1, '', 'm1', 'a/b', null, 'm1', 'm3', 'm2'],
+        display_name: 'Lan',
+      });
+
+      await redeem(seeded.code, uid, true);
+
+      const member = (await memberRef.get()).data()!;
+      assert.deepEqual(member.past_membership_ids, ['m1', 'm2', 'm3']);
+    });
+
+    it('a join back with a past_membership_ids that is not a list keeps only the last membership_id (Story 6.6)', async () => {
+      const seeded = await seedInvite();
+      const uid = newUid();
+      const memberRef = householdDoc(seeded.hid).collection('members').doc(uid);
+      await memberRef.set({ uid, role: 'editor', status: 'left', membership_id: 'm1', past_membership_ids: 'x' });
+
+      await redeem(seeded.code, uid, true);
+
+      assert.deepEqual((await memberRef.get()).data()!.past_membership_ids, ['m1']);
+    });
+
+    it('a member document without a valid membership_id writes no past_membership_ids (Story 6.6)', async () => {
+      const seeded = await seedInvite();
+      const uid = newUid();
+      const memberRef = householdDoc(seeded.hid).collection('members').doc(uid);
+      await memberRef.set({ uid, role: 'editor', status: 'left', membership_id: 42, past_membership_ids: ['m1'] });
+
+      await redeem(seeded.code, uid, true);
+
+      assert.equal((await memberRef.get()).data()!.past_membership_ids, undefined);
     });
   });
 

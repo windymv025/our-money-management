@@ -403,7 +403,15 @@ final class OutboxEntry {
 
   /// Whether every transaction this batch writes has an edit history entry
   /// in the batch, so [rejectedVersionWrites] keeps every version of it.
+  /// Never for a batch that moves a transaction between zones (Story 6.5):
+  /// the zone it was moving into does not hold it, so the batch stays for
+  /// the user to look at.
   bool get historyKeepsEveryTransaction {
+    if (writes.any(
+      (write) => write.data[LedgerFields.writeOp] == WriteOp.moveOut.wireName,
+    )) {
+      return false;
+    }
     final kept = <String>{
       for (final write in writes)
         if (_inHistory(write.path))
@@ -467,6 +475,12 @@ final class OutboxEntry {
           AccountGroupChange() => accountGroupsCollection,
           CategoryChange() => categoriesCollection,
           TemplateChange() => templatesCollection,
+          // The zone document `private/{membershipId}` (Story 6.1).
+          PrivateZoneChange() => privateCollection,
+          // A pin or repin of a transfer side (Story 6.3): a create is on
+          // the server once the side exists, a repin once it carries the
+          // batch's `write_id`.
+          TransferSideChange() => transferSidesCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {

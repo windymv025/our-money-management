@@ -9,11 +9,13 @@ import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
@@ -24,7 +26,8 @@ import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/services/error_reporter.dart';
 
-/// The collection a [LedgerChannel] reads.
+/// The collection a [LedgerChannel] reads; for [LedgerChannel.privateZone],
+/// the collection of the zone document (`private`).
 String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedAccounts ||
   LedgerChannel.privateAccounts => accountsCollection,
@@ -33,14 +36,21 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.privateTransferSides => transferSidesCollection,
   LedgerChannel.sharedAccountGroups => accountGroupsCollection,
   LedgerChannel.sharedCategories => categoriesCollection,
-  LedgerChannel.sharedTemplates => templatesCollection,
+  LedgerChannel.sharedTemplates ||
+  LedgerChannel.privateTemplates => templatesCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
+  LedgerChannel.privateZone => privateCollection,
 };
 
-/// The collection path of [channel] in [scope], from the database root.
+/// The collection path of [channel] in [scope], from the database root;
+/// for [LedgerChannel.privateZone], the path of the zone document itself
+/// (`households/{hid}/private/{membershipId}`).
 String channelPath(LedgerScope scope, LedgerChannel channel) {
   final zone = channel.isPrivate ? scope.membershipId : null;
+  if (channel == LedgerChannel.privateZone) {
+    return ledgerZonePath(scope.householdId, zone);
+  }
   return '${ledgerZonePath(scope.householdId, zone)}/'
       '${channelCollection(channel)}';
 }
@@ -56,7 +66,7 @@ final class LedgerReadError implements Exception {
   const new(this.collection);
 
   /// `accounts`, `transactions`, `transfer_sides`, `account_groups`,
-  /// `categories`, `history` or `templates`.
+  /// `categories`, `history`, `templates` or `private` (the zone document).
   final String collection;
 
   @override
@@ -122,10 +132,20 @@ final class ChannelSnapshot {
 ///   are [SharedVisibility], those of the private zone
 ///   `PrivateVisibility(me)`; a shared-book side `pf:me` is the fund of
 ///   `transfer_sides/{txId}` when that is known, `PrivateFundOf(me)` until
-///   then; any other `pf:{m}` is `PrivateFundOf(m)`; the `before` and
-///   `after` of an edit history entry are read the same way as the
-///   transactions of its zone (an entry whose `after` cannot be read is
-///   left out; a `before` that cannot be read is `null`);
+///   then, with what the fund receives when the side of a destination
+///   says so (Story 6.3); any other `pf:{m}` is `PrivateFundOf(m)`; the
+///   `before` and `after` of an edit history entry are read the same way
+///   as the transactions of its zone (an entry whose `after` cannot be
+///   read is left out; a `before` that cannot be read is `null`);
+/// - keeps the transfer sides of the private zone as they are stored
+///   ([LedgerSourceState.transferSides], Story 6.3);
+/// - merges the templates of the shared book and of the private zone into
+///   one map by ID (a template lives in one zone only, Story 6.2);
+/// - leaves out, without a report, the `moved: true` tombstone a
+///   transaction leaves in the zone it moved out of (AD-22, Story 6.5), as
+///   a document that is gone, and keeps its ID in
+///   [LedgerSourceState.movedTransactionIds]; when both zones hold a live
+///   transaction of one ID (a move half delivered), the live one wins;
 /// - sends a [LedgerSourceState] on [states] whenever something changed.
 ///
 /// A document it cannot read is left out and reported once to [reporter]
@@ -155,16 +175,22 @@ final class LedgerFeed {
   final Map<String, Transaction> _privateTransactions = {};
   final Map<String, EntryStamp> _sharedStamps = {};
   final Map<String, EntryStamp> _privateStamps = {};
-  final Map<String, String> _sideFunds = {};
+  final Set<String> _sharedMoved = {};
+  final Set<String> _privateMoved = {};
+  final Map<String, TransferSideDto> _sides = {};
   final Map<String, AccountGroup> _groups = {};
   final Map<String, EntryStamp> _groupStamps = {};
   final Map<String, Category> _categories = {};
   final Map<String, EntryStamp> _categoryStamps = {};
   final Map<String, TransactionTemplate> _templates = {};
   final Map<String, EntryStamp> _templateStamps = {};
+  final Map<String, TransactionTemplate> _privateTemplates = {};
+  final Map<String, EntryStamp> _privateTemplateStamps = {};
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
   final Map<String, HistoryEntry> _privateHistory = {};
+  PrivateZone? _zone;
+  EntryStamp? _zoneStamp;
 
   final StreamController<LedgerSourceState> _states =
       StreamController<LedgerSourceState>.broadcast();
@@ -219,7 +245,14 @@ final class LedgerFeed {
     final docs = _docs[channel]!;
     var changed = false;
     if (snapshot.replaceAll) {
-      changed = _replace(channel, snapshot.docs) || changed;
+      changed =
+          _replace(
+            channel,
+            snapshot.docs,
+            // A document listener's snapshot is the document as it is now.
+            exact: channel == LedgerChannel.privateZone,
+          ) ||
+          changed;
     } else {
       for (final doc in snapshot.docs) {
         final known = docs[doc.id];
@@ -278,8 +311,13 @@ final class LedgerFeed {
   /// Replaces the documents of [channel] with [docs], a full read from the
   /// server, keeping what is newer than it: a pending write, a version with
   /// a later `server_updated_at`, and a document missing from the read but
-  /// written after the newest one in it.
-  bool _replace(LedgerChannel channel, List<RawLedgerDoc> docs) {
+  /// written after the newest one in it. When [exact] ([docs] is a document
+  /// listener's snapshot, pending writes included), nothing is kept.
+  bool _replace(
+    LedgerChannel channel,
+    List<RawLedgerDoc> docs, {
+    bool exact = false,
+  }) {
     final current = _docs[channel]!;
     var newest = 0;
     for (final doc in docs) {
@@ -291,7 +329,7 @@ final class LedgerFeed {
     for (final id in current.keys.toList()) {
       if (incoming.containsKey(id)) continue;
       final micros = current[id]!.serverMicros;
-      if (micros == null || micros > newest) continue;
+      if (!exact && (micros == null || micros > newest)) continue;
       current.remove(id);
       _forget(channel, id);
       changed = true;
@@ -302,8 +340,10 @@ final class LedgerFeed {
         if (_sameVersion(known, doc)) continue;
         final knownMicros = known.serverMicros;
         final micros = doc.serverMicros;
-        if (knownMicros == null) continue;
-        if (micros != null && knownMicros > micros) continue;
+        if (!exact) {
+          if (knownMicros == null) continue;
+          if (micros != null && knownMicros > micros) continue;
+        }
       }
       current[doc.id] = doc;
       _read(channel, doc);
@@ -342,6 +382,12 @@ final class LedgerFeed {
           _report(channel, id);
         }
       case LedgerChannel.sharedTransactions:
+        if (sameId && data[LedgerFields.moved] == true) {
+          _forget(channel, id);
+          _sharedMoved.add(id);
+          return;
+        }
+        _sharedMoved.remove(id);
         final dto = sameId ? TransactionDto.fromMap(data) : null;
         if (dto case Ok(:final value)) {
           _sharedDtos[id] = value;
@@ -351,6 +397,12 @@ final class LedgerFeed {
           _report(channel, id);
         }
       case LedgerChannel.privateTransactions:
+        if (sameId && data[LedgerFields.moved] == true) {
+          _forget(channel, id);
+          _privateMoved.add(id);
+          return;
+        }
+        _privateMoved.remove(id);
         final dto = sameId ? TransactionDto.fromMap(data) : null;
         if (dto case Ok(value: final stored)) {
           // A private zone holds real account IDs only, never an alias.
@@ -369,7 +421,7 @@ final class LedgerFeed {
       case LedgerChannel.privateTransferSides:
         final dto = sameId ? TransferSideDto.fromMap(data) : null;
         if (dto case Ok(:final value)) {
-          _sideFunds[id] = value.fundId;
+          _sides[id] = value;
         } else {
           _forget(channel, id);
           _report(channel, id);
@@ -435,6 +487,31 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.privateTemplates:
+        // A private zone holds real account IDs only, never an alias.
+        final dto = sameId ? TemplateDto.fromMap(data) : null;
+        if (dto case Ok(value: final template)) {
+          _privateTemplates[id] = template.toTemplate();
+          _privateTemplateStamps[id] = EntryStamp(
+            template.stamp.writeId,
+            template.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
+      case LedgerChannel.privateZone:
+        // Only the zone document of the signed-in membership.
+        final dto = sameId && id == scope.membershipId
+            ? PrivateZoneDto.fromMap(data)
+            : null;
+        if (dto case Ok(value: final zone)) {
+          _zone = zone.toZone();
+          _zoneStamp = EntryStamp(zone.stamp.writeId, zone.stamp.editedAt);
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
     }
   }
 
@@ -448,11 +525,13 @@ final class LedgerFeed {
         _sharedDtos.remove(id);
         _sharedTransactions.remove(id);
         _sharedStamps.remove(id);
+        _sharedMoved.remove(id);
       case LedgerChannel.privateTransactions:
         _privateTransactions.remove(id);
         _privateStamps.remove(id);
+        _privateMoved.remove(id);
       case LedgerChannel.privateTransferSides:
-        _sideFunds.remove(id);
+        _sides.remove(id);
         if (_sharedDtos.containsKey(id)) _resolveShared(id);
         _resolveSharedHistoryOf(id);
       case LedgerChannel.sharedAccountGroups:
@@ -469,6 +548,12 @@ final class LedgerFeed {
       case LedgerChannel.sharedTemplates:
         _templates.remove(id);
         _templateStamps.remove(id);
+      case LedgerChannel.privateTemplates:
+        _privateTemplates.remove(id);
+        _privateTemplateStamps.remove(id);
+      case LedgerChannel.privateZone:
+        _zone = null;
+        _zoneStamp = null;
     }
   }
 
@@ -484,7 +569,7 @@ final class LedgerFeed {
       }
       final membershipId = stored.substring(privateFundPrefix.length);
       if (membershipId != me) return AccountRef.privateFundOf(membershipId);
-      final fundId = _sideFunds[transactionId];
+      final fundId = _sides[transactionId]?.fundId;
       return fundId == null
           ? AccountRef.privateFundOf(me)
           : AccountRef.owned(fundId);
@@ -522,7 +607,7 @@ final class LedgerFeed {
     final transaction = dto.toTransaction(_sharedResolver(id));
     switch (transaction) {
       case Ok(:final value):
-        _sharedTransactions[id] = value;
+        _sharedTransactions[id] = _received(dto, value);
         _sharedStamps[id] = EntryStamp(dto.stamp.writeId, dto.stamp.editedAt);
       case Err():
         _sharedDtos.remove(id);
@@ -530,6 +615,22 @@ final class LedgerFeed {
         _sharedStamps.remove(id);
         _report(LedgerChannel.sharedTransactions, id);
     }
+  }
+
+  /// [transfer] with what its destination receives by its transfer side
+  /// (Story 6.3): when the stored destination is `pf:me`, its side is the
+  /// destination's and has `to_amount`, and the transfer itself has none.
+  Transaction _received(TransactionDto dto, Transaction transfer) {
+    if (transfer is! Transfer || transfer.toAmount != null) return transfer;
+    if (dto.toAccountId != privateFundAlias(scope.membershipId)) {
+      return transfer;
+    }
+    final side = _sides[dto.id];
+    final received = side?.receivedAmount;
+    if (side == null || side.side != TransferSide.dest || received == null) {
+      return transfer;
+    }
+    return transfer.copyWith(toAmount: received, toFxToMain: side.toFxToMain);
   }
 
   void _report(LedgerChannel channel, String id) {
@@ -575,9 +676,21 @@ final class LedgerFeed {
       accountGroupStamps: _groupStamps,
       categories: _categories,
       categoryStamps: _categoryStamps,
-      templates: _templates,
-      templateStamps: _templateStamps,
+      // A template is in one zone at a time: a change of zone gives it a
+      // new ID (Story 6.2).
+      templates: {..._templates, ..._privateTemplates},
+      templateStamps: {..._templateStamps, ..._privateTemplateStamps},
+      privateZone: _zone,
+      privateZoneStamp: _zoneStamp,
+      transferSides: {
+        for (final MapEntry(:key, :value) in _sides.entries) key: value.toPin(),
+      },
+      transferSideStamps: {
+        for (final MapEntry(:key, :value) in _sides.entries)
+          key: EntryStamp(value.stamp.writeId, value.stamp.editedAt),
+      },
       history: {..._sharedHistory, ..._privateHistory},
+      movedTransactionIds: {..._sharedMoved, ..._privateMoved},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,
     );

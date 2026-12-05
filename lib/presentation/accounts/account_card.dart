@@ -4,6 +4,7 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -34,6 +35,10 @@ Widget boundedAmount(double rowWidth, Widget amount) => ConstrainedBox(
 ///
 /// A debit card has no balance of its own: its type line is "Thẻ ghi nợ ·
 /// Trừ vào `linked account`" and it shows no amount.
+///
+/// A private fund (Story 6.1) has the [PrivateFundBadge] in place of its
+/// type line, and screen readers hear "`tên Quỹ`, Quỹ riêng, chỉ bạn thấy"
+/// for its name and badge.
 ///
 /// Tappable only with [onTap]; [action] (such as "Bỏ ẩn") sits under the
 /// content, outside the tap area.
@@ -70,6 +75,35 @@ class AccountCard extends StatelessWidget {
         ? l10n.accountDebitCardLine(linkedName)
         : accountTypeLabel(l10n, account.type);
     final balance = entry.balance;
+    final private = showsPrivateFundBadge(account);
+    final nameAndType = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          account.name,
+          style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+        ),
+        const SizedBox(height: AppSpacing.space2xs),
+        Wrap(
+          spacing: AppSpacing.spaceSm,
+          runSpacing: AppSpacing.spaceXs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (private)
+              const PrivateFundBadge()
+            else
+              Text(
+                typeLine,
+                style: AppTypography.bodySm.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            if (!account.includeInTotal && !isCard)
+              AccountTag(l10n.accountTagNotInTotal),
+          ],
+        ),
+      ],
+    );
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: accountCardMinHeight),
       child: Padding(
@@ -93,33 +127,17 @@ class AccountCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.spaceSmMd),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      account.name,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space2xs),
-                    Wrap(
-                      spacing: AppSpacing.spaceSm,
-                      runSpacing: AppSpacing.spaceXs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          typeLine,
-                          style: AppTypography.bodySm.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        if (!account.includeInTotal && !isCard)
-                          AccountTag(l10n.accountTagNotInTotal),
-                      ],
-                    ),
-                  ],
-                ),
+                child: private
+                    ? Semantics(
+                        label: [
+                          privateFundOwnerLabel(l10n, account),
+                          if (!account.includeInTotal)
+                            l10n.accountTagNotInTotal,
+                        ].join(', '),
+                        excludeSemantics: true,
+                        child: nameAndType,
+                      )
+                    : nameAndType,
               ),
               if (!isCard) ...[
                 const SizedBox(width: AppSpacing.spaceSm),

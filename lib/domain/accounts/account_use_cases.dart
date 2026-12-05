@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/private_funds.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -85,6 +90,19 @@ final class NewDefaultGroup extends GroupChoice {
   int get hashCode => name.hashCode;
 }
 
+/// No group: the account shows in "Chưa xếp nhóm" (Story 6.1: the private
+/// fund of an editor, who may not create the default "Quỹ" group).
+final class NoGroup extends GroupChoice {
+  /// Chooses no group.
+  const new();
+
+  @override
+  bool operator ==(Object other) => other is NoGroup;
+
+  @override
+  int get hashCode => (NoGroup).hashCode;
+}
+
 /// What the account form (S25) sends to save an account.
 @immutable
 final class AccountDraft {
@@ -97,7 +115,23 @@ final class AccountDraft {
     this.linkedAccountId,
     this.includeInTotal = true,
     this.hidden = false,
+    this.private = false,
+    this.makeDefault = false,
+    this.newDefaultId,
   });
+
+  /// Whether the account is a private fund of the writer (Story 6.1); fixed
+  /// once the account exists.
+  final bool private;
+
+  /// For a private fund: make it the default receiving fund (Quỹ nhận mặc
+  /// định). The first usable private fund becomes it anyway.
+  final bool makeDefault;
+
+  /// For the private fund that is the default receiving fund and is being
+  /// archived ([hidden]): the private fund that becomes the default
+  /// instead. Required when there is one ([receivingCandidates]).
+  final String? newDefaultId;
 
   /// The type; fixed once the account exists.
   final AccountType type;
@@ -133,9 +167,9 @@ int _nextOrder(Iterable<int> orders) {
   return next;
 }
 
-/// The next `sortOrder` in group [groupId]: after every live account in it,
-/// hidden ones included.
-int _nextAccountOrder(LedgerSnapshot snapshot, String groupId) => _nextOrder([
+/// The next `sortOrder` in group [groupId] (`null`: no group): after every
+/// live account in it, hidden ones included.
+int _nextAccountOrder(LedgerSnapshot snapshot, String? groupId) => _nextOrder([
   for (final account in snapshot.accounts)
     if (account.deletedAt == null && account.groupId == groupId)
       account.sortOrder,
@@ -156,6 +190,149 @@ Future<Result<void, Failure>> _write(
   return result.map((_) {});
 }
 
+/// What a change of one private fund does to the default receiving fund
+/// (Story 6.1): the zone document change to write with it, if any, and the
+/// default fund before and after.
+final class _DefaultPlan {
+  const new(this.zoneChange, this.before, this.after);
+
+  final PrivateZoneChange? zoneChange;
+  final Account? before;
+  final Account? after;
+
+  /// Tells the other members, right after the local write of [batches],
+  /// when whether the member takes private transfers, or the currency,
+  /// changed; the publisher's write waits in the offline queue like the
+  /// ledger's, so a restart before the server answers loses neither. When
+  /// the server refuses one of [batches], publishes the previous state back.
+  /// Not awaited, so a write made offline never waits for it; a failure is
+  /// ignored.
+  void publishAfter(
+    List<LedgerBatch> batches,
+    PrivateReceivingPublisher? receiving,
+  ) {
+    if (receiving == null) return;
+    final was = before;
+    final now = after;
+    if ((was == null) == (now == null) && was?.currency == now?.currency) {
+      return;
+    }
+    try {
+      unawaited(
+        receiving
+            .publish(accepts: now != null, currency: now?.currency)
+            .catchError((Object _) {}),
+      );
+      unawaited(
+        Future.wait([for (final batch in batches) batch.confirmed])
+            .then((results) {
+              if (results.every((result) => result is Ok)) return null;
+              return receiving.publish(
+                accepts: was != null,
+                currency: was?.currency,
+              );
+            })
+            .catchError((Object _) {}),
+      );
+    } on Object {
+      // Publishing never fails the use case.
+    }
+  }
+}
+
+/// Writes [operations] like [_write]; once written, [plan] publishes the
+/// member's receiving fields ([_DefaultPlan.publishAfter]).
+Future<Result<void, Failure>> _writeAndPublish(
+  LedgerWriter writer,
+  List<LedgerOperation> operations,
+  _DefaultPlan? plan,
+  PrivateReceivingPublisher? receiving,
+) async {
+  if (operations.isEmpty) return const Ok(null);
+  final result = await writer.write(operations);
+  if (result case Ok(:final value)) plan?.publishAfter(value, receiving);
+  return result.map((_) {});
+}
+
+/// The default receiving fund once private fund [changed] is written as it
+/// is (a deleted fund has `deletedAt`), over [snapshot] (Story 6.1):
+///
+/// - a usable fund (live, not archived) becomes the default when there is
+///   no valid default, or when [makeDefault];
+/// - the default fund archived or deleted hands over to [newDefaultId],
+///   which must be one of the other usable funds when there is one
+///   ([InvalidDataFailure] otherwise); with none left, there is no default;
+/// - otherwise the default stays.
+Result<_DefaultPlan, Failure> _planDefault(
+  LedgerSnapshot snapshot,
+  Account changed, {
+  required String membershipId,
+  bool makeDefault = false,
+  String? newDefaultId,
+}) {
+  final before = receivingFundOf(snapshot);
+  final afterFunds = LedgerSnapshot(
+    accounts: [...snapshot.accounts, changed],
+    accountGroups: snapshot.accountGroups,
+    privateZone: snapshot.privateZone,
+  );
+  final usable =
+      changed.deletedAt == null && !changed.hidden && isPrivateFund(changed);
+  final String? target;
+  if (before != null && before.id == changed.id && !usable) {
+    final candidates = receivingCandidates(afterFunds, excludeId: changed.id);
+    if (candidates.isEmpty) {
+      target = null;
+    } else if (candidates.any((fund) => fund.id == newDefaultId)) {
+      target = newDefaultId;
+    } else {
+      return const Err(InvalidDataFailure());
+    }
+  } else if (usable && (receivingFundOf(afterFunds) == null || makeDefault)) {
+    target = changed.id;
+  } else {
+    // The zone may name [changed] already, now usable again.
+    return Ok(_DefaultPlan(null, before, receivingFundOf(afterFunds)));
+  }
+
+  final stored = snapshot.privateZone;
+  final PrivateZoneChange? zoneChange;
+  if (stored == null) {
+    zoneChange = target == null
+        ? null
+        : PrivateZoneChange.create(
+            PrivateZone(
+              membershipId: membershipId,
+              defaultReceivingFundId: target,
+            ),
+          );
+  } else if (stored.defaultReceivingFundId != target) {
+    zoneChange = PrivateZoneChange.update(
+      before: stored,
+      after: stored.copyWith(defaultReceivingFundId: target),
+    );
+  } else {
+    zoneChange = null;
+  }
+  final after = target == null ? null : afterFunds.account(target);
+  return Ok(_DefaultPlan(zoneChange, before, after));
+}
+
+/// The operation writing [change] of a private fund with the zone document
+/// change of [plan], or the zone change alone when [change] is `null`;
+/// `null` when there is nothing to write.
+LedgerOperation? _withZone(
+  AccountChange? change,
+  _DefaultPlan? plan, {
+  List<LedgerChange> companions = const [],
+}) {
+  final zoneChange = plan?.zoneChange;
+  if (change == null) {
+    return zoneChange == null ? null : LedgerOperation(zoneChange);
+  }
+  return LedgerOperation(change, companions: [...companions, ?zoneChange]);
+}
+
 /// The live account [id] of [snapshot]: [NotFoundFailure] when there is
 /// none, [InvalidDataFailure] when it is deleted.
 Result<Account, Failure> _liveAccount(LedgerSnapshot snapshot, String id) {
@@ -174,7 +351,8 @@ Result<AccountGroup, Failure> _liveGroup(LedgerSnapshot snapshot, String id) {
   return Ok(group);
 }
 
-/// Creates or edits a shared money account (S25, FR-7; the owner only).
+/// Creates or edits a shared money account (S25, FR-7; the owner only), or
+/// a private fund of the writer (Story 6.1; the owner and editors).
 ///
 /// - The name is trimmed and 1 to [accountNameMaxLength] characters.
 /// - A new account has a type of [creatableAccountTypes] and the main
@@ -185,17 +363,28 @@ Result<AccountGroup, Failure> _liveGroup(LedgerSnapshot snapshot, String id) {
 ///   card's currency, not hidden unless it is the one linked now.
 /// - [NewDefaultGroup] creates the group (with `defaultForType`) before the
 ///   account, in the same write, unless a default group of the type exists
-///   by now. A new account, or one moved to another group, goes last in it.
+///   by now; [NoGroup] leaves the account without a group. A new account,
+///   or one moved to another group, goes last in it.
+/// - A private fund ([AccountDraft.private]) is a fund in the main
+///   currency, with the visibility of the writer's membership; an edit
+///   never changes the visibility. Its group is a group of the shared book.
+///   The default receiving fund follows the rules of `_planDefault`: the
+///   zone document change goes in the same operation, and once written the
+///   member's receiving fields are published when they change.
 ///
 /// [InvalidDataFailure] for anything not valid, [NotFoundFailure] for an ID
 /// the snapshot does not have. Nothing is written on a failure.
 final class SaveAccount {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
-  /// of new accounts and groups (UUID v7 by default).
-  const new(this._writer, {this._newId});
+  /// of new accounts and groups (UUID v7 by default). `membershipId` is the
+  /// writer's membership, needed for private funds; `receiving` publishes
+  /// whether they take private transfers.
+  const new(this._writer, {this._newId, this._membershipId, this._receiving});
 
   final LedgerWriter _writer;
   final String Function()? _newId;
+  final String? _membershipId;
+  final PrivateReceivingPublisher? _receiving;
 
   /// Saves [draft] as a new account ([accountId] `null`) or as the edit of
   /// account [accountId], in a household whose main currency is
@@ -221,7 +410,16 @@ final class SaveAccount {
           before = value;
       }
       if (before.type != draft.type) return const Err(InvalidDataFailure());
+      // The scope of an account never changes (shared ⇄ private).
+      if ((before.visibility is PrivateVisibility) != draft.private) {
+        return const Err(InvalidDataFailure());
+      }
     } else if (!creatableAccountTypes.contains(draft.type)) {
+      return const Err(InvalidDataFailure());
+    }
+    final membershipId = _membershipId;
+    if (draft.private &&
+        (draft.type != AccountType.fund || membershipId == null)) {
       return const Err(InvalidDataFailure());
     }
     final isCard = draft.type == AccountType.debitCard;
@@ -248,8 +446,10 @@ final class SaveAccount {
     }
 
     final operations = <LedgerOperation>[];
-    final String groupId;
+    final String? groupId;
     switch (draft.group) {
+      case NoGroup():
+        groupId = null;
       case ExistingGroup(groupId: final id):
         if (_liveGroup(snapshot, id) case Err(:final error)) return Err(error);
         groupId = id;
@@ -278,22 +478,24 @@ final class SaveAccount {
     final initialBalance = Money(isCard ? 0 : draft.initialBalance, currency);
     final includeInTotal = isCard || draft.includeInTotal;
 
+    final Account after;
     if (before == null) {
-      final account = Account(
+      after = Account(
         id: makeId(),
         name: name,
         type: draft.type,
         initialBalance: initialBalance,
-        visibility: const AccountVisibility.shared(),
+        visibility: draft.private
+            ? AccountVisibility.private(membershipId!)
+            : const AccountVisibility.shared(),
         groupId: groupId,
         linkedAccountId: linkedId,
         includeInTotal: includeInTotal,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );
-      operations.add(LedgerOperation(AccountChange.create(account)));
     } else {
-      final after = before.copyWith(
+      after = before.copyWith(
         name: name,
         initialBalance: initialBalance,
         groupId: groupId,
@@ -302,13 +504,32 @@ final class SaveAccount {
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );
-      if (after != before) {
-        operations.add(
-          LedgerOperation(AccountChange.update(before: before, after: after)),
-        );
+    }
+    final change = before == null
+        ? AccountChange.create(after)
+        : after != before
+        ? AccountChange.update(before: before, after: after)
+        : null;
+
+    _DefaultPlan? plan;
+    if (draft.private) {
+      switch (_planDefault(
+        snapshot,
+        after,
+        membershipId: membershipId!,
+        makeDefault: draft.makeDefault,
+        newDefaultId: draft.newDefaultId,
+      )) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          plan = value;
       }
     }
-    return await _write(_writer, operations);
+    if (_withZone(change, plan) case final operation?) {
+      operations.add(operation);
+    }
+    return await _writeAndPublish(_writer, operations, plan, _receiving);
   }
 }
 
@@ -405,19 +626,29 @@ final class DeleteAccountGroup {
   }
 }
 
-/// Hides or shows a live account (the owner only). A hidden
-/// account leaves the pickers; its transactions and balance stay.
+/// Hides or shows a live account (the owner only; a private fund: its
+/// owner). A hidden account leaves the pickers; its transactions and
+/// balance stay. Hiding a fund is archiving it (FR-13).
+///
+/// For a private fund, the default receiving fund follows the rules of
+/// [SaveAccount]: archiving the default fund needs `newDefaultId` when
+/// another usable private fund is left ([InvalidDataFailure] otherwise,
+/// nothing written).
 final class SetAccountHidden {
-  /// Creates the use case writing through [_writer].
-  const new(this._writer);
+  /// Creates the use case writing through [_writer]; see [SaveAccount] for
+  /// `membershipId` and `receiving`.
+  const new(this._writer, {this._membershipId, this._receiving});
 
   final LedgerWriter _writer;
+  final String? _membershipId;
+  final PrivateReceivingPublisher? _receiving;
 
   /// Sets `hidden` to [hidden].
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
     String accountId, {
     required bool hidden,
+    String? newDefaultId,
   }) async {
     final Account before;
     switch (_liveAccount(snapshot, accountId)) {
@@ -427,15 +658,41 @@ final class SetAccountHidden {
         before = value;
     }
     if (before.hidden == hidden) return const Ok(null);
-    return await _write(_writer, [
-      LedgerOperation(
-        AccountChange.update(
-          before: before,
-          after: before.copyWith(hidden: hidden),
-        ),
-      ),
-    ]);
+    final after = before.copyWith(hidden: hidden);
+    final change = AccountChange.update(before: before, after: after);
+    switch (_privatePlan(snapshot, after, _membershipId, newDefaultId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final plan):
+        return await _writeAndPublish(
+          _writer,
+          [_withZone(change, plan)!],
+          plan,
+          _receiving,
+        );
+    }
   }
+}
+
+/// The default receiving fund plan of [changed] when it is a private fund
+/// of [membershipId], or `null` for any other account.
+Result<_DefaultPlan?, Failure> _privatePlan(
+  LedgerSnapshot snapshot,
+  Account changed,
+  String? membershipId,
+  String? newDefaultId,
+) {
+  final visibility = changed.visibility;
+  if (visibility is! PrivateVisibility) return const Ok(null);
+  if (visibility.membershipId != membershipId) {
+    return const Err(PermissionDeniedFailure());
+  }
+  return _planDefault(
+    snapshot,
+    changed,
+    membershipId: visibility.membershipId,
+    newDefaultId: newDefaultId,
+  );
 }
 
 /// Deletes (softly) a live account (the owner only, Story 3.16), with the
@@ -446,17 +703,24 @@ final class SetAccountHidden {
 ///
 /// [NotFoundFailure] for an account the snapshot does not have,
 /// [InvalidDataFailure] for one already deleted; nothing is written then.
+///
+/// Deleting the default receiving fund follows the rules of
+/// [SetAccountHidden] (`newDefaultId`).
 final class DeleteAccount {
-  /// Creates the use case writing through [_writer].
-  const new(this._writer);
+  /// Creates the use case writing through [_writer]; see [SaveAccount] for
+  /// `membershipId` and `receiving`.
+  const new(this._writer, {this._membershipId, this._receiving});
 
   final LedgerWriter _writer;
+  final String? _membershipId;
+  final PrivateReceivingPublisher? _receiving;
 
   /// Deletes account [accountId].
   Future<Result<void, Failure>> call(
     LedgerSnapshot snapshot,
-    String accountId,
-  ) async {
+    String accountId, {
+    String? newDefaultId,
+  }) async {
     final Account account;
     switch (_liveAccount(snapshot, accountId)) {
       case Err(:final error):
@@ -464,15 +728,29 @@ final class DeleteAccount {
       case Ok(:final value):
         account = value;
     }
-    return await _write(_writer, [
-      LedgerOperation(
-        AccountChange.delete(account),
-        companions: [
-          for (final card in deletionGroupOf(snapshot, accountId).skip(1))
-            AccountChange.delete(card),
-        ],
-      ),
-    ]);
+    // Any moment marks it deleted for the plan; the writer stamps the real
+    // one.
+    final deleted = account.copyWith(deletedAt: DateTime.utc(1970));
+    switch (_privatePlan(snapshot, deleted, _membershipId, newDefaultId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final plan):
+        return await _writeAndPublish(
+          _writer,
+          [
+            _withZone(
+              AccountChange.delete(account),
+              plan,
+              companions: [
+                for (final card in deletionGroupOf(snapshot, accountId).skip(1))
+                  AccountChange.delete(card),
+              ],
+            )!,
+          ],
+          plan,
+          _receiving,
+        );
+    }
   }
 }
 
@@ -484,11 +762,17 @@ final class DeleteAccount {
 /// [NotFoundFailure] for an account the snapshot does not have;
 /// [InvalidDataFailure] for a live one, and for a debit card whose bank is
 /// still deleted ([restoreBlockerOf]). Nothing is written then.
+///
+/// A restored private fund becomes the default receiving fund when there
+/// is no valid one (see [SaveAccount]).
 final class RestoreAccount {
-  /// Creates the use case writing through [_writer].
-  const new(this._writer);
+  /// Creates the use case writing through [_writer]; see [SaveAccount] for
+  /// `membershipId` and `receiving`.
+  const new(this._writer, {this._membershipId, this._receiving});
 
   final LedgerWriter _writer;
+  final String? _membershipId;
+  final PrivateReceivingPublisher? _receiving;
 
   /// Restores account [accountId].
   Future<Result<void, Failure>> call(
@@ -513,12 +797,26 @@ final class RestoreAccount {
             )
             .toList()
           ..sort(compareAccounts);
-    return await _write(_writer, [
-      LedgerOperation(
-        AccountChange.restore(account),
-        companions: [for (final card in cards) AccountChange.restore(card)],
-      ),
-    ]);
+    final restored = account.copyWith(deletedAt: null);
+    switch (_privatePlan(snapshot, restored, _membershipId, null)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final plan):
+        return await _writeAndPublish(
+          _writer,
+          [
+            _withZone(
+              AccountChange.restore(account),
+              plan,
+              companions: [
+                for (final card in cards) AccountChange.restore(card),
+              ],
+            )!,
+          ],
+          plan,
+          _receiving,
+        );
+    }
   }
 }
 
@@ -640,21 +938,44 @@ bool _sameIds(List<String> ordered, Iterable<String> ids) {
 }
 
 /// Every account use case of Story 3.4, with delete and restore of
-/// Story 3.16, on one writer.
+/// Story 3.16 and the private funds of Story 6.1, on one writer.
 final class AccountUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
-  /// of new accounts and groups (UUID v7 by default).
-  new(LedgerWriter writer, {String Function()? newId})
-    : saveAccount = SaveAccount(writer, newId: newId),
-      createGroup = CreateAccountGroup(writer, newId: newId),
-      renameGroup = RenameAccountGroup(writer),
-      deleteGroup = DeleteAccountGroup(writer),
-      setHidden = SetAccountHidden(writer),
-      moveToGroup = MoveAccountToGroup(writer),
-      reorderAccounts = ReorderAccounts(writer),
-      reorderGroups = ReorderAccountGroups(writer),
-      deleteAccount = DeleteAccount(writer),
-      restoreAccount = RestoreAccount(writer);
+  /// of new accounts and groups (UUID v7 by default). [membershipId] is the
+  /// writer's membership (private funds), and [receiving] publishes whether
+  /// they take private transfers.
+  new(
+    LedgerWriter writer, {
+    String? membershipId,
+    PrivateReceivingPublisher? receiving,
+    String Function()? newId,
+  }) : saveAccount = SaveAccount(
+         writer,
+         newId: newId,
+         membershipId: membershipId,
+         receiving: receiving,
+       ),
+       createGroup = CreateAccountGroup(writer, newId: newId),
+       renameGroup = RenameAccountGroup(writer),
+       deleteGroup = DeleteAccountGroup(writer),
+       setHidden = SetAccountHidden(
+         writer,
+         membershipId: membershipId,
+         receiving: receiving,
+       ),
+       moveToGroup = MoveAccountToGroup(writer),
+       reorderAccounts = ReorderAccounts(writer),
+       reorderGroups = ReorderAccountGroups(writer),
+       deleteAccount = DeleteAccount(
+         writer,
+         membershipId: membershipId,
+         receiving: receiving,
+       ),
+       restoreAccount = RestoreAccount(
+         writer,
+         membershipId: membershipId,
+         receiving: receiving,
+       );
 
   /// See [SaveAccount].
   final SaveAccount saveAccount;

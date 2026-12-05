@@ -3,10 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 
@@ -608,6 +612,50 @@ void main() {
       );
       semantics.dispose();
     });
+  });
+
+  testWidgets("Danh mục: an editor's adjustment of their own fund, whose "
+      'adjustment category has no document (Story 6.2), is "Điều chỉnh số '
+      'dư"', (tester) async {
+    final categoryId = adjustmentCategoryId(
+      testHouseholdId,
+      CategoryKind.income,
+    );
+    final fund = account(
+      'fund-own',
+      name: 'Quỹ riêng',
+      type: AccountType.fund,
+      visibility: const AccountVisibility.private('m-test'),
+    );
+    final adjustment = income(
+      'tx-own-adjust',
+      amount: vnd(50000),
+      categoryId: categoryId,
+      account: owned(fund.id),
+      occurredOn: bookToday,
+      occurredAt: localAt(bookToday, 10),
+      createdBy: 'test-uid',
+      origin: TransactionOrigin.adjustment,
+    );
+    final households = FakeHouseholdRepository.owner(
+      testHousehold(periodStartDay: 5, role: HouseholdRole.editor),
+    );
+    await pumpBook(
+      tester,
+      location: '/reports',
+      ledger: TestLedger(bookLedger([adjustment], [fund])),
+      households: households,
+      size: tallCompactSize,
+    );
+    await _tap(tester, _income);
+
+    final row = find.byKey(reportsCategoryKey(categoryId));
+    expect(row, findsOneWidget);
+    expect(
+      _inside(row, find.text(vi.balanceAdjustmentCategoryName)),
+      findsWidgets,
+    );
+    expect(_inside(row, find.text(vi.bookMissingCategory)), findsNothing);
   });
 
   group('Loại Giao dịch điều chỉnh khỏi Thu/Chi', () {

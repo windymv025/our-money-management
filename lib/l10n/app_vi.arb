@@ -2357,6 +2357,35 @@
   "@recordSwap": {
     "description": "Tooltip and screen reader label of the button that swaps the source and the destination of a transfer."
   },
+  "recordSwapKeepsZone": "Khi sửa, phía Quỹ riêng giữ nguyên nên không đổi chiều được",
+  "@recordSwapKeepsZone": {
+    "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would change the side that holds a private fund of the user; while editing, that fund stays on the same side, so the transfer stays where it is stored."
+  },
+  "recordSwapMemberFund": "Đích là Quỹ riêng của Thành viên khác nên không đổi chiều được",
+  "@recordSwapMemberFund": {
+    "description": "Tooltip and screen reader label of the swap button of a transfer whose destination is another member's private fund: only that member moves money out of it."
+  },
+  "recordToMemberFundLocked": "Đích là Quỹ riêng của Thành viên khác, không đổi được khi sửa",
+  "@recordToMemberFundLocked": {
+    "description": "Screen reader hint of the destination field of a transfer being edited whose destination is another member's private fund: it stays as it is."
+  },
+  "recordMemberFundsSection": "Quỹ riêng của Thành viên khác",
+  "@recordMemberFundsSection": {
+    "description": "Heading of the last group of the transfer destination picker: the private funds of the other members who take transfers."
+  },
+  "recordMemberFundSubtitle": "Ẩn tên Quỹ và Số dư",
+  "@recordMemberFundSubtitle": {
+    "description": "Line under each member in the group of other members' private funds in the destination picker: their fund names and balances stay hidden."
+  },
+  "recordMemberFundSpoken": "Quỹ riêng của {name}, tiền vào Quỹ nhận mặc định của {name}",
+  "@recordMemberFundSpoken": {
+    "description": "Screen reader label of a member's row in the destination picker.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "recordToIsFrom": "Đang là Nguồn",
   "@recordToIsFrom": {
     "description": "Line under the account in the destination picker that is the source of the transfer, and why it cannot be chosen."
@@ -2430,6 +2459,10 @@
   "recordTransferSameCurrency": "Nguồn và Đích cần cùng tiền tệ",
   "@recordTransferSameCurrency": {
     "description": "Reason Save is off when the source and the destination of a transfer are in different currencies (transfers across currencies are not supported yet)."
+  },
+  "recordTransferZonePair": "Để chuyển vào Quỹ riêng, chọn Quỹ riêng của bạn cho cả Nguồn và Đích",
+  "@recordTransferZonePair": {
+    "description": "Reason Save is off when editing a transfer between two shared accounts after only one side was changed to the user's own private fund: the shared book takes no new private fund side, so both sides must be the user's private funds to move it into their private zone (Story 6.5)."
   },
   "homeRecentHeading": "Giao dịch gần đây",
   "@homeRecentHeading": {
@@ -2571,6 +2604,24 @@
   "@bookOthersPrivateFund": {
     "description": "Name shown for the private fund of another member on a transfer; never the fund's name."
   },
+  "bookPrivateFundOf": "Quỹ riêng của {name}",
+  "@bookPrivateFundOf": {
+    "description": "Name shown for the private funds of another member on a transfer, with that member's name; never the fund's name or balance (Story 6.3).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPrivateFundOfSpoken": "Quỹ riêng của {name}, ẩn tên Quỹ và số dư",
+  "@bookPrivateFundOfSpoken": {
+    "description": "Screen reader phrase for the private fund side of another member on a transfer: the fund's name and balance stay hidden.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "bookMissingAccount": "Tài khoản tiền không còn",
   "@bookMissingAccount": {
     "description": "Name shown for a money account the household no longer has."
@@ -2675,6 +2726,23 @@
   "transactionDetailEdit": "Sửa",
   "@transactionDetailEdit": {
     "description": "Button of the transaction details that edits the transaction."
+  },
+  "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
+  "@transactionDetailPrivateFundReason": {
+    "description": "Line in the transaction details of a transfer with another member's private fund, telling why there is no edit or delete.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailPinPending": "Giao dịch vào Quỹ riêng của bạn, đang chờ xếp vào Quỹ nhận mặc định — sửa được khi đã xếp xong",
+  "@transactionDetailPinPending": {
+    "description": "Line in the transaction details of a transfer another member made into the user's private funds that the device has not yet put in a fund."
+  },
+  "transactionDetailRepin": "Đổi Quỹ riêng",
+  "@transactionDetailRepin": {
+    "description": "Button in the transaction details of a transfer with the user's own private fund that moves its private fund side to another of their private funds."
   },
   "transactionDetailGone": "Giao dịch này không còn trong Sổ",
   "@transactionDetailGone": {
@@ -2803,9 +2871,13 @@
   "@editHistoryRejected": {
     "description": "Edit history: the action of a version the server did not keep (a later edit won)."
   },
+  "editHistoryMove": "Đổi nơi ghi",
+  "@editHistoryMove": {
+    "description": "Edit history: the action of an entry that moved the transaction from the shared book into a private fund of its creator (Story 6.5); a move into the shared book reads as editHistoryCreate."
+  },
   "editHistoryCreate": "Tạo",
   "@editHistoryCreate": {
-    "description": "Edit history: the last line, when the transaction was created."
+    "description": "Edit history: the last line, when the transaction was created; also the action of a fee an edit of its transfer added, and of a move into the shared book (Story 6.5), which shows nothing of its private version."
   },
   "editHistoryHeading": "{action} · {name} · {moment}",
   "@editHistoryHeading": {
@@ -4806,5 +4878,70 @@
   "deleteAccountPageDeleteAnother": "Xoá một tài khoản khác",
   "@deleteAccountPageDeleteAnother": {
     "description": "Text button of S8 under \"This account has been deleted\", while nobody is signed in: opens the sign-in again to delete another account."
+  },
+  "fundFormScopePrivate": "Riêng",
+  "@fundFormScopePrivate": {
+    "description": "Value of the scope field of the fund form: a private fund (Quỹ riêng) of the user."
+  },
+  "fundFormScopePrivateHelper": "Chỉ bạn thấy Quỹ riêng, Số dư và Giao dịch của nó, kể cả Chủ hộ cũng không. Thành viên khác chỉ chuyển tiền vào được.",
+  "@fundFormScopePrivateHelper": {
+    "description": "Helper under the scope field of the fund form when the scope is private: who sees the fund."
+  },
+  "fundFormReceivingDefault": "Quỹ nhận mặc định",
+  "@fundFormReceivingDefault": {
+    "description": "Switch of the private fund form: this fund receives the money other members transfer to the user."
+  },
+  "fundFormReceivingDefaultHelper": "Tiền Thành viên khác chuyển cho bạn sẽ vào Quỹ này.",
+  "@fundFormReceivingDefaultHelper": {
+    "description": "Helper under the default receiving fund switch, when the user may turn it on or off."
+  },
+  "fundFormReceivingDefaultFirstHelper": "Bạn chưa có Quỹ nhận mặc định, nên Quỹ này là Quỹ nhận mặc định: tiền Thành viên khác chuyển cho bạn sẽ vào đây.",
+  "@fundFormReceivingDefaultFirstHelper": {
+    "description": "Helper under the default receiving fund switch, on and locked, when the user has no valid default receiving fund (their first private fund)."
+  },
+  "fundFormReceivingDefaultCurrentHelper": "Đây là Quỹ nhận mặc định. Để đổi, bật ở một Quỹ riêng khác.",
+  "@fundFormReceivingDefaultCurrentHelper": {
+    "description": "Helper under the default receiving fund switch, on and locked, on the fund that is the default receiving fund."
+  },
+  "fundFormReceivingDefaultArchivedHelper": "Quỹ đã lưu trữ không nhận tiền chuyển đến.",
+  "@fundFormReceivingDefaultArchivedHelper": {
+    "description": "Helper under the default receiving fund switch, off and locked, while the archive switch is on."
+  },
+  "fundFormNewReceivingLabel": "Quỹ nhận mặc định mới",
+  "@fundFormNewReceivingLabel": {
+    "description": "Label of the required choice of another private fund that becomes the default receiving fund, when the default one is archived or deleted."
+  },
+  "fundFormNewReceivingHelper": "Quỹ này đang là Quỹ nhận mặc định. Chọn Quỹ riêng sẽ nhận tiền thay nó.",
+  "@fundFormNewReceivingHelper": {
+    "description": "Helper of the choice of a new default receiving fund."
+  },
+  "fundFormNewReceivingEmpty": "Chọn Quỹ nhận mặc định mới",
+  "@fundFormNewReceivingEmpty": {
+    "description": "Error when the user archives the default receiving fund without choosing a new one."
+  },
+  "fundNoReceivingWarning": "Bạn sẽ không còn Quỹ riêng nào nhận tiền: Thành viên khác sẽ không chuyển tiền cho bạn được.",
+  "@fundNoReceivingWarning": {
+    "description": "Warning when the user archives or deletes their last usable private fund, which is the default receiving fund."
+  },
+  "privateFundBadge": "Quỹ riêng",
+  "@privateFundBadge": {
+    "description": "Badge with a lock on a private fund, shown to its owner in place of the type line."
+  },
+  "privateFundOwnerLabel": "{fund}, Quỹ riêng, chỉ bạn thấy",
+  "@privateFundOwnerLabel": {
+    "description": "Screen reader label of a private fund for its owner.",
+    "placeholders": {
+      "fund": {
+        "type": "String"
+      }
+    }
+  },
+  "privateFundHeaderLabel": "Quỹ riêng, chỉ bạn thấy",
+  "@privateFundHeaderLabel": {
+    "description": "Screen reader label of the private fund badge on the account detail header, where the page title already gives the fund name."
+  },
+  "emptyFundsEditorBody": "Chủ hộ chưa tạo Quỹ chung. Bạn có thể tạo Quỹ riêng: chỉ bạn thấy tên, Số dư và Giao dịch của nó.",
+  "@emptyFundsEditorBody": {
+    "description": "Funds screen empty state body for an editor, who may create private funds."
   }
 }

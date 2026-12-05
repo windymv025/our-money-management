@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
+import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
@@ -20,6 +21,7 @@ import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_private_receiving_publisher.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
@@ -64,6 +66,7 @@ Future<GoRouter> _pumpAccounts(
   double textScale = 1,
   Locale locale = fallbackLocale,
   String mainCurrency = 'VND',
+  FakePrivateReceivingPublisher? receiving,
 }) => pumpShell(
   tester,
   location: location,
@@ -74,6 +77,10 @@ Future<GoRouter> _pumpAccounts(
     testHousehold(role: role, mainCurrency: mainCurrency),
   ),
   ledger: MemoryLedgerBackend(server),
+  overrides: [
+    if (receiving != null)
+      privateReceivingPublisherProvider.overrideWithValue(receiving),
+  ],
 );
 
 Future<void> _chooseType(
@@ -1065,6 +1072,252 @@ void main() {
         matchesGoldenFile(
           'goldens/${Platform.operatingSystem}/'
           'account_delete_dialog_compact.png',
+        ),
+      );
+    }, skip: !goldenPlatforms.contains(Platform.operatingSystem));
+  });
+
+  group('a private fund (Story 6.1)', () {
+    const receivingKey = ValueKey('account-form-receiving-default');
+    const newReceivingKey = ValueKey('account-form-new-receiving');
+    const zonePath = 'private/$testMembershipId';
+
+    SwitchListTile receivingSwitch(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(find.byKey(receivingKey));
+
+    Future<void> choosePrivate(WidgetTester tester) async {
+      await tester.tap(find.byKey(_scope));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.fundFormScopePrivate).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapSave(WidgetTester tester) async {
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+    }
+
+    /// Private funds A (the default) and B of the user, and a shared fund
+    /// group "Quỹ".
+    MemoryLedgerServer twoFunds({bool withB = true}) {
+      final server = MemoryLedgerServer();
+      seedGroup(
+        server,
+        accountGroup('Q', name: 'Quỹ', defaultForType: AccountType.fund),
+      );
+      for (final id in ['A', if (withB) 'B']) {
+        seedPrivateAccount(
+          server,
+          account(
+            id,
+            name: 'Quỹ $id',
+            type: AccountType.fund,
+            groupId: 'Q',
+            visibility: const AccountVisibility.private(testMembershipId),
+          ),
+        );
+      }
+      seedPrivateZone(server, 'A');
+      return server;
+    }
+
+    testWidgets('the owner chooses "Riêng": the privacy helper, "Nhóm mới: '
+        'Quỹ", and the default receiving switch on and locked for the first '
+        'private fund', (tester) async {
+      await _pumpAccounts(tester, MemoryLedgerServer(), location: '/fund/new');
+      expect(find.byKey(receivingKey), findsNothing);
+      await choosePrivate(tester);
+      expect(find.text(vi.fundFormScopePrivateHelper), findsOneWidget);
+      expect(find.text(vi.fundFormScopeHelper), findsNothing);
+      expect(
+        find.text(vi.accountFormNewGroup(vi.accountGroupDefaultFund)),
+        findsOneWidget,
+      );
+      expect(receivingSwitch(tester).value, isTrue);
+      expect(receivingSwitch(tester).onChanged, isNull);
+      expect(find.text(vi.fundFormReceivingDefaultFirstHelper), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(receivingKey)).dy,
+        greaterThan(tester.getTopLeft(find.byKey(_hidden)).dy),
+      );
+    });
+
+    testWidgets('a second private fund: the switch is free and off; on, it '
+        'becomes the default with the fund, in one batch', (tester) async {
+      final server = twoFunds(withB: false);
+      final receiving = FakePrivateReceivingPublisher();
+      await _pumpAccounts(
+        tester,
+        server,
+        location: '/fund/new',
+        receiving: receiving,
+      );
+      await choosePrivate(tester);
+      // The "Quỹ" group exists: it is the default group.
+      expect(find.text('Quỹ'), findsWidgets);
+      expect(receivingSwitch(tester).value, isFalse);
+      expect(receivingSwitch(tester).onChanged, isNotNull);
+      expect(find.text(vi.fundFormReceivingDefaultHelper), findsOneWidget);
+      await tester.ensureVisible(find.byKey(receivingKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(receivingKey));
+      await tester.pumpAndSettle();
+      expect(receivingSwitch(tester).value, isTrue);
+      await tester.enterText(find.byKey(_name), 'Quỹ C');
+      await tapSave(tester);
+      final zone = _doc(server, zonePath)!;
+      final fundId = zone['default_receiving_fund_id']! as String;
+      expect(fundId, isNot('A'));
+      final fund = _doc(server, '$zonePath/accounts/$fundId')!;
+      expect(fund['name'], 'Quỹ C');
+      expect(fund['group_id'], 'Q');
+      expect(zone['write_id'], fund['write_id']);
+      // Same currency: nothing to publish.
+      expect(receiving.calls, isEmpty);
+    });
+
+    testWidgets('the default fund: the switch on and locked; archiving it '
+        'needs a new default, chosen before saving', (tester) async {
+      final server = twoFunds();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+      expect(
+        find.descendant(
+          of: find.byKey(_scope),
+          matching: find.text(vi.fundFormScopePrivate),
+        ),
+        findsOneWidget,
+      );
+      expect(receivingSwitch(tester).value, isTrue);
+      expect(receivingSwitch(tester).onChanged, isNull);
+      expect(
+        find.text(vi.fundFormReceivingDefaultCurrentHelper),
+        findsOneWidget,
+      );
+      expect(find.byKey(newReceivingKey), findsNothing);
+      await tester.tap(find.byKey(_hidden));
+      await tester.pumpAndSettle();
+      expect(receivingSwitch(tester).value, isFalse);
+      expect(receivingSwitch(tester).onChanged, isNull);
+      await tester.ensureVisible(find.byKey(newReceivingKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(newReceivingKey), findsOneWidget);
+      await tapSave(tester);
+      expect(find.text(vi.fundFormNewReceivingEmpty), findsOneWidget);
+      expect(_doc(server, '$zonePath/accounts/A')!['hidden'], isFalse);
+      await tester.tap(find.byKey(newReceivingKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quỹ B').last);
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(find.byType(AccountFormScreen), findsNothing);
+      expect(_doc(server, '$zonePath/accounts/A')!['hidden'], isTrue);
+      expect(_doc(server, zonePath)!['default_receiving_fund_id'], 'B');
+    });
+
+    testWidgets('archiving the only private fund warns that nobody can '
+        'transfer to the user, and empties the default', (tester) async {
+      final server = twoFunds(withB: false);
+      final receiving = FakePrivateReceivingPublisher();
+      await _pumpAccounts(
+        tester,
+        server,
+        location: '/money-account/edit/A',
+        receiving: receiving,
+      );
+      await tester.tap(find.byKey(_hidden));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('account-form-no-receiving')),
+        findsOneWidget,
+      );
+      expect(find.byKey(newReceivingKey), findsNothing);
+      await tapSave(tester);
+      expect(_doc(server, zonePath)!['default_receiving_fund_id'], isNull);
+      expect(receiving.calls, [(accepts: false, currency: null)]);
+    });
+
+    testWidgets('deleting the default fund: "Xoá" is off until a new default '
+        'is chosen', (tester) async {
+      final server = twoFunds();
+      await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+      final delete = find.byKey(const ValueKey('account-form-delete'));
+      await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const ValueKey('account-delete-confirm'));
+      expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+      await tester.tap(
+        find.byKey(const ValueKey('account-delete-new-receiving')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quỹ B').last);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(_doc(server, '$zonePath/accounts/A')!['deleted_at'], isNotNull);
+      expect(_doc(server, zonePath)!['default_receiving_fund_id'], 'B');
+    });
+
+    testWidgets('deleting the only private fund warns in the dialog', (
+      tester,
+    ) async {
+      final server = twoFunds(withB: false);
+      await _pumpAccounts(tester, server, location: '/money-account/edit/A');
+      final delete = find.byKey(const ValueKey('account-form-delete'));
+      await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('account-delete-no-receiving')),
+        findsOneWidget,
+      );
+      final confirm = find.byKey(const ValueKey('account-delete-confirm'));
+      expect(tester.widget<TextButton>(confirm).onPressed, isNotNull);
+    });
+
+    testWidgets('an editor edits and deletes their own private fund: no '
+        'band, the scope read only; a shared fund is behind the band', (
+      tester,
+    ) async {
+      final server = twoFunds();
+      seedAccount(
+        server,
+        account('S', name: 'Quỹ chung', type: AccountType.fund, groupId: 'Q'),
+      );
+      await _pumpAccounts(
+        tester,
+        server,
+        role: HouseholdRole.editor,
+        location: '/money-account/edit/B',
+      );
+      expect(find.byType(WriteAccessLostBand), findsNothing);
+      expect(find.byType(DropdownButtonFormField<bool>), findsNothing);
+      expect(find.byKey(const ValueKey('account-form-delete')), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byKey(_save)).onPressed,
+        isNotNull,
+      );
+      await _pumpAccounts(
+        tester,
+        server,
+        role: HouseholdRole.editor,
+        location: '/money-account/edit/S',
+      );
+      expect(find.byType(WriteAccessLostBand), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-form-delete')), findsNothing);
+    });
+
+    testWidgets('S25 private fund, compact light golden', (tester) async {
+      await _pumpAccounts(tester, MemoryLedgerServer(), location: '/fund/new');
+      await choosePrivate(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/'
+          'account_form_private_compact.png',
         ),
       );
     }, skip: !goldenPlatforms.contains(Platform.operatingSystem));

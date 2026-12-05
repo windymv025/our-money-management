@@ -51,6 +51,11 @@ final class LedgerSyncError implements Exception {
 /// writes, the server's `count()` is compared with the channel's; when they
 /// differ the whole collection is read from the server and replaces the
 /// channel. Offline or on any error the round is skipped, silently.
+///
+/// The private zone document ([LedgerChannel.privateZone], Story 6.1) is
+/// one document: its listener reads it whole each time
+/// (`doc(...).snapshots`), with no mark and no reconciling. A missing
+/// document is a snapshot with no document.
 final class FirestoreLedgerSource implements LedgerSource {
   /// Creates the source of [scope]; nothing is read before [watch].
   /// `firestore` is called once, at the start.
@@ -142,6 +147,10 @@ final class FirestoreLedgerSource implements LedgerSource {
   );
 
   Future<void> _startChannel(LedgerChannel channel) async {
+    if (channel == LedgerChannel.privateZone) {
+      _startZoneDocument();
+      return;
+    }
     final collection = _collection(channel);
     final saved = await _marks.read(_markKey(channel));
     if (_closed) return;
@@ -183,6 +192,30 @@ final class FirestoreLedgerSource implements LedgerSource {
         );
   }
 
+  void _startZoneDocument() {
+    const channel = LedgerChannel.privateZone;
+    _listeners[channel] = _instance!
+        .doc(channelPath(scope, channel))
+        .snapshots(includeMetadataChanges: true)
+        .listen((snapshot) {
+          if (_closed) return;
+          final data = snapshot.data();
+          final pending = snapshot.metadata.hasPendingWrites;
+          _pendingWrites[channel] = pending;
+          _feed.apply(
+            channel,
+            ChannelSnapshot(
+              [if (data != null) _rawDoc(snapshot.id, data)],
+              fromCache: snapshot.metadata.isFromCache,
+              hasPendingWrites: pending,
+              // Each snapshot is the whole channel: a missing document
+              // forgets the one read before.
+              replaceAll: true,
+            ),
+          );
+        }, onError: (Object error) => _onListenError(channel, error));
+  }
+
   void _onSnapshot(
     LedgerChannel channel,
     QuerySnapshot<Map<String, dynamic>> snapshot,
@@ -213,6 +246,8 @@ final class FirestoreLedgerSource implements LedgerSource {
 
   Future<void> _reconcile(LedgerChannel channel) async {
     if (_closed || _instance == null) return;
+    // One document, read whole by its listener.
+    if (channel == LedgerChannel.privateZone) return;
     if (!_feed.isServerSynced(channel)) return;
     if (_pendingWrites[channel] ?? true) return;
     try {
@@ -262,16 +297,14 @@ final class FirestoreLedgerSource implements LedgerSource {
 
   static List<RawLedgerDoc> _rawDocs(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-  ) => [
-    for (final doc in docs)
-      () {
-        final data = doc.data();
-        final stamp = data[LedgerFields.serverUpdatedAt];
-        return RawLedgerDoc(
-          doc.id,
-          dataFromFirestore(data),
-          serverMicros: stamp is Timestamp ? microsOf(stamp) : null,
-        );
-      }(),
-  ];
+  ) => [for (final doc in docs) _rawDoc(doc.id, doc.data())];
+
+  static RawLedgerDoc _rawDoc(String id, Map<String, dynamic> data) {
+    final stamp = data[LedgerFields.serverUpdatedAt];
+    return RawLedgerDoc(
+      id,
+      dataFromFirestore(data),
+      serverMicros: stamp is Timestamp ? microsOf(stamp) : null,
+    );
+  }
 }

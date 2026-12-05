@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/templates/template.dart'
     show templateNameMaxLength;
@@ -52,6 +53,29 @@ MemoryLedgerServer _seeded() {
 
 Map<String, Object?>? _doc(MemoryLedgerServer server, String id) =>
     server.document('households/$testHouseholdId/templates/$id');
+
+/// The templates in the private zone of the test user (Story 6.2).
+List<Map<String, Object?>> _privateTemplates(MemoryLedgerServer server) => [
+  for (final path in server.paths)
+    if (path.startsWith(
+      'households/$testHouseholdId/private/$testMembershipId/templates/',
+    ))
+      server.document(path)!,
+];
+
+/// "Quỹ riêng", a private fund of the test user.
+const String _fundId = 'acc-mine';
+
+void _seedFund(MemoryLedgerServer server) => seedPrivateAccount(
+  server,
+  account(
+    _fundId,
+    name: 'Quỹ riêng',
+    type: AccountType.fund,
+    sortOrder: 3,
+    visibility: const AccountVisibility.private(testMembershipId),
+  ),
+);
 
 List<Map<String, Object?>> _templates(MemoryLedgerServer server) => [
   for (final path in server.paths)
@@ -272,6 +296,55 @@ void main() {
     expect(doc['amount'], 45000);
     expect(doc['sort_order'], 3);
     expect(doc['kind'], 'expense');
+  });
+
+  testWidgets('a template on an own private fund saves into the private '
+      'zone (Story 6.2)', (tester) async {
+    final server = _seeded();
+    _seedFund(server);
+    await pumpRecord(tester, server, location: '/template/new');
+    await tester.enterText(find.byKey(_name), 'Để dành');
+    await tester.pump();
+    await _pickCategory(tester, marketId, parentId: foodId);
+    await _pick(tester, _account, _fundId);
+    expect(_reasonText(tester), isNull);
+    await tapShown(tester, find.byKey(_save));
+
+    expect(_templates(server), isEmpty);
+    final stored = _privateTemplates(server).single;
+    expect(stored['name'], 'Để dành');
+    expect(stored['account_id'], _fundId);
+    expect(stored['write_op'], 'create');
+    expect(find.byKey(const ValueKey('template-form-failure')), findsNothing);
+  });
+
+  testWidgets('editing a shared template onto an own private fund moves it: '
+      'the old one deleted, a new one in the private zone', (tester) async {
+    final server = _seeded();
+    _seedFund(server);
+    seedTemplate(
+      server,
+      template(
+        'T',
+        name: 'Cà phê',
+        accountId: walletId,
+        categoryId: travelId,
+        sortOrder: 3,
+      ),
+    );
+    await pumpRecord(tester, server, location: '/template/edit/T');
+    await _pick(tester, _account, _fundId);
+    await tapShown(tester, find.byKey(_save));
+
+    final old = _doc(server, 'T')!;
+    expect(old['write_op'], 'delete');
+    expect(old['deleted_at'], isNotNull);
+    final moved = _privateTemplates(server).single;
+    expect(moved['id'], isNot('T'));
+    expect(moved['name'], 'Cà phê');
+    expect(moved['account_id'], _fundId);
+    expect(moved['sort_order'], 3);
+    expect(moved['write_id'], old['write_id']);
   });
 
   testWidgets('a name above the limit turns Save off with its reason', (

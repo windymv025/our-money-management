@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/household/private_fund_targets.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -10,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_text.dart';
@@ -48,6 +50,21 @@ const double categoryGridMaxTextScale = 1.5;
 /// What the account picker returns when the owner chooses "Tạo Tài khoản
 /// tiền" in its empty state.
 const String createAccountChoice = '_create_account';
+
+const String _memberFundPrefix = '_member_fund:';
+
+/// What the account picker returns when the user chooses the private funds
+/// of the member of membership [membershipId] (Story 6.3); [memberFundOf]
+/// reads it back.
+String memberFundChoice(String membershipId) =>
+    '$_memberFundPrefix$membershipId';
+
+/// The membership of a choice of [memberFundChoice], or `null` when
+/// [choice] is not one.
+String? memberFundOf(String? choice) =>
+    choice != null && choice.startsWith(_memberFundPrefix)
+    ? choice.substring(_memberFundPrefix.length)
+    : null;
 
 /// The constraints of a picker sheet in [context]: at most
 /// [pickerSheetMaxWidth] wide on an expanded window, none otherwise.
@@ -129,6 +146,10 @@ class PickerSheetFrame extends StatelessWidget {
 /// A row that is not [enabled] still shows, its title and [trailing] in the
 /// disabled colour, but a tap does nothing and screen readers read it as a
 /// disabled button; its [subtitle] should say why.
+///
+/// A [badge] (such as the `private-fund-badge`) shows under the title in
+/// place of the [subtitle]; [textSemanticsLabel] then replaces the title and
+/// the badge for screen readers, the rest of the row still read.
 class PickerRow extends StatelessWidget {
   /// Creates a row.
   const new({
@@ -136,12 +157,21 @@ class PickerRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.badge,
+    this.textSemanticsLabel,
     this.leading,
     this.trailing,
     this.selected = false,
     this.semanticsLabel,
     this.enabled = true,
   });
+
+  /// A widget under the title in place of [subtitle], or `null`.
+  final Widget? badge;
+
+  /// The screen reader label of the title and its [subtitle] or [badge],
+  /// or `null` to read them as they are.
+  final String? textSemanticsLabel;
 
   /// The main text.
   final String title;
@@ -171,6 +201,8 @@ class PickerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final subtitle = this.subtitle;
+    final badge = this.badge;
+    final textLabel = textSemanticsLabel;
     final leading = this.leading;
     final trailing = this.trailing;
     final onTap = enabled ? this.onTap : null;
@@ -193,28 +225,35 @@ class PickerRow extends StatelessWidget {
                     const SizedBox(width: AppSpacing.spaceMd),
                   ],
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: AppTypography.bodyLg.copyWith(
-                            color: enabled
-                                ? colors.onSurface
-                                : colors.onSurface.withValues(
-                                    alpha: disabledOpacity,
-                                  ),
-                            fontWeight: selected ? FontWeight.w700 : null,
-                          ),
-                        ),
-                        if (subtitle != null)
+                    child: Semantics(
+                      label: textLabel,
+                      excludeSemantics: textLabel != null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            subtitle,
-                            style: AppTypography.bodySm.copyWith(
-                              color: colors.onSurfaceVariant,
+                            title,
+                            style: AppTypography.bodyLg.copyWith(
+                              color: enabled
+                                  ? colors.onSurface
+                                  : colors.onSurface.withValues(
+                                      alpha: disabledOpacity,
+                                    ),
+                              fontWeight: selected ? FontWeight.w700 : null,
                             ),
                           ),
-                      ],
+                          if (badge != null) ...[
+                            const SizedBox(height: AppSpacing.space2xs),
+                            badge,
+                          ] else if (subtitle != null)
+                            Text(
+                              subtitle,
+                              style: AppTypography.bodySm.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   if (trailing != null) ...[
@@ -545,6 +584,12 @@ class _CategoryTile extends StatelessWidget {
 /// [title] is the title of the sheet ("Chọn Tài khoản tiền" by default).
 /// The account [disabledId] (the source, in the destination picker of a
 /// transfer) shows but cannot be chosen, with [disabledReason] under it.
+/// When [offers] is given, only the accounts it returns `true` for are
+/// listed (S11 editing a transaction offers only the accounts that keep
+/// its zone, Story 6.2). With [memberFunds] (the destination of a new
+/// transfer, Story 6.3), a last group lists the private funds of those
+/// members, chosen as [memberFundChoice]; [selectedMemberFund] is the one
+/// chosen now.
 Future<String?> showAccountPicker(
   BuildContext context, {
   required LedgerSnapshot snapshot,
@@ -555,6 +600,9 @@ Future<String?> showAccountPicker(
   String? title,
   String? disabledId,
   String? disabledReason,
+  bool Function(Account)? offers,
+  List<PrivateFundTarget> memberFunds = const [],
+  String? selectedMemberFund,
 }) => showAppModalBottomSheet<String>(
   context: context,
   useRootNavigator: true,
@@ -570,6 +618,9 @@ Future<String?> showAccountPicker(
     title: title,
     disabledId: disabledId,
     disabledReason: disabledReason,
+    offers: offers,
+    memberFunds: memberFunds,
+    selectedMemberFund: selectedMemberFund,
   ),
 );
 
@@ -579,10 +630,19 @@ Future<String?> showAccountPicker(
 /// and its balance (a debit card shows its linked account's). Funds are in
 /// their group like any account.
 ///
+/// When [offers] is given, the accounts it returns `false` for are left
+/// out, and so is a section left with none; the empty state and the
+/// sentence below count only what is listed.
+///
 /// The account [disabledId] shows, off, with [disabledReason] as its line
 /// (the source of a transfer in its destination picker). When it is the
-/// only account, a sentence under the list says a transfer needs another
-/// one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
+/// only account listed, a sentence under the list says a transfer needs
+/// another one, and the owner ([canCreate]) gets "Tạo Tài khoản tiền".
+///
+/// When [memberFunds] is not empty, a last group "Quỹ riêng của Thành viên
+/// khác" (Story 6.3) has one row per member: a decorative lock, "Quỹ riêng
+/// của `tên`" over "Ẩn tên Quỹ và Số dư", never a balance; it returns
+/// [memberFundChoice] of the member's membership.
 class AccountPickerSheet extends StatelessWidget {
   /// Creates the picker.
   const new({
@@ -595,6 +655,9 @@ class AccountPickerSheet extends StatelessWidget {
     this.title,
     this.disabledId,
     this.disabledReason,
+    this.offers,
+    this.memberFunds = const [],
+    this.selectedMemberFund,
   });
 
   /// The ledger.
@@ -621,14 +684,32 @@ class AccountPickerSheet extends StatelessWidget {
   /// Why [disabledId] cannot be chosen.
   final String? disabledReason;
 
+  /// Which accounts are listed, or `null` for all of them.
+  final bool Function(Account)? offers;
+
+  /// The other members whose private funds are listed last, or none.
+  final List<PrivateFundTarget> memberFunds;
+
+  /// The membership of the member fund chosen now, or `null`.
+  final String? selectedMemberFund;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    final sections = [
-      for (final section in accountLayout(snapshot, mainCurrency).sections)
-        if (!section.isEmpty) section,
-    ];
+    final offers = this.offers;
+    // Each section with the entries it lists; a section with none is left
+    // out.
+    final sections = <({AccountSection section, List<AccountEntry> entries})>[];
+    for (final section in accountLayout(snapshot, mainCurrency).sections) {
+      final entries = [
+        for (final entry in section.entries)
+          if (offers == null || offers(entry.account)) entry,
+      ];
+      if (entries.isNotEmpty) {
+        sections.add((section: section, entries: entries));
+      }
+    }
     final balances = accountBalances(snapshot);
     Money balanceOf(AccountEntry entry) {
       final linked = entry.linked;
@@ -639,7 +720,7 @@ class AccountPickerSheet extends StatelessWidget {
     }
 
     final Widget content;
-    if (sections.isEmpty) {
+    if (sections.isEmpty && memberFunds.isEmpty) {
       content = EmptyState(
         icon: AppDestination.moneyAccounts.icon,
         title: l10n.emptyMoneyAccountsTitle,
@@ -658,7 +739,7 @@ class AccountPickerSheet extends StatelessWidget {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (index, section) in sections.indexed) ...[
+          for (final (index, (:section, :entries)) in sections.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -675,13 +756,25 @@ class AccountPickerSheet extends StatelessWidget {
                 ),
               ),
             ),
-            for (final entry in section.entries)
+            for (final entry in entries)
               PickerRow(
                 key: ValueKey('account-picker-${entry.account.id}'),
                 title: entry.account.name,
                 subtitle: entry.account.id == disabledId
                     ? disabledReason ?? _typeLine(l10n, entry)
                     : _typeLine(l10n, entry),
+                // A private fund of the user: the badge in place of the type
+                // line (Story 6.1), unless the row says why it is off.
+                badge:
+                    showsPrivateFundBadge(entry.account) &&
+                        entry.account.id != disabledId
+                    ? const PrivateFundBadge()
+                    : null,
+                textSemanticsLabel:
+                    showsPrivateFundBadge(entry.account) &&
+                        entry.account.id != disabledId
+                    ? privateFundOwnerLabel(l10n, entry.account)
+                    : null,
                 selected: entry.account.id == selectedId,
                 enabled: entry.account.id != disabledId,
                 trailing: MoneyText(
@@ -693,11 +786,51 @@ class AccountPickerSheet extends StatelessWidget {
                 onTap: () => Navigator.of(context).pop(entry.account.id),
               ),
           ],
-          if (sections.every(
-            (section) => section.entries.every(
-              (entry) => entry.account.id == disabledId,
+          if (memberFunds.isNotEmpty) ...[
+            if (sections.isNotEmpty) const SizedBox(height: AppSpacing.spaceSm),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.spaceSm,
+                vertical: AppSpacing.spaceXs,
+              ),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l10n.recordMemberFundsSection,
+                  key: const ValueKey('account-picker-member-funds'),
+                  style: AppTypography.labelMd.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ),
-          )) ...[
+            for (final target in memberFunds)
+              () {
+                final name = target.displayName ?? l10n.membersUnnamed;
+                return PickerRow(
+                  key: ValueKey('account-picker-member-${target.membershipId}'),
+                  leading: ExcludeSemantics(
+                    child: Icon(
+                      Icons.lock_outline,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  title: l10n.bookPrivateFundOf(name),
+                  subtitle: l10n.recordMemberFundSubtitle,
+                  semanticsLabel: l10n.recordMemberFundSpoken(name),
+                  selected: target.membershipId == selectedMemberFund,
+                  onTap: () =>
+                      Navigator.of(context)
+                          .pop(memberFundChoice(target.membershipId)),
+                );
+              }(),
+          ],
+          if (memberFunds.isEmpty &&
+              sections.every(
+                (listed) => listed.entries.every(
+                  (entry) => entry.account.id == disabledId,
+                ),
+              )) ...[
             const SizedBox(height: AppSpacing.spaceMd),
             Text(
               l10n.recordToNeedsAnother,

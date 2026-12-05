@@ -11,6 +11,10 @@ final class HouseholdMember {
     required this.role,
     required this.status,
     this.displayName,
+    this.membershipId,
+    this.acceptsPrivateTransfers = false,
+    this.privateReceivingCurrency,
+    this.pastMembershipIds = const [],
   });
 
   /// The member's uid.
@@ -26,21 +30,61 @@ final class HouseholdMember {
   /// Whether the membership is current.
   final MemberStatus status;
 
+  /// The ID of the member's current membership (`membership_id`, AD-3): its
+  /// private zone and its `pf:` alias; `null` when the document has none.
+  final String? membershipId;
+
+  /// Whether the member takes transfers into their private funds
+  /// (`accepts_private_transfers`, Story 6.1): `true` while they have a
+  /// default receiving fund.
+  final bool acceptsPrivateTransfers;
+
+  /// The ISO 4217 code of the member's default receiving fund
+  /// (`private_receiving_currency`, Story 6.1), or `null`.
+  final String? privateReceivingCurrency;
+
+  /// The IDs of the member's earlier memberships in this household
+  /// (`past_membership_ids`, Story 6.6), oldest first: kept when they join
+  /// again, so old transfers to or from `pf:{old membership_id}` still read
+  /// "Quỹ riêng của `tên`". Never a transfer destination.
+  final List<String> pastMembershipIds;
+
   @override
   bool operator ==(Object other) =>
       other is HouseholdMember &&
       other.uid == uid &&
       other.displayName == displayName &&
       other.role == role &&
-      other.status == status;
+      other.status == status &&
+      other.membershipId == membershipId &&
+      other.acceptsPrivateTransfers == acceptsPrivateTransfers &&
+      other.privateReceivingCurrency == privateReceivingCurrency &&
+      _sameList(other.pastMembershipIds, pastMembershipIds);
 
   @override
-  int get hashCode => Object.hash(uid, displayName, role, status);
+  int get hashCode => Object.hash(
+    uid,
+    displayName,
+    role,
+    status,
+    membershipId,
+    acceptsPrivateTransfers,
+    privateReceivingCurrency,
+    Object.hashAll(pastMembershipIds),
+  );
 
   // The name is user data: kept out of logs.
   @override
   String toString() =>
       'HouseholdMember($uid, ${role.wireName}, ${status.wireName})';
+}
+
+bool _sameList<T>(List<T> a, List<T> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// The members of [members] the list shows: only `active` ones, the owner

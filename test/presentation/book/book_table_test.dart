@@ -11,6 +11,7 @@ import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
@@ -475,8 +476,10 @@ void main() {
       expect(tableFocus.hasPrimaryFocus, isTrue);
     });
 
-    testWidgets("another member's private fund: the account cell never has "
-        "the fund's name", (tester) async {
+    testWidgets("another member's private fund: the account cell has "
+        '"Quỹ riêng của Lan" and the badge, never the fund\'s name', (
+      tester,
+    ) async {
       await pumpBook(
         tester,
         size: expandedSize,
@@ -494,9 +497,10 @@ void main() {
         ),
       );
       expect(
-        _inTable(find.text('Techcombank → ${vi.bookOthersPrivateFund}')),
+        _inTable(find.text('Techcombank → ${vi.bookPrivateFundOf('Lan')}')),
         findsOneWidget,
       );
+      expect(_inTable(find.byType(PrivateFundBadge)), findsOneWidget);
     });
   });
 

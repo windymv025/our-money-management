@@ -251,17 +251,37 @@ Invite? inviteFromData(
 
 /// The [HouseholdMember] of the member document [uid] holding [data], or
 /// `null` when its role or status is not a known value. A `display_name`
-/// that is not a non-empty string counts as no name.
+/// that is not a non-empty string counts as no name. The private fund
+/// fields (`membership_id`, `accepts_private_transfers`,
+/// `private_receiving_currency`, Story 6.3) of the wrong type count as not
+/// set. `past_membership_ids` (Story 6.6) keeps only its non-empty strings,
+/// in order; one that is not a list counts as empty.
 HouseholdMember? memberFromData(String uid, Map<String, Object?> data) {
   final role = HouseholdRole.fromWire(data['role']);
   final status = MemberStatus.fromWire(data['status']);
   if (uid.isEmpty || role == null || status == null) return null;
   final name = data['display_name'];
+  final membershipId = data['membership_id'];
+  final currency = data['private_receiving_currency'];
+  final pastIds = data['past_membership_ids'];
   return HouseholdMember(
     uid: uid,
     displayName: name is String && name.trim().isNotEmpty ? name : null,
     role: role,
     status: status,
+    membershipId: membershipId is String && membershipId.isNotEmpty
+        ? membershipId
+        : null,
+    acceptsPrivateTransfers: data['accepts_private_transfers'] == true,
+    privateReceivingCurrency: currency is String && currency.isNotEmpty
+        ? currency
+        : null,
+    pastMembershipIds: pastIds is List
+        ? List.unmodifiable([
+            for (final id in pastIds)
+              if (id is String && id.isNotEmpty) id,
+          ])
+        : const [],
   );
 }
 

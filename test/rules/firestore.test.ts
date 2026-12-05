@@ -58,9 +58,6 @@ const UNMATCHED_DOCUMENTS = [
   'users/alice/devices/d1',
   'households/h1/budgets/b1',
   'households/h1/server/plan',
-  // The private zone document itself; its ledger collections have rules
-  // (ledger.test.ts).
-  'households/h1/private/m1',
   'config/other',
   'some_collection/some_doc',
   // The wrong-code counters of redeemInvite (Story 2.4): server only, the
@@ -1087,6 +1084,24 @@ describe('households/{hid}/members/{uid} (Story 2.1)', () => {
       as(OWNER)
         .doc(`households/${LIVE}/members/${EDITOR}`)
         .update({ household_deleted_at: serverTimestamp(), server_updated_at: serverTimestamp() }),
+    );
+  });
+
+  it('no member writes past_membership_ids, alone or with display_name, not even the owner (Story 6.6)', async () => {
+    for (const uid of ACTIVE_MEMBERS) {
+      const ref = as(uid).doc(`households/${LIVE}/members/${uid}`);
+      await assertFails(ref.update({ past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }));
+      await assertFails(
+        ref.update({ display_name: 'Lan', past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }),
+      );
+      await assertFails(
+        ref.set({ display_name: 'Lan', past_membership_ids: [], server_updated_at: serverTimestamp() }, { merge: true }),
+      );
+    }
+    await assertFails(
+      as(OWNER)
+        .doc(`households/${LIVE}/members/${EDITOR}`)
+        .update({ past_membership_ids: ['m-old'], server_updated_at: serverTimestamp() }),
     );
   });
 

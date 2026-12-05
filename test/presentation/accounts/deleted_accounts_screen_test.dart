@@ -18,12 +18,14 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_private_receiving_publisher.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
@@ -85,6 +87,7 @@ Future<GoRouter> _pump(
   double textScale = 1,
   Locale locale = fallbackLocale,
   AccountUseCases? useCases,
+  FakePrivateReceivingPublisher? receiving,
 }) => pumpShell(
   tester,
   location: location,
@@ -95,6 +98,8 @@ Future<GoRouter> _pump(
   ledger: MemoryLedgerBackend(server),
   overrides: [
     if (useCases != null) accountUseCasesProvider.overrideWithValue(useCases),
+    if (receiving != null)
+      privateReceivingPublisherProvider.overrideWithValue(receiving),
   ],
 );
 
@@ -270,15 +275,66 @@ void main() {
     expect(find.byType(MoneyAccountsBody), findsOneWidget);
   });
 
-  for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
-    testWidgets('${role.name}: the gate says so and nothing restores', (
+  testWidgets('viewer: the gate says so and nothing restores', (tester) async {
+    await _pump(tester, _seeded(), role: HouseholdRole.viewer);
+    expect(find.byType(WriteAccessLostBand), findsOneWidget);
+    expect(tester.widget<TextButton>(_restore('old')).onPressed, isNull);
+  });
+
+  testWidgets('editor: no band (they manage their own private funds), but a '
+      'shared account does not restore (Story 6.1)', (tester) async {
+    await _pump(tester, _seeded(), role: HouseholdRole.editor);
+    expect(find.byType(WriteAccessLostBand), findsNothing);
+    expect(tester.widget<TextButton>(_restore('old')).onPressed, isNull);
+  });
+
+  testWidgets('an editor restores their own deleted private fund, which has '
+      'the badge and becomes the default receiving fund (Story 6.1)', (
+    tester,
+  ) async {
+    final server = _seeded();
+    seedPrivateAccount(
+      server,
+      account(
+        'FP',
+        name: 'Tiết kiệm',
+        type: AccountType.fund,
+        deletedAt: _lastDelete,
+        visibility: const AccountVisibility.private(testMembershipId),
+      ),
+    );
+    final receiving = FakePrivateReceivingPublisher();
+    await _pump(
       tester,
-    ) async {
-      await _pump(tester, _seeded(), role: role);
-      expect(find.byType(WriteAccessLostBand), findsOneWidget);
-      expect(tester.widget<TextButton>(_restore('old')).onPressed, isNull);
-    });
-  }
+      server,
+      role: HouseholdRole.editor,
+      receiving: receiving,
+    );
+    expect(
+      find.descendant(of: _row('FP'), matching: find.byType(PrivateFundBadge)),
+      findsOneWidget,
+    );
+    // Screen readers hear the name once, in the owner label of the badge.
+    final handle = tester.ensureSemantics();
+    final label = tester
+        .getSemantics(
+          find
+              .descendant(of: _row('FP'), matching: find.byType(MergeSemantics))
+              .first,
+        )
+        .label;
+    expect(label, startsWith(vi.privateFundOwnerLabel('Tiết kiệm')));
+    expect('Tiết kiệm'.allMatches(label), hasLength(1));
+    handle.dispose();
+    expect(tester.widget<TextButton>(_restore('FP')).onPressed, isNotNull);
+    await tester.tap(_restore('FP'));
+    await tester.pumpAndSettle();
+    const zone = 'private/$testMembershipId';
+    expect(_doc(server, '$zone/accounts/FP')!['deleted_at'], isNull);
+    expect(_doc(server, zone)!['default_receiving_fund_id'], 'FP');
+    expect(receiving.calls, [(accepts: true, currency: 'VND')]);
+    expect(_row('FP'), findsNothing);
+  });
 
   testWidgets('a progress ring until the ledger has loaded', (tester) async {
     final server = _seeded()..reachable = false;

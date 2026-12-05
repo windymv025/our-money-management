@@ -26,6 +26,7 @@ import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -43,6 +44,7 @@ import 'package:our_money/domain/templates/template_use_cases.dart';
 import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -272,10 +274,13 @@ AsyncValue<String?> currentHouseholdId(Ref ref) {
 @Riverpod(keepAlive: true)
 Stream<CurrentHousehold?> currentHousehold(Ref ref) {
   final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  // Signed out, the household ID is not watched: on sign-out it changes in
+  // the same frame, which would rebuild this provider twice in that frame.
+  if (uid == null) return Stream.value(null);
   final householdId = ref.watch(
     currentHouseholdIdProvider.select((id) => id.value),
   );
-  if (uid == null || householdId == null) return Stream.value(null);
+  if (householdId == null) return Stream.value(null);
   return ref
       .watch(householdRepositoryProvider)
       .watchHousehold(householdId, uid);
@@ -897,12 +902,28 @@ LedgerWriter? ledgerWriter(Ref ref) {
   );
 }
 
-/// The account use cases (Story 3.4) on the [ledgerWriterProvider]: `null`
+/// Publishes whether the member of the open [ledgerScopeProvider] takes
+/// transfers into their private funds (Story 6.1). `null` by default, so
+/// nothing is published; `bootstrap` overrides it with the Firestore
+/// adapter bound to the scope, tests with a fake.
+@Riverpod(keepAlive: true)
+PrivateReceivingPublisher? privateReceivingPublisher(Ref ref) => null;
+
+/// The account use cases (Story 3.4) on the [ledgerWriterProvider], with the
+/// membership of the [ledgerScopeProvider] and the
+/// [privateReceivingPublisherProvider] for private funds (Story 6.1): `null`
 /// while there is no writer.
 @Riverpod(keepAlive: true)
 AccountUseCases? accountUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
-  return writer == null ? null : AccountUseCases(writer);
+  if (writer == null) return null;
+  return AccountUseCases(
+    writer,
+    membershipId: ref.watch(
+      ledgerScopeProvider.select((scope) => scope?.membershipId),
+    ),
+    receiving: ref.watch(privateReceivingPublisherProvider),
+  );
 }
 
 /// The category use cases (Story 3.6) on the [ledgerWriterProvider]:
@@ -913,12 +934,20 @@ CategoryUseCases? categoryUseCases(Ref ref) {
   return writer == null ? null : CategoryUseCases(writer);
 }
 
-/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider]:
-/// `null` while there is no writer.
+/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider],
+/// with the membership (Story 6.3) and the user (Story 6.5) of the
+/// [ledgerScopeProvider]: `null` while there is no writer.
 @Riverpod(keepAlive: true)
 TransactionUseCases? transactionUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
-  return writer == null ? null : TransactionUseCases(writer);
+  if (writer == null) return null;
+  return TransactionUseCases(
+    writer,
+    membershipId: ref.watch(
+      ledgerScopeProvider.select((scope) => scope?.membershipId),
+    ),
+    uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
 }
 
 /// The transaction template use cases (Story 3.14) on the
@@ -1068,4 +1097,56 @@ NoteSuggestionHarvester? noteSuggestionHarvester(Ref ref) {
   );
   ref.onDispose(() => unawaited(harvester.dispose()));
   return harvester;
+}
+
+/// Pins the transfers other members make into the signed-in member's
+/// private funds ([PrivateTransferPinner], Story 6.3); `null` while there
+/// is no [backgroundTaskRunnerProvider], [ledgerWriterProvider], ledger
+/// scope or household (its main currency), and while the member may not
+/// write their private zone (`manageOwnPrivateFunds`: a viewer, or writes
+/// locked), whose pins the rules would refuse. A new household, user,
+/// membership, main currency or right, or sign-out, disposes the old
+/// pinner.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+PrivateTransferPinner? privateTransferPinner(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final household = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value == null
+          ? null
+          : (
+              id: household.value!.id,
+              currency: household.value!.mainCurrency,
+              canPin: household.value!.can(
+                HouseholdPermission.manageOwnPrivateFunds,
+              ),
+            ),
+    ),
+  );
+  if (runner == null ||
+      store == null ||
+      writer == null ||
+      scope == null ||
+      household == null ||
+      !household.canPin ||
+      household.id != scope.householdId) {
+    return null;
+  }
+  final pinner = PrivateTransferPinner(
+    store: store,
+    runner: runner,
+    pin: PinIncomingPrivateTransfers(
+      writer,
+      store,
+      membershipId: scope.membershipId,
+      mainCurrency: household.currency,
+    ),
+  );
+  ref.onDispose(() => unawaited(pinner.dispose()));
+  return pinner;
 }

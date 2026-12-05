@@ -3,17 +3,20 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/templates/template.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// One ledger collection the sync reads (AD-21): the shared book of the
-/// household, or the private zone of the signed-in membership (AD-3).
+/// household, or the private zone of the signed-in membership (AD-3); and
+/// the private zone document itself ([privateZone]).
 enum LedgerChannel {
   /// `households/{hid}/accounts`.
   sharedAccounts,
@@ -46,7 +49,16 @@ enum LedgerChannel {
 
   /// `households/{hid}/templates`: the transaction templates of the shared
   /// book (Story 3.14).
-  sharedTemplates;
+  sharedTemplates,
+
+  /// `households/{hid}/private/{membershipId}/templates`: the transaction
+  /// templates that use a private fund of the signed-in member (Story 6.2).
+  privateTemplates,
+
+  /// `households/{hid}/private/{membershipId}`: the private zone document
+  /// itself (Story 6.1), one document, not a collection. A missing document
+  /// is a valid snapshot with no document.
+  privateZone;
 
   /// Whether the channel is in the private zone.
   bool get isPrivate => switch (this) {
@@ -59,7 +71,9 @@ enum LedgerChannel {
     privateAccounts ||
     privateTransactions ||
     privateTransferSides ||
-    privateHistory => true,
+    privateHistory ||
+    privateTemplates ||
+    privateZone => true,
   };
 }
 
@@ -107,6 +121,11 @@ final class LedgerSourceState {
     Map<String, HistoryEntry> history = const {},
     Map<String, TransactionTemplate> templates = const {},
     Map<String, EntryStamp> templateStamps = const {},
+    this.privateZone,
+    this.privateZoneStamp,
+    Map<String, TransferSidePin> transferSides = const {},
+    Map<String, EntryStamp> transferSideStamps = const {},
+    Set<String> movedTransactionIds = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
@@ -120,6 +139,9 @@ final class LedgerSourceState {
        history = Map.unmodifiable(history),
        templates = Map.unmodifiable(templates),
        templateStamps = Map.unmodifiable(templateStamps),
+       transferSides = Map.unmodifiable(transferSides),
+       transferSideStamps = Map.unmodifiable(transferSideStamps),
+       movedTransactionIds = Set.unmodifiable(movedTransactionIds),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -161,6 +183,26 @@ final class LedgerSourceState {
   /// The stamp of each template in [templates], by ID.
   final Map<String, EntryStamp> templateStamps;
 
+  /// The private zone document of the signed-in membership (Story 6.1), or
+  /// `null` when it does not exist.
+  final PrivateZone? privateZone;
+
+  /// The stamp of [privateZone], or `null` when there is none.
+  final EntryStamp? privateZoneStamp;
+
+  /// The transfer sides of the private zone of the signed-in membership
+  /// (Story 6.3), by transfer ID. The transactions already have them
+  /// resolved (AD-4).
+  final Map<String, TransferSidePin> transferSides;
+
+  /// The stamp of each side in [transferSides], by transfer ID.
+  final Map<String, EntryStamp> transferSideStamps;
+
+  /// The IDs of the transactions read as a `moved` tombstone (AD-22, Story
+  /// 6.5) in a zone the signed-in member reads. The tombstones themselves
+  /// are not in [transactions].
+  final Set<String> movedTransactionIds;
+
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
 
@@ -200,6 +242,10 @@ final class LedgerState {
 /// synced ledger of a [LedgerSource] plus an optimistic layer of the
 /// batches [LedgerWriter] applied on this device ([applyBatches]).
 ///
+/// A move of a transaction between zones (`TransactionChange.move`, AD-22)
+/// shows as an edit of its ID: its optimistic version is the moved
+/// transaction, and the synced one of either zone gives way to it.
+///
 /// The optimistic version of a document goes away once:
 ///
 /// - the synced document has the same `write_id`, or a later `edited_at`;
@@ -225,6 +271,8 @@ final class LedgerStore {
   final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final Map<String, _Overlay<Category>> _categoryOverlays = {};
   final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
+  final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
+  _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
   bool _disposed = false;
@@ -294,6 +342,20 @@ final class LedgerStore {
             );
           case TemplateChange(:final after):
             _templateOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case PrivateZoneChange(:final after):
+            _zoneOverlay = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case TransferSideChange(:final after):
+            _sideOverlays[after.transactionId] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -372,12 +434,25 @@ final class LedgerStore {
     if (_disposed) return;
     var changed = false;
     for (final change in batch.changes) {
+      if (change is PrivateZoneChange) {
+        final overlay = _zoneOverlay;
+        if (overlay == null || overlay.writeId != batch.writeId) continue;
+        if (result is Err) {
+          _zoneOverlay = null;
+          changed = true;
+        } else {
+          overlay.confirmedOk = true;
+        }
+        continue;
+      }
       final overlays = switch (change) {
         TransactionChange() => _transactionOverlays,
         AccountChange() => _accountOverlays,
         AccountGroupChange() => _groupOverlays,
         CategoryChange() => _categoryOverlays,
         TemplateChange() => _templateOverlays,
+        TransferSideChange() => _sideOverlays,
+        PrivateZoneChange() => <String, _Overlay<Object>>{},
       };
       final overlay = overlays[change.id];
       if (overlay == null || overlay.writeId != batch.writeId) continue;
@@ -406,7 +481,9 @@ final class LedgerStore {
         _transactionOverlays.length +
         _groupOverlays.length +
         _categoryOverlays.length +
-        _templateOverlays.length;
+        _templateOverlays.length +
+        _sideOverlays.length +
+        (_zoneOverlay == null ? 0 : 1);
     final before = count();
     _accountOverlays.removeWhere(
       (id, overlay) => settled(
@@ -443,6 +520,18 @@ final class LedgerStore {
         _synced.templates.containsKey(id),
       ),
     );
+    _sideOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.transferSideStamps[id],
+        _synced.transferSides.containsKey(id),
+      ),
+    );
+    final zone = _zoneOverlay;
+    if (zone != null &&
+        settled(zone, _synced.privateZoneStamp, _synced.privateZone != null)) {
+      _zoneOverlay = null;
+    }
     return count() != before;
   }
 
@@ -473,6 +562,14 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _templateOverlays.entries)
         key: value.value,
     };
+    final sides = <String, TransferSidePin>{..._synced.transferSides};
+    for (final MapEntry(key: id, value: overlay) in _sideOverlays.entries) {
+      final pin = overlay.value;
+      sides[id] = pin;
+      if (transactions[id] case final Transfer transfer) {
+        transactions[id] = _pinned(transfer, pin, _synced.transferSides[id]);
+      }
+    }
     _current = LedgerState(
       snapshot: LedgerSnapshot(
         accounts: accounts.values,
@@ -481,11 +578,45 @@ final class LedgerStore {
         categories: categories.values,
         history: _synced.history.values,
         templates: templates.values,
+        privateZone: _zoneOverlay?.value ?? _synced.privateZone,
+        transferSides: sides,
+        // A move waiting on this device leaves a tombstone where the
+        // transaction was (AD-22).
+        movedTransactionIds: {
+          ..._synced.movedTransactionIds,
+          for (final MapEntry(:key, :value) in _transactionOverlays.entries)
+            if (value.op == WriteOp.moveIn) key,
+        },
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );
     _changes.add(_current);
   }
+}
+
+/// [transfer] with side [FundSide] of [pin] on its fund (AD-4), as the
+/// sync will read it once the pin is on the server: for the destination,
+/// with what the fund receives when [pin] says so; an amount that came
+/// from the side [synced] replaced first.
+Transfer _pinned(
+  Transfer transfer,
+  TransferSidePin pin,
+  TransferSidePin? synced,
+) {
+  final fund = AccountRef.owned(pin.fundId);
+  if (pin.side == FundSide.source) return transfer.copyWith(from: fund);
+  final fromSide =
+      synced?.toAmount != null &&
+      transfer.toAmount == synced?.toAmount &&
+      transfer.toFxToMain == synced?.toFxToMain;
+  final toAmount = pin.toAmount;
+  return transfer.copyWith(
+    to: fund,
+    toAmount: toAmount ?? (fromSide ? null : transfer.toAmount),
+    toFxToMain: toAmount != null
+        ? pin.toFxToMain
+        : (fromSide ? null : transfer.toFxToMain),
+  );
 }
 
 /// The optimistic version of one document, from a batch written on this

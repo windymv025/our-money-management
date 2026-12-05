@@ -56,6 +56,12 @@ final class _Env {
     for (final item in accounts) {
       seedAccount(server, item, householdId: _scope.householdId);
     }
+    seedPrivateAccount(
+      server,
+      fund,
+      membershipId: _scope.membershipId,
+      householdId: _scope.householdId,
+    );
     for (final item in [..._categories, ...categories]) {
       seedCategory(server, item, householdId: _scope.householdId);
     }
@@ -86,6 +92,15 @@ final class _Env {
     account('gone', deletedAt: DateTime.utc(2026)),
   ];
 
+  /// The private fund "Quỹ" of the scope's member, 400.000 ₫ at the
+  /// start.
+  final Account fund = account(
+    'fund',
+    type: AccountType.fund,
+    initialBalance: vnd(400000),
+    visibility: AccountVisibility.private(_scope.membershipId),
+  );
+
   static final List<Category> _categories = [
     category('salary', kind: CategoryKind.income),
     category('bonus', kind: CategoryKind.income, sortOrder: 2),
@@ -96,8 +111,9 @@ final class _Env {
 
   Future<Result<Transaction, Failure>> call(
     String accountId,
-    Money actual,
-  ) async => await adjust(
+    Money actual, {
+    bool canManageCategories = true,
+  }) async => await adjust(
     snapshot: await loaded(),
     householdId: _scope.householdId,
     accountId: accountId,
@@ -105,6 +121,7 @@ final class _Env {
     today: _today,
     now: _now,
     categoryName: 'Điều chỉnh số dư',
+    canManageCategories: canManageCategories,
   );
 
   Map<String, Object?>? categoryDoc(String id) =>
@@ -236,6 +253,78 @@ void main() {
     expect(env.categoryDoc(id)!['deleted_at'], isNull);
     final written = (result as Ok<Transaction, Failure>).value as Expense;
     expect(written.categoryId, id);
+  });
+
+  group('without the right to manage categories (an editor)', () {
+    test('a missing category is not created: one write, the transaction '
+        'only, with the fixed category ID', () async {
+      final env = _Env();
+      final categoryId = adjustmentCategoryId('h1', CategoryKind.income);
+
+      final result = await env('vi', vnd(1100000), canManageCategories: false);
+
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.writer.writes, 1);
+      final change = env.writer.calls.single.single;
+      expect(change, isA<TransactionChange>());
+      expect(change.id, 'adj1');
+      final written = (result as Ok<Transaction, Failure>).value as Income;
+      expect(written.categoryId, categoryId);
+      expect(written.origin, TransactionOrigin.adjustment);
+      expect(env.store.current.snapshot.category(categoryId), isNull);
+      expect(env.categoryDoc(categoryId), isNull);
+      expect(env.balanceOf('vi'), vnd(1100000));
+    });
+
+    test('a deleted category is not restored', () async {
+      final id = adjustmentCategoryId('h1', CategoryKind.expense);
+      final deletedAt = DateTime.now().toUtc().subtract(
+        const Duration(days: 1),
+      );
+      final env = _Env(
+        categories: [category(id, hidden: true, deletedAt: deletedAt)],
+      );
+
+      final result = await env('vi', vnd(1000000), canManageCategories: false);
+
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.writer.writes, 1);
+      expect(env.writer.calls.single.single, isA<TransactionChange>());
+      expect(env.store.current.snapshot.category(id)!.deletedAt, isNotNull);
+      expect(env.categoryDoc(id)!['deleted_at'], isNotNull);
+      final written = (result as Ok<Transaction, Failure>).value as Expense;
+      expect(written.categoryId, id);
+      expect(written.origin, TransactionOrigin.adjustment);
+    });
+
+    test('their own private fund: one batch, an income in their private '
+        'zone, and the balance is the one entered', () async {
+      final env = _Env();
+
+      final result = await env('fund', vnd(600000), canManageCategories: false);
+
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.writer.writes, 1);
+      expect(env.writer.calls.single.single, isA<TransactionChange>());
+      final written = (result as Ok<Transaction, Failure>).value as Income;
+      expect(written.amount, vnd(200000));
+      expect(written.origin, TransactionOrigin.adjustment);
+      expect(written.account, const AccountRef.owned('fund'));
+      expect(
+        written.categoryId,
+        adjustmentCategoryId('h1', CategoryKind.income),
+      );
+      const path = 'households/h1/private/m1/transactions/adj1';
+      expect(env.server.document(path), isNotNull);
+      expect(env.server.document(path)!['origin'], 'adjustment');
+      expect(env.server.document(path)!['account_id'], 'fund');
+      expect(env.server.document('households/h1/transactions/adj1'), isNull);
+      expect(
+        env.categoryDoc(adjustmentCategoryId('h1', CategoryKind.income)),
+        isNull,
+      );
+      expect(env.balanceOf('fund'), vnd(600000));
+    });
   });
 
   test('nothing is written when the balance already matches', () async {

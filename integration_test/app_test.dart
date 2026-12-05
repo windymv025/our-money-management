@@ -31,6 +31,7 @@ import 'package:our_money/data/firestore/firestore_household_settings_repository
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
 import 'package:our_money/data/firestore/firestore_members_repository.dart';
 import 'package:our_money/data/firestore/firestore_note_suggestion_repository.dart';
+import 'package:our_money/data/firestore/firestore_private_receiving_publisher.dart';
 import 'package:our_money/data/firestore/firestore_user_settings_repository.dart';
 import 'package:our_money/data/firestore/outbox/cache_epoch.dart';
 import 'package:our_money/data/firestore/outbox/firestore_outbox_server.dart';
@@ -45,6 +46,7 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
@@ -74,6 +76,7 @@ import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
@@ -81,6 +84,7 @@ import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/auth/auth_error_banner.dart';
 import 'package:our_money/presentation/auth/sign_in_screen.dart';
@@ -362,6 +366,18 @@ void main() {
               epoch: cacheEpoch,
             ),
           ),
+          // As in bootstrap: the receiving fields of the member of the open
+          // ledger (Story 6.1).
+          privateReceivingPublisherProvider.overrideWith((ref) {
+            final scope = ref.watch(ledgerScopeProvider);
+            return scope == null
+                ? null
+                : FirestorePrivateReceivingPublisher(
+                    householdId: scope.householdId,
+                    uid: scope.uid,
+                    reporter: reporter,
+                  );
+          }),
           pendingChangesRepositoryProvider.overrideWithValue(outbox),
           syncIssuesRepositoryProvider.overrideWithValue(outbox),
           collapsedGroupsRepositoryProvider.overrideWithValue(
@@ -2454,6 +2470,33 @@ Future<Map<String, Map<String, Object?>>> _readDocument(String path) async {
   );
 }
 
+/// The REST fields of the document at [path] once they pass [test], read
+/// past the rules every 200 ms for at most 20 s; the last fields read
+/// (`null` while the document is missing) when they never do.
+Future<Map<String, Map<String, Object?>>?> _readFieldsWhere(
+  String path,
+  bool Function(Map<String, Map<String, Object?>> fields) test,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (true) {
+    final response = await http.get(
+      Uri.parse('$_firestoreRest/$path'),
+      headers: _ownerHeaders,
+    );
+    Map<String, Map<String, Object?>>? fields;
+    if (response.statusCode == 200) {
+      final body = jsonDecode(response.body) as Map<String, Object?>;
+      fields = ((body['fields'] as Map<String, Object?>?) ?? const {}).map(
+        (key, value) => MapEntry(key, value! as Map<String, Object?>),
+      );
+    }
+    if ((fields != null && test(fields)) || DateTime.now().isAfter(deadline)) {
+      return fields;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+}
+
 /// The member [_liveSyncAndOffline] adds over REST, as if they joined on
 /// another device.
 const String _syncMemberUid = 'e2e-sync-member';
@@ -2899,6 +2942,13 @@ Future<void> _moneyAccounts(
 /// The shared fund [_funds] creates.
 const String _fundName = 'Quỹ chi tiêu nhà';
 
+/// The owner's private fund [_funds] creates, then deletes (Story 6.1).
+const String _privateFundName = 'Quỹ riêng E2E';
+
+/// The owner's second private fund [_funds] creates, then deletes
+/// (Story 6.1).
+const String _secondPrivateFundName = 'Quỹ dự phòng E2E';
+
 /// Expects S29 with the fund [_funds] created.
 void _expectFunds(WidgetTester tester) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
@@ -2919,6 +2969,35 @@ void _expectFunds(WidgetTester tester) {
 ///    opened, "Bỏ lưu trữ" brings it back.
 /// 4. The server has the "Quỹ" group (`default_for_type: fund`) and the
 ///    account (`type: fund`) in it, not hidden.
+/// 5. Story 6.1: "Tạo Quỹ" with "Phạm vi" Riêng, a name and 200.000 makes
+///    a private fund: S29 shows its card with the `private-fund-badge` and
+///    the total with it (`18d-private-fund`). Story 6.2: an expense of
+///    50.000 from it through S11 lowers the fund and the S29 total, and is
+///    on the server in the owner's private zone, not in the shared book
+///    (`18e-private-fund-expense`). "Điều chỉnh số dư" on its S26 lands in
+///    the private zone (`18e2-private-fund-adjusted`), and a transfer from
+///    the shared fund to it is `pf:` in the shared book with its side in
+///    the private zone (`18e3-transfer-to-own-fund`); both are deleted
+///    again. Story 6.3: S12 of the transfer to Lan keeps the destination
+///    locked for its creator (`18f2-member-fund-locked`), and a transfer
+///    Lan makes into the owner's funds is pinned to the default receiving
+///    fund (`18f3-transfer-from-member-pinned`). Once Lan is gone, the
+///    destination picker no longer lists her
+///    (`18g3-member-gone-from-picker`). Story 6.5: an expense of 20.000 on
+///    the shared fund moves through S11 into the private fund (the shared
+///    book keeps a `move_out` tombstone without the amount, the private
+///    zone the same ID, `18h-moved-to-private-fund`) and back (`move_in`),
+///    then is deleted. A second private fund makes deleting the default
+///    one ask for a new default (`18i-delete-default-fund`); deleting the
+///    last one warns nobody can transfer to the owner. The later steps see
+///    the ledger as it was.
+/// 6. Story 6.6, with the `removeMember` Command loaded: after the Story
+///    6.3 and 6.4 steps, the owner removes "Lan" through the real Command.
+///    Her private zone is gone on the server (404), the transfer to her
+///    `pf:` alias stays in the shared book, and the book still shows it as
+///    "Quỹ riêng của Lan E2E" with the badge
+///    (`18g2-member-removed-transfer-kept`). Without the Command (CI web),
+///    Lan leaves over REST instead.
 ///
 /// Ends on S21.
 Future<void> _funds(
@@ -3023,7 +3102,790 @@ Future<void> _funds(
   expect(fund['write_op']!['stringValue'], 'update');
   expect(fund['server_updated_at']!['timestampValue'], isA<String>());
 
-  // Back to S21 for the rest of the flow.
+  // 5. A private fund of the owner (Story 6.1), then deleted again.
+  await _tap(tester, find.text(l10n.fundCreate));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
+  await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
+  expect(find.text(l10n.fundFormScopePrivateHelper), findsOneWidget);
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    _privateFundName,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-balance')),
+    '200000',
+  );
+  await tester.pumpAndSettle();
+  final receiving = find.byKey(
+    const ValueKey('account-form-receiving-default'),
+  );
+  await tester.ensureVisible(receiving);
+  await tester.pumpAndSettle();
+  // The first private fund is the default receiving fund: on and locked.
+  expect(tester.widget<SwitchListTile>(receiving).value, isTrue);
+  expect(tester.widget<SwitchListTile>(receiving).onChanged, isNull);
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_privateFundName));
+  final privateCard = find.ancestor(
+    of: find.text(_privateFundName),
+    matching: find.byType(AccountCard),
+  );
+  expect(
+    find.descendant(of: privateCard, matching: find.byType(PrivateFundBadge)),
+    findsOneWidget,
+  );
+  expect(find.text(money(700000)), findsOneWidget);
+  await takeScreenshot(binding, tester, '18d-private-fund');
+  // The server: the zone document names the fund, and the member takes
+  // private transfers.
+  final scope = container.read(ledgerScopeProvider)!;
+  final privateFund = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _privateFundName);
+  final zonePath =
+      '$householdsCollection/$householdId/private/${scope.membershipId}';
+  final memberPath =
+      '$householdsCollection/$householdId/$membersCollection/${scope.uid}';
+  final zoneCreated = await _readFieldsWhere(
+    zonePath,
+    (fields) =>
+        fields['default_receiving_fund_id']?['stringValue'] == privateFund.id,
+  );
+  expect(
+    zoneCreated?['default_receiving_fund_id']?['stringValue'],
+    privateFund.id,
+  );
+  final accepting = await _readFieldsWhere(
+    memberPath,
+    (fields) => fields['accepts_private_transfers']?['booleanValue'] == true,
+  );
+  expect(accepting?['accepts_private_transfers']?['booleanValue'], isTrue);
+  expect(accepting?['private_receiving_currency']?['stringValue'], 'VND');
+
+  // Story 6.2: an expense of 50.000 from the private fund through S11.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(5), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  final categoryPicker = find.byType(CategoryPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  final accountPicker = find.byType(AccountPickerSheet);
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(
+    tester,
+    find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
+  );
+  expect(find.text(l10n.recordSaveAmount(money(50000))), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(50000))),
+  );
+  // S29: the fund and the total are down by 50.000.
+  container.read(routerProvider).go(AppRoutes.funds);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(money(650000)));
+  expect(
+    find.descendant(of: privateCard, matching: find.text(money(150000))),
+    findsOneWidget,
+  );
+  // The server: the expense is in the owner's private zone, not in the
+  // shared book.
+  final privateTransactions = await _readLedgerDocs(
+    householdId,
+    'private/${scope.membershipId}/transactions',
+    1,
+  );
+  final privateExpense = privateTransactions.singleWhere(
+    (doc) => doc['account_id']?['stringValue'] == privateFund.id,
+  );
+  expect(privateExpense['kind']!['stringValue'], 'expense');
+  expect(privateExpense['amount']!['integerValue'], '50000');
+  expect(privateExpense['created_by']!['stringValue'], scope.uid);
+  final sharedTransactions = await _readLedgerDocs(
+    householdId,
+    'transactions',
+    0,
+  );
+  expect(
+    sharedTransactions.where(
+      (doc) => doc['account_id']?['stringValue'] == privateFund.id,
+    ),
+    isEmpty,
+  );
+  await takeScreenshot(binding, tester, '18e-private-fund-expense');
+
+  // Story 6.2: "Điều chỉnh số dư" on S26 of the private fund, from 150.000
+  // to 180.000: the adjustment lands in the owner's private zone, and its
+  // row is tagged "Điều chỉnh". Deleted again on S12 afterwards.
+  final privateDetailBalance = find.byKey(
+    const ValueKey('account-detail-balance'),
+  );
+  container
+      .read(routerProvider)
+      .go(AppRoutes.accountDetail(AppDestination.home, privateFund.id));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: privateDetailBalance,
+      matching: find.text(money(150000)),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
+  await _pumpUntilFound(tester, find.byType(BalanceAdjustmentScreen));
+  // The "Đã ghi" snackbar of the expense covers the keypad until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  for (final key in [
+    AmountKey.ofDigit(1),
+    AmountKey.ofDigit(8),
+    AmountKey.ofDigit(0),
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  expect(
+    find.text(
+      l10n.balanceAdjustmentDifference(
+        formatSignedMoney(
+          const Money(30000, 'VND'),
+          AmountTone.income,
+          language,
+        ),
+      ),
+    ),
+    findsOneWidget,
+  );
+  await _tap(tester, find.byKey(const ValueKey('balance-adjustment-save')));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: privateDetailBalance,
+      matching: find.text(money(180000)),
+    ),
+  );
+  await _pumpUntilFound(tester, find.text(l10n.bookAdjustmentTag));
+  await takeScreenshot(binding, tester, '18e2-private-fund-adjusted');
+  // The server: the adjustment is in the private zone, not in the shared
+  // book.
+  final privateAdjustment = (await _readLedgerDocs(
+    householdId,
+    'private/${scope.membershipId}/transactions',
+    2,
+  )).singleWhere((doc) => doc['origin']?['stringValue'] == 'adjustment');
+  expect(privateAdjustment['kind']!['stringValue'], 'income');
+  expect(privateAdjustment['account_id']!['stringValue'], privateFund.id);
+  expect(privateAdjustment['amount']!['integerValue'], '30000');
+  expect(
+    (await _readLedgerDocs(
+      householdId,
+      'transactions',
+      0,
+    )).where((doc) => doc['account_id']?['stringValue'] == privateFund.id),
+    isEmpty,
+  );
+  final adjustmentId = privateAdjustment['id']!['stringValue']! as String;
+  container
+      .read(routerProvider)
+      .go(AppRoutes.transactionDetail(AppDestination.book, adjustmentId));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
+  await _readFieldsWhere(
+    '$zonePath/transactions/$adjustmentId',
+    (fields) => fields['write_op']?['stringValue'] == 'delete',
+  );
+
+  // Story 6.2: a transfer of 25.000 from the shared fund to the owner's own
+  // private fund through S11: the shared book holds it with the fund side
+  // `pf:{membership}`, and the private zone the side pinned to the fund, in
+  // the same batch. The book names the fund. Deleted again afterwards.
+  final sharedFundId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _fundName)
+      .id;
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  // The "Đã xoá" snackbar covers the keypad until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  for (final key in [
+    AmountKey.ofDigit(2),
+    AmountKey.ofDigit(5),
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-from')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-$sharedFundId')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-${privateFund.id}')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.recordKindTransfer, money(25000))),
+  );
+  final toOwnFund = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['to_account_id']?['stringValue'] == 'pf:${scope.membershipId}' &&
+        doc['amount']?['integerValue'] == '25000',
+  );
+  expect(toOwnFund['account_id']!['stringValue'], sharedFundId);
+  final toOwnFundId = toOwnFund['id']!['stringValue']! as String;
+  final ownSide = await _readFieldsWhere(
+    '$zonePath/transfer_sides/$toOwnFundId',
+    (fields) => fields['fund_id']?['stringValue'] == privateFund.id,
+  );
+  expect(ownSide?['fund_id']?['stringValue'], privateFund.id);
+  expect(ownSide?['side']?['stringValue'], 'dest');
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.bookTransferSides(_fundName, _privateFundName)),
+  );
+  await takeScreenshot(binding, tester, '18e3-transfer-to-own-fund');
+  container
+      .read(routerProvider)
+      .go(AppRoutes.transactionDetail(AppDestination.book, toOwnFundId));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
+  await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toOwnFundId &&
+        doc['write_op']?['stringValue'] == 'delete',
+  );
+
+  // Story 6.3: "Lan" joins elsewhere and takes private transfers; the owner
+  // sends 30.000 from the shared fund to "Quỹ riêng của Lan" through S11.
+  final lanMembership = await _addSyncMember(
+    householdId,
+    uid: _lanUid,
+    name: _lanName,
+    acceptsPrivateTransfers: true,
+    privateReceivingCurrency: 'VND',
+  );
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  // The "Đã xoá" snackbar of the step before covers the keypad until it
+  // goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  for (final key in [AmountKey.ofDigit(3), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-from')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-$sharedFundId')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+  await _pumpUntilFound(tester, accountPicker);
+  final lanRow = find.byKey(ValueKey('account-picker-member-$lanMembership'));
+  await _pumpUntilFound(tester, lanRow);
+  expect(find.text(l10n.recordMemberFundsSection), findsOneWidget);
+  await _tap(tester, lanRow);
+  final lanFund = l10n.bookPrivateFundOf(_lanName);
+  expect(
+    tester
+        .widget<RecordPickerField>(find.byKey(const ValueKey('record-form-to')))
+        .value,
+    lanFund,
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.recordKindTransfer, money(30000))),
+  );
+  // The book: "Quỹ chi tiêu nhà → Quỹ riêng của Lan" with the badge.
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  final lanRowTitle = find.text(l10n.bookTransferSides(_fundName, lanFund));
+  await _pumpUntilFound(tester, lanRowTitle);
+  expect(
+    find.descendant(
+      of: find.ancestor(of: lanRowTitle, matching: find.byType(TransactionRow)),
+      matching: find.byType(PrivateFundBadge),
+    ),
+    findsOneWidget,
+  );
+  // The server: the shared book holds the transfer with Lan's alias.
+  final toLanDocs = await _readLedgerDocs(householdId, 'transactions', 1);
+  final toLan = toLanDocs.singleWhere(
+    (doc) => doc['to_account_id']?['stringValue'] == 'pf:$lanMembership',
+  );
+  expect(toLan['account_id']!['stringValue'], sharedFundId);
+  expect(toLan['amount']!['integerValue'], '30000');
+  await takeScreenshot(binding, tester, '18f-transfer-to-member-fund');
+  // S12 of that transfer for its creator: "Sửa" and "Xoá", no reason line;
+  // S11 keeps the destination, Lan's fund, locked.
+  final toLanId = toLan['id']!['stringValue']! as String;
+  container
+      .read(routerProvider)
+      .go(AppRoutes.transactionDetail(AppDestination.book, toLanId));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  expect(
+    find.byKey(const ValueKey('transaction-detail-delete')),
+    findsOneWidget,
+  );
+  expect(
+    find.byKey(const ValueKey('transaction-detail-private-reason')),
+    findsNothing,
+  );
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  final lockedTo = tester.widget<RecordPickerField>(
+    find.byKey(const ValueKey('record-form-to')),
+  );
+  expect(lockedTo.value, lanFund);
+  expect(lockedTo.onTap, isNull);
+  // Screen readers hear why; a lock shows before the value.
+  expect(lockedTo.hint, l10n.recordToMemberFundLocked);
+  expect(lockedTo.locked, isTrue);
+  await takeScreenshot(binding, tester, '18f2-member-fund-locked');
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+
+  // Story 6.3: Lan sends 40.000 from the shared fund to the owner's private
+  // funds (`pf:{owner's membership}`), written over REST as her device
+  // would. The owner's device pins it to the default receiving fund: the
+  // side lands in the owner's private zone, the book names the fund, and
+  // the fund is up by 40.000 on S29. Lan then deletes it again.
+  final fromLanId = newId();
+  await _writeTransferFromLan(
+    householdId,
+    toLan,
+    id: fromLanId,
+    toAccountId: 'pf:${scope.membershipId}',
+    amount: 40000,
+  );
+  final pinned = await _readFieldsWhere(
+    '$zonePath/transfer_sides/$fromLanId',
+    (fields) => fields['fund_id']?['stringValue'] == privateFund.id,
+  );
+  expect(pinned?['fund_id']?['stringValue'], privateFund.id);
+  expect(pinned?['side']?['stringValue'], 'dest');
+  expect(pinned?['created_by']?['stringValue'], scope.uid);
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.bookTransferSides(_fundName, _privateFundName)),
+  );
+  container.read(routerProvider).go(AppRoutes.funds);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: privateCard, matching: find.text(money(190000))),
+  );
+  await takeScreenshot(binding, tester, '18f3-transfer-from-member-pinned');
+  await _writeTransferFromLan(
+    householdId,
+    toLan,
+    id: fromLanId,
+    toAccountId: 'pf:${scope.membershipId}',
+    amount: 40000,
+    deleted: true,
+  );
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: privateCard, matching: find.text(money(150000))),
+  );
+
+  // Story 6.4: Lan's own private fund and an expense in it, written to her
+  // private zone on the server as her device would write them (skipping
+  // the rules, as a seed does). The
+  // owner's device never reads them: Home and the book show neither the
+  // note nor the fund's name, only "Quỹ riêng của Lan E2E" on the transfer
+  // and the note "Không gồm Quỹ riêng của người khác".
+  final lanFundId = newId();
+  final lanExpenseId = newId();
+  await _writeLanPrivateExpense(
+    householdId,
+    lanMembership,
+    fundId: lanFundId,
+    expenseId: lanExpenseId,
+    categoryId: privateExpense['category_id']!['stringValue']! as String,
+  );
+  await Future<void>.delayed(const Duration(seconds: 2));
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.textContaining(_lanPrivateNote), findsNothing);
+  expect(find.textContaining(_lanPrivateFundName), findsNothing);
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _pumpUntilFound(tester, lanRowTitle);
+  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.textContaining(_lanPrivateNote), findsNothing);
+  expect(find.textContaining(_lanPrivateFundName), findsNothing);
+  final ownerLedger = container.read(ledgerStoreProvider)!.current.snapshot;
+  expect(ownerLedger.account(lanFundId), isNull);
+  expect(ownerLedger.transaction(lanExpenseId), isNull);
+  await takeScreenshot(binding, tester, '18g-private-fund-sealed');
+  // Story 6.6: the owner removes Lan with the real `removeMember`. Her
+  // private zone is gone for good, the transfer to `pf:{her membership}`
+  // stays in the shared book, and the book still reads "Quỹ riêng của Lan
+  // E2E" with the badge. Without the Command (CI web), Lan leaves over
+  // REST, as the flow had no such member.
+  if (await _commandIsLoaded(removeMemberCommand)) {
+    await FirebaseFunctions.instanceFor(region: functionsRegion)
+        .httpsCallable(removeMemberCommand)
+        .call<Object?>(
+          removeMemberPayload(householdId: householdId, memberUid: _lanUid),
+        );
+    final lanZone = '$householdsCollection/$householdId/private/$lanMembership';
+    for (final path in [
+      '$lanZone/accounts/$lanFundId',
+      '$lanZone/transactions/$lanExpenseId',
+    ]) {
+      final response = await http.get(
+        Uri.parse('$_firestoreRest/$path'),
+        headers: _ownerHeaders,
+      );
+      expect(response.statusCode, 404, reason: '$path: ${response.body}');
+    }
+    final keptDocs = await _readLedgerDocs(householdId, 'transactions', 1);
+    expect(
+      keptDocs.where(
+        (doc) => doc['to_account_id']?['stringValue'] == 'pf:$lanMembership',
+      ),
+      hasLength(1),
+    );
+    final lan = await _readDocument(
+      '$householdsCollection/$householdId/$membersCollection/$_lanUid',
+    );
+    expect(lan['status']!['stringValue'], 'removed');
+    // Wait until the device itself sees Lan removed before checking the book.
+    await container
+        .read(membersRepositoryProvider)
+        .watchMembers(householdId)
+        .firstWhere(
+          (members) => members.any(
+            (m) => m.uid == _lanUid && m.status == MemberStatus.removed,
+          ),
+        )
+        .timeout(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+    container.read(routerProvider).go(AppRoutes.book);
+    await _pumpUntilFound(tester, find.byType(BookBody));
+    await _pumpUntilFound(tester, lanRowTitle);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: lanRowTitle,
+          matching: find.byType(TransactionRow),
+        ),
+        matching: find.byType(PrivateFundBadge),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining(l10n.bookOthersPrivateFund), findsNothing);
+    await takeScreenshot(binding, tester, '18g2-member-removed-transfer-kept');
+  } else {
+    await _setStatus(householdId, _lanUid, 'removed');
+    await _setMembershipStatus(householdId, lanMembership, 'removed');
+    await container
+        .read(membersRepositoryProvider)
+        .watchMembers(householdId)
+        .firstWhere(
+          (members) => members.any(
+            (m) => m.uid == _lanUid && m.status == MemberStatus.removed,
+          ),
+        )
+        .timeout(const Duration(seconds: 20));
+  }
+  // Stories 6.3 and 6.6: Lan no longer takes transfers, so the destination
+  // picker of a new transfer has no "Quỹ riêng của Lan E2E" any more.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+  await _pumpUntilFound(tester, accountPicker);
+  expect(find.byKey(ValueKey('account-picker-$sharedFundId')), findsOneWidget);
+  expect(
+    find.byKey(ValueKey('account-picker-member-$lanMembership')),
+    findsNothing,
+  );
+  expect(find.text(l10n.recordMemberFundsSection), findsNothing);
+  await takeScreenshot(binding, tester, '18g3-member-gone-from-picker');
+  await _tap(
+    tester,
+    find.descendant(of: accountPicker, matching: find.text(l10n.commonClose)),
+  );
+  expect(accountPicker, findsNothing);
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+
+  // Story 6.5: the owner records an expense of 20.000 on the shared fund,
+  // then moves it into their private fund and back through S11. Each move
+  // keeps the ID: a tombstone where it was, the document where it goes.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(2), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-$sharedFundId')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(20000))),
+  );
+  final toMove = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .transactions
+      .singleWhere(
+        (tx) =>
+            tx is Expense &&
+            tx.deletedAt == null &&
+            tx.amount.minor == 20000 &&
+            tx.account == AccountRef.owned(sharedFundId),
+      );
+  final movedPath = '$zonePath/transactions/${toMove.id}';
+  Future<void> moveTo(Finder account) async {
+    await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+    await _pumpUntilFound(tester, accountPicker);
+    await _tap(tester, account);
+    await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+    await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  }
+
+  container
+      .read(routerProvider)
+      .go(AppRoutes.transactionDetail(AppDestination.book, toMove.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  // S11 offers the private fund to the expense the owner recorded.
+  await moveTo(
+    find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
+  );
+  final tombstone = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'move_out',
+  );
+  expect(tombstone['moved']!['booleanValue'], isTrue);
+  expect(tombstone.containsKey('amount'), isFalse);
+  expect(tombstone.containsKey('account_id'), isFalse);
+  expect(tombstone.containsKey('note'), isFalse);
+  final inPrivate = await _readFieldsWhere(
+    movedPath,
+    (fields) => fields['write_op']?['stringValue'] == 'create',
+  );
+  expect(inPrivate?['account_id']?['stringValue'], privateFund.id);
+  expect(inPrivate?['amount']?['integerValue'], '20000');
+  expect(inPrivate?['created_by']?['stringValue'], scope.uid);
+  await takeScreenshot(binding, tester, '18h-moved-to-private-fund');
+
+  // Back to the shared fund: over the tombstone of the shared book.
+  await moveTo(find.byKey(ValueKey('account-picker-$sharedFundId')));
+  final movedBack = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'move_in',
+  );
+  expect(movedBack['account_id']!['stringValue'], sharedFundId);
+  expect(movedBack['amount']!['integerValue'], '20000');
+  expect(movedBack.containsKey('moved'), isFalse);
+  final leftPrivate = await _readFieldsWhere(
+    movedPath,
+    (fields) => fields['write_op']?['stringValue'] == 'move_out',
+  );
+  expect(leftPrivate?['moved']?['booleanValue'], isTrue);
+  // Deleted again, so the rest of the flow sees the ledger it had.
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
+  await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'delete',
+  );
+  container.read(routerProvider).go(AppRoutes.funds);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_privateFundName));
+
+  // Story 6.1: a second private fund, not the default: its "Quỹ nhận mặc
+  // định" switch is off and can be turned on.
+  await _tap(tester, find.text(l10n.fundCreate));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  // The "Đã xoá" snackbar of the step before covers "Lưu" until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
+  await _tap(tester, find.byKey(const ValueKey('account-form-scope')));
+  await _tap(tester, find.text(l10n.fundFormScopePrivate).last);
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    _secondPrivateFundName,
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-balance')),
+    '100000',
+  );
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(receiving);
+  await tester.pumpAndSettle();
+  expect(tester.widget<SwitchListTile>(receiving).value, isFalse);
+  expect(tester.widget<SwitchListTile>(receiving).onChanged, isNotNull);
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_secondPrivateFundName));
+  final secondFund = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _secondPrivateFundName);
+  expect(
+    container
+        .read(ledgerStoreProvider)!
+        .current
+        .snapshot
+        .privateZone
+        ?.defaultReceivingFundId,
+    privateFund.id,
+  );
+
+  // Deleting the default receiving fund while another private fund is
+  // left: "Xoá" stays off until a new default is chosen.
+  final deletePrivate = find.byKey(const ValueKey('account-form-delete'));
+  await _tap(tester, find.text(_privateFundName));
+  await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
+  await tester.ensureVisible(deletePrivate);
+  await tester.pumpAndSettle();
+  await _tap(tester, deletePrivate);
+  final newReceiving = find.byKey(
+    const ValueKey('account-delete-new-receiving'),
+  );
+  await _pumpUntilFound(tester, newReceiving);
+  final confirmDelete = find.byKey(const ValueKey('account-delete-confirm'));
+  expect(tester.widget<TextButton>(confirmDelete).onPressed, isNull);
+  expect(
+    find.byKey(const ValueKey('account-delete-no-receiving')),
+    findsNothing,
+  );
+  await _tap(tester, newReceiving);
+  await _tap(tester, find.text(_secondPrivateFundName).last);
+  expect(tester.widget<TextButton>(confirmDelete).onPressed, isNotNull);
+  await takeScreenshot(binding, tester, '18i-delete-default-fund');
+  await _tap(tester, confirmDelete);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_secondPrivateFundName));
+  expect(find.text(_privateFundName), findsNothing);
+  // The server: the second fund is the default now, and the member still
+  // takes private transfers.
+  final zoneMoved = await _readFieldsWhere(
+    zonePath,
+    (fields) =>
+        fields['default_receiving_fund_id']?['stringValue'] == secondFund.id,
+  );
+  expect(
+    zoneMoved?['default_receiving_fund_id']?['stringValue'],
+    secondFund.id,
+  );
+  final stillAccepting = await _readFieldsWhere(
+    memberPath,
+    (fields) => fields['accepts_private_transfers']?['booleanValue'] == true,
+  );
+  expect(stillAccepting?['accepts_private_transfers']?['booleanValue'], isTrue);
+
+  // Deleting the last one warns that nobody can transfer to the owner.
+  await _tap(tester, find.text(_secondPrivateFundName));
+  await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
+  await tester.ensureVisible(deletePrivate);
+  await tester.pumpAndSettle();
+  await _tap(tester, deletePrivate);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-delete-no-receiving')),
+  );
+  expect(newReceiving, findsNothing);
+  await _tap(tester, confirmDelete);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_fundName));
+  expect(find.text(_privateFundName), findsNothing);
+  expect(find.text(_secondPrivateFundName), findsNothing);
+  // The server: no default receiving fund any more, and the member no
+  // longer takes private transfers.
+  final zoneEmptied = await _readFieldsWhere(
+    zonePath,
+    (fields) =>
+        fields['default_receiving_fund_id']?.containsKey('nullValue') ?? false,
+  );
+  expect(
+    zoneEmptied?['default_receiving_fund_id']?.containsKey('nullValue'),
+    isTrue,
+  );
+  final notAccepting = await _readFieldsWhere(
+    memberPath,
+    (fields) => fields['accepts_private_transfers']?['booleanValue'] == false,
+  );
+  expect(notAccepting?['accepts_private_transfers']?['booleanValue'], isFalse);
+
+  // Back to S21 for the rest of the flow, once the "Đã xoá" snackbar has
+  // gone so it covers nothing there.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   container.read(routerProvider).go(AppRoutes.householdMembers);
   await _pumpUntilFound(tester, find.byType(MembersScreenBody));
 }
@@ -3268,7 +4130,16 @@ Future<void> _recordTransactions(
   await _pumpUntilFound(tester, find.byType(RecordFormScreen));
   expect(find.byType(AppBottomNav), findsNothing);
   expect(find.text(l10n.recordFormTitle), findsOneWidget);
-  expect(find.text('Ví E2E'), findsOneWidget);
+  // The owner's latest live transaction is the transfer from the shared
+  // fund to Lan's private funds (Story 6.3, [_funds]).
+  expect(
+    tester
+        .widget<RecordPickerField>(
+          find.byKey(const ValueKey('record-form-account')),
+        )
+        .value,
+    _fundName,
+  );
   await takeScreenshot(binding, tester, '20a-record-form');
 
   // 2. 350000 + 42000 on the keypad, "Ăn uống", "Ví E2E", then save.
@@ -3541,9 +4412,12 @@ Future<void> _recordTransfer(
   );
   expect(find.byType(RecordFormScreen), findsNothing);
   await takeScreenshot(binding, tester, '21d-transfer-saved');
+  // The flow has other transfers by now (Story 6.3, [_funds]).
   final transfer = await _readTransactionWhere(
     householdId,
-    (doc) => doc['kind']?['stringValue'] == 'transfer',
+    (doc) =>
+        doc['kind']?['stringValue'] == 'transfer' &&
+        doc['amount']?['integerValue'] == '2000000',
   );
   final transferId = transfer['id']!['stringValue']! as String;
   expect(transfer['amount']!['integerValue'], '2000000');
@@ -3607,7 +4481,8 @@ Future<void> _book(
       );
   final expense = only((t) => t is Expense && t.amount.minor == 392000);
   final income = only((t) => t is Income && t.amount.minor == 5000000);
-  final transfer = only((t) => t is Transfer);
+  // The transfer of Story 3.9; the flow has others (Story 6.3, [_funds]).
+  final transfer = only((t) => t is Transfer && t.amount.minor == 2000000);
   final walletId = snapshot.accounts
       .singleWhere((account) => account.name == 'Ví E2E')
       .id;
@@ -3993,8 +4868,9 @@ Future<void> _editDeleteRestore(
   // 4b. The transfer of Story 3.9 and its fee: "Sửa" changes the fee to
   // 5.500; "Xoá" says the fee goes with it, "Huỷ" keeps both, confirmed
   // both are deleted; "Khôi phục" in the trash brings both back.
+  // The flow has other transfers too (Story 6.3, [_funds]).
   final transfer = snapshot.transactions.singleWhere(
-    (t) => t.deletedAt == null && t is Transfer,
+    (t) => t.deletedAt == null && t is Transfer && t.amount.minor == 2000000,
   );
   final feeId = transferFeeId(transfer.id);
   await openBookRow(transfer.id);
@@ -5737,6 +6613,24 @@ Future<void> _export(
   for (final id in rows) {
     expect(lines.where((line) => line.endsWith(',$id')), hasLength(1));
   }
+  // Story 6.4: the transfer to Lan's private funds (Story 6.3) is "Quỹ
+  // riêng" in the file, never with a name or her membership ID.
+  final toMemberFunds = [
+    for (final transaction in shown)
+      if (transaction case final Transfer transfer
+          when transfer.to is PrivateFundOf)
+        transfer,
+  ];
+  expect(toMemberFunds, isNotEmpty);
+  final csvText = [for (final file in csv) utf8.decode(file.bytes)].join('\n');
+  for (final transfer in toMemberFunds) {
+    final line = lines.singleWhere((line) => line.endsWith(',${transfer.id}'));
+    expect(line, contains(',${l10n.exportPrivateFund},'));
+    final membershipId = (transfer.to as PrivateFundOf).membershipId;
+    expect(csvText, isNot(contains(membershipId)));
+  }
+  expect(csvText, isNot(contains(l10n.bookPrivateFundOf(_lanName))));
+  expect(csvText, isNot(contains(l10n.bookPrivateFundOf('').trim())));
 
   // 3. Báo cáo › Xuất, Excel: one workbook of four sheets.
   await goTab(AppDestination.reports);
@@ -5807,6 +6701,29 @@ Future<void> _export(
     {for (final transaction in ledger.transactions) transaction.id},
   );
   expect(accountBalances(read), accountBalances(ledger));
+  // Story 6.4: the transfer to Lan's private funds is `pf:<n>`, never her
+  // membership ID or name; the exporter's own private fund (Story 6.1,
+  // deleted since) is in the file, in the private zone.
+  final jsonText = utf8.decode(json.bytes);
+  final document = jsonDecode(jsonText) as Map<String, Object?>;
+  Iterable<Map<String, Object?>> entities(String key) =>
+      (document[key]! as List<Object?>).cast<Map<String, Object?>>();
+  for (final transfer in toMemberFunds) {
+    final stored = entities('transactions')
+        .singleWhere((item) => item['id'] == transfer.id);
+    expect(stored['to_account_id'], startsWith(privateFundAliasPrefix));
+    final membershipId = (transfer.to as PrivateFundOf).membershipId;
+    expect(jsonText, isNot(contains(membershipId)));
+  }
+  expect(jsonText, isNot(contains(l10n.bookPrivateFundOf(_lanName))));
+  expect(jsonText, isNot(contains(l10n.bookPrivateFundOf('').trim())));
+  final ownFunds = entities('accounts')
+      .where((item) => item['name'] == _privateFundName);
+  expect(ownFunds, isNotEmpty);
+  expect(ownFunds.map((item) => item['zone']), everyElement('private'));
+  // Its only private fund is deleted, so it has no default receiving fund.
+  expect(document.containsKey('default_receiving_fund_id'), isTrue);
+  expect(document['default_receiving_fund_id'], isNull);
 
   // Back to the hub.
   router.go(AppRoutes.household);
@@ -6333,6 +7250,9 @@ Future<void> _publicDeletePage(
   final freshUid = await _signUpOnAuthEmulator(freshEmail, freshPassword);
   await tester.enterText(fields.at(0), freshEmail);
   await tester.enterText(fields.at(1), freshPassword);
+  // A snackbar of the steps before (a failed `deleteAccount` answer of the
+  // Emulator, retried) covers the button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, signIn);
   await _pumpUntilFound(tester, start);
   expect(FirebaseAuth.instance.currentUser?.uid, freshUid);
@@ -7316,11 +8236,175 @@ Future<void> _expectWithinLiveSync(
   expect(find.byType(SnackBar), findsNothing);
 }
 
-/// Adds [_syncMemberUid] to household [householdId] as an active editor,
-/// with a new membership, on the Emulator past the rules, as
-/// `redeemInvite` would (`functions/test/support/members.ts`); returns the
-/// ID of the membership.
-Future<String> _addSyncMember(String householdId) async {
+/// The member Story 6.3 adds to send a transfer to their private funds.
+const String _lanUid = 'e2e-lan';
+
+/// The display name of [_lanUid].
+const String _lanName = 'Lan E2E';
+
+/// The name of the private fund of [_lanUid] (Story 6.4).
+const String _lanPrivateFundName = 'Quỹ bí mật của Lan E2E';
+
+/// The note of the expense in [_lanPrivateFundName] (Story 6.4).
+const String _lanPrivateNote = 'Chi riêng của Lan E2E';
+
+/// Writes the private fund [fundId] ([_lanPrivateFundName]) of membership
+/// [membershipId] ([_lanUid]) and an expense [expenseId] of 77.000 ₫ in it
+/// today, in [categoryId], with the note [_lanPrivateNote], to that
+/// member's private zone of household [householdId] on the Emulator: the
+/// documents her device would write, skipping the rules as a Command or a
+/// seed does (Story 6.4).
+Future<void> _writeLanPrivateExpense(
+  String householdId,
+  String membershipId, {
+  required String fundId,
+  required String expenseId,
+  required String categoryId,
+}) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  final today = DateTime.now();
+  final day = CalendarDay(today.year, today.month, today.day);
+  Map<String, Object?> text(String value) => {'stringValue': value};
+  Map<String, Object?> time(String value) => {'timestampValue': value};
+  Map<String, Object?> stamp() => {
+    'write_op': text('create'),
+    'write_id': text(newId()),
+    'edited_at': time(now),
+    'updated_by': text(_lanUid),
+    'schema_version': {'integerValue': '1'},
+    'created_by': text(_lanUid),
+    'created_at': time(now),
+  };
+  final zone =
+      'projects/$emulatorProjectId/databases/(default)/documents/'
+      '$householdsCollection/$householdId/private/$membershipId';
+  final serverTime = [
+    {'fieldPath': 'server_updated_at', 'setToServerValue': 'REQUEST_TIME'},
+  ];
+  final response = await http.post(
+    Uri.parse('$_firestoreRest:commit'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'writes': [
+        {
+          'update': {
+            'name': '$zone/accounts/$fundId',
+            'fields': {
+              'id': text(fundId),
+              'name': text(_lanPrivateFundName),
+              'type': text('fund'),
+              'initial_balance': {'integerValue': '500000'},
+              'currency': text('VND'),
+              'group_id': {'nullValue': null},
+              'linked_account_id': {'nullValue': null},
+              'include_in_total': {'booleanValue': true},
+              'hidden': {'booleanValue': false},
+              'sort_order': {'integerValue': '0'},
+              'deleted_at': {'nullValue': null},
+              ...stamp(),
+            },
+          },
+          'updateTransforms': serverTime,
+        },
+        {
+          'update': {
+            'name': '$zone/transactions/$expenseId',
+            'fields': {
+              'id': text(expenseId),
+              'kind': text('expense'),
+              'amount': {'integerValue': '77000'},
+              'currency': text('VND'),
+              'occurred_on': text(day.iso),
+              'occurred_at': time(now),
+              'account_id': text(fundId),
+              'category_id': text(categoryId),
+              'note': text(_lanPrivateNote),
+              'tags': {'arrayValue': <String, Object?>{}},
+              'origin': text('normal'),
+              ...stamp(),
+            },
+          },
+          'updateTransforms': serverTime,
+        },
+      ],
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
+
+/// Writes transfer [id] to the shared book of [householdId] on the Emulator
+/// past the rules, as Lan's device would (Story 6.3): the fields of [base]
+/// (a transfer read over REST) with Lan as its creator, [toAccountId] and
+/// [amount]. With [deleted], the stored transfer [id] is deleted instead,
+/// as her "Xoá" would.
+Future<void> _writeTransferFromLan(
+  String householdId,
+  Map<String, Map<String, Object?>> base, {
+  required String id,
+  required String toAccountId,
+  required int amount,
+  bool deleted = false,
+}) async {
+  final now = DateTime.now().toUtc().toIso8601String();
+  Map<String, Object?> text(String value) => {'stringValue': value};
+  Map<String, Object?> time(String value) => {'timestampValue': value};
+  final path = '$householdsCollection/$householdId/transactions/$id';
+  final stored = deleted ? await _readDocument(path) : base;
+  final fields = <String, Object?>{
+    ...stored,
+    'id': text(id),
+    'to_account_id': text(toAccountId),
+    'amount': {'integerValue': '$amount'},
+    'updated_by': text(_lanUid),
+    'write_id': text(newId()),
+    'write_op': text(deleted ? 'delete' : 'create'),
+    'edited_at': time(now),
+    'deleted_at': deleted ? time(now) : {'nullValue': null},
+    if (!deleted) ...{
+      'created_by': text(_lanUid),
+      'created_at': time(now),
+      'occurred_at': time(now),
+    },
+  }..remove('server_updated_at');
+  final response = await http.post(
+    Uri.parse('$_firestoreRest:commit'),
+    headers: _ownerHeaders,
+    body: jsonEncode({
+      'writes': [
+        {
+          'update': {
+            'name':
+                'projects/$emulatorProjectId/databases/(default)/documents/'
+                '$path',
+            'fields': fields,
+          },
+          'updateTransforms': [
+            {
+              'fieldPath': 'server_updated_at',
+              'setToServerValue': 'REQUEST_TIME',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  expect(response.statusCode, 200, reason: response.body);
+}
+
+/// Adds [uid] (by default [_syncMemberUid], named [name]) to household
+/// [householdId] as an active editor, with a new membership, on the
+/// Emulator past the rules, as `redeemInvite` would
+/// (`functions/test/support/members.ts`); with [acceptsPrivateTransfers],
+/// the member takes transfers into their private funds in
+/// [privateReceivingCurrency] (Story 6.3), as their app would publish it.
+/// Returns the ID of the membership.
+Future<String> _addSyncMember(
+  String householdId, {
+  String uid = _syncMemberUid,
+  String name = _syncMemberName,
+  bool acceptsPrivateTransfers = false,
+  String? privateReceivingCurrency,
+}) async {
   final membershipId = newId();
   final now = DateTime.now().toUtc().toIso8601String();
   final household = '$householdsCollection/$householdId';
@@ -7332,7 +8416,7 @@ Future<String> _addSyncMember(String householdId) async {
     body: jsonEncode({
       'fields': {
         'id': {'stringValue': membershipId},
-        'uid': {'stringValue': _syncMemberUid},
+        'uid': {'stringValue': uid},
         'status': {'stringValue': 'active'},
         'created_at': {'timestampValue': now},
       },
@@ -7342,19 +8426,25 @@ Future<String> _addSyncMember(String householdId) async {
   final member = await http.post(
     Uri.parse(
       '$_firestoreRest/$household/$membersCollection'
-      '?documentId=$_syncMemberUid',
+      '?documentId=$uid',
     ),
     headers: _ownerHeaders,
     body: jsonEncode({
       'fields': {
-        'uid': {'stringValue': _syncMemberUid},
+        'uid': {'stringValue': uid},
         'role': {'stringValue': 'editor'},
         'status': {'stringValue': 'active'},
         'membership_id': {'stringValue': membershipId},
         'write_locked': {'booleanValue': false},
         'is_child': {'booleanValue': false},
-        'display_name': {'stringValue': _syncMemberName},
+        'display_name': {'stringValue': name},
         'joined_at': {'timestampValue': now},
+        if (acceptsPrivateTransfers)
+          'accepts_private_transfers': {'booleanValue': true},
+        'private_receiving_currency': ?switch (privateReceivingCurrency) {
+          final currency? => {'stringValue': currency},
+          null => null,
+        },
       },
     }),
   );
