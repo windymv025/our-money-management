@@ -257,7 +257,10 @@ every subagent you start: put them in each subagent's prompt):
   this script runs them right after this session and starts a fix session if one fails. Run only the tests that
   cover the files you changed (flutter test test/<path>_test.dart ..., node --test <file>), plus flutter analyze.
 - Goldens: update only the Windows goldens of the screens you changed (flutter test --update-goldens <file>). Never
-  generate Linux goldens (WSL or Docker) here; the epic QA step does that once for the whole epic."
+  generate Linux goldens (WSL or Docker) here; the epic QA step does that once for the whole epic.
+- Always run the story's own review step (step-04): it is where the work gets committed. Even if you skip any part of
+  it, end with every change committed (English, Conventional Commits, naming the story) and a clean working tree;
+  this script stops on uncommitted changes."
 fi
 
 # ------------------------------------------------------------------ steps
