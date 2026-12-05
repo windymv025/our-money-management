@@ -4955,6 +4955,8 @@ Future<void> _editDeleteRestore(
   expect(feeEdited['write_op']!['stringValue'], 'update');
   expect(feeEdited['fee_of']!['stringValue'], transfer.id);
 
+  // The "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteBodyWithFee));
   await takeScreenshot(binding, tester, '23c2-delete-transfer-confirm');
@@ -7150,17 +7152,7 @@ Future<void> _deleteAccount(
   await takeScreenshot(binding, tester, '34c-delete-account-step-2');
   await _tap(tester, confirm);
 
-  // The device is cleared and the app is on S1.
-  await _pumpUntilFound(
-    tester,
-    find.byType(SignInScreen),
-    timeout: const Duration(seconds: 90),
-  );
-  expect(FirebaseAuth.instance.currentUser, isNull);
-  await takeScreenshot(binding, tester, '34d-account-deleted');
   final rest = FirestoreRest(_emulator.emulatorHost!);
-  final user = await rest.get('$usersCollection/$uid');
-  expect(user?['deleted_at'], isNotNull);
 
   // The job ends `done`, the Auth account gone with it. As for "Xoá Hộ"
   // (see [_deleteTestHousehold]), the Firestore Emulator can fail the
@@ -7193,6 +7185,17 @@ Future<void> _deleteAccount(
     );
     debugPrint('$job still running: sent it again, $answer');
   }
+
+  // The device is cleared and the app is on S1.
+  await _pumpUntilFound(
+    tester,
+    find.byType(SignInScreen),
+    timeout: const Duration(seconds: 90),
+  );
+  expect(FirebaseAuth.instance.currentUser, isNull);
+  await takeScreenshot(binding, tester, '34d-account-deleted');
+  final user = await rest.get('$usersCollection/$uid');
+  expect(user?['deleted_at'], isNotNull);
 }
 
 /// Calls the Command [name] with [data] on the Functions Emulator as the
