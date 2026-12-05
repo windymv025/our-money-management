@@ -416,6 +416,8 @@ components:
     categoryTileMinHeight: 72px
     categoryIconSize: 40px
     categoryIconBackground: '{colors.surface-container-high}'
+    categoryIconGlyphSize: 22px
+    categoryIconSet: phosphor-duotone
     privateDestinationIcon: lock
   collapsible-field:
     headerMinHeight: 48px
@@ -1075,7 +1077,8 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 
 **Nền chung**
 - **focus-ring** — mọi phần tử tương tác (hàng, hàng bảng, chip, phím số, đoạn chọn, mục nav, nút ‹ ›, ô chọn, ô nhập) hiện vòng này khi nhận tiêu điểm bàn phím: vòng trong 2px `{colors.surface}` + vòng ngoài 2px `{colors.on-surface}`, bo theo thành phần + 4px. Hai tông nên đọc được cả trên nền sáng lẫn trên phần tử nền jade (`filter-chip-active`, mục sidebar đang chọn, nút chính). Không thay vòng này bằng đổi màu nền.
-- **Icon** — Material Symbols Outlined; biểu tượng tô đặc chỉ cho trạng thái đang chọn.
+- **Icon** — Material Symbols **Rounded** (package `material_symbols_icons`), weight 300, grade 0, fill 0; fill 1 chỉ cho trạng thái đang chọn (mục bottom-nav, sidebar, đoạn chọn đang chọn). Cỡ theo từng thành phần (24 mặc định). Không dùng `Icons.*` của Flutter. Ngoại lệ duy nhất: icon Danh mục (xem `category-icon`).
+- **category-icon** — icon Danh mục là Phosphor **duotone** (package `phosphor_flutter`) trong vòng tròn 40px `{colors.surface-container-high}`; glyph 22px, nét chính `{colors.on-surface-variant}`, lớp phụ `{colors.primary}` độ mờ 0.20 `[ASSUMPTION]`. Danh mục chưa có icon (hoặc khoá icon lạ): chữ cái đầu như hiện nay. Chuyển khoản: `swap_horiz` (Symbols Rounded) trên `{colors.surface-container-highest}`.
 - **button-primary** — tối đa một nút chính mỗi màn. Biến thể nút Lưu: rộng hết, nhãn `{typography.headline-sm}` kèm số tiền đã hiểu, neo trong thanh dính đáy. Tắt: nền `disabledBackground`, chữ `disabledForeground`, không bóng; vẫn nhận tiêu điểm để đọc được lý do.
 - **button-text** — hành động phụ và nút trong hộp thoại. Hành động phá huỷ (Xoá) dùng `destructiveForeground` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu.
 - **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm). Nhãn luôn hiện phía trên giá trị, không dùng placeholder thay nhãn. Có viền `{colors.outline}`; tiêu điểm: viền 2px `{colors.primary}`; lỗi: viền `{colors.error}` + `field-error` bên dưới.
@@ -1136,6 +1139,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Tài khoản tiền* — danh sách theo nhóm (`groupHeaderTypography`), mỗi hàng tên + Số dư (`rowSecondary`; Số dư âm có `−` và `{colors.expense-text}`), mục đang chọn có `check`. Quỹ nằm cùng danh sách trong nhóm của nó. Ở Đích, Tài khoản tiền đang là Nguồn vẫn hiện nhưng tắt.
   - *Đích Quỹ riêng của người khác* (chỉ ở Đích của Chuyển khoản) — nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng: khoá + "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư". Không có Số dư.
   - Có ô tìm (`text-field`) khi danh sách dài hơn một màn `[ASSUMPTION]`.
+- **category-icon-picker** — trong form tạo/sửa Danh mục (S30): hàng "Icon" hiện icon hiện tại; chạm mở sheet lưới 6 cột (điện thoại) / 8 cột (rộng) các icon tuyển sẵn, chia nhóm (Ăn uống, Đi lại, Nhà cửa, Mua sắm, Sức khoẻ, Giáo dục, Giải trí, Gia đình, Thu nhập, Khác); ô 48×48, ô đang chọn viền 2px `{colors.primary}` + huy hiệu `check`; có ô "Không icon" (chữ cái đầu). Có ô tìm theo tên icon (vi, en). Mỗi ô có nhãn cho trình đọc màn hình (tên icon theo ngôn ngữ app).
 - **date-time-field** — "Hôm nay, 14:32"; nút ‹ › lùi/tiến một ngày; chạm giá trị mở bộ chọn ngày/giờ của hệ thống.
 - **text-field** cho Ghi chú, nhiều dòng (tối đa 3 dòng hiện), kèm **note-suggestion**: danh sách gợi ý nổi ngay dưới ô, tối đa 5 hàng, phần khớp in đậm.
 - **input-chip** — chip "Tag" và "Ảnh" thu gọn cạnh nhau dưới Ghi chú; có viền `{colors.outline}`; khi có giá trị: "Tag · 2", "Ảnh · 3".
@@ -1193,7 +1197,7 @@ Mọi mục còn mở có owner và điều kiện xem lại ở bảng giả đ
 **Còn mở**
 
 - **O-4 `primary-container` trùng `primary`** — chip lọc đang chọn và mục sidebar đang chọn trông như nút chính. Giữ, hay dùng `{colors.primary-fixed}` / `{colors.on-primary-fixed-variant}` (7.25:1)? Focus ring hai tông đã xử lý vấn đề tiêu điểm; còn lại là thẩm mỹ.
-- **O-8 Nền icon Danh mục** — trung tính `{colors.surface-container-high}` `[ASSUMPTION]`.
+- **O-8 Nền icon Danh mục** — trung tính `{colors.surface-container-high}`; glyph Phosphor duotone, lớp phụ `{colors.primary}` 0.20 `[ASSUMPTION]` — xem lại trên bản dev sau Story 4.9 (sáng và tối).
 - **O-10 Màu gờ Ghi chú theo ngày** — `[ASSUMPTION]` tạm: sáu màu `accentPalette` của `{components.day-note-card}`. Xem lại khi làm S15.
 
 **Đã đóng**

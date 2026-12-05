@@ -1050,7 +1050,7 @@ UX-DR27: **Quy tắc dấu số tiền.** Thu `+`; Chi `−` (U+2212, không dù
 
 ##### E. Components
 
-UX-DR28: **Icon set.** Material Symbols Outlined; biểu tượng tô đặc (filled) chỉ dùng cho trạng thái đang chọn. (DESIGN §Components "Nền chung", line ~1060)
+UX-DR28: **Icon set.** Material Symbols Rounded (`material_symbols_icons`), weight 300, fill 0; fill 1 chỉ cho trạng thái đang chọn; không dùng `Icons.*` của Flutter; icon Danh mục là ngoại lệ (UX-DR407). (DESIGN §Components "Nền chung"; Sprint Change Proposal 05/12/2026)
 
 UX-DR29: **focus-ring.** Mọi phần tử tương tác (hàng, hàng bảng, chip, phím số, đoạn chọn, mục nav, nút ‹ ›, ô chọn, ô nhập) hiện khi nhận tiêu điểm bàn phím: vòng trong 2px `{colors.surface}` + vòng ngoài 2px `{colors.on-surface}`, radius = radius thành phần + 4px. Phải đọc được trên nền sáng và trên phần tử nền jade (filter-chip-active, mục sidebar đang chọn, nút chính). Không thay bằng đổi màu nền. (DESIGN frontmatter line 213–218; §Components line ~1059)
 
@@ -1596,6 +1596,8 @@ UX-DR403: **UJ-3 Minh đối chiếu cuối kỳ trên laptop** — chuỗi: (1)
 UX-DR404: **UJ-3 ngoại lệ**: Số dư vẫn lệch mà không tìm ra dòng thiếu → Chủ hộ dùng Điều chỉnh số dư (HV-18); đang offline → vẫn ghi được, dòng mới có pill. (EXPERIENCE §Key Flows › UJ-3)
 UX-DR405: **UJ-5 Lan không quên tiền học của Bin** (Người ghi, điện thoại) — chuỗi: (1) Hộ › Giao dịch định kỳ (S32) → "Tạo" → tab Chi 3.000.000 ₫, "Giáo dục › Học phí", Techcombank, ghi chú "Học phí Bin", lặp mỗi 1 tháng vào ngày 10, cách hiện "vào đúng ngày" → Lưu → (2) không có nhắc ngày 9 ở P1 (FR-28 là P2) → (3) tháng 5 mở S32 › Lần lặp sắp tới → dòng tháng 6 → (4) chạm → "Bỏ qua lần này" → hộp thoại "Chỉ bỏ lần 10/06; chuỗi giữ nguyên" → xác nhận → (5) báo cáo tháng 6 không có học phí; lần tháng 7 vẫn trong danh sách sắp tới và tự xuất hiện trong sổ. (EXPERIENCE §Key Flows › UJ-5)
 UX-DR406: **UJ-5 ngoại lệ**: đổi số tiền chỉ một lần → "Sửa lần này", chuỗi không đổi; bỏ qua cũng làm được từ dòng "Sắp tới" trong Sổ khi cách hiện là "từ đầu Kỳ" `[ASSUMPTION]`. UJ-4 và UJ-6 là P3, không thuộc spine. (EXPERIENCE §Key Flows › UJ-5)
+UX-DR407: **category-icon.** Icon Danh mục Phosphor duotone trong vòng tròn 40px `surface-container-high`, glyph 22, nét chính `on-surface-variant`, lớp phụ `primary` 0.20 [ASSUMPTION]; chưa có icon hoặc khoá lạ → chữ cái đầu; Chuyển khoản → `swap_horiz` trên `surface-container-highest`. (DESIGN §Components "Nền chung")
+UX-DR408: **category-icon-picker.** Hàng "Icon" trong form Danh mục (S30) mở sheet lưới 6/8 cột icon tuyển sẵn chia nhóm, ô 48, ô chọn viền `primary` + `check`, ô "Không icon", ô tìm (vi, en), nhãn trình đọc màn hình cho từng ô. (DESIGN §Components)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1811,7 +1813,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
 | FR-11 | Epic 7 | Đa tiền tệ |
-| FR-12 | Epic 3 | Danh mục |
+| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục |
 | FR-13 | Epic 3 (1/2), Epic 6 (2/2) | Quỹ chung + lớp dữ liệu sẵn cho Quỹ riêng (tầng 2) / Quỹ riêng (tầng 3) |
 | FR-14 | Epic 3 | Ghi Giao dịch, phí, số âm, xoá mềm |
 | FR-15 | Epic 3 | Lịch sử sửa |
@@ -1894,7 +1896,7 @@ Mở đầu bằng lõi ghi: domain tiền/Kỳ, hình dạng Giao dịch, `Ledg
 
 ### Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
 Sổ theo Tuần/Tháng/Lịch/Tổng kết, tìm kiếm và lọc, Kỳ tuỳ chỉnh, báo cáo theo Danh mục và Quỹ. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager — trên một **Hộ thử** (P6).
-**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc)
+**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc), FR-12 (icon Danh mục)
 
 **Cổng phát hành**
 
@@ -2945,8 +2947,8 @@ So that danh sách gọn mà Số dư các tài khoản khác vẫn đúng.
 
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
-**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404
+**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc), FR-12 (icon Danh mục) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026)
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3090,6 +3092,66 @@ So that tôi biết mỗi tài khoản, mỗi quỹ, mỗi người đã chi bao
 **Given** công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi" ngay dưới thẻ tóm tắt (mặc định tắt, theo phiên xem)
 **When** bật
 **Then** tóm tắt và breakdown bỏ Giao dịch `origin = adjustment`, chú thích thêm "Đã loại Giao dịch điều chỉnh"; Sổ, Home không đổi (FR-8, UX-DR376)
+
+### Story 4.8: Bộ icon Material Symbols Rounded
+
+As a người dùng OurMoney,
+I want icon trong app nhẹ nhàng, đồng bộ và hiện đại,
+So that app dễ nhìn và trông như một sản phẩm hoàn chỉnh.
+
+**Acceptance Criteria:**
+
+**Given** mọi màn hình đã có
+**When** hiển thị icon
+**Then** icon lấy từ `material_symbols_icons` kiểu Rounded, weight 300, fill 0; không còn `Icons.*` nào trong `lib/` (UX-DR28)
+
+**Given** bottom-nav, sidebar-nav, view-switcher, segmented-tabs, type-selector
+**When** một mục đang chọn
+**Then** icon của mục đó fill 1, các mục khác fill 0; trạng thái chọn vẫn có nền/chữ đậm như cũ, không chỉ dựa vào icon (UX-DR18, UX-DR28)
+
+**Given** bản release Android (`--flavor dev --release`) và web (`flutter build web --release`)
+**When** mở các màn có icon đang chọn
+**Then** fill và weight hiển thị đúng sau tree-shake icon; nếu trục biến thiên mất sau tree-shake thì ghi lại cách xử lý đã chọn trong spec (ví dụ dùng font tĩnh của package) và có test hoặc bước kiểm tay ghi trong Verification
+
+**Given** `tool/check_imports.dart` (hoặc lint tương đương)
+**When** chạy trên `lib/`
+**Then** báo lỗi nếu có `Icons.` của Flutter, để màn mới không quay lại bộ cũ
+
+**Given** golden test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux chụp lại ở bước QA của epic; spine §Stack ghi `material_symbols_icons` 4.2960.0
+
+### Story 4.9: Icon Danh mục Phosphor duotone
+
+As a Chủ hộ,
+I want mỗi Danh mục có icon riêng và tự chọn được icon,
+So that cả nhà nhận ra Danh mục trong Sổ và báo cáo chỉ bằng một cái liếc.
+
+**Acceptance Criteria:**
+
+**Given** Danh mục (`households/{hid}/categories/{id}`)
+**When** lưu
+**Then** có trường `icon`: khoá trong catalog icon Danh mục của app (chuỗi `[a-z0-9-]`, ≤ 40 ký tự) hoặc null; Rules kiểm kiểu và độ dài, chỉ Chủ hộ ghi như các trường khác, có test Rules (FR-12, FR-5)
+
+**Given** Hộ mới tạo qua Command `create_household`
+**When** ghi bộ Danh mục mặc định
+**Then** mỗi Danh mục mặc định có icon phù hợp từ catalog (ví dụ Ăn uống `fork-knife`, Đi lại `bus`, Lương `money`), có test Command (FR-12, FR-44)
+
+**Given** S30, form tạo hoặc sửa Danh mục (Chủ hộ)
+**When** chạm hàng "Icon"
+**Then** mở `category-icon-picker`: lưới icon tuyển sẵn chia nhóm, ô tìm theo tên (vi, en), ô "Không icon"; chọn xong form hiện icon mới, Lưu ghi qua use case hiện có (UX-DR408, FR-12)
+
+**Given** Danh mục có icon
+**When** hiện ở transaction-row, picker-sheet chọn Danh mục, báo cáo theo Danh mục, Thùng rác, Ngân sách
+**Then** `CategoryIcon` vẽ Phosphor duotone theo UX-DR407 ở cả sáng lẫn tối; Danh mục không có icon hoặc khoá lạ (app cũ gặp catalog mới) hiện chữ cái đầu; trình đọc màn hình vẫn bỏ qua icon vì tên luôn đứng cạnh (UX-DR407)
+
+**Given** Hộ đã có từ trước (bản dev)
+**When** mở app sau story này
+**Then** Danh mục cũ không có icon vẫn hiện chữ cái đầu; không có migration tự động gán icon `[ASSUMPTION]`
+
+**Given** catalog icon Danh mục
+**When** build release
+**Then** là map hằng (khoá → `PhosphorIconData` duotone + tên vi/en) trong `presentation/`, để icon được tree-shake; spine §Stack ghi `phosphor_flutter` 2.1.0
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 

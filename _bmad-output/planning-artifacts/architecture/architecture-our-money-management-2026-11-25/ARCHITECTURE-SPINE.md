@@ -425,6 +425,7 @@ flowchart LR
 | flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
+| material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`) | 4.2960.0 / 2.1.0 |
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
 | firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
 | firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
@@ -482,7 +483,7 @@ households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; R
 households/{hid}/invites/{id}
 households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả Quỹ chung
 households/{hid}/account_groups/{id}
-households/{hid}/categories/{id}
+households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null
 households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành
 households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id})
 households/{hid}/attachments/{id}

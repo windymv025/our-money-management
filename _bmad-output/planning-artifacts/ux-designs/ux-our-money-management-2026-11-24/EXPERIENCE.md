@@ -133,7 +133,7 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S27 | Chi tiết thẻ tín dụng (Dư nợ, Số phải trả, Trả góp đang chạy, nút Trả) | biến thể của S26 | như mobile | FR-9, FR-53 | UJ-3, HV-1, HV-15 › S27 · [mockup](mockups/key-credit-card-mobile.html) |
 | S28 | Tài khoản tiền đã xoá (khôi phục) | cuối S24 | cuối S24 | FR-7 | HV-15 |
 | S29 | Quỹ (Quỹ chung + Quỹ riêng của chính mình; nhóm "Đã lưu trữ") | Hộ › Quỹ | Funds | FR-13 | HV-19 |
-| S30 | Danh mục (hai cấp; tạo, sửa, ẩn, sắp xếp) | Hộ › Danh mục | Categories | FR-12 | §Bề mặt kiểu cài đặt |
+| S30 | Danh mục (hai cấp; tạo, sửa, ẩn, sắp xếp; chọn icon) | Hộ › Danh mục | Categories | FR-12 | §Bề mặt kiểu cài đặt |
 | S31 | Mẫu giao dịch + form Mẫu | Hộ › Mẫu; *Sửa* trên hàng Mẫu ở Home | Settings › Templates | FR-16 | HV-20 |
 | S32 | Giao dịch định kỳ: danh sách, form, lần lặp sắp tới, sửa/bỏ qua một lần | Hộ › Giao dịch định kỳ | Settings › Recurring | FR-17 | UJ-5 |
 | S33 | Thùng rác (Giao dịch đã xoá, 30 ngày) | Hộ › Thùng rác | Settings › Trash | FR-14 | §State |
