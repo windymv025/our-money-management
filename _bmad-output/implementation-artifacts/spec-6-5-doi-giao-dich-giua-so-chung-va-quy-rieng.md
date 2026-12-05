@@ -5,7 +5,7 @@ created: '2026-12-05'
 status: 'done'
 baseline_revision: 'f6b0a947aa8460c7c3f0f6b53ccd5b39ab2a903b'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
 warnings: ['oversized']
@@ -160,6 +160,49 @@ deferred: []
     - `[low]` `[reject]` AC2 test bằng tài liệu tổng hợp, chỉ Chi — `LedgerFeed` xử lý xác ghi theo kênh, không theo loại.
     - `[false]` `[reject]` "Không restore được" thiếu kiểm UI — xác ghi không bao giờ vào snapshot/Thùng rác.
 
+### 2026-12-05 — Review pass (follow-up)
+- verdicts: 34 findings — high 0, medium 6, low 23, false 5, maybe-false 0
+- Subagent triển khai của lượt đầu không còn; vá do phiên này làm (Q1–Q6), kiểm bằng test của file đã đổi và thử đột biến.
+- findings:
+  - **Blind:**
+    - `[low]` `[reject]` carried — `movedInto` không so `kind`/`created_at` giữa hai vùng — chỉ ghi tay của chính người tạo; app luôn chép từ `before`.
+    - `[low]` `[reject]` carried — Rules không chặn điều chỉnh số dư hay mục Lịch sử có `before` khi vào sổ chung — chỉ ghi tay của chính người tạo; app (`zoneEditOf`, `_movable`) từ chối.
+    - `[low]` `[reject]` `zoneEditOf` quét mọi Giao dịch (`storedTransferFee`) mỗi dòng bộ chọn và mỗi lần dựng — vòng lặp chỉ chạy khi không có phí ở ID cố định và mọi kiểm rẻ hơn đã qua; vài nghìn phép so mỗi dòng, không đáng kể; vá là thêm cache/tham số.
+    - `[low]` `[patch]` (Q5) Hai doc comment nói "tạo không ghi Lịch sử" nhưng lần chuyển có ghi — sửa `edit_history.dart` `transactionHistory` và `edit_history_section.dart`.
+    - `[medium]` `[patch]` (Q1) Batch chuyển nặng nhất (Chuyển khoản + phí cùng `move_in` + repin; Chuyển khoản `move_in` + phí ở lại vùng riêng + tạo pin, đúng 20 lần tra theo planner) chưa chạy trên Emulator — thêm hai test Rules; cả hai qua trên Emulator.
+    - `[low]` `[reject]` Thiếu test Rules "viewer/khoá ghi không chuyển được" và chuyển Thu — `canRecord` là điều kiện ngoài cùng của mọi `update` Giao dịch, đã có test; luật chuyển không phân biệt loại.
+    - `[low]` `[reject]` Xác ghi của thành viên rời Hộ ở lại mãi — hiếm (rời Hộ); xác ghi lộ ít hơn document đã xoá mềm vốn cũng ở lại; vá cần sửa Command `end_membership`.
+    - `[low]` `[reject]` Pin cũ của Chuyển khoản đã vào vùng riêng vẫn được vòng tự ghim đọc — cần pin `dest` trên Quỹ đã xoá và lần sửa sau khi xoá; tệ nhất là một lần ghi pin vô hại ở vùng của chính mình; vá là thêm guard.
+    - `[low]` `[reject]` Bước e2e `18h` chỉ kiểm document máy chủ, `singleWhere` mong manh, để lại rác — e2e hoãn sang QA epic; hiển thị Lịch sử đã có widget test; trùng số tiền là giả định.
+    - `[false]` `[reject]` Firestore writer xét sai một lần chuyển bị từ chối khi bản đích đã có — `_afterRefusal` đòi mọi write `isTakenIn`; xác ghi `move_out` không phải `creates` nên cần đúng `write_id`; lần chuyển bị từ chối vẫn báo từ chối.
+    - `[low]` `[reject]` Bộ khoá xác ghi nằm ở ba chỗ — trùng lặp vốn có giữa Rules và Dart; test Rules và planner kiểm cả hai phía.
+    - `[low]` `[patch]` (Q6) deferred-work nói chỉ `olderEdit` không ghi `rejected_version`, thực ra mọi lần chuyển bị từ chối — sửa câu chữ dòng đó.
+  - **Edge:**
+    - `[medium]` `[patch]` (Q1) Batch đúng 20 lần tra chỉ vì companion của move tính 1 — cùng gốc Blind Q1; test Rules của đúng hình dạng đó qua trên Emulator.
+    - `[low]` `[reject]` carried — `_publish` ưu tiên bản riêng khi cả hai còn sống trong khoảnh khắc.
+    - `[low]` `[reject]` Snapshot chưa có xác ghi ở vùng đích → `create` lên xác ghi bị từ chối — cùng khe hở một kênh chậm hơn kênh kia như lượt đầu; hiếm; vá thêm trạng thái lập lại kế hoạch.
+    - `[low]` `[reject]` Như trên cho phí — `LedgerFeed` ghi ID xác ghi của mọi kênh Giao dịch (phí cũng vậy); cùng khe hở.
+    - `[low]` `[reject]` Phí do người khác tạo, bỏ phí khi chuyển → bị từ chối — cần người khác thêm phí vào Chuyển khoản của mình; kết quả là từ chối an toàn; vá thêm tham số.
+    - `[low]` `[reject]` Kênh `transfer_sides` chưa đồng bộ → `create` pin đụng pin có sẵn — cùng cách làm của Story 6.3 khi tạo Chuyển khoản; hiếm; batch hiện ở "Không đồng bộ được".
+    - `[low]` `[reject]` carried — Rules nhận chuyển điều chỉnh số dư.
+    - `[low]` `[reject]` carried — Rules không chặn `before` ở Lịch sử sổ chung.
+    - `[low]` `[reject]` carried — `_movable` không kiểm người tạo (planner lỏng hơn use case).
+  - **Verification gap:**
+    - `[medium]` `[patch]` (Q2) Không test nào gửi lần chuyển cũ hơn bản lưu — thêm test Rules (lưu 10 phút trước, chuyển đóng dấu 20 phút trước: từ chối; lưu 30 phút trước: nhận) và ca bộ nhớ; bỏ kiểm `edited_at` ở `isMoveOut` hay ở server bộ nhớ thì test hỏng (đã thử).
+    - `[medium]` `[patch]` (Q3) Kiểm nội dung của nhánh `move_in` chưa có test — thêm test: vào sổ chung với `pf:` người khác, `pf:` của mình, tài khoản không có: từ chối; vào vùng riêng với `pf:`: từ chối; nội dung đúng: nhận. (Vùng riêng không kiểm tài khoản thuộc vùng, như `create` ở đó.)
+    - `[medium]` `[patch]` (Q4) `FirestoreOutboxServer.readRejectionFacts` đọc document nguồn của lần chuyển chưa có test — thêm fake Firestore theo đường dẫn và test `olderEdit`/`deleted`; đổi về đọc `entry.marks` thì test hỏng (đã thử).
+  - **Intent:**
+    - `[low]` `[reject]` carried — planner không kiểm người tạo (R2(b)).
+    - `[false]` `[reject]` `overTombstone` lấy từ tập không theo vùng (R3(b)) — Giao dịch chỉ ở sổ chung hoặc vùng riêng của người tạo; xác ghi chỉ nằm ở vùng nó đã rời, luôn là đích của lần chuyển kế; kết quả luôn đúng.
+    - `[low]` `[reject]` Lần chuyển bị từ chối không ghi `rejected_version` (R4(c)) — đã ghi ở deferred-work (lý do riêng tư), câu chữ sửa ở Q6.
+    - `[false]` `[reject]` `move_in` đòi ghép cặp chặt hơn intent (R5) — đó là vá P1 của lượt đầu, ngăn Giao dịch sống ở cả hai vùng (AD-22).
+    - `[low]` `[reject]` carried — hai dòng "Tạo" trong Lịch sử khi chuyển về sổ chung.
+    - `[false]` `[reject]` Từ chối thêm ngoài intent (phí lẻ, `newFrom == newTo`, phí của người khác) — phí đi theo Chuyển khoản (Boundaries "Phí"); Chuyển khoản cùng tài khoản vốn không hợp lệ; phần phí người khác tạo xem Edge (từ chối an toàn).
+    - `[low]` `[reject]` S11 thiếu widget test ẩn lựa chọn khi pin khác `side` — S11 chỉ gọi `zoneEditOf` (`!= refused`); trường hợp này đã có unit test ở `transaction_zone_test`.
+    - `[low]` `[reject]` `restamped` trên batch chuyển chưa test — `restamped` dời `deleted_at` bằng `edited_at` cũ cùng lúc nên xác ghi vẫn có `deleted_at == edited_at`; `created_at` của bản đích giữ của `before`; phần `FirestoreOutboxServer` đã vá ở Q4.
+    - `[false]` `[reject]` carried — "Máy người khác" chưa chạy trên Firestore thật: e2e/contract Emulator hoãn sang QA epic theo batch mode.
+    - `[medium]` `[patch]` (Q1) Ngân sách tra cứu chỉ có unit test planner — cùng gốc Blind Q1.
+
 ## Design Notes
 
 - **Chỉ người tạo chuyển:** Rules `validCreate` buộc `created_by == người gọi`, `created_by` bất biến; và chuyển khoản người khác tạo vào vùng riêng của mình là giấu dữ liệu của họ. "Sửa khi lỡ ghi nhầm chỗ" là lỗi của chính mình. Nhờ vậy mọi document vùng riêng vẫn có `created_by` = chủ vùng.
@@ -261,3 +304,35 @@ Status: done
 - Một lần chuyển bị từ chối không giữ "bản sửa không được giữ" trong Lịch sử; nó nằm ở danh sách "Không đồng bộ được".
 - Pin cũ ở phía kia chặn mãi việc chuyển một Chuyển khoản về sổ chung với Quỹ ở phía đó (deferred-work).
 - Bước e2e `18h` mới chỉ qua `flutter analyze`.
+
+### Lượt review tiếp theo (2026-12-05)
+
+**Review:** 34 phát hiện: 0 high, 6 medium, 23 low, 5 false.
+- **Đã vá:** 6 nhóm (4 medium, 2 low). Chỉ thêm test và sửa câu chữ, không đổi mã chạy.
+  - Q1 (medium): hai test Rules cho batch chuyển nặng nhất: Chuyển khoản và phí cùng `move_in` có repin; Chuyển khoản `move_in` với phí ở lại vùng riêng và tạo pin, đúng 20 lần tra theo planner. Cả hai đều được Emulator nhận.
+  - Q2 (medium): Rules và server bộ nhớ từ chối lần chuyển cũ hơn bản lưu (AD-12).
+  - Q3 (medium): nhánh `move_in` kiểm nội dung như `create` của vùng đích (`pf:`, tài khoản không có).
+  - Q4 (medium): `FirestoreOutboxServer.readRejectionFacts` đọc document nguồn của lần chuyển bị từ chối (`olderEdit`, `deleted`).
+  - Q5, Q6 (low): doc comment Lịch sử; câu chữ deferred-work về `rejected_version`.
+- **Hoãn:** 0.
+- **Bác bỏ:** 21 low và 5 false, lý do từng dòng ở triage log:
+  - 9 dòng carried;
+  - các khe hở hiếm giữa hai kênh;
+  - chi phí quét phí không đáng kể;
+  - xác ghi của thành viên rời Hộ;
+  - pin cũ trong vòng tự ghim.
+
+**Đề xuất review tiếp:** `false`. Lượt này không vá high nào, nên công việc đã hội tụ. Số vá: high 0, medium 4, low 2.
+
+**Kiểm chứng:**
+- `dart format --set-exit-if-changed` trên các file `.dart` đã đổi: 0 file đổi.
+- `flutter analyze`: No issues found. `dart run tool/check_imports.dart`: OK.
+- `flutter test` trên `firestore_outbox_server_test.dart`, `memory_ledger_writer_test.dart`, `edit_history_section_test.dart`: 54 qua.
+- `test/rules`: `npx tsc --noEmit` không lỗi; `node --test --test-concurrency=1 ledger.test.ts` (Emulator) 171/171 qua.
+- Thử đột biến, mỗi lần đều đã khôi phục file:
+  - bỏ kiểm `edited_at` của `isMoveOut`: test Rules mới hỏng;
+  - bỏ kiểm `edited_at` của `move_out` ở server bộ nhớ: test bộ nhớ hỏng;
+  - `readRejectionFacts` đọc `entry.marks` thay vì `rejectionTargetPaths`: test adapter hỏng.
+- Deferred: full `flutter test`, `npm --prefix functions test`, `npm --prefix test/rules test` do script batch chạy. `flutter test integration_test --flavor dev` và contract Emulator: deferred to epic QA.
+
+**Rủi ro còn lại:** như lượt đầu. Riêng ngân sách tra cứu nay đã được kiểm ở mức 20 trên Emulator; production vẫn cần khớp cách Emulator đếm.

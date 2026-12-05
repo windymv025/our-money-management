@@ -64,5 +64,5 @@
   summary: Phí đã bị một lần sửa trước bỏ (xoá mềm) rồi được thêm lại trong chính lần sửa đổi vùng: `UpdateTransfer` tạo phí (`create`) ở vùng mới; nếu vùng đó còn xác ghi `moved` của phí (phí từng đổi vùng trước đó) thì Rules từ chối `create` lên xác ghi và batch vào "Không đồng bộ được".
   evidence: Trường hợp hiếm (phí đổi vùng, bị bỏ, Chuyển khoản đổi vùng ngược lại cùng lúc thêm phí); cần `move` từ một phí đã xoá mềm, mà AD-22 chỉ cho `move_out` trên document còn sống.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
-  summary: Một lần chuyển vùng bị từ chối vì bản sửa của người khác mới hơn (`olderEdit`) không được ghi thành `rejected_version` trong Lịch sử sửa; batch ở lại danh sách "Không đồng bộ được" để người dùng xem lại (`historyKeepsEveryTransaction` là `false` cho batch có `move_out`).
+  summary: Một lần chuyển vùng bị từ chối, vì bất kỳ lý do nào (`olderEdit`, `deleted`, `oldSchema`…), không được ghi thành `rejected_version` trong Lịch sử sửa; batch ở lại danh sách "Không đồng bộ được" cho tới khi người dùng xem và bỏ nó (`historyKeepsEveryTransaction` là `false` cho mọi batch có `move_out`).
   evidence: Vùng đích không có Giao dịch nên Rules không nhận mục `rejected_version` ở đó, còn ghi vào vùng cũ thì lộ nội dung riêng ra sổ chung.

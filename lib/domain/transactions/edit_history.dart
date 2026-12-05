@@ -92,7 +92,8 @@ final class HistoryEntry {
 /// The history of transaction [transactionId] in [snapshot]: its own
 /// entries and those of its fee (an expense whose `feeOf` is
 /// [transactionId]), latest first (`editedAt`, then `id`, both
-/// descending). Creating a transaction writes no entry.
+/// descending). Creating a transaction writes no entry; a move into
+/// another zone writes one there (`create` or `move_in`, Story 6.5).
 List<HistoryEntry> transactionHistory(
   LedgerSnapshot snapshot,
   String transactionId,

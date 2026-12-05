@@ -1195,14 +1195,15 @@ describe('a move between the shared book and a private zone (Story 6.5)', () => 
       extra,
       tombstoneChanges = {},
       targetWriteId,
+      editedAt = ago(0),
     }: {
       extra?: (batch: ReturnType<RoleDb['batch']>, writeId: string, editedAt: Timestamp) => void;
       tombstoneChanges?: Record<string, unknown>;
       targetWriteId?: string;
+      editedAt?: Timestamp;
     } = {},
   ): Promise<void> {
     const writeId = `w-move-${++writeCount}`;
-    const editedAt = ago(0);
     const batch = db.batch();
     for (const { from, to, content, op, before = null } of moves) {
       const id = content.id as string;
@@ -1544,6 +1545,141 @@ describe('a move between the shared book and a private zone (Story 6.5)', () => 
           op: 'create',
         },
       ]),
+    );
+  });
+
+  it('a move older than the stored edit is refused', async () => {
+    const uid = OWNER;
+    const toZone = (hid: string): Move => ({
+      from: sharedIn(hid),
+      to: zoneIn(hid, uid),
+      content: expenseContent(TX, uid, FUND),
+      op: 'create',
+    });
+    // Stored 10 minutes ago: a move stamped 20 minutes ago loses (AD-12).
+    const later = await moveHousehold('move-older', uid, seedExpense(uid));
+    await assertFails(move(dbOf(uid), uid, [toZone(later)], { editedAt: ago(20 * MINUTE) }));
+    // Stored 30 minutes ago: the same move is taken.
+    const earlier = await moveHousehold(
+      'move-older-taken',
+      uid,
+      seedExpense(uid, { edited_at: ago(30 * MINUTE), server_updated_at: ago(30 * MINUTE) }),
+    );
+    await assertSucceeds(move(dbOf(uid), uid, [toZone(earlier)], { editedAt: ago(20 * MINUTE) }));
+  });
+
+  it('a move_in is checked as a create of its new zone', async () => {
+    const uid = OWNER;
+    const db = dbOf(uid);
+    // Back into the shared book: a real account of the book, never a fund alias.
+    const back = await moveHousehold('move-in-shared', uid, async (admin, id) => {
+      await admin.doc(`households/${id}/transactions/${TX}`).set(storedTombstone(TX, 'expense', uid));
+      await admin.doc(`${zoneIn(id, uid)}/transactions/${TX}`).set({ ...expenseContent(TX, uid, FUND), ...stored('create', uid) });
+    });
+    const toShared = (account: string): Move => ({
+      from: zoneIn(back, uid),
+      to: sharedIn(back),
+      content: expenseContent(TX, uid, account),
+      op: 'move_in',
+    });
+    await assertFails(move(db, uid, [toShared(`pf:${membershipIdOf(EDITOR)}`)]));
+    await assertFails(move(db, uid, [toShared(`pf:${membershipIdOf(uid)}`)]));
+    await assertFails(move(db, uid, [toShared('account-missing')]));
+    await assertSucceeds(move(db, uid, [toShared(ACCOUNT_A)]));
+    // Into the private zone: real account IDs, never an alias (as a create there).
+    const into = await moveHousehold('move-in-zone', uid, async (admin, id) => {
+      await admin.doc(`households/${id}/transactions/${TX}`).set({ ...expenseContent(TX, uid), ...stored('create', uid) });
+      await admin.doc(`${zoneIn(id, uid)}/transactions/${TX}`).set(storedTombstone(TX, 'expense', uid));
+    });
+    const toZone = (account: string): Move => ({
+      from: sharedIn(into),
+      to: zoneIn(into, uid),
+      content: expenseContent(TX, uid, account),
+      op: 'move_in',
+      before: expenseContent(TX, uid),
+    });
+    await assertFails(move(db, uid, [toZone(`pf:${membershipIdOf(uid)}`)]));
+    await assertSucceeds(move(db, uid, [toZone(FUND)]));
+  });
+
+  // The heaviest move batches the planner allows (20 lookups and fewer):
+  // the rules must take them within their limit of 20 for a batch.
+  it('a transfer moving back into the shared book while its fee stays in the zone, with a new transfer side', async () => {
+    const uid = OWNER;
+    const alias = `pf:${membershipIdOf(uid)}`;
+    const hid = await moveHousehold('move-heavy-fee-stays', uid, async (admin, id) => {
+      await admin.doc(`households/${id}/transactions/${TX}`).set(storedTombstone(TX, 'transfer', uid));
+      await admin
+        .doc(`${zoneIn(id, uid)}/transactions/${TX}`)
+        .set({ ...transferContent(TX, uid, FUND, FUND_2), ...stored('create', uid) });
+      await admin.doc(`${zoneIn(id, uid)}/transactions/${FEE}`).set({ ...feeContent(uid, FUND), ...stored('create', uid) });
+    });
+    const db = dbOf(uid);
+    await assertSucceeds(
+      move(
+        db,
+        uid,
+        [{ from: zoneIn(hid, uid), to: sharedIn(hid), content: transferContent(TX, uid, alias, ACCOUNT_A), op: 'move_in' }],
+        {
+          extra: (batch, writeId, editedAt) => {
+            const protocol = stamp('update', uid, { writeId, editedAt });
+            batch.set(db.doc(`${zoneIn(hid, uid)}/transactions/${FEE}`), { note: 'moved', ...protocol }, { merge: true });
+            batch.set(db.doc(`${zoneIn(hid, uid)}/history/h-fee-${writeId}`), {
+              ...newHistory(`h-fee-${writeId}`, uid, FEE),
+              created_at: editedAt,
+              ...protocol,
+            });
+            batch.set(db.doc(`${zoneIn(hid, uid)}/transfer_sides/${TX}`), {
+              id: TX,
+              side: 'source',
+              fund_id: FUND,
+              created_by: uid,
+              created_at: editedAt,
+              ...stamp('create', uid, { writeId, editedAt }),
+            });
+          },
+        },
+      ),
+    );
+  });
+
+  it('a transfer and its fee moving back into the shared book over their tombstones, with a repin', async () => {
+    const uid = EDITOR;
+    const alias = `pf:${membershipIdOf(uid)}`;
+    const hid = await moveHousehold('move-heavy-repin', uid, async (admin, id) => {
+      await admin.doc(`households/${id}/transactions/${TX}`).set(storedTombstone(TX, 'transfer', uid));
+      await admin.doc(`households/${id}/transactions/${FEE}`).set(storedTombstone(FEE, 'expense', uid));
+      await admin
+        .doc(`${zoneIn(id, uid)}/transactions/${TX}`)
+        .set({ ...transferContent(TX, uid, FUND, FUND_2), ...stored('create', uid) });
+      await admin.doc(`${zoneIn(id, uid)}/transactions/${FEE}`).set({ ...feeContent(uid, FUND), ...stored('create', uid) });
+      await admin.doc(`${zoneIn(id, uid)}/transfer_sides/${TX}`).set({
+        id: TX,
+        side: 'dest',
+        fund_id: FUND,
+        created_by: uid,
+        created_at: ago(DAY),
+        ...stored('create', uid),
+      });
+    });
+    const db = dbOf(uid);
+    await assertSucceeds(
+      move(
+        db,
+        uid,
+        [
+          { from: zoneIn(hid, uid), to: sharedIn(hid), content: transferContent(TX, uid, ACCOUNT_A, alias), op: 'move_in' },
+          { from: zoneIn(hid, uid), to: sharedIn(hid), content: feeContent(uid, ACCOUNT_A), op: 'move_in' },
+        ],
+        {
+          extra: (batch, writeId, editedAt) =>
+            batch.set(
+              db.doc(`${zoneIn(hid, uid)}/transfer_sides/${TX}`),
+              { fund_id: FUND_2, ...stamp('repin', uid, { writeId, editedAt }) },
+              { merge: true },
+            ),
+        },
+      ),
     );
   });
 });

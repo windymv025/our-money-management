@@ -17,7 +17,8 @@ const double editHistoryTagIconSize = 16;
 /// "Lịch sử sửa" of S12 (FR-15, Story 3.12): the [entries] of the
 /// transaction ([transactionHistory]: its own and those of its fee, latest
 /// first), then always "Tạo · Người tạo · lúc tạo" from [transaction]
-/// itself (creating writes no entry).
+/// itself (creating writes no entry; a move into another zone does, Story
+/// 6.5).
 ///
 /// Each entry is one block, read as one node: the action (Sửa, Xoá, Khôi
 /// phục, Bản sửa không được giữ, Đổi nơi ghi for a move into a private

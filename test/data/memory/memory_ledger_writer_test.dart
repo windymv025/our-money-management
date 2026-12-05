@@ -256,6 +256,26 @@ void main() {
         ], uid: 'u2'),
         isFalse,
       );
+      // A move older than the stored edit loses (AD-12).
+      final later = now;
+      now = (server.document(sharedPath)!['edited_at']! as DateTime).subtract(
+        const Duration(seconds: 2),
+      );
+      expect(
+        apply(
+          plan([
+            LedgerOperation(
+              TransactionChange.move(
+                before: shared,
+                after: inFund,
+                overTombstone: false,
+              ),
+            ),
+          ]),
+        ),
+        isFalse,
+      );
+      now = later;
       expect(server.document(sharedPath)!['amount'], 5000);
       expect(apply(moveOut), isTrue);
       expect(server.document(sharedPath)!['moved'], isTrue);
