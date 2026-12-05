@@ -965,7 +965,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
       if (isPrivate) ..._receivingFields(context, snapshot, choiceStyle),
-      // Only the owner deletes: others get no button at all (Story 3.16).
+      // Only who manages the account deletes it, the owner a shared one and
+      // its holder a private fund: others get no button at all (Stories
+      // 3.16, 6.1).
       if (_editing && canWrite) ...[
         const SizedBox(height: AppSpacing.spaceLg),
         Align(
