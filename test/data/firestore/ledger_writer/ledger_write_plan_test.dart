@@ -1674,8 +1674,8 @@ void main() {
     });
 
     test("refused: a move that keeps the zone, another member's fund in "
-        'the shared book, a balance adjustment, a deleted transaction, no '
-        'before or another ID', () {
+        'the shared book, a balance adjustment, a deleted transaction, one '
+        'another user created, no before or another ID', () {
       final other = transfer(
         't1',
         amount: vnd(1000),
@@ -1705,6 +1705,15 @@ void main() {
         ),
         move(
           expense('t1', amount: vnd(5), account: owned('A'), deletedAt: _now),
+          onFund,
+        ),
+        move(
+          expense(
+            't1',
+            amount: vnd(5000),
+            account: owned('A'),
+            createdBy: 'u2',
+          ),
           onFund,
         ),
         move(onShared, expense('t2', amount: vnd(5), account: owned('F'))),

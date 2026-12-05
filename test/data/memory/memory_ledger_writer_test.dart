@@ -235,7 +235,8 @@ void main() {
         isFalse,
       );
       // Only the creator moves it: u2, stamped as u2, with a valid create
-      // of its own in the zone, leaves u1's expense alone.
+      // of its own in the zone, leaves u1's expense alone (the writer plans
+      // no move of another user's transaction, so the batch is forged).
       final byOther = plan([
         LedgerOperation(
           TransactionChange.move(
@@ -244,15 +245,23 @@ void main() {
             overTombstone: false,
           ),
         ),
-      ], uid: 'u2');
+      ]);
       expect(
         apply([
           PlannedWrite(
             path: byOther[0].path,
-            data: {...byOther[0].data, LedgerFields.createdBy: 'u2'},
+            data: {
+              ...byOther[0].data,
+              LedgerFields.createdBy: 'u2',
+              LedgerFields.updatedBy: 'u2',
+            },
             merge: false,
           ),
-          byOther[1],
+          PlannedWrite(
+            path: byOther[1].path,
+            data: {...byOther[1].data, LedgerFields.updatedBy: 'u2'},
+            merge: false,
+          ),
         ], uid: 'u2'),
         isFalse,
       );

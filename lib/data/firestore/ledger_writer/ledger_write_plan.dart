@@ -401,19 +401,20 @@ final class LedgerWritePlanner {
       };
 
   /// Whether a move of [before] (placed at [from]) into [after] (placed at
-  /// [to]) is one the writer takes (Story 6.5, AD-22): both live, not a
-  /// balance adjustment, between the shared book and the writer's private
-  /// zone, and in the shared book with no `pf:` side but the writer's own
-  /// (an income or expense on a shared account; a transfer with at least
-  /// one shared account, its side on a fund of the writer as `pf:{me}`).
-  /// In the private zone, both sides of a transfer are funds of the writer.
+  /// [to]) is one the writer takes (Story 6.5, AD-22): created by the
+  /// writer (the rules take only the creator), both live, not a balance
+  /// adjustment, between the shared book and the writer's private zone,
+  /// and in the shared book with no `pf:` side but the writer's own. That
+  /// the sides fit the zone (in the private zone, funds of the writer) is
+  /// left to [_place].
   bool _movable(
     Transaction before,
     _Placement from,
     Transaction after,
     _Placement to,
   ) {
-    if (before.deletedAt != null ||
+    if (before.createdBy != uid ||
+        before.deletedAt != null ||
         after.deletedAt != null ||
         before.origin == TransactionOrigin.adjustment ||
         after.origin == TransactionOrigin.adjustment ||
