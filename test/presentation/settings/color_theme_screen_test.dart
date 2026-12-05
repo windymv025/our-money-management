@@ -283,6 +283,22 @@ void main() {
       expect(settings.settings?.themeScheme, paid.name);
       expect(settings.calls, isEmpty);
     });
+
+    testWidgets('tapping deepBlue then saves it', (tester) async {
+      final settings = FakeUserSettingsRepository(
+        const UserSettings(themeScheme: 'oldTheme'),
+      );
+      await _pump(tester, settings: settings);
+
+      await _tap(tester, 'deepBlue');
+
+      expect(settings.calls.single, (
+        method: FakeSettingsMethod.themeScheme,
+        uid: 'test-uid',
+        value: 'deepBlue',
+      ));
+      expect(settings.settings?.themeScheme, 'deepBlue');
+    });
   });
 
   group('a locked theme', () {

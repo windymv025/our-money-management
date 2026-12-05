@@ -71,6 +71,9 @@ class _ColorThemeGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inUse = ref.watch(appColorThemeProvider);
+    final stored = ref.watch(
+      currentUserSettingsProvider.select((s) => s.themeScheme),
+    );
     final paidUnlocked = ref.watch(paidThemesUnlockedProvider).value ?? false;
     // Watched so the controller lives as long as the screen is open.
     ref.watch(settingsControllerProvider);
@@ -100,7 +103,12 @@ class _ColorThemeGrid extends ConsumerWidget {
                         selected: theme.scheme == inUse,
                         locked: theme.paid && !paidUnlocked,
                         onSelect: () {
-                          if (theme.scheme == inUse) return;
+                          // A stored name that cannot be used shows as
+                          // deepBlue; tapping it still saves deepBlue.
+                          if (theme.scheme == inUse &&
+                              (stored == null || stored == theme.name)) {
+                            return;
+                          }
                           unawaited(
                             showSaveFailure(
                               context,
