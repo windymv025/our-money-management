@@ -42,7 +42,7 @@ Family finance app replacing Money Manager (Realbyte) for a Vietnamese household
 - Follow the spine's Ports & Adapters layout (`lib/app|presentation|domain|data|services`), Riverpod `@riverpod` codegen and freezed; ignore the `flutter-apply-architecture-best-practices` skill (no ChangeNotifier MVVM, no `ui/` folder).
 - Only `lib/data/` and `lib/services/impl/` import Firebase, AdMob or RevenueCat SDKs; `domain/` is pure Dart and returns `Result<T, Failure>` instead of throwing.
 - All ledger writes go from a use case through `LedgerWriter`; screens read the household's single `LedgerStore`, never their own Firestore query.
-- Icons come from `material_symbols_icons` (`Symbols.<name>_rounded`); the theme sets weight 300 and fill 0, a selected nav item passes `fill: 1`. Never Flutter `Icons.*` in `lib/` (`tool/check_imports.dart` fails on it).
+- Icons come from `material_symbols_icons` (`Symbols.<name>_rounded`); the theme sets weight 300 and fill 0, a selected nav item passes `fill: 1`. Never Flutter `Icons.*` in `lib/` (`tool/check_imports.dart` fails on it). The one exception is category icons: Phosphor duotone through `DuotoneIcon` and the catalog in `lib/presentation/categories/category_icons.dart`.
 - Money is a signed integer in the currency's minor unit plus an ISO 4217 code, never `double`; FX rates are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` function.
 - Group by `occurred_on` (`YYYY-MM-DD`); `occurred_at` is for sorting only, never for deriving the date.
 - Never store derived values (balances, totals, net worth, carry-over); compute them in pure `domain/` functions and decide visibility and balance effect only via `ledgerVisibility` / `balanceContribution`.

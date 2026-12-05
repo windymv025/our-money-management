@@ -6,8 +6,8 @@
 // [ASSUMPTION — Vuong to check against Money Manager 4.13.3] The planning
 // documents only say "the Money Manager defaults plus Fee" without listing
 // the names. This list is the English default set of Money Manager
-// (Realbyte) as currently known: top-level only, no sub-categories, no
-// icons only by key. This file is the one place to change once checked.
+// (Realbyte) as currently known: top-level only, no sub-categories. Each
+// has an icon, set by key. This file is the one place to change once checked.
 //
 // `icon` is a key of the app's category icon catalog
 // (`lib/presentation/categories/category_icons.dart`, Story 4.9). An app
