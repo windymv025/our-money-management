@@ -4,8 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
+import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/memory/memory_pending_changes_repository.dart';
 import 'package:our_money/data/memory/memory_sync_issues_repository.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -19,6 +22,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
@@ -31,6 +35,8 @@ import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/ledger_fixtures.dart';
+import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
 import '../../support/shell_harness.dart';
 import '../../support/sync_issues_fixtures.dart';
@@ -39,6 +45,11 @@ const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
 const ValueKey<String> _edit = ValueKey('transaction-detail-edit');
 const ValueKey<String> _delete = ValueKey('transaction-detail-delete');
+const ValueKey<String> _repin = ValueKey('transaction-detail-repin');
+const ValueKey<String> _privateReason = ValueKey(
+  'transaction-detail-private-reason',
+);
+const ValueKey<String> _pinPending = ValueKey('transaction-detail-pin-pending');
 
 final Finder _detail = find.byType(TransactionDetailView);
 
@@ -183,8 +194,9 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets("a transfer to another member's private fund: Đích never has "
-      "the fund's name", (tester) async {
+  testWidgets("a transfer to another member's private fund: Đích is "
+      '"Quỹ riêng của Lan", never the fund\'s name; the owner reads why it '
+      'has no actions (Story 6.3)', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpDetail(
       tester,
@@ -201,15 +213,119 @@ void main() {
     );
     expect(
       find.bySemanticsLabel(
-        vi.recordFieldSemantics(vi.recordToLabel, vi.bookOthersPrivateFund),
+        vi.recordFieldSemantics(vi.recordToLabel, vi.bookPrivateFundOf('Lan')),
       ),
       findsOneWidget,
     );
-    expect(_inDetail(find.text(vi.bookOthersPrivateFund)), findsOneWidget);
-    // Another member created it: only they change it (creatorIfFundAlias).
+    expect(_inDetail(find.text(vi.bookPrivateFundOf('Lan'))), findsOneWidget);
+    expect(_inDetail(find.byType(PrivateFundBadge)), findsOneWidget);
+    // Another member created it: only they or Lan change it
+    // (creatorOrFundHolder).
     expect(find.byKey(_edit), findsNothing);
     expect(find.byKey(_delete), findsNothing);
+    expect(find.byKey(_repin), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(_privateReason)).data,
+      vi.transactionDetailPrivateFundReason('Lan'),
+    );
     semantics.dispose();
+  });
+
+  testWidgets("another member's transfer into the user's private funds, not "
+      'pinned yet: it waits for the pin, no actions (Story 6.3)', (
+    tester,
+  ) async {
+    await pumpDetail(
+      tester,
+      id: 'to-me',
+      ledger: TestLedger(
+        bookLedger([
+          (bookTransfer as Transfer).copyWith(
+            id: 'to-me',
+            to: const AccountRef.privateFundOf(testMembershipId),
+            createdBy: 'uid-lan',
+          ),
+        ]),
+      ),
+    );
+    expect(find.byKey(_edit), findsNothing);
+    expect(find.byKey(_privateReason), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(_pinPending)).data,
+      vi.transactionDetailPinPending,
+    );
+  });
+
+  testWidgets('the fund owner has every action on a transfer another member '
+      'made into their fund, and moves it to another fund (Story 6.3)', (
+    tester,
+  ) async {
+    final server = bookServer();
+    for (final (id, name) in [('fund-a', 'Quỹ A'), ('fund-b', 'Quỹ B')]) {
+      seedPrivateAccount(
+        server,
+        account(
+          id,
+          name: name,
+          type: AccountType.fund,
+          visibility: const AccountVisibility.private(testMembershipId),
+        ),
+      );
+    }
+    seedTransaction(
+      server,
+      transfer(
+        'to-me',
+        amount: vnd(200000),
+        from: owned(bookBankId),
+        to: const AccountRef.privateFundOf(testMembershipId),
+        createdBy: 'uid-lan',
+      ),
+    );
+    final sidePath =
+        '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+        '$transferSidesCollection/to-me';
+    server.serverWrite(
+      sidePath,
+      TransferSideDto(
+        id: 'to-me',
+        side: TransferSide.dest,
+        fundId: 'fund-a',
+        createdBy: testUser.uid,
+        createdAt: seededAt,
+        stamp: WriteStamp(
+          writeOp: WriteOp.create,
+          writeId: 'seed-side',
+          editedAt: seededAt,
+          updatedBy: testUser.uid,
+        ),
+      ).toMap()..remove(LedgerFields.serverUpdatedAt),
+    );
+    await pumpRecord(tester, server, location: '/book/transaction/to-me');
+
+    expect(_inDetail(find.text('Quỹ A')), findsOneWidget);
+    expect(find.byKey(_edit), findsOneWidget);
+    expect(find.byKey(_delete), findsOneWidget);
+    expect(find.byKey(_privateReason), findsNothing);
+    await tester.ensureVisible(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_repin));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-picker-fund-a')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('account-picker-$bookBankId')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('account-picker-fund-b')));
+    await tester.pumpAndSettle();
+
+    final side = server.document(sidePath)!;
+    expect(side['write_op'], 'repin');
+    expect(side['fund_id'], 'fund-b');
+    expect(side['created_by'], testUser.uid);
+    expect(_inDetail(find.text('Quỹ B')), findsOneWidget);
+    // Back to the first fund stays possible.
+    expect(find.byKey(_repin), findsOneWidget);
   });
 
   testWidgets('a transfer with a private fund side created by the user: '

@@ -24,7 +24,8 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 /// - `delete` only on a live document and `restore` only on a deleted one,
 ///   within 30 days (accounts: any time), both changing only `deleted_at`
 ///   and the protocol fields;
-/// - history entries are created once, transfer sides are create only;
+/// - history entries are created once; a transfer side is created once,
+///   then changed only by a `repin` that keeps its `side` (Story 6.3);
 /// - account groups and categories live in the shared book only;
 /// - a caller writes only their own private zone, and its zone document
 ///   (Story 6.1) changes only in `default_receiving_fund_id` and the
@@ -247,7 +248,21 @@ final class MemoryLedgerServer {
           next[LedgerFields.deletedAt] == null;
     }
 
-    if (collection == transferSidesCollection) return false;
+    if (collection == transferSidesCollection) {
+      // Only a repin changes a stored side (Story 6.3), keeping who made
+      // it, when, and its side; a later edit, or the same repin sent again.
+      final storedEditedAt = stored[LedgerFields.editedAt];
+      final resend =
+          next[LedgerFields.writeId] == stored[LedgerFields.writeId] &&
+          editedAt == stored[LedgerFields.editedAt];
+      return op == WriteOp.repin.wireName &&
+          next[LedgerFields.id] == stored[LedgerFields.id] &&
+          next[LedgerFields.createdBy] == stored[LedgerFields.createdBy] &&
+          next[LedgerFields.createdAt] == stored[LedgerFields.createdAt] &&
+          next[_side] == stored[_side] &&
+          (resend ||
+              (storedEditedAt is DateTime && editedAt.isAfter(storedEditedAt)));
+    }
     if (collection == historyCollection) {
       return _changedKeys(
         stored,
@@ -341,6 +356,7 @@ final class MemoryLedgerServer {
 
   static const String _origin = 'origin';
   static const String _feeOf = 'fee_of';
+  static const String _side = 'side';
 
   static final Set<String> _historyOps = {
     WriteOp.create.wireName,

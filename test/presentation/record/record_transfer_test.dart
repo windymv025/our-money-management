@@ -8,6 +8,7 @@ import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -29,6 +30,7 @@ import 'package:our_money/presentation/record/record_pickers.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_connectivity_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
@@ -362,6 +364,136 @@ void main() {
     expect(_fieldValue(tester, recordTo), 'Techcombank');
   });
 
+  group("another member's private funds (Story 6.3)", () {
+    final memberRow = find.byKey(
+      const ValueKey('account-picker-member-$lanMembershipId'),
+    );
+
+    testWidgets('the Đích picker of a new transfer has the last group "Quỹ '
+        'riêng của Thành viên khác": one row per member who takes them, '
+        'with a lock and no balance; Nguồn and Chi have none', (tester) async {
+      final semantics = tester.ensureSemantics();
+      seedLastUsed(server, bankId);
+      await pumpRecord(tester, server, location: '/transaction/new/transfer');
+      await tapShown(tester, find.byKey(recordTo));
+      expect(find.text(vi.recordMemberFundsSection), findsOneWidget);
+      expect(memberRow, findsOneWidget);
+      // Only Lan: the user, a member who left and a viewer who does not
+      // take them are not there.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                'account-picker-member-',
+              ) &&
+              widget is PickerRow,
+        ),
+        findsOneWidget,
+      );
+      final row = tester.widget<PickerRow>(memberRow);
+      expect(row.title, vi.bookPrivateFundOf('Lan'));
+      expect(row.subtitle, vi.recordMemberFundSubtitle);
+      expect(row.trailing, isNull);
+      expect(row.semanticsLabel, vi.recordMemberFundSpoken('Lan'));
+      expect(
+        find.descendant(
+          of: memberRow,
+          matching: find.byIcon(Icons.lock_outline),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: memberRow, matching: find.byType(MoneyText)),
+        findsNothing,
+      );
+      await tester.tap(find.text(vi.commonClose));
+      await tester.pumpAndSettle();
+
+      await tapShown(tester, find.byKey(recordFrom));
+      expect(find.text(vi.recordMemberFundsSection), findsNothing);
+      await tester.tap(find.text(vi.commonClose));
+      await tester.pumpAndSettle();
+      await tapShown(tester, _segment(vi.categoryKindExpense));
+      await tapShown(tester, find.byKey(recordAccount));
+      expect(find.text(vi.recordMemberFundsSection), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('saves to Lan, offline too: the shared book has the pf: '
+        'alias; ⇄ is off and says why', (tester) async {
+      seedLastUsed(server, bankId);
+      await pumpRecord(
+        tester,
+        server,
+        location: '/transaction/new/transfer',
+        connectivity: FakeConnectivityService.offline(),
+      );
+      server.reachable = false;
+      await typeOnKeypad(tester, '200k');
+      await tapShown(tester, find.byKey(recordTo));
+      await tapShown(tester, memberRow);
+
+      expect(_fieldValue(tester, recordTo), vi.bookPrivateFundOf('Lan'));
+      expect(
+        tester.widget<RecordPickerField>(find.byKey(recordTo)).locked,
+        isTrue,
+      );
+      expect(find.byTooltip(vi.recordSwapMemberFund), findsOneWidget);
+      final swap = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(recordSwap),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(swap.onPressed, isNull);
+      expect(saveEnabled(tester), isTrue);
+      await tapShown(tester, find.byKey(recordSave));
+      expect(_snackText(tester).data, vi.recordSavedOffline);
+
+      server.reachable = true;
+      await tester.pumpAndSettle();
+      final doc = storedTransactions(server)
+          .singleWhere((doc) => doc['kind'] == 'transfer');
+      expect(doc['account_id'], bankId);
+      expect(doc['to_account_id'], 'pf:$lanMembershipId');
+      expect(doc['amount'], 200000);
+      expect(
+        server.paths.where((path) => path.contains('transfer_sides')),
+        isEmpty,
+      );
+    });
+
+    testWidgets('a member fund in another currency than Nguồn: "Lưu" is off '
+        'with its reason', (tester) async {
+      seedLastUsed(server, bankId);
+      await pumpRecord(
+        tester,
+        server,
+        location: '/transaction/new/transfer',
+        members: FakeMembersRepository(
+          members: [
+            testOwnerMember,
+            const HouseholdMember(
+              uid: 'uid-lan',
+              displayName: 'Lan',
+              role: HouseholdRole.editor,
+              status: MemberStatus.active,
+              membershipId: lanMembershipId,
+              acceptsPrivateTransfers: true,
+              privateReceivingCurrency: 'USD',
+            ),
+          ],
+        ),
+      );
+      await typeOnKeypad(tester, '200k');
+      await tapShown(tester, find.byKey(recordTo));
+      await tapShown(tester, memberRow);
+      expect(saveEnabled(tester), isFalse);
+      expect(_reason(tester), vi.recordTransferSameCurrency);
+    });
+  });
+
   testWidgets('the Đích picker shows Nguồn off, read "Đang là Nguồn"; a tap '
       'chooses nothing', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -413,9 +545,17 @@ void main() {
       seedLastUsed(single, walletId);
     });
 
+    // Nobody else takes private transfers, so no other destination.
+    final alone = FakeMembersRepository(members: const [testOwnerMember]);
+
     testWidgets('the owner reads that a transfer needs another account, '
         'creates one on S25 and comes back with it as Đích', (tester) async {
-      await pumpRecord(tester, single, location: '/transaction/new/transfer');
+      await pumpRecord(
+        tester,
+        single,
+        location: '/transaction/new/transfer',
+        members: alone,
+      );
       await tapShown(tester, find.byKey(recordTo));
       expect(tester.widget<PickerRow>(_accountRow(walletId)).enabled, isFalse);
       expect(find.text(vi.recordToNeedsAnother), findsOneWidget);
@@ -441,6 +581,7 @@ void main() {
         single,
         role: HouseholdRole.editor,
         location: '/transaction/new/transfer',
+        members: alone,
       );
       await tapShown(tester, find.byKey(recordTo));
       expect(find.text(vi.recordToNeedsAnother), findsOneWidget);
@@ -808,6 +949,51 @@ void main() {
       expect(_fieldValue(tester, recordTo), vi.recordPickTo);
       // The default fee category instead of the hidden "Quà".
       expect(_fieldValue(tester, recordFeeCategory), 'Phí');
+    });
+
+    testWidgets("keeps another member's private funds as Đích (Story 6.3); "
+        'the next run opens with them and saves to the pf: alias', (
+      tester,
+    ) async {
+      seedLastUsed(server, bankId);
+      await pumpRecord(tester, server, drafts: drafts);
+      await tapQuickRecord(tester, quickTransfer);
+      await typeOnKeypad(tester, '200k');
+      await tapShown(tester, find.byKey(recordTo));
+      await tapShown(
+        tester,
+        find.byKey(const ValueKey('account-picker-member-$lanMembershipId')),
+      );
+      await _settleDrafts(tester);
+      expect(memberFundOf(_draftOf(drafts)!.toAccountId), lanMembershipId);
+
+      await _stopApp(tester);
+      await pumpRecord(tester, server, drafts: drafts);
+      expect(find.byKey(recordRestored), findsOneWidget);
+      expect(_fieldValue(tester, recordTo), vi.bookPrivateFundOf('Lan'));
+      await tapShown(tester, find.byKey(recordSave));
+      await tester.pumpAndSettle();
+      final doc = storedTransactions(server)
+          .singleWhere((doc) => doc['kind'] == 'transfer');
+      expect(doc['to_account_id'], 'pf:$lanMembershipId');
+    });
+
+    testWidgets("drops another member's private funds that no longer take "
+        'transfers', (tester) async {
+      await drafts.save(
+        testUser.uid,
+        testHouseholdId,
+        RecordDraft(
+          kind: TransactionKind.transfer,
+          expression: '5000',
+          accountId: bankId,
+          toAccountId: memberFundChoice('m-gone'),
+          occurredOn: CalendarDay(2026, 11, 24),
+          minuteOfDay: 600,
+        ),
+      );
+      await pumpRecord(tester, server, drafts: drafts);
+      expect(_fieldValue(tester, recordTo), vi.recordPickTo);
     });
   });
 

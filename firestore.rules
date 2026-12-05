@@ -397,8 +397,9 @@ service cloud.firestore {
       // caller's member document, `config/app`); a shared-book transaction
       // that is created or changes an account field costs 1 more per real
       // account ID (`existsAfter`, so an account created in the same batch
-      // counts) and per `pf:` destination of another member (`memberships`
-      // read). A transaction template (Story 3.14) that is created or
+      // counts), and 2 more per `pf:` destination of another member (a
+      // `memberships` read and a `members` read, Story 6.3). A transaction
+      // template (Story 3.14) that is created or
       // changes an account field costs 1 more per real account ID
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
       // `pf:` alias. A template of a private zone (Story 6.2) costs up to 2
@@ -412,7 +413,9 @@ service cloud.firestore {
       // counts it on every update, since only the server knows whether the
       // parent changes). The private zone document (Story 6.1) costs 1 more
       // when its `default_receiving_fund_id` is not null (`existsAfter` of
-      // the fund). A batch may cost at most 20.
+      // the fund). A transfer side of a private zone (created or repinned,
+      // Story 6.3) costs 1 more (`existsAfter` of its fund). A batch may
+      // cost at most 20.
 
       function myMember() {
         return get(memberDoc(hid, request.auth.uid)).data;
@@ -544,13 +547,23 @@ service cloud.firestore {
           : accountExists(ref);
       }
 
+      // Whether the member of membership [membershipId] takes transfers
+      // into their private funds (AD-3, Story 6.3): the membership is
+      // active and its member has `accepts_private_transfers` on.
+      function takesPrivateTransfers(membershipId) {
+        let membership = get(/databases/$(database)/documents/households/$(hid)/memberships/$(membershipId)).data;
+        return membership.status == 'active'
+          && get(/databases/$(database)/documents/households/$(hid)/members/$(membership.uid))
+            .data.get('accepts_private_transfers', false) == true;
+      }
+
       // The destination of a shared-book transfer: a shared account, the
-      // caller's own fund, or the fund of another active membership.
+      // caller's own fund, or the fund of another member who takes private
+      // transfers (an active membership with `accepts_private_transfers`).
       function validDest(ref) {
         return isFundAlias(ref)
           ? (ref.split(':')[1] == myMember().membership_id
-            || get(/databases/$(database)/documents/households/$(hid)/memberships/$(ref.split(':')[1]))
-              .data.status == 'active')
+            || takesPrivateTransfers(ref.split(':')[1]))
           : accountExists(ref);
       }
 
@@ -587,11 +600,20 @@ service cloud.firestore {
             : data.get('to_account_id', null) == null);
       }
 
-      // Only the creator updates, deletes or restores a transfer with a
-      // `pf:` side (AD-3).
-      function creatorIfFundAlias() {
-        return !(hasFundAlias(resource.data) || hasFundAlias(request.resource.data))
-          || resource.data.created_by == request.auth.uid;
+      // Only the creator, or the member holding a `pf:` side that stays
+      // that side, updates, deletes or restores a transfer with a `pf:`
+      // side (AD-3; the fund's owner records, edits and deletes every
+      // transaction with their own private fund, PRD FR-13, Story 6.3).
+      function creatorOrFundHolder() {
+        let alias = 'pf:' + myMember().get('membership_id', '');
+        let stored = resource.data;
+        let data = request.resource.data;
+        return !(hasFundAlias(stored) || hasFundAlias(data))
+          || stored.created_by == request.auth.uid
+          || (stored.get('account_id', null) == alias
+            && data.get('account_id', null) == alias)
+          || (stored.get('to_account_id', null) == alias
+            && data.get('to_account_id', null) == alias);
       }
 
       // ---- Content checks (epic 3 review) ----
@@ -831,7 +853,7 @@ service cloud.firestore {
           && validTransactionContent()
           && validOrigin(false)
           && validSharedFee()
-          && creatorIfFundAlias()
+          && creatorOrFundHolder()
           && validSharedRefs(false);
         allow delete: if false;
       }
@@ -1039,16 +1061,58 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        function transferSideKeys() {
+          return ['id', 'side', 'fund_id', 'to_amount', 'to_currency',
+            'to_fx_to_main', 'created_by', 'created_at'].concat(protocolKeys());
+        }
+
+        // The fund of the side being written: a fund of this zone as it is
+        // after the batch (it may be created in the same batch).
+        function validSideFund() {
+          return isDocId(request.resource.data.get('fund_id', null))
+            && existsAfter(/databases/$(database)/documents/households/$(hid)/private/$(membershipId)/accounts/$(request.resource.data.fund_id));
+        }
+
+        // What the fund receives when its currency differs from the
+        // transfer's, on a destination side only: `to_amount` (an int above
+        // zero), `to_currency` (an ISO 4217 code) and `to_fx_to_main` (a
+        // string), all three or none; a null value counts as none (a repin
+        // clears them so).
+        function validSideAmount() {
+          let data = request.resource.data;
+          let amount = data.get('to_amount', null);
+          let currency = data.get('to_currency', null);
+          let rate = data.get('to_fx_to_main', null);
+          return (amount == null && currency == null && rate == null)
+            || (data.side == 'dest' && amount is int && amount > 0
+              && isCurrency(currency) && rate is string);
+        }
+
         // The fund behind the `pf:` side of a shared-book transfer, with
-        // the transfer's ID. Create only: a fund changes only by `repin`
-        // (Epic 6).
+        // the transfer's ID (AD-3). The zone's holder creates it, in the
+        // transfer's batch or later when their device pins a transfer
+        // another member made (Story 6.3), and changes only its fund (and
+        // what the fund receives) by `repin`: the same side, `id`,
+        // `created_by` and `created_at`, a later `edited_at` or the same
+        // write sent again. No client deletes it.
         match /transfer_sides/{transactionId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
             && validCreate(transactionId, ['create'])
+            && request.resource.data.keys().hasOnly(transferSideKeys())
             && request.resource.data.side in ['source', 'dest']
-            && request.resource.data.fund_id is string;
-          allow update, delete: if false;
+            && validSideFund()
+            && validSideAmount();
+          allow update: if canWriteZone() && stampedWrite()
+            && request.resource.data.write_op == 'repin'
+            && keepsIdentity()
+            && request.resource.data.keys().hasOnly(transferSideKeys())
+            && request.resource.data.side == resource.data.side
+            && ((isResend() && changedKeys().hasOnly(['server_updated_at']))
+              || request.resource.data.edited_at > resource.data.edited_at)
+            && validSideFund()
+            && validSideAmount();
+          allow delete: if false;
         }
       }
 

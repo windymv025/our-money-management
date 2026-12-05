@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -11,13 +12,15 @@ import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The accounts, account groups, categories, transactions, edit history
 /// entries and transaction templates the ledger rules look things up in,
-/// by ID, and the signed-in member's private zone document.
+/// by ID, the signed-in member's private zone document and the transfer
+/// sides of their private zone.
 ///
 /// Built from any lists; when two entries share an ID, the last one wins.
 @immutable
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
-  /// [transactions], [history], [templates] and [privateZone].
+  /// [transactions], [history], [templates], [privateZone] and
+  /// [transferSides].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
@@ -26,7 +29,9 @@ final class LedgerSnapshot {
     Iterable<HistoryEntry> history = const [],
     Iterable<TransactionTemplate> templates = const [],
     this.privateZone,
-  }) : _history = Map.unmodifiable({
+    Map<String, TransferSidePin> transferSides = const {},
+  }) : transferSides = Map.unmodifiable(transferSides),
+       _history = Map.unmodifiable({
          for (final entry in history) entry.id: entry,
        }),
        _historyByTransaction = _groupHistory(history),
@@ -57,6 +62,11 @@ final class LedgerSnapshot {
   /// The signed-in member's private zone document (Story 6.1), or `null`
   /// while it does not exist.
   final PrivateZone? privateZone;
+
+  /// The transfer sides of the signed-in member's private zone (Story 6.3),
+  /// by transfer ID: which of their funds stands behind each `pf:` side of
+  /// theirs. Only their own sides, so it shows nothing of anyone else.
+  final Map<String, TransferSidePin> transferSides;
 
   /// Every account, one per ID.
   Iterable<Account> get accounts => _accounts.values;

@@ -13,6 +13,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/household/private_fund_targets.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
@@ -35,12 +36,14 @@ import 'package:our_money/presentation/amount/amount_form_layout.dart';
 import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/amount/amount_input_controller.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
+import 'package:our_money/presentation/household/members_providers.dart';
 import 'package:our_money/presentation/record/note_suggestion_field.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -149,6 +152,7 @@ typedef _Values = ({
   String note,
   String tags,
   String? toAccountId,
+  String? toMemberFund,
   String feeText,
   String? feeCategoryId,
 });
@@ -168,6 +172,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// The destination of a transfer.
   String? _toAccountId;
+
+  /// The destination of a transfer when it is the private funds of another
+  /// member (Story 6.3): their membership. Never set with [_toAccountId].
+  String? _toMemberFund;
   String? _feeCategoryId;
   bool _feeExpanded = false;
   DateTime _when = DateTime(2000);
@@ -311,8 +319,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     note: _note.text,
     tags: _tags.join('\n'),
     toAccountId: _toAccountId,
+    toMemberFund: _toMemberFund,
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
+  );
+
+  /// The other members whose private funds a new transfer may go to
+  /// ([privateFundTargets], Story 6.3): empty while the members load.
+  List<PrivateFundTarget> _memberFunds() => privateFundTargets(
+    ref.read(householdMembersProvider).value ?? const [],
+    ownMembershipId: _scope?.membershipId,
   );
 
   /// Whether the form has data: something differs from when it opened, or
@@ -343,6 +359,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     String? categoryId;
     String? accountId;
     String? toAccountId;
+    String? toMemberFund;
     String? feeCategoryId;
     DateTime when;
     if (draft != null) {
@@ -371,7 +388,18 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         draft.minuteOfDay % 60,
       );
       final draftTo = draft.toAccountId;
-      if (draftTo != null &&
+      final draftMemberFund = memberFundOf(draftTo);
+      if (draftMemberFund != null) {
+        // Only while that member still takes transfers; kept while the
+        // members load (the rules check it again when it syncs).
+        final membersLoaded = ref.read(householdMembersProvider).hasValue;
+        if (!membersLoaded ||
+            _memberFunds().any(
+              (target) => target.membershipId == draftMemberFund,
+            )) {
+          toMemberFund = draftMemberFund;
+        }
+      } else if (draftTo != null &&
           draftTo != accountId &&
           pickableAccount(snapshot, draftTo) != null) {
         toAccountId = draftTo;
@@ -411,6 +439,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _categoryId = categoryId;
     _accountId = accountId;
     _toAccountId = toAccountId;
+    _toMemberFund = toMemberFund;
     _feeCategoryId =
         feeCategoryId ??
         defaultFeeCategoryId(
@@ -491,6 +520,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     String? categoryId;
     String? accountId;
     String? toAccountId;
+    String? toMemberFund;
     String? feeCategoryId;
     var feeText = '';
     var when = ref.read(appClockProvider)();
@@ -508,6 +538,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         case Transfer(:final from, :final to):
           accountId = ownedId(from);
           toAccountId = ownedId(to);
+          // Another member's private funds stay the destination (Story
+          // 6.3).
+          if (to case PrivateFundOf(:final membershipId)
+              when membershipId != _scope?.membershipId) {
+            toMemberFund = membershipId;
+          }
           final fee = storedTransferFee(snapshot, tx.id);
           if (fee != null && fee.deletedAt == null) {
             feeText = formatMoneyNumber(fee.amount, language);
@@ -525,6 +561,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _categoryId = categoryId;
     _accountId = accountId;
     _toAccountId = toAccountId;
+    _toMemberFund = toMemberFund;
     _feeCategoryId =
         feeCategoryId ??
         defaultFeeCategoryId(
@@ -566,7 +603,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     minuteOfDay: _when.hour * 60 + _when.minute,
     note: _note.text,
     tags: List.unmodifiable(_tags),
-    toAccountId: _toAccountId,
+    // A member's private funds are kept as the picker's choice.
+    toAccountId: switch (_toMemberFund) {
+      final membershipId? => memberFundChoice(membershipId),
+      null => _toAccountId,
+    },
     feeText: _fee.text,
     feeCategoryId: _feeCategoryId,
   );
@@ -677,8 +718,18 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Chooses account [id] as the destination of a transfer.
   void _setToAccount(LedgerSnapshot snapshot, String id) {
     if (snapshot.account(id) == null || id == _accountId) return;
-    _update(() => _toAccountId = id);
+    _update(() {
+      _toAccountId = id;
+      _toMemberFund = null;
+    });
   }
+
+  /// Chooses the private funds of the member of membership [membershipId]
+  /// as the destination of a new transfer (Story 6.3).
+  void _setToMemberFund(String membershipId) => _update(() {
+    _toMemberFund = membershipId;
+    _toAccountId = null;
+  });
 
   /// Swaps the source and the destination of a transfer, even when one is
   /// empty; the amount and the fee follow the currency of the new source.
@@ -770,8 +821,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   }
 
   /// Opens the account picker for the destination of a transfer: the
-  /// source shows there, off, with "Đang là Nguồn". When editing, it lists
-  /// only the accounts that keep where the transfer is stored.
+  /// source shows there, off, with "Đang là Nguồn". A new transfer also
+  /// offers the private funds of the other members who take transfers
+  /// (Story 6.3). When editing, it lists only the accounts that keep where
+  /// the transfer is stored.
   Future<void> _pickToAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
@@ -796,10 +849,15 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               toAccountId: account.id,
             )
           : null,
+      memberFunds: _editing ? const [] : _memberFunds(),
+      selectedMemberFund: _toMemberFund,
     );
     if (!mounted || id == null) return;
+    final memberFund = memberFundOf(id);
     if (id == createAccountChoice) {
       await _createAccount(snapshot, _setToAccount);
+    } else if (memberFund != null) {
+      _setToMemberFund(memberFund);
     } else {
       _setToAccount(snapshot, id);
     }
@@ -905,8 +963,20 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     if (money.minor <= 0) return l10n.recordTransferAmountPositive;
     if (_accountId == null) return l10n.recordPickFrom;
     final toAccountId = _toAccountId;
-    if (toAccountId == null) return l10n.recordPickTo;
-    if (snapshot.account(toAccountId)?.currency != amount.currency) {
+    final toMemberFund = _toMemberFund;
+    if (toMemberFund != null) {
+      // The currency the member's default receiving fund published, when
+      // known (Story 6.3).
+      final currency = [
+        for (final target in _memberFunds())
+          if (target.membershipId == toMemberFund) target.currency,
+      ].firstOrNull;
+      if (currency != null && currency != amount.currency) {
+        return l10n.recordTransferSameCurrency;
+      }
+    } else if (toAccountId == null) {
+      return l10n.recordPickTo;
+    } else if (snapshot.account(toAccountId)?.currency != amount.currency) {
       return l10n.recordTransferSameCurrency;
     }
     switch (_feeOf(language)) {
@@ -973,7 +1043,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       final draft = TransferDraft(
         amount: money,
         fromAccountId: accountId,
-        toAccountId: _toAccountId!,
+        to: switch (_toMemberFund) {
+          final membershipId? => AccountRef.privateFundOf(membershipId),
+          null => AccountRef.owned(_toAccountId!),
+        },
         occurredOn: occurredOn,
         occurredAt: occurredAt,
         note: _note.text,
@@ -1065,6 +1138,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final ledger = ref.watch(ledgerStateProvider).value;
     final scope = ref.watch(ledgerScopeProvider);
     final language = ref.watch(appLanguageProvider);
+    // The members a new transfer may go to (Story 6.3), kept loaded.
+    ref.watch(householdMembersProvider);
     if (scope != null && _scope == null) {
       _scope = scope;
       if (_editing) {
@@ -1179,13 +1254,29 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final enabled = !_busy;
     final transfer = _kind == TransactionKind.transfer;
     final toAccountId = _toAccountId;
+    final toMemberFund = _toMemberFund;
     final sourceName = accountId == null
         ? null
         : snapshot.account(accountId)?.name;
     // When editing, ⇄ is off while swapping would not keep the zone.
     final swapKeepsZone =
         !transfer ||
+        toMemberFund != null ||
         _keepsZone(snapshot, accountId: toAccountId, toAccountId: accountId);
+    // Only the member moves money out of their private funds: ⇄ is off.
+    final swapOn = swapKeepsZone && toMemberFund == null;
+    final String? toName;
+    if (toMemberFund != null) {
+      final ownerName = ref.watch(fundOwnerNamesProvider).value?[toMemberFund];
+      toName = ownerName == null
+          ? l10n.bookOthersPrivateFund
+          : l10n.bookPrivateFundOf(ownerName);
+    } else {
+      toName = toAccountId == null ? null : snapshot.account(toAccountId)?.name;
+    }
+    // The destination of an edited transfer to a member's private funds
+    // stays.
+    final toLocked = _editing && toMemberFund != null;
 
     // Focus follows the order of the fields, not where they are on the
     // screen: a field scrolled under the "Lưu" bar still comes before it.
@@ -1273,20 +1364,24 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             const SizedBox(height: AppSpacing.spaceXs),
             RecordSwapButton(
               key: const ValueKey('record-form-swap'),
-              onPressed: enabled && swapKeepsZone
+              onPressed: enabled && swapOn
                   ? () => _swap(snapshot, household)
                   : null,
-              tooltip: swapKeepsZone ? null : l10n.recordSwapKeepsZone,
+              tooltip: toMemberFund != null
+                  ? l10n.recordSwapMemberFund
+                  : swapKeepsZone
+                  ? null
+                  : l10n.recordSwapKeepsZone,
             ),
             const SizedBox(height: AppSpacing.spaceXs),
             RecordPickerField(
               key: const ValueKey('record-form-to'),
               label: l10n.recordToLabel,
-              value: toAccountId == null
-                  ? null
-                  : snapshot.account(toAccountId)?.name,
+              value: toName,
               placeholder: l10n.recordPickTo,
-              onTap: enabled
+              locked: toMemberFund != null,
+              hint: toLocked ? l10n.recordToMemberFundLocked : null,
+              onTap: enabled && !toLocked
                   ? () =>
                         unawaited(_pickToAccount(snapshot, household, language))
                   : null,

@@ -5,6 +5,7 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -388,6 +389,139 @@ final class PrivateZoneChange extends LedgerChange {
 
   @override
   String toString() => 'PrivateZoneChange(${op.wireName})';
+}
+
+/// Which side of a transfer a private fund is on (`side` of a
+/// `transfer_sides` document, AD-3).
+enum FundSide {
+  /// The money leaves the fund.
+  source,
+
+  /// The money enters the fund.
+  dest,
+}
+
+/// Which real private fund of its owner stands behind the `pf:` side of a
+/// shared-book transfer (`private/{m}/transfer_sides/{transactionId}`, AD-3,
+/// Story 6.3).
+@immutable
+final class TransferSidePin {
+  /// Creates a pin.
+  const new({
+    required this.transactionId,
+    required this.side,
+    required this.fundId,
+    required this.createdBy,
+    required this.createdAt,
+    this.toAmount,
+    this.toFxToMain,
+  });
+
+  /// The ID of the transfer, also the ID of the pin.
+  final String transactionId;
+
+  /// The side of the transfer the fund is on.
+  final FundSide side;
+
+  /// The real ID of the private fund.
+  final String fundId;
+
+  /// What the fund receives when its currency differs from the transfer's
+  /// (destination only), with [toFxToMain]; `null` otherwise.
+  final Money? toAmount;
+
+  /// The rate of [toAmount] to the main currency, a decimal string; `null`
+  /// without [toAmount].
+  final String? toFxToMain;
+
+  /// Who pinned it first; kept by a repin.
+  final String createdBy;
+
+  /// When it was pinned first; kept by a repin.
+  final DateTime createdAt;
+
+  /// This pin with [fundId], [toAmount] and [toFxToMain] changed.
+  TransferSidePin repinned({
+    required String fundId,
+    Money? toAmount,
+    String? toFxToMain,
+  }) => TransferSidePin(
+    transactionId: transactionId,
+    side: side,
+    fundId: fundId,
+    toAmount: toAmount,
+    toFxToMain: toFxToMain,
+    createdBy: createdBy,
+    createdAt: createdAt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransferSidePin &&
+      other.transactionId == transactionId &&
+      other.side == side &&
+      other.fundId == fundId &&
+      other.toAmount == toAmount &&
+      other.toFxToMain == toFxToMain &&
+      other.createdBy == createdBy &&
+      other.createdAt == createdAt;
+
+  @override
+  int get hashCode => Object.hash(
+    transactionId,
+    side,
+    fundId,
+    toAmount,
+    toFxToMain,
+    createdBy,
+    createdAt,
+  );
+
+  @override
+  String toString() => 'TransferSidePin($transactionId, ${side.name})';
+}
+
+/// A change to a transfer side of the writer's private zone (Story 6.3): a
+/// pin of a transfer another member made into the writer's `pf:` alias
+/// (`TransferSideChange.create`), or a move of a pinned side to another
+/// fund of the writer (`TransferSideChange.repin`). The writer refuses a
+/// fund that is not its own. It has no edit history.
+final class TransferSideChange extends LedgerChange {
+  /// Pins [pin], which does not exist yet.
+  const new create(TransferSidePin pin)
+    : op = WriteOp.create,
+      after = pin,
+      before = null;
+
+  /// Moves the stored [before] to the fund of [after]; both are of the same
+  /// transfer and side, and [after] keeps who and when of [before].
+  const new repin({required TransferSidePin this.before, required this.after})
+    : op = WriteOp.repin;
+
+  @override
+  final WriteOp op;
+
+  /// The stored pin a repin starts from; `null` for a create.
+  final TransferSidePin? before;
+
+  /// The pin to write.
+  final TransferSidePin after;
+
+  @override
+  String get id => after.transactionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransferSideChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'TransferSideChange(${op.wireName}, $id)';
 }
 
 /// A main change and the companion records that must be written in the

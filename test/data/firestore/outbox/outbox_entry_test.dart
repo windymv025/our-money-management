@@ -178,6 +178,55 @@ void main() {
       ]);
     });
 
+    test('transfer sides (Story 6.3): a pin and a repin by the path of the '
+        'side in the zone, no history entry; a JSON round trip keeps them', () {
+      final stored = TransferSidePin(
+        transactionId: 't2',
+        side: FundSide.dest,
+        fundId: 'F',
+        createdBy: 'u1',
+        createdAt: DateTime.utc(2026, 11),
+      );
+      final batch = _plan([
+        LedgerOperation(
+          TransferSideChange.create(
+            TransferSidePin(
+              transactionId: 't1',
+              side: FundSide.dest,
+              fundId: 'F',
+              createdBy: '',
+              createdAt: DateTime.utc(2026, 11),
+            ),
+          ),
+        ),
+        LedgerOperation(
+          TransferSideChange.repin(before: stored, after: stored),
+        ),
+      ]);
+      final marks = OutboxEntry.marksOf(batch);
+      expect(marks, [
+        const OutboxMark(
+          op: WriteOp.create,
+          path: 'households/h1/private/m1/transfer_sides/t1',
+        ),
+        const OutboxMark(
+          op: WriteOp.repin,
+          path: 'households/h1/private/m1/transfer_sides/t2',
+        ),
+      ]);
+      final entry = OutboxEntry.fromPlanned(
+        batch,
+        householdId: _hid,
+        uid: 'u1',
+        cacheEpoch: 0,
+      );
+      final back = OutboxEntry.fromJson(
+        jsonDecode(jsonEncode(entry.toJson())),
+      )!;
+      expect(back.marks, marks);
+      _expectSameWrites(back.writes, entry.writes);
+    });
+
     test('account groups: the shared-book document, no history entry '
         '(Story 3.4)', () {
       final group = accountGroup('G');

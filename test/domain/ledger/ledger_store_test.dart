@@ -7,6 +7,8 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../../support/ledger_fixtures.dart';
@@ -265,6 +267,98 @@ void main() {
       await pumpEventQueue();
       expect(store.current.loaded, isTrue);
       expect(store.current.snapshot.privateZone, isNull);
+    });
+  });
+
+  group('transfer sides (Story 6.3)', () {
+    final pinnedAt = DateTime.utc(2026, 11);
+    TransferSidePin pin(String fundId, {Money? toAmount, String? rate}) =>
+        TransferSidePin(
+          transactionId: 't1',
+          side: FundSide.dest,
+          fundId: fundId,
+          toAmount: toAmount,
+          toFxToMain: rate,
+          createdBy: 'u1',
+          createdAt: pinnedAt,
+        );
+    // Another member's transfer into pf:me, not pinned yet.
+    final incoming = transfer(
+      't1',
+      amount: usd(10),
+      from: owned('A'),
+      to: const AccountRef.privateFundOf('m1'),
+    ) as Transfer;
+
+    test('a pin shows at once on the transfer and in the sides; it goes '
+        'once the synced side has its write_id', () async {
+      source.emit(_synced(incoming, EntryStamp('w0', _t1)));
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TransferSideChange.create(pin('F', toAmount: vnd(250000), rate: '1')),
+        ]),
+      ]);
+      await pumpEventQueue();
+      var shown = store.current.snapshot.transaction('t1')! as Transfer;
+      expect(shown.to, owned('F'));
+      expect(shown.toAmount, vnd(250000));
+      expect(shown.toFxToMain, '1');
+      expect(store.current.snapshot.transferSides['t1']!.fundId, 'F');
+      // The sync resolves it itself once the side is on the server.
+      source.emit(
+        LedgerSourceState(
+          transactions: {
+            't1': incoming.copyWith(
+              to: owned('F'),
+              toAmount: vnd(250000),
+              toFxToMain: '1',
+            ),
+          },
+          transactionStamps: {'t1': EntryStamp('w0', _t1)},
+          transferSides: {'t1': pin('F', toAmount: vnd(250000), rate: '1')},
+          transferSideStamps: {'t1': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      shown = store.current.snapshot.transaction('t1')! as Transfer;
+      expect(shown.to, owned('F'));
+    });
+
+    test('a repin moves the side to the new fund and drops the amount the '
+        'side gave; a refused batch puts it back', () async {
+      final confirmed = Completer<Result<void, Failure>>();
+      final stored = pin('F', toAmount: vnd(250000), rate: '1');
+      source.emit(
+        LedgerSourceState(
+          transactions: {
+            't1': incoming.copyWith(
+              to: owned('F'),
+              toAmount: vnd(250000),
+              toFxToMain: '1',
+            ),
+          },
+          transactionStamps: {'t1': EntryStamp('w0', _t1)},
+          transferSides: {'t1': stored},
+          transferSideStamps: {'t1': EntryStamp('w1', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w2', _t2, [
+          TransferSideChange.repin(before: stored, after: pin('F2')),
+        ], confirmed: confirmed.future),
+      ]);
+      await pumpEventQueue();
+      var shown = store.current.snapshot.transaction('t1')! as Transfer;
+      expect(shown.to, owned('F2'));
+      expect(shown.toAmount, isNull);
+      expect(shown.toFxToMain, isNull);
+      confirmed.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      shown = store.current.snapshot.transaction('t1')! as Transfer;
+      expect(shown.to, owned('F'));
+      expect(store.current.snapshot.transferSides['t1'], stored);
     });
   });
 

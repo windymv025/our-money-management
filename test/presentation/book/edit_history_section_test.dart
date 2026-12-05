@@ -9,6 +9,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -202,6 +203,40 @@ void main() {
     expect(find.text('Phí: Tạo · Minh · 24/11/2026, 19:00'), findsOneWidget);
     expect(find.text('Số tiền: ${_money(3300)}'), findsOneWidget);
     expect(find.text('Danh mục: Phí'), findsOneWidget);
+  });
+
+  testWidgets("another member's private fund side reads \"Quỹ riêng của "
+      'Lan" in every version (Story 6.3)', (tester) async {
+    final before = (bookTransfer as Transfer).copyWith(
+      id: 'tx-lan',
+      to: owned(bookWalletId),
+    );
+    final after = before.copyWith(
+      to: const AccountRef.privateFundOf('m-lan'),
+      amount: vnd(5000),
+    );
+    await pumpHistory(
+      tester,
+      id: 'tx-lan',
+      ledger: _ledger(
+        transactions: [after],
+        history: [
+          historyEntry(
+            'h-lan',
+            before: before,
+            after: after,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('${vi.recordToLabel}: Ví → ${vi.bookPrivateFundOf('Lan')}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(vi.bookOthersPrivateFund), findsNothing);
   });
 
   testWidgets('a balance adjustment whose category is missing: "Danh mục: '

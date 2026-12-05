@@ -10,7 +10,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
-    show bookSnapshotProvider, memberNamesProvider;
+    show bookSnapshotProvider, fundOwnerNamesProvider, memberNamesProvider;
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart'
     show categoryKindLabel;
@@ -247,6 +247,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           language: language,
           snapshot: snapshot,
           memberNames: ref.watch(memberNamesProvider).value,
+          fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
         );
         details = labels.memberNames == null
             ? const [

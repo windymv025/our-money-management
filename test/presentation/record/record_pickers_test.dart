@@ -7,6 +7,7 @@ import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/private_fund_targets.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
+import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -349,6 +351,104 @@ void main() {
         findsOneWidget,
       );
       handle.dispose();
+    });
+
+    group("other members' private funds (Story 6.3)", () {
+      final snapshot = LedgerSnapshot(
+        accounts: [account(walletId, name: 'Ví', type: AccountType.cash)],
+      );
+      const targets = [
+        PrivateFundTarget(membershipId: 'm-an', uid: 'u-an', displayName: 'An'),
+        PrivateFundTarget(
+          membershipId: 'm-lan',
+          uid: 'u-lan',
+          displayName: 'Lan',
+        ),
+      ];
+
+      Future<void> pumpSheet(
+        WidgetTester tester, {
+        List<PrivateFundTarget> memberFunds = targets,
+        String? disabledId,
+      }) async {
+        setUpTestView(tester);
+        await tester.pumpWidget(
+          themedApp(
+            home: Scaffold(
+              body: AccountPickerSheet(
+                snapshot: snapshot,
+                mainCurrency: 'VND',
+                language: AppLanguage.vi,
+                canCreate: true,
+                disabledId: disabledId,
+                disabledReason: disabledId == null ? null : vi.recordToIsFrom,
+                memberFunds: memberFunds,
+                selectedMemberFund: 'm-lan',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Finder memberRow(String membershipId) =>
+          find.byKey(ValueKey('account-picker-member-$membershipId'));
+
+      testWidgets('a last group, one row per member: the name, the hidden '
+          'line, no balance; read as one sentence', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpSheet(tester);
+        expect(find.text(vi.recordMemberFundsSection), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(vi.recordMemberFundsSection)).dy,
+          greaterThan(tester.getTopLeft(_accountRow(walletId)).dy),
+        );
+        for (final name in ['An', 'Lan']) {
+          expect(find.text(vi.bookPrivateFundOf(name)), findsOneWidget);
+        }
+        expect(find.text(vi.recordMemberFundSubtitle), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: memberRow('m-an'),
+            matching: find.byType(MoneyText),
+          ),
+          findsNothing,
+        );
+        expect(tester.widget<PickerRow>(memberRow('m-lan')).selected, isTrue);
+        expect(
+          tester.getSemantics(memberRow('m-an')),
+          isSemantics(
+            label: vi.recordMemberFundSpoken('An'),
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasSelectedState: true,
+            hasTapAction: true,
+          ),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('with only the off account and member funds: no "needs '
+          'another" sentence', (tester) async {
+        await pumpSheet(tester, disabledId: walletId);
+        expect(
+          find.byKey(const ValueKey('account-picker-needs-another')),
+          findsNothing,
+        );
+      });
+
+      testWidgets('without member funds: no group', (tester) async {
+        await pumpSheet(tester, memberFunds: const []);
+        expect(find.text(vi.recordMemberFundsSection), findsNothing);
+      });
+
+      test('a member fund choice reads back its membership', () {
+        expect(memberFundOf(memberFundChoice('m-lan')), 'm-lan');
+        expect(memberFundOf(walletId), isNull);
+        expect(memberFundOf(createAccountChoice), isNull);
+        expect(memberFundOf(null), isNull);
+      });
     });
 
     group('offers (Story 6.2)', () {

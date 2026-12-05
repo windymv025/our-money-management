@@ -10,6 +10,7 @@ import 'package:our_money/data/memory/memory_record_draft_repository.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
 import 'package:our_money/services/connectivity_service.dart';
 
@@ -115,7 +116,8 @@ void seedLastUsed(MemoryLedgerServer server, String accountId) =>
 
 /// The shell on [location] with the ledger on [server], as [role]
 /// ([HouseholdRole.owner] by default), the drafts in [drafts] (a new memory
-/// repository by default) and [overrides] on top.
+/// repository by default), the household's [members] (by default the
+/// `testMembers`, Lan taking private transfers) and [overrides] on top.
 Future<GoRouter> pumpRecord(
   WidgetTester tester,
   MemoryLedgerServer server, {
@@ -128,6 +130,7 @@ Future<GoRouter> pumpRecord(
   ConnectivityService? connectivity,
   MemoryRecordDraftRepository? drafts,
   FakeHouseholdRepository? households,
+  HouseholdMembersRepository? members,
   List<Override> overrides = const [],
   bool settle = true,
 }) => pumpShell(
@@ -142,6 +145,7 @@ Future<GoRouter> pumpRecord(
         testHousehold(role: role, subcategoriesEnabled: subcategoriesEnabled),
       ),
   ledger: MemoryLedgerBackend(server),
+  members: members,
   connectivity: connectivity,
   overrides: [
     recordDraftRepositoryProvider.overrideWithValue(

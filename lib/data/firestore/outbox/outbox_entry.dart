@@ -469,6 +469,10 @@ final class OutboxEntry {
           TemplateChange() => templatesCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,
+          // A pin or repin of a transfer side (Story 6.3): a create is on
+          // the server once the side exists, a repin once it carries the
+          // batch's `write_id`.
+          TransferSideChange() => transferSidesCollection,
         };
         final historyId = companionId(change.id, 'history:${batch.writeId}');
         String? pathEndingWith(String suffix) {

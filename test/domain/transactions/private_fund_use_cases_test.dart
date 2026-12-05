@@ -11,6 +11,7 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
@@ -187,7 +188,7 @@ TransferDraft _transferDraft({
 }) => TransferDraft(
   amount: vnd(amount),
   fromAccountId: from,
-  toAccountId: to,
+  to: AccountRef.owned(to),
   occurredOn: CalendarDay(2026, 12, 5),
   occurredAt: DateTime(2026, 12, 5, 9, 15),
   fee: fee == null

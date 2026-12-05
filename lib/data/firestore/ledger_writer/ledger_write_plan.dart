@@ -13,6 +13,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -35,6 +36,10 @@ const int historyLookups = baseDocumentLookups + 1;
 /// naming [fundId]: the base ones and, for a fund, its `existsAfter`.
 int zoneDocumentLookups(String? fundId) =>
     baseDocumentLookups + (fundId == null ? 0 : 1);
+
+/// The lookups the rules make for a transfer side a pin or repin writes
+/// (Story 6.3): the base ones and the `existsAfter` of its fund.
+const int transferSideLookups = baseDocumentLookups + 1;
 
 /// One document write of a planned batch.
 @immutable
@@ -250,9 +255,11 @@ final class LedgerWritePlanner {
     LedgerChange change, {
     required bool historyForCreate,
   }) {
-    if (!_supported.contains(change.op)) {
-      return const Err(InvalidDataFailure());
-    }
+    // A repin moves a transfer side only (Story 6.3).
+    final supported =
+        _supported.contains(change.op) ||
+        (change is TransferSideChange && change.op == WriteOp.repin);
+    if (!supported) return const Err(InvalidDataFailure());
     return switch (change) {
       TransactionChange() => _resolveTransactionChange(
         change,
@@ -263,6 +270,7 @@ final class LedgerWritePlanner {
       CategoryChange() => _resolveCategoryChange(change),
       TemplateChange() => _resolveTemplateChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
+      TransferSideChange() => _resolveSideChange(change),
     };
   }
 
@@ -325,7 +333,7 @@ final class LedgerWritePlanner {
         documentLookups: [
           mainLookups,
           if (hasHistory) historyLookups,
-          if (hasTransferSide) baseDocumentLookups,
+          if (hasTransferSide) transferSideLookups,
         ],
         placement: placement,
         beforePlacement: beforePlacement,
@@ -546,6 +554,61 @@ final class LedgerWritePlanner {
     );
   }
 
+  /// A pin or repin of a transfer side of the writer's private zone
+  /// (Story 6.3): its fund must be a private fund of the writer the lookup
+  /// has ([NotFoundFailure] when it has none, [PermissionDeniedFailure] for
+  /// a shared account or another member's fund). A repin keeps the
+  /// transfer and the side. What the fund receives goes with the
+  /// destination only, both fields or neither, above zero at a valid rate.
+  Result<_ResolvedChange, Failure> _resolveSideChange(
+    TransferSideChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if ((change.op == WriteOp.repin) != (before != null) ||
+        (change.op != WriteOp.create && change.op != WriteOp.repin)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null &&
+        (before.transactionId != after.transactionId ||
+            before.side != after.side)) {
+      return const Err(InvalidDataFailure());
+    }
+    final fundId = after.fundId;
+    if (fundId.isEmpty ||
+        fundId.contains('/') ||
+        after.transactionId.isEmpty ||
+        after.transactionId.contains('/')) {
+      return const Err(InvalidDataFailure());
+    }
+    final toAmount = after.toAmount;
+    final toFxToMain = after.toFxToMain;
+    final receivedValid = toAmount == null
+        ? toFxToMain == null
+        : after.side == FundSide.dest &&
+              toAmount.minor > 0 &&
+              toFxToMain != null &&
+              isValidRate(toFxToMain);
+    if (!receivedValid) return const Err(InvalidDataFailure());
+    final fund = accountLookup(fundId);
+    if (fund == null) return const Err(NotFoundFailure());
+    switch (fund.visibility) {
+      case PrivateVisibility(:final membershipId)
+          when membershipId == this.membershipId:
+        break;
+      case _:
+        return const Err(PermissionDeniedFailure());
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$transferSidesCollection/${after.transactionId}',
+        documentLookups: const [transferSideLookups],
+        placement: _Placement(zone: membershipId, accountId: fundId),
+      ),
+    );
+  }
+
   /// Where [transaction] is stored and how its sides are written.
   Result<_Placement, Failure> _place(Transaction transaction) {
     switch (transaction) {
@@ -607,10 +670,13 @@ final class LedgerWritePlanner {
     _OtherFundSide(:final membershipId) => privateFundAlias(membershipId),
   };
 
-  /// The rules check a real account with `exists()` and another member's
-  /// fund with a `memberships` read; the writer's own alias costs nothing.
+  /// The rules check a real account with `exists()`, and another member's
+  /// fund with a `memberships` read and a `members` read (whether the
+  /// member takes private transfers, Story 6.3); the writer's own alias
+  /// costs nothing.
   static int _lookupsOf(_Side side) => switch (side) {
-    _SharedSide() || _OtherFundSide() => 1,
+    _SharedSide() => 1,
+    _OtherFundSide() => 2,
     _MySide() => 0,
   };
 
@@ -667,6 +733,8 @@ final class LedgerWritePlanner {
             changes.add(_writeTemplate(change, resolved, stamp, writes));
           case final PrivateZoneChange change:
             changes.add(_writeZone(change, stamp, writes, householdId, uid));
+          case final TransferSideChange change:
+            changes.add(_writeSide(change, stamp, writes));
         }
       }
     }
@@ -777,6 +845,50 @@ final class LedgerWritePlanner {
       );
     }
     return TransactionChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `transfer_sides` write of [change] in the writer's private zone
+  /// (Story 6.3): a create sets the whole document, stamping who and when;
+  /// a repin merges the whole document with `id`, `side`, `created_by` and
+  /// `created_at` of `before`, and every `to_*` field (`null` when not
+  /// set). A side has no edit history.
+  TransferSideChange _writeSide(
+    TransferSideChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final before = change.before;
+    final after = change.after;
+    final stamped = before == null
+        ? TransferSidePin(
+            transactionId: after.transactionId,
+            side: after.side,
+            fundId: after.fundId,
+            toAmount: after.toAmount,
+            toFxToMain: after.toFxToMain,
+            createdBy: uid,
+            createdAt: stamp.editedAt,
+          )
+        : before.repinned(
+            fundId: after.fundId,
+            toAmount: after.toAmount,
+            toFxToMain: after.toFxToMain,
+          );
+    final dto = TransferSideDto.fromPin(stamped, stamp: stamp);
+    writes.add(
+      PlannedWrite(
+        path: _path(
+          membershipId,
+          transferSidesCollection,
+          stamped.transactionId,
+        ),
+        data: before == null ? dto.toMap() : dto.repinMap(),
+        merge: before != null,
+      ),
+    );
+    return before == null
+        ? TransferSideChange.create(stamped)
+        : TransferSideChange.repin(before: before, after: stamped);
   }
 
   AccountChange _writeAccount(

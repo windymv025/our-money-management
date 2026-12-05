@@ -249,6 +249,60 @@ void main() {
       expect(resolved.to, owned('A'));
     });
 
+    test('keeps the transfer sides as pins, and a destination side with '
+        'to_amount gives the transfer what the fund receives (Story 6.3)', () {
+      // A transfer of USD into pf:me, pinned to F (in the main currency).
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        _server([
+          _txDoc(
+            transfer('t1', amount: usd(10), from: owned('A'), to: owned('F')),
+            toAccountId: 'pf:m1',
+          ),
+        ]),
+      );
+      expect(feed.state.transferSides, isEmpty);
+      final side = TransferSideDto(
+        id: 't1',
+        side: TransferSide.dest,
+        fundId: 'F',
+        toAmount: 25000000,
+        toCurrency: 'VND',
+        toFxToMain: '1',
+        createdBy: 'u1',
+        createdAt: _edited,
+        stamp: _stamp('w2', 100),
+      );
+      feed.apply(
+        LedgerChannel.privateTransferSides,
+        _server([RawLedgerDoc('t1', side.toMap(), serverMicros: 100)]),
+      );
+      final resolved = feed.state.transactions['t1']! as Transfer;
+      expect(resolved.to, owned('F'));
+      expect(resolved.toAmount, vnd(25000000));
+      expect(resolved.toFxToMain, '1');
+      expect(feed.state.transferSides['t1'], side.toPin());
+      expect(feed.state.transferSideStamps['t1'], EntryStamp('w2', _edited));
+      // A source side never gives an amount.
+      feed
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([
+            _txDoc(
+              transfer('t2', amount: vnd(10), from: owned('F'), to: owned('A')),
+              accountId: 'pf:m1',
+              toAccountId: 'A',
+            ),
+          ]),
+        )
+        ..apply(
+          LedgerChannel.privateTransferSides,
+          _server([_sideDoc('t2', 'F')]),
+        );
+      expect((feed.state.transactions['t2']! as Transfer).toAmount, isNull);
+      expect(feed.state.transferSides['t2']!.side, FundSide.source);
+    });
+
     test("another member's pf: stays PrivateFundOf", () {
       feed.apply(
         LedgerChannel.sharedTransactions,

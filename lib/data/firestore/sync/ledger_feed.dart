@@ -132,10 +132,13 @@ final class ChannelSnapshot {
 ///   are [SharedVisibility], those of the private zone
 ///   `PrivateVisibility(me)`; a shared-book side `pf:me` is the fund of
 ///   `transfer_sides/{txId}` when that is known, `PrivateFundOf(me)` until
-///   then; any other `pf:{m}` is `PrivateFundOf(m)`; the `before` and
-///   `after` of an edit history entry are read the same way as the
-///   transactions of its zone (an entry whose `after` cannot be read is
-///   left out; a `before` that cannot be read is `null`);
+///   then, with what the fund receives when the side of a destination
+///   says so (Story 6.3); any other `pf:{m}` is `PrivateFundOf(m)`; the
+///   `before` and `after` of an edit history entry are read the same way
+///   as the transactions of its zone (an entry whose `after` cannot be
+///   read is left out; a `before` that cannot be read is `null`);
+/// - keeps the transfer sides of the private zone as they are stored
+///   ([LedgerSourceState.transferSides], Story 6.3);
 /// - merges the templates of the shared book and of the private zone into
 ///   one map by ID (a template lives in one zone only, Story 6.2);
 /// - sends a [LedgerSourceState] on [states] whenever something changed.
@@ -167,7 +170,7 @@ final class LedgerFeed {
   final Map<String, Transaction> _privateTransactions = {};
   final Map<String, EntryStamp> _sharedStamps = {};
   final Map<String, EntryStamp> _privateStamps = {};
-  final Map<String, String> _sideFunds = {};
+  final Map<String, TransferSideDto> _sides = {};
   final Map<String, AccountGroup> _groups = {};
   final Map<String, EntryStamp> _groupStamps = {};
   final Map<String, Category> _categories = {};
@@ -399,7 +402,7 @@ final class LedgerFeed {
       case LedgerChannel.privateTransferSides:
         final dto = sameId ? TransferSideDto.fromMap(data) : null;
         if (dto case Ok(:final value)) {
-          _sideFunds[id] = value.fundId;
+          _sides[id] = value;
         } else {
           _forget(channel, id);
           _report(channel, id);
@@ -507,7 +510,7 @@ final class LedgerFeed {
         _privateTransactions.remove(id);
         _privateStamps.remove(id);
       case LedgerChannel.privateTransferSides:
-        _sideFunds.remove(id);
+        _sides.remove(id);
         if (_sharedDtos.containsKey(id)) _resolveShared(id);
         _resolveSharedHistoryOf(id);
       case LedgerChannel.sharedAccountGroups:
@@ -545,7 +548,7 @@ final class LedgerFeed {
       }
       final membershipId = stored.substring(privateFundPrefix.length);
       if (membershipId != me) return AccountRef.privateFundOf(membershipId);
-      final fundId = _sideFunds[transactionId];
+      final fundId = _sides[transactionId]?.fundId;
       return fundId == null
           ? AccountRef.privateFundOf(me)
           : AccountRef.owned(fundId);
@@ -583,7 +586,7 @@ final class LedgerFeed {
     final transaction = dto.toTransaction(_sharedResolver(id));
     switch (transaction) {
       case Ok(:final value):
-        _sharedTransactions[id] = value;
+        _sharedTransactions[id] = _received(dto, value);
         _sharedStamps[id] = EntryStamp(dto.stamp.writeId, dto.stamp.editedAt);
       case Err():
         _sharedDtos.remove(id);
@@ -591,6 +594,22 @@ final class LedgerFeed {
         _sharedStamps.remove(id);
         _report(LedgerChannel.sharedTransactions, id);
     }
+  }
+
+  /// [transfer] with what its destination receives by its transfer side
+  /// (Story 6.3): when the stored destination is `pf:me`, its side is the
+  /// destination's and has `to_amount`, and the transfer itself has none.
+  Transaction _received(TransactionDto dto, Transaction transfer) {
+    if (transfer is! Transfer || transfer.toAmount != null) return transfer;
+    if (dto.toAccountId != privateFundAlias(scope.membershipId)) {
+      return transfer;
+    }
+    final side = _sides[dto.id];
+    final received = side?.receivedAmount;
+    if (side == null || side.side != TransferSide.dest || received == null) {
+      return transfer;
+    }
+    return transfer.copyWith(toAmount: received, toFxToMain: side.toFxToMain);
   }
 
   void _report(LedgerChannel channel, String id) {
@@ -642,6 +661,13 @@ final class LedgerFeed {
       templateStamps: {..._templateStamps, ..._privateTemplateStamps},
       privateZone: _zone,
       privateZoneStamp: _zoneStamp,
+      transferSides: {
+        for (final MapEntry(:key, :value) in _sides.entries) key: value.toPin(),
+      },
+      transferSideStamps: {
+        for (final MapEntry(:key, :value) in _sides.entries)
+          key: EntryStamp(value.stamp.writeId, value.stamp.editedAt),
+      },
       history: {..._sharedHistory, ..._privateHistory},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,

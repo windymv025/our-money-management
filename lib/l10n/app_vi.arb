@@ -2361,6 +2361,31 @@
   "@recordSwapKeepsZone": {
     "description": "Tooltip and screen reader label of the swap button of a transfer being edited, when it is off because swapping would change the side that holds a private fund of the user; while editing, that fund stays on the same side, so the transfer stays where it is stored."
   },
+  "recordSwapMemberFund": "Đích là Quỹ riêng của Thành viên khác nên không đổi chiều được",
+  "@recordSwapMemberFund": {
+    "description": "Tooltip and screen reader label of the swap button of a transfer whose destination is another member's private fund: only that member moves money out of it."
+  },
+  "recordToMemberFundLocked": "Đích là Quỹ riêng của Thành viên khác, không đổi được khi sửa",
+  "@recordToMemberFundLocked": {
+    "description": "Screen reader hint of the destination field of a transfer being edited whose destination is another member's private fund: it stays as it is."
+  },
+  "recordMemberFundsSection": "Quỹ riêng của Thành viên khác",
+  "@recordMemberFundsSection": {
+    "description": "Heading of the last group of the transfer destination picker: the private funds of the other members who take transfers."
+  },
+  "recordMemberFundSubtitle": "Ẩn tên Quỹ và Số dư",
+  "@recordMemberFundSubtitle": {
+    "description": "Line under each member in the group of other members' private funds in the destination picker: their fund names and balances stay hidden."
+  },
+  "recordMemberFundSpoken": "Quỹ riêng của {name}, tiền vào Quỹ nhận mặc định của {name}",
+  "@recordMemberFundSpoken": {
+    "description": "Screen reader label of a member's row in the destination picker.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "recordToIsFrom": "Đang là Nguồn",
   "@recordToIsFrom": {
     "description": "Line under the account in the destination picker that is the source of the transfer, and why it cannot be chosen."
@@ -2575,6 +2600,24 @@
   "@bookOthersPrivateFund": {
     "description": "Name shown for the private fund of another member on a transfer; never the fund's name."
   },
+  "bookPrivateFundOf": "Quỹ riêng của {name}",
+  "@bookPrivateFundOf": {
+    "description": "Name shown for the private funds of another member on a transfer, with that member's name; never the fund's name or balance (Story 6.3).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookPrivateFundOfSpoken": "Quỹ riêng của {name}, ẩn tên Quỹ và số dư",
+  "@bookPrivateFundOfSpoken": {
+    "description": "Screen reader phrase for the private fund side of another member on a transfer: the fund's name and balance stay hidden.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "bookMissingAccount": "Tài khoản tiền không còn",
   "@bookMissingAccount": {
     "description": "Name shown for a money account the household no longer has."
@@ -2679,6 +2722,23 @@
   "transactionDetailEdit": "Sửa",
   "@transactionDetailEdit": {
     "description": "Button of the transaction details that edits the transaction."
+  },
+  "transactionDetailPrivateFundReason": "Giao dịch có Quỹ riêng của {name} — chỉ {name} hoặc người tạo sửa được",
+  "@transactionDetailPrivateFundReason": {
+    "description": "Line in the transaction details of a transfer with another member's private fund, telling why there is no edit or delete.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionDetailPinPending": "Giao dịch vào Quỹ riêng của bạn, đang chờ xếp vào Quỹ nhận mặc định — sửa được khi đã xếp xong",
+  "@transactionDetailPinPending": {
+    "description": "Line in the transaction details of a transfer another member made into the user's private funds that the device has not yet put in a fund."
+  },
+  "transactionDetailRepin": "Đổi Quỹ riêng",
+  "@transactionDetailRepin": {
+    "description": "Button in the transaction details of a transfer with the user's own private fund that moves its private fund side to another of their private funds."
   },
   "transactionDetailGone": "Giao dịch này không còn trong Sổ",
   "@transactionDetailGone": {

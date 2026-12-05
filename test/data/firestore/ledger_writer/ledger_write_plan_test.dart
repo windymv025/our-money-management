@@ -10,6 +10,7 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -1321,6 +1322,206 @@ void main() {
     });
   });
 
+  group('transfer sides (Story 6.3)', () {
+    final pinnedAt = DateTime.utc(2026, 11);
+    TransferSidePin pin({
+      String fundId = 'F',
+      FundSide side = FundSide.dest,
+      Money? toAmount,
+      String? toFxToMain,
+    }) => TransferSidePin(
+      transactionId: 't1',
+      side: side,
+      fundId: fundId,
+      toAmount: toAmount,
+      toFxToMain: toFxToMain,
+      createdBy: 'u0',
+      createdAt: pinnedAt,
+    );
+    const sidePath = '$_zone/transfer_sides/t1';
+
+    test('a pin creates the side in the zone of the writer, stamped by the '
+        'writer, at 4 lookups', () {
+      final batch = _plan([LedgerOperation(TransferSideChange.create(pin()))])
+          .single;
+      final write = _writeAt(batch, sidePath);
+      expect(write.merge, isFalse);
+      expect(write.data['write_op'], 'create');
+      expect(write.data['side'], 'dest');
+      expect(write.data['fund_id'], 'F');
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(write.data.containsKey('to_amount'), isFalse);
+      expect(batch.lookups, 4);
+      final change = batch.changes.single as TransferSideChange;
+      expect(change.after.createdBy, 'u1');
+      expect(change.after.createdAt, _nowMs);
+    });
+
+    test('a pin of a destination in another currency carries what the fund '
+        'receives', () {
+      final batch = _plan([
+        LedgerOperation(
+          TransferSideChange.create(
+            pin(toAmount: vnd(250000), toFxToMain: '1'),
+          ),
+        ),
+      ]).single;
+      final write = _writeAt(batch, sidePath);
+      expect(write.data['write_op'], 'create');
+      expect(write.data['to_amount'], 250000);
+      expect(write.data['to_currency'], 'VND');
+      expect(write.data['to_fx_to_main'], '1');
+      final change = batch.changes.single as TransferSideChange;
+      expect(change.after.toAmount, vnd(250000));
+      expect(change.after.toFxToMain, '1');
+    });
+
+    test('a repin merges the new fund and keeps the side, who and when', () {
+      final batch = _plan([
+        LedgerOperation(
+          TransferSideChange.repin(
+            before: pin(toAmount: vnd(500), toFxToMain: '1'),
+            after: pin(fundId: 'F2'),
+          ),
+        ),
+      ]).single;
+      final write = _writeAt(batch, sidePath);
+      expect(write.merge, isTrue);
+      expect(write.data['write_op'], 'repin');
+      expect(write.data['fund_id'], 'F2');
+      expect(write.data['side'], 'dest');
+      expect(write.data['created_by'], 'u0');
+      expect(write.data['created_at'], pinnedAt);
+      // The amount of the fund before is cleared.
+      expect(write.data, containsPair('to_amount', null));
+      expect(write.data, containsPair('to_fx_to_main', null));
+      expect(batch.lookups, 4);
+      expect(batch.writes, hasLength(1));
+    });
+
+    test('the fund must be a private fund of the writer', () {
+      expect(
+        _failureOf([
+          LedgerOperation(TransferSideChange.create(pin(fundId: 'G'))),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(TransferSideChange.create(pin(fundId: 'A'))),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(TransferSideChange.create(pin(fundId: 'X'))),
+        ]),
+        const NotFoundFailure(),
+      );
+    });
+
+    test('refuses a repin of another side, an amount without its rate or '
+        'on the source, and a repin of a transaction', () {
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransferSideChange.repin(
+              before: pin(),
+              after: pin(fundId: 'F2', side: FundSide.source),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(TransferSideChange.create(pin(toAmount: vnd(5)))),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransferSideChange.create(
+              pin(side: FundSide.source, toAmount: vnd(5), toFxToMain: '1'),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            TransactionChange(
+              WriteOp.repin,
+              after: income('t1', amount: vnd(5)),
+            ),
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+    });
+
+    test('the memory server takes a create once, then repins only, keeping '
+        'the side', () {
+      final server = MemoryLedgerServer(clock: () => _now);
+      LedgerWritePlanner at(int seconds) => LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: _me,
+        accountLookup: _accounts.account,
+        clock: () => _now.add(Duration(seconds: seconds)),
+        newWriteId: () => 'w$seconds',
+      );
+      List<PlannedWrite> writesOf(LedgerChange change, int seconds) =>
+          switch (at(seconds).plan([LedgerOperation(change)])) {
+            Ok(:final value) => value.single.writes,
+            Err(:final error) => fail('$error'),
+          };
+      final create = writesOf(TransferSideChange.create(pin()), 0);
+      expect(server.apply(create, uid: 'u1', membershipId: _other), isFalse);
+      expect(server.apply(create, uid: 'u1', membershipId: _me), isTrue);
+      final stored = server.document(sidePath)!;
+      final storedPin = pin().repinned(fundId: 'F');
+      final repin = writesOf(
+        TransferSideChange.repin(
+          before: TransferSidePin(
+            transactionId: 't1',
+            side: FundSide.dest,
+            fundId: 'F',
+            createdBy: stored['created_by']! as String,
+            createdAt: stored['created_at']! as DateTime,
+          ),
+          after: storedPin.repinned(fundId: 'F2'),
+        ),
+        1,
+      );
+      final otherSide = [
+        PlannedWrite(
+          path: sidePath,
+          data: {...repin.single.data, 'side': 'source'},
+          merge: true,
+        ),
+      ];
+      expect(server.apply(otherSide, uid: 'u1', membershipId: _me), isFalse);
+      final asUpdate = [
+        PlannedWrite(
+          path: sidePath,
+          data: {...repin.single.data, 'write_op': 'update'},
+          merge: true,
+        ),
+      ];
+      expect(server.apply(asUpdate, uid: 'u1', membershipId: _me), isFalse);
+      expect(server.apply(repin, uid: 'u1', membershipId: _me), isTrue);
+      expect(server.document(sidePath)!['fund_id'], 'F2');
+      expect(server.document(sidePath)!['created_at'], _nowMs);
+      // The same repin sent again is taken; a create again is not.
+      expect(server.apply(repin, uid: 'u1', membershipId: _me), isTrue);
+      expect(server.apply(create, uid: 'u1', membershipId: _me), isFalse);
+    });
+  });
+
   group('lookup cost and batches', () {
     int lookupsOf(List<LedgerOperation> operations) =>
         _plan(operations).single.lookups;
@@ -1335,10 +1536,11 @@ void main() {
       );
       // The fee also has the `getAfter` of its transfer.
       expect(lookupsOf([_transferWithFee('t1')]), 10);
-      // The writer's own alias costs nothing; the transfer side costs 3.
+      // The writer's own alias costs nothing; the transfer side costs 4
+      // (the `existsAfter` of its fund, Story 6.3).
       expect(
         lookupsOf([_create(transfer('t1', amount: vnd(5), from: owned('F')))]),
-        7,
+        8,
       );
       expect(
         lookupsOf([
@@ -1350,7 +1552,9 @@ void main() {
             ),
           ),
         ]),
-        5,
+        // Another member's fund: a `memberships` and a `members` read
+        // (Story 6.3).
+        6,
       );
       expect(
         lookupsOf([LedgerOperation(AccountChange.create(account('C')))]),

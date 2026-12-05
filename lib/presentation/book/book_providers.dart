@@ -727,6 +727,28 @@ Stream<Map<String, String?>> memberNames(Ref ref) {
       );
 }
 
+/// The name of the member of every membership of the current household by
+/// `membership_id` (`null` for a member without a name), whatever the
+/// member's status, so the private fund of another member reads "Quỹ riêng
+/// của `tên`" (Story 6.3): loading until the members are read, then every
+/// change. A member document without a membership is left out.
+@riverpod
+Stream<Map<String, String?>> fundOwnerNames(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return const Stream.empty();
+  return ref
+      .watch(membersRepositoryProvider)
+      .watchMembers(householdId)
+      .map(
+        (members) => {
+          for (final member in members)
+            ?member.membershipId: member.displayName,
+        },
+      );
+}
+
 /// The IDs of the documents of the current household that wait to sync on
 /// this device (the outbox, AD-20): empty while nothing waits, while the
 /// changes load, and for documents written on another device.

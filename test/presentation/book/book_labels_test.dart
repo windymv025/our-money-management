@@ -4,6 +4,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
@@ -62,6 +63,50 @@ void main() {
         expect(sentence, isNot(contains(vi.bookMissingCategory)));
       });
     }
+  });
+
+  group("another member's private fund (Story 6.3)", () {
+    final toLan = transfer(
+      't1',
+      amount: vnd(1000),
+      from: owned('A'),
+      to: const AccountRef.privateFundOf('m-lan'),
+    );
+
+    test('with the name of the member: "Quỹ riêng của Lan", read with the '
+        'fund name and balance hidden', () {
+      final book = BookLabels(
+        l10n: vi,
+        language: AppLanguage.vi,
+        snapshot: LedgerSnapshot(accounts: [account('A', name: 'Ví')]),
+        memberNames: const {'u1': 'Lan'},
+        fundOwnerNames: const {'m-lan': 'Lan', 'm-x': null},
+      );
+      expect(
+        book.accountName(const AccountRef.privateFundOf('m-lan')),
+        vi.bookPrivateFundOf('Lan'),
+      );
+      expect(book.titleOf(toLan), 'Ví → ${vi.bookPrivateFundOf('Lan')}');
+      expect(spoken(book, toLan), contains(vi.bookPrivateFundOfSpoken('Lan')));
+      // A member without a name, or one not known.
+      for (final membershipId in ['m-x', 'm-gone']) {
+        expect(
+          book.accountName(AccountRef.privateFundOf(membershipId)),
+          vi.bookOthersPrivateFund,
+        );
+      }
+    });
+
+    test('without the names: "Quỹ riêng của Thành viên khác"', () {
+      final book = labels();
+      expect(
+        book.accountName(const AccountRef.privateFundOf('m-lan')),
+        vi.bookOthersPrivateFund,
+      );
+      expect(spoken(book, toLan), contains(vi.bookOthersPrivateFund));
+      expect(showsMemberFundBadge(toLan), isTrue);
+      expect(showsMemberFundBadge(transfer('t2', amount: vnd(1))), isFalse);
+    });
   });
 
   test('a balance adjustment whose category is there goes by its name', () {

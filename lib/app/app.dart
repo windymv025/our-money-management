@@ -89,7 +89,8 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(accountDeletionControllerProvider, (_, _) {})
       ..listen(ledgerStoreProvider, (_, _) {})
       ..listen(outboxSettlerProvider, (_, _) {})
-      ..listen(noteSuggestionHarvesterProvider, (_, _) {});
+      ..listen(noteSuggestionHarvesterProvider, (_, _) {})
+      ..listen(privateTransferPinnerProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final textScalePercent = ref.watch(

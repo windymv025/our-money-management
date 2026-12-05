@@ -10,6 +10,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/templates/template.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -122,6 +123,8 @@ final class LedgerSourceState {
     Map<String, EntryStamp> templateStamps = const {},
     this.privateZone,
     this.privateZoneStamp,
+    Map<String, TransferSidePin> transferSides = const {},
+    Map<String, EntryStamp> transferSideStamps = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
@@ -135,6 +138,8 @@ final class LedgerSourceState {
        history = Map.unmodifiable(history),
        templates = Map.unmodifiable(templates),
        templateStamps = Map.unmodifiable(templateStamps),
+       transferSides = Map.unmodifiable(transferSides),
+       transferSideStamps = Map.unmodifiable(transferSideStamps),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -182,6 +187,14 @@ final class LedgerSourceState {
 
   /// The stamp of [privateZone], or `null` when there is none.
   final EntryStamp? privateZoneStamp;
+
+  /// The transfer sides of the private zone of the signed-in membership
+  /// (Story 6.3), by transfer ID. The transactions already have them
+  /// resolved (AD-4).
+  final Map<String, TransferSidePin> transferSides;
+
+  /// The stamp of each side in [transferSides], by transfer ID.
+  final Map<String, EntryStamp> transferSideStamps;
 
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
@@ -247,6 +260,7 @@ final class LedgerStore {
   final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final Map<String, _Overlay<Category>> _categoryOverlays = {};
   final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
+  final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
   LedgerSourceState _synced = LedgerSourceState.empty;
@@ -324,6 +338,13 @@ final class LedgerStore {
             );
           case PrivateZoneChange(:final after):
             _zoneOverlay = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case TransferSideChange(:final after):
+            _sideOverlays[after.transactionId] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -419,6 +440,7 @@ final class LedgerStore {
         AccountGroupChange() => _groupOverlays,
         CategoryChange() => _categoryOverlays,
         TemplateChange() => _templateOverlays,
+        TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
       };
       final overlay = overlays[change.id];
@@ -449,6 +471,7 @@ final class LedgerStore {
         _groupOverlays.length +
         _categoryOverlays.length +
         _templateOverlays.length +
+        _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
     final before = count();
     _accountOverlays.removeWhere(
@@ -486,6 +509,13 @@ final class LedgerStore {
         _synced.templates.containsKey(id),
       ),
     );
+    _sideOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.transferSideStamps[id],
+        _synced.transferSides.containsKey(id),
+      ),
+    );
     final zone = _zoneOverlay;
     if (zone != null &&
         settled(zone, _synced.privateZoneStamp, _synced.privateZone != null)) {
@@ -521,6 +551,14 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _templateOverlays.entries)
         key: value.value,
     };
+    final sides = <String, TransferSidePin>{..._synced.transferSides};
+    for (final MapEntry(key: id, value: overlay) in _sideOverlays.entries) {
+      final pin = overlay.value;
+      sides[id] = pin;
+      if (transactions[id] case final Transfer transfer) {
+        transactions[id] = _pinned(transfer, pin, _synced.transferSides[id]);
+      }
+    }
     _current = LedgerState(
       snapshot: LedgerSnapshot(
         accounts: accounts.values,
@@ -530,11 +568,37 @@ final class LedgerStore {
         history: _synced.history.values,
         templates: templates.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
+        transferSides: sides,
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );
     _changes.add(_current);
   }
+}
+
+/// [transfer] with side [FundSide] of [pin] on its fund (AD-4), as the
+/// sync will read it once the pin is on the server: for the destination,
+/// with what the fund receives when [pin] says so; an amount that came
+/// from the side [synced] replaced first.
+Transfer _pinned(
+  Transfer transfer,
+  TransferSidePin pin,
+  TransferSidePin? synced,
+) {
+  final fund = AccountRef.owned(pin.fundId);
+  if (pin.side == FundSide.source) return transfer.copyWith(from: fund);
+  final fromSide =
+      synced?.toAmount != null &&
+      transfer.toAmount == synced?.toAmount &&
+      transfer.toFxToMain == synced?.toFxToMain;
+  final toAmount = pin.toAmount;
+  return transfer.copyWith(
+    to: fund,
+    toAmount: toAmount ?? (fromSide ? null : transfer.toAmount),
+    toFxToMain: toAmount != null
+        ? pin.toFxToMain
+        : (fromSide ? null : transfer.toFxToMain),
+  );
 }
 
 /// The optimistic version of one document, from a batch written on this

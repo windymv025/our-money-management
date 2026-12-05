@@ -57,13 +57,17 @@ InputDecoration recordFieldDecoration(String label, {Widget? suffixIcon}) =>
       suffixIcon: suffixIcon,
     );
 
+/// Size of the lock of a [RecordPickerField.locked] field.
+const double recordFieldLockSize = 18;
+
 /// A field of the record form opened by a tap, such as "Danh mục" and "Tài
 /// khoản tiền": a [recordFieldDecoration] box, at least
 /// [recordFieldMinHeight] tall, with the [value] or, when it is `null`, the
 /// [placeholder] in `on-surface-variant`.
 ///
 /// Screen readers read it as one button: the label, then the value or the
-/// placeholder.
+/// placeholder, then [hint] when given. With [locked], a decorative lock
+/// comes before the value (another member's private funds, Story 6.3).
 class RecordPickerField extends StatelessWidget {
   /// Creates the field.
   const new({
@@ -72,7 +76,15 @@ class RecordPickerField extends StatelessWidget {
     required this.value,
     required this.placeholder,
     required this.onTap,
+    this.locked = false,
+    this.hint,
   });
+
+  /// Whether a lock shows before the value.
+  final bool locked;
+
+  /// What screen readers say after the value, or `null`.
+  final String? hint;
 
   /// The fixed label.
   final String label;
@@ -92,10 +104,17 @@ class RecordPickerField extends StatelessWidget {
     final colors = context.appColors;
     final value = this.value;
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final text = Text(
+      value ?? placeholder,
+      style: AppTypography.bodyLg.copyWith(
+        color: value == null ? colors.onSurfaceVariant : colors.onSurface,
+      ),
+    );
     return Semantics(
       button: true,
       enabled: onTap != null,
       label: l10n.recordFieldSemantics(label, value ?? placeholder),
+      hint: hint,
       onTap: onTap,
       excludeSemantics: true,
       child: FocusRing(
@@ -113,14 +132,19 @@ class RecordPickerField extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              child: Text(
-                value ?? placeholder,
-                style: AppTypography.bodyLg.copyWith(
-                  color: value == null
-                      ? colors.onSurfaceVariant
-                      : colors.onSurface,
-                ),
-              ),
+              child: locked
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: recordFieldLockSize,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.spaceSm),
+                        Expanded(child: text),
+                      ],
+                    )
+                  : text,
             ),
           ),
         ),

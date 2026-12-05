@@ -23,6 +23,8 @@ import 'package:our_money/presentation/amount/amount_error_message.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/book/book_labels.dart';
+import 'package:our_money/presentation/book/book_providers.dart'
+    show fundOwnerNamesProvider;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
@@ -354,6 +356,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       language: language,
       snapshot: snapshot,
       memberNames: null,
+      fundOwnerNames: ref.read(fundOwnerNamesProvider).value,
     );
     final linkedId = account.linkedAccountId;
     final bank = account.type == AccountType.debitCard && linkedId != null
@@ -537,6 +540,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final household = ref.watch(currentHouseholdProvider).value;
     final ledger = ref.watch(ledgerStateProvider).value;
     final language = ref.watch(appLanguageProvider);
+    // Kept loaded for the names of the delete dialog (Story 6.3).
+    ref.watch(fundOwnerNamesProvider);
     final id = widget.accountId;
     final account = id == null ? null : ledger?.snapshot.account(id);
     // Before the form is filled, an edited account's type is its stored one.

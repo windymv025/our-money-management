@@ -3210,6 +3210,81 @@ Future<void> _funds(
   );
   await takeScreenshot(binding, tester, '18e-private-fund-expense');
 
+  // Story 6.3: "Lan" joins elsewhere and takes private transfers; the owner
+  // sends 30.000 from the shared fund to "Quỹ riêng của Lan" through S11.
+  final lanMembership = await _addSyncMember(
+    householdId,
+    uid: _lanUid,
+    name: _lanName,
+    acceptsPrivateTransfers: true,
+    privateReceivingCurrency: 'VND',
+  );
+  final sharedFundId = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere((account) => account.name == _fundName)
+      .id;
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(3), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-from')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-$sharedFundId')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+  await _pumpUntilFound(tester, accountPicker);
+  final lanRow = find.byKey(ValueKey('account-picker-member-$lanMembership'));
+  await _pumpUntilFound(tester, lanRow);
+  expect(find.text(l10n.recordMemberFundsSection), findsOneWidget);
+  await _tap(tester, lanRow);
+  final lanFund = l10n.bookPrivateFundOf(_lanName);
+  expect(
+    tester
+        .widget<RecordPickerField>(find.byKey(const ValueKey('record-form-to')))
+        .value,
+    lanFund,
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.recordKindTransfer, money(30000))),
+  );
+  // The book: "Quỹ chi tiêu nhà → Quỹ riêng của Lan" with the badge.
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  final lanRowTitle = find.text(l10n.bookTransferSides(_fundName, lanFund));
+  await _pumpUntilFound(tester, lanRowTitle);
+  expect(
+    find.descendant(
+      of: find.ancestor(of: lanRowTitle, matching: find.byType(TransactionRow)),
+      matching: find.byType(PrivateFundBadge),
+    ),
+    findsOneWidget,
+  );
+  // The server: the shared book holds the transfer with Lan's alias.
+  final toLanDocs = await _readLedgerDocs(householdId, 'transactions', 1);
+  final toLan = toLanDocs.singleWhere(
+    (doc) => doc['to_account_id']?['stringValue'] == 'pf:$lanMembership',
+  );
+  expect(toLan['account_id']!['stringValue'], sharedFundId);
+  expect(toLan['amount']!['integerValue'], '30000');
+  await takeScreenshot(binding, tester, '18f-transfer-to-member-fund');
+  // Lan leaves again, as the flow had no such member.
+  await _setStatus(householdId, _lanUid, 'removed');
+  await _setMembershipStatus(householdId, lanMembership, 'removed');
+  container.read(routerProvider).go(AppRoutes.funds);
+  await _pumpUntilFound(tester, find.byType(FundsBody));
+  await _pumpUntilFound(tester, find.text(_privateFundName));
+
   await _tap(tester, find.text(_privateFundName));
   await _pumpUntilFound(tester, find.text(l10n.fundFormEditTitle));
   final deletePrivate = find.byKey(const ValueKey('account-form-delete'));
@@ -7534,11 +7609,26 @@ Future<void> _expectWithinLiveSync(
   expect(find.byType(SnackBar), findsNothing);
 }
 
-/// Adds [_syncMemberUid] to household [householdId] as an active editor,
-/// with a new membership, on the Emulator past the rules, as
-/// `redeemInvite` would (`functions/test/support/members.ts`); returns the
-/// ID of the membership.
-Future<String> _addSyncMember(String householdId) async {
+/// The member Story 6.3 adds to send a transfer to their private funds.
+const String _lanUid = 'e2e-lan';
+
+/// The display name of [_lanUid].
+const String _lanName = 'Lan E2E';
+
+/// Adds [uid] (by default [_syncMemberUid], named [name]) to household
+/// [householdId] as an active editor, with a new membership, on the
+/// Emulator past the rules, as `redeemInvite` would
+/// (`functions/test/support/members.ts`); with [acceptsPrivateTransfers],
+/// the member takes transfers into their private funds in
+/// [privateReceivingCurrency] (Story 6.3), as their app would publish it.
+/// Returns the ID of the membership.
+Future<String> _addSyncMember(
+  String householdId, {
+  String uid = _syncMemberUid,
+  String name = _syncMemberName,
+  bool acceptsPrivateTransfers = false,
+  String? privateReceivingCurrency,
+}) async {
   final membershipId = newId();
   final now = DateTime.now().toUtc().toIso8601String();
   final household = '$householdsCollection/$householdId';
@@ -7550,7 +7640,7 @@ Future<String> _addSyncMember(String householdId) async {
     body: jsonEncode({
       'fields': {
         'id': {'stringValue': membershipId},
-        'uid': {'stringValue': _syncMemberUid},
+        'uid': {'stringValue': uid},
         'status': {'stringValue': 'active'},
         'created_at': {'timestampValue': now},
       },
@@ -7560,19 +7650,25 @@ Future<String> _addSyncMember(String householdId) async {
   final member = await http.post(
     Uri.parse(
       '$_firestoreRest/$household/$membersCollection'
-      '?documentId=$_syncMemberUid',
+      '?documentId=$uid',
     ),
     headers: _ownerHeaders,
     body: jsonEncode({
       'fields': {
-        'uid': {'stringValue': _syncMemberUid},
+        'uid': {'stringValue': uid},
         'role': {'stringValue': 'editor'},
         'status': {'stringValue': 'active'},
         'membership_id': {'stringValue': membershipId},
         'write_locked': {'booleanValue': false},
         'is_child': {'booleanValue': false},
-        'display_name': {'stringValue': _syncMemberName},
+        'display_name': {'stringValue': name},
         'joined_at': {'timestampValue': now},
+        if (acceptsPrivateTransfers)
+          'accepts_private_transfers': {'booleanValue': true},
+        'private_receiving_currency': ?switch (privateReceivingCurrency) {
+          final currency? => {'stringValue': currency},
+          null => null,
+        },
       },
     }),
   );

@@ -260,6 +260,7 @@ class _TrashRowState extends ConsumerState<TrashRow> {
       language: language,
       snapshot: ref.watch(bookSnapshotProvider),
       memberNames: ref.watch(memberNamesProvider).value,
+      fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
     final transaction = entry.transaction;
     final row = BookEntry(transaction, fee: entry.fee);

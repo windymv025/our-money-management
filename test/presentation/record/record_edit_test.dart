@@ -22,10 +22,12 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_fields.dart';
 
 import '../../support/book_harness.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_household_repository.dart';
+import '../../support/fake_members_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
@@ -540,6 +542,48 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(vi.recordPickCategory), findsNothing);
+    });
+
+    testWidgets("a transfer to another member's private funds, by the user: "
+        'Đích stays locked on "Quỹ riêng của Lan", ⇄ is off; the amount and '
+        'Nguồn change (Story 6.3)', (tester) async {
+      final handle = tester.ensureSemantics();
+      final server = bookServer();
+      seedTransaction(
+        server,
+        transfer(
+          'tx-to-lan',
+          amount: vnd(200000),
+          from: owned(bookBankId),
+          to: const AccountRef.privateFundOf(lanMembershipId),
+          createdBy: testUser.uid,
+        ),
+      );
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-to-lan');
+      final to = tester.widget<RecordPickerField>(find.byKey(recordTo));
+      expect(to.value, vi.bookPrivateFundOf('Lan'));
+      expect(to.locked, isTrue);
+      expect(to.onTap, isNull);
+      expect(to.hint, vi.recordToMemberFundLocked);
+      expect(
+        tester.getSemantics(find.byKey(recordTo)).hint,
+        vi.recordToMemberFundLocked,
+      );
+      final swap = _swapButton(tester);
+      expect(swap.onPressed, isNull);
+      expect(swap.tooltip, vi.recordSwapMemberFund);
+
+      await _retypeAmount(tester, '250k');
+      await tapShown(tester, find.byKey(recordFrom));
+      await tapShown(tester, _accountRow(bookWalletId));
+      await tapShown(tester, find.byKey(recordSave));
+
+      final doc = storedTransaction(server, 'tx-to-lan')!;
+      expect(doc['write_op'], 'update');
+      expect(doc['amount'], 250000);
+      expect(doc['account_id'], bookWalletId);
+      expect(doc['to_account_id'], 'pf:$lanMembershipId');
+      handle.dispose();
     });
 
     testWidgets('a transfer between shared accounts: ⇄ stays on', (

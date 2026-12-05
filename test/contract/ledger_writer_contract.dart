@@ -436,6 +436,49 @@ void ledgerWriterContract(
       );
     });
 
+    define("pins a transfer another member made into the writer's fund, "
+        'then repins it (Story 6.3)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, _privateFund(h, 'F1'));
+      await _addAccount(h, clock, _privateFund(h, 'F2'));
+      final id = newId();
+      final pin = TransferSidePin(
+        transactionId: id,
+        side: FundSide.dest,
+        fundId: 'F1',
+        createdBy: '',
+        createdAt: DateTime.utc(2000),
+      );
+      final created = (await _write(h, clock, [
+        LedgerOperation(TransferSideChange.create(pin)),
+      ])).single;
+      final path = 'private/${h.membershipId}/transfer_sides/$id';
+      final doc = await _doc(h, path);
+      expect(doc['side'], 'dest');
+      expect(doc['fund_id'], 'F1');
+      _expectStamped(doc, h, created, WriteOp.create);
+      final stored = (created.changes.single as TransferSideChange).after;
+      expect(stored.createdBy, h.uid);
+
+      final repinned = (await _write(h, clock, [
+        LedgerOperation(
+          TransferSideChange.repin(
+            before: stored,
+            after: stored.repinned(fundId: 'F2'),
+          ),
+        ),
+      ])).single;
+      final after = await _doc(h, path);
+      expect(after['fund_id'], 'F2');
+      expect(after['side'], 'dest');
+      expect(after['write_op'], WriteOp.repin.wireName);
+      expect(after['write_id'], repinned.writeId);
+      expect(after['created_by'], doc['created_by']);
+      expect(after['created_at'], doc['created_at']);
+      expect(await repinned.confirmed, const Ok<void, Failure>(null));
+    });
+
     define('accounts go to the shared book or the own private zone', () async {
       final h = await create();
       final clock = _Clock(h);

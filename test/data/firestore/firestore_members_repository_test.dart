@@ -117,6 +117,45 @@ void main() {
       }
     });
 
+    test('reads the private fund fields; a wrong type counts as not set '
+        '(Story 6.3)', () {
+      expect(
+        memberFromData('u2', {
+          'role': 'editor',
+          'status': 'active',
+          'display_name': 'Lan',
+          'membership_id': 'm-lan',
+          'accepts_private_transfers': true,
+          'private_receiving_currency': 'VND',
+        }),
+        const HouseholdMember(
+          uid: 'u2',
+          displayName: 'Lan',
+          role: HouseholdRole.editor,
+          status: MemberStatus.active,
+          membershipId: 'm-lan',
+          acceptsPrivateTransfers: true,
+          privateReceivingCurrency: 'VND',
+        ),
+      );
+      final wrong = memberFromData('u2', {
+        'role': 'editor',
+        'status': 'active',
+        'membership_id': 7,
+        'accepts_private_transfers': 'yes',
+        'private_receiving_currency': 1,
+      })!;
+      expect(wrong.membershipId, isNull);
+      expect(wrong.acceptsPrivateTransfers, isFalse);
+      expect(wrong.privateReceivingCurrency, isNull);
+      final missing = memberFromData('u2', {
+        'role': 'editor',
+        'status': 'active',
+      })!;
+      expect(missing.membershipId, isNull);
+      expect(missing.acceptsPrivateTransfers, isFalse);
+    });
+
     test('leaves out an unknown role or status', () {
       expect(
         memberFromData('u1', {'role': 'boss', 'status': 'active'}),

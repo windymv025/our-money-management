@@ -26,6 +26,7 @@ import 'package:our_money/domain/household/household_choice.dart';
 import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -43,6 +44,7 @@ import 'package:our_money/domain/templates/template_use_cases.dart';
 import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
+import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/record_draft.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -929,12 +931,19 @@ CategoryUseCases? categoryUseCases(Ref ref) {
   return writer == null ? null : CategoryUseCases(writer);
 }
 
-/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider]:
-/// `null` while there is no writer.
+/// The transaction use cases (Story 3.8) on the [ledgerWriterProvider],
+/// with the membership of the [ledgerScopeProvider] (Story 6.3): `null`
+/// while there is no writer.
 @Riverpod(keepAlive: true)
 TransactionUseCases? transactionUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
-  return writer == null ? null : TransactionUseCases(writer);
+  if (writer == null) return null;
+  return TransactionUseCases(
+    writer,
+    membershipId: ref.watch(
+      ledgerScopeProvider.select((scope) => scope?.membershipId),
+    ),
+  );
 }
 
 /// The transaction template use cases (Story 3.14) on the
@@ -1084,4 +1093,56 @@ NoteSuggestionHarvester? noteSuggestionHarvester(Ref ref) {
   );
   ref.onDispose(() => unawaited(harvester.dispose()));
   return harvester;
+}
+
+/// Pins the transfers other members make into the signed-in member's
+/// private funds ([PrivateTransferPinner], Story 6.3); `null` while there
+/// is no [backgroundTaskRunnerProvider], [ledgerWriterProvider], ledger
+/// scope or household (its main currency), and while the member may not
+/// write their private zone (`manageOwnPrivateFunds`: a viewer, or writes
+/// locked), whose pins the rules would refuse. A new household, user,
+/// membership, main currency or right, or sign-out, disposes the old
+/// pinner.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+PrivateTransferPinner? privateTransferPinner(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final household = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value == null
+          ? null
+          : (
+              id: household.value!.id,
+              currency: household.value!.mainCurrency,
+              canPin: household.value!.can(
+                HouseholdPermission.manageOwnPrivateFunds,
+              ),
+            ),
+    ),
+  );
+  if (runner == null ||
+      store == null ||
+      writer == null ||
+      scope == null ||
+      household == null ||
+      !household.canPin ||
+      household.id != scope.householdId) {
+    return null;
+  }
+  final pinner = PrivateTransferPinner(
+    store: store,
+    runner: runner,
+    pin: PinIncomingPrivateTransfers(
+      writer,
+      store,
+      membershipId: scope.membershipId,
+      mainCurrency: household.currency,
+    ),
+  );
+  ref.onDispose(() => unawaited(pinner.dispose()));
+  return pinner;
 }

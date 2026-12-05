@@ -43,7 +43,7 @@ final class TransferDraft {
   const new({
     required this.amount,
     required this.fromAccountId,
-    required this.toAccountId,
+    required this.to,
     required this.occurredOn,
     required this.occurredAt,
     this.note = '',
@@ -57,8 +57,10 @@ final class TransferDraft {
   /// The source (Nguồn).
   final String fromAccountId;
 
-  /// The destination (Đích).
-  final String toAccountId;
+  /// The destination (Đích): an account ([Owned]), or the private funds of
+  /// another member ([PrivateFundOf], Story 6.3), whose real fund their
+  /// device pins later.
+  final AccountRef to;
 
   /// The calendar day the user picked.
   final CalendarDay occurredOn;
@@ -124,19 +126,31 @@ Account? _sideAccount(LedgerSnapshot snapshot, String id, AccountRef? kept) {
 /// Checks [draft] against [snapshot]; [before] is the stored transfer when
 /// editing, whose sides and fee category stay allowed. Returns the source
 /// account, or `null` when the draft is not valid.
+///
+/// A destination that is another member's private funds ([PrivateFundOf])
+/// has no account to check: it must not be the signed-in member's own
+/// ([ownMembershipId]), and its currency is the receiving device's to
+/// handle (`pinFor`, Story 6.3).
 Account? _checkDraft(
   LedgerSnapshot snapshot,
   TransferDraft draft, {
+  required String? ownMembershipId,
   Transfer? before,
 }) {
   final from = _sideAccount(snapshot, draft.fromAccountId, before?.from);
-  final to = _sideAccount(snapshot, draft.toAccountId, before?.to);
-  if (from == null || to == null || from.id == to.id) return null;
+  if (from == null) return null;
   final amount = draft.amount;
-  if (amount.minor <= 0 ||
-      amount.currency != from.currency ||
-      amount.currency != to.currency) {
-    return null;
+  if (amount.minor <= 0 || amount.currency != from.currency) return null;
+  switch (draft.to) {
+    case Owned(:final accountId):
+      final to = _sideAccount(snapshot, accountId, before?.to);
+      if (to == null || from.id == to.id || amount.currency != to.currency) {
+        return null;
+      }
+    case PrivateFundOf(:final membershipId):
+      if (membershipId.isEmpty || membershipId == ownMembershipId) {
+        return null;
+      }
   }
   final fee = draft.fee;
   if (fee != null) {
@@ -197,27 +211,32 @@ Transaction? _written(List<LedgerBatch> batches, String id) {
 ///
 /// - a side cannot take new transactions ([pickableAccount]), or both
 ///   sides are the same account;
+/// - the destination is `PrivateFundOf` the signed-in member's own
+///   membership (their funds are named by their account, Story 6.3);
 /// - the amount is not above zero, or its currency is not the one of both
-///   accounts (transfers across currencies come in Epic 7);
+///   accounts (transfers across currencies come in Epic 7; a transfer to
+///   another member's private funds checks the source only);
 /// - the fee is not above zero, is in another currency than the source, or
 ///   its category cannot take a new expense ([isPickableCategory]).
 ///
 /// The fee is an expense of the source with the ID [transferFeeId], `origin`
 /// fee and `feeOf` the transfer, written in the same batch as the transfer.
 final class RecordTransfer {
-  /// Creates the use case writing through [_writer]; [newId] makes the IDs
-  /// of new transfers (UUID v7 by default).
-  const new(this._writer, {this._newId});
+  /// Creates the use case writing through [_writer] for the member of
+  /// membership [_membershipId]; [newId] makes the IDs of new transfers
+  /// (UUID v7 by default).
+  const new(this._writer, {this._newId, this._membershipId});
 
   final LedgerWriter _writer;
   final String Function()? _newId;
+  final String? _membershipId;
 
   /// Records [draft] and returns the transfer as written.
   Future<Result<Transfer, Failure>> call({
     required LedgerSnapshot snapshot,
     required TransferDraft draft,
   }) async {
-    final from = _checkDraft(snapshot, draft);
+    final from = _checkDraft(snapshot, draft, ownMembershipId: _membershipId);
     if (from == null) return const Err(InvalidDataFailure());
     final occurredAt = draft.occurredAt.toUtc();
     // The writer stamps who and when; these only fill the fields.
@@ -227,7 +246,7 @@ final class RecordTransfer {
       occurredOn: draft.occurredOn,
       occurredAt: occurredAt,
       from: AccountRef.owned(from.id),
-      to: AccountRef.owned(draft.toAccountId),
+      to: draft.to,
       createdBy: '',
       createdAt: occurredAt,
       updatedBy: '',
@@ -273,13 +292,15 @@ final class RecordTransfer {
 /// the account is not deleted), when `before` is deleted, or when the edit
 /// would not keep its zone ([keepsZone]): a move between the shared book
 /// and a private fund of the user (Story 6.5), another own fund behind its
-/// `pf:` side, or a change of a side that is another member's fund
-/// (Story 6.3).
+/// `pf:` side, or a change of a side that is another member's fund: a
+/// destination `PrivateFundOf(m)` stays exactly that (Story 6.3).
 final class UpdateTransfer {
-  /// Creates the use case writing through [_writer].
-  const new(this._writer);
+  /// Creates the use case writing through [_writer] for the member of
+  /// membership [_membershipId].
+  const new(this._writer, {this._membershipId});
 
   final LedgerWriter _writer;
+  final String? _membershipId;
 
   /// Edits [before] into [draft] and returns the transfer as written.
   Future<Result<Transfer, Failure>> call({
@@ -287,16 +308,32 @@ final class UpdateTransfer {
     required Transfer before,
     required TransferDraft draft,
   }) async {
+    final String? toAccountId;
+    switch ((before.to, draft.to)) {
+      case (PrivateFundOf(), final to) when to != before.to:
+        return const Err(InvalidDataFailure());
+      case (PrivateFundOf(), _):
+        toAccountId = null;
+      case (_, Owned(:final accountId)):
+        toAccountId = accountId;
+      case (_, PrivateFundOf()):
+        return const Err(InvalidDataFailure());
+    }
     if (before.deletedAt != null ||
         !keepsZone(
           snapshot,
           before,
           accountId: draft.fromAccountId,
-          toAccountId: draft.toAccountId,
+          toAccountId: toAccountId,
         )) {
       return const Err(InvalidDataFailure());
     }
-    final from = _checkDraft(snapshot, draft, before: before);
+    final from = _checkDraft(
+      snapshot,
+      draft,
+      ownMembershipId: _membershipId,
+      before: before,
+    );
     if (from == null) return const Err(InvalidDataFailure());
     final occurredAt = draft.occurredAt.toUtc();
     // A rate stays only for an amount still in the currency it was for.
@@ -307,7 +344,9 @@ final class UpdateTransfer {
       occurredOn: draft.occurredOn,
       occurredAt: occurredAt,
       from: _keptOrOwned(before.from, from.id),
-      to: _keptOrOwned(before.to, draft.toAccountId),
+      to: toAccountId == null
+          ? before.to
+          : _keptOrOwned(before.to, toAccountId),
       note: draft.note.trim(),
       tags: normalizeTags(draft.tags),
       toAmount: null,

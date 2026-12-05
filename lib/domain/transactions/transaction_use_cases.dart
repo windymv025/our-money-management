@@ -17,6 +17,7 @@ import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
+import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_zone.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
@@ -420,8 +421,11 @@ final class RestoreTransaction {
 }
 
 /// Whether user [uid] may edit, delete or restore [tx]: not when one of its
-/// sides is a private fund alias and someone else created it (the rules'
-/// `creatorIfFundAlias`). The role is checked apart.
+/// sides is a private fund alias (`PrivateFundOf`) and someone else created
+/// it (the rules' `creatorOrFundHolder`). The fund's owner sees their own
+/// pinned side as the fund itself, so they may (Story 6.3); a side still
+/// waiting for its pin is blocked until it is pinned. The role is checked
+/// apart.
 bool canChangeTransaction(Transaction tx, String uid) {
   final sides = switch (tx) {
     Income(:final account) || Expense(:final account) => [account],
@@ -430,20 +434,26 @@ bool canChangeTransaction(Transaction tx, String uid) {
   return !sides.any((side) => side is PrivateFundOf) || tx.createdBy == uid;
 }
 
-/// Every transaction use case (Stories 3.8, 3.9, 3.11 and 3.13), on one
-/// writer.
+/// Every transaction use case (Stories 3.8, 3.9, 3.11, 3.13 and 6.3), on
+/// one writer.
 final class TransactionUseCases {
-  /// Creates the use cases writing through [writer]; [newId] makes the IDs
-  /// of new transactions (UUID v7 by default).
-  new(LedgerWriter writer, {String Function()? newId})
+  /// Creates the use cases writing through [writer] for the member of
+  /// membership [membershipId] (when known); [newId] makes the IDs of new
+  /// transactions (UUID v7 by default).
+  new(LedgerWriter writer, {String Function()? newId, String? membershipId})
     : record = RecordTransaction(writer, newId: newId),
       update = UpdateTransaction(writer),
       delete = DeleteTransaction(writer),
       restore = RestoreTransaction(writer),
-      recordTransfer = RecordTransfer(writer, newId: newId),
-      updateTransfer = UpdateTransfer(writer),
+      recordTransfer = RecordTransfer(
+        writer,
+        newId: newId,
+        membershipId: membershipId,
+      ),
+      updateTransfer = UpdateTransfer(writer, membershipId: membershipId),
       deleteTransfer = DeleteTransfer(writer),
       restoreTransfer = RestoreTransfer(writer),
+      repinTransfer = RepinTransfer(writer),
       adjustBalance = AdjustBalance(writer, newId: newId);
 
   /// See [RecordTransaction].
@@ -469,6 +479,9 @@ final class TransactionUseCases {
 
   /// See [RestoreTransfer].
   final RestoreTransfer restoreTransfer;
+
+  /// See [RepinTransfer].
+  final RepinTransfer repinTransfer;
 
   /// See [AdjustBalance].
   final AdjustBalance adjustBalance;

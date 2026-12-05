@@ -27,8 +27,9 @@ const String bookTableNoValue = '—';
 ///
 /// - An account goes by its name, deleted or hidden ones included; one the
 ///   snapshot does not have is "Tài khoản tiền không còn"; the private
-///   fund of another member is "Quỹ riêng của Thành viên khác", never the
-///   fund's name.
+///   fund of another member is "Quỹ riêng của `tên`" by [fundOwnerNames]
+///   (Story 6.3), or "Quỹ riêng của Thành viên khác" without a name, never
+///   the fund's name.
 /// - A category goes by its label ("Cha › Con", [categoryLabel]), or
 ///   "Danh mục không còn". A balance adjustment whose category the
 ///   snapshot does not have is "Điều chỉnh số dư": an editor's adjustment
@@ -46,6 +47,7 @@ final class BookLabels {
     required this.language,
     required this.snapshot,
     required this.memberNames,
+    this.fundOwnerNames,
   });
 
   /// The strings.
@@ -61,11 +63,34 @@ final class BookLabels {
   /// name), or `null` while the members load.
   final Map<String, String?>? memberNames;
 
+  /// The name of the member of every membership of the household by
+  /// `membership_id`, whatever its status (`null` for a member without a
+  /// name), or `null` while the members load or when not given.
+  final Map<String, String?>? fundOwnerNames;
+
+  /// The name of the member holding membership [membershipId], or `null`
+  /// when not known.
+  String? fundOwnerName(String membershipId) => fundOwnerNames?[membershipId];
+
   /// The name of the side [side].
   String accountName(AccountRef side) => switch (side) {
     Owned(:final accountId) =>
       snapshot.account(accountId)?.name ?? l10n.bookMissingAccount,
-    PrivateFundOf() => l10n.bookOthersPrivateFund,
+    PrivateFundOf(:final membershipId) => switch (fundOwnerName(membershipId)) {
+      final name? => l10n.bookPrivateFundOf(name),
+      null => l10n.bookOthersPrivateFund,
+    },
+  };
+
+  /// What a screen reader says for the side [side]: as [accountName], and
+  /// for another member's private fund that its name and balance are
+  /// hidden.
+  String spokenAccountName(AccountRef side) => switch (side) {
+    Owned() => accountName(side),
+    PrivateFundOf(:final membershipId) => switch (fundOwnerName(membershipId)) {
+      final name? => l10n.bookPrivateFundOfSpoken(name),
+      null => l10n.bookOthersPrivateFund,
+    },
   };
 
   /// The label of category [id].
@@ -174,8 +199,8 @@ final class BookLabels {
       ),
       switch (transaction) {
         final Transfer transfer => l10n.bookTransferSidesSpoken(
-          accountName(transfer.from),
-          accountName(transfer.to),
+          spokenAccountName(transfer.from),
+          spokenAccountName(transfer.to),
         ),
         _ => categoryOf(transaction)!,
       },
@@ -190,6 +215,15 @@ final class BookLabels {
     ].join(bookSpokenSeparator);
   }
 }
+
+/// Whether [transaction] shows the `private-fund-badge` in the book: a
+/// transfer with a private fund side the signed-in member cannot see
+/// (`PrivateFundOf`, Story 6.3).
+bool showsMemberFundBadge(Transaction transaction) => switch (transaction) {
+  Transfer(:final from, :final to) =>
+    from is PrivateFundOf || to is PrivateFundOf,
+  _ => false,
+};
 
 /// How the amount of [transaction] is signed, coloured and read.
 AmountTone amountToneOfTransaction(Transaction transaction) =>

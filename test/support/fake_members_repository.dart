@@ -10,16 +10,21 @@ import 'package:our_money/domain/household/members_repository.dart';
 import 'fake_household_repository.dart';
 
 /// The signed-in test user (`testUser`, uid `test-uid`) as the owner, named
-/// "Minh".
+/// "Minh", with the membership of the test ledger scope.
 const HouseholdMember testOwnerMember = HouseholdMember(
   uid: 'test-uid',
   displayName: 'Minh',
   role: HouseholdRole.owner,
   status: MemberStatus.active,
+  membershipId: 'm-$testHouseholdId',
 );
 
+/// The membership of "Lan" in [testMembers] (Story 6.3).
+const String lanMembershipId = 'm-lan';
+
 /// The members of a test household: the user as the owner ("Minh"), an
-/// editor "Lan", a viewer without a name and a member who left.
+/// editor "Lan" who takes private transfers (Story 6.3), a viewer without
+/// a name and a member who left.
 const List<HouseholdMember> testMembers = [
   testOwnerMember,
   HouseholdMember(
@@ -27,6 +32,9 @@ const List<HouseholdMember> testMembers = [
     displayName: 'Lan',
     role: HouseholdRole.editor,
     status: MemberStatus.active,
+    membershipId: lanMembershipId,
+    acceptsPrivateTransfers: true,
+    privateReceivingCurrency: 'VND',
   ),
   HouseholdMember(
     uid: 'uid-viewer',
