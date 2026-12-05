@@ -274,10 +274,13 @@ AsyncValue<String?> currentHouseholdId(Ref ref) {
 @Riverpod(keepAlive: true)
 Stream<CurrentHousehold?> currentHousehold(Ref ref) {
   final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
+  // Signed out, the household ID is not watched: on sign-out it changes in
+  // the same frame, which would rebuild this provider twice in that frame.
+  if (uid == null) return Stream.value(null);
   final householdId = ref.watch(
     currentHouseholdIdProvider.select((id) => id.value),
   );
-  if (uid == null || householdId == null) return Stream.value(null);
+  if (householdId == null) return Stream.value(null);
   return ref
       .watch(householdRepositoryProvider)
       .watchHousehold(householdId, uid);
