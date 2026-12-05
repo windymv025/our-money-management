@@ -2969,7 +2969,11 @@ void _expectFunds(WidgetTester tester) {
 ///    the total with it (`18d-private-fund`). Story 6.2: an expense of
 ///    50.000 from it through S11 lowers the fund and the S29 total, and is
 ///    on the server in the owner's private zone, not in the shared book
-///    (`18e-private-fund-expense`). Deleting the fund (the only private
+///    (`18e-private-fund-expense`). Story 6.5: an expense of 20.000 on the
+///    shared fund moves through S11 into the private fund (the shared book
+///    keeps a `move_out` tombstone without the amount, the private zone
+///    the same ID, `18h-moved-to-private-fund`) and back (`move_in`), then
+///    is deleted. Deleting the fund (the only private
 ///    fund, so the dialog warns nobody can transfer to the owner) keeps the
 ///    later steps as they were.
 ///
@@ -3313,6 +3317,114 @@ Future<void> _funds(
   // Lan leaves again, as the flow had no such member.
   await _setStatus(householdId, _lanUid, 'removed');
   await _setMembershipStatus(householdId, lanMembership, 'removed');
+
+  // Story 6.5: the owner records an expense of 20.000 on the shared fund,
+  // then moves it into their private fund and back through S11. Each move
+  // keeps the ID: a tombstone where it was, the document where it goes.
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [AmountKey.ofDigit(2), AmountKey.ofDigit(0)]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(
+    tester,
+    find.byKey(ValueKey('keypad-key-${AmountKey.tripleZero.name}')),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(tester, categoryPicker);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categoryPicker,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, accountPicker);
+  await _tap(tester, find.byKey(ValueKey('account-picker-$sharedFundId')));
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.recordSaved(l10n.categoryKindExpense, money(20000))),
+  );
+  final toMove = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .transactions
+      .singleWhere(
+        (tx) =>
+            tx is Expense &&
+            tx.deletedAt == null &&
+            tx.amount.minor == 20000 &&
+            tx.account == AccountRef.owned(sharedFundId),
+      );
+  final movedPath = '$zonePath/transactions/${toMove.id}';
+  Future<void> moveTo(Finder account) async {
+    await _tap(tester, find.byKey(const ValueKey('transaction-detail-edit')));
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+    await _pumpUntilFound(tester, accountPicker);
+    await _tap(tester, account);
+    await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+    await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  }
+
+  container
+      .read(routerProvider)
+      .go(AppRoutes.transactionDetail(AppDestination.book, toMove.id));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
+  // S11 offers the private fund to the expense the owner recorded.
+  await moveTo(
+    find.descendant(of: accountPicker, matching: find.text(_privateFundName)),
+  );
+  final tombstone = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'move_out',
+  );
+  expect(tombstone['moved']!['booleanValue'], isTrue);
+  expect(tombstone.containsKey('amount'), isFalse);
+  expect(tombstone.containsKey('account_id'), isFalse);
+  expect(tombstone.containsKey('note'), isFalse);
+  final inPrivate = await _readFieldsWhere(
+    movedPath,
+    (fields) => fields['write_op']?['stringValue'] == 'create',
+  );
+  expect(inPrivate?['account_id']?['stringValue'], privateFund.id);
+  expect(inPrivate?['amount']?['integerValue'], '20000');
+  expect(inPrivate?['created_by']?['stringValue'], scope.uid);
+  await takeScreenshot(binding, tester, '18h-moved-to-private-fund');
+
+  // Back to the shared fund: over the tombstone of the shared book.
+  await moveTo(find.byKey(ValueKey('account-picker-$sharedFundId')));
+  final movedBack = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'move_in',
+  );
+  expect(movedBack['account_id']!['stringValue'], sharedFundId);
+  expect(movedBack['amount']!['integerValue'], '20000');
+  expect(movedBack.containsKey('moved'), isFalse);
+  final leftPrivate = await _readFieldsWhere(
+    movedPath,
+    (fields) => fields['write_op']?['stringValue'] == 'move_out',
+  );
+  expect(leftPrivate?['moved']?['booleanValue'], isTrue);
+  // Deleted again, so the rest of the flow sees the ledger it had.
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
+  await _tap(tester, find.byKey(const ValueKey('transaction-delete-confirm')));
+  await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['id']?['stringValue'] == toMove.id &&
+        doc['write_op']?['stringValue'] == 'delete',
+  );
   container.read(routerProvider).go(AppRoutes.funds);
   await _pumpUntilFound(tester, find.byType(FundsBody));
   await _pumpUntilFound(tester, find.text(_privateFundName));

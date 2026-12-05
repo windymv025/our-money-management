@@ -19,8 +19,9 @@ import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 
-// Story 6.2: income, expenses and transfers on the private funds of the
-// signed-in member, through the use cases, on the memory backend.
+// Stories 6.2 and 6.5: income, expenses and transfers on the private funds
+// of the signed-in member, and moves between the shared book and those
+// funds, through the use cases, on the memory backend.
 
 const LedgerScope _scope = LedgerScope(
   householdId: 'h1',
@@ -107,7 +108,12 @@ final class _Env {
       ),
     );
     var count = 0;
-    useCases = TransactionUseCases(writer, newId: () => 'tx${++count}');
+    useCases = TransactionUseCases(
+      writer,
+      newId: () => 'tx${++count}',
+      uid: _scope.uid,
+      membershipId: _scope.membershipId,
+    );
   }
 
   final MemoryLedgerServer server = MemoryLedgerServer();
@@ -139,6 +145,12 @@ final class _Env {
     for (final path in server.paths)
       if (path.startsWith('$prefix/')) server.document(path)!,
   ];
+
+  /// Waits until the store has the transfer side of transfer [id]: the
+  /// writer adds it to the batch of a transfer, as a document of its own.
+  Future<void> pinned(String id) => store.watch().firstWhere(
+    (state) => state.snapshot.transferSides.containsKey(id),
+  );
 
   /// The stored transaction [id], as the store has it.
   Transaction stored(String id) => snapshot.transaction(id)!;
@@ -384,7 +396,7 @@ void main() {
     expect(env.balance('B'), 200000);
   });
 
-  group('an edit that would change the zone', () {
+  group('a move between the shared book and an own fund (Story 6.5)', () {
     /// Expects [result] to be an [InvalidDataFailure] with nothing written
     /// since [writes] calls of the writer.
     void expectRefused(Result<Object?, Failure> result, int writes) {
@@ -396,84 +408,261 @@ void main() {
       expect(env.writer.calls, hasLength(writes));
     }
 
-    test('an expense on a shared account moved to an own fund', () async {
-      final spent = await env.recorded(_draft(accountId: 'X'));
-      final writes = env.writer.calls.length;
+    /// Expects the document [doc] to be a `move_out` tombstone.
+    void expectTombstone(Map<String, Object?>? doc) {
+      expect(doc, isNotNull);
+      expect(doc!['moved'], isTrue);
+      expect(doc['write_op'], 'move_out');
+      expect(doc['deleted_at'], doc['edited_at']);
+      expect(doc.keys.toSet(), {
+        'id',
+        'kind',
+        'created_by',
+        'created_at',
+        'moved',
+        'deleted_at',
+        'write_op',
+        'write_id',
+        'edited_at',
+        'updated_by',
+        'schema_version',
+        'server_updated_at',
+      });
+    }
 
-      final result = await env.useCases.update(
+    test('an expense on a shared account moves to an own fund, back, and '
+        'in again: create, then move_in over the tombstones', () async {
+      final spent = await env.recorded(_draft(accountId: 'X'));
+      expect(env.balance('X'), 950000);
+
+      final moved = await env.useCases.update(
         snapshot: env.snapshot,
         before: spent,
         draft: _draft(),
       );
+      expect(moved.isOk, isTrue, reason: '$moved');
+      expectTombstone(env.sharedDoc(spent.id));
+      expect(env.zoneDoc(spent.id)!['write_op'], 'create');
+      expect(env.zoneDoc(spent.id)!['account_id'], 'A');
+      expect(env.zoneDoc(spent.id)!['created_by'], 'u1');
+      expect(env.snapshot.movedTransactionIds, contains(spent.id));
+      expect(env.stored(spent.id), isA<Expense>());
+      expect(env.balance('X'), 1000000);
+      expect(env.balance('A'), 450000);
+      // The entry of the move is in the zone, with where it came from.
+      final entry = env.docsUnder('$_zone/history').single;
+      expect(entry['write_op'], 'create');
+      expect((entry['before']! as Map)['account_id'], 'X');
+      expect((entry['after']! as Map)['account_id'], 'A');
 
-      expectRefused(result, writes);
-      expect(env.sharedDoc(spent.id)!['account_id'], 'X');
-      expect(env.zoneDoc(spent.id), isNull);
+      final back = await env.useCases.update(
+        snapshot: env.snapshot,
+        before: env.stored(spent.id),
+        draft: _draft(accountId: 'X', amount: 60000),
+      );
+      expect(back.isOk, isTrue, reason: '$back');
+      expect(env.sharedDoc(spent.id)!['write_op'], 'move_in');
+      expect(env.sharedDoc(spent.id)!['amount'], 60000);
+      expect(env.sharedDoc(spent.id)!.containsKey('moved'), isFalse);
+      expectTombstone(env.zoneDoc(spent.id));
+      expect(env.balance('X'), 940000);
+      expect(env.balance('A'), 500000);
+      // Into the shared book, the entry shows nothing of the private
+      // version.
+      final shared = env
+          .docsUnder('$_shared/history')
+          .where((doc) => doc['write_op'] == 'move_in')
+          .single;
+      expect(shared['before'], isNull);
+
+      final again = await env.useCases.update(
+        snapshot: env.snapshot,
+        before: env.stored(spent.id),
+        draft: _draft(),
+      );
+      expect(again.isOk, isTrue, reason: '$again');
+      expect(env.zoneDoc(spent.id)!['write_op'], 'move_in');
+      expectTombstone(env.sharedDoc(spent.id));
+      expect(env.balance('A'), 450000);
     });
 
-    test('an expense on an own fund moved to a shared account', () async {
-      final spent = await env.recorded(_draft());
+    test('a transfer between own funds with a fee moves into the shared '
+        'book: the pf: side, a new transfer side and the fee in one '
+        'batch', () async {
+      final sent = await env.recordedTransfer(
+        _transferDraft(from: 'A', to: 'B', fee: 5000),
+      );
+      final feeId = transferFeeId(sent.id);
+
+      final moved = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: sent,
+        draft: _transferDraft(from: 'X', to: 'B', fee: 5000),
+      );
+      expect(moved.isOk, isTrue, reason: '$moved');
+      expect(env.writer.calls.last, hasLength(1));
+      final shared = env.sharedDoc(sent.id)!;
+      expect(shared['write_op'], 'create');
+      expect(shared['account_id'], 'X');
+      expect(shared['to_account_id'], 'pf:m1');
+      expectTombstone(env.zoneDoc(sent.id));
+      expect(env.sideDoc(sent.id)!['side'], 'dest');
+      expect(env.sideDoc(sent.id)!['fund_id'], 'B');
+      expect(env.sharedDoc(feeId)!['account_id'], 'X');
+      expectTombstone(env.zoneDoc(feeId));
+      expect(env.sideDoc(sent.id)!['write_id'], shared['write_id']);
+      expect(env.sharedDoc(feeId)!['write_id'], shared['write_id']);
+      expect(env.balance('X'), 795000);
+      expect(env.balance('A'), 500000);
+      expect(env.balance('B'), 200000);
+
+      // Back between the own funds: the transfer and its fee over their
+      // tombstones in the zone.
+      final back = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: env.stored(sent.id) as Transfer,
+        draft: _transferDraft(from: 'A', to: 'B', fee: 5000),
+      );
+      expect(back.isOk, isTrue, reason: '$back');
+      // The server took the batch: the documents are as it wrote them.
+      expect(env.zoneDoc(sent.id)!['write_op'], 'move_in');
+      expect(env.zoneDoc(feeId)!['write_op'], 'move_in');
+      expect(env.zoneDoc(feeId)!['account_id'], 'A');
+      expectTombstone(env.sharedDoc(sent.id));
+      expectTombstone(env.sharedDoc(feeId));
+      expect(env.balance('X'), 1000000);
+      expect(env.balance('A'), 295000);
+      expect(env.balance('B'), 200000);
+    });
+
+    test('a transfer from an own fund to a shared account moves into the '
+        'zone; its old transfer side and its fee stay', () async {
+      final sent = await env.recordedTransfer(
+        _transferDraft(from: 'A', to: 'X', fee: 5000),
+      );
+      final feeId = transferFeeId(sent.id);
+
+      final moved = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: sent,
+        draft: _transferDraft(from: 'A', to: 'B', fee: 5000),
+      );
+      expect(moved.isOk, isTrue, reason: '$moved');
+      expect(env.zoneDoc(sent.id)!['write_op'], 'create');
+      expect(env.zoneDoc(sent.id)!['to_account_id'], 'B');
+      expectTombstone(env.sharedDoc(sent.id));
+      expect(env.sideDoc(sent.id)!['side'], 'source');
+      expect(env.sideDoc(sent.id)!['fund_id'], 'A');
+      expect(env.zoneDoc(feeId)!['write_op'], 'update');
+      expect(env.zoneDoc(feeId)!['account_id'], 'A');
+      expect(env.balance('X'), 1000000);
+      expect(env.balance('A'), 295000);
+      expect(env.balance('B'), 200000);
+    });
+
+    test('back into the shared book on the other side of its transfer side: '
+        'refused', () async {
+      final sent = await env.recordedTransfer(
+        _transferDraft(from: 'A', to: 'X'),
+      );
+      await env.pinned(sent.id);
+      final moved = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: sent,
+        draft: _transferDraft(from: 'A', to: 'B'),
+      );
+      expect(moved.isOk, isTrue, reason: '$moved');
+      final writes = env.writer.calls.length;
+
+      final result = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: env.stored(sent.id) as Transfer,
+        draft: _transferDraft(from: 'X', to: 'A'),
+      );
+
+      expectRefused(result, writes);
+      expect(env.zoneDoc(sent.id)!['to_account_id'], 'B');
+    });
+
+    test('back into the shared book on the same side, another fund: the '
+        'transfer side is repinned in the batch', () async {
+      final sent = await env.recordedTransfer(
+        _transferDraft(from: 'A', to: 'X'),
+      );
+      await env.pinned(sent.id);
+      await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: sent,
+        draft: _transferDraft(from: 'A', to: 'B'),
+      );
+
+      final back = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: env.stored(sent.id) as Transfer,
+        draft: _transferDraft(from: 'B', to: 'X'),
+      );
+
+      expect(back.isOk, isTrue, reason: '$back');
+      expect(env.sharedDoc(sent.id)!['write_op'], 'move_in');
+      expect(env.sideDoc(sent.id)!['write_op'], 'repin');
+      expect(env.sideDoc(sent.id)!['fund_id'], 'B');
+      expect(env.balance('B'), -200000);
+      expect(env.balance('A'), 500000);
+      expect(env.balance('X'), 1200000);
+    });
+
+    test('a transfer to an own fund moved to another own fund, or swapped, '
+        'stays in the shared book: refused', () async {
+      final received = await env.recordedTransfer(
+        _transferDraft(from: 'X', to: 'A'),
+      );
+      final writes = env.writer.calls.length;
+
+      expectRefused(
+        await env.useCases.updateTransfer(
+          snapshot: env.snapshot,
+          before: received,
+          draft: _transferDraft(from: 'X', to: 'B'),
+        ),
+        writes,
+      );
+      expectRefused(
+        await env.useCases.updateTransfer(
+          snapshot: env.snapshot,
+          before: received,
+          draft: _transferDraft(from: 'A', to: 'X'),
+        ),
+        writes,
+      );
+      expect(env.sideDoc(received.id)!['fund_id'], 'A');
+      expect(env.sharedDoc(received.id)!['to_account_id'], 'pf:m1');
+    });
+
+    test('an expense another member created is not moved', () async {
+      seedTransaction(
+        env.server,
+        expense(
+          'tx-other',
+          amount: vnd(40000),
+          account: owned('X'),
+          createdBy: 'u2',
+        ),
+        householdId: _scope.householdId,
+      );
+      await env.store.watch().firstWhere(
+        (state) => state.snapshot.transaction('tx-other') != null,
+      );
       final writes = env.writer.calls.length;
 
       final result = await env.useCases.update(
         snapshot: env.snapshot,
-        before: spent,
-        draft: _draft(accountId: 'X'),
+        before: env.stored('tx-other'),
+        draft: _draft(amount: 40000),
       );
 
       expectRefused(result, writes);
-      expect(env.zoneDoc(spent.id)!['account_id'], 'A');
-      expect(env.sharedDoc(spent.id), isNull);
-    });
-
-    test('a transfer to an own fund moved to another own fund', () async {
-      final received = await env.recordedTransfer(
-        _transferDraft(from: 'X', to: 'A'),
-      );
-      final writes = env.writer.calls.length;
-
-      final result = await env.useCases.updateTransfer(
-        snapshot: env.snapshot,
-        before: received,
-        draft: _transferDraft(from: 'X', to: 'B'),
-      );
-
-      expectRefused(result, writes);
-      expect(env.sideDoc(received.id)!['fund_id'], 'A');
-    });
-
-    test('a transfer to an own fund swapped', () async {
-      final received = await env.recordedTransfer(
-        _transferDraft(from: 'X', to: 'A'),
-      );
-      final writes = env.writer.calls.length;
-
-      final result = await env.useCases.updateTransfer(
-        snapshot: env.snapshot,
-        before: received,
-        draft: _transferDraft(from: 'A', to: 'X'),
-      );
-
-      expectRefused(result, writes);
-      expect(env.sharedDoc(received.id)!['to_account_id'], 'pf:m1');
-      expect(env.sideDoc(received.id)!['side'], 'dest');
-    });
-
-    test('a transfer between own funds moved to a shared account', () async {
-      final moved = await env.recordedTransfer(
-        _transferDraft(from: 'A', to: 'B'),
-      );
-      final writes = env.writer.calls.length;
-
-      final result = await env.useCases.updateTransfer(
-        snapshot: env.snapshot,
-        before: moved,
-        draft: _transferDraft(from: 'A', to: 'X'),
-      );
-
-      expectRefused(result, writes);
-      expect(env.zoneDoc(moved.id)!['to_account_id'], 'B');
-      expect(env.sharedDoc(moved.id), isNull);
+      expect(env.sharedDoc('tx-other')!['account_id'], 'X');
+      expect(env.zoneDoc('tx-other'), isNull);
     });
   });
 

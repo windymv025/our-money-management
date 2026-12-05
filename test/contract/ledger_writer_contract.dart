@@ -987,6 +987,72 @@ void ledgerWriterContract(
       expect(feeDoc['amount'], 4400);
       expect(feeDoc['fee_of'], stored.id);
     });
+
+    define('an expense moves into an own fund and back (Story 6.5): the '
+        'same ID in its new zone, a tombstone where it was', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, _privateFund(h, 'F'));
+      final id = newId();
+      final shared = _written(
+        await _write(h, clock, [
+          _create(expense(id, amount: vnd(50000), createdBy: h.uid)),
+        ]),
+      );
+      final zonePath = 'private/${h.membershipId}/transactions/$id';
+
+      final out = (await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: (shared as Expense).copyWith(account: owned('F')),
+            overTombstone: false,
+          ),
+        ),
+      ])).single;
+      final inFund = await _doc(h, zonePath);
+      expect(inFund['account_id'], 'F');
+      expect(inFund['created_at'], shared.createdAt);
+      _expectStamped(inFund, h, out, WriteOp.create);
+      final tombstone = await _doc(h, 'transactions/$id');
+      expect(tombstone['moved'], isTrue);
+      expect(tombstone['deleted_at'], out.editedAt);
+      expect(tombstone.containsKey('amount'), isFalse);
+      _expectStamped(tombstone, h, out, WriteOp.moveOut);
+
+      final moved = (out.changes.single as TransactionChange).after;
+      final back = (await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.move(
+            before: moved,
+            after: (moved as Expense).copyWith(account: owned('A')),
+            overTombstone: true,
+          ),
+        ),
+      ])).single;
+      final again = await _doc(h, 'transactions/$id');
+      expect(again['account_id'], 'A');
+      expect(again['amount'], 50000);
+      expect(again.containsKey('moved'), isFalse);
+      _expectStamped(again, h, back, WriteOp.moveIn);
+      expect((await _doc(h, zonePath))['moved'], isTrue);
+
+      // A tombstone is no transaction: no restore of it.
+      clock.tick();
+      final restore = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            TransactionChange.restore(moved.copyWith(deletedAt: back.editedAt)),
+          ),
+        ]),
+      );
+      expect(
+        await restore.single.confirmed,
+        const Err<void, Failure>(SyncRejectedFailure()),
+      );
+      expect((await _doc(h, zonePath))['moved'], isTrue);
+    });
   });
 }
 

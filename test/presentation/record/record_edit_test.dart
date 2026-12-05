@@ -429,7 +429,7 @@ void main() {
     expect(hasFocusIn(find.byKey(_edit)), isTrue);
   });
 
-  group('an edit keeps the zone (Story 6.2)', () {
+  group('an edit keeps the zone (Story 6.2) or moves it (Story 6.5)', () {
     testWidgets('a shared-book expense: the account picker has no private '
         'fund of the user', (tester) async {
       final server = bookServer();
@@ -483,11 +483,13 @@ void main() {
       await tester.tap(find.text(vi.commonClose));
       await tester.pumpAndSettle();
 
+      // Nguồn: the shared accounts keep it; the user's other fund moves
+      // it into their private zone (Story 6.5); its own fund is Đích.
       await tapShown(tester, find.byKey(recordFrom));
       expect(_accountRow(bookWalletId), findsOneWidget);
       expect(_accountRow(bookBankId), findsOneWidget);
       expect(_accountRow(_fundA), findsNothing);
-      expect(_accountRow(_fundB), findsNothing);
+      expect(_accountRow(_fundB), findsOneWidget);
       await tapShown(tester, _accountRow(bookWalletId));
       await tapShown(tester, find.byKey(recordSave));
 
@@ -496,6 +498,45 @@ void main() {
       expect(doc['account_id'], bookWalletId);
       expect(doc['to_account_id'], 'pf:$testMembershipId');
       handle.dispose();
+    });
+
+    testWidgets('an income the user recorded moves into their private fund '
+        'and back: a tombstone where it was, the same ID where it goes '
+        '(Story 6.5)', (tester) async {
+      final server = bookServer();
+      _seedFunds(server);
+      final zone =
+          '${ledgerZonePath(testHouseholdId, testMembershipId)}/'
+          '$transactionsCollection/tx-thu';
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-thu');
+      await tapShown(tester, find.byKey(recordAccount));
+      // The user's funds, next to the shared accounts.
+      expect(_accountRow(bookBankId), findsOneWidget);
+      expect(_accountRow(_fundA), findsOneWidget);
+      expect(_accountRow(_fundB), findsOneWidget);
+      await tapShown(tester, _accountRow(_fundA));
+      await tapShown(tester, find.byKey(recordSave));
+
+      final tombstone = storedTransaction(server, 'tx-thu')!;
+      expect(tombstone['write_op'], 'move_out');
+      expect(tombstone['moved'], isTrue);
+      expect(tombstone.containsKey('amount'), isFalse);
+      expect(tombstone.containsKey('account_id'), isFalse);
+      final moved = server.document(zone)!;
+      expect(moved['write_op'], 'create');
+      expect(moved['account_id'], _fundA);
+      expect(moved['amount'], 5000000);
+
+      await pumpRecord(tester, server, location: '/transaction/edit/tx-thu');
+      await tapShown(tester, find.byKey(recordAccount));
+      await tapShown(tester, _accountRow(bookBankId));
+      await tapShown(tester, find.byKey(recordSave));
+
+      final back = storedTransaction(server, 'tx-thu')!;
+      expect(back['write_op'], 'move_in');
+      expect(back['account_id'], bookBankId);
+      expect(back.containsKey('moved'), isFalse);
+      expect(server.document(zone)!['moved'], isTrue);
     });
 
     testWidgets("an editor's adjustment of their own fund, whose adjustment "

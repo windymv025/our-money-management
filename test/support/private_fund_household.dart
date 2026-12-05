@@ -15,6 +15,7 @@ import 'package:our_money/domain/transactions/private_transfer_pins.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transaction_use_cases.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
+import 'package:our_money/services/error_reporter.dart';
 
 import 'book_harness.dart';
 import 'fake_household_repository.dart';
@@ -136,10 +137,21 @@ const List<int> combinedAmounts = [
   bankBalance + secretFundBalance,
 ];
 
-/// A member's device: its store, writer and use cases.
-final class _Device {
-  new(MemoryLedgerServer server, this.scope, DateTime Function() clock) {
-    final backend = MemoryLedgerBackend(server, clock: clock);
+/// A member's device on `server`: its store, writer and use cases, its
+/// writes stamped by `clock`; `reporter` receives the errors of its sync.
+/// [dispose] it when done.
+final class MemberDevice {
+  new(
+    MemoryLedgerServer server,
+    this.scope,
+    DateTime Function() clock, {
+    ErrorReporter? reporter,
+  }) {
+    final backend = MemoryLedgerBackend(
+      server,
+      clock: clock,
+      reporter: reporter,
+    );
     store = LedgerStore(backend.source(scope));
     writer = OptimisticLedgerWriter(
       backend.writer(scope, (id) => store.current.snapshot.account(id)),
@@ -152,6 +164,7 @@ final class _Device {
       writer,
       newId: () => '$prefix-tx${++transactions}',
       membershipId: scope.membershipId,
+      uid: scope.uid,
     );
     templateUseCases = TemplateUseCases(
       writer,
@@ -172,6 +185,9 @@ final class _Device {
       .watch()
       .firstWhere((state) => state.loaded && ready(state.snapshot))
       .timeout(const Duration(seconds: 5));
+
+  /// Closes the store.
+  Future<void> dispose() => store.dispose();
 }
 
 T _value<T>(Result<T, Failure> result) {
@@ -272,8 +288,8 @@ final class PrivateFundHousehold {
     // before the test clock (testNow), so an edit is newer than its create.
     var now = localAt(bookToday, 7);
     DateTime tick() => now = now.add(const Duration(milliseconds: 1));
-    final minh = _Device(server, minhScope, tick);
-    final lan = _Device(server, lanScope, tick);
+    final minh = MemberDevice(server, minhScope, tick);
+    final lan = MemberDevice(server, lanScope, tick);
     try {
       await minh.until((snapshot) => snapshot.account(bookBankId) != null);
       await lan.until((snapshot) => snapshot.account(secretFundId) != null);

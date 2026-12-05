@@ -554,6 +554,7 @@
   "editHistoryDelete": "Deleted",
   "editHistoryRestore": "Restored",
   "editHistoryRejected": "Edit not kept",
+  "editHistoryMove": "Moved",
   "editHistoryCreate": "Created",
   "editHistoryHeading": "{action} · {name} · {moment}",
   "editHistoryHeadingNoName": "{action} · {moment}",

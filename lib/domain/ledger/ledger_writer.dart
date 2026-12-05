@@ -72,43 +72,65 @@ sealed class LedgerChange {
 
 /// A change to a transaction (Giao dịch).
 final class TransactionChange extends LedgerChange {
-  /// A change of any [op]. Prefer the named constructors; this one exists
-  /// for the operations of later epics (`repin`, `move_out`, `move_in`),
-  /// which the writer refuses for now.
-  const new(this.op, {required this.after, this.before});
+  /// A change of any [op]. Prefer the named constructors: the writer takes
+  /// `create`, `update`, `delete` and `restore` from here, and a move only
+  /// from [TransactionChange.move].
+  const new(this.op, {required this.after, this.before})
+    : overTombstone = false;
 
   /// Creates [transaction].
   const new create(Transaction transaction)
     : op = WriteOp.create,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
 
-  /// Changes [before] (as stored) into [after]; both have the same ID.
+  /// Changes [before] (as stored) into [after]; both have the same ID and
+  /// are stored in the same zone ([TransactionChange.move] otherwise).
   const new update({required Transaction this.before, required this.after})
-    : op = WriteOp.update;
+    : op = WriteOp.update,
+      overTombstone = false;
 
   /// Soft-deletes [transaction] (as stored).
   const new delete(Transaction transaction)
     : op = WriteOp.delete,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
 
   /// Restores the deleted [transaction] (as stored).
   const new restore(Transaction transaction)
     : op = WriteOp.restore,
       after = transaction,
-      before = null;
+      before = null,
+      overTombstone = false;
+
+  /// Changes the live [before] (as stored) into [after], which is stored in
+  /// the other zone (AD-22, Story 6.5): between the shared book and the
+  /// writer's private zone. Both have the same ID and kind. The writer
+  /// writes [after] in its zone under the same ID (`create`, or `move_in`
+  /// when [overTombstone]: that zone holds the tombstone of an earlier
+  /// move of this ID) and turns [before] into a `move_out` tombstone.
+  const new move({
+    required Transaction this.before,
+    required this.after,
+    required this.overTombstone,
+  }) : op = WriteOp.moveIn;
 
   @override
   final WriteOp op;
 
-  /// The stored transaction an update starts from; `null` for other
-  /// operations.
+  /// The stored transaction an update or a move starts from; `null` for
+  /// other operations.
   final Transaction? before;
 
-  /// The transaction to write: the new one for create and update, the
+  /// The transaction to write: the new one for create, update and move, the
   /// stored one for delete and restore.
   final Transaction after;
+
+  /// For a move: whether the zone of [after] holds a `moved` tombstone of
+  /// this ID already; `false` for every other operation.
+  final bool overTombstone;
 
   @override
   String get id => after.id;
@@ -118,10 +140,11 @@ final class TransactionChange extends LedgerChange {
       other is TransactionChange &&
       other.op == op &&
       other.before == before &&
-      other.after == after;
+      other.after == after &&
+      other.overTombstone == overTombstone;
 
   @override
-  int get hashCode => Object.hash(op, before, after);
+  int get hashCode => Object.hash(op, before, after, overTombstone);
 
   @override
   String toString() => 'TransactionChange(${op.wireName}, $id)';

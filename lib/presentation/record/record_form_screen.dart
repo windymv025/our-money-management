@@ -100,10 +100,12 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
 /// from or kept as a draft (the draft of a new transaction stays as it is),
 /// and "Lưu" writes an update ([UpdateTransaction], [UpdateTransfer]); a
 /// day and time left as they were keep the stored `occurredOn` and
-/// `occurredAt`. Closing with changes asks "Bỏ thay đổi?". An edit keeps
-/// where the transaction is stored (Story 6.2, [keepsZone]): the account
-/// pickers list only the accounts that keep it, and ⇄ is off, saying why,
-/// when swapping would not.
+/// `occurredAt`. Closing with changes asks "Bỏ thay đổi?". The account
+/// pickers of an edit list only the accounts the writer takes for it
+/// ([zoneEditOf]): those that keep where the transaction is stored (Story
+/// 6.2), and, for a transaction the signed-in user created, those that move
+/// it between the shared book and their private funds (Story 6.5); ⇄ is
+/// off, saying why, when swapping would be neither.
 ///
 /// With [templateId] of a live template (Story 3.14) it records a new
 /// transaction from that template, titled "Mẫu: (name)": the fields start
@@ -228,22 +230,26 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     return id == null ? null : snapshot.transaction(id);
   }
 
-  /// Whether the transaction being edited, on [accountId] (the source of a
-  /// transfer) and [toAccountId], keeps where it is stored ([keepsZone]);
-  /// always `true` for a new transaction or one no longer in [snapshot].
-  bool _keepsZone(
+  /// Whether the writer takes the transaction being edited on [accountId]
+  /// (the source of a transfer) and [toAccountId] ([zoneEditOf]): it keeps
+  /// where it is stored, or the signed-in user moves it between the shared
+  /// book and their private funds (Story 6.5); always `true` for a new
+  /// transaction or one no longer in [snapshot].
+  bool _takesEdit(
     LedgerSnapshot snapshot, {
     required String? accountId,
     String? toAccountId,
   }) {
     final stored = _stored(snapshot);
     return stored == null ||
-        keepsZone(
-          snapshot,
-          stored,
-          accountId: accountId,
-          toAccountId: toAccountId,
-        );
+        zoneEditOf(
+              snapshot,
+              stored,
+              uid: _scope?.uid,
+              accountId: accountId,
+              toAccountId: toAccountId,
+            ) !=
+            ZoneEdit.refused;
   }
 
   /// "Điều chỉnh số dư" when [categoryId] is the category of the balance
@@ -787,7 +793,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   /// Opens the account picker for the account of an income or expense, or
   /// the source of a transfer. When editing, it lists only the accounts
-  /// that keep where the transaction is stored.
+  /// the writer takes for the edit ([_takesEdit]).
   Future<void> _pickAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
@@ -805,7 +811,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       selectedId: _accountId,
       title: transfer ? l10n.recordPickFrom : null,
       offers: _editing
-          ? (account) => _keepsZone(
+          ? (account) => _takesEdit(
               snapshot,
               accountId: account.id,
               toAccountId: transfer ? toAccountId : null,
@@ -823,8 +829,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Opens the account picker for the destination of a transfer: the
   /// source shows there, off, with "Đang là Nguồn". A new transfer also
   /// offers the private funds of the other members who take transfers
-  /// (Story 6.3). When editing, it lists only the accounts that keep where
-  /// the transfer is stored.
+  /// (Story 6.3). When editing, it lists only the accounts the writer takes
+  /// for the edit ([_takesEdit]).
   Future<void> _pickToAccount(
     LedgerSnapshot snapshot,
     CurrentHousehold household,
@@ -843,7 +849,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       disabledId: accountId,
       disabledReason: l10n.recordToIsFrom,
       offers: _editing
-          ? (account) => _keepsZone(
+          ? (account) => _takesEdit(
               snapshot,
               accountId: accountId,
               toAccountId: account.id,
@@ -1258,13 +1264,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final sourceName = accountId == null
         ? null
         : snapshot.account(accountId)?.name;
-    // When editing, ⇄ is off while swapping would not keep the zone.
-    final swapKeepsZone =
+    // When editing, ⇄ is off while the writer would not take the swap.
+    final swapTaken =
         !transfer ||
         toMemberFund != null ||
-        _keepsZone(snapshot, accountId: toAccountId, toAccountId: accountId);
+        _takesEdit(snapshot, accountId: toAccountId, toAccountId: accountId);
     // Only the member moves money out of their private funds: ⇄ is off.
-    final swapOn = swapKeepsZone && toMemberFund == null;
+    final swapOn = swapTaken && toMemberFund == null;
     final String? toName;
     if (toMemberFund != null) {
       final ownerName = ref.watch(fundOwnerNamesProvider).value?[toMemberFund];
@@ -1369,7 +1375,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                   : null,
               tooltip: toMemberFund != null
                   ? l10n.recordSwapMemberFund
-                  : swapKeepsZone
+                  : swapTaken
                   ? null
                   : l10n.recordSwapKeepsZone,
             ),

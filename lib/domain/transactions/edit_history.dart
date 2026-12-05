@@ -1,6 +1,7 @@
 // The edit history of a transaction (Lịch sử sửa, FR-15, AD-8, Story
 // 3.12): one entry per update, delete or restore, written by
-// `LedgerWriter` in the batch of that write, plus the losing versions the
+// `LedgerWriter` in the batch of that write, one per move between the
+// shared book and a private zone (Story 6.5), plus the losing versions the
 // outbox keeps (`rejected_version`). Read from the ledger, never stored
 // here.
 
@@ -32,8 +33,17 @@ final class HistoryEntry {
   /// The transaction the entry is about.
   final String transactionId;
 
-  /// What the write did to the transaction: update, delete or restore.
+  /// What the write did to the transaction: update, delete or restore; for
+  /// a move into the zone of the entry (Story 6.5), `create` or `move_in`
+  /// (see [isMove]); `create` also for a fee an edit of its transfer added.
   final WriteOp op;
+
+  /// Whether the entry is a move of the transaction into the zone of the
+  /// entry (Story 6.5) that shows where it came from: a `create` or
+  /// `move_in` entry with [before]. A move into the shared book has no
+  /// [before] (what was private stays private) and reads as a creation.
+  bool get isMove =>
+      before != null && (op == WriteOp.create || op == WriteOp.moveIn);
 
   /// The transaction before the write, or `null` when unknown.
   final Transaction? before;
@@ -165,11 +175,14 @@ final class HistoryFieldChange {
 }
 
 /// The fields [entry] changed, in the order of [HistoryField]: only for an
-/// update (a losing version included) whose `before` is known; a delete or
-/// a restore changes no field. A field that did not change is left out.
+/// update (a losing version included) or a move ([HistoryEntry.isMove])
+/// whose `before` is known; a delete or a restore changes no field. A
+/// field that did not change is left out.
 List<HistoryFieldChange> historyChanges(HistoryEntry entry) {
   final before = entry.before;
-  if (before == null || entry.op != WriteOp.update) return const [];
+  if (before == null || (entry.op != WriteOp.update && !entry.isMove)) {
+    return const [];
+  }
   final after = entry.after;
   bool differs(HistoryField field) => switch (field) {
     HistoryField.amount => before.amount != after.amount,

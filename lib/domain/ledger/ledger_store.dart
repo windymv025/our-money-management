@@ -125,6 +125,7 @@ final class LedgerSourceState {
     this.privateZoneStamp,
     Map<String, TransferSidePin> transferSides = const {},
     Map<String, EntryStamp> transferSideStamps = const {},
+    Set<String> movedTransactionIds = const {},
     Set<LedgerChannel> loadedChannels = const {},
     Set<LedgerChannel> serverSyncedChannels = const {},
   }) : accounts = Map.unmodifiable(accounts),
@@ -140,6 +141,7 @@ final class LedgerSourceState {
        templateStamps = Map.unmodifiable(templateStamps),
        transferSides = Map.unmodifiable(transferSides),
        transferSideStamps = Map.unmodifiable(transferSideStamps),
+       movedTransactionIds = Set.unmodifiable(movedTransactionIds),
        loadedChannels = Set.unmodifiable(loadedChannels),
        serverSyncedChannels = Set.unmodifiable(serverSyncedChannels);
 
@@ -196,6 +198,11 @@ final class LedgerSourceState {
   /// The stamp of each side in [transferSides], by transfer ID.
   final Map<String, EntryStamp> transferSideStamps;
 
+  /// The IDs of the transactions read as a `moved` tombstone (AD-22, Story
+  /// 6.5) in a zone the signed-in member reads. The tombstones themselves
+  /// are not in [transactions].
+  final Set<String> movedTransactionIds;
+
   /// The channels that delivered their first load.
   final Set<LedgerChannel> loadedChannels;
 
@@ -234,6 +241,10 @@ final class LedgerState {
 /// The single in-memory ledger of one open household (AD-2, AD-21): the
 /// synced ledger of a [LedgerSource] plus an optimistic layer of the
 /// batches [LedgerWriter] applied on this device ([applyBatches]).
+///
+/// A move of a transaction between zones (`TransactionChange.move`, AD-22)
+/// shows as an edit of its ID: its optimistic version is the moved
+/// transaction, and the synced one of either zone gives way to it.
 ///
 /// The optimistic version of a document goes away once:
 ///
@@ -569,6 +580,13 @@ final class LedgerStore {
         templates: templates.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
+        // A move waiting on this device leaves a tombstone where the
+        // transaction was (AD-22).
+        movedTransactionIds: {
+          ..._synced.movedTransactionIds,
+          for (final MapEntry(:key, :value) in _transactionOverlays.entries)
+            if (value.op == WriteOp.moveIn) key,
+        },
       ),
       loaded: _synced.loadedChannels.containsAll(LedgerChannel.values),
     );

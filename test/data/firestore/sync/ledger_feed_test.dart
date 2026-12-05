@@ -338,6 +338,110 @@ void main() {
     });
   });
 
+  group('moved transactions (Story 6.5, AD-22)', () {
+    /// The `move_out` tombstone of [id] at server time [micros].
+    RawLedgerDoc tombstone(String id, {int micros = 200}) => RawLedgerDoc(id, {
+      LedgerFields.id: id,
+      'kind': 'expense',
+      LedgerFields.createdBy: 'u1',
+      LedgerFields.createdAt: _edited,
+      LedgerFields.moved: true,
+      LedgerFields.deletedAt: _edited,
+      ...WriteStamp(
+        writeOp: WriteOp.moveOut,
+        writeId: 'w2',
+        editedAt: _edited,
+        updatedBy: 'u1',
+        serverUpdatedAt: DateTime.fromMicrosecondsSinceEpoch(
+          micros,
+          isUtc: true,
+        ),
+      ).toMap(),
+    }, serverMicros: micros);
+
+    test(
+      'a tombstone in the shared book is left out without a report; the '
+      'live document of the private zone shows, and its ID is moved',
+      () async {
+        feed.apply(
+          LedgerChannel.sharedTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(1)))]),
+        );
+        expect(feed.state.transactions['e1'], isNotNull);
+
+        feed
+          ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]))
+          ..apply(
+            LedgerChannel.privateTransactions,
+            _server([_txDoc(expense('e1', amount: vnd(2)), writeId: 'w2')]),
+          );
+
+        expect(feed.state.transactions['e1']!.amount, vnd(2));
+        expect(feed.state.transactionStamps['e1']!.writeId, 'w2');
+        expect(feed.state.movedTransactionIds, {'e1'});
+        expect(feed.count(LedgerChannel.sharedTransactions), 1);
+        await pumpEventQueue();
+        expect(reporter.recorded, isEmpty);
+      },
+    );
+
+    test('another member sees the transaction go: only the tombstone '
+        'reaches them', () async {
+      final other = LedgerFeed(
+        const LedgerScope(householdId: 'h1', uid: 'u2', membershipId: 'm2'),
+        reporter: reporter,
+      );
+      addTearDown(other.close);
+      other
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(1)))]),
+        )
+        ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]));
+      expect(other.state.transactions, isEmpty);
+      expect(other.state.transactionStamps, isEmpty);
+      await pumpEventQueue();
+      expect(reporter.recorded, isEmpty);
+    });
+
+    test('moved back, the live document replaces the tombstone; the '
+        'tombstone of the private zone keeps the ID moved', () {
+      feed
+        ..apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]))
+        ..apply(
+          LedgerChannel.privateTransactions,
+          _server([_txDoc(expense('e1', amount: vnd(2)), writeId: 'w2')]),
+        )
+        ..apply(
+          LedgerChannel.sharedTransactions,
+          _server([
+            _txDoc(expense('e1', amount: vnd(3)), micros: 300, writeId: 'w3'),
+          ]),
+        )
+        ..apply(
+          LedgerChannel.privateTransactions,
+          _server([tombstone('e1', micros: 300)]),
+        );
+
+      expect(feed.state.transactions['e1']!.amount, vnd(3));
+      expect(feed.state.transactionStamps['e1']!.writeId, 'w3');
+      expect(feed.state.movedTransactionIds, {'e1'});
+    });
+
+    test('a full reload without the tombstone (and newer than it) forgets '
+        'the moved ID', () {
+      feed.apply(LedgerChannel.sharedTransactions, _server([tombstone('e1')]));
+      expect(feed.state.movedTransactionIds, {'e1'});
+      feed.apply(
+        LedgerChannel.sharedTransactions,
+        ChannelSnapshot([
+          _txDoc(expense('e2', amount: vnd(1)), micros: 500),
+        ], replaceAll: true),
+      );
+      expect(feed.state.movedTransactionIds, isEmpty);
+    });
+  });
+
   group('unreadable documents', () {
     test('are left out and reported once, with the collection only', () async {
       const broken = RawLedgerDoc('secret-id', {

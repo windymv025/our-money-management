@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_write_plan.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -8,6 +9,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 
 import '../../contract/ledger_store_contract.dart';
 import '../../contract/ledger_writer_contract.dart';
@@ -157,6 +159,144 @@ void main() {
         server.document('households/$_householdId/private/m1/accounts/F'),
         isNotNull,
       );
+    });
+
+    test('takes a move (Story 6.5) only whole and from the creator; a '
+        'tombstone takes no create, update or restore', () {
+      final server = MemoryLedgerServer();
+      final accounts = {
+        'A': account('A'),
+        'F': account(
+          'F',
+          type: AccountType.fund,
+          visibility: const AccountVisibility.private('m1'),
+        ),
+      };
+      var now = DateTime.now().toUtc();
+      var count = 0;
+      List<PlannedWrite> plan(
+        List<LedgerOperation> operations, {
+        String uid = 'u1',
+      }) {
+        now = now.add(const Duration(seconds: 1));
+        final planned = LedgerWritePlanner(
+          householdId: _householdId,
+          uid: uid,
+          membershipId: 'm1',
+          accountLookup: (id) => accounts[id],
+          clock: () => now,
+          newWriteId: () => 'w${++count}',
+        ).plan(operations);
+        return switch (planned) {
+          Ok(:final value) => value.single.writes,
+          Err(:final error) => fail('$error'),
+        };
+      }
+
+      bool apply(List<PlannedWrite> writes, {String uid = 'u1'}) =>
+          server.apply(writes, uid: uid, membershipId: 'm1');
+      const sharedPath = 'households/$_householdId/transactions/t1';
+      const zonePath = 'households/$_householdId/private/m1/transactions/t1';
+
+      final created = expense('t1', amount: vnd(5000), account: owned('A'));
+      expect(
+        apply(plan([LedgerOperation(TransactionChange.create(created))])),
+        isTrue,
+      );
+      // As stored: the writer stamps the creation time.
+      final shared = created.copyWith(
+        createdAt: server.document(sharedPath)!['created_at']! as DateTime,
+      );
+      final inFund = (shared as Expense).copyWith(account: owned('F'));
+      final moveOut = plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: inFund,
+            overTombstone: false,
+          ),
+        ),
+      ]);
+      final tombstone = moveOut[1];
+      expect(tombstone.path, sharedPath);
+
+      // A tombstone alone, or with a field too many, is refused.
+      expect(apply([tombstone]), isFalse);
+      expect(
+        apply([
+          moveOut[0],
+          PlannedWrite(
+            path: tombstone.path,
+            data: {...tombstone.data, 'amount': 5000},
+            merge: false,
+          ),
+          moveOut[2],
+        ]),
+        isFalse,
+      );
+      // Only the creator moves it: u2, stamped as u2, with a valid create
+      // of its own in the zone, leaves u1's expense alone.
+      final byOther = plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: inFund,
+            overTombstone: false,
+          ),
+        ),
+      ], uid: 'u2');
+      expect(
+        apply([
+          PlannedWrite(
+            path: byOther[0].path,
+            data: {...byOther[0].data, LedgerFields.createdBy: 'u2'},
+            merge: false,
+          ),
+          byOther[1],
+        ], uid: 'u2'),
+        isFalse,
+      );
+      expect(server.document(sharedPath)!['amount'], 5000);
+      expect(apply(moveOut), isTrue);
+      expect(server.document(sharedPath)!['moved'], isTrue);
+      expect(server.document(zonePath)!['account_id'], 'F');
+
+      // The tombstone takes no create, update, delete or restore.
+      expect(
+        apply(plan([LedgerOperation(TransactionChange.create(shared))])),
+        isFalse,
+      );
+      for (final change in [
+        TransactionChange.update(before: shared, after: shared),
+        TransactionChange.delete(shared),
+        TransactionChange.restore(shared.copyWith(deletedAt: now)),
+      ]) {
+        expect(
+          apply(plan([LedgerOperation(change)])),
+          isFalse,
+          reason: '$change',
+        );
+      }
+
+      // Back over the tombstone: refused alone, taken with the tombstone it
+      // leaves in the zone, and taken again when sent again unchanged.
+      final back = plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: inFund,
+            after: shared,
+            overTombstone: true,
+          ),
+        ),
+      ]);
+      expect(apply([back[0]]), isFalse);
+      expect(server.document(sharedPath)!['moved'], isTrue);
+      expect(apply(back), isTrue);
+      expect(server.document(sharedPath)!['write_op'], 'move_in');
+      expect(server.document(sharedPath)!.containsKey('moved'), isFalse);
+      expect(server.document(zonePath)!['moved'], isTrue);
+      expect(apply(back), isTrue);
+      expect(apply([back[0]]), isTrue);
     });
 
     test('refuses a schema below min_write_schema', () async {

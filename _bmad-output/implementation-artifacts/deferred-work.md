@@ -48,3 +48,21 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-5-trang-xoa-tai-khoan-cong-khai-va-chinh-sach-bao-mat-toi-thieu.md`
   summary: RELEASE-GATE — bản Android `prod` build không có `WEB_ORIGIN` thì link chính sách (S2, S34, S8) không có địa chỉ và báo "Chưa mở được chính sách bảo mật".
   evidence: `privacyPolicyUrlProvider` lấy `config/app.privacy_policy_url`, không có thì `<web origin>/privacy/`, mà `webOriginOf(Flavor.prod)` là `null` khi chưa chọn tên miền (Q1); Story 5.6: chọn tên miền `prod` và build với `WEB_ORIGIN`, hoặc đặt `config/app.privacy_policy_url` trên `prod`.
+
+## Deferred from: Story 6.5 (2026-12-05)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
+  summary: Sửa một Chuyển khoản ở sổ chung mà vẫn ở sổ chung nhưng thêm, bỏ hoặc đổi phía `pf:` (vd Techcombank → Vietcombank thành Techcombank → Quỹ của mình, hay Techcombank → Quỹ A thành Techcombank → Vietcombank, hay đảo ⇄ một Chuyển khoản có phía Quỹ) vẫn bị từ chối như Story 6.2: `zoneEditOf` trả `refused`, S11 không hiện lựa chọn đó.
+  evidence: Phạm vi "Never" của spec 6.5; cần `transfer_side` tạo/đổi cùng batch với một `update` giữ vùng (và luật Rules cho pin khác `side` vốn chỉ-cho-tạo), chưa có thiết kế.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
+  summary: Một Chuyển khoản đã rời sổ chung giữ nguyên `transfer_side` cũ (chỉ-cho-tạo), nên mọi lần chuyển nó về sổ chung với Quỹ của mình ở phía kia (vd A→X đã có pin `source/A`, chuyển vào vùng riêng rồi sửa thành X→A) bị `zoneEditOf` từ chối mãi mãi; S11 chỉ ẩn lựa chọn đó, không nói lý do.
+  evidence: `transfer_sides` chỉ-cho-tạo, `repin` giữ `side` (AD-3); cần thiết kế đổi `side` của pin (hoặc xoá pin trong Command) trước khi mở trường hợp này.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
+  summary: Ảnh hoá đơn không đi theo khi Giao dịch đổi vùng (document ảnh `pending_move`, chép tệp Storage của AD-22).
+  evidence: Chưa có tính năng ảnh trong mã; story ảnh (FR-19) làm phần này.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
+  summary: Phí đã bị một lần sửa trước bỏ (xoá mềm) rồi được thêm lại trong chính lần sửa đổi vùng: `UpdateTransfer` tạo phí (`create`) ở vùng mới; nếu vùng đó còn xác ghi `moved` của phí (phí từng đổi vùng trước đó) thì Rules từ chối `create` lên xác ghi và batch vào "Không đồng bộ được".
+  evidence: Trường hợp hiếm (phí đổi vùng, bị bỏ, Chuyển khoản đổi vùng ngược lại cùng lúc thêm phí); cần `move` từ một phí đã xoá mềm, mà AD-22 chỉ cho `move_out` trên document còn sống.
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-doi-giao-dich-giua-so-chung-va-quy-rieng.md`
+  summary: Một lần chuyển vùng bị từ chối vì bản sửa của người khác mới hơn (`olderEdit`) không được ghi thành `rejected_version` trong Lịch sử sửa; batch ở lại danh sách "Không đồng bộ được" để người dùng xem lại (`historyKeepsEveryTransaction` là `false` cho batch có `move_out`).
+  evidence: Vùng đích không có Giao dịch nên Rules không nhận mục `rejected_version` ở đó, còn ghi vào vùng cũ thì lộ nội dung riêng ra sổ chung.

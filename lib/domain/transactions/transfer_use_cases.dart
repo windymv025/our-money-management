@@ -289,18 +289,30 @@ final class RecordTransfer {
 /// [InvalidDataFailure], with nothing written, for the cases of
 /// [RecordTransfer] (the sides and the fee category the transfer has now
 /// stay allowed even when they could not be picked any more, as long as
-/// the account is not deleted), when `before` is deleted, or when the edit
-/// would not keep its zone ([keepsZone]): a move between the shared book
-/// and a private fund of the user (Story 6.5), another own fund behind its
-/// `pf:` side, or a change of a side that is another member's fund: a
-/// destination `PrivateFundOf(m)` stays exactly that (Story 6.3).
+/// the account is not deleted), when `before` is deleted, or when
+/// [zoneEditOf] refuses the edit for the signed-in user: among others
+/// another own fund behind its `pf:` side, a `pf:` side added or dropped in
+/// the shared book, a move of a transfer someone else created, or a change
+/// of a side that is another member's fund: a destination
+/// `PrivateFundOf(m)` stays exactly that (Story 6.3).
+///
+/// An edit that moves the transfer between the shared book and the user's
+/// private zone ([ZoneEdit.move], Story 6.5) is written as a move
+/// ([TransactionChange.move], over a tombstone when the snapshot names the
+/// ID in `movedTransactionIds`), in one batch with its fee, which moves too
+/// when its zone changes with the source, and, into the shared book with
+/// an own side, the transfer side of that side ([moveSideChangeOf]). A
+/// transfer side left from an earlier stay in the shared book stays as it
+/// is.
 final class UpdateTransfer {
-  /// Creates the use case writing through [_writer] for the member of
-  /// membership [_membershipId].
-  const new(this._writer, {this._membershipId});
+  /// Creates the use case writing through [_writer] for the signed-in user
+  /// [_uid] holding membership [_membershipId] (when known; without [_uid],
+  /// no edit moves a transfer).
+  const new(this._writer, {this._membershipId, this._uid});
 
   final LedgerWriter _writer;
   final String? _membershipId;
+  final String? _uid;
 
   /// Edits [before] into [draft] and returns the transfer as written.
   Future<Result<Transfer, Failure>> call({
@@ -319,15 +331,15 @@ final class UpdateTransfer {
       case (_, PrivateFundOf()):
         return const Err(InvalidDataFailure());
     }
-    if (before.deletedAt != null ||
-        !keepsZone(
-          snapshot,
-          before,
-          accountId: draft.fromAccountId,
-          toAccountId: toAccountId,
-        )) {
-      return const Err(InvalidDataFailure());
-    }
+    if (before.deletedAt != null) return const Err(InvalidDataFailure());
+    final zoneEdit = zoneEditOf(
+      snapshot,
+      before,
+      uid: _uid,
+      accountId: draft.fromAccountId,
+      toAccountId: toAccountId,
+    );
+    if (zoneEdit == ZoneEdit.refused) return const Err(InvalidDataFailure());
     final from = _checkDraft(
       snapshot,
       draft,
@@ -359,30 +371,48 @@ final class UpdateTransfer {
       feeChange = fee == null
           ? null
           : TransactionChange.create(_feeExpense(after, fee));
+    } else if (fee == null) {
+      feeChange = TransactionChange.delete(stored);
     } else {
-      feeChange = fee == null
-          ? TransactionChange.delete(stored)
-          : TransactionChange.update(
+      final feeAfter = stored.copyWith(
+        amount: fee.amount,
+        fxToMain: fee.amount.currency == stored.amount.currency
+            ? stored.fxToMain
+            : null,
+        categoryId: fee.categoryId,
+        account: after.from,
+        occurredOn: after.occurredOn,
+        occurredAt: after.occurredAt,
+      );
+      // The fee is stored by its account, the source: it moves when the
+      // source goes between the shared book and an own private fund.
+      feeChange =
+          inOwnPrivateZone(snapshot, stored) !=
+              inOwnPrivateZone(snapshot, feeAfter)
+          ? TransactionChange.move(
               before: stored,
-              after: stored.copyWith(
-                amount: fee.amount,
-                fxToMain: fee.amount.currency == stored.amount.currency
-                    ? stored.fxToMain
-                    : null,
-                categoryId: fee.categoryId,
-                account: after.from,
-                occurredOn: after.occurredOn,
-                occurredAt: after.occurredAt,
-              ),
-            );
+              after: feeAfter,
+              overTombstone: snapshot.movedTransactionIds.contains(stored.id),
+            )
+          : TransactionChange.update(before: stored, after: feeAfter);
     }
     if (!_allValid([after, ?feeChange?.after])) {
       return const Err(InvalidDataFailure());
     }
+    final moves = zoneEdit == ZoneEdit.move;
+    final sideChange = moves && !inOwnPrivateZone(snapshot, after)
+        ? moveSideChangeOf(snapshot, after)
+        : null;
     final result = await _writer.write([
       LedgerOperation(
-        TransactionChange.update(before: before, after: after),
-        companions: [?feeChange],
+        moves
+            ? TransactionChange.move(
+                before: before,
+                after: after,
+                overTombstone: snapshot.movedTransactionIds.contains(after.id),
+              )
+            : TransactionChange.update(before: before, after: after),
+        companions: [?feeChange, ?sideChange],
       ),
     ]);
     return switch (result) {

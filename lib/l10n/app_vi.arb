@@ -2867,9 +2867,13 @@
   "@editHistoryRejected": {
     "description": "Edit history: the action of a version the server did not keep (a later edit won)."
   },
+  "editHistoryMove": "Đổi nơi ghi",
+  "@editHistoryMove": {
+    "description": "Edit history: the action of an entry that moved the transaction from the shared book into a private fund of its creator (Story 6.5); a move into the shared book reads as editHistoryCreate."
+  },
   "editHistoryCreate": "Tạo",
   "@editHistoryCreate": {
-    "description": "Edit history: the last line, when the transaction was created."
+    "description": "Edit history: the last line, when the transaction was created; also the action of a fee an edit of its transfer added, and of a move into the shared book (Story 6.5), which shows nothing of its private version."
   },
   "editHistoryHeading": "{action} · {name} · {moment}",
   "@editHistoryHeading": {

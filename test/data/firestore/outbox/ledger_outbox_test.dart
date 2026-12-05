@@ -9,6 +9,7 @@ import 'package:our_money/data/firestore/outbox/outbox_entry.dart';
 import 'package:our_money/data/firestore/outbox/outbox_storage.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/data/memory/memory_outbox_server.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -1024,6 +1025,135 @@ void main() {
       expect(facts.isUpdate, isFalse);
       expect(facts.serverEditedAt, isNull);
       expect(classifyRejection(facts), RejectReason.unknown);
+    });
+
+    test('a refused move (Story 6.5) reads as an edit of its transaction: '
+        'from the document it moves out of, never the tombstone; its '
+        'transaction is the one of its new zone; the history cannot keep '
+        'it', () {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: (id) => id == 'F'
+            ? account(
+                'F',
+                type: AccountType.fund,
+                visibility: const AccountVisibility.private('m1'),
+              )
+            : account(id),
+        clock: () => _t0,
+        newWriteId: () => 'w1',
+      );
+      final shared = expense('t1', amount: vnd(5), account: owned('A'));
+      final batch = switch (planner.plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: (shared as Expense).copyWith(account: owned('F')),
+            overTombstone: false,
+          ),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final refused = OutboxEntry.fromPlanned(
+        batch,
+        householdId: 'h1',
+        uid: 'u1',
+        cacheEpoch: 0,
+      ).reject(_t0);
+      const from = 'households/h1/transactions/t1';
+      const to = 'households/h1/private/m1/transactions/t1';
+      expect(refused.marks.single.path, to);
+      expect(movedOutPathOf(refused, 't1'), from);
+      expect(rejectionTargetPaths(refused), [to, from]);
+      expect(refused.historyKeepsEveryTransaction, isFalse);
+      expect(
+        transactionsOf(refused).single,
+        isA<Expense>().having((tx) => tx.account, 'account', owned('F')),
+      );
+
+      // Another member edited it later in the shared book: an older edit.
+      final older = rejectionFactsOf(
+        refused,
+        canWrite: true,
+        minWriteSchema: 1,
+        targets: {
+          to: null,
+          from: {LedgerFields.editedAt: _t0.add(const Duration(minutes: 1))},
+        },
+        serverNow: _t0.add(const Duration(minutes: 2)),
+      );
+      expect(older.isUpdate, isTrue);
+      expect(classifyRejection(older), RejectReason.olderEdit);
+
+      // Deleted meanwhile: deleted.
+      final deleted = rejectionFactsOf(
+        refused,
+        canWrite: true,
+        minWriteSchema: 1,
+        targets: {
+          to: null,
+          from: {LedgerFields.deletedAt: _t0},
+        },
+        serverNow: _t0,
+      );
+      expect(classifyRejection(deleted), RejectReason.deleted);
+    });
+
+    test('MemoryOutboxServer reads a refused move from the document it moves '
+        'out of: edited later there, an older edit; deleted there, '
+        'deleted', () async {
+      final planner = LedgerWritePlanner(
+        householdId: 'h1',
+        uid: 'u1',
+        membershipId: 'm1',
+        accountLookup: (id) => id == 'F'
+            ? account(
+                'F',
+                type: AccountType.fund,
+                visibility: const AccountVisibility.private('m1'),
+              )
+            : account(id),
+        clock: () => _t0,
+        newWriteId: () => 'w1',
+      );
+      final shared = expense('t1', amount: vnd(5), account: owned('A'));
+      final batch = switch (planner.plan([
+        LedgerOperation(
+          TransactionChange.move(
+            before: shared,
+            after: (shared as Expense).copyWith(account: owned('F')),
+            overTombstone: false,
+          ),
+        ),
+      ])) {
+        Ok(:final value) => value.single,
+        Err(:final error) => fail('$error'),
+      };
+      final refused = OutboxEntry.fromPlanned(
+        batch,
+        householdId: 'h1',
+        uid: 'u1',
+        cacheEpoch: 0,
+      ).reject(_t0);
+      const from = 'households/h1/transactions/t1';
+      final memory =
+          MemoryLedgerServer(clock: () => _t0.add(const Duration(minutes: 2)))
+            ..patch(from, {
+              LedgerFields.editedAt: _t0.add(const Duration(minutes: 1)),
+            });
+      final server = MemoryOutboxServer(memory);
+
+      final older = await server.readRejectionFacts(refused);
+      expect(older!.isUpdate, isTrue);
+      expect(classifyRejection(older), RejectReason.olderEdit);
+
+      memory.patch(from, {LedgerFields.deletedAt: _t0});
+      final deleted = await server.readRejectionFacts(refused);
+      expect(classifyRejection(deleted!), RejectReason.deleted);
     });
 
     test('rejectionFactsOf: a restore of a deleted document is not '

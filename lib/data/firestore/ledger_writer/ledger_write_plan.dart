@@ -41,6 +41,14 @@ int zoneDocumentLookups(String? fundId) =>
 /// (Story 6.3): the base ones and the `existsAfter` of its fund.
 const int transferSideLookups = baseDocumentLookups + 1;
 
+/// The lookups a move (Story 6.5, AD-22) adds for its `move_out` tombstone
+/// and for its edit history entry, each: the `getAfter` of the moved
+/// transaction in its new zone. Their base lookups are the documents the
+/// moved transaction reads in the same request (the household, the
+/// caller's member document, `config/app`), which the rules read once per
+/// request: the Emulator counts each document once per batch.
+const int moveCompanionLookups = 1;
+
 /// One document write of a planned batch.
 @immutable
 final class PlannedWrite {
@@ -57,11 +65,24 @@ final class PlannedWrite {
   final Map<String, Object?> data;
 
   /// Whether the write merges into an existing document (update, delete,
-  /// restore) instead of setting the whole document (create).
+  /// restore) instead of setting the whole document (create, and both
+  /// documents of a move: the `move_out` tombstone and the `move_in`
+  /// document written over a tombstone, AD-22).
   final bool merge;
 
-  /// Whether this write creates its document.
-  bool get creates => !merge;
+  /// Whether this write creates its document: it sets the whole document
+  /// and is not a `move_out` or `move_in` of a transaction, which replace a
+  /// stored one (an edit history entry of a move is created).
+  bool get creates {
+    if (merge) return false;
+    final op = data[LedgerFields.writeOp];
+    if (op != WriteOp.moveOut.wireName && op != WriteOp.moveIn.wireName) {
+      return true;
+    }
+    final segments = path.split('/');
+    return segments.length >= 2 &&
+        segments[segments.length - 2] == historyCollection;
+  }
 
   /// Whether the server document [stored] shows this write was taken: a
   /// create's document is there (a deterministic ID created before counts,
@@ -208,19 +229,24 @@ final class LedgerWritePlanner {
   }
 
   /// Whether the companions of [operation] may go with its primary change:
-  /// the fee expense of a transfer; the debit cards linked to a bank
-  /// account deleted or restored with it (Story 3.16), with the same
+  /// the fee expense of a transfer, and, with the move of a transfer (Story
+  /// 6.5), one change of its transfer side; the debit cards linked to a
+  /// bank account deleted or restored with it (Story 3.16), with the same
   /// operation; or, with any change of a private fund, one change of the
   /// zone document of that fund's membership (Story 6.1).
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
     final primary = operation.primary;
     if (primary is TransactionChange && primary.after is Transfer) {
+      final moves = primary.op == WriteOp.moveIn;
+      final sides = operation.companions.whereType<TransferSideChange>();
+      if (sides.length > (moves ? 1 : 0)) return false;
       return operation.companions.every(
-        (companion) =>
-            companion is TransactionChange &&
-            companion.after is Expense &&
-            (companion.after as Expense).feeOf == primary.id,
+        (companion) => switch (companion) {
+          TransactionChange(:final Expense after) => after.feeOf == primary.id,
+          TransferSideChange(:final after) => after.transactionId == primary.id,
+          _ => false,
+        },
       );
     }
     if (primary is AccountChange) {
@@ -255,10 +281,12 @@ final class LedgerWritePlanner {
     LedgerChange change, {
     required bool historyForCreate,
   }) {
-    // A repin moves a transfer side only (Story 6.3).
+    // A repin moves a transfer side only (Story 6.3), a move a transaction
+    // only (Story 6.5).
     final supported =
         _supported.contains(change.op) ||
-        (change is TransferSideChange && change.op == WriteOp.repin);
+        (change is TransferSideChange && change.op == WriteOp.repin) ||
+        (change is TransactionChange && change.op == WriteOp.moveIn);
     if (!supported) return const Err(InvalidDataFailure());
     return switch (change) {
       TransactionChange() => _resolveTransactionChange(
@@ -288,7 +316,8 @@ final class LedgerWritePlanner {
     final after = change.after;
     if (validateTransaction(after) case Err(:final error)) return Err(error);
     final before = change.before;
-    if ((change.op == WriteOp.update) != (before != null)) {
+    final moves = change.op == WriteOp.moveIn;
+    if ((change.op == WriteOp.update || moves) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
     final placed = _place(after);
@@ -302,9 +331,34 @@ final class LedgerWritePlanner {
       final placedBefore = _place(before);
       if (placedBefore case Err(:final error)) return Err(error);
       beforePlacement = (placedBefore as Ok<_Placement, Failure>).value;
-      if (!placement.keepsZoneOf(beforePlacement)) {
+      final keeps = placement.keepsZoneOf(beforePlacement);
+      if (moves
+          ? (keeps || !_movable(before, beforePlacement, after, placement))
+          : !keeps) {
         return const Err(InvalidDataFailure());
       }
+    }
+    if (moves) {
+      return Ok(
+        _ResolvedChange(
+          change: change,
+          key: '$transactionsCollection/${after.id}',
+          documentLookups: [
+            // The document in its new zone, checked as a create there; a
+            // `move_in` also has the `getAfter` of the tombstone the batch
+            // leaves in the other zone.
+            baseDocumentLookups +
+                _feeLookups(after, placement) +
+                (placement.zone == null ? placement.refLookups : 0) +
+                (change.overTombstone ? 1 : 0),
+            moveCompanionLookups,
+            moveCompanionLookups,
+          ],
+          placement: placement,
+          beforePlacement: beforePlacement,
+          hasHistory: true,
+        ),
+      );
     }
     // The rules compare an update with the stored document, which may
     // differ from `before`, so every update counts the account checks.
@@ -312,13 +366,9 @@ final class LedgerWritePlanner {
       WriteOp.create || WriteOp.update => true,
       _ => false,
     };
-    // A live fee has the `getAfter` of its transfer: in the shared book, or,
-    // for a fee in a private zone, that zone and then the shared book.
-    final feeLookups = switch (after) {
-      Expense(feeOf: _?) when change.op != WriteOp.delete =>
-        placement.zone == null ? 1 : 2,
-      _ => 0,
-    };
+    final feeLookups = change.op == WriteOp.delete
+        ? 0
+        : _feeLookups(after, placement);
     final mainLookups =
         baseDocumentLookups +
         feeLookups +
@@ -340,6 +390,43 @@ final class LedgerWritePlanner {
         hasHistory: hasHistory,
       ),
     );
+  }
+
+  /// A live fee has the `getAfter` of its transfer: in the shared book, or,
+  /// for a fee in a private zone, that zone and then the shared book.
+  static int _feeLookups(Transaction transaction, _Placement placement) =>
+      switch (transaction) {
+        Expense(feeOf: _?) => placement.zone == null ? 1 : 2,
+        _ => 0,
+      };
+
+  /// Whether a move of [before] (placed at [from]) into [after] (placed at
+  /// [to]) is one the writer takes (Story 6.5, AD-22): both live, not a
+  /// balance adjustment, between the shared book and the writer's private
+  /// zone, and in the shared book with no `pf:` side but the writer's own
+  /// (an income or expense on a shared account; a transfer with at least
+  /// one shared account, its side on a fund of the writer as `pf:{me}`).
+  /// In the private zone, both sides of a transfer are funds of the writer.
+  bool _movable(
+    Transaction before,
+    _Placement from,
+    Transaction after,
+    _Placement to,
+  ) {
+    if (before.deletedAt != null ||
+        after.deletedAt != null ||
+        before.origin == TransactionOrigin.adjustment ||
+        after.origin == TransactionOrigin.adjustment ||
+        from.zone == to.zone) {
+      return false;
+    }
+    final own = privateFundAlias(membershipId);
+    bool ownOrShared(String? stored) =>
+        stored == null ||
+        stored == own ||
+        !stored.startsWith(privateFundPrefix);
+    final shared = from.zone == null ? from : to;
+    return ownOrShared(shared.accountId) && ownOrShared(shared.toAccountId);
   }
 
   Result<_ResolvedChange, Failure> _resolveAccountChange(AccountChange change) {
@@ -756,6 +843,9 @@ final class LedgerWritePlanner {
     WriteStamp stamp,
     List<PlannedWrite> writes,
   ) {
+    if (change.op == WriteOp.moveIn) {
+      return _writeMove(change, resolved, stamp, writes);
+    }
     final placement = resolved.placement;
     final editedAt = stamp.editedAt;
     final creates = change.op == WriteOp.create;
@@ -845,6 +935,124 @@ final class LedgerWritePlanner {
       );
     }
     return TransactionChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The writes of the move [change] (Story 6.5, AD-22), in this order:
+  ///
+  /// 1. the transaction in its new zone, the whole document (`merge:
+  ///    false`) with `created_by` and `created_at` of `before`: `write_op`
+  ///    `move_in` when [TransactionChange.overTombstone], otherwise
+  ///    `create`; its sides aliased for that zone (`pf:{me}` in the shared
+  ///    book, real IDs in the private zone);
+  /// 2. the tombstone where it was (`merge: false`): only `id`, `kind`,
+  ///    `created_by`, `created_at`, `moved: true`, `deleted_at` (the
+  ///    batch's `edited_at`) and the protocol fields, `write_op` `move_out`;
+  /// 3. one edit history entry in the new zone with the `write_op` of the
+  ///    new document: with `before` (real IDs) into the private zone,
+  ///    without into the shared book, whose readers must not see what was
+  ///    private. The history of the old zone stays there.
+  TransactionChange _writeMove(
+    TransactionChange change,
+    _ResolvedChange resolved,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final before = change.before!;
+    final placement = resolved.placement;
+    final from = resolved.beforePlacement!;
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.copyWith(
+      editedAt: editedAt,
+      updatedBy: uid,
+      deletedAt: null,
+      createdBy: before.createdBy,
+      createdAt: before.createdAt,
+    );
+    WriteStamp stampOf(WriteOp op) => WriteStamp(
+      writeOp: op,
+      writeId: stamp.writeId,
+      editedAt: editedAt,
+      updatedBy: stamp.updatedBy,
+    );
+    final inStamp = stampOf(
+      change.overTombstone ? WriteOp.moveIn : WriteOp.create,
+    );
+    final dto = TransactionDto.fromTransaction(
+      stamped,
+      accountId: placement.accountId,
+      toAccountId: placement.toAccountId,
+      stamp: inStamp,
+    );
+    writes
+      ..add(
+        PlannedWrite(
+          path: _path(placement.zone, transactionsCollection, stamped.id),
+          data: dto.toMap(),
+          merge: false,
+        ),
+      )
+      ..add(
+        PlannedWrite(
+          path: _path(from.zone, transactionsCollection, stamped.id),
+          data: {
+            LedgerFields.id: stamped.id,
+            TransactionFields.kind: stamped.kind.wireName,
+            LedgerFields.createdBy: before.createdBy,
+            LedgerFields.createdAt: before.createdAt.toUtc(),
+            LedgerFields.moved: true,
+            LedgerFields.deletedAt: editedAt,
+            ...stampOf(WriteOp.moveOut).toMap(),
+          },
+          merge: false,
+        ),
+      );
+    // Into the private zone, `before` holds the real IDs of that zone.
+    final beforeContent = placement.zone == null
+        ? null
+        : TransactionDto.fromTransaction(
+            before,
+            accountId: _realId(before, source: true),
+            toAccountId: before is Transfer
+                ? _realId(before, source: false)
+                : null,
+            stamp: inStamp,
+          ).content();
+    final historyId = companionId(stamped.id, 'history:${stamp.writeId}');
+    writes.add(
+      PlannedWrite(
+        path: _path(placement.zone, historyCollection, historyId),
+        data: HistoryDto(
+          id: historyId,
+          transactionId: stamped.id,
+          before: beforeContent,
+          after: dto.content(),
+          createdBy: uid,
+          createdAt: editedAt,
+          stamp: inStamp,
+        ).toMap(),
+        merge: false,
+      ),
+    );
+    return TransactionChange.move(
+      before: before,
+      after: stamped,
+      overTombstone: change.overTombstone,
+    );
+  }
+
+  /// The real account ID of the account of [transaction] (the source of a
+  /// transfer when [source]), its destination otherwise. A move never has a
+  /// `PrivateFundOf` side ([_place] refuses another member's fund as a
+  /// source, and [_movable] as any side in the shared book).
+  static String _realId(Transaction transaction, {required bool source}) {
+    final side = switch (transaction) {
+      Income(:final account) || Expense(:final account) => account,
+      Transfer(:final from, :final to) => source ? from : to,
+    };
+    return switch (side) {
+      Owned(:final accountId) => accountId,
+      PrivateFundOf(:final membershipId) => privateFundAlias(membershipId),
+    };
   }
 
   /// The `transfer_sides` write of [change] in the writer's private zone
@@ -1103,8 +1311,10 @@ final class _Placement {
   final (TransferSide, String)? privateSide;
 
   /// Whether an update from [before] keeps the zone, the writer's fund
-  /// behind its `pf:` side, and every `pf:` side as it was. Changing any of
-  /// them is a repin or a move (Epic 6).
+  /// behind its `pf:` side, and every `pf:` side as it was. Changing the
+  /// zone is a move (Story 6.5); changing the fund behind a `pf:` side is a
+  /// repin of its transfer side (Story 6.3), and adding or dropping a `pf:`
+  /// side in the shared book is not taken.
   bool keepsZoneOf(_Placement before) {
     if (zone != before.zone || privateSide != before.privateSide) return false;
     bool keepsAlias(String? now, String? was) =>

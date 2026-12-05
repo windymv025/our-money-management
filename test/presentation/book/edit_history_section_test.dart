@@ -116,6 +116,52 @@ void main() {
     expect(find.text(vi.editHistoryNotKept), findsNothing);
   });
 
+  testWidgets('a move into a private fund (Story 6.5): "Đổi nơi ghi" with '
+      'the account before → after; a move into the shared book reads as '
+      '"Tạo" with what it holds', (tester) async {
+    final moved = (bookExpense as Expense).copyWith(
+      account: owned(bookMomoId),
+      updatedBy: 'uid-lan',
+      editedAt: localAt(bookToday, 20, 10),
+    );
+    await pumpHistory(
+      tester,
+      ledger: _ledger(
+        transactions: [moved],
+        history: [
+          historyEntry(
+            'h-move',
+            op: WriteOp.create,
+            before: bookExpense,
+            after: moved,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 10),
+          ),
+          historyEntry(
+            'h-back',
+            op: WriteOp.moveIn,
+            after: moved,
+            by: 'uid-lan',
+            at: localAt(bookToday, 20, 20),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('${vi.editHistoryMove} · Lan · 24/11/2026, 20:10'),
+      findsOneWidget,
+    );
+    expect(find.text('${vi.recordAccountLabel}: Ví → MoMo'), findsOneWidget);
+    expect(find.text('Tạo · Lan · 24/11/2026, 20:20'), findsOneWidget);
+    expect(
+      find.text('${vi.editHistoryAmount}: ${_money(392000)}'),
+      findsOneWidget,
+    );
+    // Only the move with `before` has a field line.
+    expect(find.textContaining('→'), findsOneWidget);
+  });
+
   testWidgets('each entry is one node for screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpHistory(tester);

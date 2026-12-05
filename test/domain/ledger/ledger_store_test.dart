@@ -216,6 +216,68 @@ void main() {
     });
   });
 
+  group('moves between zones (Story 6.5)', () {
+    final shared = expense('e1', amount: vnd(1), account: owned('A'));
+    final inFund = (shared as Expense).copyWith(account: owned('F'));
+
+    test('a move shows at once as an edit of its ID, its ID moved; it goes '
+        'once the synced document has its write_id, and the synced '
+        'tombstone keeps the ID moved', () async {
+      source.emit(_synced(shared, EntryStamp('w0', _t1)));
+      await pumpEventQueue();
+      final confirmed = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.move(
+            before: shared,
+            after: inFund,
+            overTombstone: false,
+          ),
+        ], confirmed: confirmed.future),
+      ]);
+      expect(
+        store.current.snapshot.transaction('e1'),
+        isA<Expense>().having((tx) => tx.account, 'account', owned('F')),
+      );
+      expect(store.current.snapshot.movedTransactionIds, {'e1'});
+
+      // The tombstone came first: the synced ledger lost the transaction.
+      source.emit(LedgerSourceState(movedTransactionIds: const {'e1'}));
+      await pumpEventQueue();
+      expect(store.current.snapshot.transaction('e1'), isNotNull);
+
+      confirmed.complete(const Ok(null));
+      source.emit(
+        LedgerSourceState(
+          transactions: {'e1': inFund},
+          transactionStamps: {'e1': EntryStamp('w1', _t2)},
+          movedTransactionIds: const {'e1'},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.transaction('e1'), inFund);
+      expect(store.current.snapshot.movedTransactionIds, {'e1'});
+    });
+
+    test('a refused move goes back to the synced transaction, its ID no '
+        'longer moved', () async {
+      source.emit(_synced(shared, EntryStamp('w0', _t1)));
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          TransactionChange.move(
+            before: shared,
+            after: inFund,
+            overTombstone: false,
+          ),
+        ], confirmed: Future.value(const Err(SyncRejectedFailure()))),
+      ]);
+      await pumpEventQueue();
+      expect(store.current.snapshot.transaction('e1'), shared);
+      expect(store.current.snapshot.movedTransactionIds, isEmpty);
+    });
+  });
+
   group('the private zone document (Story 6.1)', () {
     const zone = PrivateZone(membershipId: 'm1', defaultReceivingFundId: 'F');
 

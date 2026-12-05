@@ -932,8 +932,8 @@ CategoryUseCases? categoryUseCases(Ref ref) {
 }
 
 /// The transaction use cases (Story 3.8) on the [ledgerWriterProvider],
-/// with the membership of the [ledgerScopeProvider] (Story 6.3): `null`
-/// while there is no writer.
+/// with the membership (Story 6.3) and the user (Story 6.5) of the
+/// [ledgerScopeProvider]: `null` while there is no writer.
 @Riverpod(keepAlive: true)
 TransactionUseCases? transactionUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
@@ -943,6 +943,7 @@ TransactionUseCases? transactionUseCases(Ref ref) {
     membershipId: ref.watch(
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
+    uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
   );
 }
 

@@ -95,7 +95,8 @@ final class MemoryOutboxServer implements OutboxServer {
       canWrite: member == null || memberCanWrite(member),
       minWriteSchema: server.minWriteSchema,
       targets: {
-        for (final mark in entry.marks) mark.path: server.document(mark.path),
+        for (final path in rejectionTargetPaths(entry))
+          path: server.document(path),
       },
       serverNow: server.clock(),
     );

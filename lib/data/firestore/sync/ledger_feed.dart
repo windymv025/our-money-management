@@ -141,6 +141,11 @@ final class ChannelSnapshot {
 ///   ([LedgerSourceState.transferSides], Story 6.3);
 /// - merges the templates of the shared book and of the private zone into
 ///   one map by ID (a template lives in one zone only, Story 6.2);
+/// - leaves out, without a report, the `moved: true` tombstone a
+///   transaction leaves in the zone it moved out of (AD-22, Story 6.5), as
+///   a document that is gone, and keeps its ID in
+///   [LedgerSourceState.movedTransactionIds]; when both zones hold a live
+///   transaction of one ID (a move half delivered), the live one wins;
 /// - sends a [LedgerSourceState] on [states] whenever something changed.
 ///
 /// A document it cannot read is left out and reported once to [reporter]
@@ -170,6 +175,8 @@ final class LedgerFeed {
   final Map<String, Transaction> _privateTransactions = {};
   final Map<String, EntryStamp> _sharedStamps = {};
   final Map<String, EntryStamp> _privateStamps = {};
+  final Set<String> _sharedMoved = {};
+  final Set<String> _privateMoved = {};
   final Map<String, TransferSideDto> _sides = {};
   final Map<String, AccountGroup> _groups = {};
   final Map<String, EntryStamp> _groupStamps = {};
@@ -375,6 +382,12 @@ final class LedgerFeed {
           _report(channel, id);
         }
       case LedgerChannel.sharedTransactions:
+        if (sameId && data[LedgerFields.moved] == true) {
+          _forget(channel, id);
+          _sharedMoved.add(id);
+          return;
+        }
+        _sharedMoved.remove(id);
         final dto = sameId ? TransactionDto.fromMap(data) : null;
         if (dto case Ok(:final value)) {
           _sharedDtos[id] = value;
@@ -384,6 +397,12 @@ final class LedgerFeed {
           _report(channel, id);
         }
       case LedgerChannel.privateTransactions:
+        if (sameId && data[LedgerFields.moved] == true) {
+          _forget(channel, id);
+          _privateMoved.add(id);
+          return;
+        }
+        _privateMoved.remove(id);
         final dto = sameId ? TransactionDto.fromMap(data) : null;
         if (dto case Ok(value: final stored)) {
           // A private zone holds real account IDs only, never an alias.
@@ -506,9 +525,11 @@ final class LedgerFeed {
         _sharedDtos.remove(id);
         _sharedTransactions.remove(id);
         _sharedStamps.remove(id);
+        _sharedMoved.remove(id);
       case LedgerChannel.privateTransactions:
         _privateTransactions.remove(id);
         _privateStamps.remove(id);
+        _privateMoved.remove(id);
       case LedgerChannel.privateTransferSides:
         _sides.remove(id);
         if (_sharedDtos.containsKey(id)) _resolveShared(id);
@@ -669,6 +690,7 @@ final class LedgerFeed {
           key: EntryStamp(value.stamp.writeId, value.stamp.editedAt),
       },
       history: {..._sharedHistory, ..._privateHistory},
+      movedTransactionIds: {..._sharedMoved, ..._privateMoved},
       loadedChannels: _loaded,
       serverSyncedChannels: _serverSynced,
     );
