@@ -209,6 +209,9 @@ void main() {
         'currency': 'USD',
         'group_id': null,
         'linked_account_id': null,
+        'paying_account_id': null,
+        'statement_day': null,
+        'due_day': null,
         'include_in_total': true,
         'hidden': true,
         'sort_order': 0,
@@ -327,11 +330,11 @@ void main() {
         expect(read.sortOrder, 0);
         expect(read.toGroup().defaultForType, isNull);
         final unknown = _ok(
-          AccountGroupDto.fromMap({...map, 'default_for_type': 'credit_card'}),
+          AccountGroupDto.fromMap({...map, 'default_for_type': 'loan'}),
         );
         expect(unknown.toGroup().defaultForType, isNull);
         // Written back as stored.
-        expect(unknown.toMap()['default_for_type'], 'credit_card');
+        expect(unknown.toMap()['default_for_type'], 'loan');
       },
     );
 
@@ -700,6 +703,33 @@ void main() {
       expect(
         _ok(noDestination).toTransaction(AccountRef.owned),
         const Err<Transaction, Failure>(InvalidDataFailure()),
+      );
+    });
+
+    test('a credit card keeps its paying account and days', () {
+      final card = account(
+        'C',
+        type: AccountType.creditCard,
+        payingAccountId: 'B',
+        statementDay: 20,
+        dueDay: 5,
+      );
+      final map = AccountDto.fromAccount(card, stamp: stamp).toMap();
+      expect(map['paying_account_id'], 'B');
+      expect(map['statement_day'], 20);
+      expect(map['due_day'], 5);
+      expect(map['type'], 'credit_card');
+      final dto = _ok(AccountDto.fromMap(map));
+      expect(dto.toAccount(const AccountVisibility.shared()), card);
+      // Documents written before Story 7.1 have none of the fields.
+      final old = {...map}
+        ..remove('paying_account_id')
+        ..remove('statement_day')
+        ..remove('due_day');
+      expect(_ok(AccountDto.fromMap(old)).payingAccountId, isNull);
+      expect(
+        AccountDto.fromMap({...map, 'statement_day': 'x'}),
+        const Err<AccountDto, Failure>(InvalidDataFailure()),
       );
     });
 

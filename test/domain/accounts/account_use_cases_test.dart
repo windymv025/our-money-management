@@ -331,6 +331,170 @@ void main() {
       expect(env.snapshot.account(card)!.name, 'Thẻ mới');
     });
 
+    group('a credit card (Story 7.1)', () {
+      AccountDraft card(
+        String? paying, {
+        int? statementDay = 20,
+        int? dueDay = 5,
+        bool includeInTotal = true,
+      }) => AccountDraft(
+        type: AccountType.creditCard,
+        name: 'Visa',
+        group: const NewDefaultGroup('Thẻ tín dụng'),
+        payingAccountId: paying,
+        statementDay: statementDay,
+        dueDay: dueDay,
+        includeInTotal: includeInTotal,
+      );
+
+      test('is saved shared, in the main currency, with its three fields '
+          'and its own default group', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final id = await env.create(card(bank, includeInTotal: false));
+        final stored = env.snapshot.account(id)!;
+        expect(stored.type, AccountType.creditCard);
+        expect(stored.payingAccountId, bank);
+        expect(stored.statementDay, 20);
+        expect(stored.dueDay, 5);
+        expect(stored.currency, 'VND');
+        expect(stored.visibility, isA<SharedVisibility>());
+        expect(stored.includeInTotal, isFalse);
+        expect(
+          env.snapshot.accountGroup(stored.groupId!)!.defaultForType,
+          AccountType.creditCard,
+        );
+        final doc = env.doc('accounts/$id')!;
+        expect(doc['paying_account_id'], bank);
+        expect(doc['statement_day'], 20);
+        expect(doc['due_day'], 5);
+      });
+
+      test('needs a paying account and days from 1 to 31', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final calls = env.writer.calls.length;
+        for (final draft in [
+          card(null),
+          card(bank, statementDay: null),
+          card(bank, statementDay: 0),
+          card(bank, dueDay: 32),
+          card(bank, dueDay: null),
+        ]) {
+          expect(
+            await env.save(draft),
+            const Err<void, Failure>(InvalidDataFailure()),
+          );
+        }
+        expect(env.writer.calls, hasLength(calls));
+      });
+
+      test('refuses a paying account that is unknown, a fund, deleted or '
+          'hidden', () async {
+        expect(
+          await env.save(card('nope')),
+          const Err<void, Failure>(NotFoundFailure()),
+        );
+        final fund = await env.create(
+          const AccountDraft(
+            type: AccountType.fund,
+            name: 'Quỹ',
+            group: NewDefaultGroup('Quỹ'),
+          ),
+        );
+        expect(
+          await env.save(card(fund)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final bank = await env.create(_bank('Techcombank'));
+        final groupId = env.snapshot.account(bank)!.groupId!;
+        final gone = await env.create(
+          _bank('Cũ', group: ExistingGroup(groupId)),
+        );
+        expect(
+          await env.useCases.deleteAccount(env.snapshot, gone),
+          const Ok<void, Failure>(null),
+        );
+        expect(
+          await env.save(card(gone)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final hidden = await env.create(
+          AccountDraft(
+            type: AccountType.bank,
+            name: 'Ẩn',
+            group: ExistingGroup(groupId),
+            hidden: true,
+          ),
+        );
+        expect(
+          await env.save(card(hidden)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      });
+
+      test('an edit changes the paying account and the days, not the '
+          'type', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final cash = await env.create(
+          const AccountDraft(
+            type: AccountType.cash,
+            name: 'Ví',
+            group: NewDefaultGroup('Tiền mặt'),
+          ),
+        );
+        final id = await env.create(card(bank));
+        final groupId = env.snapshot.account(id)!.groupId!;
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.creditCard,
+              name: 'Visa',
+              group: ExistingGroup(groupId),
+              payingAccountId: cash,
+              statementDay: 31,
+              dueDay: 15,
+            ),
+            accountId: id,
+          ),
+          const Ok<void, Failure>(null),
+        );
+        final stored = env.snapshot.account(id)!;
+        expect(stored.payingAccountId, cash);
+        expect(stored.statementDay, 31);
+        expect(stored.dueDay, 15);
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.bank,
+              name: 'Visa',
+              group: ExistingGroup(groupId),
+            ),
+            accountId: id,
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      });
+
+      test('is never private', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final calls = env.writer.calls.length;
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.creditCard,
+              name: 'Visa',
+              group: const NewDefaultGroup('Thẻ tín dụng'),
+              payingAccountId: bank,
+              statementDay: 20,
+              dueDay: 5,
+              private: true,
+            ),
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(env.writer.calls, hasLength(calls));
+      });
+    });
+
     test('refuses a bad name or group name, and writes nothing', () async {
       for (final draft in [
         _bank('   '),

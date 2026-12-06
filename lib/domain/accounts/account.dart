@@ -19,7 +19,10 @@ enum AccountType {
   eWallet('e_wallet'),
 
   /// A fund (Quỹ).
-  fund('fund');
+  fund('fund'),
+
+  /// A credit card (Thẻ tín dụng): its spending makes the balance negative.
+  creditCard('credit_card');
 
   new(this.wireName);
 
@@ -66,6 +69,15 @@ abstract class Account with _$Account {
 
     /// For a debit card: the bank account its transactions draw on.
     String? linkedAccountId,
+
+    /// For a credit card: the account its payments come from.
+    String? payingAccountId,
+
+    /// For a credit card: the day of month the statement closes (1 to 31).
+    int? statementDay,
+
+    /// For a credit card: the day of month the payment is due (1 to 31).
+    int? dueDay,
 
     /// Whether the balance counts in the household's total assets.
     @Default(true) bool includeInTotal,

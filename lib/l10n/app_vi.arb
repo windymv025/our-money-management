@@ -5071,5 +5071,92 @@
   "colorThemeNameBarossa": "Barossa",
   "@colorThemeNameBarossa": {
     "description": "Name of the barossa color theme."
+  },
+  "accountTypeCreditCard": "Thẻ tín dụng",
+  "@accountTypeCreditCard": {
+    "description": "Money account type: credit card."
+  },
+  "accountGroupDefaultCreditCard": "Thẻ tín dụng",
+  "@accountGroupDefaultCreditCard": {
+    "description": "Name of the default group of credit cards, created with the first credit card."
+  },
+  "accountFormPayingLabel": "Tài khoản thanh toán",
+  "@accountFormPayingLabel": {
+    "description": "Label of the paying account choice of a credit card."
+  },
+  "accountFormPayingHelper": "Thẻ được trả từ tài khoản này.",
+  "@accountFormPayingHelper": {
+    "description": "Helper of the paying account choice of a credit card."
+  },
+  "accountFormPayingEmpty": "Chọn tài khoản thanh toán.",
+  "@accountFormPayingEmpty": {
+    "description": "Error under the paying account choice when none is chosen."
+  },
+  "accountFormNoPayingAccount": "Hộ chưa có tài khoản tiền mặt, ngân hàng hoặc ví điện tử cùng tiền tệ. Hãy tạo một tài khoản trước, rồi tạo thẻ tín dụng.",
+  "@accountFormNoPayingAccount": {
+    "description": "Shown instead of the paying account choice when no account can pay the card."
+  },
+  "accountFormStatementDayLabel": "Ngày chốt sao kê",
+  "@accountFormStatementDayLabel": {
+    "description": "Label of the statement closing day choice of a credit card."
+  },
+  "accountFormDueDayLabel": "Ngày đến hạn thanh toán",
+  "@accountFormDueDayLabel": {
+    "description": "Label of the payment due day choice of a credit card."
+  },
+  "accountFormDayHelper": "Ngày 29 đến 31 lấy ngày cuối tháng khi tháng đó không có ngày này.",
+  "@accountFormDayHelper": {
+    "description": "Helper of the statement day and due day choices."
+  },
+  "accountFormDayEmpty": "Chọn ngày.",
+  "@accountFormDayEmpty": {
+    "description": "Error under a day choice when none is chosen."
+  },
+  "creditCardDebtLabel": "Dư nợ",
+  "@creditCardDebtLabel": {
+    "description": "Credit card details: label of the debt figure (unpaid card spending)."
+  },
+  "creditCardDebtExplain": "Dư nợ là số tiền đã chi bằng thẻ mà chưa trả.",
+  "@creditCardDebtExplain": {
+    "description": "Credit card details: explanation under the debt figure."
+  },
+  "creditCardDebtNone": "Thẻ hiện không có dư nợ.",
+  "@creditCardDebtNone": {
+    "description": "Credit card details: explanation when the card owes nothing."
+  },
+  "creditCardBlockTitle": "Thẻ",
+  "@creditCardBlockTitle": {
+    "description": "Credit card details: title of the block with the card settings."
+  },
+  "creditCardBlockPaying": "Trả từ: {account}",
+  "@creditCardBlockPaying": {
+    "description": "Credit card details: the paying account.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBlockPayingGone": "Không còn",
+  "@creditCardBlockPayingGone": {
+    "description": "Credit card details: shown as the paying account name when it was deleted."
+  },
+  "creditCardBlockStatement": "Chốt sao kê: ngày {day}",
+  "@creditCardBlockStatement": {
+    "description": "Credit card details: the statement day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBlockDue": "Đến hạn: ngày {day}",
+  "@creditCardBlockDue": {
+    "description": "Credit card details: the due day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

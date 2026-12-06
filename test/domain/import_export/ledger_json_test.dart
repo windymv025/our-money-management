@@ -89,6 +89,14 @@ LedgerSnapshot _fullLedger() {
         hidden: true,
       ),
       account(
+        'visa',
+        name: 'Visa',
+        type: AccountType.creditCard,
+        payingAccountId: 'A',
+        statementDay: 20,
+        dueDay: 5,
+      ),
+      account(
         'U',
         name: 'USD',
         initialBalance: usd(10050),
@@ -375,6 +383,9 @@ void main() {
         'zone',
         'group_id',
         'linked_account_id',
+        'paying_account_id',
+        'statement_day',
+        'due_day',
         'initial_balance',
         'currency',
         'include_in_total',
@@ -469,6 +480,9 @@ void main() {
         'zone': 'shared',
         'group_id': null,
         'linked_account_id': 'A',
+        'paying_account_id': null,
+        'statement_day': null,
+        'due_day': null,
         'initial_balance': 0,
         'currency': 'VND',
         'include_in_total': true,
@@ -476,6 +490,19 @@ void main() {
         'sort_order': 0,
         'deleted_at': null,
       });
+      expect(
+        _byId(document, 'accounts', 'visa'),
+        containsPair('type', 'credit_card'),
+      );
+      expect(
+        _byId(document, 'accounts', 'visa'),
+        containsPair('paying_account_id', 'A'),
+      );
+      expect(
+        _byId(document, 'accounts', 'visa'),
+        containsPair('statement_day', 20),
+      );
+      expect(_byId(document, 'accounts', 'visa'), containsPair('due_day', 5));
       expect(_byId(document, 'accounts', 'U')['initial_balance'], 10050);
       expect(_byId(document, 'accounts', 'P')['zone'], 'private');
       expect(

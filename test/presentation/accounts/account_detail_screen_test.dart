@@ -454,6 +454,114 @@ void main() {
     );
   });
 
+  group('a credit card (Story 7.1)', () {
+    MemoryLedgerServer cardServer() {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedAccount(
+        server,
+        account('over', name: 'Thẻ trả dư', type: AccountType.creditCard),
+      );
+      for (final (id, minor) in [('v1', 3000000), ('v2', 500000)]) {
+        seedTransaction(
+          server,
+          _at(
+            expense(
+              id,
+              amount: vnd(minor),
+              account: owned('visa'),
+              categoryId: bookFoodId,
+              createdBy: 'test-uid',
+            ),
+            _nov23,
+            12,
+          ),
+        );
+      }
+      seedTransaction(
+        server,
+        _at(
+          income(
+            'refund',
+            amount: vnd(200000),
+            account: owned('over'),
+            categoryId: bookSalaryId,
+            createdBy: 'test-uid',
+          ),
+          _nov23,
+          12,
+        ),
+      );
+      return server;
+    }
+
+    testWidgets('leads with Dư nợ, unsigned and neutral, an explanation, '
+        'then the Thẻ block, then the transactions', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: cardServer(),
+      );
+
+      final debit = find.descendant(
+        of: _key('account-detail-debt'),
+        matching: find.text(_money(3500000)),
+      );
+      expect(debit, findsOneWidget);
+      expect(
+        tester.widget<Text>(debit).style!.color,
+        isNot(AppColors.defaultLight.expenseText),
+      );
+      expect(find.text(vi.creditCardDebtLabel), findsOneWidget);
+      expect(find.text(vi.creditCardDebtExplain), findsOneWidget);
+      expect(_key('account-detail-balance'), findsNothing);
+      expect(find.text(vi.creditCardBlockPaying('Techcombank')), findsOne);
+      expect(find.text(vi.creditCardBlockStatement('20')), findsOneWidget);
+      expect(find.text(vi.creditCardBlockDue('5')), findsOneWidget);
+
+      double top(String key) => tester.getTopLeft(_key(key)).dy;
+      expect(
+        top('account-detail-debt'),
+        lessThan(top('account-detail-card-block')),
+      );
+      expect(
+        top('account-detail-card-block'),
+        lessThan(top('account-detail-mode')),
+      );
+      expect(_row('v1'), findsOneWidget);
+      expect(_key('account-detail-adjust'), findsOneWidget);
+    });
+
+    testWidgets('a card in credit owes nothing: Dư nợ 0 and the no-debt '
+        'line', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/over',
+        server: cardServer(),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-debt'),
+          matching: find.text(_money(0)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.creditCardDebtNone), findsOneWidget);
+      expect(find.text(vi.creditCardDebtExplain), findsNothing);
+    });
+  });
+
   testWidgets("the linked account counts the card's expense", (tester) async {
     await _pump(tester, location: '/household/accounts/$bookBankId');
 

@@ -11,6 +11,7 @@ String accountTypeLabel(AppLocalizations l10n, AccountType type) =>
       AccountType.debitCard => l10n.accountTypeDebitCard,
       AccountType.eWallet => l10n.accountTypeEWallet,
       AccountType.fund => l10n.accountTypeFund,
+      AccountType.creditCard => l10n.accountTypeCreditCard,
     };
 
 /// The name of account [type] in the type choice of the account form: a
@@ -30,6 +31,7 @@ String defaultGroupName(AppLocalizations l10n, AccountType type) =>
       AccountType.debitCard => l10n.accountGroupDefaultDebitCard,
       AccountType.eWallet => l10n.accountGroupDefaultEWallet,
       AccountType.fund => l10n.accountGroupDefaultFund,
+      AccountType.creditCard => l10n.accountGroupDefaultCreditCard,
     };
 
 /// The icon of account [type].
@@ -39,4 +41,5 @@ IconData accountTypeIcon(AccountType type) => switch (type) {
   AccountType.debitCard => Symbols.credit_card_rounded,
   AccountType.eWallet => Symbols.account_balance_wallet_rounded,
   AccountType.fund => Symbols.savings_rounded,
+  AccountType.creditCard => Symbols.credit_score_rounded,
 };

@@ -5,6 +5,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/accounts/private_funds.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -29,6 +30,7 @@ const List<AccountType> creatableAccountTypes = [
   AccountType.bank,
   AccountType.debitCard,
   AccountType.eWallet,
+  AccountType.creditCard,
   AccountType.fund,
 ];
 
@@ -113,6 +115,9 @@ final class AccountDraft {
     required this.group,
     this.initialBalance = 0,
     this.linkedAccountId,
+    this.payingAccountId,
+    this.statementDay,
+    this.dueDay,
     this.includeInTotal = true,
     this.hidden = false,
     this.private = false,
@@ -148,6 +153,15 @@ final class AccountDraft {
 
   /// For a debit card: the bank account it draws on.
   final String? linkedAccountId;
+
+  /// For a credit card: the account its payments come from.
+  final String? payingAccountId;
+
+  /// For a credit card: the statement day, 1 to 31.
+  final int? statementDay;
+
+  /// For a credit card: the due day, 1 to 31.
+  final int? dueDay;
 
   /// Whether the balance counts in the totals. Ignored for a debit card
   /// (always `true`).
@@ -445,6 +459,30 @@ final class SaveAccount {
       }
     }
 
+    String? payingId;
+    int? statementDay;
+    int? dueDay;
+    if (draft.type == AccountType.creditCard) {
+      payingId = draft.payingAccountId;
+      statementDay = draft.statementDay;
+      dueDay = draft.dueDay;
+      if (payingId == null ||
+          !isValidCreditCardDay(statementDay) ||
+          !isValidCreditCardDay(dueDay)) {
+        return const Err(InvalidDataFailure());
+      }
+      final usable = payingAccountCandidates(
+        snapshot,
+        currency: currency,
+        keepId: before?.payingAccountId,
+      ).any((account) => account.id == payingId);
+      if (!usable) {
+        return snapshot.account(payingId) == null
+            ? const Err(NotFoundFailure())
+            : const Err(InvalidDataFailure());
+      }
+    }
+
     final operations = <LedgerOperation>[];
     final String? groupId;
     switch (draft.group) {
@@ -490,6 +528,9 @@ final class SaveAccount {
             : const AccountVisibility.shared(),
         groupId: groupId,
         linkedAccountId: linkedId,
+        payingAccountId: payingId,
+        statementDay: statementDay,
+        dueDay: dueDay,
         includeInTotal: includeInTotal,
         hidden: draft.hidden,
         sortOrder: sortOrder,
@@ -500,6 +541,9 @@ final class SaveAccount {
         initialBalance: initialBalance,
         groupId: groupId,
         linkedAccountId: linkedId,
+        payingAccountId: payingId,
+        statementDay: statementDay,
+        dueDay: dueDay,
         includeInTotal: includeInTotal,
         hidden: draft.hidden,
         sortOrder: sortOrder,

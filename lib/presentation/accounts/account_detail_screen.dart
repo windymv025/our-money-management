@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -469,6 +470,7 @@ class _AccountHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final isCard = account.type == AccountType.debitCard;
+    final isCredit = account.type == AccountType.creditCard;
     final linkedId = account.linkedAccountId;
     final linkedName = linkedId == null
         ? null
@@ -525,7 +527,16 @@ class _AccountHeader extends StatelessWidget {
             ),
           ],
         ),
-        if (!isCard) ...[
+        if (isCredit) ...[
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardDebt(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardBlock(account: account, snapshot: snapshot),
+        ] else if (!isCard) ...[
           const SizedBox(height: AppSpacing.spaceSmMd),
           MergeSemantics(
             child: Column(
@@ -550,6 +561,128 @@ class _AccountHeader extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Dư nợ" of a credit card (Story 7.1): the unpaid card spending, the
+/// balance sign-flipped and unsigned, in neutral text, with an explanation.
+/// The accounts list still shows the signed balance.
+class _CreditCardDebt extends StatelessWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final debt = creditCardDebt(accountBalance(account, snapshot));
+    return Column(
+      key: const ValueKey('account-detail-debt'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.creditCardDebtLabel,
+                style: AppTypography.labelMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              MoneyText(
+                debt,
+                language: language,
+                style: AppTypography.currencyDisplay.copyWith(
+                  color: colors.onSurface,
+                ),
+                semanticsLabel: spokenMoney(l10n, language, debt),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space2xs),
+        Text(
+          debt.minor == 0
+              ? l10n.creditCardDebtNone
+              : l10n.creditCardDebtExplain,
+          key: const ValueKey('account-detail-debt-explain'),
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// The read-only "Thẻ" block of a credit card: paying account, statement
+/// day and due day. They are edited in S25.
+class _CreditCardBlock extends StatelessWidget {
+  const new({required this.account, required this.snapshot});
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final payingId = account.payingAccountId;
+    final payingName = payingId == null
+        ? null
+        : snapshot.account(payingId)?.name;
+    final statementDay = account.statementDay;
+    final dueDay = account.dueDay;
+    final style = AppTypography.bodyMd.copyWith(color: colors.onSurface);
+    return DecoratedBox(
+      key: const ValueKey('account-detail-card-block'),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+        boxShadow: context.appElevation.level1,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.creditCardBlockTitle,
+                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
+            Text(
+              l10n.creditCardBlockPaying(
+                payingName ?? l10n.creditCardBlockPayingGone,
+              ),
+              key: const ValueKey('account-detail-card-paying'),
+              style: style,
+            ),
+            if (statementDay != null)
+              Text(
+                l10n.creditCardBlockStatement('$statementDay'),
+                key: const ValueKey('account-detail-card-statement'),
+                style: style,
+              ),
+            if (dueDay != null)
+              Text(
+                l10n.creditCardBlockDue('$dueDay'),
+                key: const ValueKey('account-detail-card-due'),
+                style: style,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

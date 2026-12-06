@@ -281,6 +281,140 @@ void main() {
     expect(find.text(formatMoney(vnd(800000), AppLanguage.vi)), findsWidgets);
   });
 
+  group('a credit card (Story 7.1)', () {
+    const paying = ValueKey<String>('account-form-paying');
+    const statementDay = ValueKey<String>('account-form-statement-day');
+    const dueDay = ValueKey<String>('account-form-due-day');
+
+    Future<void> pick(WidgetTester tester, Key key, String text) async {
+      await tester.ensureVisible(find.byKey(key));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('with no paying account yet, the form explains why "Lưu" is '
+        'off', (tester) async {
+      await _pumpAccounts(tester, MemoryLedgerServer());
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      await _chooseType(tester, vi, vi.accountTypeCreditCard);
+      expect(find.text(vi.accountFormNoPayingAccount), findsOneWidget);
+      expect(find.byKey(paying), findsNothing);
+      expect(find.byKey(statementDay), findsOneWidget);
+      expect(find.byKey(dueDay), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);
+    });
+
+    testWidgets('picking it shows the three fields; saving stores them on a '
+        'shared card in its own group', (tester) async {
+      final server = MemoryLedgerServer();
+      seedGroup(
+        server,
+        accountGroup('G', name: 'Ngân hàng', defaultForType: AccountType.bank),
+      );
+      seedAccount(server, account('T', name: 'Techcombank', groupId: 'G'));
+      seedAccount(
+        server,
+        account('H', name: 'Ngân hàng ẩn', groupId: 'G', hidden: true),
+      );
+      await _pumpAccounts(tester, server);
+      await tester.tap(find.text(vi.homeCreateMoneyAccount));
+      await tester.pumpAndSettle();
+      await _chooseType(tester, vi, vi.accountTypeCreditCard);
+      expect(find.byKey(paying), findsOneWidget);
+      expect(find.byKey(_include), findsOneWidget);
+      await tester.enterText(find.byKey(_name), 'Visa');
+      await tester.ensureVisible(find.byKey(_save));
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.accountFormPayingEmpty), findsOneWidget);
+      expect(find.text(vi.accountFormDayEmpty), findsNWidgets(2));
+
+      await tester.ensureVisible(find.byKey(paying));
+      await tester.tap(find.byKey(paying));
+      await tester.pumpAndSettle();
+      // A hidden account is not offered.
+      expect(find.text('Ngân hàng ẩn'), findsNothing);
+      await tester.tap(find.text('Techcombank').last);
+      await tester.pumpAndSettle();
+      await pick(tester, statementDay, '2');
+      await pick(tester, dueDay, '5');
+      await tester.ensureVisible(find.byKey(_save));
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+
+      final card = _docs(
+        server,
+        'accounts',
+      ).singleWhere((doc) => doc['type'] == 'credit_card');
+      expect(card['paying_account_id'], 'T');
+      expect(card['statement_day'], 2);
+      expect(card['due_day'], 5);
+      expect(card['currency'], 'VND');
+      expect(card['include_in_total'], isTrue);
+      final group = _doc(server, 'account_groups/${card['group_id']}')!;
+      expect(group['name'], vi.accountGroupDefaultCreditCard);
+      expect(group['default_for_type'], 'credit_card');
+    });
+
+    testWidgets('an edit is filled from the card and keeps the type fixed', (
+      tester,
+    ) async {
+      final server = MemoryLedgerServer();
+      seedGroup(server, accountGroup('G', name: 'Ngân hàng'));
+      seedAccount(server, account('T', name: 'Techcombank', groupId: 'G'));
+      seedAccount(
+        server,
+        account(
+          'V',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          groupId: 'G',
+          payingAccountId: 'T',
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      await _pumpAccounts(tester, server, location: '/money-account/edit/V');
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(find.byKey(paying))
+            .initialValue,
+        'T',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<int>>(find.byKey(statementDay))
+            .initialValue,
+        20,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<int>>(find.byKey(dueDay))
+            .initialValue,
+        5,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<AccountType>>(find.byKey(_type))
+            .onChanged,
+        isNull,
+      );
+      await pick(tester, dueDay, '9');
+      await tester.ensureVisible(find.byKey(_save));
+      await tester.tap(find.byKey(_save));
+      await tester.pumpAndSettle();
+      final stored = _doc(server, 'accounts/V')!;
+      expect(stored['due_day'], 9);
+      expect(stored['statement_day'], 20);
+      expect(stored['paying_account_id'], 'T');
+      expect(stored['type'], 'credit_card');
+    });
+  });
+
   testWidgets('checks the name and the amount; a negative opening balance '
       'is fine', (tester) async {
     final server = MemoryLedgerServer();

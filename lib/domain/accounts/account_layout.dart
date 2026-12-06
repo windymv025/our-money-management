@@ -297,6 +297,24 @@ List<Account> linkableBankAccounts(LedgerSnapshot snapshot, {String? keepId}) =>
           account,
     ];
 
+/// The accounts a credit card may be paid from: live shared bank, cash and
+/// e-wallet accounts in [currency] that are not hidden, in display order.
+/// [keepId], the paying account now, stays in the list even when hidden.
+List<Account> payingAccountCandidates(
+  LedgerSnapshot snapshot, {
+  required String currency,
+  String? keepId,
+}) => [
+  for (final account in liveAccountsInOrder(snapshot))
+    if ((account.type == AccountType.bank ||
+            account.type == AccountType.cash ||
+            account.type == AccountType.eWallet) &&
+        account.visibility is SharedVisibility &&
+        account.currency == currency &&
+        (!account.hidden || account.id == keepId))
+      account,
+];
+
 /// The default group of [type]: the first live group, in display order,
 /// whose `defaultForType` is [type]; `null` when there is none.
 AccountGroup? defaultGroupFor(AccountType type, LedgerSnapshot snapshot) {

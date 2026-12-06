@@ -26,6 +26,15 @@ abstract final class AccountFields {
   /// `linked_account_id`: see [AccountDto.linkedAccountId].
   static const String linkedAccountId = 'linked_account_id';
 
+  /// `paying_account_id`: see [AccountDto.payingAccountId].
+  static const String payingAccountId = 'paying_account_id';
+
+  /// `statement_day`: see [AccountDto.statementDay].
+  static const String statementDay = 'statement_day';
+
+  /// `due_day`: see [AccountDto.dueDay].
+  static const String dueDay = 'due_day';
+
   /// `include_in_total`: see [AccountDto.includeInTotal].
   static const String includeInTotal = 'include_in_total';
 
@@ -44,6 +53,9 @@ abstract final class AccountFields {
     currency,
     groupId,
     linkedAccountId,
+    payingAccountId,
+    statementDay,
+    dueDay,
     includeInTotal,
     hidden,
     sortOrder,
@@ -77,6 +89,9 @@ final class AccountDto {
     this.sortOrder = 0,
     this.groupId,
     this.linkedAccountId,
+    this.payingAccountId,
+    this.statementDay,
+    this.dueDay,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -98,6 +113,9 @@ final class AccountDto {
     currency: account.currency,
     groupId: account.groupId,
     linkedAccountId: account.linkedAccountId,
+    payingAccountId: account.payingAccountId,
+    statementDay: account.statementDay,
+    dueDay: account.dueDay,
     includeInTotal: account.includeInTotal,
     hidden: account.hidden,
     sortOrder: account.sortOrder,
@@ -123,6 +141,9 @@ final class AccountDto {
       currency: reader.string(AccountFields.currency),
       groupId: reader.optionalString(AccountFields.groupId),
       linkedAccountId: reader.optionalString(AccountFields.linkedAccountId),
+      payingAccountId: reader.optionalString(AccountFields.payingAccountId),
+      statementDay: reader.optionalInteger(AccountFields.statementDay),
+      dueDay: reader.optionalInteger(AccountFields.dueDay),
       includeInTotal: reader.boolean(AccountFields.includeInTotal),
       hidden: reader.boolean(AccountFields.hidden),
       sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
@@ -167,6 +188,15 @@ final class AccountDto {
   /// The bank account of a debit card, or `null`.
   final String? linkedAccountId;
 
+  /// The paying account of a credit card, or `null`.
+  final String? payingAccountId;
+
+  /// The statement day of a credit card, or `null`.
+  final int? statementDay;
+
+  /// The due day of a credit card, or `null`.
+  final int? dueDay;
+
   /// Whether the balance counts in the total assets.
   final bool includeInTotal;
 
@@ -202,6 +232,9 @@ final class AccountDto {
     AccountFields.currency: currency,
     AccountFields.groupId: groupId,
     AccountFields.linkedAccountId: linkedAccountId,
+    AccountFields.payingAccountId: payingAccountId,
+    AccountFields.statementDay: statementDay,
+    AccountFields.dueDay: dueDay,
     AccountFields.includeInTotal: includeInTotal,
     AccountFields.hidden: hidden,
     AccountFields.sortOrder: sortOrder,
@@ -221,6 +254,9 @@ final class AccountDto {
     visibility: visibility,
     groupId: groupId,
     linkedAccountId: linkedAccountId,
+    payingAccountId: payingAccountId,
+    statementDay: statementDay,
+    dueDay: dueDay,
     includeInTotal: includeInTotal,
     hidden: hidden,
     sortOrder: sortOrder,

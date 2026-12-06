@@ -976,6 +976,13 @@ void main() {
     );
     _expectHub(tester, l10n);
 
+    // Story 7.1: a credit card paid from "Ví E2E", statement day 20 and due
+    // day 5; an expense of 300.000 on it; S26 leads with Dư nợ 300.000 and
+    // the Thẻ block, S24 shows the card at −300.000; the card is deleted
+    // again. It ends on the hub.
+    await _creditCard(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 4.1: S23 › "Ngày bắt đầu Kỳ" to day 25, confirmed, on the
     // server and on Home at once (after a "Huỷ" that writes nothing); then
     // weeks from Sunday; then the period back to day 5 and weeks from
@@ -7586,6 +7593,139 @@ Future<void> _deleteAndRestoreAccount(
     expect(fields['write_op']?['stringValue'], 'restore', reason: id);
     expect(fields['deleted_at']?.containsKey('nullValue'), isTrue, reason: id);
   }
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 7.1, from the hub: S24 › "Tạo Tài khoản tiền" › Thẻ tín dụng
+/// "Visa E2E" paid from "Ví E2E" (statement day 20, due day 5; `27a`); the
+/// server has the three fields. An expense of 300.000 written on the server
+/// shows on S26 as Dư nợ 300.000, unsigned, above the Thẻ block (`27b`),
+/// and on S24 as −300.000. The card is deleted from S25 so later steps are
+/// unchanged. Ends on the hub.
+Future<void> _creditCard(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
+  String plain(int minor) => formatMoney(Money(minor, 'VND'), language);
+  final store = container.read(ledgerStoreProvider)!;
+  final wallet = store.current.snapshot.accounts.singleWhere(
+    (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+  );
+
+  // 1. Create the card on S25.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navMoneyAccounts),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await tester.tap(find.text(l10n.accountTypeCreditCard).last);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('account-form-name')),
+    'Visa E2E',
+  );
+  await _tap(tester, find.byKey(const ValueKey('account-form-paying')));
+  await tester.tap(find.text('Ví E2E').last);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('account-form-statement-day')));
+  await tester.tap(find.text('2').last);
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('account-form-due-day')));
+  await tester.tap(find.text('5').last);
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '27a-credit-card-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  final visa = await (() async {
+    await _pumpUntil(
+      tester,
+      () => container
+          .read(ledgerStoreProvider)!
+          .current
+          .snapshot
+          .accounts
+          .any((account) => account.name == 'Visa E2E'),
+    );
+    return container
+        .read(ledgerStoreProvider)!
+        .current
+        .snapshot
+        .accounts
+        .singleWhere((account) => account.name == 'Visa E2E');
+  })();
+  expect(visa.type, AccountType.creditCard);
+  expect(visa.payingAccountId, wallet.id);
+  expect(visa.statementDay, 2);
+  expect(visa.dueDay, 5);
+  final fields = await _readDocument(
+    '$householdsCollection/$householdId/accounts/${visa.id}',
+  );
+  expect(fields['type']?['stringValue'], 'credit_card');
+  expect(fields['paying_account_id']?['stringValue'], wallet.id);
+  expect(fields['statement_day']?['integerValue'], '2');
+  expect(fields['due_day']?['integerValue'], '5');
+
+  // 2. An expense of 300.000 on the card: Dư nợ on S26, −300.000 on S24.
+  final category = store.current.snapshot.categories.firstWhere(
+    (category) =>
+        category.kind == CategoryKind.expense && category.deletedAt == null,
+  );
+  await _writeTransactionOnServer(
+    householdId,
+    id: newId(),
+    accountId: visa.id,
+    categoryId: category.id,
+    amount: 300000,
+    day: CalendarDay.localDateOf(DateTime.now()),
+  );
+  final tile = find.byKey(ValueKey('account-card-${visa.id}'));
+  await _pumpUntilFound(tester, tile);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: tile,
+      matching: find.text('$minusSign${plain(300000)}'),
+    ),
+  );
+  await _tap(tester, tile);
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('account-detail-debt')),
+      matching: find.text(plain(300000)),
+    ),
+    findsOneWidget,
+  );
+  expect(find.text(l10n.creditCardDebtExplain), findsOneWidget);
+  expect(
+    find.byKey(const ValueKey('account-detail-card-block')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '27b-credit-card-detail');
+
+  // 3. Delete the card from S25 so later steps are unchanged.
+  await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-delete')));
+  await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  await _pumpUntil(tester, () => tile.evaluate().isEmpty);
 
   // Back to the hub.
   router.go(AppRoutes.household);
