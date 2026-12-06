@@ -32,6 +32,7 @@ final class InstallmentPlan {
     required this.n,
     required this.startCycle,
     required this.partAmount,
+    this.settleCycle,
     this.deletedAt,
   });
 
@@ -55,6 +56,11 @@ final class InstallmentPlan {
   /// remainder (see [splitInstallments]).
   final Money partAmount;
 
+  /// The closing date of the cycle an early settlement (Story 7.4) put every
+  /// part not yet closed in, or `null` for a plan running its course. A part
+  /// whose own cycle comes after it is due in this cycle instead.
+  final CalendarDay? settleCycle;
+
   /// When the plan was deleted (soft delete), or `null`.
   final DateTime? deletedAt;
 
@@ -66,6 +72,24 @@ final class InstallmentPlan {
     n: n,
     startCycle: startCycle,
     partAmount: partAmount,
+    settleCycle: settleCycle,
+    deletedAt: deletedAt,
+  );
+
+  /// This plan with another part count and amount, and [settleCycle] (none
+  /// by default: a new count starts the schedule over).
+  InstallmentPlan withSchedule({
+    required int n,
+    required Money partAmount,
+    CalendarDay? settleCycle,
+  }) => InstallmentPlan(
+    id: id,
+    transactionId: transactionId,
+    cardAccountId: cardAccountId,
+    n: n,
+    startCycle: startCycle,
+    partAmount: partAmount,
+    settleCycle: settleCycle,
     deletedAt: deletedAt,
   );
 
@@ -78,6 +102,7 @@ final class InstallmentPlan {
       other.n == n &&
       other.startCycle == startCycle &&
       other.partAmount == partAmount &&
+      other.settleCycle == settleCycle &&
       other.deletedAt == deletedAt;
 
   @override
@@ -88,6 +113,7 @@ final class InstallmentPlan {
     n,
     startCycle,
     partAmount,
+    settleCycle,
     deletedAt,
   );
 
@@ -142,38 +168,71 @@ CalendarDay installmentStartCycle(CalendarDay purchaseDay, int statementDay) {
 }
 
 /// The closing date of the cycle part [k] (0-based) of [plan] is due in: [k]
-/// months after the start cycle, on [statementDay].
+/// months after the start cycle, on [statementDay]; after an early
+/// settlement, no later than [InstallmentPlan.settleCycle].
 CalendarDay installmentPartCycle(
   InstallmentPlan plan,
   int k,
   int statementDay,
 ) {
-  final month = plan.startCycle.month + k;
-  final year = plan.startCycle.year;
-  final shifted = CalendarDay(year, month, 1);
-  return CalendarDay(
+  final shifted = CalendarDay(
+    plan.startCycle.year,
+    plan.startCycle.month + k,
+    1,
+  );
+  final own = CalendarDay(
     shifted.year,
     shifted.month,
     statementDateIn(shifted.year, shifted.month, statementDay),
   );
+  final settle = plan.settleCycle;
+  return settle != null && own.isAfter(settle) ? settle : own;
 }
 
 /// The part of [plan] that is due in the cycle closing on [cycleEnd], as
-/// [total] splits it; 0 when no part falls in that cycle.
+/// [total] splits it (all the parts that fall in it after an early
+/// settlement); 0 when no part falls in that cycle.
 Money installmentPartDueIn(
   InstallmentPlan plan,
   Money total,
   int statementDay,
   CalendarDay cycleEnd,
 ) {
-  final k =
-      (cycleEnd.year - plan.startCycle.year) * 12 +
-      (cycleEnd.month - plan.startCycle.month);
-  if (k < 0 || k >= plan.n) return Money(0, total.currency);
-  if (installmentPartCycle(plan, k, statementDay) != cycleEnd) {
-    return Money(0, total.currency);
+  final parts = splitInstallments(total, plan.n);
+  var due = 0;
+  for (var k = 0; k < plan.n; k++) {
+    if (installmentPartCycle(plan, k, statementDay) == cycleEnd) {
+      due += parts[k].minor;
+    }
   }
-  return splitInstallments(total, plan.n)[k];
+  return Money(due, total.currency);
+}
+
+/// The closing date of the first cycle that has not closed on [today]: the
+/// cycle an early settlement puts the rest of a plan in.
+CalendarDay installmentNextCycle(int statementDay, CalendarDay today) {
+  final thisMonth = CalendarDay(
+    today.year,
+    today.month,
+    statementDateIn(today.year, today.month, statementDay),
+  );
+  if (!thisMonth.isBefore(today)) return thisMonth;
+  return CalendarDay(
+    today.year,
+    today.month + 1,
+    statementDateIn(today.year, today.month + 1, statementDay),
+  );
+}
+
+/// Whether settling [plan] early on [today] would change anything: some part
+/// is due after the cycle [installmentNextCycle] names.
+bool canSettleInstallmentEarly(
+  InstallmentPlan plan,
+  int statementDay,
+  CalendarDay today,
+) {
+  final next = installmentNextCycle(statementDay, today);
+  return installmentPartCycle(plan, plan.n - 1, statementDay).isAfter(next);
 }
 
 /// How far an installment plan has got (Story 7.3). Computed by

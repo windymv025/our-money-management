@@ -231,8 +231,8 @@ final class LedgerWritePlanner {
   }
 
   /// Whether the companions of [operation] may go with its primary change:
-  /// the installment plan of a new expense (Story 7.3), the fee expense of a
-  /// transfer, and, with the move of a transfer (Story
+  /// the installment plan of an expense (Stories 7.3, 7.4), the fee expense
+  /// of a transfer, and, with the move of a transfer (Story
   /// 6.5), one change of its transfer side; the debit cards linked to a
   /// bank account deleted or restored with it (Story 3.16), with the same
   /// operation; or, with any change of a private fund, one change of the
@@ -240,14 +240,18 @@ final class LedgerWritePlanner {
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
     final primary = operation.primary;
-    // The installment plan of a new expense (Story 7.3).
+    // The installment plan of a new expense (Story 7.3), or the plan an
+    // expense gets, changes or settles early with the expense written
+    // again unchanged for its history (Story 7.4).
     if (primary is TransactionChange &&
-        primary.op == WriteOp.create &&
+        (primary.op == WriteOp.create || primary.op == WriteOp.update) &&
         primary.after is Expense) {
       return operation.companions.length == 1 &&
           switch (operation.companions.single) {
             InstallmentPlanChange(:final op, :final after) =>
-              op == WriteOp.create && after.transactionId == primary.id,
+              (op == WriteOp.create ||
+                      (op == WriteOp.update && primary.op == WriteOp.update)) &&
+                  after.transactionId == primary.id,
             _ => false,
           };
     }
@@ -543,7 +547,11 @@ final class LedgerWritePlanner {
         (change.op == WriteOp.update) != (before != null)) {
       return const Err(InvalidDataFailure());
     }
-    if (before != null && before.id != after.id) {
+    // An update never repoints a plan at another expense or card.
+    if (before != null &&
+        (before.id != after.id ||
+            before.transactionId != after.transactionId ||
+            before.cardAccountId != after.cardAccountId)) {
       return const Err(InvalidDataFailure());
     }
     if (change.op != WriteOp.delete) {

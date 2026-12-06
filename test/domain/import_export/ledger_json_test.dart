@@ -7,8 +7,10 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
@@ -187,6 +189,26 @@ LedgerSnapshot _fullLedger() {
       ),
       template('tpl-3', deletedAt: _deletedAt, note: 'cũ', tags: const ['x']),
     ],
+    installmentPlans: [
+      InstallmentPlan(
+        id: 'ip-1',
+        transactionId: 't-e1',
+        cardAccountId: 'card',
+        n: 6,
+        startCycle: CalendarDay(2026, 3, 20),
+        partAmount: vnd(2000000),
+      ),
+      InstallmentPlan(
+        id: 'ip-2',
+        transactionId: 't-e1',
+        cardAccountId: 'card',
+        n: 4,
+        startCycle: CalendarDay(2026, 3, 20),
+        partAmount: vnd(250000),
+        settleCycle: CalendarDay(2026, 4, 20),
+        deletedAt: _deletedAt,
+      ),
+    ],
     history: [
       HistoryEntry(
         id: 'h-1',
@@ -255,6 +277,10 @@ void main() {
       expect(snapshot.transactions, hasLength(original.transactions.length));
       expect(snapshot.templates, hasLength(original.templates.length));
       expect(snapshot.history, hasLength(original.history.length));
+      expect(
+        setOf(snapshot.installmentPlans),
+        setOf(original.installmentPlans),
+      );
       expect(setOf(snapshot.accountGroups), setOf(original.accountGroups));
       expect(setOf(snapshot.accounts), setOf(original.accounts));
       expect(setOf(snapshot.categories), setOf(original.categories));
@@ -325,6 +351,7 @@ void main() {
         'categories',
         'transactions',
         'templates',
+        'installment_plans',
         'history',
       ]);
       expect(document['format'], 'ourmoney-export');
@@ -427,6 +454,17 @@ void main() {
         'deleted_at',
       ];
       expect(keysOf('transactions'), transactionKeys);
+      expect(keysOf('installment_plans'), [
+        'id',
+        'transaction_id',
+        'card_account_id',
+        'n',
+        'start_cycle',
+        'part_amount',
+        'currency',
+        'settle_cycle',
+        'deleted_at',
+      ]);
       expect(keysOf('templates'), [
         'id',
         'name',

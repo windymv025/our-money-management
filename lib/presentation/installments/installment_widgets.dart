@@ -4,6 +4,7 @@ import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -31,6 +32,7 @@ class InstallmentBlock extends StatelessWidget {
     required this.entry,
     required this.language,
     this.showTitle = true,
+    this.canChange = false,
   });
 
   /// The plan and its progress.
@@ -43,6 +45,10 @@ class InstallmentBlock extends StatelessWidget {
   /// names the purchase instead.
   final bool showTitle;
 
+  /// Whether the "Sửa" and "Tất toán sớm" buttons show (Story 7.4): the
+  /// reader may record transactions.
+  final bool canChange;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -52,6 +58,8 @@ class InstallmentBlock extends StatelessWidget {
       installmentProgressText(l10n, language, progress),
       l10n.installmentPart(formatMoney(entry.plan.partAmount, language)),
       if (progress.isDone) l10n.installmentDone,
+      if (!progress.isDone && entry.plan.settleCycle != null)
+        l10n.installmentSettled,
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -85,6 +93,11 @@ class InstallmentBlock extends StatelessWidget {
                       : 'installment-line-$index',
                 ),
                 style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+              ),
+            if (canChange)
+              InstallmentActions(
+                key: ValueKey('installment-actions-${entry.plan.id}'),
+                entry: entry,
               ),
           ],
         ),

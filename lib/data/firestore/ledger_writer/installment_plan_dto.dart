@@ -27,6 +27,9 @@ abstract final class InstallmentPlanFields {
   /// `currency`: see [InstallmentPlanDto.currency].
   static const String currency = 'currency';
 
+  /// `settle_cycle`: see [InstallmentPlanDto.settleCycle].
+  static const String settleCycle = 'settle_cycle';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -36,6 +39,7 @@ abstract final class InstallmentPlanFields {
     startCycle,
     partAmount,
     currency,
+    settleCycle,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -61,6 +65,7 @@ final class InstallmentPlanDto {
     required this.partAmount,
     required this.currency,
     required this.stamp,
+    this.settleCycle,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -82,6 +87,7 @@ final class InstallmentPlanDto {
     startCycle: plan.startCycle.iso,
     partAmount: plan.partAmount.minor,
     currency: plan.partAmount.currency,
+    settleCycle: plan.settleCycle?.iso,
     deletedAt: plan.deletedAt?.toUtc(),
     createdBy: createdBy,
     createdAt: createdAt?.toUtc(),
@@ -94,6 +100,9 @@ final class InstallmentPlanDto {
     final stamp = WriteStamp.fromMap(map);
     final reader = FieldReader(map);
     final startCycle = reader.string(InstallmentPlanFields.startCycle);
+    final settleCycle = reader.optionalString(
+      InstallmentPlanFields.settleCycle,
+    );
     final dto = InstallmentPlanDto(
       id: reader.string(LedgerFields.id),
       transactionId: reader.string(InstallmentPlanFields.transactionId),
@@ -102,6 +111,7 @@ final class InstallmentPlanDto {
       startCycle: startCycle,
       partAmount: reader.integer(InstallmentPlanFields.partAmount),
       currency: reader.string(InstallmentPlanFields.currency),
+      settleCycle: settleCycle,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.optionalString(LedgerFields.createdBy),
       createdAt: reader.optionalTime(LedgerFields.createdAt),
@@ -112,7 +122,10 @@ final class InstallmentPlanDto {
       extra: reader.extra(InstallmentPlanFields.all),
     );
     final valid =
-        reader.ok && stamp.isOk && CalendarDay.tryParse(startCycle) != null;
+        reader.ok &&
+        stamp.isOk &&
+        CalendarDay.tryParse(startCycle) != null &&
+        (settleCycle == null || CalendarDay.tryParse(settleCycle) != null);
     return valid ? Ok(dto) : const Err(InvalidDataFailure());
   }
 
@@ -144,6 +157,10 @@ final class InstallmentPlanDto {
   /// The ISO 4217 code of [partAmount].
   final String currency;
 
+  /// The closing date the rest of the plan was settled into, `YYYY-MM-DD`,
+  /// or `null` (Story 7.4).
+  final String? settleCycle;
+
   /// When the plan was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -170,6 +187,7 @@ final class InstallmentPlanDto {
     InstallmentPlanFields.startCycle: startCycle,
     InstallmentPlanFields.partAmount: partAmount,
     InstallmentPlanFields.currency: currency,
+    InstallmentPlanFields.settleCycle: settleCycle,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: ?createdBy,
     LedgerFields.createdAt: ?createdAt?.toUtc(),
@@ -185,6 +203,9 @@ final class InstallmentPlanDto {
     n: n,
     startCycle: CalendarDay.tryParse(startCycle) ?? CalendarDay(1970, 1, 1),
     partAmount: Money(partAmount, currency),
+    settleCycle: settleCycle == null
+        ? null
+        : CalendarDay.tryParse(settleCycle!),
     deletedAt: deletedAt,
   );
 }

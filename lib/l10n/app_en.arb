@@ -1012,5 +1012,21 @@
   "installmentProgress": "paid {paid}/{n} · {remaining} left of {total}",
   "installmentPart": "Per period: {part}",
   "installmentDone": "Fully paid",
-  "installmentRunningTitle": "Running installments"
+  "installmentRunningTitle": "Running installments",
+  "installmentAttach": "Add installments",
+  "installmentEdit": "Edit installments",
+  "installmentSettle": "Settle early",
+  "installmentPickExpenseTitle": "Choose the expense to pay in installments",
+  "installmentPickExpenseEmpty": "This card has no expense to attach installments to.",
+  "installmentPickExpenseRow": "{day} · {amount}",
+  "installmentAttachTitle": "Add installments to this expense",
+  "installmentAttachBody": "The expense stays as it is. The paid part is worked out from the purchase date and the statement cycles already closed; it cannot be set by hand.",
+  "installmentEditTitle": "Change the number of months",
+  "installmentEditBody": "The parts not yet due are split again over the new number of months; parts of closed cycles stay paid. The original expense stays as it is; the change goes into its edit history.",
+  "installmentSettleTitle": "Settle the installments early?",
+  "installmentSettleBody": "The part not yet due ({remaining}) moves entirely into the next statement cycle, closing on {day}. The original expense stays as it is; the change goes into its edit history.",
+  "installmentMonthsField": "Months",
+  "installmentDialogPreview": "{months} × {part} · paid {paid}/{months}",
+  "installmentDialogInvalid": "Months run from 2 to 60 and must be above the parts already paid.",
+  "installmentSettled": "Settled early"
 }

@@ -161,6 +161,81 @@ void main() {
       expect(find.byKey(_installmentBlock), findsNothing);
     });
 
+    testWidgets('a plan shows "Sửa" and "Tất toán sớm"; its expense has no '
+        '"Gắn Trả góp" (Story 7.4)', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-fridge',
+        ledger: ledgerWith([plan]),
+      );
+      expect(
+        find.byKey(const ValueKey('installment-edit-plan-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('installment-settle-plan-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('transaction-detail-add-installment')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a card expense without a plan offers "Gắn Trả góp", which '
+        'asks for the months (Story 7.4)', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-fridge',
+        ledger: ledgerWith(const []),
+      );
+      const addKey = ValueKey('transaction-detail-add-installment');
+      await tester.ensureVisible(find.byKey(addKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(addKey));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.installmentAttachTitle), findsOneWidget);
+      expect(find.text(vi.installmentAttachBody), findsOneWidget);
+      expect(find.text(vi.installmentDialogInvalid), findsOneWidget);
+    });
+
+    testWidgets('a viewer sees the block but no Sửa, Tất toán or Gắn Trả '
+        'góp (Story 7.4)', (tester) async {
+      for (final ledger in [
+        ledgerWith([plan]),
+        ledgerWith(const []),
+      ]) {
+        await pumpBook(
+          tester,
+          location: '/book/transaction/tx-fridge',
+          ledger: ledger,
+          role: HouseholdRole.viewer,
+        );
+        expect(
+          find.byKey(const ValueKey('installment-edit-plan-1')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('installment-settle-plan-1')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('transaction-detail-add-installment')),
+          findsNothing,
+        );
+      }
+    });
+
+    testWidgets('a cash expense has no "Gắn Trả góp" (Story 7.4)', (
+      tester,
+    ) async {
+      await pumpBook(tester, location: '/book/transaction/tx-chi');
+      expect(
+        find.byKey(const ValueKey('transaction-detail-add-installment')),
+        findsNothing,
+      );
+    });
+
     testWidgets('an expense without a plan has no block', (tester) async {
       await pumpBook(tester, location: '/book/transaction/tx-chi');
       expect(find.byKey(_installmentBlock), findsNothing);

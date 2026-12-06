@@ -1000,6 +1000,105 @@ void main() {
       );
     });
 
+    test('an existing expense gets, changes or settles a plan: the expense '
+        'is written again with the plan in one batch (Story 7.4)', () {
+      final stored = expense('T', amount: vnd(12000000), account: owned('V'));
+      final settled = plan.withSchedule(
+        n: 6,
+        partAmount: vnd(2000000),
+        settleCycle: CalendarDay(2027, 4, 20),
+      );
+      for (final change in [
+        InstallmentPlanChange.create(plan),
+        InstallmentPlanChange.update(before: plan, after: settled),
+      ]) {
+        final batches = _plan([
+          LedgerOperation(
+            TransactionChange.update(before: stored, after: stored),
+            companions: [change],
+          ),
+        ]);
+        expect(batches, hasLength(1));
+        final writes = batches.single.writes;
+        expect(
+          writes.map((write) => write.path),
+          containsAll(['$_book/transactions/T', '$_book/installment_plans/P']),
+        );
+        expect(
+          writes.where((write) => write.path.contains('/history/')),
+          hasLength(1),
+        );
+        expect(batches.single.lookups, lessThanOrEqualTo(maxBatchLookups));
+      }
+      final withSettle = _plan([
+        LedgerOperation(
+          TransactionChange.update(before: stored, after: stored),
+          companions: [
+            InstallmentPlanChange.update(before: plan, after: settled),
+          ],
+        ),
+      ]).single.writes.firstWhere((w) => w.path.contains('installment_plans'));
+      expect(withSettle.data['settle_cycle'], '2027-04-20');
+    });
+
+    test('an update never repoints a plan at another expense or card '
+        '(Story 7.4)', () {
+      for (final after in [
+        InstallmentPlan(
+          id: 'P',
+          transactionId: 'OTHER',
+          cardAccountId: 'V',
+          n: 6,
+          startCycle: CalendarDay(2027, 3, 20),
+          partAmount: vnd(2000000),
+        ),
+        InstallmentPlan(
+          id: 'P',
+          transactionId: 'T',
+          cardAccountId: 'V2',
+          n: 6,
+          startCycle: CalendarDay(2027, 3, 20),
+          partAmount: vnd(2000000),
+        ),
+      ]) {
+        expect(
+          _failureOf([
+            LedgerOperation(
+              InstallmentPlanChange.update(before: plan, after: after),
+            ),
+          ]),
+          const InvalidDataFailure(),
+        );
+      }
+    });
+
+    test('a plan for another expense, or a delete beside an update, is '
+        'refused (Story 7.4)', () {
+      final stored = expense('T', amount: vnd(12000000), account: owned('V'));
+      final other = InstallmentPlan(
+        id: 'P2',
+        transactionId: 'OTHER',
+        cardAccountId: 'V',
+        n: 6,
+        startCycle: CalendarDay(2027, 3, 20),
+        partAmount: vnd(2000000),
+      );
+      for (final change in [
+        InstallmentPlanChange.create(other),
+        InstallmentPlanChange.delete(plan),
+      ]) {
+        expect(
+          _failureOf([
+            LedgerOperation(
+              TransactionChange.update(before: stored, after: stored),
+              companions: [change],
+            ),
+          ]),
+          const InvalidDataFailure(),
+        );
+      }
+    });
+
     test('a card the lookup does not have, a private fund and an invalid '
         'plan are refused', () {
       expect(

@@ -5235,5 +5235,72 @@
   "installmentRunningTitle": "Trả góp đang chạy",
   "@installmentRunningTitle": {
     "description": "Title of the list of running installments on the credit card details."
+  },
+  "installmentAttach": "Gắn Trả góp",
+  "@installmentAttach": {
+    "description": "Button on a credit card expense or the card details that attaches an installment plan to an expense already recorded."
+  },
+  "installmentEdit": "Sửa Trả góp",
+  "@installmentEdit": {
+    "description": "Button that changes the number of months of an installment plan."
+  },
+  "installmentSettle": "Tất toán sớm",
+  "@installmentSettle": {
+    "description": "Button that settles an installment plan early."
+  },
+  "installmentPickExpenseTitle": "Chọn khoản Chi trả góp",
+  "@installmentPickExpenseTitle": {
+    "description": "Title of the list of card expenses that can get an installment plan."
+  },
+  "installmentPickExpenseEmpty": "Thẻ chưa có khoản Chi nào để gắn Trả góp.",
+  "@installmentPickExpenseEmpty": {
+    "description": "Shown when the card has no expense without an installment plan."
+  },
+  "installmentPickExpenseRow": "{day} · {amount}",
+  "@installmentPickExpenseRow": {
+    "description": "One expense in the list to attach installments to: the purchase day and the amount.",
+    "placeholders": {"day": {"type": "String"}, "amount": {"type": "String"}}
+  },
+  "installmentAttachTitle": "Gắn Trả góp cho khoản Chi",
+  "@installmentAttachTitle": {
+    "description": "Title of the dialog that attaches an installment plan."
+  },
+  "installmentAttachBody": "Khoản Chi giữ nguyên. Phần đã trả tính từ ngày mua và các chu kỳ sao kê đã chốt, không sửa tay được.",
+  "@installmentAttachBody": {
+    "description": "Explanation in the dialog that attaches an installment plan."
+  },
+  "installmentEditTitle": "Sửa số tháng Trả góp",
+  "@installmentEditTitle": {
+    "description": "Title of the dialog that changes the installment months."
+  },
+  "installmentEditBody": "Các phần chưa đến hạn được chia lại theo số tháng mới; phần của chu kỳ đã chốt vẫn là đã trả. Khoản Chi gốc giữ nguyên, thay đổi ghi vào Lịch sử sửa của khoản Chi.",
+  "@installmentEditBody": {
+    "description": "Explanation in the dialog that changes the installment months."
+  },
+  "installmentSettleTitle": "Tất toán sớm Trả góp?",
+  "@installmentSettleTitle": {
+    "description": "Title of the dialog that settles an installment plan early."
+  },
+  "installmentSettleBody": "Phần chưa đến hạn ({remaining}) dồn hết vào chu kỳ sao kê kế tiếp, chốt ngày {day}. Khoản Chi gốc giữ nguyên, thay đổi ghi vào Lịch sử sửa của khoản Chi.",
+  "@installmentSettleBody": {
+    "description": "Explanation in the dialog that settles an installment plan early.",
+    "placeholders": {"remaining": {"type": "String"}, "day": {"type": "String"}}
+  },
+  "installmentMonthsField": "Số tháng",
+  "@installmentMonthsField": {
+    "description": "Label of the months field in the installment dialogs."
+  },
+  "installmentDialogPreview": "{months} × {part} · đã trả {paid}/{months}",
+  "@installmentDialogPreview": {
+    "description": "Live preview in the installment dialogs: months times one part, and the parts paid.",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}, "paid": {"type": "int"}}
+  },
+  "installmentDialogInvalid": "Số tháng từ 2 đến 60 và lớn hơn số phần đã trả.",
+  "@installmentDialogInvalid": {
+    "description": "Reason an installment dialog cannot confirm."
+  },
+  "installmentSettled": "Đã tất toán sớm",
+  "@installmentSettled": {
+    "description": "Shown on an installment plan that was settled early and still has its last cycle to close."
   }
 }

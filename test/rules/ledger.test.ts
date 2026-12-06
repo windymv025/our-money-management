@@ -3356,6 +3356,40 @@ describe('installment plans (Story 7.3)', () => {
     );
   });
 
+  it('an early settlement writes settle_cycle: null or a day, nothing else', async () => {
+    const hid = await household('plan-settle', seedPlan);
+    const db = dbOf(EDITOR);
+    await assertSucceeds(
+      db.doc(planPath(hid)).set({ settle_cycle: '2027-04-20', ...stamp('update', EDITOR) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(planPath(hid)).set(
+        { settle_cycle: 'soon', ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      db.doc(planPath(hid)).set(
+        { settle_cycle: 7, ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) },
+        { merge: true },
+      ),
+    );
+    await assertSucceeds(
+      db.doc(planPath(hid)).set(
+        { settle_cycle: null, ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) },
+        { merge: true },
+      ),
+    );
+  });
+
+  it('an editor attaches a plan to an expense stored earlier', async () => {
+    const hid = await household('plan-attach', seedExpense(OWNER));
+    const db = dbOf(EDITOR);
+    const batch = db.batch();
+    batch.set(db.doc(planPath(hid, 'plan-new')), newPlan('plan-new', EDITOR));
+    await assertSucceeds(batch.commit());
+  });
+
   it('a recorder soft-deletes a plan; nobody deletes one for real', async () => {
     const hid = await household('plan-delete', seedPlan);
     const db = dbOf(EDITOR);

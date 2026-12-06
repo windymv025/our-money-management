@@ -226,4 +226,106 @@ void main() {
       expect(isValidInstallmentCount(null), isFalse);
     });
   });
+
+  group('early settlement (Story 7.4)', () {
+    final settled = plan().withSchedule(
+      n: 6,
+      partAmount: const Money(2000000, 'VND'),
+      settleCycle: CalendarDay(2027, 4, 20),
+    );
+
+    test('every part after the settle cycle is due in it', () {
+      const total = Money(12000000, 'VND');
+      Money due(int month) => installmentPartDueIn(
+        settled,
+        total,
+        20,
+        CalendarDay(2027, month, 20),
+      );
+      expect(due(3), const Money(2000000, 'VND'));
+      expect(due(4), const Money(10000000, 'VND'));
+      expect(due(5), const Money(0, 'VND'));
+      expect(due(8), const Money(0, 'VND'));
+    });
+
+    test('the parts due still add up to the total', () {
+      const total = Money(10000000, 'VND');
+      var sum = 0;
+      for (var m = 3; m <= 9; m++) {
+        sum += installmentPartDueIn(
+          settled.withSchedule(
+            n: 3,
+            partAmount: installmentPartAmount(total, 3),
+            settleCycle: CalendarDay(2027, 4, 20),
+          ),
+          total,
+          20,
+          CalendarDay(2027, m, 20),
+        ).minor;
+      }
+      expect(sum, total.minor);
+    });
+
+    test('progress counts the settle cycle as paid once it closes', () {
+      const total = Money(12000000, 'VND');
+      final before = installmentProgress(
+        settled,
+        total,
+        20,
+        CalendarDay(2027, 3, 25),
+      );
+      expect((before.paid, before.remaining.minor), (1, 10000000));
+      final during = installmentProgress(
+        settled,
+        total,
+        20,
+        CalendarDay(2027, 4, 20),
+      );
+      expect(during.paid, 1);
+      final after = installmentProgress(
+        settled,
+        total,
+        20,
+        CalendarDay(2027, 4, 21),
+      );
+      expect(after.isDone, isTrue);
+      expect(after.remaining.minor, 0);
+    });
+
+    test('installmentNextCycle is the first cycle not closed yet', () {
+      expect(
+        installmentNextCycle(20, CalendarDay(2027, 3, 25)),
+        CalendarDay(2027, 4, 20),
+      );
+      expect(
+        installmentNextCycle(20, CalendarDay(2027, 3, 20)),
+        CalendarDay(2027, 3, 20),
+      );
+      expect(
+        installmentNextCycle(31, CalendarDay(2027, 2, 10)),
+        CalendarDay(2027, 2, 28),
+      );
+    });
+
+    test('settling does nothing when the last part is in the next cycle', () {
+      expect(
+        canSettleInstallmentEarly(plan(), 20, CalendarDay(2027, 3, 25)),
+        isTrue,
+      );
+      // n = 2 from 20/3: the last part is 20/4, the next cycle on 25/3.
+      expect(
+        canSettleInstallmentEarly(plan(n: 2), 20, CalendarDay(2027, 3, 25)),
+        isFalse,
+      );
+    });
+
+    test('withSchedule drops an earlier settlement by default', () {
+      expect(
+        settled
+            .withSchedule(n: 8, partAmount: const Money(1500000, 'VND'))
+            .settleCycle,
+        isNull,
+      );
+    });
+  });
 }

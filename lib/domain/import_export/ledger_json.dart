@@ -13,6 +13,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -303,6 +304,20 @@ String encodeLedgerJson(
           'deleted_at': _momentOrNull(template.deletedAt),
         },
     ],
+    'installment_plans': [
+      for (final plan in _byId(snapshot.installmentPlans, (p) => p.id))
+        {
+          'id': plan.id,
+          'transaction_id': plan.transactionId,
+          'card_account_id': plan.cardAccountId,
+          'n': plan.n,
+          'start_cycle': plan.startCycle.iso,
+          'part_amount': plan.partAmount.minor,
+          'currency': plan.partAmount.currency,
+          'settle_cycle': plan.settleCycle?.iso,
+          'deleted_at': _momentOrNull(plan.deletedAt),
+        },
+    ],
     'history': [
       for (final entry in _byId(snapshot.history, (h) => h.id))
         {
@@ -411,6 +426,10 @@ final class _Reader {
         categories: _list(document, 'categories').map(_category),
         transactions: _list(document, 'transactions').map(_transaction),
         templates: _list(document, 'templates').map(_template),
+        installmentPlans: _optionalList(
+          document,
+          'installment_plans',
+        ).map(_installmentPlan),
         history: _list(document, 'history').map(_historyEntry),
         privateZone: defaultReceivingFundId == null
             ? null
@@ -595,6 +614,30 @@ final class _Reader {
     );
   }
 
+  InstallmentPlan _installmentPlan(Object? value) {
+    final map = _object(value);
+    final startCycle = CalendarDay.tryParse(_string(map, 'start_cycle'));
+    final settle = _stringOrNull(map, 'settle_cycle');
+    final settleCycle = settle == null ? null : CalendarDay.tryParse(settle);
+    if (startCycle == null || (settle != null && settleCycle == null)) {
+      _invalid();
+    }
+    final plan = InstallmentPlan(
+      id: _string(map, 'id'),
+      transactionId: _string(map, 'transaction_id'),
+      cardAccountId: _string(map, 'card_account_id'),
+      n: _int(map, 'n'),
+      startCycle: startCycle,
+      partAmount: Money(_int(map, 'part_amount'), _currency(map, 'currency')),
+      settleCycle: settleCycle,
+      deletedAt: _momentOrNullOf(map, 'deleted_at'),
+    );
+    return switch (validateInstallmentPlan(plan)) {
+      Ok(:final value) => value,
+      Err() => _invalid(),
+    };
+  }
+
   HistoryEntry _historyEntry(Object? value) {
     final map = _object(value);
     final before = map['before'];
@@ -633,6 +676,11 @@ final class _Reader {
         final List<Object?> list => list,
         _ => _invalid(),
       };
+
+  /// The list at [key], empty when the file has none (a file written before
+  /// the key existed).
+  static List<Object?> _optionalList(Map<String, Object?> map, String key) =>
+      map.containsKey(key) ? _list(map, key) : const [];
 
   static String _string(Map<String, Object?> map, String key) =>
       switch (map[key]) {

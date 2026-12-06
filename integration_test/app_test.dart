@@ -7832,6 +7832,58 @@ Future<void> _creditCard(
   );
   await takeScreenshot(binding, tester, '27f-installment-running');
 
+  // 2d. Story 7.4: "Sửa" changes the plan to 12 months, then "Tất toán sớm"
+  // moves what is left into the next statement cycle; the expense stays.
+  await _tap(tester, find.byKey(ValueKey('installment-edit-${plan.id}')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('installment-dialog-months')),
+  );
+  await tester.enterText(
+    find.byKey(const ValueKey('installment-dialog-months')),
+    '12',
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '27g-installment-edit');
+  await _tap(tester, find.byKey(const ValueKey('installment-dialog-confirm')));
+  await _pumpUntil(
+    tester,
+    () =>
+        container
+            .read(ledgerStoreProvider)!
+            .current
+            .snapshot
+            .installmentPlans
+            .single
+            .n ==
+        12,
+  );
+  await _tap(tester, find.byKey(ValueKey('installment-settle-${plan.id}')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('installment-settle-confirm')),
+  );
+  await takeScreenshot(binding, tester, '27h-installment-settle');
+  await _tap(tester, find.byKey(const ValueKey('installment-settle-confirm')));
+  await _pumpUntil(
+    tester,
+    () =>
+        container
+            .read(ledgerStoreProvider)!
+            .current
+            .snapshot
+            .installmentPlans
+            .single
+            .settleCycle !=
+        null,
+  );
+  final settledFields = await _readDocument(
+    '$householdsCollection/$householdId/installment_plans/${plan.id}',
+  );
+  expect(settledFields['n']?['integerValue'], '12');
+  expect(settledFields['settle_cycle']?['stringValue'], isNotNull);
+  await takeScreenshot(binding, tester, '27i-installment-settled');
+
   // 3. Delete the card from S25 so later steps are unchanged.
   await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));

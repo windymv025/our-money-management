@@ -800,8 +800,9 @@ service cloud.firestore {
 
       // An installment plan (Story 7.3): `n` an int from 2 to 60,
       // `part_amount` a positive int of `currency` (an ISO 4217 code),
-      // `start_cycle` a `YYYY-MM-DD` day, and the transaction and the card
-      // named by `transaction_id` and `card_account_id`.
+      // `start_cycle` a `YYYY-MM-DD` day, `settle_cycle` (Story 7.4, an
+      // early settlement) null or a `YYYY-MM-DD` day, and the transaction
+      // and the card named by `transaction_id` and `card_account_id`.
       function validPlanContent() {
         let data = request.resource.data;
         return data.n is int && data.n >= 2 && data.n <= 60
@@ -809,6 +810,9 @@ service cloud.firestore {
           && isCurrency(data.get('currency', null))
           && data.start_cycle is string
           && data.start_cycle.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (data.get('settle_cycle', null) == null
+            || (data.settle_cycle is string
+              && data.settle_cycle.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && data.transaction_id is string
           && data.transaction_id.matches('^[^/:]+$')
           && data.card_account_id is string;

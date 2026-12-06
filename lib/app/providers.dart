@@ -27,6 +27,7 @@ import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/installments/installment_use_cases.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -968,6 +969,14 @@ TransactionUseCases? transactionUseCases(Ref ref) {
 TemplateUseCases? templateUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : TemplateUseCases(writer);
+}
+
+/// The installment use cases (Story 7.4) on the [ledgerWriterProvider]:
+/// `null` while there is no writer.
+@Riverpod(keepAlive: true)
+InstallmentUseCases? installmentUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : InstallmentUseCases(writer);
 }
 
 /// Where the unsaved record form is kept on this device: in memory by

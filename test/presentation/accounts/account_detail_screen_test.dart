@@ -652,8 +652,79 @@ void main() {
         location: '/household/accounts/visa',
         server: installmentServer(plan: false),
       );
-      expect(_key('account-detail-installments'), findsNothing);
+      // The heading is for running plans; only "Gắn Trả góp" shows.
       expect(find.text(vi.installmentRunningTitle), findsNothing);
+      expect(_key('account-detail-add-installment'), findsOneWidget);
+    });
+
+    testWidgets('a viewer sees the plan but no Sửa, Tất toán or Gắn buttons', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+        role: HouseholdRole.viewer,
+      );
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(_key('installment-edit-plan-1'), findsNothing);
+      expect(_key('installment-settle-plan-1'), findsNothing);
+      expect(_key('account-detail-add-installment'), findsNothing);
+    });
+
+    testWidgets('Sửa changes the months; Tất toán sớm settles into the next '
+        'cycle', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+      );
+      await _tapShown(tester, _key('installment-edit-plan-1'));
+      expect(find.text(vi.installmentEditTitle), findsOneWidget);
+      await tester.enterText(_key('installment-dialog-months'), '12');
+      await tester.pumpAndSettle();
+      await _tapShown(tester, _key('installment-dialog-confirm'));
+      expect(
+        find.text(
+          vi.installmentProgress(1, 12, _money(11000000), _money(12000000)),
+        ),
+        findsOneWidget,
+      );
+
+      await _tapShown(tester, _key('installment-settle-plan-1'));
+      expect(find.text(vi.installmentSettleTitle), findsOneWidget);
+      await _tapShown(tester, _key('installment-settle-confirm'));
+      expect(find.text(vi.installmentSettled), findsOneWidget);
+    });
+
+    testWidgets('Gắn Trả góp picks an expense and asks for the months', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(plan: false),
+      );
+      await _tapShown(tester, _key('account-detail-add-installment'));
+      expect(find.text(vi.installmentPickExpenseTitle), findsOneWidget);
+      await tester.tap(_key('installment-pick-fridge'));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.installmentAttachBody), findsOneWidget);
+      // Below 2 months the dialog cannot confirm.
+      await tester.enterText(_key('installment-dialog-months'), '1');
+      await tester.pumpAndSettle();
+      expect(find.text(vi.installmentDialogInvalid), findsOneWidget);
+      await tester.enterText(_key('installment-dialog-months'), '6');
+      await tester.pumpAndSettle();
+      await _tapShown(tester, _key('installment-dialog-confirm'));
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget.key.toString().startsWith("[<'installment-edit-"),
+          description: 'the Sửa button of the new plan',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -792,7 +863,14 @@ void main() {
         server: dueServer(),
       );
 
-      await _tapShown(tester, _key('account-detail-pay'));
+      // Centre the button: at the top edge it sits under the app bar.
+      await Scrollable.ensureVisible(
+        tester.element(_key('account-detail-pay')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_key('account-detail-pay'));
+      await tester.pumpAndSettle();
 
       final form = tester.widget<RecordFormScreen>(
         find.byType(RecordFormScreen),

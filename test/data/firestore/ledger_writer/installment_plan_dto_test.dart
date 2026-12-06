@@ -43,6 +43,7 @@ void main() {
       'start_cycle': '2027-03-20',
       'part_amount': 2000000,
       'currency': 'VND',
+      'settle_cycle': null,
       'deleted_at': null,
       'created_by': 'u1',
       'created_at': _edited,
@@ -79,6 +80,17 @@ void main() {
     expect(_ok(InstallmentPlanDto.fromMap(map)).toPlan(), deleted);
   });
 
+  test('an early settlement is written as settle_cycle and read back', () {
+    final settled = plan.withSchedule(
+      n: 6,
+      partAmount: const Money(2000000, 'VND'),
+      settleCycle: CalendarDay(2027, 4, 20),
+    );
+    final map = InstallmentPlanDto.fromPlan(settled, stamp: _stamp()).toMap();
+    expect(map['settle_cycle'], '2027-04-20');
+    expect(_ok(InstallmentPlanDto.fromMap(map)).toPlan(), settled);
+  });
+
   test('refuses a missing or wrong field and a start_cycle that is no day', () {
     final map = InstallmentPlanDto.fromPlan(plan, stamp: _stamp()).toMap();
     for (final broken in [
@@ -90,6 +102,8 @@ void main() {
       {...map, 'card_account_id': 3},
       {...map, 'start_cycle': '2027-02-30'},
       {...map, 'start_cycle': 'soon'},
+      {...map, 'settle_cycle': 'soon'},
+      {...map, 'settle_cycle': 5},
       {...map, 'id': null},
       {...map}..remove(LedgerFields.writeId),
     ]) {

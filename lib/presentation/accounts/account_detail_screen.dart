@@ -9,6 +9,7 @@ import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/installments/installment_use_cases.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -32,6 +33,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/installments/installment_actions.dart';
 import 'package:our_money/presentation/installments/installment_widgets.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
@@ -566,6 +568,7 @@ class _AccountHeader extends StatelessWidget {
             snapshot: snapshot,
             language: language,
             today: today,
+            canRecord: canPay,
           ),
         ] else if (!isCard) ...[
           const SizedBox(height: AppSpacing.spaceSmMd),
@@ -827,40 +830,64 @@ class _CreditCardBlock extends StatelessWidget {
 /// "Trả góp đang chạy" of a credit card (Story 7.3): the installments with a
 /// part still to close, each as "đã trả x/n · Còn lại X trên Y". Nothing
 /// shows when the card has none.
-class _RunningInstallments extends StatelessWidget {
+class _RunningInstallments extends ConsumerWidget {
   const new({
     required this.account,
     required this.snapshot,
     required this.language,
     required this.today,
+    required this.canRecord,
   });
 
   final Account account;
   final LedgerSnapshot snapshot;
   final AppLanguage language;
   final CalendarDay today;
+  final bool canRecord;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final running = runningInstallments(account, snapshot, today);
-    if (running.isEmpty) return const SizedBox.shrink();
+    final canAttach =
+        canRecord && attachableExpenses(account, snapshot).isNotEmpty;
+    if (running.isEmpty && !canAttach) return const SizedBox.shrink();
     return Column(
       key: const ValueKey('account-detail-installments'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpacing.spaceSmMd),
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.installmentRunningTitle,
-            style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+        if (running.isNotEmpty)
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.installmentRunningTitle,
+              style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+            ),
           ),
-        ),
         for (final entry in running) ...[
           const SizedBox(height: AppSpacing.spaceSm),
-          InstallmentBlock(entry: entry, language: language, showTitle: false),
+          InstallmentBlock(
+            entry: entry,
+            language: language,
+            showTitle: false,
+            canChange: canRecord,
+          ),
+        ],
+        if (canAttach) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              key: const ValueKey('account-detail-add-installment'),
+              onPressed: () => unawaited(
+                pickAttachInstallmentExpense(context, ref, card: account),
+              ),
+              icon: const Icon(Symbols.calendar_month_rounded),
+              label: Text(l10n.installmentAttach),
+            ),
+          ),
         ],
       ],
     );
