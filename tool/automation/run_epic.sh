@@ -516,10 +516,13 @@ only_docs_changed() {
 
 # Waits for every CI run of a commit. Returns 1 and sets FAILED_RUNS on failure.
 # $2 is the diff range that decides whether "no CI run" is expected.
+# Only runs of this repo's own workflows count: GitHub-managed runs (event
+# "dynamic", such as Dependabot updates or code scanning) can fail for reasons
+# unrelated to the commit, e.g. a security advisory with no patched version.
 wait_ci() {
   local sha=$1 range=$2 ids="" i id
   for i in $(seq 1 20); do
-    ids=$(gh run list --commit "$sha" --json databaseId --jq '.[].databaseId')
+    ids=$(gh run list --commit "$sha" --json databaseId,event       --jq '.[] | select(.event != "dynamic") | .databaseId')
     [ -n "$ids" ] && break
     sleep 15
   done
