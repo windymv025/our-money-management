@@ -104,7 +104,7 @@ Theo tài liệu kỹ thuật, trừ các dòng "Thay đổi do PRD" và "Trư�
 - **Loại Tài khoản tiền (FR-7, FR-9, FR-10, FR-13, P1):** `cash`, `bank`, `debit_card` (có `linked_account_id`), `ewallet`, `fund`, `credit_card`, `overdraft`, `loan`, `savings`, `investment`, `insurance`, `real_estate`, `receivable` (cho mượn), `payable` (đi mượn); ngày chốt sao kê, ngày thanh toán, Tài khoản tiền thanh toán; Trả góp (FR-53). Các trường thêm ở §11.
 - **Quỹ là Tài khoản tiền và riêng tư Quỹ riêng (FR-13):** mô hình `accounts` loại `fund` theo §3; mô hình dữ liệu giữ kín Quỹ riêng theo §4. Chuyển khoản vào/ra Quỹ riêng nằm ở sổ chung, còn Thu/Chi trong Quỹ riêng thì không — cần chốt cách lưu và truy vấn.
 - **Ảnh hoá đơn (FR-19):** Cloud Storage, chi phí, giới hạn dung lượng.
-- **Định dạng file xuất Money Manager trên Android (FR-30):** cần file mẫu thật.
+- ~~**Định dạng file xuất Money Manager trên Android (FR-30):** cần file mẫu thật.~~ Đã có (06/12/2026): Excel một sheet 12 cột, xem `docs/money-manager-export-format.md`.
 - **Gói đi theo người mua (FR-33, FR-34):** mô hình entitlement theo §3; xử lý khi người mua rời Hộ, chuyển Gói, xoá tài khoản; trường hợp Hộ được áp hai Gói.
 - **Định dạng file xuất JSON (FR-31, FR-49):** tên trường kỹ thuật cố định, không theo Ngôn ngữ giao diện (chỉ Excel và CSV dùng tên cột theo ngôn ngữ); dùng `schema_version` thế nào để khôi phục được qua các phiên bản?
 
@@ -184,5 +184,5 @@ Nguồn: [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11
 - Ghi chú theo ngày (FR-55): collection riêng `day_notes` (ngày, nội dung, màu, Người tạo), đồng bộ offline như Giao dịch.
 - Nhắc ghi sổ (FR-56): thông báo cục bộ hẹn giờ trên Android (không cần máy chủ, chạy cả khi mất mạng); bản web qua Web Push từ máy chủ, ở mức cố gắng (§10). Cài đặt nhắc lưu theo Người dùng và thiết bị (máy chủ cần đọc được cài đặt của thiết bị web).
 - Excel (FR-31, FR-57): xuất và đọc `.xlsx` trên máy, không qua máy chủ; file xuất và file mẫu dùng cùng bộ cột để nhập lại được; có bản tiếng Việt và tiếng Anh (tên cột theo Ngôn ngữ giao diện), có cột `schema_version` hoặc ô phiên bản để nhận diện mẫu cũ. File JSON dùng tên trường kỹ thuật cố định (§5).
-- Nhập từ Money Manager (FR-30): ghép hai dòng chuyển đi/chuyển đến thành một Chuyển khoản; phí thành khoản Chi gắn kèm; cài đặt thẻ, Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp, Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày không có trong file nên phải khai lại — cần file mẫu thật để xác nhận.
+- Nhập từ Money Manager (FR-30): theo file xuất thật (06/12/2026), mỗi Chuyển khoản là một dòng `Transfer-Out` (không cần ghép); file không có phí, số âm, dấu Trả góp hay thông tin Tài khoản tiền (loại, nhóm, số dư ban đầu); cài đặt thẻ, Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp, Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày không có trong file nên phải khai lại.
 - Cài đặt mới của Hộ: ngày đầu tuần (FR-23), Carry-over (FR-54), bật/tắt Danh mục con (FR-12), Tiền tệ phụ và tỷ giá (FR-11). Số chữ số thập phân là thuộc tính của tiền tệ (ISO 4217), không phải cài đặt. Cài đặt theo Người dùng: màn mở đầu, màu Thu/Chi (FR-25), kho gợi ý ghi chú (FR-16).

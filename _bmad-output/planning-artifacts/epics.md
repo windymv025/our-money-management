@@ -266,10 +266,10 @@ FR-30 [P1] (F15) Nhập từ Money Manager: Chủ hộ nhập file xuất Excel/
   - Trước khi ghi: bản xem trước, số dòng hợp lệ, từng dòng lỗi kèm lý do.
   - Danh mục/Tài khoản tiền chưa có → đề xuất tạo mới hoặc ánh xạ vào cái có sẵn. Một tài khoản MM ánh xạ được thành Quỹ chung. [ASSUMPTION]
   - Nhập lại cùng file không tạo Giao dịch trùng. [ASSUMPTION]
-  - **Được nhập:** Tài khoản tiền (tên, nhóm, tiền tệ, số dư ban đầu), Danh mục và Danh mục con, Thu và Chi (kể cả số tiền âm), Chuyển khoản, ghi chú, ngày giờ, tiền tệ. Hai dòng chuyển đi/chuyển đến của cùng Chuyển khoản ghép thành **một** Chuyển khoản nội bộ; phí thành khoản Chi gắn kèm (FR-14); Chuyển khoản khác tiền tệ giữ số tiền hai phía (FR-11); khoản Chi trả góp vào sổ với đủ số tiền ở ngày mua (FR-53). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14). [ASSUMPTION: theo nội dung file xuất của Money Manager — cần file mẫu thật, §11]
+  - **Được nhập** (theo file xuất thật, 06/12/2026; `docs/money-manager-export-format.md`): file chỉ có một bảng Giao dịch. Nhập được tên Tài khoản tiền, Danh mục và Danh mục con đã dùng, Thu, Chi, Chuyển khoản (mỗi Chuyển khoản là **một** dòng, Tài khoản tiền đích ở cột Danh mục; bỏ qua Danh mục, FR-14), điều chỉnh số dư (`Modified Bal.` → Giao dịch điều chỉnh, FR-8), ghi chú, ngày giờ, tiền tệ và số tiền theo Tiền chính (suy ra tỷ giá, FR-11). File không có thông tin Tài khoản tiền (loại, nhóm, số dư ban đầu, Tính vào tổng), phí Chuyển khoản, số âm hay dấu Trả góp: xem trước cho Chủ hộ khai loại, nhóm, tiền tệ từng Tài khoản tiền và nhập Số dư đang thấy ở Money Manager để tính số dư ban đầu; phí cũ và khoản Chi trả góp vào sổ đúng như đã ghi (khoản Chi thường). [ASSUMPTION: cách khai Tài khoản tiền và số dư ban đầu trong xem trước]
   - **Không nhập được, khai lại bằng tay:** cài đặt thẻ tín dụng (Tài khoản tiền thanh toán, ngày chốt, ngày thanh toán), Tính vào tổng, Chuyển khoản tính như Chi, kế hoạch Trả góp đang chạy (n và số phần đã trả), Giao dịch định kỳ, Ngân sách, Ghi chú theo ngày, ảnh, Mẫu giao dịch. Sau khi nhập, app hiện danh sách việc cần khai lại. [ASSUMPTION: file xuất của Money Manager không chứa các phần này]
   - UJ-1: ngoại lệ Danh mục không khớp → đề xuất tạo mới hoặc gộp vào Danh mục có sẵn trước khi ghi.
-  - Q14: làm ở tầng 3, sau khi đã có mọi loại Tài khoản tiền; lấy file xuất mẫu thật trước khi bắt đầu tầng.
+  - Q14: làm ở tầng 3, sau khi đã có mọi loại Tài khoản tiền; file xuất mẫu thật đã có (06/12/2026, chỉ trên máy dev).
 
 FR-31 [P1] (F08 + pháp lý + Google Play) Xuất dữ liệu và xoá tài khoản: Mọi Thành viên xuất được dữ liệu Hộ mình được xem (FR-13), toàn bộ hoặc một khoảng thời gian, ra Excel, CSV hoặc JSON (Excel Miễn phí, chuyển từ FR-27). Người dùng tự xoá được tài khoản và dữ liệu đi kèm; Chủ hộ xoá được cả Hộ. Xoá tài khoản là điều kiện bắt buộc lên Google Play (CR-10), có từ bản đầu tiên qua Google Play. [ASSUMPTION: chọn khoảng thời gian khi xuất; mọi Thành viên, kể cả Người xem, đều xuất được như ở Money Manager]
   - **Xuất:**
@@ -797,7 +797,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 - Chia batch theo `LedgerWriter` (AD-20), giới hạn tra cứu Rules (AD-12). (AD-25)
 - File xuất/nhập (Excel, CSV, JSON, PDF) tạo và đọc **trên máy**, chỉ từ dữ liệu người đó đọc được; không qua máy chủ. (AD-15)
 - JSON dùng **tên trường kỹ thuật cố định** kèm `schema_version`; Excel/CSV dùng tên cột theo ngôn ngữ giao diện, file xuất và file mẫu cùng bộ cột để nhập lại được, có nhận diện phiên bản mẫu. (AD-15, Addendum §5, §11)
-- Nhập từ Money Manager: ghép hai dòng chuyển đi/chuyển đến thành một Chuyển khoản; phí thành khoản Chi gắn kèm (`fee_of`); cần file mẫu thật để xác nhận. (Addendum §11)
+- Nhập từ Money Manager: file xuất thật (06/12/2026) có một dòng `Transfer-Out` cho mỗi Chuyển khoản (không có gì để ghép), không có phí, số âm, dấu Trả góp hay thông tin Tài khoản tiền; định dạng ở `docs/money-manager-export-format.md`. (Addendum §11)
 - Thư viện Excel chọn trong story FR-30/FR-31/FR-57 (package `excel` không cập nhật từ 8/2024). (Deferred)
 
 ##### Đồng ý & nhật ký (AD-24)
@@ -1757,7 +1757,7 @@ A. Kiểm tra trên máy đang dùng Money Manager (§11 — chủ sản phẩm 
 | 10 | Carry-over: chuỗi bắt đầu từ Kỳ đầu tiên có Giao dịch; chỉ hiện ở Ngày/Lịch/Tổng kết; không vào báo cáo/Ngân sách | FR-54 | 3 |
 
 B. Cần đầu vào thật trước khi làm:
-- File xuất Excel/CSV mẫu thật từ máy đang dùng Money Manager (nội dung "được nhập"/"không nhập được" đều là giả định) → chặn FR-30 (và bộ cột liên quan FR-57); phải có trước khi bắt đầu tầng 3 (§11, Q14).
+- ~~File xuất Excel/CSV mẫu thật từ máy đang dùng Money Manager~~ → đã có (06/12/2026): Excel, một sheet 12 cột; Story 9.2 đã sửa theo file thật (`docs/money-manager-export-format.md`, `sprint-change-proposal-2026-12-06-mm-import.md`).
 
 C. Giả định P1 khác cần chốt (không có câu hỏi Q riêng, nhưng dev sẽ gặp khi viết AC):
 - Thời hạn Lời mời 7 ngày, thu hồi được → FR-4.
@@ -1919,7 +1919,7 @@ Tiền học của Bin tự hiện mỗi Kỳ; số dư chuyển sang Kỳ sau �
 **FRs covered:** FR-17, FR-54 · **UJ:** UJ-5 (phần P1)
 
 ### Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
-Nhập file Money Manager (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). Cần file xuất mẫu thật trước khi bắt đầu.
+Nhập file Money Manager (nhập lại không trùng) và nhập hàng loạt từ Excel mẫu, vào **Hộ mới của gia đình**; Hộ thử của mốc tầng 2 xoá bằng Epic 5 (P6). File xuất mẫu thật đã có (06/12/2026).
 **FRs covered:** FR-30, FR-57 · **UJ:** UJ-1
 
 **Tầng 4 — Ngang bằng Money Manager**
@@ -3714,7 +3714,7 @@ So that sổ của nhà tôi xem giống hệt cách tôi đã quen trên Money 
 
 ## Epic 9: Chuyển cả nhà từ Money Manager sang trong một buổi tối
 
-Chủ hộ nhập file Excel theo mẫu và file xuất của Money Manager vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. **Cần file xuất mẫu thật từ máy đang dùng Money Manager trước khi bắt đầu epic này.**
+Chủ hộ nhập file Excel theo mẫu và file xuất của Money Manager vào **Hộ mới của gia đình** (Hộ thử của mốc tầng 2 xoá bằng Epic 5 — P6); nhập lại không trùng; hoàn tác được một lần nhập; xong thì có danh sách việc cần khai lại. File xuất thật của Money Manager đã có (06/12/2026, chỉ trên máy dev, không commit); định dạng ở `docs/money-manager-export-format.md`, bộ test dùng file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx`.
 
 **FRs:** FR-30, FR-57 · **UJ:** UJ-1 · **Quyết định:** D-5 · **Kiến trúc:** AD-7, AD-12, AD-15, AD-20, AD-25, Deferred (chọn thư viện Excel) · **UX-DR:** UX-DR174, UX-DR252, UX-DR267, UX-DR338, UX-DR351, UX-DR378
 **UX-DR bổ sung (rà độ phủ):** UX-DR399, UX-DR400
@@ -3752,20 +3752,39 @@ As a Chủ hộ đang dùng Money Manager,
 I want nhập thẳng file xuất của Money Manager với Tài khoản tiền, Danh mục và Giao dịch nhiều năm,
 So that cả nhà chuyển sang OurMoney mà không mất lịch sử.
 
+Định dạng file (Money Manager Android 4.13.3, lấy từ file xuất thật ngày 06/12/2026) ghi ở `docs/money-manager-export-format.md`. File thật chỉ nằm trên máy dev (`local/`, không commit); bộ test dùng file giả cùng định dạng `test/fixtures/money_manager/money_manager_export_sample.xlsx`.
+
 **Acceptance Criteria:**
 
-**Given** file xuất Excel/CSV mẫu thật từ máy đang dùng Money Manager đã có trong bộ test
-**When** chọn nguồn "Money Manager" ở S35
-**Then** app đọc được Tài khoản tiền (tên, nhóm, tiền tệ, số dư ban đầu), Danh mục và Danh mục con, Thu và Chi (kể cả số âm), Chuyển khoản, ghi chú, ngày giờ, tiền tệ (FR-30)
+**Given** file giả `test/fixtures/money_manager/money_manager_export_sample.xlsx` trong bộ test
+**When** chọn nguồn "Money Manager" ở S35 và chọn file
+**Then** app đọc trên máy (không gửi file lên máy chủ) một sheet 12 cột theo vị trí: ngày giờ (số ngày Excel, giờ địa phương), Tài khoản tiền, Danh mục, Danh mục con, ghi chú, số tiền theo Tiền chính, loại (`Income`/`Expense`/`Transfer-Out`), Tag, Description, số tiền theo tiền tệ của Tài khoản tiền dạng chuỗi (`14000.0`, `2.55E7` hoặc số nguyên), tiền tệ, số tiền theo tiền tệ của Tài khoản tiền dạng số (FR-30)
+**And** nhận diện file qua dòng tiêu đề (cột F là mã tiền tệ 3 chữ, hai cột `Account`), không dựa vào ô kích thước của sheet (file thật ghi sai `A1`); file khác định dạng báo "File không đúng định dạng Money Manager" (UX-DR267)
+**And** số tiền đọc bằng số thập phân, không qua `double`; `occurred_on` lấy theo ngày địa phương ghi trong file (dòng lúc 23:58 và 00:05 vào đúng ngày của chúng)
 
-**Given** dữ liệu Money Manager
+**Given** dữ liệu đã đọc
 **When** chuyển thành Giao dịch OurMoney
-**Then** hai dòng chuyển đi/chuyển đến của cùng một Chuyển khoản ghép thành **một** Chuyển khoản; phí thành khoản Chi gắn kèm (`fee_of`); Chuyển khoản khác tiền tệ giữ số tiền hai phía; khoản Chi trả góp vào sổ với đủ số tiền ở ngày mua; dòng Chuyển khoản bỏ qua Danh mục (FR-30, FR-14, FR-11, FR-53)
+**Then** `Expense`/`Income` thành Chi/Thu trên Tài khoản tiền ở cột B, Danh mục theo khoá (loại, Danh mục, Danh mục con), vì cùng một tên có thể vừa là Danh mục Thu vừa là Danh mục Chi; ghi chú lấy cột Note, cột Description khác rỗng thì nối vào ghi chú trên một dòng mới [ASSUMPTION] (FR-30)
+**And** mỗi dòng `Transfer-Out` thành **một** Chuyển khoản nội bộ từ Tài khoản tiền cột B sang Tài khoản tiền có tên ở cột Danh mục, bỏ qua Danh mục (FR-14); file không có dòng chuyển đến nên không có gì để ghép
+**And** Danh mục `Modified Bal.` thành Giao dịch điều chỉnh (FR-8): `Income` là điều chỉnh tăng, `Expense` là điều chỉnh giảm
+**And** Tài khoản tiền không theo Tiền chính ghi số tiền theo tiền tệ của nó (cột L) và tỷ giá suy ra từ cột F ÷ cột L dạng chuỗi thập phân, qua hàm của `domain/money/` (FR-11); Chuyển khoản giữa hai Tài khoản tiền khác tiền tệ (file chỉ có số tiền phía chuyển đi) lấy số tiền phía nhận theo tỷ giá đó và được đánh dấu "cần kiểm tra" trong xem trước [ASSUMPTION]
+**And** mọi số tiền trong file đều dương, loại cho biết chiều; file không có cột phí, số âm hay dấu Trả góp, nên phí cũ và khoản Chi trả góp vào sổ đúng như đã ghi ở Money Manager (khoản Chi thường), không tạo `fee_of` hay kế hoạch Trả góp (Trả góp đang chạy khai lại ở Story 9.3)
+**And** dòng thiếu hoặc sai giá trị (ngày, loại, số tiền không đọc được, Tài khoản tiền đích rỗng) hiện trong danh sách dòng lỗi kèm lý do và không được ghi
 
 **Given** xem trước
-**When** có Danh mục hoặc Tài khoản tiền chưa khớp
-**Then** app đề xuất tạo mới hoặc gộp vào cái có sẵn trước khi ghi; một tài khoản Money Manager ánh xạ được thành Quỹ chung [ASSUMPTION] (FR-30, UJ-1)
-**And** dùng chung bộ máy ghi của Story 9.1 (UUID v5, chỉ-cho-tạo, `import_batch_id`, tiến độ, nhập lại không trùng)
+**When** app liệt kê Tài khoản tiền lấy từ cột B và từ cột Danh mục của dòng `Transfer-Out`
+**Then** với mỗi Tài khoản tiền, Chủ hộ chọn gộp vào Tài khoản tiền có sẵn hoặc tạo mới và khai: loại (kể cả Quỹ chung [ASSUMPTION]), nhóm, tiền tệ, Tính vào tổng; tiền tệ đề xuất từ cột Currency, nhưng khi cột F khác cột L mà Currency là Tiền chính (tài khoản tính theo đơn vị như vàng, cổ phiếu) thì app hỏi chứ không tự chọn (FR-30, FR-7, FR-10, FR-11)
+**And** app hiện Số dư tính được từ các dòng sẽ nhập của từng Tài khoản tiền; Chủ hộ nhập được Số dư đang thấy trong Money Manager, khi đó số dư ban đầu = số đã nhập − Số dư tính được (file không có số dư ban đầu); bỏ trống thì số dư ban đầu là 0 (FR-7) [ASSUMPTION]
+**And** Danh mục và Danh mục con chưa khớp được đề xuất tạo mới hoặc gộp vào cái có sẵn trước khi ghi; chỉ có những Danh mục đã dùng trong ít nhất một Giao dịch (file không có danh sách Danh mục); Danh mục nhập không mang icon (FR-30, FR-12, UJ-1)
+**And** dòng Thu ghi vào Danh mục người dùng tự đặt cho tiền có sẵn (ví dụ "Tài sản có sẵn") vẫn nhập là Thu như ở Money Manager
+
+**Given** xác nhận nhập
+**When** ghi
+**Then** dùng chung bộ máy ghi của Story 9.1 (UUID v5, chỉ-cho-tạo, `import_batch_id`, tiến độ, nhập lại không trùng); file không có ID dòng và nhiều dòng trùng nhau cả thời điểm, nên dấu vân tay dòng gồm mọi cột cộng thứ tự của dòng trong nhóm dòng giống hệt nhau, để nhập lại ra cùng ID mà hai dòng thật giống nhau không bị gộp
+
+**Given** file xuất thật ở `local/money-manager/` trên máy dev (không chạy trên CI, không commit, không ghi nội dung vào log)
+**When** Vuong nhập vào một Hộ trên Emulator
+**Then** mọi dòng đúng định dạng đều được đọc, và Số dư từng Tài khoản tiền (sau khi khai Số dư Money Manager) khớp Money Manager; kiểm tra tay, ghi kết quả vào spec
 
 ### Story 9.3: Danh sách việc cần khai lại sau khi nhập
 
