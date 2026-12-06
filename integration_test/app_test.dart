@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -131,6 +132,7 @@ import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
+import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -146,6 +148,7 @@ import 'package:our_money/presentation/templates/template_form_screen.dart';
 import 'package:our_money/presentation/templates/templates_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/trash/trash_screen.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
@@ -668,8 +671,8 @@ void main() {
     final brightness = MediaQuery.platformBrightnessOf(context);
     expect(Theme.of(context).brightness, brightness);
     final expectedColors = brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
+        ? AppColors.defaultDark
+        : AppColors.defaultLight;
     expect(context.appColors, expectedColors);
     final pageMaterial = tester.widget<Material>(
       find
@@ -1103,6 +1106,34 @@ void main() {
     );
     await _expectServerSetting(uid, themeModeField, 'dark');
     await takeScreenshot(binding, tester, '12-settings-en-dark');
+
+    // Colour theme (Story 1.11): the grid opens from S34, bigStone applies
+    // at once and reaches users/{uid}; a paid theme only opens the sheet.
+    await _tap(tester, find.byKey(const ValueKey('settings-color-theme')));
+    await _pumpUntilFound(tester, find.byType(ColorThemeScreen));
+    await takeScreenshot(binding, tester, '12b-color-theme');
+    await _tap(tester, find.byKey(colorThemeTileKey('bigStone')));
+    await _pumpUntil(
+      tester,
+      () =>
+          Theme.of(tester.element(find.byType(ColorThemeScreen)))
+              .colorScheme
+              .primary ==
+          colorSchemeFor(FlexScheme.bigStone, Brightness.dark).primary,
+    );
+    await _expectServerSetting(uid, themeSchemeField, 'bigStone');
+    await _tap(
+      tester,
+      find.byKey(
+        colorThemeTileKey(colorThemes.firstWhere((theme) => theme.paid).name),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(PremiumThemeSheet));
+    await takeScreenshot(binding, tester, '12c-premium-theme');
+    await _tap(tester, find.text(l10nEn.commonClose));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byType(BackButton));
+    await _pumpUntilFound(tester, find.byType(SettingsScreen));
 
     // Own text size, slider to the end: 200% on every screen.
     await _tap(tester, find.text(l10nEn.settingsTextSizeSystem));
@@ -4844,6 +4875,8 @@ Future<void> _editDeleteRestore(
   await takeScreenshot(binding, tester, '23b-edited-detail');
 
   // 3. "Xoá" → confirm: the row leaves the book, the document is deleted.
+  // The "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await takeScreenshot(binding, tester, '23c-delete-confirm');
@@ -4924,6 +4957,8 @@ Future<void> _editDeleteRestore(
   expect(feeEdited['write_op']!['stringValue'], 'update');
   expect(feeEdited['fee_of']!['stringValue'], transfer.id);
 
+  // The "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteBodyWithFee));
   await takeScreenshot(binding, tester, '23c2-delete-transfer-confirm');
@@ -7119,17 +7154,7 @@ Future<void> _deleteAccount(
   await takeScreenshot(binding, tester, '34c-delete-account-step-2');
   await _tap(tester, confirm);
 
-  // The device is cleared and the app is on S1.
-  await _pumpUntilFound(
-    tester,
-    find.byType(SignInScreen),
-    timeout: const Duration(seconds: 90),
-  );
-  expect(FirebaseAuth.instance.currentUser, isNull);
-  await takeScreenshot(binding, tester, '34d-account-deleted');
   final rest = FirestoreRest(_emulator.emulatorHost!);
-  final user = await rest.get('$usersCollection/$uid');
-  expect(user?['deleted_at'], isNotNull);
 
   // The job ends `done`, the Auth account gone with it. As for "Xoá Hộ"
   // (see [_deleteTestHousehold]), the Firestore Emulator can fail the
@@ -7162,6 +7187,17 @@ Future<void> _deleteAccount(
     );
     debugPrint('$job still running: sent it again, $answer');
   }
+
+  // The device is cleared and the app is on S1.
+  await _pumpUntilFound(
+    tester,
+    find.byType(SignInScreen),
+    timeout: const Duration(seconds: 90),
+  );
+  expect(FirebaseAuth.instance.currentUser, isNull);
+  await takeScreenshot(binding, tester, '34d-account-deleted');
+  final user = await rest.get('$usersCollection/$uid');
+  expect(user?['deleted_at'], isNotNull);
 }
 
 /// Calls the Command [name] with [data] on the Functions Emulator as the

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/contrast.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
@@ -82,5 +83,61 @@ void main() {
     };
     expect(failing, acceptedLightLimits);
     expect(tables.dark.where((row) => !row.passes), isEmpty);
+  });
+
+  // Story 1.11: every pair DESIGN marks "pass" must pass in every theme the
+  // user can choose, light and dark. The pairs DESIGN accepts as limits (the
+  // Income and Expense icons, Pending) hold semantic colours only on the
+  // theme's surfaces, so they are left out, as in the table above.
+  for (final theme in colorThemes) {
+    for (final (name, rows, base, dark, brightness) in [
+      ('light', tables.light, AppColors.light, false, Brightness.light),
+      ('dark', tables.dark, AppColors.dark, true, Brightness.dark),
+    ]) {
+      group('${theme.name} $name contrast', () {
+        final colors = base.withColorScheme(
+          colorSchemeFor(theme.scheme, brightness),
+        );
+        for (final row in rows.where((row) => row.passes)) {
+          test('${row.foreground} on ${row.background}', () {
+            final ratio = contrastRatio(
+              _resolve(colors, row.foreground, dark: dark),
+              _resolve(colors, row.background, dark: dark),
+            );
+            expect(
+              ratio,
+              greaterThanOrEqualTo(row.threshold),
+              reason: row.source,
+            );
+          });
+        }
+      });
+    }
+  }
+
+  test('the meaning tokens do not change with the theme', () {
+    for (final theme in colorThemes) {
+      final colors = AppColors.light.withColorScheme(
+        colorSchemeFor(theme.scheme, Brightness.light),
+      );
+      for (final key in const [
+        'income',
+        'income-text',
+        'expense',
+        'expense-text',
+        'transfer',
+        'pending',
+        'error',
+        'chart-1',
+        'scrim',
+        'secondary',
+      ]) {
+        expect(
+          colors[key],
+          AppColors.light[key],
+          reason: '$key in ${theme.name}',
+        );
+      }
+    }
   });
 }

@@ -94,6 +94,25 @@ void main() {
       expect(userSettingsFrom(const {'locale': 'en'}).lastHouseholdId, isNull);
     });
 
+    test('reads the colour theme as stored, unknown names included', () {
+      expect(
+        userSettingsFrom(const {'theme_scheme': 'bigStone'}).themeScheme,
+        'bigStone',
+      );
+      expect(
+        userSettingsFrom(const {'theme_scheme': 'oldTheme'}).themeScheme,
+        'oldTheme',
+      );
+      for (final value in <Object?>['', null, 1, true]) {
+        expect(
+          userSettingsFrom({'theme_scheme': value}).themeScheme,
+          isNull,
+          reason: '$value',
+        );
+      }
+      expect(userSettingsFrom(const {'locale': 'en'}).themeScheme, isNull);
+    });
+
     test('an unknown value falls back for that field only', () {
       expect(
         userSettingsFrom(const {
@@ -120,6 +139,7 @@ void main() {
     expect(themeModeField, 'theme_mode');
     expect(textScalePercentField, 'text_scale_percent');
     expect(lastHouseholdIdField, 'last_household_id');
+    expect(themeSchemeField, 'theme_scheme');
   });
 
   group('saving', () {
@@ -137,6 +157,7 @@ void main() {
         'u1',
         '019a0000-0000-7000-8000-000000000001',
       );
+      await repository.saveThemeScheme('u1', 'bigStone');
 
       expect(firestore.collections, everyElement('users'));
       expect(firestore.users.ids, everyElement('u1'));
@@ -146,6 +167,7 @@ void main() {
         {'text_scale_percent': 150},
         {'text_scale_percent': null},
         {'last_household_id': '019a0000-0000-7000-8000-000000000001'},
+        {'theme_scheme': 'bigStone'},
       ]);
       for (final (_, options) in doc.writes) {
         expect(options?.merge, isTrue);

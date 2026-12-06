@@ -10,6 +10,8 @@ import 'package:our_money/presentation/household/household_exit_gate.dart';
 import 'package:our_money/presentation/household/role_change_snackbar.dart';
 import 'package:our_money/presentation/sync/connectivity_announcer.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/color_theme_provider.dart';
+import 'package:our_money/presentation/theme/motion.dart';
 import 'package:our_money/presentation/update/update_required_gate.dart';
 
 /// The language shown when neither the user nor the device names one the
@@ -25,6 +27,13 @@ const List<LocalizationsDelegate<Object?>> appLocalizationsDelegates = [
   AppLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
 ];
+
+/// Whether the platform asks for reduced motion. [OurMoneyApp] builds above
+/// [MaterialApp], so there is no [MediaQuery] yet: the platform is asked
+/// directly.
+bool _reduceMotion(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ??
+    View.of(context).platformDispatcher.accessibilityFeatures.disableAnimations;
 
 /// The [ThemeMode] of [preference].
 ThemeMode themeModeOf(ThemePreference preference) => switch (preference) {
@@ -93,6 +102,7 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(privateTransferPinnerProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
+    final colorTheme = ref.watch(appColorThemeProvider);
     final textScalePercent = ref.watch(
       currentUserSettingsProvider.select((s) => s.textScalePercent),
     );
@@ -102,8 +112,12 @@ class OurMoneyApp extends ConsumerWidget {
       locale: Locale(language.code),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: localizationsDelegates,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: buildAppTheme(Brightness.light, colorTheme: colorTheme),
+      darkTheme: buildAppTheme(Brightness.dark, colorTheme: colorTheme),
+      // The colours fade to the new theme; no fade under reduced motion.
+      themeAnimationDuration: _reduceMotion(context)
+          ? Duration.zero
+          : colorThemeFadeDuration,
       themeMode: themeModeOf(theme),
       builder: (context, child) => applyTextScale(
         context,

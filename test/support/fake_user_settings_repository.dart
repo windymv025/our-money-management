@@ -16,6 +16,9 @@ enum FakeSettingsMethod {
   /// [UserSettingsRepository.saveTextScale].
   textScale,
 
+  /// [UserSettingsRepository.saveThemeScheme].
+  themeScheme,
+
   /// [UserSettingsRepository.saveLastHousehold].
   lastHousehold,
 }
@@ -134,6 +137,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       theme: s.theme,
       textScalePercent: s.textScalePercent,
       lastHouseholdId: s.lastHouseholdId,
+      themeScheme: s.themeScheme,
     ),
   );
 
@@ -146,6 +150,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           theme: theme,
           textScalePercent: s.textScalePercent,
           lastHouseholdId: s.lastHouseholdId,
+          themeScheme: s.themeScheme,
         ),
       );
 
@@ -158,6 +163,20 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
           theme: s.theme,
           textScalePercent: percent,
           lastHouseholdId: s.lastHouseholdId,
+          themeScheme: s.themeScheme,
+        ),
+      );
+
+  @override
+  Future<Result<void, Failure>> saveThemeScheme(String uid, String name) =>
+      _save(
+        (method: FakeSettingsMethod.themeScheme, uid: uid, value: name),
+        (s) => UserSettings(
+          language: s.language,
+          theme: s.theme,
+          textScalePercent: s.textScalePercent,
+          lastHouseholdId: s.lastHouseholdId,
+          themeScheme: name,
         ),
       );
 
@@ -172,6 +191,7 @@ class FakeUserSettingsRepository implements UserSettingsRepository {
       theme: s.theme,
       textScalePercent: s.textScalePercent,
       lastHouseholdId: householdId,
+      themeScheme: s.themeScheme,
     ),
   );
 

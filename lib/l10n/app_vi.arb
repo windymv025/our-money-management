@@ -5003,5 +5003,73 @@
   "categoryIconGroupOther": "Khác",
   "@categoryIconGroupOther": {
     "description": "Group of the category icon picker."
+  },
+  "settingsColorThemeRow": "Chủ đề màu",
+  "@settingsColorThemeRow": {
+    "description": "Settings screen: row that opens the color theme grid, under Display."
+  },
+  "colorThemeTitle": "Chủ đề màu",
+  "@colorThemeTitle": {
+    "description": "Title of the color theme screen."
+  },
+  "colorThemeDefaultLabel": "Mặc định",
+  "@colorThemeDefaultLabel": {
+    "description": "Label of the default color theme (Deep Blue) in the grid."
+  },
+  "colorThemePremiumLabel": "Premium · sắp có",
+  "@colorThemePremiumLabel": {
+    "description": "Label of a locked paid color theme."
+  },
+  "colorThemePremiumSheetTitle": "Chủ đề Premium",
+  "@colorThemePremiumSheetTitle": {
+    "description": "Title of the sheet that explains a locked color theme."
+  },
+  "colorThemePremiumSheetBody": "Chủ đề này thuộc Gói trả phí, sắp có. Hiện bạn dùng được 5 chủ đề miễn phí.",
+  "@colorThemePremiumSheetBody": {
+    "description": "Body of the sheet that explains a locked color theme; no purchase button."
+  },
+  "colorThemeNameDeepBlue": "Deep Blue",
+  "@colorThemeNameDeepBlue": {
+    "description": "Name of the deepBlue color theme."
+  },
+  "colorThemeNameBigStone": "Big Stone",
+  "@colorThemeNameBigStone": {
+    "description": "Name of the bigStone color theme."
+  },
+  "colorThemeNameMoney": "Money",
+  "@colorThemeNameMoney": {
+    "description": "Name of the money color theme."
+  },
+  "colorThemeNameIndigoM3": "Indigo",
+  "@colorThemeNameIndigoM3": {
+    "description": "Name of the indigoM3 color theme."
+  },
+  "colorThemeNameSakura": "Sakura",
+  "@colorThemeNameSakura": {
+    "description": "Name of the sakura color theme."
+  },
+  "colorThemeNameMandyRed": "Mandy Red",
+  "@colorThemeNameMandyRed": {
+    "description": "Name of the mandyRed color theme."
+  },
+  "colorThemeNameJungle": "Jungle",
+  "@colorThemeNameJungle": {
+    "description": "Name of the jungle color theme."
+  },
+  "colorThemeNameGold": "Gold",
+  "@colorThemeNameGold": {
+    "description": "Name of the gold color theme."
+  },
+  "colorThemeNameDeepPurple": "Deep Purple",
+  "@colorThemeNameDeepPurple": {
+    "description": "Name of the deepPurple color theme."
+  },
+  "colorThemeNameOuterSpace": "Outer Space",
+  "@colorThemeNameOuterSpace": {
+    "description": "Name of the outerSpace color theme."
+  },
+  "colorThemeNameBarossa": "Barossa",
+  "@colorThemeNameBarossa": {
+    "description": "Name of the barossa color theme."
   }
 }

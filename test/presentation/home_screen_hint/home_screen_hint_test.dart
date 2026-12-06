@@ -300,7 +300,7 @@ void main() {
 
     testWidgets('S5 uses the bottom-sheet tokens', (tester) async {
       await _pumpHome(tester, FakeHomeScreenHintService());
-      final colors = AppColors.light;
+      final colors = AppColors.defaultLight;
 
       final material = tester.widget<Material>(
         find

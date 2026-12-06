@@ -30,8 +30,8 @@ void main() {
 
   for (final brightness in Brightness.values) {
     final colors = brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
+        ? AppColors.defaultDark
+        : AppColors.defaultLight;
     final data = buildAppTheme(brightness).switchTheme;
 
     group(brightness.name, () {

@@ -17,7 +17,7 @@ import '../../support/theme_harness.dart';
 /// (CI).
 const Set<String> goldenPlatforms = {'linux', 'windows'};
 
-final AppColors colors = AppColors.light;
+final AppColors colors = AppColors.defaultLight;
 
 Finder _key(AmountKey key) => find.byKey(ValueKey('keypad-key-${key.name}'));
 

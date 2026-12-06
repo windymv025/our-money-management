@@ -93,6 +93,7 @@ final class UserSettings {
     this.theme = ThemePreference.system,
     this.textScalePercent,
     this.lastHouseholdId,
+    this.themeScheme,
   });
 
   /// Settings that follow the device in everything.
@@ -112,20 +113,33 @@ final class UserSettings {
   /// the app opens; not checked against the user's memberships.
   final String? lastHouseholdId;
 
+  /// The colour theme the user chose (`theme_scheme`), as the name stored,
+  /// or `null` when none was chosen (the default theme shows). Kept as
+  /// stored, even when it is unknown or no longer available: the app maps it
+  /// to a theme when it builds the theme, never rewrites it.
+  final String? themeScheme;
+
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
       other.language == language &&
       other.theme == theme &&
       other.textScalePercent == textScalePercent &&
-      other.lastHouseholdId == lastHouseholdId;
+      other.lastHouseholdId == lastHouseholdId &&
+      other.themeScheme == themeScheme;
 
   @override
-  int get hashCode =>
-      Object.hash(language, theme, textScalePercent, lastHouseholdId);
+  int get hashCode => Object.hash(
+    language,
+    theme,
+    textScalePercent,
+    lastHouseholdId,
+    themeScheme,
+  );
 
   @override
   String toString() =>
       'UserSettings(${language?.code}, ${theme.wireName}, $textScalePercent'
-      '${lastHouseholdId == null ? '' : ', $lastHouseholdId'})';
+      '${lastHouseholdId == null ? '' : ', $lastHouseholdId'}'
+      '${themeScheme == null ? '' : ', $themeScheme'})';
 }

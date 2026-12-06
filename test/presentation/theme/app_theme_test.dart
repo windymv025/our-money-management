@@ -1,3 +1,4 @@
+import 'package:flex_color_scheme/flex_color_scheme.dart' show FlexScheme;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,10 +7,10 @@ import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_elevation.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
-import '../../support/design_md.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/theme_harness.dart';
 
@@ -50,20 +51,23 @@ const List<Type> _themeButtons = [
 
 void main() {
   group('OurMoneyApp follows the system brightness', () {
-    testWidgets('light system: light theme on surface #FAF8FF', (tester) async {
+    testWidgets('light system: light deepBlue theme on its surface', (
+      tester,
+    ) async {
       setUpTestView(tester);
       await tester.pumpWidget(appWithAuth(FakeAuthService.signedIn()));
       await tester.pumpAndSettle();
 
       final context = tester.element(find.byType(DestinationPage));
       expect(Theme.of(context).brightness, Brightness.light);
-      expect(_scaffoldBackground(tester), parseHexColor('#FAF8FF'));
-      expect(context.appColors.primary, parseHexColor('#0F766E'));
-      expect(context.appColors, AppColors.light);
+      final scheme = colorSchemeFor(FlexScheme.deepBlue, Brightness.light);
+      expect(_scaffoldBackground(tester), scheme.surface);
+      expect(context.appColors.primary, scheme.primary);
+      expect(context.appColors, AppColors.defaultLight);
       expect(context.appElevation, AppElevation.light);
     });
 
-    testWidgets('dark system: dark theme on surface-dark #061E1C', (
+    testWidgets('dark system: dark deepBlue theme on its surface', (
       tester,
     ) async {
       setUpTestView(tester, brightness: Brightness.dark);
@@ -72,9 +76,10 @@ void main() {
 
       final context = tester.element(find.byType(DestinationPage));
       expect(Theme.of(context).brightness, Brightness.dark);
-      expect(_scaffoldBackground(tester), parseHexColor('#061E1C'));
-      expect(context.appColors.primary, parseHexColor('#4FD1C0'));
-      expect(context.appColors, AppColors.dark);
+      final scheme = colorSchemeFor(FlexScheme.deepBlue, Brightness.dark);
+      expect(_scaffoldBackground(tester), scheme.surface);
+      expect(context.appColors.primary, scheme.primary);
+      expect(context.appColors, AppColors.defaultDark);
       expect(context.appElevation, AppElevation.dark);
     });
 
@@ -98,8 +103,8 @@ void main() {
       test('maps the ColorScheme slots from the ${brightness.name} tokens', () {
         final theme = buildAppTheme(brightness);
         final colors = brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light;
+            ? AppColors.defaultDark
+            : AppColors.defaultLight;
         final scheme = theme.colorScheme;
 
         expect(theme.brightness, brightness);
@@ -251,8 +256,8 @@ void main() {
           setUpTestView(tester, brightness: brightness);
           await tester.pumpWidget(themedApp(home: _buttons()));
           final colors = brightness == Brightness.dark
-              ? AppColors.dark
-              : AppColors.light;
+              ? AppColors.defaultDark
+              : AppColors.defaultLight;
           final theme = Theme.of(tester.element(find.byType(FilledButton)));
 
           RoundedRectangleBorder rounded(double radius, [BorderSide? side]) =>

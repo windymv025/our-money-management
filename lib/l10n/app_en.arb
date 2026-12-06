@@ -960,5 +960,22 @@
   "categoryIconGroupOther": "Other",
   "@categoryIconGroupOther": {
     "description": "Group of the category icon picker."
-  }
+  },
+  "settingsColorThemeRow": "Color theme",
+  "colorThemeTitle": "Color theme",
+  "colorThemeDefaultLabel": "Default",
+  "colorThemePremiumLabel": "Premium · coming soon",
+  "colorThemePremiumSheetTitle": "Premium themes",
+  "colorThemePremiumSheetBody": "This theme belongs to a paid plan, coming soon. For now you can use the 5 free themes.",
+  "colorThemeNameDeepBlue": "Deep Blue",
+  "colorThemeNameBigStone": "Big Stone",
+  "colorThemeNameMoney": "Money",
+  "colorThemeNameIndigoM3": "Indigo",
+  "colorThemeNameSakura": "Sakura",
+  "colorThemeNameMandyRed": "Mandy Red",
+  "colorThemeNameJungle": "Jungle",
+  "colorThemeNameGold": "Gold",
+  "colorThemeNameDeepPurple": "Deep Purple",
+  "colorThemeNameOuterSpace": "Outer Space",
+  "colorThemeNameBarossa": "Barossa"
 }

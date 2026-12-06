@@ -153,7 +153,7 @@ void main() {
       find.descendant(of: find.byType(MoneyText), matching: find.byType(Text)),
     );
 
-    final colors = AppColors.light;
+    final colors = AppColors.defaultLight;
 
     const table = <(int, AmountTone, String, String)>[
       (392000, AmountTone.expense, '−392.000$nbsp₫', 'expense-text'),
@@ -268,7 +268,7 @@ void main() {
       );
       final context = tester.element(find.byType(MoneyText));
       expect(shown(tester).style?.color, context.appColors.expenseText);
-      expect(shown(tester).style?.color, AppColors.dark.expenseText);
+      expect(shown(tester).style?.color, AppColors.defaultDark.expenseText);
     });
   });
 }

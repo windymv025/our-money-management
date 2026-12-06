@@ -143,7 +143,7 @@ void main() {
       ),
     );
 
-    final colors = AppColors.light;
+    final colors = AppColors.defaultLight;
     expect(
       tester.getSize(_chip('coffee')).height,
       greaterThanOrEqualTo(templateChipMinHeight),

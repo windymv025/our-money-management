@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/presentation/theme/color_themes.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// The DESIGN colours of the current brightness, read through the base token
@@ -35,7 +36,46 @@ class AppColors extends ThemeExtension<AppColors> {
     suffix: darkTokenSuffix,
   );
 
+  /// [light] with the brand and surface colours of the default colour theme
+  /// ([defaultColorScheme], deepBlue): what the app shows before the user
+  /// chooses a theme.
+  static final AppColors defaultLight = light.withColorScheme(
+    colorSchemeFor(defaultColorScheme, Brightness.light),
+  );
+
+  /// [dark] with the brand and surface colours of the default colour theme.
+  static final AppColors defaultDark = dark.withColorScheme(
+    colorSchemeFor(defaultColorScheme, Brightness.dark),
+  );
+
   final Map<String, Color> _colors;
+
+  /// These colours with the brand and surface tokens taken from [scheme], the
+  /// [ColorScheme] of the chosen colour theme (Story 1.11). The meaning
+  /// tokens (Income, Expense, Transfer, Pending, error, charts, scrim) and
+  /// `secondary` stay as they are.
+  AppColors withColorScheme(ColorScheme scheme) => copyWith(
+    colors: {
+      'primary': scheme.primary,
+      'on-primary': scheme.onPrimary,
+      'primary-container': scheme.primaryContainer,
+      'on-primary-container': scheme.onPrimaryContainer,
+      'primary-fixed': scheme.primaryFixed,
+      'on-primary-fixed-variant': scheme.onPrimaryFixedVariant,
+      'surface': scheme.surface,
+      'surface-container-lowest': scheme.surfaceContainerLowest,
+      'surface-container-low': scheme.surfaceContainerLow,
+      'surface-container': scheme.surfaceContainer,
+      'surface-container-high': scheme.surfaceContainerHigh,
+      'surface-container-highest': scheme.surfaceContainerHighest,
+      'on-surface': scheme.onSurface,
+      'on-surface-variant': scheme.onSurfaceVariant,
+      'outline': scheme.outline,
+      'outline-variant': scheme.outlineVariant,
+      'inverse-surface': scheme.inverseSurface,
+      'inverse-on-surface': scheme.onInverseSurface,
+    },
+  );
 
   /// The base token names, in DESIGN order.
   Iterable<String> get keys => _colors.keys;

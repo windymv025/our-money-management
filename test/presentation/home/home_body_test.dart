@@ -308,7 +308,7 @@ void main() {
         _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))).first,
       );
       expect(figure.style!.fontSize, AppTypography.currencyDisplay.fontSize);
-      expect(figure.style!.color, AppColors.light.primary);
+      expect(figure.style!.color, AppColors.defaultLight.primary);
     });
 
     testWidgets('the income and expense tiles: an unsigned 0 in on-surface, '
@@ -324,7 +324,7 @@ void main() {
       expect(zeros, hasLength(3));
       // The remaining figure first, then the two tiles.
       for (final tile in zeros.skip(1)) {
-        expect(tile.style!.color, AppColors.light.onSurface);
+        expect(tile.style!.color, AppColors.defaultLight.onSurface);
       }
       expect(find.semantics.byLabel(RegExp(r'^Thu\s+0 đồng$')), findsOneWidget);
       expect(find.semantics.byLabel(RegExp(r'^Chi\s+0 đồng$')), findsOneWidget);
@@ -354,9 +354,9 @@ void main() {
       );
       Color colorOf(String text) =>
           tester.widget<Text>(_inPeriodCard(find.text(text))).style!.color!;
-      expect(colorOf('+5.000.000 ₫'), AppColors.light.incomeText);
-      expect(colorOf('−392.000 ₫'), AppColors.light.expenseText);
-      expect(colorOf('4.608.000 ₫'), AppColors.light.primary);
+      expect(colorOf('+5.000.000 ₫'), AppColors.defaultLight.incomeText);
+      expect(colorOf('−392.000 ₫'), AppColors.defaultLight.expenseText);
+      expect(colorOf('4.608.000 ₫'), AppColors.defaultLight.primary);
     });
 
     testWidgets('the owner sees "Chưa có Tài khoản tiền" with "Tạo Tài khoản '
@@ -457,7 +457,7 @@ void main() {
           );
           expect(icon.size, quickRecordIconSize);
         }
-        final colors = AppColors.light;
+        final colors = AppColors.defaultLight;
         expect(
           tester
               .widget<Icon>(
@@ -548,7 +548,7 @@ void main() {
         );
         expect(icon.icon, Symbols.swap_horiz_rounded);
         expect(icon.size, quickRecordIconSize);
-        expect(icon.color, AppColors.light.transfer);
+        expect(icon.color, AppColors.defaultLight.transfer);
         // Opening S11 on the transfer tab: record_transfer_test.dart.
       });
     }
@@ -899,7 +899,7 @@ void main() {
 
     testWidgets('styles follow DESIGN.md', (tester) async {
       await _pumpHome(tester);
-      final colors = AppColors.light;
+      final colors = AppColors.defaultLight;
 
       final name = tester.widget<Text>(
         find.descendant(

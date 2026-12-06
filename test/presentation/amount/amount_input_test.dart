@@ -27,7 +27,7 @@ const String nbsp = ' ';
 final AppLocalizations vi = lookupAppLocalizations(const Locale('vi'));
 final AppLocalizations en = lookupAppLocalizations(const Locale('en'));
 
-final AppColors colors = AppColors.light;
+final AppColors colors = AppColors.defaultLight;
 
 /// An [AmountInput] over an [AmountKeypad], both on [controller].
 Future<void> _pump(
