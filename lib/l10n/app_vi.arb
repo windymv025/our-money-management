@@ -5158,5 +5158,29 @@
         "type": "String"
       }
     }
+  },
+  "creditCardDueLabel": "Số phải trả",
+  "@creditCardDueLabel": {
+    "description": "Credit card details: label of the amount to pay for the last closed statement."
+  },
+  "creditCardDueExplain": "Chi tiêu từ {start} đến {end}: {spend}. Hạn trả: {due}.",
+  "@creditCardDueExplain": {
+    "description": "Credit card details: explanation under the amount to pay: the cycle, its spending and the due date.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "spend": {"type": "String"}, "due": {"type": "String"}}
+  },
+  "creditCardDuePart": "Đã trả từ sau ngày {end}: {paid}.",
+  "@creditCardDuePart": {
+    "description": "Credit card details: what was already paid after the statement closed.",
+    "placeholders": {"paid": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "creditCardDueNone": "Không có khoản nào phải trả cho kỳ sao kê chốt ngày {end}.",
+  "@creditCardDueNone": {
+    "description": "Credit card details: shown when nothing is due for the last closed statement.",
+    "placeholders": {"end": {"type": "String"}}
+  },
+  "creditCardPayButton": "Trả {amount} từ {account}",
+  "@creditCardPayButton": {
+    "description": "Credit card details: button that opens a transfer from the paying account to the card.",
+    "placeholders": {"amount": {"type": "String"}, "account": {"type": "String"}}
   }
 }

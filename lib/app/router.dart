@@ -246,13 +246,37 @@ abstract final class AppRoutes {
   /// The location of S11 for a new transaction of [kind], filled from
   /// template [templateId] when given:
   /// `/transaction/new/<kind>[?template=<id>]`.
-  static String newTransaction(TransactionKind kind, {String? templateId}) =>
-      Uri(
-        path: '/transaction/new/${kind.wireName}',
-        queryParameters: templateId == null
-            ? null
-            : {transactionTemplateParameter: templateId},
-      ).toString();
+  ///
+  /// With [fromAccountId], [toAccountId] and [amountMinor] (Story 7.2, paying
+  /// a credit card) the transfer starts with those sides and that amount in
+  /// minor units: `?from=<id>&to=<id>&amount=<minor>`.
+  static String newTransaction(
+    TransactionKind kind, {
+    String? templateId,
+    String? fromAccountId,
+    String? toAccountId,
+    int? amountMinor,
+  }) {
+    final query = <String, String>{
+      transactionTemplateParameter: ?templateId,
+      transactionFromParameter: ?fromAccountId,
+      transactionToParameter: ?toAccountId,
+      if (amountMinor != null) transactionAmountParameter: '$amountMinor',
+    };
+    return Uri(
+      path: '/transaction/new/${kind.wireName}',
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
+  }
+
+  /// Query parameter of the source account S11 starts a transfer with.
+  static const String transactionFromParameter = 'from';
+
+  /// Query parameter of the destination account S11 starts a transfer with.
+  static const String transactionToParameter = 'to';
+
+  /// Query parameter of the amount (minor units) S11 starts a transfer with.
+  static const String transactionAmountParameter = 'amount';
 
   /// The kind of S11 for the path parameter [value]: the kind it names
   /// (`income`, `transfer`), otherwise expense.
@@ -458,6 +482,7 @@ List<RouteBase> appRoutes() => [
       ),
       templateId:
           state.uri.queryParameters[AppRoutes.transactionTemplateParameter],
+      transferPrefill: _transferPrefillOf(state.uri.queryParameters),
     ),
   ),
   GoRoute(
@@ -858,4 +883,20 @@ GoRouter router(Ref ref) {
     signingOut.dispose();
   });
   return router;
+}
+
+/// The transfer prefill of the query of S11 (Story 7.2), or `null` when it
+/// names no account and no amount.
+TransferPrefill? _transferPrefillOf(Map<String, String> query) {
+  final from = query[AppRoutes.transactionFromParameter];
+  final to = query[AppRoutes.transactionToParameter];
+  final amount = int.tryParse(
+    query[AppRoutes.transactionAmountParameter] ?? '',
+  );
+  if (from == null && to == null && amount == null) return null;
+  return TransferPrefill(
+    fromAccountId: from,
+    toAccountId: to,
+    amountMinor: amount,
+  );
 }

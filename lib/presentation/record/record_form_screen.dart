@@ -127,6 +127,7 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.panel = false,
     this.transactionId,
     this.templateId,
+    this.transferPrefill,
   });
 
   /// The tab it opens on (a draft wins over it); ignored when editing.
@@ -142,8 +143,30 @@ class RecordFormScreen extends ConsumerStatefulWidget {
   /// editing.
   final String? templateId;
 
+  /// The sides and amount a new transfer starts with (Story 7.2, paying a
+  /// credit card), or `null`; ignored when editing or from a template.
+  final TransferPrefill? transferPrefill;
+
   @override
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
+}
+
+/// What a new transfer starts with when S11 opens to pay a credit card
+/// (Story 7.2): the paying account, the card and an amount in minor units
+/// that stays editable. A side or amount that cannot be used is left out.
+@immutable
+final class TransferPrefill {
+  /// Creates the prefill.
+  const new({this.fromAccountId, this.toAccountId, this.amountMinor});
+
+  /// The source account, or `null`.
+  final String? fromAccountId;
+
+  /// The destination account, or `null`.
+  final String? toAccountId;
+
+  /// The amount in the minor unit of the source's currency, or `null`.
+  final int? amountMinor;
 }
 
 /// The values of the form compared to tell whether it has data.
@@ -413,6 +436,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeFromTemplate(snapshot, household, template);
       return;
     }
+    final transferPrefill = widget.transferPrefill;
+    if (transferPrefill != null) {
+      _initializeFromTransferPrefill(snapshot, household, transferPrefill);
+      return;
+    }
     final draft = _draft;
     var expression = '';
     var note = '';
@@ -563,6 +591,45 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = ref.read(appClockProvider)();
     _tags = prefill.tags;
     _note.text = prefill.note;
+    _note.addListener(_textChanged);
+    _fee.addListener(_textChanged);
+    _initial = _values;
+  }
+
+  /// Fills the form as a new transfer from [prefill] (Story 7.2), once: the
+  /// source and destination while a new transaction may use them, the amount
+  /// while the source has one and it is above 0; the day and time of now.
+  /// The amount stays editable. With an amount, nothing takes the focus and
+  /// the keypad stays closed.
+  void _initializeFromTransferPrefill(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    TransferPrefill prefill,
+  ) {
+    _kind = TransactionKind.transfer;
+    final fromId = prefill.fromAccountId;
+    final from = fromId == null ? null : pickableAccount(snapshot, fromId);
+    final toId = prefill.toAccountId;
+    final to = toId == null || toId == from?.id
+        ? null
+        : pickableAccount(snapshot, toId);
+    final currency = from?.currency ?? household.mainCurrency;
+    final minor = prefill.amountMinor;
+    _amount = AmountInputController(
+      currency: currency,
+      initial: from != null && minor != null && minor > 0
+          ? Money(minor, currency)
+          : null,
+    )..addListener(_amountChanged);
+    _focusAmount = _amount!.expression.isEmpty;
+    _keypadOpen = _focusAmount;
+    _accountId = from?.id;
+    _toAccountId = to?.id;
+    _feeCategoryId = defaultFeeCategoryId(
+      snapshot,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    _when = ref.read(appClockProvider)();
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
     _initial = _values;

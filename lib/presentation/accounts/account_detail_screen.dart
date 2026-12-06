@@ -11,12 +11,14 @@ import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
@@ -30,6 +32,8 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -193,7 +197,13 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     final labels = _Labels(l10n, language, startDay, account.currency);
 
     final header = <Widget>[
-      _AccountHeader(account: account, snapshot: snapshot, language: language),
+      _AccountHeader(
+        account: account,
+        snapshot: snapshot,
+        language: language,
+        today: today,
+        canPay: current.can(HouseholdPermission.recordTransactions),
+      ),
       if (canManage) ...[
         const SizedBox(height: AppSpacing.spaceSm),
         Wrap(
@@ -459,11 +469,17 @@ class _AccountHeader extends StatelessWidget {
     required this.account,
     required this.snapshot,
     required this.language,
+    required this.today,
+    required this.canPay,
   });
 
   final Account account;
   final LedgerSnapshot snapshot;
   final AppLanguage language;
+  final CalendarDay today;
+
+  /// Whether the member may record transfers (the "Trả" button).
+  final bool canPay;
 
   @override
   Widget build(BuildContext context) {
@@ -533,6 +549,14 @@ class _AccountHeader extends StatelessWidget {
             account: account,
             snapshot: snapshot,
             language: language,
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardDue(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+            today: today,
+            canPay: canPay,
           ),
           const SizedBox(height: AppSpacing.spaceSmMd),
           _CreditCardBlock(account: account, snapshot: snapshot),
@@ -617,6 +641,112 @@ class _CreditCardDebt extends StatelessWidget {
           key: const ValueKey('account-detail-debt-explain'),
           style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
         ),
+      ],
+    );
+  }
+}
+
+/// "Số phải trả" of a credit card (Story 7.2): what is still to pay for the
+/// last closed statement, with its cycle, spending and due date, and the
+/// button "Trả (amount) từ (account)" that opens S11 as a transfer from the
+/// paying account to the card. Nothing without a statement day and due day.
+class _CreditCardDue extends StatelessWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+    required this.today,
+    required this.canPay,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+  final CalendarDay today;
+  final bool canPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final statement = creditCardStatement(account, snapshot, today);
+    if (statement == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final due = statement.amountDue;
+    String day(CalendarDay d) => formatDay(d.year, d.month, d.day, language);
+    final payingId = account.payingAccountId;
+    final paying = payingId == null ? null : snapshot.account(payingId);
+    final showPay =
+        canPay && due.minor > 0 && paying != null && paying.deletedAt == null;
+    return Column(
+      key: const ValueKey('account-detail-due'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.creditCardDueLabel,
+                style: AppTypography.labelMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              MoneyText(
+                due,
+                language: language,
+                style: AppTypography.currencyDisplay.copyWith(
+                  color: colors.onSurface,
+                ),
+                semanticsLabel: spokenMoney(l10n, language, due),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space2xs),
+        Text(
+          due.minor == 0
+              ? l10n.creditCardDueNone(day(statement.cycleEnd))
+              : l10n.creditCardDueExplain(
+                  day(statement.cycleStart),
+                  day(statement.cycleEnd),
+                  formatMoney(statement.spend, language),
+                  day(statement.dueDate),
+                ),
+          key: const ValueKey('account-detail-due-explain'),
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+        ),
+        if (statement.paid.minor > 0 && due.minor > 0)
+          Text(
+            l10n.creditCardDuePart(
+              formatMoney(statement.paid, language),
+              day(statement.cycleEnd),
+            ),
+            key: const ValueKey('account-detail-due-paid'),
+            style: AppTypography.bodySm.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        if (showPay) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          FilledButton.icon(
+            key: const ValueKey('account-detail-pay'),
+            onPressed: () => unawaited(
+              openRecordForm(
+                context,
+                kind: TransactionKind.transfer,
+                transferPrefill: TransferPrefill(
+                  fromAccountId: paying.id,
+                  toAccountId: account.id,
+                  amountMinor: due.minor,
+                ),
+              ),
+            ),
+            icon: const Icon(Symbols.payments_rounded),
+            label: Text(
+              l10n.creditCardPayButton(formatMoney(due, language), paying.name),
+            ),
+          ),
+        ],
       ],
     );
   }

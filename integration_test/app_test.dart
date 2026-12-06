@@ -45,6 +45,7 @@ import 'package:our_money/data/firestore/sync/sync_marks.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -7718,6 +7719,45 @@ Future<void> _creditCard(
     findsOneWidget,
   );
   await takeScreenshot(binding, tester, '27b-credit-card-detail');
+
+  // 2b. Story 7.2: spend on the last closing date is Số phải trả; the button
+  // opens S11 as a transfer Ví E2E -> card with the amount.
+  final now = CalendarDay.localDateOf(DateTime.now());
+  var closing = CalendarDay(
+    now.year,
+    now.month,
+    statementDateIn(now.year, now.month, 2),
+  );
+  if (!closing.isBefore(now)) {
+    closing = CalendarDay(
+      now.year,
+      now.month - 1,
+      statementDateIn(now.year, now.month - 1, 2),
+    );
+  }
+  await _writeTransactionOnServer(
+    householdId,
+    id: newId(),
+    accountId: visa.id,
+    categoryId: category.id,
+    amount: 700000,
+    day: closing,
+  );
+  final pay = find.byKey(const ValueKey('account-detail-pay'));
+  await _pumpUntilFound(tester, pay);
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('account-detail-due')),
+      matching: find.text(plain(700000)),
+    ),
+    findsWidgets,
+  );
+  await takeScreenshot(binding, tester, '27c-credit-card-due');
+  await _tap(tester, pay);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  await takeScreenshot(binding, tester, '27d-credit-card-pay');
+  await _tap(tester, find.byIcon(Symbols.close_rounded));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
 
   // 3. Delete the card from S25 so later steps are unchanged.
   await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));

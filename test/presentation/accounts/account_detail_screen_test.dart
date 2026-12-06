@@ -21,6 +21,7 @@ import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 
 import '../../support/book_harness.dart';
@@ -538,6 +539,7 @@ void main() {
         top('account-detail-card-block'),
         lessThan(top('account-detail-mode')),
       );
+      await _scrollTo(tester, _row('v1'));
       expect(_row('v1'), findsOneWidget);
       expect(_key('account-detail-adjust'), findsOneWidget);
     });
@@ -559,6 +561,153 @@ void main() {
       );
       expect(find.text(vi.creditCardDebtNone), findsOneWidget);
       expect(find.text(vi.creditCardDebtExplain), findsNothing);
+    });
+  });
+
+  group('Số phải trả and the Trả button (Story 7.2)', () {
+    MemoryLedgerServer dueServer({int spend = 2500000, int paid = 0}) {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedTransaction(
+        server,
+        _at(
+          expense(
+            'spend',
+            amount: vnd(spend),
+            account: owned('visa'),
+            categoryId: bookFoodId,
+            createdBy: 'test-uid',
+          ),
+          CalendarDay(2026, 11, 10),
+          12,
+        ),
+      );
+      if (paid > 0) {
+        seedTransaction(
+          server,
+          _at(
+            transfer(
+              'pay',
+              amount: vnd(paid),
+              from: owned(bookBankId),
+              to: owned('visa'),
+              createdBy: 'test-uid',
+            ),
+            CalendarDay(2026, 11, 22),
+            12,
+          ),
+        );
+      }
+      return server;
+    }
+
+    testWidgets('shows the amount, its explanation and the button under '
+        'Dư nợ', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(2500000)),
+        ),
+        findsWidgets,
+      );
+      expect(find.text(vi.creditCardDueLabel), findsOneWidget);
+      expect(
+        find.text(
+          vi.creditCardDueExplain(
+            '21/10/2026',
+            '20/11/2026',
+            _money(2500000),
+            '05/12/2026',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(vi.creditCardPayButton(_money(2500000), 'Techcombank')),
+        findsOneWidget,
+      );
+      double top(String key) => tester.getTopLeft(_key(key)).dy;
+      expect(top('account-detail-debt'), lessThan(top('account-detail-due')));
+      expect(
+        top('account-detail-due'),
+        lessThan(top('account-detail-card-block')),
+      );
+    });
+
+    testWidgets('a part payment lowers it', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(paid: 1000000),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(1500000)),
+        ),
+        findsWidgets,
+      );
+      expect(_key('account-detail-due-paid'), findsOneWidget);
+    });
+
+    testWidgets('nothing due: no button and a line saying so', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(paid: 2500000),
+      );
+
+      expect(_key('account-detail-pay'), findsNothing);
+      expect(find.text(vi.creditCardDueNone('20/11/2026')), findsOneWidget);
+    });
+
+    testWidgets('a viewer cannot pay', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        role: HouseholdRole.viewer,
+        server: dueServer(),
+      );
+
+      expect(_key('account-detail-due'), findsOneWidget);
+      expect(_key('account-detail-pay'), findsNothing);
+    });
+
+    testWidgets('the button opens S11 as a transfer with the amount', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(),
+      );
+
+      await _tapShown(tester, _key('account-detail-pay'));
+
+      final form = tester.widget<RecordFormScreen>(
+        find.byType(RecordFormScreen),
+      );
+      expect(form.kind, TransactionKind.transfer);
+      expect(form.transferPrefill?.fromAccountId, bookBankId);
+      expect(form.transferPrefill?.toAccountId, 'visa');
+      expect(form.transferPrefill?.amountMinor, 2500000);
     });
   });
 

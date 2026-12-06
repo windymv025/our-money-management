@@ -33,15 +33,26 @@ Future<void> openRecordForm(
   required TransactionKind kind,
   FocusNode? returnFocus,
   String? templateId,
+  TransferPrefill? transferPrefill,
 }) async {
   if (windowClassOf(context) == WindowClass.expanded) {
     await showDialog<void>(
       context: context,
-      builder: (_) => RecordFormPanel(kind: kind, templateId: templateId),
+      builder: (_) => RecordFormPanel(
+        kind: kind,
+        templateId: templateId,
+        transferPrefill: transferPrefill,
+      ),
     );
   } else {
     await context.push<void>(
-      AppRoutes.newTransaction(kind, templateId: templateId),
+      AppRoutes.newTransaction(
+        kind,
+        templateId: templateId,
+        fromAccountId: transferPrefill?.fromAccountId,
+        toAccountId: transferPrefill?.toAccountId,
+        amountMinor: transferPrefill?.amountMinor,
+      ),
     );
   }
   if (returnFocus != null && returnFocus.context != null) {
@@ -87,6 +98,7 @@ class RecordFormPanel extends StatelessWidget {
     required this.kind,
     this.transactionId,
     this.templateId,
+    this.transferPrefill,
   });
 
   /// The tab the form opens on.
@@ -97,6 +109,9 @@ class RecordFormPanel extends StatelessWidget {
 
   /// The template a new transaction starts from, or `null`.
   final String? templateId;
+
+  /// The sides and amount a new transfer starts with, or `null`.
+  final TransferPrefill? transferPrefill;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +152,7 @@ class RecordFormPanel extends StatelessWidget {
                     panel: true,
                     transactionId: transactionId,
                     templateId: templateId,
+                    transferPrefill: transferPrefill,
                   ),
                 ),
               ),

@@ -995,5 +995,10 @@
   "creditCardBlockPaying": "Paid from: {account}",
   "creditCardBlockPayingGone": "No longer exists",
   "creditCardBlockStatement": "Statement closes: day {day}",
-  "creditCardBlockDue": "Payment due: day {day}"
+  "creditCardBlockDue": "Payment due: day {day}",
+  "creditCardDueLabel": "Amount to pay",
+  "creditCardDueExplain": "Spending from {start} to {end}: {spend}. Pay by {due}.",
+  "creditCardDuePart": "Already paid since {end}: {paid}.",
+  "creditCardDueNone": "Nothing is due for the statement closed on {end}.",
+  "creditCardPayButton": "Pay {amount} from {account}"
 }
