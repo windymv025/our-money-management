@@ -5,6 +5,7 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -368,6 +369,56 @@ final class TemplateChange extends LedgerChange {
 
   @override
   String toString() => 'TemplateChange(${op.wireName}, $id)';
+}
+
+/// A change to an installment plan (Story 7.3), always in the shared book.
+/// The app creates a plan together with its expense, in the same batch.
+final class InstallmentPlanChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [plan].
+  const new create(InstallmentPlan plan)
+    : op = WriteOp.create,
+      after = plan,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required InstallmentPlan this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [plan] (as stored).
+  const new delete(InstallmentPlan plan)
+    : op = WriteOp.delete,
+      after = plan,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored plan an update starts from; `null` for other operations.
+  final InstallmentPlan? before;
+
+  /// The plan to write: the new one for create and update, the stored one
+  /// for delete.
+  final InstallmentPlan after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InstallmentPlanChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'InstallmentPlanChange(${op.wireName}, $id)';
 }
 
 /// A change to the writer's private zone document

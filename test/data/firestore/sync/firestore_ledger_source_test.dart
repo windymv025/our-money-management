@@ -370,6 +370,7 @@ void main() {
         'history',
         'templates',
         'templates',
+        'installment_plans',
         'private',
       ]),
     );

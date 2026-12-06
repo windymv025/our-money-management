@@ -5,7 +5,9 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -852,6 +854,63 @@ void ledgerWriterContract(
       expect(doc['name'], 'Cà phê sáng');
       expect(doc['kind'], 'expense');
       _expectStamped(doc, h, deleted.single, WriteOp.delete);
+    });
+
+    define('an expense on a card and its installment plan are written in one '
+        'batch, then the plan is deleted (Story 7.3)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(
+        h,
+        clock,
+        account('V', type: AccountType.creditCard, statementDay: 20, dueDay: 5),
+      );
+      final expenseId = newId();
+      final plan = InstallmentPlan(
+        id: newId(),
+        transactionId: expenseId,
+        cardAccountId: 'V',
+        n: 6,
+        startCycle: CalendarDay(2027, 3, 20),
+        partAmount: vnd(2000000),
+      );
+      final batches = await _write(h, clock, [
+        LedgerOperation(
+          TransactionChange.create(
+            expense(expenseId, amount: vnd(12000000), account: owned('V')),
+          ),
+          companions: [InstallmentPlanChange.create(plan)],
+        ),
+      ]);
+      expect(batches, hasLength(1));
+      final batch = batches.single;
+      final tx = await _doc(h, 'transactions/$expenseId');
+      expect(tx['amount'], 12000000);
+      final doc = await _doc(h, 'installment_plans/${plan.id}');
+      expect(doc['transaction_id'], expenseId);
+      expect(doc['card_account_id'], 'V');
+      expect(doc['n'], 6);
+      expect(doc['start_cycle'], '2027-03-20');
+      expect(doc['part_amount'], 2000000);
+      expect(doc['currency'], 'VND');
+      expect(doc['created_by'], h.uid);
+      expect(doc['write_id'], tx['write_id']);
+      _expectStamped(doc, h, batch, WriteOp.create);
+      // Shared book only.
+      expect(
+        await h.serverDoc(
+          'private/${h.membershipId}/installment_plans/${plan.id}',
+        ),
+        isNull,
+      );
+
+      final deleted = await _write(h, clock, [
+        LedgerOperation(InstallmentPlanChange.delete(plan)),
+      ]);
+      final after = await _doc(h, 'installment_plans/${plan.id}');
+      expect(after['deleted_at'], deleted.single.editedAt);
+      expect(after['n'], 6);
+      _expectStamped(after, h, deleted.single, WriteOp.delete);
     });
 
     define('splits many operations into batches that fit the rules', () async {

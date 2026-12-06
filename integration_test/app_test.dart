@@ -7759,6 +7759,79 @@ Future<void> _creditCard(
   await _tap(tester, find.byIcon(Symbols.close_rounded));
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
 
+  // 2c. Story 7.3: an expense of 12.000.000 on the card paid in 6 months from
+  // S11: the Trả góp field is collapsed, opens, previews "6 × 2.000.000 ₫";
+  // saving writes the expense and one plan, and S26 lists the running plan.
+  await _tap(tester, find.byKey(const ValueKey('fab-record')));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  for (final key in [
+    AmountKey.ofDigit(1),
+    AmountKey.ofDigit(2),
+    AmountKey.tripleZero,
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(ValueKey('category-picker-${category.id}')),
+  );
+  await _tap(tester, find.byKey(ValueKey('category-picker-${category.id}')));
+  final only = find.byKey(const ValueKey('category-picker-only'));
+  if (only.evaluate().isNotEmpty) await _tap(tester, only);
+  await _tap(tester, find.byKey(const ValueKey('record-form-account')));
+  await _pumpUntilFound(tester, find.byType(AccountPickerSheet));
+  await _tap(tester, find.byKey(ValueKey('account-picker-${visa.id}')));
+  final installment = find.byKey(const ValueKey('record-form-installment'));
+  await _pumpUntilFound(tester, installment);
+  expect(
+    find.byKey(const ValueKey('record-form-installment-months')),
+    findsNothing,
+  );
+  await _tap(tester, installment);
+  await tester.enterText(
+    find.byKey(const ValueKey('record-form-installment-months')),
+    '6',
+  );
+  await tester.pumpAndSettle();
+  expect(
+    find.text(l10n.recordInstallmentPreview(6, plain(2000000))),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '27e-installment-form');
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _pumpUntil(
+    tester,
+    () => container
+        .read(ledgerStoreProvider)!
+        .current
+        .snapshot
+        .installmentPlans
+        .isNotEmpty,
+  );
+  final plan = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .installmentPlans
+      .single;
+  expect(plan.cardAccountId, visa.id);
+  expect(plan.n, 6);
+  expect(plan.partAmount, const Money(2000000, 'VND'));
+  final planFields = await _readDocument(
+    '$householdsCollection/$householdId/installment_plans/${plan.id}',
+  );
+  expect(planFields['n']?['integerValue'], '6');
+  expect(planFields['part_amount']?['integerValue'], '2000000');
+  expect(planFields['card_account_id']?['stringValue'], visa.id);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('account-detail-installments')),
+  );
+  await takeScreenshot(binding, tester, '27f-installment-running');
+
   // 3. Delete the card from S25 so later steps are unchanged.
   await _tap(tester, find.byKey(const ValueKey('account-detail-edit')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));

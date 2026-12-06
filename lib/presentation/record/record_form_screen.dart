@@ -7,7 +7,9 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -15,6 +17,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/household/private_fund_targets.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
@@ -204,6 +207,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   String? _toMemberFund;
   String? _feeCategoryId;
   bool _feeExpanded = false;
+
+  /// The number of months of "Trả góp" as typed (Story 7.3).
+  final TextEditingController _installments = TextEditingController();
+  bool _installmentExpanded = false;
   DateTime _when = DateTime(2000);
   List<String> _tags = const [];
   bool _keypadOpen = true;
@@ -234,6 +241,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     super.initState();
     _noteFocus.addListener(_textFieldFocusChanged);
     _feeFocus.addListener(_textFieldFocusChanged);
+    _installments.addListener(_rebuild);
     _amountFocus.addListener(_amountFocusChanged);
     _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
     // Editing leaves the draft of a new transaction alone.
@@ -242,6 +250,34 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(recordDraftCheckedProvider.notifier).markChecked();
     });
+  }
+
+  /// The credit card the new expense is on when the "Trả góp" field shows
+  /// (Story 7.3): a new expense on a shared card with a statement day;
+  /// `null` for anything else.
+  Account? _installmentCard(LedgerSnapshot snapshot) {
+    final accountId = _accountId;
+    if (_editing || _kind != TransactionKind.expense || accountId == null) {
+      return null;
+    }
+    final account = snapshot.account(accountId);
+    if (account == null ||
+        account.type != AccountType.creditCard ||
+        account.visibility is! SharedVisibility ||
+        !isValidCreditCardDay(account.statementDay)) {
+      return null;
+    }
+    return account;
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  /// The months typed in "Trả góp", or `null` when nothing is typed.
+  int? get _installmentCount {
+    final text = _installments.text.trim();
+    return text.isEmpty ? null : int.tryParse(text) ?? 0;
   }
 
   /// Whether the form edits a saved transaction.
@@ -356,6 +392,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeFocus.dispose();
     _note.dispose();
     _fee.dispose();
+    _installments.dispose();
     super.dispose();
   }
 
@@ -1082,6 +1119,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     if (_kind != TransactionKind.transfer) {
       if (_categoryId == null) return l10n.recordPickCategory;
       if (_accountId == null) return l10n.recordPickAccount;
+      final count = _installmentCount;
+      if (count != null && _installmentCard(snapshot) != null) {
+        if (!isValidInstallmentCount(count)) {
+          return l10n.recordInstallmentInvalid;
+        }
+        if (money.minor <= 0) return l10n.recordTransferAmountPositive;
+      }
       return null;
     }
     if (money.minor <= 0) return l10n.recordTransferAmountPositive;
@@ -1214,6 +1258,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         occurredAt: occurredAt,
         note: _note.text,
         tags: _tags,
+        installmentCount: _installmentCard(snapshot) == null
+            ? null
+            : _installmentCount,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1347,6 +1394,40 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               ),
       ),
     );
+  }
+
+  /// What the collapsed "Trả góp" says: the months, or "Không trả góp".
+  String _installmentSummary(AppLocalizations l10n) {
+    final count = _installmentCount;
+    return count != null && isValidInstallmentCount(count)
+        ? l10n.recordInstallmentSummary(count)
+        : l10n.recordInstallmentNone;
+  }
+
+  /// "6 × 2.000.000 ₫" for [money] over the months typed, with the first
+  /// part when the remainder makes it larger; `null` while the months or
+  /// the amount are not valid.
+  String? _installmentPreview(
+    AppLocalizations l10n,
+    AppLanguage language,
+    Money? money,
+  ) {
+    final count = _installmentCount;
+    if (count == null ||
+        !isValidInstallmentCount(count) ||
+        money == null ||
+        money.minor <= 0) {
+      return null;
+    }
+    final parts = splitInstallments(money, count);
+    final part = formatMoney(parts.last, language);
+    return parts.first == parts.last
+        ? l10n.recordInstallmentPreview(count, part)
+        : l10n.recordInstallmentPreviewFirst(
+            count,
+            part,
+            formatMoney(parts.first, language),
+          );
   }
 
   /// What the collapsed "Phí" says: "Phí 3.300 ₫ · Phí", "Phí 3.300 ₫"
@@ -1587,6 +1668,21 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
             ),
           ),
+          if (_installmentCard(snapshot) != null) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            RecordInstallmentField(
+              expanded: _installmentExpanded,
+              summary: _installmentSummary(l10n),
+              onToggle: enabled
+                  ? () => setState(
+                      () => _installmentExpanded = !_installmentExpanded,
+                    )
+                  : null,
+              monthsController: _installments,
+              preview: _installmentPreview(l10n, language, money),
+              enabled: enabled,
+            ),
+          ],
           if (transfer) ...[
             const SizedBox(height: AppSpacing.spaceSm),
             RecordFeeField(

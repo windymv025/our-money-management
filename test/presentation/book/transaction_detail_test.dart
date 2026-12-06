@@ -13,9 +13,12 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -52,6 +55,10 @@ const ValueKey<String> _privateReason = ValueKey(
   'transaction-detail-private-reason',
 );
 const ValueKey<String> _pinPending = ValueKey('transaction-detail-pin-pending');
+
+const ValueKey<String> _installmentBlock = ValueKey(
+  'transaction-detail-installment',
+);
 
 final Finder _detail = find.byType(TransactionDetailView);
 
@@ -90,6 +97,75 @@ void main() {
           bookLedger([_taggedExpense, bookIncome, bookTransfer, bookFee]),
         ),
   );
+
+  group('Trả góp (Story 7.3)', () {
+    final fridge = expense(
+      'tx-fridge',
+      amount: vnd(12000000),
+      categoryId: bookFoodId,
+      account: owned('visa'),
+      occurredOn: CalendarDay(2026, 11, 10),
+      occurredAt: localAt(CalendarDay(2026, 11, 10), 12),
+      createdBy: 'test-uid',
+    ).copyWith(editedAt: localAt(CalendarDay(2026, 11, 10), 12, 1));
+    final visa = account(
+      'visa',
+      name: 'Visa',
+      type: AccountType.creditCard,
+      statementDay: 20,
+      dueDay: 5,
+    );
+    final plan = InstallmentPlan(
+      id: 'plan-1',
+      transactionId: 'tx-fridge',
+      cardAccountId: 'visa',
+      n: 6,
+      startCycle: CalendarDay(2026, 11, 20),
+      partAmount: vnd(2000000),
+    );
+
+    TestLedger ledgerWith(List<InstallmentPlan> plans) => TestLedger(
+      LedgerSnapshot(
+        accounts: [...bookAccounts, visa],
+        categories: bookCategories,
+        transactions: [fridge],
+        installmentPlans: plans,
+      ),
+    );
+
+    testWidgets('an expense with a plan shows the block "đã trả x/n · Còn '
+        'lại X trên Y"', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-fridge',
+        ledger: ledgerWith([plan]),
+      );
+      expect(find.byKey(_installmentBlock), findsOneWidget);
+      expect(find.text(vi.installmentBlockTitle), findsOneWidget);
+      String money(int minor) =>
+          formatMoney(Money(minor, 'VND'), AppLanguage.vi);
+      expect(
+        find.text(
+          vi.installmentProgress(1, 6, money(10000000), money(12000000)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an expense with a deleted plan has no block', (tester) async {
+      await pumpBook(
+        tester,
+        location: '/book/transaction/tx-fridge',
+        ledger: ledgerWith([plan.withDeletedAt(DateTime.utc(2026, 11, 11))]),
+      );
+      expect(find.byKey(_installmentBlock), findsNothing);
+    });
+
+    testWidgets('an expense without a plan has no block', (tester) async {
+      await pumpBook(tester, location: '/book/transaction/tx-chi');
+      expect(find.byKey(_installmentBlock), findsNothing);
+    });
+  });
 
   testWidgets('an expense: the amount, the kind, then every field read as '
       '"label, value"', (tester) async {

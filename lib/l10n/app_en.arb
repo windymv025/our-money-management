@@ -1000,5 +1000,17 @@
   "creditCardDueExplain": "Spending from {start} to {end}: {spend}. Pay by {due}.",
   "creditCardDuePart": "Already paid since {end}: {paid}.",
   "creditCardDueNone": "Nothing is due for the statement closed on {end}.",
-  "creditCardPayButton": "Pay {amount} from {account}"
+  "creditCardPayButton": "Pay {amount} from {account}",
+  "recordInstallmentLabel": "Installments",
+  "recordInstallmentNone": "No installments",
+  "recordInstallmentMonthsLabel": "Months",
+  "recordInstallmentSummary": "{months} months",
+  "recordInstallmentPreview": "{months} × {part}",
+  "recordInstallmentPreviewFirst": "{months} × {part}, first part {first}",
+  "recordInstallmentInvalid": "Installments run from 2 to 60 months.",
+  "installmentBlockTitle": "Installments",
+  "installmentProgress": "paid {paid}/{n} · {remaining} left of {total}",
+  "installmentPart": "Per period: {part}",
+  "installmentDone": "Fully paid",
+  "installmentRunningTitle": "Running installments"
 }

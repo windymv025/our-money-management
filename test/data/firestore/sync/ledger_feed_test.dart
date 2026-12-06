@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
@@ -11,9 +12,11 @@ import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -1083,6 +1086,81 @@ void main() {
       expect(feed.state.privateZone, isNotNull);
       feed.apply(channel, _server(const []));
       expect(feed.state.privateZone, isNull);
+    });
+  });
+
+  group('installment plans (Story 7.3)', () {
+    const channel = LedgerChannel.sharedInstallmentPlans;
+    final plan = InstallmentPlan(
+      id: 'P',
+      transactionId: 'T',
+      cardAccountId: 'V',
+      n: 6,
+      startCycle: CalendarDay(2027, 3, 20),
+      partAmount: vnd(2000000),
+    );
+
+    RawLedgerDoc planDoc(
+      String id, {
+      required int micros,
+      int n = 6,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        InstallmentPlanDto.fromPlan(
+          InstallmentPlan(
+            id: id,
+            transactionId: 'T',
+            cardAccountId: 'V',
+            n: n,
+            startCycle: CalendarDay(2027, 3, 20),
+            partAmount: vnd(2000000),
+          ),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads plans with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([planDoc('P', micros: 100)]));
+      expect(feed.state.installmentPlans['P'], plan);
+      expect(feed.state.installmentPlanStamps['P'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([planDoc('P', micros: 200, n: 12, writeId: 'w2')]),
+      );
+      expect(feed.state.installmentPlans['P']!.n, 12);
+      expect(feed.state.installmentPlanStamps['P'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable plan is left out, reported with the collection '
+        'only, and removes a known one', () async {
+      feed
+        ..apply(channel, _server([planDoc('P', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('P', {'id': 'P', 'n': 6}, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.installmentPlans, isEmpty);
+      expect(feed.state.installmentPlanStamps, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(installment_plans)',
+      );
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/installment_plans');
+      expect(channelCollection(channel), 'installment_plans');
+      expect(channel.isPrivate, isFalse);
     });
   });
 }

@@ -5,9 +5,11 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -759,6 +761,77 @@ void main() {
       );
       await pumpEventQueue();
       expect(store.current.loaded, isTrue);
+    });
+  });
+
+  group('installment plans (Story 7.3)', () {
+    final plan = InstallmentPlan(
+      id: 'P',
+      transactionId: 'T',
+      cardAccountId: 'V',
+      n: 6,
+      startCycle: CalendarDay(2027, 3, 20),
+      partAmount: vnd(2000000),
+    );
+
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [InstallmentPlanChange.create(plan)]),
+      ]);
+      expect(store.current.snapshot.installmentPlan('P'), plan);
+      expect(store.current.snapshot.planOfTransaction('T'), plan);
+      source.emit(
+        LedgerSourceState(
+          installmentPlans: {'P': plan},
+          installmentPlanStamps: {'P': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.installmentPlan('P'), plan);
+    });
+
+    test('a refused batch drops the overlay; a synced plan stays', () async {
+      final refused = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          InstallmentPlanChange.create(plan),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.installmentPlans, hasLength(1));
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.installmentPlans, isEmpty);
+    });
+
+    test('a deleted plan shows as deleted and is no live plan', () async {
+      source.emit(
+        LedgerSourceState(
+          installmentPlans: {'P': plan},
+          installmentPlanStamps: {'P': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          InstallmentPlanChange.delete(plan.withDeletedAt(_t2)),
+        ]),
+      ]);
+      expect(store.current.snapshot.installmentPlan('P')!.deletedAt, _t2);
+      expect(store.current.snapshot.planOfTransaction('T'), isNull);
+    });
+
+    test('loaded waits for the plan channel too; it is shared', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedInstallmentPlans) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedInstallmentPlans.isPrivate, isFalse);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -20,7 +21,7 @@ import 'package:our_money/domain/transactions/transaction.dart';
 @immutable
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
-  /// [transactions], [history], [templates], [privateZone],
+  /// [transactions], [history], [templates], [installmentPlans], [privateZone],
   /// [transferSides] and [movedTransactionIds].
   new({
     Iterable<Account> accounts = const [],
@@ -29,6 +30,7 @@ final class LedgerSnapshot {
     Iterable<Category> categories = const [],
     Iterable<HistoryEntry> history = const [],
     Iterable<TransactionTemplate> templates = const [],
+    Iterable<InstallmentPlan> installmentPlans = const [],
     this.privateZone,
     Map<String, TransferSidePin> transferSides = const {},
     Set<String> movedTransactionIds = const {},
@@ -52,6 +54,13 @@ final class LedgerSnapshot {
        }),
        _templates = Map.unmodifiable({
          for (final template in templates) template.id: template,
+       }),
+       _installmentPlans = Map.unmodifiable({
+         for (final plan in installmentPlans) plan.id: plan,
+       }),
+       _planByTransaction = Map.unmodifiable({
+         for (final plan in installmentPlans)
+           if (plan.deletedAt == null) plan.transactionId: plan,
        });
 
   final Map<String, Account> _accounts;
@@ -59,6 +68,8 @@ final class LedgerSnapshot {
   final Map<String, AccountGroup> _accountGroups;
   final Map<String, Category> _categories;
   final Map<String, TransactionTemplate> _templates;
+  final Map<String, InstallmentPlan> _installmentPlans;
+  final Map<String, InstallmentPlan> _planByTransaction;
   final Map<String, HistoryEntry> _history;
   final Map<String, List<HistoryEntry>> _historyByTransaction;
 
@@ -98,6 +109,18 @@ final class LedgerSnapshot {
   /// The transaction template with [id], or `null` when the snapshot does
   /// not have it.
   TransactionTemplate? template(String id) => _templates[id];
+
+  /// Every installment plan (Story 7.3), deleted ones included, one per ID.
+  Iterable<InstallmentPlan> get installmentPlans => _installmentPlans.values;
+
+  /// The installment plan with [id], or `null` when the snapshot does not
+  /// have it.
+  InstallmentPlan? installmentPlan(String id) => _installmentPlans[id];
+
+  /// The live (not deleted) installment plan of transaction
+  /// [transactionId], or `null` when it has none.
+  InstallmentPlan? planOfTransaction(String transactionId) =>
+      _planByTransaction[transactionId];
 
   /// The account with [id], or `null` when the snapshot does not have it.
   Account? account(String id) => _accounts[id];

@@ -3228,3 +3228,149 @@ describe('origin and fee (epic 3 retro)', () => {
     await assertSucceeds(db.doc(entry('r-5')).set(rejected('r-5', feeContent(OWNER))));
   });
 });
+
+describe('installment plans (Story 7.3)', () => {
+  const PLAN = 'plan-1';
+  const CARD = 'acc-a';
+
+  /** A new installment plan of expense [tx] on [card], as the app creates it. */
+  const newPlan = (id: string, uid: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    id,
+    transaction_id: TX,
+    card_account_id: CARD,
+    n: 6,
+    start_cycle: '2027-03-20',
+    part_amount: 2000000,
+    currency: 'VND',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  });
+
+  const seedPlan = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seedExpense(OWNER)(admin, hid);
+    await admin.doc(`households/${hid}/installment_plans/${PLAN}`).set({
+      ...newPlan(PLAN, OWNER),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
+
+  const planPath = (hid: string, id = PLAN): string => `households/${hid}/installment_plans/${id}`;
+
+  /** Writes an expense and its plan in one batch as [uid] and commits. */
+  const batchOf = (hid: string, uid: string, plan: Record<string, unknown>) => {
+    const db = dbOf(uid);
+    const batch = db.batch();
+    batch.set(db.doc(`households/${hid}/transactions/${TX}`), newExpense(TX, uid));
+    batch.set(db.doc(planPath(hid, 'plan-new')), plan);
+    return batch.commit();
+  };
+
+  it('the owner and an editor create a plan with its expense in one batch', async () => {
+    const hidOwner = await household('plan-create-owner');
+    await assertSucceeds(batchOf(hidOwner, OWNER, newPlan('plan-new', OWNER)));
+    const hidEditor = await household('plan-create-editor');
+    await assertSucceeds(batchOf(hidEditor, EDITOR, newPlan('plan-new', EDITOR)));
+  });
+
+  it('a plan for an expense stored earlier is created on its own', async () => {
+    const hid = await household('plan-create-stored', seedExpense(OWNER));
+    await assertSucceeds(dbOf(OWNER).doc(planPath(hid, 'plan-new')).set(newPlan('plan-new', OWNER)));
+  });
+
+  it('a viewer and a locked editor cannot create one', async () => {
+    const hid = await household('plan-create-roles', seedExpense(OWNER));
+    await assertFails(
+      dbOf(ROLE_UIDS.viewer).doc(planPath(hid, 'plan-new')).set(newPlan('plan-new', ROLE_UIDS.viewer)),
+    );
+    await assertFails(
+      dbOf(ROLE_UIDS.locked_editor)
+        .doc(planPath(hid, 'plan-new'))
+        .set(newPlan('plan-new', ROLE_UIDS.locked_editor)),
+    );
+  });
+
+  it('refuses a plan whose expense does not exist, or whose card does not', async () => {
+    const hid = await household('plan-create-refs');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(planPath(hid, 'plan-new')).set(newPlan('plan-new', OWNER)));
+    const seeded = await household('plan-create-refs-2', seedExpense(OWNER));
+    await assertFails(
+      dbOf(OWNER)
+        .doc(planPath(seeded, 'plan-new'))
+        .set(newPlan('plan-new', OWNER, { card_account_id: 'nope' })),
+    );
+    await assertFails(
+      dbOf(OWNER)
+        .doc(planPath(seeded, 'plan-new'))
+        .set(newPlan('plan-new', OWNER, { transaction_id: 'a/b' })),
+    );
+  });
+
+  it('refuses a plan with fewer than 2 or more than 60 parts, or a bad field', async () => {
+    const hid = await household('plan-create-content', seedExpense(OWNER));
+    const db = dbOf(OWNER);
+    const attempt = (extra: Record<string, unknown>) =>
+      db.doc(planPath(hid, 'plan-new')).set(newPlan('plan-new', OWNER, extra));
+    await assertFails(attempt({ n: 1 }));
+    await assertFails(attempt({ n: 61 }));
+    await assertFails(attempt({ n: '6' }));
+    await assertFails(attempt({ n: 6.5 }));
+    await assertFails(attempt({ part_amount: 0 }));
+    await assertFails(attempt({ part_amount: '2000000' }));
+    await assertFails(attempt({ currency: 'vnd' }));
+    await assertFails(attempt({ start_cycle: '20/03/2027' }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(attempt({ n: 2 }));
+  });
+
+  it('every active member reads plans; an outsider does not', async () => {
+    const hid = await household('plan-read', seedPlan);
+    for (const uid of [OWNER, EDITOR, ROLE_UIDS.viewer]) {
+      await assertSucceeds(dbOf(uid).doc(planPath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/installment_plans`).get());
+    }
+    await assertFails(dbOf(ROLE_UIDS.outsider).doc(planPath(hid)).get());
+    await assertFails(dbOf(ROLE_UIDS.outsider).collection(`households/${hid}/installment_plans`).get());
+  });
+
+  it('a recorder edits a plan with a later edit; the older one and a changed ID are refused', async () => {
+    const hid = await household('plan-update', seedPlan);
+    const db = dbOf(EDITOR);
+    await assertSucceeds(db.doc(planPath(hid)).set({ n: 12, ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(
+      db.doc(planPath(hid)).set(
+        { n: 3, ...stamp('update', EDITOR, { editedAt: ago(DAY) }) },
+        { merge: true },
+      ),
+    );
+    await assertFails(db.doc(planPath(hid)).set({ n: 1, ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(db.doc(planPath(hid)).set({ id: 'other', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(
+      dbOf(ROLE_UIDS.viewer).doc(planPath(hid)).set({ n: 3, ...stamp('update', ROLE_UIDS.viewer) }, { merge: true }),
+    );
+  });
+
+  it('a recorder soft-deletes a plan; nobody deletes one for real', async () => {
+    const hid = await household('plan-delete', seedPlan);
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(planPath(hid)).delete());
+    await assertFails(dbOf(OWNER).doc(planPath(hid)).delete());
+    await assertSucceeds(db.doc(planPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    // A deleted plan takes no more edits.
+    await assertFails(
+      db.doc(planPath(hid)).set({ n: 3, ...stamp('update', EDITOR, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+  });
+
+  it('plans live in the shared book only: no private zone path takes one', async () => {
+    const hid = await household('plan-zone');
+    const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
+    await assertFails(dbOf(EDITOR).doc(`${zone}/installment_plans/plan-new`).set(newPlan('plan-new', EDITOR)));
+  });
+});

@@ -8,9 +8,11 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -28,6 +30,7 @@ final LedgerSnapshot _accounts = LedgerSnapshot(
   accounts: [
     account('A'),
     account('B'),
+    account('V', type: AccountType.creditCard, statementDay: 20, dueDay: 5),
     account(
       'F',
       type: AccountType.fund,
@@ -917,6 +920,146 @@ void main() {
         [
           LedgerOperation(CategoryChange.create(cat)),
           LedgerOperation(CategoryChange.delete(cat)),
+        ],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+  });
+
+  group('installment plans (Story 7.3)', () {
+    final plan = InstallmentPlan(
+      id: 'P',
+      transactionId: 'T',
+      cardAccountId: 'V',
+      n: 6,
+      startCycle: CalendarDay(2027, 3, 20),
+      partAmount: vnd(2000000),
+    );
+
+    test('a plan goes to the shared book; create sets the whole document, '
+        'update merges, delete changes only deleted_at', () {
+      final created = _plan([
+        LedgerOperation(InstallmentPlanChange.create(plan)),
+      ]).single;
+      final write = created.writes.single;
+      expect(write.path, '$_book/installment_plans/P');
+      expect(write.merge, isFalse);
+      expect(write.data['card_account_id'], 'V');
+      expect(write.data['transaction_id'], 'T');
+      expect(write.data['n'], 6);
+      expect(write.data['start_cycle'], '2027-03-20');
+      expect(write.data['part_amount'], 2000000);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(created.lookups, 5);
+
+      final update = _plan([
+        LedgerOperation(
+          InstallmentPlanChange.update(before: plan, after: plan),
+        ),
+      ]).single;
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([
+        LedgerOperation(InstallmentPlanChange.delete(plan)),
+      ]).single;
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(
+        (deleted.changes.single as InstallmentPlanChange).after.deletedAt,
+        _nowMs,
+      );
+    });
+
+    test('an expense and its plan are written in one batch, no transaction '
+        'per part', () {
+      final batches = _plan([
+        LedgerOperation(
+          TransactionChange.create(
+            expense('T', amount: vnd(12000000), account: owned('V')),
+          ),
+          companions: [InstallmentPlanChange.create(plan)],
+        ),
+      ]);
+      expect(batches, hasLength(1));
+      final paths = [for (final write in batches.single.writes) write.path];
+      expect(paths, contains('$_book/transactions/T'));
+      expect(paths, contains('$_book/installment_plans/P'));
+      expect(
+        paths.where((path) => path.contains('/transactions/')),
+        hasLength(1),
+      );
+      expect(batches.single.lookups, lessThanOrEqualTo(maxBatchLookups));
+      expect(
+        batches.single.changes.whereType<InstallmentPlanChange>(),
+        hasLength(1),
+      );
+    });
+
+    test('a card the lookup does not have, a private fund and an invalid '
+        'plan are refused', () {
+      expect(
+        _failureOf([
+          LedgerOperation(
+            InstallmentPlanChange.create(
+              InstallmentPlan(
+                id: 'P',
+                transactionId: 'T',
+                cardAccountId: 'Z',
+                n: 6,
+                startCycle: CalendarDay(2027, 3, 20),
+                partAmount: vnd(1),
+              ),
+            ),
+          ),
+        ]),
+        const NotFoundFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            InstallmentPlanChange.create(
+              InstallmentPlan(
+                id: 'P',
+                transactionId: 'T',
+                cardAccountId: 'F',
+                n: 6,
+                startCycle: CalendarDay(2027, 3, 20),
+                partAmount: vnd(1),
+              ),
+            ),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      for (final operations in [
+        [
+          LedgerOperation(
+            InstallmentPlanChange.create(
+              InstallmentPlan(
+                id: 'P',
+                transactionId: 'T',
+                cardAccountId: 'V',
+                n: 1,
+                startCycle: CalendarDay(2027, 3, 20),
+                partAmount: vnd(1),
+              ),
+            ),
+          ),
+        ],
+        [LedgerOperation(InstallmentPlanChange(WriteOp.update, after: plan))],
+        // The app has no plan restore.
+        [
+          LedgerOperation(
+            InstallmentPlanChange(
+              WriteOp.restore,
+              after: plan.withDeletedAt(_nowMs),
+            ),
+          ),
         ],
       ]) {
         expect(_failureOf(operations), const InvalidDataFailure());

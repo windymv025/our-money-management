@@ -32,6 +32,7 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/installments/installment_widgets.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -560,6 +561,12 @@ class _AccountHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.spaceSmMd),
           _CreditCardBlock(account: account, snapshot: snapshot),
+          _RunningInstallments(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+            today: today,
+          ),
         ] else if (!isCard) ...[
           const SizedBox(height: AppSpacing.spaceSmMd),
           MergeSemantics(
@@ -813,6 +820,49 @@ class _CreditCardBlock extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Trả góp đang chạy" of a credit card (Story 7.3): the installments with a
+/// part still to close, each as "đã trả x/n · Còn lại X trên Y". Nothing
+/// shows when the card has none.
+class _RunningInstallments extends StatelessWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+    required this.today,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+  final CalendarDay today;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final running = runningInstallments(account, snapshot, today);
+    if (running.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('account-detail-installments'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.spaceSmMd),
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.installmentRunningTitle,
+            style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+          ),
+        ),
+        for (final entry in running) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          InstallmentBlock(entry: entry, language: language, showTitle: false),
+        ],
+      ],
     );
   }
 }

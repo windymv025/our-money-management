@@ -8,6 +8,7 @@ import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -561,6 +562,98 @@ void main() {
       );
       expect(find.text(vi.creditCardDebtNone), findsOneWidget);
       expect(find.text(vi.creditCardDebtExplain), findsNothing);
+    });
+  });
+
+  group('Trả góp đang chạy (Story 7.3)', () {
+    MemoryLedgerServer installmentServer({bool plan = true}) {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedTransaction(
+        server,
+        _at(
+          expense(
+            'fridge',
+            amount: vnd(12000000),
+            account: owned('visa'),
+            categoryId: bookFoodId,
+            createdBy: 'test-uid',
+          ),
+          CalendarDay(2026, 11, 10),
+          12,
+        ),
+      );
+      if (plan) {
+        seedInstallmentPlan(
+          server,
+          InstallmentPlan(
+            id: 'plan-1',
+            transactionId: 'fridge',
+            cardAccountId: 'visa',
+            n: 6,
+            startCycle: CalendarDay(2026, 11, 20),
+            partAmount: vnd(2000000),
+          ),
+        );
+      }
+      return server;
+    }
+
+    testWidgets('lists the plan as "đã trả 1/6 · Còn lại 10.000.000 ₫ trên '
+        '12.000.000 ₫" and counts only the part due in Số phải trả', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+      );
+      expect(_key('account-detail-installments'), findsOneWidget);
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(
+        find.text(
+          vi.installmentProgress(1, 6, _money(10000000), _money(12000000)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.installmentPart(_money(2000000))), findsOneWidget);
+      // The debt is the whole purchase, the amount due one part.
+      expect(
+        find.descendant(
+          of: _key('account-detail-debt'),
+          matching: find.text(_money(12000000)),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(2000000)),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('a card without a plan has no installments block', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(plan: false),
+      );
+      expect(_key('account-detail-installments'), findsNothing);
+      expect(find.text(vi.installmentRunningTitle), findsNothing);
     });
   });
 

@@ -1,4 +1,5 @@
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -73,6 +74,11 @@ final class CreditCardStatement {
 /// after the closing date, both through [balanceContribution] so deleted data
 /// is ignored. The amount due is spend minus paid, never below 0 and never
 /// above the card's debt ([creditCardDebt]).
+///
+/// An expense with an installment plan (Story 7.3) leaves the cycle spend;
+/// instead the part of each live plan that is due in the cycle joins it,
+/// whichever cycle the purchase is in. A plan whose expense is deleted or
+/// hidden counts for nothing.
 CreditCardStatement? creditCardStatement(
   Account card,
   LedgerSnapshot snapshot,
@@ -113,13 +119,27 @@ CreditCardStatement? creditCardStatement(
     switch (transaction) {
       case Expense()
           when !transaction.occurredOn.isBefore(start) &&
-              !transaction.occurredOn.isAfter(end):
+              !transaction.occurredOn.isAfter(end) &&
+              snapshot.planOfTransaction(transaction.id) == null:
         spend -= money.minor;
       case Transfer(:final to)
           when to == key && transaction.occurredOn.isAfter(end):
         paid += money.minor;
       default:
     }
+  }
+  for (final plan in snapshot.installmentPlans) {
+    if (plan.deletedAt != null || plan.cardAccountId != card.id) continue;
+    final expense = snapshot.transaction(plan.transactionId);
+    if (expense is! Expense) continue;
+    final money = balanceContribution(expense, snapshot)[key];
+    if (money == null || money.currency != card.currency) continue;
+    spend += installmentPartDueIn(
+      plan,
+      Money(-money.minor, money.currency),
+      statementDay!,
+      end,
+    ).minor;
   }
   final debt = creditCardDebt(accountBalance(card, snapshot)).minor;
   final due0 = (spend - paid).clamp(0, debt);
@@ -131,4 +151,68 @@ CreditCardStatement? creditCardStatement(
     paid: Money(paid, card.currency),
     amountDue: Money(due0, card.currency),
   );
+}
+
+/// One installment plan of a card with how far it has got (Story 7.3).
+final class CardInstallment {
+  /// Creates an entry.
+  const new({
+    required this.plan,
+    required this.expense,
+    required this.progress,
+  });
+
+  /// The plan.
+  final InstallmentPlan plan;
+
+  /// The expense the plan belongs to.
+  final Expense expense;
+
+  /// Paid parts and what is left today.
+  final InstallmentProgress progress;
+}
+
+/// The progress of [plan] on [today], or `null` when it counts for nothing:
+/// the plan is deleted, its card is not a card with a statement day, or its
+/// expense is missing, deleted, hidden or not in the card's currency. The
+/// total is the amount of the expense.
+CardInstallment? cardInstallmentOf(
+  InstallmentPlan plan,
+  LedgerSnapshot snapshot,
+  CalendarDay today,
+) {
+  if (plan.deletedAt != null) return null;
+  final card = snapshot.account(plan.cardAccountId);
+  final statementDay = card?.statementDay;
+  if (card == null || !isValidCreditCardDay(statementDay)) return null;
+  final expense = snapshot.transaction(plan.transactionId);
+  if (expense is! Expense ||
+      expense.amount.currency != card.currency ||
+      !ledgerVisibility(expense, snapshot).isShown) {
+    return null;
+  }
+  return CardInstallment(
+    plan: plan,
+    expense: expense,
+    progress: installmentProgress(plan, expense.amount, statementDay!, today),
+  );
+}
+
+/// The installments of [card] still running on [today] (some part has not
+/// closed yet), newest purchase first.
+List<CardInstallment> runningInstallments(
+  Account card,
+  LedgerSnapshot snapshot,
+  CalendarDay today,
+) {
+  final result = [
+    for (final plan in snapshot.installmentPlans)
+      if (plan.cardAccountId == card.id)
+        if (cardInstallmentOf(plan, snapshot, today) case final entry?)
+          if (!entry.progress.isDone) entry,
+  ];
+  return result..sort((a, b) {
+    final byDay = b.expense.occurredOn.compareTo(a.expense.occurredOn);
+    return byDay != 0 ? byDay : a.plan.id.compareTo(b.plan.id);
+  });
 }

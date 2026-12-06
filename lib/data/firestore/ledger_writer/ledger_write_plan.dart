@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
@@ -12,6 +13,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -229,7 +231,8 @@ final class LedgerWritePlanner {
   }
 
   /// Whether the companions of [operation] may go with its primary change:
-  /// the fee expense of a transfer, and, with the move of a transfer (Story
+  /// the installment plan of a new expense (Story 7.3), the fee expense of a
+  /// transfer, and, with the move of a transfer (Story
   /// 6.5), one change of its transfer side; the debit cards linked to a
   /// bank account deleted or restored with it (Story 3.16), with the same
   /// operation; or, with any change of a private fund, one change of the
@@ -237,6 +240,17 @@ final class LedgerWritePlanner {
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
     final primary = operation.primary;
+    // The installment plan of a new expense (Story 7.3).
+    if (primary is TransactionChange &&
+        primary.op == WriteOp.create &&
+        primary.after is Expense) {
+      return operation.companions.length == 1 &&
+          switch (operation.companions.single) {
+            InstallmentPlanChange(:final op, :final after) =>
+              op == WriteOp.create && after.transactionId == primary.id,
+            _ => false,
+          };
+    }
     if (primary is TransactionChange && primary.after is Transfer) {
       final moves = primary.op == WriteOp.moveIn;
       final sides = operation.companions.whereType<TransferSideChange>();
@@ -297,6 +311,7 @@ final class LedgerWritePlanner {
       AccountGroupChange() => _resolveGroupChange(change),
       CategoryChange() => _resolveCategoryChange(change),
       TemplateChange() => _resolveTemplateChange(change),
+      InstallmentPlanChange() => _resolvePlanChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
     };
@@ -509,6 +524,44 @@ final class LedgerWritePlanner {
         key: '$categoriesCollection/${after.id}',
         documentLookups: [baseDocumentLookups + (checksParent ? 1 : 0)],
         placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// An installment plan lives in the shared book only (Story 7.3): the card
+  /// must be a shared account the lookup has ([NotFoundFailure] when it has
+  /// none, [PermissionDeniedFailure] for a private fund), and the plan must
+  /// be valid. The app creates a plan with its expense and soft-deletes it;
+  /// there is no restore. The rules check the card and the transaction with
+  /// `existsAfter`.
+  Result<_ResolvedChange, Failure> _resolvePlanChange(
+    InstallmentPlanChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op != WriteOp.delete) {
+      if (validateInstallmentPlan(after) case Err(:final error)) {
+        return Err(error);
+      }
+      final card = accountLookup(after.cardAccountId);
+      if (card == null) return const Err(NotFoundFailure());
+      if (card.visibility is! SharedVisibility) {
+        return const Err(PermissionDeniedFailure());
+      }
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$installmentPlansCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups + 2],
+        placement: _Placement(zone: null, accountId: after.cardAccountId),
       ),
     );
   }
@@ -819,6 +872,8 @@ final class LedgerWritePlanner {
             changes.add(_writeCategory(change, stamp, writes));
           case final TemplateChange change:
             changes.add(_writeTemplate(change, resolved, stamp, writes));
+          case final InstallmentPlanChange change:
+            changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
             changes.add(_writeZone(change, stamp, writes, householdId, uid));
           case final TransferSideChange change:
@@ -1191,6 +1246,43 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return CategoryChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `installment_plans` write of [change]: as for a category, a create
+  /// sets the whole document, an update merges the whole DTO, and a delete
+  /// changes only `deleted_at` and the protocol fields. Plans have no edit
+  /// history of their own (it attaches to the expense, AD-8).
+  InstallmentPlanChange _writePlan(
+    InstallmentPlanChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.withDeletedAt(
+      change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, installmentPlansCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => InstallmentPlanDto.fromPlan(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => InstallmentPlanDto.fromPlan(
+        stamped,
+        stamp: stamp,
+      ).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return InstallmentPlanChange(
+      change.op,
+      before: change.before,
+      after: stamped,
+    );
   }
 
   /// The `templates` write of [change], in the shared book or the writer's

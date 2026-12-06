@@ -5182,5 +5182,58 @@
   "@creditCardPayButton": {
     "description": "Credit card details: button that opens a transfer from the paying account to the card.",
     "placeholders": {"amount": {"type": "String"}, "account": {"type": "String"}}
+  },
+  "recordInstallmentLabel": "Trả góp",
+  "@recordInstallmentLabel": {
+    "description": "Title of the collapsible installment field of a credit card expense in the record form."
+  },
+  "recordInstallmentNone": "Không trả góp",
+  "@recordInstallmentNone": {
+    "description": "Summary of the collapsed installment field when the expense is not paid in installments."
+  },
+  "recordInstallmentMonthsLabel": "Số tháng",
+  "@recordInstallmentMonthsLabel": {
+    "description": "Label of the number of months field of the installment field."
+  },
+  "recordInstallmentSummary": "{months} tháng",
+  "@recordInstallmentSummary": {
+    "description": "Summary of the collapsed installment field: the number of months.",
+    "placeholders": {"months": {"type": "int"}}
+  },
+  "recordInstallmentPreview": "{months} × {part}",
+  "@recordInstallmentPreview": {
+    "description": "Preview of the installment: the number of months times the amount of one part, such as \"6 × 2.000.000 ₫\".",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}}
+  },
+  "recordInstallmentPreviewFirst": "{months} × {part}, phần đầu {first}",
+  "@recordInstallmentPreviewFirst": {
+    "description": "Preview of the installment when the first part is larger because it takes the remainder.",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}, "first": {"type": "String"}}
+  },
+  "recordInstallmentInvalid": "Số tháng trả góp từ 2 đến 60.",
+  "@recordInstallmentInvalid": {
+    "description": "Reason the record form cannot save: the installment months are not a whole number from 2 to 60."
+  },
+  "installmentBlockTitle": "Trả góp",
+  "@installmentBlockTitle": {
+    "description": "Title of the installment block of a transaction's details and of the running installments list of a card."
+  },
+  "installmentProgress": "đã trả {paid}/{n} · Còn lại {remaining} trên {total}",
+  "@installmentProgress": {
+    "description": "Progress of an installment plan: parts paid of the total parts, what is left and the full amount.",
+    "placeholders": {"paid": {"type": "int"}, "n": {"type": "int"}, "remaining": {"type": "String"}, "total": {"type": "String"}}
+  },
+  "installmentPart": "Mỗi kỳ: {part}",
+  "@installmentPart": {
+    "description": "The amount of one part of an installment plan.",
+    "placeholders": {"part": {"type": "String"}}
+  },
+  "installmentDone": "Đã trả hết",
+  "@installmentDone": {
+    "description": "Shown when every part of an installment plan has been paid."
+  },
+  "installmentRunningTitle": "Trả góp đang chạy",
+  "@installmentRunningTitle": {
+    "description": "Title of the list of running installments on the credit card details."
   }
 }
