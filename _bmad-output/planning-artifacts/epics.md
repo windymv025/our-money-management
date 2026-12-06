@@ -451,6 +451,9 @@ FR-56 [P1] Nhắc ghi sổ hằng ngày: Chủ hộ và Người ghi bật đư�
   - Nội dung không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
 
 FR-57 [P1] Nhập hàng loạt từ file Excel theo mẫu: Chủ hộ tải file Excel mẫu trong app, điền Giao dịch (từ bất kỳ nguồn nào) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
+FR-58 [P1] Kết nối AI qua MCP: Thành viên tạo/thu hồi kết nối (mã kết nối; giai đoạn 2 OAuth cho claude.ai), mỗi kết nối gắn một lần làm Thành viên, Chủ hộ bật/tắt cho Hộ (mặc định tắt), đồng ý riêng lần đầu.
+FR-59 [P1] AI đọc sổ qua MCP: Tài khoản tiền, Danh mục, Giao dịch trong khoảng ngày, đúng phạm vi Thành viên thấy trong app; không lộ Quỹ riêng người khác; không trả Số dư/tổng.
+FR-60 [P1] AI đề xuất thêm/sửa/xoá Giao dịch; Thành viên xác nhận trong app (S42), app ghi qua LedgerWriter, nguồn "AI".
   - Cột mẫu: ngày giờ, loại (Thu, Chi, Chuyển khoản nội bộ), số tiền, tiền tệ, Tài khoản tiền, Tài khoản tiền đích, tỷ giá và số tiền đích (Chuyển khoản khác tiền tệ), phí, Danh mục, Danh mục con, ghi chú, Tag. Không có cột Quỹ. Tên cột theo Ngôn ngữ giao diện (FR-43). [ASSUMPTION: bộ cột của mẫu]
   - Xem trước, báo dòng hợp lệ và từng dòng lỗi kèm lý do, ánh xạ Danh mục/Tài khoản tiền, chống nhập trùng như FR-30.
   - Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14).
@@ -924,7 +927,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 
-Spine `binds: [FR-1..FR-57, NFR-1..NFR-12, CR-1..CR-10]`.
+Spine `binds: [FR-1..FR-60, NFR-1..NFR-12, CR-1..CR-10]`.
 
 ---
 
@@ -1598,6 +1601,11 @@ UX-DR405: **UJ-5 Lan không quên tiền học của Bin** (Người ghi, điệ
 UX-DR406: **UJ-5 ngoại lệ**: đổi số tiền chỉ một lần → "Sửa lần này", chuỗi không đổi; bỏ qua cũng làm được từ dòng "Sắp tới" trong Sổ khi cách hiện là "từ đầu Kỳ" `[ASSUMPTION]`. UJ-4 và UJ-6 là P3, không thuộc spine. (EXPERIENCE §Key Flows › UJ-5)
 UX-DR407: **category-icon.** Icon Danh mục Phosphor duotone trong vòng tròn 40px `surface-container-high`, glyph 22, nét chính `on-surface-variant`, lớp phụ `primary` 0.20 [ASSUMPTION]; chưa có icon hoặc khoá lạ → chữ cái đầu; Chuyển khoản → `swap_horiz` trên `surface-container-highest`. (DESIGN §Components "Nền chung")
 UX-DR408: **category-icon-picker.** Hàng "Icon" trong form Danh mục (S30) mở sheet lưới 6/8 cột icon tuyển sẵn chia nhóm, ô 48, ô chọn viền `primary` + `check`, ô "Không icon", ô tìm (vi, en), nhãn trình đọc màn hình cho từng ô. (DESIGN §Components)
+UX-DR409: **S41 Kết nối AI** — Cài đặt › Kết nối AI / Settings › AI connections: công tắc Hộ (Chủ hộ, mặc định tắt), danh sách kết nối, tạo mã (đồng ý riêng lần đầu, tên, hạn 30/90/365), thu hồi. FR-58. Phase P1. (EXPERIENCE §Kết nối AI)
+UX-DR410: **S42 Đề xuất từ AI** — danh sách `proposal-card`, sửa trên thẻ, Xác nhận / Bỏ / Xác nhận tất cả; cảnh báo đã đổi sau đề xuất; hết hạn 7 ngày. FR-60. (EXPERIENCE §Kết nối AI)
+UX-DR411: **S43 Trang cho phép kết nối** (OAuth, bản web) — tên ứng dụng AI, Hộ, quyền, Cho phép / Từ chối. FR-58. (EXPERIENCE §Kết nối AI)
+UX-DR412: **proposal-card**, **proposal-banner** theo DESIGN §Components. (DESIGN)
+UX-DR413: **token-reveal** — mã hiện một lần, Sao chép, hướng dẫn Claude Code / Claude Desktop. (DESIGN)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1859,6 +1867,9 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-55 | Epic 11 | Ghi chú theo ngày |
 | FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày |
 | FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
+| FR-58 | Epic 14 | Kết nối AI qua MCP |
+| FR-59 | Epic 14 | AI đọc sổ qua MCP |
+| FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
 
 **CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6; CR-10 → Epic 5.
 
@@ -1941,6 +1952,10 @@ Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, khoá PIN/
 ### Epic 13: Tinh chỉnh theo thói quen
 Màu Thu/Chi, màn mở đầu Ngày/Lịch, độ trong suốt widget, đặt lại gợi ý ghi chú.
 **FRs covered:** FR-16, FR-22, FR-25 (phần tinh chỉnh)
+
+### Epic 14: Kết nối AI bên ngoài qua MCP
+Thành viên nối Claude (hoặc AI khác hỗ trợ MCP) với sổ của mình: AI đọc sổ đúng phạm vi người đó thấy và đề xuất thêm, sửa, xoá; mọi thay đổi chỉ vào sổ khi Thành viên xác nhận trong app.
+**FRs covered:** FR-58, FR-59, FR-60
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -4204,3 +4219,177 @@ So that những ghi chú cũ, gõ nhầm không còn hiện ra mỗi lần tôi 
 **Given** Cài đặt › "Xoá gợi ý ghi chú"
 **When** xác nhận (hộp thoại nói việc này chỉ xoá gợi ý của riêng mình, không xoá ghi chú trên Giao dịch)
 **Then** xoá `users/{uid}/note_suggestions` của Người dùng đó; gợi ý của người khác trong Hộ không đổi; ô Ghi chú ở S11 bắt đầu gợi ý lại từ các ghi chú dùng sau đó (FR-16, UX-DR173)
+
+## Epic 14: Kết nối AI bên ngoài qua MCP
+
+Thành viên nối AI của mình với OurMoney qua MCP. AI đọc sổ đúng phạm vi người đó thấy và đề xuất thay đổi; Thành viên xác nhận trong app, app ghi qua `LedgerWriter`. Quyết định của chủ sản phẩm, 06/12/2026 (sprint-change-proposal-2026-12-06-mcp.md). Chỉ có ở OurMoney, không theo Money Manager.
+
+**FRs:** FR-58, FR-59, FR-60 · **NFR:** NFR riêng của MCP (PRD §4.16), NFR-6 · **Kiến trúc:** AD-4, AD-5, AD-6, AD-7, AD-8, AD-11, AD-20, AD-24, AD-26 · **UX-DR:** UX-DR409–UX-DR413; component `proposal-card`, `proposal-banner`, `token-reveal`
+
+### Story 14.1: Mã kết nối AI và màn Kết nối AI
+
+As a Thành viên,
+I want tạo và thu hồi mã kết nối cho AI của mình,
+So that tôi nối được Claude với sổ mà vẫn kiểm soát được quyền truy cập.
+
+**Acceptance Criteria:**
+
+**Given** Chủ hộ ở S41
+**When** bật "Cho phép kết nối AI trong Hộ"
+**Then** `households/{hid}/settings/integrations.mcp_enabled = true` (Rules: chỉ Chủ hộ ghi, có test); mặc định tắt; người khác thấy trạng thái chỉ đọc (FR-58, UX-DR409)
+
+**Given** Hộ đã bật và Thành viên chưa từng đồng ý cho MCP
+**When** chạm "Tạo mã kết nối"
+**Then** app giải thích dữ liệu sổ đi tới nhà cung cấp AI do người đó chọn và ghi đồng ý qua `recordConsent` với `purpose: mcp` trước khi tiếp tục (FR-58, AD-24)
+
+**Given** Thành viên đặt tên và hạn dùng (30/90/365 ngày, mặc định 90)
+**When** xác nhận
+**Then** Command `createMcpToken` tạo `mcp_tokens/{token_id}` chỉ chứa HMAC của token (pepper `MCP_TOKEN_PEPPER` trong Secret Manager), trả token `om_pat_…` một lần; `token-reveal` hiện mã, nút Sao chép, hướng dẫn Claude Code và Claude Desktop với URL máy chủ đúng flavor; quá 5 mã còn hiệu lực thì Command từ chối (FR-58, AD-26, UX-DR413)
+
+**Given** danh sách ở S41
+**When** Thành viên thu hồi một kết nối
+**Then** Command `revokeMcpToken` đặt `revoked_at`; hàng biến mất; mỗi lần tạo/thu hồi một dòng `audit_log` không có token hay số tiền (AD-5)
+
+**Given** Thành viên rời Hộ, bị xoá, xoá tài khoản, hoặc Hộ bị xoá
+**When** Command tương ứng chạy
+**Then** mọi token của lần làm Thành viên đó (hoặc của Hộ) bị thu hồi trong cùng job; có test Command (FR-58, AD-26)
+
+**Given** app
+**When** đọc hoặc ghi `mcp_tokens`
+**Then** Rules từ chối mọi đọc/ghi từ client; có test Rules (AD-6)
+
+### Story 14.2: Máy chủ MCP và công cụ đọc sổ
+
+As a Thành viên dùng Claude,
+I want Claude đọc được Tài khoản tiền, Danh mục và Giao dịch của tôi,
+So that tôi hỏi AI về chi tiêu mà không phải xuất file.
+
+**Acceptance Criteria:**
+
+**Given** HTTP function `mcp` (asia-southeast1, `@modelcontextprotocol/sdk` 1.32.2, Streamable HTTP không giữ phiên, JSON)
+**When** request không có hoặc có token sai, hết hạn, đã thu hồi
+**Then** trả 401 kèm `WWW-Authenticate` theo đặc tả MCP; không log token (AD-26)
+
+**Given** token hợp lệ
+**When** Thành viên không còn `active`, Hộ đã xoá, tài khoản có xác ghi xoá, `settings/integrations.mcp_enabled` hoặc `config/app.mcp_enabled` đang tắt
+**Then** từ chối với lỗi rõ ràng; vai trò đọc lại mỗi request; có test cho từng trường hợp (FR-58, AD-26)
+
+**Given** `list_accounts`, `list_categories`
+**When** gọi
+**Then** trả Tài khoản tiền (kể cả Quỹ chung và Quỹ riêng của chính người đó, không Số dư) và Danh mục chưa ẩn, hai cấp, kèm ID; không có Quỹ riêng của người khác (FR-59, FR-13)
+
+**Given** `list_transactions(from, to, cursor, filter)` với khoảng ≤ 366 ngày
+**When** gọi
+**Then** trả Giao dịch sổ chung và vùng riêng của chính người đó theo `occurred_on`, số tiền nguyên đơn vị nhỏ + mã tiền tệ, tối đa 500 dòng mỗi trang; bỏ `deleted_at`, Lịch sử sửa, bản ghi hệ thống; phía Chuyển khoản tới Quỹ riêng người khác là "Quỹ riêng của <tên Thành viên>", không đọc vùng riêng người khác; có test riêng cho Quỹ riêng (FR-59, AD-4, AD-26)
+
+**Given** Người xem hoặc Người ghi tạm khoá
+**When** liệt kê công cụ
+**Then** chỉ có ba công cụ đọc (FR-58)
+
+**Given** quá 60 lần gọi/phút trên một token
+**When** gọi tiếp
+**Then** trả lỗi giới hạn tần suất; ngưỡng đọc từ `config/app` (NFR MCP)
+
+**Given** mọi lần gọi
+**When** ghi log
+**Then** log có cấu trúc gồm `token_id`, công cụ, số dòng, kết quả, thời gian; không số tiền, ghi chú, tên (NFR MCP)
+
+**Given** test
+**When** chạy
+**Then** test dùng client của SDK gọi HTTP vào handler trên Firestore Emulator; `docs/mcp.md` ghi cách nối Claude Code (`claude mcp add --transport http … --header "Authorization: Bearer …"`) và Claude Desktop
+
+### Story 14.3: Công cụ đề xuất thêm, sửa, xoá
+
+As a Thành viên dùng Claude,
+I want Claude đề xuất được Giao dịch mới, sửa hay xoá,
+So that tôi ghi sổ bằng lời nói chuyện mà vẫn tự quyết cái gì vào sổ.
+
+**Acceptance Criteria:**
+
+**Given** Người ghi hoặc Chủ hộ
+**When** AI gọi `propose_transaction` (Thu, Chi, Chuyển khoản; số tiền, Tài khoản tiền, Đích, Danh mục, `occurred_on`, giờ, ghi chú)
+**Then** máy chủ kiểm ID tồn tại và người đó được dùng, số tiền nguyên khác 0, tiền tệ theo Tài khoản tiền, Danh mục đúng loại, Chuyển khoản không Danh mục và không khác tiền tệ; hợp lệ thì tạo `private/{membership_id}/proposals/{uuid v7}` `status: pending`, `expires_at` +7 ngày; trả ID đề xuất và câu "chờ xác nhận trong app" (FR-60, AD-26)
+
+**Given** `propose_edit(target_id, thay đổi)` hoặc `propose_delete(target_id)`
+**When** Giao dịch đích không tồn tại, đã xoá, hoặc người đó không được sửa/xoá trong app (FR-5, FR-13)
+**Then** từ chối với lý do; hợp lệ thì đề xuất lưu `base_edited_at` của Giao dịch lúc đề xuất (FR-60)
+
+**Given** phí Chuyển khoản, Trả góp, định kỳ, tách, ảnh, điều chỉnh số dư
+**When** AI cố đề xuất
+**Then** từ chối và nói rõ bản đầu chưa hỗ trợ (FR-60)
+
+**Given** đã có 100 đề xuất `pending`
+**When** đề xuất thêm
+**Then** từ chối (FR-60)
+
+**Given** Rules
+**When** app đọc/ghi `proposals`
+**Then** chỉ chủ vùng riêng đọc; client không tạo được; chủ vùng chỉ đổi `status` sang `confirmed|dismissed` và `resolved_at`; có test Rules; job theo lịch đặt `expired` cho đề xuất quá hạn (AD-6, AD-26)
+
+**Given** mỗi đề xuất tạo
+**When** ghi
+**Then** một dòng `audit_log` (hành động, `token_id`, không số tiền, ghi chú) (AD-5)
+
+### Story 14.4: Hộp "Đề xuất từ AI" và xác nhận vào sổ
+
+As a Thành viên,
+I want xem và xác nhận đề xuất của AI ngay trong app,
+So that sổ chỉ đổi khi tôi đồng ý.
+
+**Acceptance Criteria:**
+
+**Given** có đề xuất `pending`
+**When** mở Home
+**Then** `proposal-banner` "N đề xuất từ AI đang chờ"; chạm mở S42 (UX-DR410, UX-DR412)
+
+**Given** S42
+**When** hiện danh sách
+**Then** mỗi `proposal-card` ghi hành động, ứng dụng AI, giờ; Sửa hiện "trước → sau"; sửa được trường trên thẻ như S11; Xác nhận tất cả chỉ áp cho thẻ không có cảnh báo (FR-60)
+
+**Given** Thành viên xác nhận đề xuất thêm
+**When** lưu
+**Then** use case ghi qua `LedgerWriter` với `origin: ai`, `proposal_id`, người tạo là người xác nhận; đề xuất `confirmed`; Rules nhận `origin: ai` (có test); offline vẫn ghi vào outbox (FR-60, AD-8, AD-20)
+
+**Given** đề xuất sửa/xoá
+**When** xác nhận
+**Then** ghi như sửa/xoá bình thường (Lịch sử sửa, xoá mềm) với `via: ai` trong mục Lịch sử sửa; `base_edited_at` khác `edited_at` hiện tại → thẻ cảnh báo và hiện bản hiện tại, phải xem lại trước khi xác nhận (FR-60, AD-12, AD-26)
+
+**Given** Bỏ
+**When** chạm
+**Then** đề xuất `dismissed`, Hoàn tác 5 giây (FR-60)
+
+**Given** Giao dịch đích đã bị xoá hoặc người đó mất quyền
+**When** mở thẻ
+**Then** chỉ có Bỏ, kèm lý do
+
+**Given** automation test
+**When** chạy trên Emulator (Android và web)
+**Then** luồng: tạo đề xuất qua handler MCP → banner → S42 → Xác nhận → Giao dịch có trong Sổ; có `takeScreenshot` ở banner, thẻ, sau xác nhận
+
+### Story 14.5: Kết nối từ claude.ai bằng OAuth
+
+As a Thành viên dùng Claude trên web hoặc điện thoại,
+I want thêm OurMoney làm connector bằng cách đăng nhập và bấm Cho phép,
+So that tôi không phải sao chép mã kết nối.
+
+**Acceptance Criteria:**
+
+**Given** function `mcp`
+**When** client MCP khám phá máy chủ
+**Then** `mcpAuthRouter` của SDK 1.32.2 phục vụ metadata Protected Resource (RFC 9728) và Authorization Server (RFC 8414) ở gốc origin `*.run.app`, đăng ký client tự động, `/authorize`, `/token`, `/revoke`, PKCE S256 bắt buộc; `OAuthServerProvider` lưu ở `mcp_oauth_clients|requests|codes|grants` (chỉ máy chủ, test Rules); `requireBearerAuth` nhận cả token cá nhân lẫn access token OAuth (FR-58, AD-26)
+
+**Given** người dùng từ claude.ai được chuyển tới S43 (route của bản web)
+**When** đăng nhập Firebase Auth, chọn Hộ, xem quyền (đọc, đề xuất) và bấm Cho phép
+**Then** Command `approveMcpAuthorization` tạo code một lần (băm, 10 phút) gắn `uid`, `hid`, `membership_id`, client, `code_challenge`, `redirect_uri`, và trả URL chuyển về; `/token` đổi code lấy access token mờ 1 giờ và refresh token 30 ngày xoay vòng; S43 hiện tên ứng dụng AI (tự khai) kèm tên miền chuyển về và câu "Chỉ cho phép nếu bạn vừa bấm kết nối từ ứng dụng AI của mình"; đồng ý `purpose: mcp` như 14.1; Hộ chưa bật MCP → S43 báo và không cho phép; Từ chối → chuyển về với `error=access_denied` (UX-DR411)
+
+**Given** S41
+**When** xem danh sách
+**Then** kết nối OAuth hiện với nhãn "claude.ai" và thu hồi được; thu hồi vô hiệu cả refresh token; các Command thu hồi của 14.1 thu hồi cả grant (FR-58)
+
+**Given** redirect URI
+**When** đăng ký client
+**Then** chỉ nhận `https` (và `http://localhost`, `http://127.0.0.1` cho client trên máy); client không dùng sau 30 ngày bị dọn; có test cho redirect lạ, code dùng lại, PKCE sai, refresh token dùng lại, grant đã thu hồi; test luồng đầy đủ dùng phía client OAuth của SDK, bước trình duyệt thay bằng gọi thẳng `approveMcpAuthorization` trên Emulator (AD-26)
+
+**Given** connector trên claude.ai
+**When** thêm URL máy chủ `dev`
+**Then** Vuong kiểm tay luồng thêm connector, hỏi đọc, tạo đề xuất trên gói Claude đang dùng; ghi kết quả vào Verification của spec

@@ -165,6 +165,14 @@ development_status:
   13-3-độ-trong-suốt-widget: backlog
   13-4-xoá-lịch-sử-gợi-ý-ghi-chú: backlog
   epic-13-retrospective: optional
+
+  epic-14: backlog
+  14-1-mã-kết-nối-ai-và-màn-kết-nối-ai: backlog
+  14-2-máy-chủ-mcp-và-công-cụ-đọc-sổ: backlog
+  14-3-công-cụ-đề-xuất-thêm-sửa-xoá: backlog
+  14-4-hộp-đề-xuất-từ-ai-và-xác-nhận-vào-sổ: backlog
+  14-5-kết-nối-từ-claude-ai-bằng-oauth: backlog
+  epic-14-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2
