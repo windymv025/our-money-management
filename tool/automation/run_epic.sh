@@ -24,9 +24,12 @@
 #   MAX_CI_FIXES fix sessions) -> mark done, commit, push the branch (backup).
 #   A story's build session runs only the tests of what it changed: no full
 #   suites, no Android automation tests, no Linux goldens (BATCH_BUILD_RULES).
+#   There is no follow-up review session per story: the epic review below
+#   is the only review pass.
 #   then once: /security-review -> /bmad-code-review of the epic diff, fixing
 #   findings -> /bmad-qa-generate-e2e-tests with screenshots, the Linux
-#   goldens and the Android automation tests -> one PR for the epic -> CI on GitHub (up to
+#   goldens and the web automation tests (headless Chrome, as CI runs them;
+#   the Android run only with --android-qa) -> one PR for the epic -> CI on GitHub (up to
 #   MAX_CI_FIXES fix sessions) -> squash merge -> CI on main (its CD deploys
 #   the dev web) -> Firebase deploy of Rules, indexes and Functions to dev.
 #   With LOCAL_CI=1 the PR is checked locally instead. It resumes from
@@ -34,7 +37,12 @@
 #   marker commits and an open PR.
 #
 # Usage (Git Bash, from anywhere in the repo):
-#   tool/automation/run_epic.sh <epic-number> [--batch] [--max-stories N] [--through STORY] [--dry-run]
+#   tool/automation/run_epic.sh <epic-number> [--batch] [--android-qa] [--max-stories N] [--through STORY] [--dry-run]
+#
+# --android-qa (with --batch) also runs every automation test on the Android
+# device in the epic QA step. Without it the QA step runs them on web only.
+# Use it every few epics and before each Play release (the Android tests are
+# run in one go then, not per epic).
 #
 # --through STORY (e.g. 5.5) ends the epic at that story: later stories are
 # left as they are, and in --batch the review, QA and PR cover only the
@@ -42,7 +50,8 @@
 #
 # Environment:
 #   ANDROID_DEVICE      device id for the automation tests (default: first
-#                       device listed by `adb devices`)
+#                       device listed by `adb devices`); not needed in
+#                       --batch without --android-qa
 #   MAX_CI_FIXES        CI fix sessions per story (default 3)
 #   MAX_TURNS           turn limit per claude session (default 300)
 #   MAX_BUDGET_USD      cost limit per claude session (default: none)
@@ -79,12 +88,14 @@ MAX_STORIES=0
 DRY_RUN=0
 BATCH=0
 THROUGH=""
+ANDROID_QA=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --max-stories) MAX_STORIES=$2; shift 2 ;;
     --through) THROUGH=$2; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --batch) BATCH=1; shift ;;
+    --android-qa) ANDROID_QA=1; shift ;;
     -h|--help) usage ;;
     [0-9]*) EPIC=$1; shift ;;
     *) usage ;;
@@ -138,7 +149,7 @@ stop() {
 
 require_tools() {
   local tool
-  for tool in git gh claude jq flutter adb npx java curl; do
+  for tool in git gh claude jq flutter adb npx java curl chromedriver; do
     command -v "$tool" >/dev/null || stop "'$tool' is not on PATH"
   done
   gh auth status >/dev/null 2>&1 || stop "gh is not logged in (run: gh auth login)"
@@ -252,7 +263,7 @@ Batch mode (these rules override the spec's Verification section and AGENTS.md o
 every subagent you start: put them in each subagent's prompt):
 - Never run the Android or web automation tests (flutter test integration_test, flutter drive). Write or update the
   tests in integration_test/ as the story needs and check them with flutter analyze only; the epic QA step runs them
-  on Android once for the whole epic. In the spec's Verification section, mark that line 'deferred to epic QA'.
+  once for the whole epic. In the spec's Verification section, mark that line 'deferred to epic QA'.
 - Never run the full suites (flutter test with no path, npm --prefix functions test, npm --prefix test/rules test):
   this script runs them right after this session and starts a fix session if one fails. Run only the tests that
   cover the files you changed (flutter test test/<path>_test.dart ..., node --test <file>), plus flutter analyze.
@@ -331,8 +342,11 @@ Run subagents synchronously and wait for them in this same turn; this session en
     stop "story $LABEL ended with status '$status': $(grep -m1 -i 'blocking condition' "$SPEC" || echo "see $SPEC")"
   fi
 
-  # One follow-up review pass when build-auto asks for it.
-  if [ "$(spec_field "$SPEC" followup_review_recommended)" = true ]; then
+  # One follow-up review pass when build-auto asks for it, except in --batch,
+  # where the epic review is the only review pass.
+  if [ "$(spec_field "$SPEC" followup_review_recommended)" = true ] && [ "$BATCH" = 1 ]; then
+    log "story $LABEL: follow-up review recommended; left to the epic review (--batch)"
+  elif [ "$(spec_field "$SPEC" followup_review_recommended)" = true ]; then
     run_claude review-followup "/bmad-build-auto $SPEC
 
 $UNATTENDED_RULES$BATCH_BUILD_RULES"
@@ -731,17 +745,30 @@ The last line of your reply must be exactly 'REVIEW: PASS' or 'REVIEW: FAIL <rea
 }
 
 epic_qa() {
-  local device
-  device=$(android_device)
-  [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
+  local device="" run_step evidence
+  if [ "$ANDROID_QA" = 1 ]; then
+    device=$(android_device)
+    [ -n "$device" ] || stop "no Android emulator or device connected (start one, or set ANDROID_DEVICE)"
+    run_step="2. Run them on the connected Android device: flutter test integration_test --flavor dev -d $device
+   Then run them on web as in step 2b. Fix failures in the tests or the app, and commit. Never weaken, skip or
+   delete tests to make them pass."
+    evidence="including the Android and web runs"
+  else
+    run_step="2. Run them on web as CI does (step 2b); no Android run in this epic (the Android tests run in one go
+   every few epics and before a Play release, with --android-qa). Fix failures in the tests or the app, and commit.
+   Never weaken, skip or delete tests to make them pass."
+    evidence="including the web run, and that the Android run was not part of this epic"
+  fi
   start_emulator
   run_claude qa "/bmad-qa-generate-e2e-tests for the user-facing features of epic $EPIC on branch $BRANCH. Stories: $SPEC$(scope_note)
 Do all of this in this one session:
 1. Add or extend automation tests in integration_test/ so every user-facing flow of the epic is covered end to end,
    calling takeScreenshot (integration_test/support/screenshots.dart) at the steps worth seeing. They run against the
    Firebase Emulator Suite, which this script already started; never start or stop it yourself.
-2. Run them on the connected Android device: flutter test integration_test --flavor dev -d $device
-   Fix failures in the tests or the app, and commit. Never weaken, skip or delete tests to make them pass.
+$run_step
+2b. Web run: start chromedriver --port=4444 in the background, then run flutter drive
+   --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d web-server
+   --browser-name=chrome --headless --browser-dimension=390x844@2 --dart-define=FLAVOR=dev; stop chromedriver after.
 3. The story sessions updated only the Windows goldens. For every golden test whose Windows golden changed in
    main...HEAD (test/**/goldens/windows/), regenerate its Linux golden once (test/**/goldens/linux/, in WSL as
    earlier epics did), check it is the intended change, and commit. GitHub CI compares against the Linux goldens.
@@ -749,7 +776,7 @@ Do all of this in this one session:
 5. Delete scratch output; leave the working tree clean (English, Conventional Commits).
 6. Write the pull request text to $EPIC_PR_BODY: line 1 is the title 'feat(epic-$EPIC): <summary>' (Conventional
    Commits, English, at most 70 characters), line 2 is empty, then the body in English: one line per story, what
-   changed and why, the test evidence (commands and results, including the Android run), the review and security
+   changed and why, the test evidence (commands and results, $evidence), the review and security
    results, and the deferred items from $REVIEW_NOTES if it exists.
    End the body with: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
