@@ -4875,6 +4875,8 @@ Future<void> _editDeleteRestore(
   await takeScreenshot(binding, tester, '23b-edited-detail');
 
   // 3. "Xoá" → confirm: the row leaves the book, the document is deleted.
+  // The "saved" snackbar covers the delete button until it goes.
+  await _pumpUntil(tester, () => find.byType(SnackBar).evaluate().isEmpty);
   await _tap(tester, find.byKey(const ValueKey('transaction-detail-delete')));
   await _pumpUntilFound(tester, find.text(l10n.transactionDeleteTitle));
   await takeScreenshot(binding, tester, '23c-delete-confirm');
