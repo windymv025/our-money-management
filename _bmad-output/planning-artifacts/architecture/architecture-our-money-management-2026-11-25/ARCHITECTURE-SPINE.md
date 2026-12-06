@@ -8,7 +8,7 @@ scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hostin
 status: final
 created: '2026-11-25'
 updated: '2026-11-27'
-binds: [FR-1..FR-57, NFR-1..NFR-12, CR-1..CR-10]
+binds: [FR-1..FR-60, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -115,9 +115,11 @@ flowchart LR
     - `createHousehold`, `redeemInvite`, `changeRole`, `removeMember`, `leaveHousehold`, `transferOwnership`, `deleteHousehold`;
     - `deleteAccount` (dùng cả trong app lẫn trang web công khai);
     - `recordConsent`;
+    - `createMcpToken`, `revokeMcpToken`, `approveMcpAuthorization` (AD-26);
     - `sendDueReminders` (chạy theo lịch, Web Push).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
+  - Ngoại lệ: endpoint MCP là HTTP function, không phải callable; nó không ghi sổ, chỉ ghi đề xuất, token, trạng thái OAuth (AD-26).
   - Command xoá thì trước hết ghi xác ghi (`deleted_at` + `server_updated_at`) để máy khác thấy, rồi mới xoá cứng.
   - `deleteAccount` và `deleteHousehold`:
     - đòi người dùng vừa đăng nhập lại (`auth_time` ≤ 5 phút);
@@ -136,10 +138,11 @@ flowchart LR
   - Các document chỉ máy chủ ghi:
     - `members`, trừ các trường công khai tự ghi ở AD-23; `memberships`;
     - `households/{hid}/server/plan` và mọi trường Gói, entitlement;
-    - `audit_log`, `consents`, `config/app`, document job.
-  - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency}`, do Chủ hộ ghi.
+    - `audit_log`, `consents`, `config/app`, document job;
+    - `mcp_tokens`, `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes`, `mcp_oauth_grants`; tạo đề xuất trong `private/{membership_id}/proposals` (chủ vùng riêng chỉ đổi `status`, `resolved_at`) (AD-26).
+  - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations}`, do Chủ hộ ghi.
   - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25.
-  - Bật App Check cho Firestore, Functions, Storage. Mỗi rule có test trên Emulator, chạy trong CI.
+  - Bật App Check cho Firestore, Functions, Storage, trừ HTTP function `mcp` (AD-26). Mỗi rule có test trên Emulator, chạy trong CI.
 
 ### AD-7 — Định danh
 
@@ -160,7 +163,7 @@ flowchart LR
 - **Prevents:** mỗi tính năng thêm một "loại" Giao dịch; phí, ảnh, Trả góp, Lịch sử sửa lệch khỏi bản ghi chính.
 - **Rule:**
   - `kind` chỉ có `income | expense | transfer` (sealed).
-  - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, không phải `kind`.
+  - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, không phải `kind`. Giá trị `origin`: `normal`, `adjustment`, `fee`, `recurring`, `copy`, `import`, `ai` (Giao dịch thêm từ đề xuất của AI, AD-26; dùng chung cho Trợ lý AI P3).
   - Chuyển khoản không có `category_id`. Không Giao dịch nào có trường Quỹ.
   - Tag là mảng chuỗi trên Giao dịch; danh sách Tag là phép suy ra.
   - Bản ghi đi kèm mang ID của bản ghi chính:
@@ -393,6 +396,25 @@ flowchart LR
   - Mọi bản ghi của một lần nhập mang `import_batch_id` để hoàn tác.
   - Chia batch theo AD-20.
 
+### AD-26 — Máy chủ MCP cho AI bên ngoài
+
+- **Binds:** FR-58, FR-59, FR-60
+- **Prevents:** AI ghi thẳng vào sổ, vượt `LedgerWriter`; lộ Quỹ riêng người khác qua công cụ đọc; token lộ là lộ cả Hộ mãi mãi; kết nối còn sống sau khi người dùng rời Hộ; nghiệp vụ sổ bị viết lại bằng TypeScript.
+- **Rule:**
+  - Endpoint: HTTP function `mcp` (Cloud Functions v2, `asia-southeast1`), MCP Streamable HTTP **không giữ phiên**: mỗi request tạo `McpServer` + transport mới, trả JSON. Thư viện `@modelcontextprotocol/sdk` (§Stack).
+  - Function này **không** bật App Check (client ngoài không có token App Check); mọi kiểm quyền nằm trong code của nó và có test trên Emulator. Không CORS cho trình duyệt.
+  - **Xác thực giai đoạn 1:** `Authorization: Bearer om_pat_<256 bit ngẫu nhiên, base64url>`. Lưu ở `mcp_tokens/{token_id}` (chỉ máy chủ): HMAC-SHA256 của token với `MCP_TOKEN_PEPPER` (Secret Manager), `uid`, `hid`, `membership_id`, `label`, `client_name`, `created_at`, `expires_at`, `last_used_at`, `revoked_at`. So sánh thời gian hằng. Token chỉ hiện một lần; không bao giờ nằm trong URL, log hay `audit_log`.
+  - **Xác thực giai đoạn 2:** OAuth 2.1 theo đặc tả MCP bằng `mcpAuthRouter` của SDK (metadata RFC 8414 và RFC 9728, đăng ký client tự động RFC 7591, `/authorize`, `/token`, `/revoke`, PKCE S256 bắt buộc) với một `OAuthServerProvider` tự viết lưu ở Firestore: `mcp_oauth_clients`, `mcp_oauth_requests` (yêu cầu cho phép đang chờ, 10 phút), `mcp_oauth_codes` (băm, 10 phút, dùng một lần), `mcp_oauth_grants` (chỉ máy chủ). `/authorize` chuyển trình duyệt sang S43 (route của bản web) với ID yêu cầu; người dùng đăng nhập Firebase Auth, chọn Hộ, bấm Cho phép → Command `approveMcpAuthorization` (callable, App Check như thường) tạo code và trả URL chuyển về `redirect_uri` đã đăng ký (khớp chính xác). Access token và refresh token là chuỗi ngẫu nhiên **mờ** (không JWT, không khoá ký), lưu dạng HMAC như token cá nhân: access 1 giờ, refresh 30 ngày, xoay vòng mỗi lần dùng; refresh token cũ bị dùng lại → thu hồi cả grant. Scope `ledger:read`, `ledger:propose`. Một grant gắn với một lần làm Thành viên như token; mỗi request đi qua cùng phần kiểm Thành viên. Endpoint dùng URL `*.run.app` của function gen2 (function giữ cả origin, nên đặt được `/.well-known/…` ở gốc) `[ASSUMPTION: kiểm ở Story 14.5]`.
+  - **Mỗi request** kiểm lại từ đầu: token/grant còn hạn, chưa thu hồi; `members/{uid}` của Hộ còn `active` và đúng `membership_id`; Hộ chưa xoá; `users/{uid}` không có xác ghi xoá; `settings/integrations.mcp_enabled` của Hộ và `config/app.mcp_enabled` đang bật. Vai trò đọc lại mỗi lần, không lưu trong token.
+  - **Công cụ:** `list_accounts`, `list_categories`, `list_transactions(from, to, cursor, filter)`, `propose_transaction`, `propose_edit`, `propose_delete`. Người xem và Người ghi tạm khoá chỉ có ba công cụ đầu.
+  - **Đọc** bằng Admin SDK: sổ chung của Hộ và **chỉ** vùng riêng `private/{membership_id}` của chính kết nối. Phía Chuyển khoản mang bí danh `pf:` của người khác trả về nhãn "Quỹ riêng của <tên Thành viên>" (AD-4), không bao giờ đọc vùng riêng người khác. Bỏ bản ghi có `deleted_at`, mục Lịch sử sửa, bản ghi hệ thống. Không tính Số dư hay tổng (AD-11). Tiền trả dạng số nguyên đơn vị nhỏ + mã ISO 4217 (AD-10); ngày theo `occurred_on` (AD-9).
+  - **Ghi:** công cụ `propose_*` **chỉ** tạo document đề xuất ở `households/{hid}/private/{membership_id}/proposals/{id}` (ID UUID v7, AD-7): `action` (`create|edit|delete`), `target_id`, `base_edited_at`, `payload` (tập con hình dạng AD-8), `client_name`, `token_id`, `created_at`, `expires_at`, `status` (`pending|confirmed|dismissed|expired`), `resolved_at`. Máy chủ kiểm trước khi tạo: ID tham chiếu tồn tại và Thành viên được dùng, số tiền là số nguyên khác 0, tiền tệ của Tài khoản tiền, Danh mục đúng loại Thu/Chi, Chuyển khoản không có Danh mục, Giao dịch đích sửa/xoá được theo FR-5/FR-13. Máy chủ **không bao giờ** ghi vào `transactions` hay vùng riêng ngoài `proposals`.
+  - **Áp dụng:** chỉ app, qua use case xác nhận → `LedgerWriter` (AD-20), đúng quyền của người xác nhận. Thêm mới mang `origin: ai` (AD-8) và `proposal_id`; sửa/xoá ghi `via: ai` vào mục Lịch sử sửa. `base_edited_at` khác `edited_at` hiện tại → app bắt xem lại trước khi xác nhận. App chỉ được đổi `status`, `resolved_at` của đề xuất (Rules).
+  - **Thu hồi:** Command `revokeMcpToken`; `removeMember`, `leaveHousehold`, `deleteAccount`, `deleteHousehold` đặt `revoked_at` cho mọi token và grant liên quan trong cùng job. Đề xuất hết hạn dọn bằng job theo lịch.
+  - **Giới hạn:** tần suất theo token (mặc định 60 lần gọi/phút, đếm ở Firestore); tối đa 5 token còn hiệu lực mỗi lần làm Thành viên; tối đa 100 đề xuất `pending`; `list_transactions` tối đa 366 ngày và 500 dòng mỗi trang. Giá trị chỉnh ở `config/app` (FR-36).
+  - **Quan sát:** mỗi lần gọi một log có cấu trúc (`token_id`, công cụ, số dòng, kết quả, thời gian); tạo/thu hồi token và mỗi đề xuất ghi một dòng `audit_log` (AD-5). Không số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ.
+  - **Test:** chỉ trên Emulator: test handler qua client của SDK trên HTTP, test Rules cho `mcp_tokens`, `proposals`, `settings/integrations`, test riêng cho Quỹ riêng người khác và cho Thành viên đã rời.
+
 ## Consistency Conventions
 
 | Concern | Convention |
@@ -428,6 +450,7 @@ flowchart LR
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
 | firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
+| @modelcontextprotocol/sdk / zod (functions, thêm 06/12/2026: máy chủ MCP, AD-26) | 1.32.2 / theo peer của SDK (^3.25 hoặc ^4) |
 | firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
 
 ## Structural Seed
@@ -472,12 +495,14 @@ flowchart LR
 config/app                                  min_write_schema (chỉ máy chủ ghi)
 consents/{id}                               bằng chứng đồng ý (chỉ máy chủ ghi)
 audit_log/{id}                              nhật ký Command (chỉ máy chủ ghi)
+mcp_tokens/{token_id}                       token MCP (chỉ máy chủ ghi; AD-26)
+mcp_oauth_{clients|requests|codes|grants}/{id}   trạng thái OAuth của MCP (chỉ máy chủ ghi; AD-26)
 users/{uid}                                 hồ sơ, ngôn ngữ, cỡ chữ, màn mở đầu, màu Thu/Chi
 users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc theo thiết bị
 users/{uid}/note_suggestions/{id}
 households/{hid}                            tên, owner_uid (bản sao do Command ghi), deleted_at
 households/{hid}/server/plan                Gói (chỉ máy chủ ghi)
-households/{hid}/settings/{period|display|currency}   Chủ hộ ghi
+households/{hid}/settings/{period|display|currency|integrations}   Chủ hộ ghi (integrations: mcp_enabled)
 households/{hid}/members/{uid}              AD-23
 households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; Rules tra pf:{m})
 households/{hid}/invites/{id}
@@ -495,6 +520,7 @@ households/{hid}/budgets/{id}               ID = UUID v5 (category_id, nhãn K�
 households/{hid}/day_notes/{id}
 households/{hid}/private/{membership_id}    default_receiving_fund_id
 households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
+households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26)
 ```
 
 ### Thực thể chính
@@ -539,7 +565,8 @@ lib/
   l10n/           app_vi.arb, app_en.arb
 web/              service worker (vỏ app + Web Push)
 functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
-                  leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders)
+                  leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders,
+                  createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26)
 firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 ```
 
@@ -565,6 +592,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
+| Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 
 ## Deferred

@@ -144,8 +144,11 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S38 | Widget Android: ghi nhanh | màn hình chính Android | — | FR-22 | HV-14 |
 | S39 | Widget Android: tổng | màn hình chính Android | — | FR-22 | HV-14 |
 | S40 | Thông báo nhắc ghi sổ | thông báo hệ thống | thông báo trình duyệt | FR-56 | HV-13 |
+| S41 | Kết nối AI (MCP): bật/tắt cho Hộ (Chủ hộ), danh sách kết nối, tạo mã kết nối (hiện một lần + cách dán vào Claude), thu hồi | Cài đặt › Kết nối AI | Settings › AI connections | FR-58 | §Kết nối AI |
+| S42 | Đề xuất từ AI: danh sách thẻ đề xuất, sửa trên thẻ, Xác nhận / Bỏ, Xác nhận tất cả | banner trên Home; Cài đặt › Kết nối AI | như mobile, mở thành panel bên phải | FR-60 | §Kết nối AI |
+| S43 | Trang cho phép kết nối (OAuth): tên ứng dụng AI, Hộ, quyền (đọc, đề xuất), Cho phép / Từ chối | mở từ claude.ai, chạy trên bản web | như mobile | FR-58 | §Kết nối AI |
 
-**Nội dung S34 Cài đặt** (một danh sách, nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1), Xoá tài khoản (FR-31). Desktop thêm Templates, Recurring, Trash (L).
+**Nội dung S34 Cài đặt** (một danh sách, nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · **Kết nối AI** (S41, FR-58) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1), Xoá tài khoản (FR-31). Desktop thêm Templates, Recurring, Trash (L).
 
 **Bề mặt kiểu cài đặt** (chỉ trong spine): Lời mời — S21 "Tạo Lời mời" → chọn Vai trò → link + mã → bảng chia sẻ; danh sách Lời mời đang chờ kèm hạn và "Thu hồi" (FR-4); người nhận nhập mã ở S9 / S3 "Tham gia bằng mã". Danh mục (S30) — hai cấp, sắp xếp (§Interaction › Sắp xếp), ẩn; Danh mục con tắt (S23) thì bộ chọn chỉ có cấp cha (FR-12). Mẫu (S31) — form như S11 nhưng số tiền tuỳ chọn, tab Chuyển khoản không có Danh mục (FR-16). Thùng rác (S33) — khôi phục từng dòng hoặc chọn nhiều `[ASSUMPTION]`. Ngôn ngữ, sáng/tối, màu Thu/Chi — áp ngay, không tải lại (FR-43).
 
@@ -523,6 +526,16 @@ Mô hình hiện hành (FR-13) **thay** mọi quyết định cũ về che tên 
 | Nhập Excel (FR-57) | Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem | — |
 | Nhắc, thông báo, widget | — | Tên Quỹ, số tiền |
 | Quỹ riêng lưu trữ ẩn danh (chủ đã rời Hộ / xoá tài khoản) | Như mọi Quỹ riêng của người khác; không còn trong bộ chọn Đích | Không ai, kể cả Chủ hộ |
+| Kết nối AI (MCP) của người khác | Chuyển khoản tới/từ Quỹ riêng của Lan: "Quỹ riêng của Lan" | Tên Quỹ, Số dư, Thu/Chi bên trong; đề xuất của Lan |
+
+## Kết nối AI
+
+- **Bật cho Hộ:** S41 của Chủ hộ có công tắc "Cho phép kết nối AI trong Hộ" (mặc định tắt). Người khác thấy trạng thái, không đổi được. Tắt → mọi kết nối của Hộ ngừng ngay, đề xuất đang chờ vẫn còn để xử lý.
+- **Tạo mã:** "Tạo mã kết nối" → đồng ý riêng (lần đầu) → đặt tên ("Claude trên laptop") và hạn dùng (30/90/365 ngày) → `token-reveal`: mã hiện một lần, nút Sao chép, hai đoạn hướng dẫn (Claude Code, Claude Desktop) có sẵn URL máy chủ; đóng sheet là không xem lại được.
+- **Danh sách:** mỗi kết nối một hàng: tên, ứng dụng AI, "Dùng lần cuối …", "Hết hạn …"; chạm → Thu hồi (hộp xác nhận). Kết nối OAuth (S43) hiện cùng danh sách với nhãn "claude.ai".
+- **Đề xuất:** Home hiện `proposal-banner` "3 đề xuất từ AI đang chờ" khi có; chạm mở S42. Mỗi `proposal-card` ghi rõ hành động (Thêm / Sửa / Xoá), ứng dụng AI, giờ đề xuất; Sửa hiện "trước → sau" theo trường; Xoá hiện Giao dịch sẽ xoá. Xác nhận ghi như S11 (snackbar "Đã lưu"), Bỏ thì thẻ biến mất (Hoàn tác 5 giây). Offline: Xác nhận vẫn chạy (ghi vào outbox như mọi lần ghi); danh sách đề xuất mới cần mạng để tới.
+- **Đã đổi sau đề xuất:** thẻ có dòng cảnh báo và bản hiện tại; nút Xác nhận đổi thành "Xem lại rồi xác nhận".
+- **Hết hạn / mất quyền:** thẻ quá 7 ngày biến mất; Giao dịch đích đã bị xoá → thẻ báo "Giao dịch không còn" và chỉ có Bỏ.
 
 ## Đăng nhập và tài khoản
 

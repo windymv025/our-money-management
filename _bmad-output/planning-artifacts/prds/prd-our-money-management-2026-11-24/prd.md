@@ -700,6 +700,43 @@ Chủ sản phẩm có thể đăng một website công khai gồm trang giới 
 - Tên miền website trùng địa chỉ developer website khai báo trên Google Play/App Store.
 - Từ P3, trước khi bật quảng cáo (FR-35), website có tệp `app-ads.txt` hợp lệ theo yêu cầu của mạng quảng cáo. Chi tiết ở [addendum.md](addendum.md) §1.
 
+### 4.16 Kết nối AI bên ngoài (MCP)
+
+**Mô tả:** Thành viên nối OurMoney với AI của chính mình (ví dụ Claude) qua MCP (Model Context Protocol). AI đọc được sổ trong đúng phạm vi người đó được xem, và đề xuất thêm, sửa, xoá Giao dịch. **Không có gì vào sổ khi Thành viên chưa xác nhận trong app.** AI chạy bằng gói AI của người dùng, nên không tính Lượt AI (FR-40) và không phụ thuộc Gói của Hộ. Tính năng chỉ có ở OurMoney, không theo Money Manager. Quyết định của chủ sản phẩm, 06/12/2026.
+
+#### FR-58: Kết nối và quyền truy cập
+Thành viên tạo được kết nối cho AI của mình và thu hồi bất cứ lúc nào.
+- Giai đoạn 1: **mã kết nối** (token) tạo trong app (S41), hiện **một lần**, có tên do người dùng đặt và hạn dùng (mặc định 90 ngày, tối đa 365). Tối đa 5 mã còn hiệu lực mỗi Thành viên mỗi Hộ. `[ASSUMPTION]`
+- Giai đoạn 2: kết nối từ claude.ai (web, điện thoại) bằng cách đăng nhập OurMoney và bấm Cho phép (OAuth); kết nối này hiện cùng danh sách ở S41 và thu hồi được.
+- Một kết nối thuộc về **một lần làm Thành viên** của một Hộ: chỉ thấy và đề xuất trong đúng phạm vi người đó có trong app (FR-5, FR-13). Người xem chỉ đọc; Người ghi tạm khoá chỉ đọc. `[ASSUMPTION]`
+- Kết nối mất hiệu lực ngay khi Thành viên rời Hộ, bị xoá, xoá tài khoản, hoặc Hộ bị xoá.
+- Chủ hộ bật/tắt MCP cho cả Hộ (mặc định **tắt**); chủ sản phẩm tắt được toàn hệ thống từ xa (FR-36). `[ASSUMPTION: mặc định tắt]`
+- Lần đầu tạo kết nối, Thành viên được giải thích dữ liệu sổ sẽ đi tới nhà cung cấp AI mà họ chọn, ngoài kiểm soát của OurMoney, và phải đồng ý riêng (như CR-9).
+- S41 hiện mỗi kết nối: tên, ngày tạo, lần dùng gần nhất, hạn dùng, ứng dụng AI (tên client tự khai).
+
+#### FR-59: AI đọc sổ
+Qua kết nối, AI đọc được: danh sách Tài khoản tiền (kể cả Quỹ chung và Quỹ riêng của chính người đó), Danh mục, và Giao dịch trong một khoảng ngày.
+- Phạm vi giống hệt những gì Thành viên đó thấy trong app; Quỹ riêng của người khác chỉ hiện "Quỹ riêng của <tên Thành viên>" ở phía Chuyển khoản, không có tên Quỹ, Số dư, hay Thu/Chi bên trong (FR-13).
+- Không trả Số dư hay tổng đã tính sẵn; AI tự cộng từ Giao dịch. `[ASSUMPTION: bản đầu]`
+- Không trả Giao dịch đã xoá, Lịch sử sửa, ảnh hoá đơn.
+- Khoảng ngày tối đa 366 ngày mỗi lần đọc, có phân trang. `[ASSUMPTION]`
+
+#### FR-60: AI đề xuất thay đổi, Thành viên xác nhận
+AI tạo được đề xuất: thêm Giao dịch (Thu, Chi, Chuyển khoản), sửa một Giao dịch, xoá một Giao dịch.
+- Đề xuất nằm trong hộp "Đề xuất từ AI" (S42) của **chính Thành viên sở hữu kết nối**, không ai khác thấy. Home hiện số đề xuất đang chờ.
+- Mỗi đề xuất là một thẻ đủ trường, sửa được trên thẻ, với Xác nhận hoặc Bỏ (như FR-39). Xác nhận thì app ghi như Thành viên tự ghi: cùng quyền, cùng Lịch sử sửa, đồng bộ tới Hộ.
+- Giao dịch thêm qua đề xuất mang nguồn "AI" và ghi người xác nhận; sửa và xoá qua đề xuất ghi nguồn "AI" trong Lịch sử sửa.
+- AI chỉ dùng Tài khoản tiền và Danh mục có sẵn mà Thành viên được dùng; không tạo Tài khoản tiền, Danh mục, Quỹ mới. Đề xuất sửa/xoá chỉ cho Giao dịch Thành viên đó được sửa/xoá trong app.
+- Giao dịch bị đổi sau khi AI đề xuất sửa/xoá: thẻ báo "Giao dịch đã đổi sau khi AI đề xuất" và hiện bản hiện tại để Thành viên xem lại trước khi xác nhận.
+- Bản đầu không đề xuất: phí Chuyển khoản, Chuyển khoản khác tiền tệ, Trả góp, Giao dịch định kỳ, Tách Giao dịch, ảnh, điều chỉnh số dư, sửa hàng loạt. `[ASSUMPTION]`
+- Đề xuất chưa xử lý tự huỷ sau 7 ngày. `[ASSUMPTION]`
+- Giới hạn: tối đa 100 đề xuất đang chờ mỗi Thành viên. `[ASSUMPTION]`
+
+#### NFR riêng của MCP
+- Công cụ đọc trả kết quả trong ≤ 3 giây ở 90% trường hợp với một năm dữ liệu của Hộ gia đình, không tính lần khởi động lạnh. `[ASSUMPTION]`
+- Log, analytics, `audit_log` của MCP không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ (NFR chung).
+- Giới hạn tần suất mỗi kết nối (mặc định 60 lần gọi mỗi phút), chỉnh từ xa được (FR-36). `[ASSUMPTION]`
+
 ## 5. Mô hình kiếm tiền
 
 Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) chỉ áp dụng từ P3 (§9).
@@ -762,6 +799,8 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 | CR-9 | Trợ lý AI: (1) Đồng ý riêng trước khi gửi dữ liệu tới nhà cung cấp AI (FR-42). (2) Chỉ gửi tối thiểu cần thiết: câu nhắn/ảnh, tên Danh mục, tên Tài khoản tiền người nhắn được xem (Quỹ chung và Quỹ riêng của chính người nhắn, không gồm Quỹ riêng của người khác), Mẫu giao dịch người nhắn được xem, ánh xạ học từ thói quen (FR-41), giờ hiện tại. Không gửi lịch sử Giao dịch đầy đủ, Số dư hay tên Thành viên. (3) Hợp đồng với nhà cung cấp cấm dùng dữ liệu để huấn luyện và cấm lưu quá thời gian xử lý. (4) Nhà cung cấp AI được đưa vào hồ sơ chuyển dữ liệu ra nước ngoài (CR-6). (5) Lịch sử trò chuyện tự xoá sau 30 ngày. `[ASSUMPTION: thời hạn 30 ngày]` | P3 |
 | CR-10 | Yêu cầu xoá tài khoản của Google Play (FR-31): xoá được trong app và qua link web không cần cài app; link khai báo ở mục An toàn dữ liệu; xoá thật dữ liệu, không chỉ vô hiệu hoá; dữ liệu giữ lại và thời hạn nêu trong chính sách bảo mật. App Store có yêu cầu tương tự khi lên iOS. | Trước lần đầu phát hành qua Google Play, kể cả kênh thử nghiệm (P1); App Store: P3 |
 
+Kết nối AI bên ngoài (FR-58): dữ liệu sổ trong phạm vi của Thành viên đi tới nhà cung cấp AI do chính người đó chọn và chịu điều khoản của nhà cung cấp đó. OurMoney yêu cầu đồng ý riêng trước khi tạo kết nối, chính sách bảo mật (CR-2) có đoạn riêng về MCP, và Thành viên thu hồi kết nối bất cứ lúc nào.
+
 `[NOTE FOR PM]` Cần người có chuyên môn pháp lý xác nhận CR-6…CR-9 (thời điểm bắt buộc, có được miễn trừ cho cá nhân/khởi nghiệp không, ngưỡng tuổi trẻ em — Q12, vùng đặt dữ liệu — Q13) trước khi mở beta công khai. Mức phạt có thể tới 5% doanh thu.
 
 ## 8. Ngoài mục tiêu (Non-Goals)
@@ -771,7 +810,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 - Không giữ tiền, không chuyển tiền thật, không kết nối thanh toán — OurMoney chỉ ghi sổ. Quỹ (FR-13) cũng chỉ là sổ ghi cho tiền đang nằm ở nơi khác (quỹ nhóm MoMo, tiền mặt để riêng…).
 - Không đọc thông báo ngân hàng và không đồng bộ ngân hàng trong P1–P3 (để ở backlog, §9.4).
 - Không mã hoá đầu cuối, không có bản desktop native.
-- Trợ lý AI không tự ghi vào sổ khi chưa có xác nhận, không tư vấn tài chính hay đầu tư, không trả lời ngoài chủ đề ghi Giao dịch (§4.13).
+- Trợ lý AI không tự ghi vào sổ khi chưa có xác nhận, không tư vấn tài chính hay đầu tư, không trả lời ngoài chủ đề ghi Giao dịch (§4.13). AI bên ngoài nối qua MCP (§4.16) cũng không ghi được vào sổ khi chưa có xác nhận; OurMoney không kiểm soát câu trả lời của AI đó.
 - Không lấy quảng cáo làm nguồn thu chính: không đánh đổi trải nghiệm ghi chép để tăng doanh thu quảng cáo (SM-C1).
 
 ## 9. Phạm vi và lộ trình phát hành
@@ -781,7 +820,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57; CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
 - **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 đã chốt theo năm tầng, không cắt phạm vi (Q14).
 - **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
 - **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.
@@ -886,6 +925,8 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
   **Không cắt phạm vi:** P1 chỉ phát hành khi đủ cả năm tầng, kể cả tầng 5. Thứ tự này chỉ để sắp việc, không phải công cụ cắt phạm vi; nếu P1 kéo dài thì chấp nhận ra chậm (§1.1, §11).
 - ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
+- **Q-MCP-1.** Từ P3, kết nối AI qua MCP (§4.16) có gắn với Gói trả phí không (ví dụ chỉ Premium)? Bản P1 không giới hạn theo Gói.
+- **Q-MCP-2.** Có cần công cụ MCP đọc Số dư/tổng theo Kỳ tính ở máy chủ không? Bản đầu không có (spine AD-11, AD-26).
 
 ## 13. Danh sách giả định
 
@@ -957,6 +998,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - CR-9 — Lịch sử trò chuyện xoá sau 30 ngày.
 
 **Ngôn ngữ**
+- §4.16 — MCP mặc định tắt theo Hộ; mã kết nối mặc định 90 ngày, tối đa 365, tối đa 5 mã mỗi Thành viên; Người ghi tạm khoá chỉ đọc; công cụ đọc không trả Số dư/tổng, tối đa 366 ngày mỗi lần; bản đầu không đề xuất phí, khác tiền tệ, Trả góp, định kỳ, tách, ảnh, điều chỉnh số dư, sửa hàng loạt; đề xuất tự huỷ sau 7 ngày, tối đa 100 đề xuất chờ; 60 lần gọi/phút; ≤ 3 giây cho công cụ đọc.
 - §4.14 — Thị trường vẫn là VN; ngôn ngữ theo từng Người dùng; giao diện chịu được chữ dài hơn 40%; quy tắc đủ hai ngôn ngữ áp dụng từ P2.
 - FR-43 — P1 tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ, ngôn ngữ chưa hỗ trợ mặc định tiếng Việt; từ P2 mặc định tiếng Anh.
 - FR-44 — Danh mục mặc định theo ngôn ngữ người tạo Hộ, không tự dịch.
