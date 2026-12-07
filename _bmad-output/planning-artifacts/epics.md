@@ -1000,7 +1000,7 @@ UX-DR1: **Color scheme sáng/tối (nhóm `colors`).** Triển khai 41 token mà
 
 UX-DR2: **Vai trò ngữ nghĩa của màu thương hiệu, amber, error, inverse, scrim.** `{colors.primary}` (Jade) là màu thương hiệu duy nhất: nút chính, nút [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại dương trên Period card; không dùng tô số tiền Thu. `{colors.secondary}` = `{colors.pending}` (`#D97706` / tối `#F59E0B`) **chỉ** cho Pending sync và chỗ cần chú ý; không cho Chi, biểu đồ, trang trí, thông báo. `{colors.error}` cho lỗi nhập, lỗi thao tác, dòng bị máy chủ từ chối, luôn kèm biểu tượng `error` và chữ. `{colors.inverse-surface}` / `{colors.inverse-on-surface}` cho snackbar và nút xoá trên ảnh thu nhỏ. `{colors.scrim}` ở độ mờ 32% sau hộp thoại và bottom sheet. (DESIGN §Colors, line ~877–887)
 
-UX-DR3: **Vai trò bề mặt và chữ.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `surface-container-low` → `surface-container-highest` cho ô nhập, phím số, chip, vùng nhóm. Tối ("deep mossy slate"): cùng vai trò. Chữ: `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ và dòng meta. `{colors.outline}` **chỉ** cho chi tiết phi chữ (viền ô nhập, rãnh/núm toggle tắt, viền input-chip, tay kéo sheet, nút ⇄ tắt, chấm PIN trống, gờ mặc định Ghi chú theo ngày) — không dùng cho chữ. `{colors.outline-variant}` chỉ là hairline trang trí, không bao giờ là tín hiệu trạng thái hay ranh giới. (DESIGN frontmatter line 37–38; §Colors line ~883–884)
+UX-DR3: **Vai trò bề mặt và chữ.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `surface-container-low` → `surface-container-highest` cho ô nhập, phím số, chip, vùng nhóm. Tối ("deep mossy slate"): cùng vai trò. Chữ: `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ và dòng meta. `{colors.outline-field}` cho viền ô nhập (text-field, date-time-field, amount-input; ≥ 3:1). `{colors.outline}` **chỉ** cho chi tiết phi chữ (rãnh/núm toggle tắt, viền input-chip, tay kéo sheet, nút ⇄ tắt, chấm PIN trống, gờ mặc định Ghi chú theo ngày) — không dùng cho chữ. `{colors.outline-variant}` chỉ là hairline trang trí, không bao giờ là tín hiệu trạng thái hay ranh giới. (DESIGN frontmatter line 37–38; §Colors line ~883–884)
 
 UX-DR4: **Màu Thu/Chi do Người dùng chọn (FR-25).** `income`/`income-text`/`expense`/`expense-text` là mặc định, không phải hằng số. Chỉ cho chọn từ bộ cặp màu định sẵn; mỗi cặp phải có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `{colors.surface-container-lowest}` và `{colors.surface}` ở **cả hai chế độ**; không cho chọn cùng một màu cho Thu và Chi. Bộ cặp cụ thể là `[ASSUMPTION]`, dựng khi làm màn S34. (DESIGN §Colors line ~873, ~893)
 
@@ -1016,7 +1016,7 @@ UX-DR9: **Vùng chạm tối thiểu.** Mọi phần tử tương tác có vùng
 
 UX-DR10: **Bố cục responsive theo lớp kích thước cửa sổ Material 3** (dp/CSS px, dùng chung Android và web; hỗ trợ cả dọc và ngang, lớp tính theo bề rộng hiện tại): Compact < 600 — `top-app-bar` + `bottom-nav`, một cột, lề `margin` 16, hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn, `account-card` một cột (mock dựng ở 390). Medium 600–839 — khung mobile, nội dung giới hạn 680 ở giữa, lề `margin-tablet` 24, `account-card` hai cột. Expanded ≥ 840 — `sidebar-nav` 288 cố định trái, lề `margin-desktop` 32, Book là `book-table` hết chiều rộng còn lại (cột số tiền dính phải khi cuộn ngang), thẻ tóm tắt theo Tài khoản tiền xếp ngang trên bảng, `account-card` ba cột, form ghi là `record-form-panel`. (DESIGN §Layout & Spacing, line ~1018–1026)
 
-UX-DR11: **Radius/shape (nhóm `rounded`, "roundness 8").** 6 token: `sm` 4, `DEFAULT` 8, `md` 12, `lg` 16, `xl` 24, `full` 9999. Không có góc vuông. Ánh xạ: `sm` — khung checkbox; `DEFAULT` — ô con trong thẻ, nút ‹ ›, view-switcher, text-field, date-time-field, snackbar, ảnh thu nhỏ; `md` — thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, carry-over-row, day-note-card, khung book-table; `lg` — ô số tiền, nút chính, khung biểu đồ; `xl` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop; `full` — chip, pill, badge, tag, nút [+], household-switcher, role-chip, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục. (DESIGN frontmatter line 174–180; §Shapes line ~1043–1052)
+UX-DR11: **Radius/shape (nhóm `rounded`, "roundness 8").** 6 token: `sm` 4, `DEFAULT` 8, `md` 12, `lg` 16, `xl` 24, `full` 9999. Không có góc vuông. Ánh xạ: `sm` — khung checkbox; `DEFAULT` — ô con trong thẻ, nút ‹ ›, view-switcher, snackbar, ảnh thu nhỏ; `md` — text-field, date-time-field, thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, carry-over-row, day-note-card, khung book-table; `lg` — ô số tiền, nút chính, khung biểu đồ; `xl` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop; `full` — chip, pill, badge, tag, nút [+], household-switcher, role-chip, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục. (DESIGN frontmatter line 174–180; §Shapes line ~1043–1052)
 
 UX-DR12: **Elevation (nhóm `elevation`, nhóm mở rộng ngoài spec gốc).** 7 token sáng + 7 cặp `-dark` (cùng quy tắc twin như colors): `level-0` none; `level-1`; `level-1-row`; `bar-top`; `bar-bottom`; `level-2`; `level-3` (giá trị box-shadow nguyên văn trong frontmatter, sáng pha sắc ngọc bích). Tối: `level-0/1/1-row/bar-top/bar-bottom-dark` = none (phân tầng bằng tông bề mặt), `level-2-dark` `0 8px 24px rgba(0,0,0,0.48)`, `level-3-dark` `0 12px 32px rgba(0,0,0,0.56)`. Ánh xạ: level-1 — summary-card, account-card, template-chip, chart-frame, book-table; level-1-row — transaction-row; bar-top — top-app-bar, sidebar-nav; bar-bottom — bottom-nav; level-2 — fab-record, nút Lưu, bottom-sheet, snackbar, note-suggestion, batch-action-bar; level-3 — confirm-dialog, record-form-panel. (DESIGN frontmatter line 195–211; §Elevation & Depth line ~1028–1039)
 
@@ -1066,7 +1066,7 @@ UX-DR30: **button-primary.** Nền `primary`, chữ `on-primary`, `label-lg`, ra
 
 UX-DR31: **button-text.** Chữ `primary`, `label-lg`, radius `full`, minHeight 48, padding ngang `space-sm-md`. Dùng cho hành động phụ và nút trong hộp thoại. Biến thể phá huỷ (Xoá): `destructiveForeground` `error` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu. (DESIGN frontmatter line 229–235; §Components line ~1062)
 
-UX-DR32: **text-field.** Nền `surface-container-lowest`, viền 1px `outline`; tiêu điểm viền 2px `primary`; lỗi viền `error` + `field-error` bên dưới. Radius `DEFAULT`, minHeight 56, padding `space-sm-md space-md`; nhãn `label-md` `on-surface-variant` luôn hiện phía trên giá trị (không dùng placeholder thay nhãn); giá trị `body-lg` `on-surface`; helper `body-sm` `on-surface-variant`. Dùng cho mọi ô chữ (ghi chú, tên, tìm kiếm). Biến thể Ghi chú ở S11: nhiều dòng, tối đa 3 dòng hiện. (DESIGN frontmatter line 355–370; §Components line ~1063, ~1122)
+UX-DR32: **text-field.** Kiểu viền làm nhẹ (Sprint Change Proposal 07/12/2026): không nền, viền 1px `outline-field`; tiêu điểm viền 2px `primary`; lỗi viền `error` + `field-error` bên dưới. Radius `md`, minHeight 56, padding `space-sm-md space-md`; ô trống chưa có tiêu điểm: nhãn `body-lg` `on-surface-variant` nằm trong ô; có tiêu điểm hoặc có giá trị: nhãn `label-md` nổi lên viền trên (`primary` khi có tiêu điểm); gợi ý chỉ hiện khi có tiêu điểm và còn trống, không thay nhãn; ô chọn mở sheet có `chevron_right` ở cuối; giá trị `body-lg` `on-surface`; helper `body-sm` `on-surface-variant`. Dùng cho mọi ô chữ (ghi chú, tên, tìm kiếm). Biến thể Ghi chú ở S11: nhiều dòng, tối đa 3 dòng hiện. (DESIGN frontmatter line 355–370; §Components line ~1063, ~1122)
 
 UX-DR33: **field-error.** Biểu tượng `error` 16px màu `error` + chữ lỗi `error` `body-sm`; không bao giờ chỉ đổi màu viền. (DESIGN frontmatter line 371–376; §Components line ~1064)
 
@@ -1611,6 +1611,7 @@ UX-DR410: **S42 Đề xuất từ AI** — danh sách `proposal-card`, sửa tr�
 UX-DR411: **S43 Trang cho phép kết nối** (OAuth, bản web) — tên ứng dụng AI, Hộ, quyền, Cho phép / Từ chối. FR-58. (EXPERIENCE §Kết nối AI)
 UX-DR412: **proposal-card**, **proposal-banner** theo DESIGN §Components. (DESIGN)
 UX-DR413: **token-reveal** — mã hiện một lần, Sao chép, hướng dẫn Claude Code / Claude Desktop. (DESIGN)
+UX-DR416: **Ô nhập viền làm nhẹ** — mọi `text-field`, `date-time-field` và viền `amount-input` theo UX-DR32 mới: không nền, viền `outline-field` (sáng #879290, tối #5E7A76), bo `md`, nhãn nằm trong ô khi trống, ô chọn mở sheet dùng `chevron_right`. Áp dụng ở theme chung, không chỉnh riêng từng màn. (DESIGN §Colors, §Shapes, §Components; Sprint Change Proposal 07/12/2026)
 UX-DR415: **Xoá Danh mục** — menu ⋮ trên hàng S30 và "Xoá Danh mục" cuối form sửa; không có Giao dịch → `confirm-dialog` (kể cả "Cũng xoá N Danh mục con"); có Giao dịch → màn con / hộp thoại: số Giao dịch, hàng "Chuyển sang" (picker cùng loại, không chính nó và con; Danh mục con chọn sẵn cha), dòng tóm tắt gồm Mẫu, Định kỳ, Quỹ riêng, Ngân sách, nút "Chuyển và xoá"; snackbar có "Hoàn tác"; Danh mục đã xoá không chuyển hiện "(đã xoá)". FR-12. (EXPERIENCE HV-22, §State)
 UX-DR416: **S44 Thông báo ghi nhanh** (Android, FR-22): Cài đặt › Ghi nhanh › công tắc "Thông báo ghi nhanh" (Chủ hộ, Người ghi; mặc định tắt [ASSUMPTION]; theo thiết bị); thông báo kênh "Ghi nhanh" mức thấp, `ongoing`, "OurMoney" / "Chạm để ghi một khoản", nút Chi · Thu · Chuyển khoản; không số tiền, không tên; hiện lại sau khởi động lại, cập nhật app, và lần mở app kế tiếp nếu bị vuốt bỏ; luồng xin quyền dùng chung với nhắc. (EXPERIENCE HV-23)
 UX-DR417: **S45 Ô Cài đặt nhanh "Ghi Chi"** (Android, FR-22): ô hành động, icon đơn sắc, mở S11 tab Chi (mở khoá máy trước); "Thêm ô vào Cài đặt nhanh" trong Cài đặt › Ghi nhanh (Android 13+); không được ghi → ô không dùng được, dòng phụ "Chỉ xem". (EXPERIENCE HV-23)
@@ -3038,7 +3039,7 @@ So that danh sách Danh mục gọn mà báo cáo, Ngân sách và Số dư vẫ
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
 **FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc), FR-12 (icon Danh mục) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026)
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026)
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3242,6 +3243,38 @@ So that cả nhà nhận ra Danh mục trong Sổ và báo cáo chỉ bằng m�
 **Given** catalog icon Danh mục
 **When** build release
 **Then** là map hằng (khoá → `PhosphorIconData` duotone + tên vi/en) trong `presentation/`, để icon được tree-shake; spine §Stack ghi `phosphor_flutter` 2.1.0
+
+### Story 4.10: Ô nhập viền làm nhẹ
+
+As a người dùng OurMoney,
+I want các ô nhập trông nhẹ nhàng và dễ đọc hơn,
+So that form ghi Giao dịch và các form khác không còn giống một chồng hộp viền đậm.
+
+**Acceptance Criteria:**
+
+**Given** theme sáng và tối (`app_theme.dart`)
+**When** dựng `InputDecorationThemeData`
+**Then** ô không có nền, viền 1px `outline-field` (sáng #879290, tối #5E7A76, lấy từ token DESIGN, không suy ra trong code), bo `rounded.md`, tiêu điểm viền 2px `primary`, lỗi viền `error` + `field-error`; minHeight 56 và padding giữ nguyên (UX-DR32, UX-DR416)
+
+**Given** một ô trống chưa có tiêu điểm
+**When** hiển thị
+**Then** nhãn nằm trong ô, cỡ `body-lg`; khi ô có tiêu điểm hoặc có giá trị, nhãn nổi lên viền trên cỡ `label-md` (`primary` khi có tiêu điểm); gợi ý chỉ hiện khi có tiêu điểm và còn trống; nhãn vẫn là tên đọc được của ô cho trình đọc màn hình (UX-DR32)
+
+**Given** ô chọn mở sheet hoặc picker (Nguồn, Đích, Danh mục, Danh mục phí, Tài khoản tiền, Quỹ, ô chọn trong form Tài khoản tiền, Danh mục, Mẫu)
+**When** hiển thị
+**Then** icon cuối là `chevron_right` (Symbols Rounded); ô gõ chữ không có mũi tên ở cuối (UX-DR32)
+
+**Given** `AmountInput` (tự vẽ khung bằng `BoxDecoration`, không đi qua theme) và `date-time-field`
+**When** hiển thị ở mọi trạng thái
+**Then** viền dùng `outline-field` như ô nhập khác; `date-time-field` không nền và bo `rounded.md`; `amount-input` giữ nền và bo góc của nó (UX-DR416)
+
+**Given** các chỗ tự khai `InputDecoration` riêng (ví dụ ô tìm trong `book_filter_bar.dart`, ô trong `record_fields.dart`)
+**When** hiển thị
+**Then** theo cùng kiểu, không giữ lại viền `outline` hay nền cũ; không màn nào đặt màu viền ô nhập riêng
+
+**Given** golden test và widget test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic; widget test tìm ô theo nhãn vẫn qua; không đổi hành vi, chỉ đổi giao diện
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 
