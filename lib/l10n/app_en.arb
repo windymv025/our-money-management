@@ -1044,5 +1044,44 @@
   "installmentMonthsField": "Months",
   "installmentDialogPreview": "{months} × {part} · paid {paid}/{months}",
   "installmentDialogInvalid": "Months run from 2 to 60 and must be above the parts already paid.",
-  "installmentSettled": "Settled early"
+  "installmentSettled": "Settled early",
+  "netWorthTitle": "Net worth",
+  "@netWorthTitle": {
+    "description": "Title of the net worth chart at the top of the money accounts screen."
+  },
+  "netWorthSummary": "{trend, select, up{Today {today}, up {change} from the previous period} down{Today {today}, down {change} from the previous period} same{Today {today}, unchanged from the previous period} other{Today {today}}}",
+  "@netWorthSummary": {
+    "description": "Text summary of the net worth chart: today's net worth and its change from the end of the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthLegendNet": "Net worth",
+  "@netWorthLegendNet": {
+    "description": "Legend of the net worth line."
+  },
+  "netWorthLegendAssets": "Assets",
+  "@netWorthLegendAssets": {
+    "description": "Legend of the assets line of the net worth chart."
+  },
+  "netWorthLegendDebt": "Debt",
+  "@netWorthLegendDebt": {
+    "description": "Legend of the debt line of the net worth chart."
+  },
+  "netWorthScopeNote": "Only accounts counted in the total and your own private funds, not other people's private funds.",
+  "@netWorthScopeNote": {
+    "description": "Note under the net worth chart on what it includes."
+  },
+  "netWorthTablePeriod": "Period",
+  "@netWorthTablePeriod": {
+    "description": "First column heading of the net worth table: the period."
+  },
+  "netWorthPeriodRange": "{start} – {end}",
+  "@netWorthPeriodRange": {
+    "description": "A period as its first and last day in the net worth table.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "netWorthRowSpoken": "{period}: net worth {net}, assets {assets}, debt {debt}",
+  "@netWorthRowSpoken": {
+    "description": "What a screen reader says for a row of the net worth table.",
+    "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
+  }
 }

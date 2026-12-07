@@ -5366,5 +5366,44 @@
   "installmentSettled": "Đã tất toán sớm",
   "@installmentSettled": {
     "description": "Shown on an installment plan that was settled early and still has its last cycle to close."
+  },
+  "netWorthTitle": "Tài sản ròng",
+  "@netWorthTitle": {
+    "description": "Title of the net worth chart at the top of the money accounts screen."
+  },
+  "netWorthSummary": "{trend, select, up{Hôm nay {today}, tăng {change} so với kỳ trước} down{Hôm nay {today}, giảm {change} so với kỳ trước} same{Hôm nay {today}, không đổi so với kỳ trước} other{Hôm nay {today}}}",
+  "@netWorthSummary": {
+    "description": "Text summary of the net worth chart: today's net worth and its change from the end of the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthLegendNet": "Tài sản ròng",
+  "@netWorthLegendNet": {
+    "description": "Legend of the net worth line."
+  },
+  "netWorthLegendAssets": "Tài sản",
+  "@netWorthLegendAssets": {
+    "description": "Legend of the assets line of the net worth chart."
+  },
+  "netWorthLegendDebt": "Nợ",
+  "@netWorthLegendDebt": {
+    "description": "Legend of the debt line of the net worth chart."
+  },
+  "netWorthScopeNote": "Chỉ gồm tài khoản tính vào tổng và quỹ riêng của bạn, không gồm quỹ riêng của người khác.",
+  "@netWorthScopeNote": {
+    "description": "Note under the net worth chart on what it includes."
+  },
+  "netWorthTablePeriod": "Kỳ",
+  "@netWorthTablePeriod": {
+    "description": "First column heading of the net worth table: the period."
+  },
+  "netWorthPeriodRange": "{start} – {end}",
+  "@netWorthPeriodRange": {
+    "description": "A period as its first and last day in the net worth table.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "netWorthRowSpoken": "{period}: tài sản ròng {net}, tài sản {assets}, nợ {debt}",
+  "@netWorthRowSpoken": {
+    "description": "What a screen reader says for a row of the net worth table.",
+    "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
   }
 }

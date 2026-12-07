@@ -14,11 +14,14 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/reports/net_worth.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
+import 'package:our_money/presentation/accounts/net_worth_chart.dart';
 import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
+import 'package:our_money/presentation/book/transaction_row.dart' show todayOf;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -241,6 +244,17 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          NetWorthChart(
+            points: netWorthTrend(
+              state!.snapshot,
+              current!.mainCurrency,
+              startDay: current.periodStartDay,
+              today: todayOf(ref),
+            ),
+            currency: current.mainCurrency,
+            language: language,
+          ),
+          const SizedBox(height: AppSpacing.spaceMd),
           if (canManage) ...[
             Wrap(
               spacing: AppSpacing.spaceSm,
@@ -275,7 +289,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
                       group: group,
                       // Hidden accounts are not in the section but still
                       // keep the group from being deleted.
-                      canDelete: !state!.snapshot.accounts.any(
+                      canDelete: !state.snapshot.accounts.any(
                         (account) =>
                             account.deletedAt == null &&
                             account.groupId == group.id,

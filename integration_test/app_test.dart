@@ -2855,7 +2855,12 @@ Future<void> _moneyAccounts(
   await _pumpUntilFound(tester, find.text(l10n.accountGroupDefaultBank));
   expect(find.text('Techcombank'), findsOneWidget);
   // The total: Ví E2E 250.000 + Techcombank 1.000.000.
-  expect(find.text(money(1250000)), findsOneWidget);
+  // The net worth chart (Story 7.6) shows it as net worth and as assets too.
+  expect(find.byKey(const ValueKey('net-worth-chart')), findsOneWidget);
+  expect(find.text(money(1250000)), findsNWidgets(3));
+  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
+  expect(find.byKey(const ValueKey('net-worth-table')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('net-worth-toggle')));
   await takeScreenshot(binding, tester, '17b-money-accounts');
 
   // 3. A debit card on Techcombank.
@@ -2879,7 +2884,7 @@ Future<void> _moneyAccounts(
     find.text(l10n.accountDebitCardLine('Techcombank')),
   );
   expect(find.text(l10n.accountGroupDefaultDebitCard), findsOneWidget);
-  expect(find.text(money(1250000)), findsOneWidget);
+  expect(find.text(money(1250000)), findsNWidgets(3));
 
   // 3b. "Thẻ TCB" hidden through S26 › "Sửa": S24 keeps it in "Đã ẩn (1)",
   // collapsed; opened, "Hiện lại" puts it back in its group.
