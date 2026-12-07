@@ -57,6 +57,7 @@ import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
+import 'package:our_money/domain/import_export/redo_checklist.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -6832,6 +6833,7 @@ Future<void> _importFromMoneyManager(
     for (final transaction
         in container.read(ledgerStoreProvider)!.current.snapshot.transactions)
       if (transaction.importBatchId != null &&
+          transaction.deletedAt == null &&
           transaction.origin != TransactionOrigin.fee)
         transaction,
   ];
@@ -6907,6 +6909,16 @@ Future<void> _importFromMoneyManager(
     hasLength(1),
   );
 
+  // Story 9.3: what a Money Manager import could not bring, ticked off.
+  await _pumpUntilFound(tester, key('import-redo'));
+  expect(find.text(l10n.importRedoTitle), findsOneWidget);
+  final recurring = key('import-redo-${RedoItem.recurring.name}');
+  expect(tester.widget<CheckboxListTile>(recurring).value, isFalse);
+  await tester.ensureVisible(recurring);
+  await _tap(tester, recurring);
+  expect(tester.widget<CheckboxListTile>(recurring).value, isTrue);
+  await takeScreenshot(binding, tester, '44-import-redo');
+
   await _tap(tester, key('import-finish'));
   await _tap(
     tester,
@@ -6919,6 +6931,47 @@ Future<void> _importFromMoneyManager(
   await _pumpUntilFound(tester, key('import-run'));
   expect(find.text(l10n.importPreviewDuplicates('3')), findsOneWidget);
   expect(imported().length, before + 3);
+
+  // Story 9.4: undo that import from the history; its rows go, and the same
+  // file brings them back.
+  final batchId = imported().last.importBatchId!;
+  router.go(AppDestination.settings.path);
+  await _pumpUntilFound(tester, key('settings-import'));
+  await _tap(tester, key('settings-import'));
+  await _pumpUntilFound(tester, key('import-undo-$batchId'));
+  await takeScreenshot(binding, tester, '45-import-history');
+  await _tap(tester, key('import-undo-$batchId'));
+  await _pumpUntilFound(tester, key('import-undo-confirm'));
+  expect(
+    find.byKey(const ValueKey('import-undo-confirm-body')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '46-import-undo-confirm');
+  await _tap(tester, key('import-undo-confirm'));
+  await _pumpUntil(
+    tester,
+    () =>
+        key('import-leftovers').evaluate().isNotEmpty ||
+        key('import-undone').evaluate().isNotEmpty,
+  );
+  await takeScreenshot(binding, tester, '47-import-undone');
+  if (key('import-leftovers').evaluate().isNotEmpty) {
+    await _tap(tester, key('import-leftovers-keep'));
+  }
+  await _pumpUntil(tester, () => imported().length == before);
+  expect(imported().length, before);
+
+  await _tap(
+    tester,
+    find.descendant(
+      of: key('import-source-choice'),
+      matching: find.text(l10n.importSourceMoneyManager),
+    ),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewRows('3')), findsOneWidget);
+  expect(find.text(l10n.importPreviewDuplicates('3')), findsNothing);
 
   router.go(AppRoutes.household);
   await tester.pumpAndSettle();
