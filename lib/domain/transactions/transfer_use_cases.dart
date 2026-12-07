@@ -217,6 +217,7 @@ _StoredRates? _storedRatesOf(
   Account from,
   TransferDraft draft, {
   String? keep,
+  String? keepTo,
 }) {
   final main = draft.mainCurrency;
   if (main == null) return (fxToMain: null, toAmount: null, toFxToMain: null);
@@ -227,6 +228,8 @@ _StoredRates? _storedRatesOf(
       toAmount: toAmount,
       main: main,
       rates: draft.rates,
+      keepFxToMain: keep,
+      keepToFxToMain: keepTo,
     );
     return rates == null
         ? null
@@ -434,6 +437,10 @@ final class UpdateTransfer {
       from,
       draft,
       keep: sameCurrency ? before.fxToMain : null,
+      keepTo:
+          sameCurrency && draft.toAmount?.currency == before.toAmount?.currency
+          ? before.toFxToMain
+          : null,
     );
     if (rates == null) return const Err(InvalidDataFailure());
     final legacy = draft.mainCurrency == null;

@@ -96,6 +96,19 @@ void main() {
       expect(result, (fxToMain: '25000', toFxToMain: '27500'));
     });
 
+    test('between two secondary currencies the rates of a stored transfer '
+        'win over the current ones', () {
+      final result = transferRatesOf(
+        amount: const Money(10000, 'USD'),
+        toAmount: const Money(9000, 'EUR'),
+        main: 'VND',
+        rates: rates,
+        keepFxToMain: '24000',
+        keepToFxToMain: '26000',
+      );
+      expect(result, (fxToMain: '24000', toFxToMain: '26000'));
+    });
+
     test('a missing current rate, or the same currency, gives null', () {
       expect(
         transferRatesOf(

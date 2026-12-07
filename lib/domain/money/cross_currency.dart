@@ -76,12 +76,16 @@ typedef TransferRates = ({String? fxToMain, String toFxToMain});
 ///   `fxToMain` is what the amounts say.
 /// - The source is the main currency: `fxToMain` is `null` and `toFxToMain`
 ///   is what the amounts say.
-/// - Neither is: both are the current rates of their currencies.
+/// - Neither is: both are the rates of their currencies, [keepFxToMain] and
+///   [keepToFxToMain] (those of a stored transfer between the same two
+///   currencies) first, then the current ones.
 TransferRates? transferRatesOf({
   required Money amount,
   required Money toAmount,
   required String main,
   required Map<String, String> rates,
+  String? keepFxToMain,
+  String? keepToFxToMain,
 }) {
   if (amount.currency == toAmount.currency) return null;
   if (toAmount.currency == main) {
@@ -92,7 +96,9 @@ TransferRates? transferRatesOf({
     final rate = derivedPairRate(toAmount, amount);
     return rate == null ? null : (fxToMain: null, toFxToMain: rate);
   }
-  final from = normalizeRateInput(rates[amount.currency] ?? '');
-  final to = normalizeRateInput(rates[toAmount.currency] ?? '');
+  final from = normalizeRateInput(keepFxToMain ?? rates[amount.currency] ?? '');
+  final to = normalizeRateInput(
+    keepToFxToMain ?? rates[toAmount.currency] ?? '',
+  );
   return from == null || to == null ? null : (fxToMain: from, toFxToMain: to);
 }
