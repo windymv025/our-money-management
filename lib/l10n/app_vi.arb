@@ -6112,6 +6112,54 @@
   "@importChooseAnother": {
     "description": "S35 button that goes back to choosing a file."
   },
+  "importRedoTitle": "Cần khai lại",
+  "@importRedoTitle": {
+    "description": "S35 end screen heading: what Money Manager could not export."
+  },
+  "importRedoIntro": "Money Manager không xuất những mục này. Khai lại để không bị sót.",
+  "@importRedoIntro": {
+    "description": "S35 end screen text above the list of things to redo."
+  },
+  "importRedoCardSettings": "Cài đặt thẻ: ngày chốt sổ và ngày thanh toán của từng thẻ",
+  "@importRedoCardSettings": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoIncludeInTotal": "Tính vào tổng: kiểm tra Tài khoản tiền nào tính vào tổng",
+  "@importRedoIncludeInTotal": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoTransferAsExpense": "Chuyển khoản tính như Chi: cài cho các Tài khoản tiền cần",
+  "@importRedoTransferAsExpense": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoInstallments": "Trả góp đang chạy: gắn vào các khoản Chi của thẻ (phần đã trả được tính sẵn)",
+  "@importRedoInstallments": {
+    "description": "S35 item to redo, opens the money accounts (S27)."
+  },
+  "importRedoRecurring": "Giao dịch định kỳ",
+  "@importRedoRecurring": {
+    "description": "S35 item to redo, opens S32."
+  },
+  "importRedoTemplates": "Mẫu",
+  "@importRedoTemplates": {
+    "description": "S35 item to redo, opens S31."
+  },
+  "importRedoBudgets": "Ngân sách (chưa có)",
+  "@importRedoBudgets": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoDayNotes": "Ghi chú theo ngày (chưa có)",
+  "@importRedoDayNotes": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoPhotos": "Ảnh của giao dịch (chưa có)",
+  "@importRedoPhotos": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoOpen": "Mở",
+  "@importRedoOpen": {
+    "description": "S35 button that opens the screen of an item to redo."
+  },
   "importDoneAction": "Xong",
   "@importDoneAction": {
     "description": "S35 button after a complete import."

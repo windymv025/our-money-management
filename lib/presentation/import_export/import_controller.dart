@@ -9,6 +9,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/import_runner.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
+import 'package:our_money/domain/import_export/redo_checklist.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart' show LedgerSnapshot;
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -72,6 +73,8 @@ final class ImportState {
     this.written = 0,
     this.total = 0,
     this.templateFailed = false,
+    this.redoBaseline = const RedoCounts(),
+    this.redoTicked = const {},
   });
 
   /// What the owner imports from.
@@ -114,6 +117,13 @@ final class ImportState {
   /// Whether the template download failed last.
   final bool templateFailed;
 
+  /// The recurring rules, templates and installment plans the household had
+  /// when the import ended (Story 9.3).
+  final RedoCounts redoBaseline;
+
+  /// The items to redo the owner ticked by hand.
+  final Set<RedoItem> redoTicked;
+
   /// A copy with the given fields replaced; [problem] is replaced as given.
   ImportState copyWith({
     ImportSource? source,
@@ -129,6 +139,8 @@ final class ImportState {
     int? written,
     int? total,
     bool? templateFailed,
+    RedoCounts? redoBaseline,
+    Set<RedoItem>? redoTicked,
   }) => ImportState(
     source: source ?? this.source,
     phase: phase ?? this.phase,
@@ -143,6 +155,8 @@ final class ImportState {
     written: written ?? this.written,
     total: total ?? this.total,
     templateFailed: templateFailed ?? this.templateFailed,
+    redoBaseline: redoBaseline ?? this.redoBaseline,
+    redoTicked: redoTicked ?? this.redoTicked,
   );
 }
 
@@ -356,7 +370,21 @@ class ImportController extends _$ImportController {
         ImportRunStatus.failed => ImportPhase.failed,
       },
       written: base + result.written,
+      redoBaseline: result.status == ImportRunStatus.completed
+          ? redoCountsOf(ref.read(bookSnapshotProvider))
+          : null,
     );
+  }
+
+  /// Ticks or unticks [item] of the list to redo.
+  void toggleRedo(RedoItem item, {required bool done}) {
+    final ticked = {...state.redoTicked};
+    if (done) {
+      ticked.add(item);
+    } else {
+      ticked.remove(item);
+    }
+    state = state.copyWith(redoTicked: ticked);
   }
 
   /// Back to choosing a file.

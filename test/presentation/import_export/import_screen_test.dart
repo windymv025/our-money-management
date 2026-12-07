@@ -341,7 +341,35 @@ void main() {
     ).accounts.firstWhere((account) => account.name == 'Tiền mặt (Cash)');
     expect(accounts['initial_balance'], 5000000 - calculated.calculatedMinor);
 
+    // Story 9.3: the list of what Money Manager could not export.
+    expect(_key('import-redo'), findsOneWidget);
+    for (final item in ['cardSettings', 'recurring', 'templates']) {
+      expect(_key('import-redo-$item'), findsOneWidget);
+    }
+    expect(_key('import-redo-open-recurring'), findsOneWidget);
+    expect(_key('import-redo-open-budgets'), findsNothing);
+    final cardTile = find.descendant(
+      of: _key('import-redo-cardSettings'),
+      matching: find.byType(Checkbox),
+    );
+    await tester.ensureVisible(find.text(vi.importRedoCardSettings));
+    await tester.pumpAndSettle();
+    // Below the top bar, which the first scroll leaves it under.
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(cardTile).value, isFalse);
+    await tester.tap(find.text(vi.importRedoCardSettings));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(cardTile).value, isTrue);
+
+    await tester.ensureVisible(_key('import-finish'));
+    await tester.pumpAndSettle();
     await tester.tap(_key('import-finish'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, 2000),
+    );
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(

@@ -1478,6 +1478,54 @@
   "@importChooseAnother": {
     "description": "S35 button that goes back to choosing a file."
   },
+  "importRedoTitle": "To set up again",
+  "@importRedoTitle": {
+    "description": "S35 end screen heading: what Money Manager could not export."
+  },
+  "importRedoIntro": "Money Manager does not export these. Set them up again so nothing is forgotten.",
+  "@importRedoIntro": {
+    "description": "S35 end screen text above the list of things to redo."
+  },
+  "importRedoCardSettings": "Card settings: statement and payment days of each credit or debit card",
+  "@importRedoCardSettings": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoIncludeInTotal": "Include in total: check which accounts count in the total",
+  "@importRedoIncludeInTotal": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoTransferAsExpense": "Transfer counts as expense: set it on the accounts that need it",
+  "@importRedoTransferAsExpense": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoInstallments": "Running installments: attach them to the card expenses (paid part is worked out for you)",
+  "@importRedoInstallments": {
+    "description": "S35 item to redo, opens the money accounts (S27)."
+  },
+  "importRedoRecurring": "Recurring transactions",
+  "@importRedoRecurring": {
+    "description": "S35 item to redo, opens S32."
+  },
+  "importRedoTemplates": "Templates",
+  "@importRedoTemplates": {
+    "description": "S35 item to redo, opens S31."
+  },
+  "importRedoBudgets": "Budgets (not available yet)",
+  "@importRedoBudgets": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoDayNotes": "Notes of a day (not available yet)",
+  "@importRedoDayNotes": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoPhotos": "Photos of transactions (not available yet)",
+  "@importRedoPhotos": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoOpen": "Open",
+  "@importRedoOpen": {
+    "description": "S35 button that opens the screen of an item to redo."
+  },
   "importDoneAction": "Done",
   "@importDoneAction": {
     "description": "S35 button after a complete import."

@@ -18,6 +18,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/import_export/redo_checklist_view.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -297,6 +298,10 @@ class _ImportBody extends ConsumerWidget {
             l10n.importDone(count(state.written)),
             key: const ValueKey('import-done'),
           ),
+          if (state.source == ImportSource.moneyManager) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            RedoChecklistView(state: state),
+          ],
           const SizedBox(height: AppSpacing.spaceSm),
           FilledButton(
             key: const ValueKey('import-finish'),
