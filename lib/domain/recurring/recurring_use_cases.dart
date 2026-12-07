@@ -124,7 +124,7 @@ bool _isPrivateRule(LedgerSnapshot snapshot, RecurringRule rule) =>
 /// to the version and sets `effectiveFrom` to today (the injected clock);
 /// any other edit keeps both. An edit that keeps the zone updates the rule;
 /// one that moves it to the other zone deletes it and creates a new rule (a
-/// new ID) in the other zone, in one write. [NotFoundFailure] for an edited
+/// new ID, `effectiveFrom` today) in the other zone, in one write. [NotFoundFailure] for an edited
 /// rule the snapshot does not have. Nothing is written when nothing changed.
 final class SaveRecurringRule {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
@@ -213,11 +213,20 @@ final class SaveRecurringRule {
     if (rule == before) return const Ok(null);
     if (_isPrivateRule(snapshot, rule) != _isPrivateRule(snapshot, before)) {
       // A rule never moves between zones: the old one is deleted and a new
-      // one, with a new ID, takes its place in the other zone.
+      // one, with a new ID, takes its place in the other zone. It starts
+      // today: the old rule's occurrences have other IDs and must not be made
+      // again.
       return await _write([
         LedgerOperation(RecurringRuleChange.delete(before)),
         LedgerOperation(
-          RecurringRuleChange.create(rule.copyWith(id: (_newId ?? newId)())),
+          RecurringRuleChange.create(
+            rule.copyWith(
+              id: (_newId ?? newId)(),
+              effectiveFrom: CalendarDay.localDateOf(
+                (_clock ?? DateTime.now)(),
+              ),
+            ),
+          ),
         ),
       ]);
     }

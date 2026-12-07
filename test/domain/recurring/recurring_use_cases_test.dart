@@ -381,6 +381,11 @@ void main() {
       final moved = env.privateDoc('r2')!;
       expect(moved['account_id'], 'mine');
       expect(moved['version'], 1);
+      expect(
+        moved['effective_from'],
+        '2026-12-07',
+        reason: 'the old rule already made the past occurrences',
+      );
       expect(moved['deleted_at'], isNull);
       expect(env.snapshot.recurringRule('r1')!.deletedAt, isNotNull);
       expect(liveRecurringRules(env.snapshot).map((r) => r.id), ['r2']);
