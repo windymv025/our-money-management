@@ -7651,6 +7651,12 @@ Future<void> _deleteCategory(
   expect(emptyStored['deleted_at']?.containsKey('timestampValue'), isTrue);
   expect(emptyStored['replaced_by']?.containsKey('nullValue'), isTrue);
 
+  // The snackbar of the last delete would sit over the next screen's bottom
+  // bar; the user lets it go, the test dismisses it.
+  ScaffoldMessenger.of(tester.element(find.byType(CategoriesBody)))
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
+
   // Back to the hub.
   await _tap(tester, find.byType(BackButton));
 }
