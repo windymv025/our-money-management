@@ -370,6 +370,8 @@ void main() {
         'history',
         'templates',
         'templates',
+        'recurring_rules',
+        'recurring_rules',
         'installment_plans',
         'private',
       ]),

@@ -11,6 +11,7 @@ import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/recurring_rule_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -22,6 +23,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
@@ -40,6 +42,8 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedCategories => categoriesCollection,
   LedgerChannel.sharedTemplates ||
   LedgerChannel.privateTemplates => templatesCollection,
+  LedgerChannel.sharedRecurringRules ||
+  LedgerChannel.privateRecurringRules => recurringRulesCollection,
   LedgerChannel.sharedInstallmentPlans => installmentPlansCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
@@ -192,6 +196,10 @@ final class LedgerFeed {
   final Map<String, InstallmentPlan> _plans = {};
   final Map<String, EntryStamp> _planStamps = {};
   final Map<String, EntryStamp> _privateTemplateStamps = {};
+  final Map<String, RecurringRule> _rules = {};
+  final Map<String, EntryStamp> _ruleStamps = {};
+  final Map<String, RecurringRule> _privateRules = {};
+  final Map<String, EntryStamp> _privateRuleStamps = {};
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
   final Map<String, HistoryEntry> _privateHistory = {};
@@ -506,6 +514,28 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedRecurringRules:
+        final dto = sameId ? RecurringRuleDto.fromMap(data) : null;
+        if (dto case Ok(value: final rule)) {
+          _rules[id] = rule.toRule();
+          _ruleStamps[id] = EntryStamp(rule.stamp.writeId, rule.stamp.editedAt);
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
+      case LedgerChannel.privateRecurringRules:
+        // A private zone holds real account IDs only, never an alias.
+        final dto = sameId ? RecurringRuleDto.fromMap(data) : null;
+        if (dto case Ok(value: final rule)) {
+          _privateRules[id] = rule.toRule();
+          _privateRuleStamps[id] = EntryStamp(
+            rule.stamp.writeId,
+            rule.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.sharedInstallmentPlans:
         final dto = sameId ? InstallmentPlanDto.fromMap(data) : null;
         if (dto case Ok(value: final plan)) {
@@ -566,6 +596,12 @@ final class LedgerFeed {
       case LedgerChannel.privateTemplates:
         _privateTemplates.remove(id);
         _privateTemplateStamps.remove(id);
+      case LedgerChannel.sharedRecurringRules:
+        _rules.remove(id);
+        _ruleStamps.remove(id);
+      case LedgerChannel.privateRecurringRules:
+        _privateRules.remove(id);
+        _privateRuleStamps.remove(id);
       case LedgerChannel.sharedInstallmentPlans:
         _plans.remove(id);
         _planStamps.remove(id);
@@ -698,6 +734,9 @@ final class LedgerFeed {
       // new ID (Story 6.2).
       templates: {..._templates, ..._privateTemplates},
       templateStamps: {..._templateStamps, ..._privateTemplateStamps},
+      // A rule is in one zone at a time, as a template is.
+      recurringRules: {..._rules, ..._privateRules},
+      recurringRuleStamps: {..._ruleStamps, ..._privateRuleStamps},
       installmentPlans: _plans,
       installmentPlanStamps: _planStamps,
       privateZone: _zone,

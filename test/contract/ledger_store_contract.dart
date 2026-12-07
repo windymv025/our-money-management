@@ -590,6 +590,53 @@ void ledgerStoreContract(
       expect(h.store.current.snapshot.template(id)?.deletedAt, isNotNull);
     });
 
+    define('a recurring rule made offline shows at once, then reaches the '
+        'server; a delete shows at once too (Story 8.1)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      await h.goOffline();
+      final id = newId();
+      final tuition = recurringRule(id, accountId: 'A');
+      final batches = [
+        ..._batches(
+          await h.writer.write([
+            LedgerOperation(AccountChange.create(account('A'))),
+          ]),
+        ),
+        ..._batches(
+          await h.writer.write([
+            LedgerOperation(RecurringRuleChange.create(tuition)),
+          ]),
+        ),
+      ];
+
+      // At once, without waiting for anything.
+      expect(h.store.current.snapshot.recurringRule(id)?.amount, vnd(2000000));
+
+      await h.goOnline();
+      for (final batch in batches) {
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+      final stored = await h.serverDoc('recurring_rules/$id');
+      expect(stored?['kind'], 'expense');
+      expect(stored?['interval'], 1);
+      final state = await h.waitFor(
+        (state) =>
+            state.snapshot.recurringRule(id) != null &&
+            state.snapshot.recurringRules.length == 1,
+      );
+      expect(state.snapshot.recurringRule(id)?.version, 1);
+
+      _batches(
+        await h.writer.write([
+          LedgerOperation(
+            RecurringRuleChange.delete(state.snapshot.recurringRule(id)!),
+          ),
+        ]),
+      );
+      expect(h.store.current.snapshot.recurringRule(id)?.deletedAt, isNotNull);
+    });
+
     define('a template from another device shows within 5 seconds '
         '(Story 3.14)', () async {
       final h = await create();

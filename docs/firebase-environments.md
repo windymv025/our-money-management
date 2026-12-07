@@ -581,13 +581,14 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** ten delta listeners, `households/{hid}/accounts`,
-  `/transactions`, `/account_groups`, `/categories`, `/history` and
-  `/templates` (shared book; groups since Story 3.4, categories since
-  Story 3.6, the edit history since Story 3.12, transaction templates
-  since Story 3.14), and `households/{hid}/private/{membershipId}/`
-  `accounts`, `transactions`, `transfer_sides` and `history` (the
-  signed-in member's private zone). No `limit`. An edit history entry's
+- **Channels:** delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups`, `/categories`, `/history`,
+  `/templates` and `/recurring_rules` (shared book; groups since Story 3.4,
+  categories since Story 3.6, the edit history since Story 3.12,
+  transaction templates since Story 3.14, recurring rules since Story 8.1),
+  and `households/{hid}/private/{membershipId}/` `accounts`,
+  `transactions`, `transfer_sides`, `history`, `templates` and
+  `recurring_rules` (the signed-in member's private zone). No `limit`. An edit history entry's
   `before` / `after` read as the transactions of its zone (`pf:` resolved
   the same way); an entry whose `after` cannot be read is left out and
   reported once (`LedgerReadError(history)`). The history channels count
@@ -908,6 +909,66 @@ expanded window).
   (`permission-denied`, which the sync ignores), so that channel never
   loads and the ledger stays on its first load. `dev` gets it with the
   pipeline (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Recurring rules (Story 8.1)
+
+Binding decisions: spine AD-2, AD-3, AD-4, AD-6, AD-12, AD-20; Epic 8
+technical decisions. A recurring rule (Giao dịch định kỳ) is a template plus
+a schedule: it declares a fixed item (tuition, electricity) that repeats
+every N days, weeks, months or years. Story 8.1 only stores and manages the
+rules; nothing generates transactions from them yet (Story 8.2) and there is
+no upcoming list or "skip once" (Story 8.3). Rules are written only through
+`LedgerWriter` (a `RecurringRuleChange`, in the outbox, shown at once by the
+optimistic layer), read through two sync channels and never queried by a
+screen. S32 (`/household/recurring`, a Household hub row after the templates)
+lists them, the form is a root route (`/recurring/new`,
+`/recurring/edit/<id>`).
+
+- **Collections:** `households/{hid}/recurring_rules/{id}` (shared book) and
+  `households/{hid}/private/{membershipId}/recurring_rules/{id}` (private
+  zone). A rule lives in the private zone of the member who writes it when
+  its `account_id` or `to_account_id` is one of that member's private funds,
+  otherwise in the shared book. An edit that changes the zone soft-deletes
+  the old document and creates a new one (a new ID) in the other zone, in one
+  write. Account fields hold real IDs only, never a `pf:` alias. No other
+  member's private fund can be chosen: the app holds none, and the private
+  zone rules only let its holder read and write.
+- **Fields:** `id`, `kind` (`income`, `expense` or `transfer`, never
+  changes), `account_id` (the account of an income or expense, the source of
+  a transfer), `to_account_id` (the destination of a transfer, `null`
+  otherwise), `category_id` (`null` for a transfer), `amount` (a signed int
+  in minor units, never 0, above 0 for a transfer; required, unlike a
+  template) and `currency`, `note`, `tags`, `interval` (int, 1 to 999),
+  `unit` (`day`, `week`, `month` or `year`), `start_on` (`YYYY-MM-DD`),
+  `show_mode` (`on_day` or `from_period_start`), `effective_from`
+  (`YYYY-MM-DD`: the start day when created, the day of the change when the
+  schedule is edited), `version` (int, 1 when created, +1 each time the
+  schedule changes), `deleted_at`, `created_by`, `created_at` and the write
+  protocol fields. No name, no edit history, no trash, no restore in the
+  app. The DTO keeps fields it does not know. The editing of the schedule
+  (what applies from `effective_from`) is completed in Story 8.3.
+- **Who writes:** in the shared book the owner and editors whose writes are
+  not locked (`canRecord()`), for any rule, whoever made it; every active
+  member reads. In a private zone only its holder (`holdsZone()` to read,
+  `canWriteZone()` to write; the owner has no access to another member's
+  zone). Delete is soft (`deleted_at`); a real delete is refused.
+- **Rules:** create `canWrite && stampedWrite() && validCreate(id,
+  ['create']) && validKind() && validRecurringContent() &&
+  validRecurringRefs(true)` (`validZoneRecurringRefs(true)` in a zone);
+  update `canWrite && stampedWrite() && validChange(false) &&
+  versionKept() && validRecurringContent() && validRecurringRefs(false)`
+  (`kind` kept, `version` never goes down). `validRecurringContent` checks
+  the amount, the currency, the interval, the unit, the show mode, the two
+  days, the version and the kind-specific fields. Each account checked costs
+  one lookup in the shared book and two in a private zone, as for a template
+  (the writer counts the same). Tests: `test/rules/ledger.test.ts` (each
+  role, the wrong shapes, references, the zones, the version).
+- **Deploy:** the `firestore:rules` deploy with the `recurring_rules` rules
+  must reach a project before (or with) an app build that has the two
+  recurring channels: without the rules the listeners are refused
+  (`permission-denied`, which the sync ignores), so those channels never load
+  and the ledger stays on its first load. `dev` gets it with the pipeline
+  (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
 
 ## Note suggestions (Story 3.15)
 

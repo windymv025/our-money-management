@@ -360,6 +360,14 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.recordNoteSuggestionCount(count));
 
   @override
+  String recurringSchedule(int interval, String unit, String date) =>
+      lengthened(_base.recurringSchedule(interval, unit, date));
+
+  @override
+  String recurringRowSpoken(String title, String detail, String schedule) =>
+      lengthened(_base.recurringRowSpoken(title, detail, schedule));
+
+  @override
   String templateChipSpoken(String name, String detail) =>
       lengthened(_base.templateChipSpoken(name, detail));
 

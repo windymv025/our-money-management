@@ -216,6 +216,40 @@ function newTemplate(
   };
 }
 
+/** A recurring rule the role-table households have. */
+const RULE = 'rule-1';
+
+/** A new recurring rule of [kind] as the app creates it (Story 8.1). */
+function newRecurringRule(
+  id: string,
+  uid: string,
+  kind = 'expense',
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id,
+    kind,
+    amount: 2000000,
+    currency: 'VND',
+    account_id: ACCOUNT_A,
+    to_account_id: kind === 'transfer' ? ACCOUNT_B : null,
+    category_id: kind === 'transfer' ? null : ROLE_CATEGORY_ID,
+    note: '',
+    tags: [],
+    interval: 1,
+    unit: 'month',
+    start_on: '2026-01-05',
+    show_mode: 'on_day',
+    effective_from: '2026-01-05',
+    version: 1,
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
 /** A new history entry of [transactionId] as the app creates it. */
 function newHistory(id: string, uid: string, transactionId = TX, op = 'update'): Record<string, unknown> {
   return {
@@ -341,6 +375,9 @@ describe('ledger role table (Story 3.2)', () => {
     await admin
       .doc(`households/${hid}/templates/${TEMPLATE}`)
       .set({ ...newTemplate(TEMPLATE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
+    await admin
+      .doc(`households/${hid}/recurring_rules/${RULE}`)
+      .set({ ...newRecurringRule(RULE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
   };
   /** Seeds a fund and a transaction in every member's private zone, without the zone document. */
   const seedZoneFunds = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -352,6 +389,9 @@ describe('ledger role table (Story 3.2)', () => {
       await admin
         .doc(`${zone}/templates/${TEMPLATE}`)
         .set({ ...newTemplate(TEMPLATE, uid, 'expense', { account_id: FUND }), created_at: ago(DAY), ...stored('create', uid) });
+      await admin
+        .doc(`${zone}/recurring_rules/${RULE}`)
+        .set({ ...newRecurringRule(RULE, uid, 'expense', { account_id: FUND }), created_at: ago(DAY), ...stored('create', uid) });
     }
   };
   /** Seeds [seedZoneFunds] and every member's zone document (Story 6.1). */
@@ -614,6 +654,40 @@ describe('ledger role table (Story 3.2)', () => {
       ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).delete(),
       seed,
     ],
+    // Recurring rules (Story 8.1), written like templates; the seeded rule
+    // is another member's, so any recorder edits any one.
+    ['get-recurring-rule', READERS, ({ db, hid }) => db.doc(`households/${hid}/recurring_rules/${RULE}`).get(), seed],
+    ['list-recurring-rules', READERS, ({ db, hid }) => db.collection(`households/${hid}/recurring_rules`).get(), seed],
+    [
+      'create-recurring-rule',
+      RECORDERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/recurring_rules/rule-new`).set(newRecurringRule('rule-new', uid)),
+      seed,
+    ],
+    [
+      'update-recurring-rule',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/recurring_rules/${RULE}`)
+          .set({ amount: 2500000, note: 'Học phí', ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-recurring-rule',
+      RECORDERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/recurring_rules/${RULE}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'delete-recurring-rule-for-real',
+      NOBODY,
+      ({ db, hid }) => db.doc(`households/${hid}/recurring_rules/${RULE}`).delete(),
+      seed,
+    ],
     // Each actor's own private zone.
     ['get-own-private-transaction', READERS, ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/transactions/${TX}`).get(), seedZones],
     ['list-own-private-accounts', READERS, ({ db, hid, uid }) => db.collection(`${zoneOf(hid, uid)}/accounts`).get(), seedZones],
@@ -703,6 +777,42 @@ describe('ledger role table (Story 3.2)', () => {
       'delete-own-private-template-for-real',
       NOBODY,
       ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/templates/${TEMPLATE}`).delete(),
+      seedZones,
+    ],
+    // Recurring rules that use an own private fund (Story 8.1).
+    ['get-own-private-recurring-rule', READERS, ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/recurring_rules/${RULE}`).get(), seedZones],
+    ['list-own-private-recurring-rules', READERS, ({ db, hid, uid }) => db.collection(`${zoneOf(hid, uid)}/recurring_rules`).get(), seedZones],
+    [
+      'create-own-private-recurring-rule',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/recurring_rules/rule-new`)
+          .set(newRecurringRule('rule-new', uid, 'expense', { account_id: FUND })),
+      seedZones,
+    ],
+    [
+      'update-own-private-recurring-rule',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/recurring_rules/${RULE}`)
+          .set({ amount: 2500000, ...stamp('update', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'soft-delete-own-private-recurring-rule',
+      PRIVATE_FUND_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`${zoneOf(hid, uid)}/recurring_rules/${RULE}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seedZones,
+    ],
+    [
+      'delete-own-private-recurring-rule-for-real',
+      NOBODY,
+      ({ db, hid, uid }) => db.doc(`${zoneOf(hid, uid)}/recurring_rules/${RULE}`).delete(),
       seedZones,
     ],
     [
@@ -926,6 +1036,35 @@ describe('private zone of another member (AD-3)', () => {
     await assertSucceeds(editor.collection(`${zone}/templates`).get());
     await assertSucceeds(
       editor.doc(`${zone}/templates/tpl-x`).set(newTemplate('tpl-x', EDITOR, 'expense', { account_id: FUND })),
+    );
+  });
+  it('refuses the owner reading or writing the recurring rules of an editor zone; the editor may (Story 8.1)', async () => {
+    const hid = await household('other-zone-rules', async (admin, id) => {
+      const zone = `households/${id}/private/${membershipIdOf(EDITOR)}`;
+      await admin.doc(`${zone}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`${zone}/recurring_rules/${RULE}`).set({
+        ...newRecurringRule(RULE, EDITOR, 'expense', { account_id: FUND }),
+        created_at: ago(DAY),
+        ...stored('create', EDITOR),
+      });
+    });
+    const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
+    const owner = dbOf(OWNER);
+    const editor = dbOf(EDITOR);
+    await assertFails(owner.doc(`${zone}/recurring_rules/${RULE}`).get());
+    await assertFails(owner.collection(`${zone}/recurring_rules`).get());
+    await assertFails(
+      owner.doc(`${zone}/recurring_rules/rule-x`).set(newRecurringRule('rule-x', OWNER, 'expense', { account_id: FUND })),
+    );
+    await assertFails(
+      owner
+        .doc(`${zone}/recurring_rules/${RULE}`)
+        .set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(editor.doc(`${zone}/recurring_rules/${RULE}`).get());
+    await assertSucceeds(editor.collection(`${zone}/recurring_rules`).get());
+    await assertSucceeds(
+      editor.doc(`${zone}/recurring_rules/rule-x`).set(newRecurringRule('rule-x', EDITOR, 'expense', { account_id: FUND })),
     );
   });
 });
@@ -2531,6 +2670,222 @@ describe('templates (Story 3.14)', () => {
       db.doc(templatePath(hid)).set(edit(EDITOR, { name: 'x' }, ago(-MINUTE)), { merge: true }),
     );
     await assertFails(db.doc(templatePath(hid)).delete());
+  });
+});
+
+describe('recurring rules (Story 8.1)', () => {
+  const rulePath = (hid: string, id = RULE): string => `households/${hid}/recurring_rules/${id}`;
+  const editedAt = ago(10 * MINUTE);
+  const seedRule =
+    (extra: Record<string, unknown> = {}) =>
+    async (admin: AdminDb, hid: string): Promise<void> => {
+      await admin.doc(rulePath(hid)).set({
+        ...newRecurringRule(RULE, OWNER),
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt }),
+        ...extra,
+      });
+    };
+  /** The whole rule merged again, as the app sends an edit: no created_by or created_at. */
+  const edit = (uid: string, changes: Record<string, unknown>, at = ago(0)): Record<string, unknown> => {
+    const { created_by: _createdBy, created_at: _createdAt, ...content } = newRecurringRule(RULE, uid);
+    return { ...content, ...changes, ...stamp('update', uid, { editedAt: at }) };
+  };
+
+  it('creates an expense, an income and a transfer', async () => {
+    const hid = await household('rule-create');
+    const db = dbOf(EDITOR);
+    await assertSucceeds(db.doc(rulePath(hid, 'r-expense')).set(newRecurringRule('r-expense', EDITOR)));
+    await assertSucceeds(db.doc(rulePath(hid, 'r-income')).set(newRecurringRule('r-income', EDITOR, 'income')));
+    await assertSucceeds(db.doc(rulePath(hid, 'r-transfer')).set(newRecurringRule('r-transfer', EDITOR, 'transfer')));
+  });
+
+  it('create needs its own id, the caller as creator and a known kind', async () => {
+    const hid = await household('rule-create-shape');
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(rulePath(hid, 'r-x')).set(newRecurringRule('r-x', OWNER, 'expense', { id: 'other' })));
+    await assertFails(db.doc(rulePath(hid, 'r-k')).set(newRecurringRule('r-k', OWNER, 'gift')));
+    await assertFails(db.doc(rulePath(hid, 'r-c')).set(newRecurringRule('r-c', EDITOR)));
+  });
+
+  it('refuses a wrong shape', async () => {
+    const hid = await household('rule-shape');
+    const db = dbOf(OWNER);
+    const create = (id: string, kind: string, extra: Record<string, unknown>): Promise<void> =>
+      db.doc(rulePath(hid, id)).set(newRecurringRule(id, OWNER, kind, extra));
+    await assertFails(create('s1', 'expense', { interval: 0 }));
+    await assertFails(create('s2', 'expense', { interval: 1000 }));
+    await assertFails(create('s3', 'expense', { interval: 1.5 }));
+    await assertFails(create('s4', 'expense', { interval: '1' }));
+    await assertFails(create('s5', 'expense', { amount: null }));
+    await assertFails(create('s6', 'expense', { amount: 0 }));
+    await assertFails(create('s7', 'transfer', { amount: -5 }));
+    await assertFails(create('s8', 'transfer', { to_account_id: ACCOUNT_A }));
+    await assertFails(create('s9', 'expense', { to_account_id: ACCOUNT_B }));
+    await assertFails(create('s10', 'transfer', { category_id: ROLE_CATEGORY_ID }));
+    await assertFails(create('s11', 'expense', { category_id: null }));
+    await assertFails(create('s12', 'expense', { start_on: '2026-13-01' }));
+    await assertFails(create('s13', 'expense', { start_on: '05/01/2026' }));
+    await assertFails(create('s14', 'expense', { effective_from: 'today' }));
+    await assertFails(create('s15', 'expense', { unit: 'decade' }));
+    await assertFails(create('s16', 'expense', { show_mode: 'never' }));
+    await assertFails(create('s17', 'expense', { version: 0 }));
+    await assertFails(create('s18', 'expense', { currency: 'vnd' }));
+    await assertSucceeds(create('s19', 'expense', { amount: -5000 }));
+    await assertSucceeds(create('s20', 'expense', { unit: 'week', interval: 999, show_mode: 'from_period_start' }));
+  });
+
+  it('account fields hold real accounts only, never a pf: alias', async () => {
+    const hid = await household('rule-refs');
+    const db = dbOf(OWNER);
+    const alias = `pf:${membershipIdOf(OWNER)}`;
+    const create = (id: string, kind: string, extra: Record<string, unknown>): Promise<void> =>
+      db.doc(rulePath(hid, id)).set(newRecurringRule(id, OWNER, kind, extra));
+    await assertFails(create('r1', 'expense', { account_id: 'acc-missing' }));
+    await assertFails(create('r2', 'expense', { account_id: alias }));
+    await assertFails(create('r3', 'transfer', { to_account_id: 'acc-missing' }));
+    await assertFails(create('r4', 'transfer', { to_account_id: alias }));
+    await assertFails(create('r5', 'transfer', { account_id: alias }));
+    await assertFails(create('r6', 'transfer', { to_account_id: null }));
+    await assertSucceeds(create('r7', 'transfer', {}));
+  });
+
+  it('an update changing an account field is checked again', async () => {
+    const hid = await household('rule-refs-update', seedRule());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(rulePath(hid)).set(edit(OWNER, { account_id: 'acc-missing' }), { merge: true }));
+    await assertFails(db.doc(rulePath(hid)).set(edit(OWNER, { account_id: 'pf:x' }), { merge: true }));
+    await assertFails(db.doc(rulePath(hid)).set(edit(OWNER, { to_account_id: ACCOUNT_A }), { merge: true }));
+    await assertSucceeds(db.doc(rulePath(hid)).set(edit(OWNER, { account_id: ACCOUNT_B }), { merge: true }));
+  });
+
+  it('the kind never changes', async () => {
+    const hid = await household('rule-kind', seedRule());
+    const db = dbOf(OWNER);
+    await assertFails(db.doc(rulePath(hid)).set(edit(OWNER, { kind: 'income' }), { merge: true }));
+  });
+
+  it('a schedule edit raises the version and never lowers it', async () => {
+    const hid = await household('rule-version', seedRule({ version: 3 }));
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(rulePath(hid)).set(edit(EDITOR, { version: 2 }), { merge: true }));
+    await assertSucceeds(
+      db
+        .doc(rulePath(hid))
+        .set(edit(EDITOR, { version: 4, unit: 'week', interval: 2, effective_from: '2026-12-07' }), { merge: true }),
+    );
+  });
+
+  it('an update needs a later edited_at', async () => {
+    const hid = await household('rule-edited-at', seedRule());
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(rulePath(hid)).set(edit(EDITOR, { note: 'Cũ' }, editedAt), { merge: true }));
+    await assertFails(db.doc(rulePath(hid)).set(edit(EDITOR, { note: 'Cũ hơn' }, ago(20 * MINUTE)), { merge: true }));
+    await assertSucceeds(db.doc(rulePath(hid)).set(edit(EDITOR, { note: 'Học phí', amount: 2500000 }), { merge: true }));
+  });
+
+  it('soft delete succeeds; a deleted rule refuses an update; nobody deletes for real', async () => {
+    const hid = await household('rule-delete', seedRule());
+    const db = dbOf(EDITOR);
+    await assertFails(db.doc(rulePath(hid)).delete());
+    await assertSucceeds(
+      db.doc(rulePath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }),
+    );
+    await assertFails(db.doc(rulePath(hid)).set(edit(EDITOR, { note: 'x' }, ago(-MINUTE)), { merge: true }));
+    await assertFails(db.doc(rulePath(hid)).delete());
+  });
+});
+
+describe('private zone recurring rules (Story 8.1)', () => {
+  const me = membershipIdOf(EDITOR);
+  const zoneIn = (hid: string, membershipId = me): string => `households/${hid}/private/${membershipId}`;
+  const OTHER_FUND = 'fund-other';
+  const zoneHousehold = (name: string, withRule = false): Promise<string> =>
+    household(name, async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      const other = membershipIdOf(OTHER_MEMBER_UID);
+      await admin
+        .doc(`${zoneIn(id, other)}/accounts/${OTHER_FUND}`)
+        .set({ ...newAccount(OTHER_FUND, OTHER_MEMBER_UID), ...stored('create', OTHER_MEMBER_UID) });
+      if (withRule) {
+        await admin.doc(`${zoneIn(id)}/recurring_rules/${RULE}`).set({
+          ...newRecurringRule(RULE, EDITOR, 'expense', { account_id: FUND }),
+          created_at: ago(DAY),
+          ...stored('create', EDITOR, { editedAt: ago(10 * MINUTE) }),
+        });
+      }
+    });
+
+  it('account fields: a fund of the zone or a shared account, never a pf: alias or an unknown ID', async () => {
+    const hid = await zoneHousehold('zone-rule-refs');
+    const db = dbOf(EDITOR);
+    const create = (id: string, kind: string, extra: Record<string, unknown>): Promise<void> =>
+      db.doc(`${zoneIn(hid)}/recurring_rules/${id}`).set(newRecurringRule(id, EDITOR, kind, extra));
+    await assertSucceeds(create('z1', 'expense', { account_id: FUND }));
+    await assertSucceeds(create('z2', 'expense', { account_id: ACCOUNT_A }));
+    await assertSucceeds(create('z3', 'transfer', { account_id: FUND, to_account_id: ACCOUNT_B }));
+    await assertSucceeds(create('z4', 'transfer', { account_id: ACCOUNT_A, to_account_id: FUND }));
+    await assertFails(create('z5', 'expense', { account_id: `pf:${me}` }));
+    await assertFails(create('z6', 'transfer', { account_id: FUND, to_account_id: `pf:${me}` }));
+    await assertFails(create('z7', 'expense', { account_id: 'acc-missing' }));
+    await assertFails(create('z8', 'expense', { account_id: OTHER_FUND }));
+    await assertFails(create('z9', 'expense', { account_id: FUND, to_account_id: ACCOUNT_B }));
+    await assertFails(create('z10', 'expense', { account_id: FUND, interval: 0 }));
+  });
+
+  it('an update changing an account field is checked again', async () => {
+    const hid = await zoneHousehold('zone-rule-update', true);
+    const db = dbOf(EDITOR);
+    const update = (changes: Record<string, unknown>): Promise<void> =>
+      db.doc(`${zoneIn(hid)}/recurring_rules/${RULE}`).set({ ...changes, ...stamp('update', EDITOR) }, { merge: true });
+    await assertFails(update({ account_id: 'acc-missing' }));
+    await assertFails(update({ account_id: `pf:${me}` }));
+    await assertFails(update({ account_id: OTHER_FUND }));
+    await assertSucceeds(update({ account_id: ACCOUNT_B }));
+  });
+
+  it('kind never changes and version never goes down', async () => {
+    const hid = await zoneHousehold('zone-rule-kind', true);
+    const db = dbOf(EDITOR);
+    const path = `${zoneIn(hid)}/recurring_rules/${RULE}`;
+    await assertFails(db.doc(path).set({ kind: 'income', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(db.doc(path).set({ version: 0, ...stamp('update', EDITOR) }, { merge: true }));
+    await assertSucceeds(db.doc(path).set({ version: 2, interval: 2, ...stamp('update', EDITOR) }, { merge: true }));
+  });
+
+  it('moving a shared rule into the zone is one batch', async () => {
+    const hid = await household('zone-rule-move', async (admin, id) => {
+      await admin.doc(`${zoneIn(id)}/accounts/${FUND}`).set({ ...newAccount(FUND, EDITOR), ...stored('create', EDITOR) });
+      await admin.doc(`households/${id}/recurring_rules/r-shared`).set({
+        ...newRecurringRule('r-shared', EDITOR),
+        created_at: ago(DAY),
+        ...stored('create', EDITOR, { editedAt: ago(10 * MINUTE) }),
+      });
+    });
+    const db = dbOf(EDITOR);
+    const writeId = `w-zone-rule-move-${++writeCount}`;
+    const editedAt = ago(0);
+    const batch = db.batch();
+    batch.set(
+      db.doc(`households/${hid}/recurring_rules/r-shared`),
+      { deleted_at: ago(0), ...stamp('delete', EDITOR, { writeId, editedAt }) },
+      { merge: true },
+    );
+    batch.set(db.doc(`${zoneIn(hid)}/recurring_rules/r-moved`), {
+      ...newRecurringRule('r-moved', EDITOR, 'expense', { account_id: FUND }),
+      ...stamp('create', EDITOR, { writeId, editedAt }),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('soft delete succeeds; a deleted rule refuses an update; nobody deletes for real', async () => {
+    const hid = await zoneHousehold('zone-rule-delete', true);
+    const db = dbOf(EDITOR);
+    const path = `${zoneIn(hid)}/recurring_rules/${RULE}`;
+    await assertFails(db.doc(path).delete());
+    await assertSucceeds(db.doc(path).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }));
+    await assertFails(db.doc(path).set({ note: 'x', ...stamp('update', EDITOR) }, { merge: true }));
+    await assertFails(db.doc(path).delete());
   });
 });
 

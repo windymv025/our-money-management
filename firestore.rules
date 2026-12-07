@@ -443,7 +443,9 @@ service cloud.firestore {
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
       // `pf:` alias. A template of a private zone (Story 6.2) costs up to 2
       // more per account ID instead (`existsAfter` in the zone, then in the
-      // shared book), so the writer counts 2 per account ID for it. The
+      // shared book), so the writer counts 2 per account ID for it. A
+      // recurring rule (Story 8.1) costs the same as a template: 1 per
+      // account ID in the shared book, 2 in a private zone. The
       // writer counts those on every create and update, since only the
       // server knows whether an update changes an account field. An edit
       // history entry costs 1 more (`getAfter` of its
@@ -826,6 +828,62 @@ service cloud.firestore {
         return ((amount == null && currency == null)
             || (amount is int && isCurrency(currency)))
           && validNoteAndTags(data);
+      }
+
+      // A recurring rule (Story 8.1): `amount` a non-zero int (above zero
+      // for a transfer) of `currency` (an ISO 4217 code); `interval` an int
+      // from 1 to 999, `unit` one of day, week, month, year; `show_mode`
+      // `on_day` or `from_period_start`; `start_on` and `effective_from`
+      // `YYYY-MM-DD` days; `version` an int of at least 1; income and
+      // expense have a category and no destination, a transfer a
+      // destination other than its source and no category.
+      function validRecurringContent() {
+        let data = request.resource.data;
+        let day = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
+        let amount = data.get('amount', null);
+        let category = data.get('category_id', null);
+        let to = data.get('to_account_id', null);
+        return amount is int && amount != 0
+          && amount <= 9007199254740991 && amount >= -9007199254740991
+          && (data.kind != 'transfer' || amount > 0)
+          && isCurrency(data.get('currency', null))
+          && data.get('account_id', null) is string
+          && data.account_id.size() > 0
+          && data.get('interval', null) is int
+          && data.interval >= 1 && data.interval <= 999
+          && data.get('unit', null) in ['day', 'week', 'month', 'year']
+          && data.get('show_mode', null) in ['on_day', 'from_period_start']
+          && data.get('start_on', null) is string
+          && data.start_on.matches(day)
+          && data.get('effective_from', null) is string
+          && data.effective_from.matches(day)
+          && data.get('version', null) is int
+          && data.version >= 1
+          && (data.kind == 'transfer'
+            ? (category == null && to is string && to != data.account_id)
+            : (category is string && category.size() > 0 && to == null))
+          && validNoteAndTags(data);
+      }
+
+      // A rule's `version` never goes down on an update.
+      function versionKept() {
+        return request.resource.data.get('version', 0)
+          >= resource.data.get('version', 0);
+      }
+
+      // The account fields of a recurring rule (Story 8.1), checked when it
+      // is created or when they change: real accounts of
+      // `households/{hid}/accounts` only, never a `pf:` alias.
+      function validRecurringRefs(isNew) {
+        let data = request.resource.data;
+        let accountChanged = isNew
+          || data.get('account_id', null) != resource.data.get('account_id', null);
+        let toChanged = isNew
+          || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+        return (!accountChanged || accountExists(data.get('account_id', null)))
+          && (data.kind == 'transfer'
+            ? (!toChanged || accountExists(data.get('to_account_id', null)))
+            : data.get('to_account_id', null) == null);
       }
 
       // An installment plan (Story 7.3): `n` an int from 2 to 60,
@@ -1286,6 +1344,40 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // The account fields of a recurring rule of this zone (Story 8.1),
+        // checked like those of a template of this zone.
+        function validZoneRecurringRefs(isNew) {
+          let data = request.resource.data;
+          let accountChanged = isNew
+            || data.get('account_id', null) != resource.data.get('account_id', null);
+          let toChanged = isNew
+            || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+          return (!accountChanged || zoneAccountExists(data.get('account_id', null)))
+            && (data.kind == 'transfer'
+              ? (!toChanged || zoneAccountExists(data.get('to_account_id', null)))
+              : data.get('to_account_id', null) == null);
+        }
+
+        // Recurring rules that use a private fund of this zone (Story 8.1,
+        // AD-3): only the zone's holder reads and writes them. Account
+        // fields hold real IDs (a fund of this zone or a shared account),
+        // never a `pf:` alias. `kind` never changes (keepsIdentity); the app
+        // soft-deletes and has no restore.
+        match /recurring_rules/{ruleId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(ruleId, ['create'])
+            && validKind()
+            && validRecurringContent()
+            && validZoneRecurringRefs(true);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && versionKept()
+            && validRecurringContent()
+            && validZoneRecurringRefs(false);
+          allow delete: if false;
+        }
+
         function transferSideKeys() {
           return ['id', 'side', 'fund_id', 'to_amount', 'to_currency',
             'to_fx_to_main', 'created_by', 'created_at'].concat(protocolKeys());
@@ -1379,6 +1471,28 @@ service cloud.firestore {
           && validChange(false)
           && validTemplateContent()
           && validTemplateRefs(false);
+        allow delete: if false;
+      }
+
+      // Recurring rules (Story 8.1) of the shared book: those that use
+      // shared accounts only; a rule that uses a private fund of its writer
+      // lives in that private zone (`private/{membershipId}/recurring_rules`).
+      // Every active member reads; the owner and unlocked editors
+      // (canRecord) create, edit and soft-delete any rule. `kind` never
+      // changes (keepsIdentity) and `version` never goes down. Account
+      // fields hold real IDs of `accounts` only, never a `pf:` alias.
+      match /recurring_rules/{ruleId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(ruleId, ['create'])
+          && validKind()
+          && validRecurringContent()
+          && validRecurringRefs(true);
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && versionKept()
+          && validRecurringContent()
+          && validRecurringRefs(false);
         allow delete: if false;
       }
 

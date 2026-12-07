@@ -1394,6 +1394,182 @@ void main() {
     });
   });
 
+  group('recurring rules (Story 8.1)', () {
+    test('a rule of shared accounts goes to the shared book with its whole '
+        'document; each account costs a lookup on create and update, none '
+        'on delete', () {
+      final rule = recurringRule('R', accountId: 'A');
+      final batch = _plan([LedgerOperation(RecurringRuleChange.create(rule))])
+          .single;
+      final write = batch.writes.single;
+      expect(write.path, '$_book/recurring_rules/R');
+      expect(write.merge, isFalse);
+      expect(batch.lookups, 4);
+      expect(write.data['kind'], 'expense');
+      expect(write.data['account_id'], 'A');
+      expect(write.data['amount'], 2000000);
+      expect(write.data['interval'], 1);
+      expect(write.data['unit'], 'month');
+      expect(write.data['start_on'], '2026-01-05');
+      expect(write.data['effective_from'], '2026-01-05');
+      expect(write.data['version'], 1);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(
+        (batch.changes.single as RecurringRuleChange).after.createdBy,
+        'u1',
+        reason: 'the writer stamps the creator',
+      );
+
+      final transfer = recurringRule(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'B',
+      );
+      expect(
+        _plan([LedgerOperation(RecurringRuleChange.create(transfer))])
+            .single
+            .lookups,
+        5,
+      );
+
+      final update = _plan([
+        LedgerOperation(
+          RecurringRuleChange.update(
+            before: rule,
+            after: rule.copyWith(note: 'Điện'),
+          ),
+        ),
+      ]).single;
+      expect(update.lookups, 4);
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(RecurringRuleChange.delete(rule))])
+          .single;
+      expect(deleted.lookups, 3);
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(
+        (deleted.changes.single as RecurringRuleChange).after.deletedAt,
+        _nowMs,
+      );
+    });
+
+    test('a rule on an own fund goes to the private zone with real IDs; '
+        'each account costs 2 lookups', () {
+      final rule = recurringRule('R', accountId: 'F');
+      final batch = _plan([LedgerOperation(RecurringRuleChange.create(rule))])
+          .single;
+      expect(batch.writes.single.path, '$_zone/recurring_rules/R');
+      expect(batch.writes.single.data['account_id'], 'F');
+      expect(batch.lookups, 3 + 2);
+
+      final transfer = recurringRule(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'F',
+      );
+      final transferBatch = _plan([
+        LedgerOperation(RecurringRuleChange.create(transfer)),
+      ]).single;
+      expect(transferBatch.writes.single.path, '$_zone/recurring_rules/X');
+      expect(transferBatch.writes.single.data['to_account_id'], 'F');
+      expect(transferBatch.lookups, 3 + 2 * 2);
+
+      final update = _plan([
+        LedgerOperation(
+          RecurringRuleChange.update(
+            before: rule,
+            after: rule.copyWith(accountId: 'F2'),
+          ),
+        ),
+      ]).single;
+      expect(update.writes.single.path, '$_zone/recurring_rules/R');
+      expect(update.writes.single.merge, isTrue);
+
+      final deleted = _plan([LedgerOperation(RecurringRuleChange.delete(rule))])
+          .single;
+      expect(deleted.writes.single.path, '$_zone/recurring_rules/R');
+      expect(deleted.lookups, 3);
+    });
+
+    test("another member's fund, an unknown account, a change of kind, an "
+        'update over zones or a shape that is not valid are refused', () {
+      final rule = recurringRule('R', accountId: 'A');
+      expect(
+        _failureOf([
+          LedgerOperation(
+            RecurringRuleChange.create(recurringRule('R', accountId: 'G')),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            RecurringRuleChange.create(recurringRule('R', accountId: 'Z')),
+          ),
+        ]),
+        const NotFoundFailure(),
+      );
+      for (final operations in [
+        [
+          LedgerOperation(
+            RecurringRuleChange.update(
+              before: rule,
+              after: rule.copyWith(kind: TransactionKind.income),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            RecurringRuleChange.update(
+              before: rule,
+              after: rule.copyWith(accountId: 'F'),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            RecurringRuleChange.create(rule.copyWith(interval: 0)),
+          ),
+        ],
+        [LedgerOperation(RecurringRuleChange(WriteOp.update, after: rule))],
+        // The app has no rule restore.
+        [
+          LedgerOperation(
+            RecurringRuleChange(
+              WriteOp.restore,
+              after: rule.copyWith(deletedAt: _nowMs),
+            ),
+          ),
+        ],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+
+    test('moving a rule is one write: delete in one zone, create in the '
+        'other', () {
+      final shared = recurringRule('R', accountId: 'A');
+      final moved = shared.copyWith(id: 'R2', accountId: 'F');
+      final batch = _plan([
+        LedgerOperation(RecurringRuleChange.delete(shared)),
+        LedgerOperation(RecurringRuleChange.create(moved)),
+      ]).single;
+      expect(batch.writes.map((write) => write.path), [
+        '$_book/recurring_rules/R',
+        '$_zone/recurring_rules/R2',
+      ]);
+      expect(batch.lookups, 3 + (3 + 2));
+    });
+  });
+
   group('private zone document (Story 6.1)', () {
     const zone = PrivateZone(membershipId: _me, defaultReceivingFundId: 'F');
     final fund = _accounts.account('F')!;

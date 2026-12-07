@@ -8,6 +8,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -855,6 +856,125 @@ void ledgerWriterContract(
       expect(doc['kind'], 'expense');
       _expectStamped(doc, h, deleted.single, WriteOp.delete);
     });
+
+    define('recurring rules are created in the shared book with real account '
+        'IDs and the creator (Story 8.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      await _addAccount(h, clock, account('A'));
+      await _addAccount(h, clock, account('B'));
+      final tuition = recurringRule(
+        'R1',
+        accountId: 'A',
+        note: 'học phí',
+        showMode: RecurrenceShowMode.fromPeriodStart,
+      );
+      final withdraw = recurringRule(
+        'R2',
+        kind: TransactionKind.transfer,
+        accountId: 'B',
+        toAccountId: 'A',
+      );
+      final batch = (await _write(h, clock, [
+        LedgerOperation(RecurringRuleChange.create(tuition)),
+        LedgerOperation(RecurringRuleChange.create(withdraw)),
+      ])).single;
+      final doc = await _doc(h, 'recurring_rules/R1');
+      expect(doc['id'], 'R1');
+      expect(doc['kind'], 'expense');
+      expect(doc['amount'], 2000000);
+      expect(doc['currency'], 'VND');
+      expect(doc['account_id'], 'A');
+      expect(doc['to_account_id'], isNull);
+      expect(doc['category_id'], tuition.categoryId);
+      expect(doc['interval'], 1);
+      expect(doc['unit'], 'month');
+      expect(doc['start_on'], '2026-01-05');
+      expect(doc['show_mode'], 'from_period_start');
+      expect(doc['effective_from'], '2026-01-05');
+      expect(doc['version'], 1);
+      expect(doc['created_by'], h.uid);
+      expect(doc['created_at'], batch.editedAt);
+      _expectStamped(doc, h, batch, WriteOp.create);
+      final transferDoc = await _doc(h, 'recurring_rules/R2');
+      expect(transferDoc['kind'], 'transfer');
+      expect(transferDoc['to_account_id'], 'A');
+      expect(transferDoc['category_id'], isNull);
+      expect(
+        await h.serverDoc('private/${h.membershipId}/recurring_rules/R1'),
+        isNull,
+      );
+    });
+
+    define(
+      'a recurring rule is edited and deleted; an older edit and a '
+      'change of kind are refused, unknown fields are kept (Story 8.1)',
+      () async {
+        final h = await create();
+        final clock = _Clock(h);
+        await _addAccount(h, clock, account('A'));
+        final tuition = recurringRule('R', accountId: 'A');
+        await _write(h, clock, [
+          LedgerOperation(RecurringRuleChange.create(tuition)),
+        ]);
+        await h.patchServerDoc('recurring_rules/R', {'future_field': 'kept'});
+        final edited = tuition.copyWith(
+          interval: 2,
+          version: 2,
+          effectiveFrom: CalendarDay(2026, 12, 7),
+          createdBy: h.uid,
+        );
+        final update = await _write(h, clock, [
+          LedgerOperation(
+            RecurringRuleChange.update(before: tuition, after: edited),
+          ),
+        ]);
+        var doc = await _doc(h, 'recurring_rules/R');
+        expect(doc['interval'], 2);
+        expect(doc['version'], 2);
+        expect(doc['effective_from'], '2026-12-07');
+        expect(doc['future_field'], 'kept');
+        _expectStamped(doc, h, update.single, WriteOp.update);
+
+        clock.now = clock.now.subtract(const Duration(seconds: 5));
+        final older = _batches(
+          await h.writer.write([
+            LedgerOperation(
+              RecurringRuleChange.update(
+                before: edited,
+                after: edited.copyWith(interval: 9),
+              ),
+            ),
+          ]),
+        ).single;
+        expect(
+          await older.confirmed,
+          const Err<void, Failure>(SyncRejectedFailure()),
+        );
+        expect((await _doc(h, 'recurring_rules/R'))['interval'], 2);
+        clock.now = clock.now.add(const Duration(seconds: 10));
+
+        expect(
+          await h.writer.write([
+            LedgerOperation(
+              RecurringRuleChange.update(
+                before: edited,
+                after: edited.copyWith(kind: TransactionKind.income),
+              ),
+            ),
+          ]),
+          const Err<List<LedgerBatch>, Failure>(InvalidDataFailure()),
+        );
+
+        final deleted = await _write(h, clock, [
+          LedgerOperation(RecurringRuleChange.delete(edited)),
+        ]);
+        doc = await _doc(h, 'recurring_rules/R');
+        expect(doc['deleted_at'], deleted.single.editedAt);
+        expect(doc['interval'], 2);
+        _expectStamped(doc, h, deleted.single, WriteOp.delete);
+      },
+    );
 
     define('an expense on a card and its installment plan are written in one '
         'batch, then the plan is deleted (Story 7.3)', () async {

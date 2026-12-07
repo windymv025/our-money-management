@@ -133,6 +133,8 @@ import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
+import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
@@ -964,6 +966,11 @@ void main() {
     // chip on Home in at most 3 actions, then the template edited and
     // deleted; it ends on the hub.
     await _templates(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 8.1: a monthly recurring expense made on S32, its schedule
+    // edited (version 2) and then deleted; it ends on the hub.
+    await _recurring(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 3.15: the note of that expense became a note suggestion on the
@@ -1858,7 +1865,8 @@ const List<String> _viIncomeCategories = [
 ];
 
 /// Expects the household hub (S20): "Thành viên & Lời mời", "Cài đặt Hộ",
-/// "Tài khoản tiền", "Quỹ", "Danh mục", then "Cài đặt".
+/// "Tài khoản tiền", "Quỹ", "Danh mục", "Mẫu giao dịch", "Giao dịch định
+/// kỳ", "Thùng rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.household);
@@ -1875,6 +1883,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       l10n.navFunds,
       l10n.navCategories,
       l10n.navTemplates,
+      l10n.navRecurring,
       l10n.navTrash,
       l10n.navSettings,
     ],
@@ -8243,6 +8252,164 @@ Future<void> _templates(
   router.go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(chip, findsNothing);
+
+  // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.1, from the hub: Hộ › Giao dịch định kỳ is empty (`27a`); "Tạo
+/// giao dịch định kỳ" makes a monthly expense of 2.000.000 in the first
+/// expense category on "Ví E2E" (`27b`); S32 lists it with its schedule
+/// (`27c`) and the server has the `recurring_rules` document with version 1
+/// and `effective_from` = the start day. Its schedule edited to every week
+/// (`27d`) takes version 2 and `effective_from` = today; "Xoá" asks first
+/// (`27e`) and S32 is empty again, the server has `deleted_at`. Ends on the
+/// hub.
+Future<void> _recurring(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now()).iso;
+  final walletId = store.current.snapshot.accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      )
+      .id;
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  final categories = find.byType(CategoryPickerSheet);
+  final accounts = find.byType(AccountPickerSheet);
+  Future<void> choose(Finder sheet, String name) =>
+      _tap(tester, find.descendant(of: sheet, matching: find.text(name)));
+
+  // 1. Hộ › Giao dịch định kỳ: no rule yet.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navRecurring),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  expect(router.state.uri.path, AppRoutes.recurring);
+  expect(find.text(l10n.recurringEmptyBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '27a-recurring-empty');
+
+  // 2. "Tạo giao dịch định kỳ": the amount, the category and the account;
+  // every month, on the day, from today.
+  await _tap(tester, find.byKey(const ValueKey('recurring-create')));
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  expect(find.text(l10n.recurringFormNewTitle), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-amount')));
+  for (final key in [
+    AmountKey.ofDigit(2),
+    AmountKey.tripleZero,
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viExpenseCategories[0]);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-account')));
+  await _pumpUntilFound(tester, accounts);
+  await choose(accounts, 'Ví E2E');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '27b-recurring-form');
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-save')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  final rule = store.current.snapshot.recurringRules.singleWhere(
+    (rule) => rule.deletedAt == null,
+  );
+  final row = find.byKey(ValueKey('recurring-row-${rule.id}'));
+  await _pumpUntilFound(tester, row);
+  await takeScreenshot(binding, tester, '27c-recurring-list');
+
+  Future<Map<String, Map<String, Object?>>> serverRuleWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'recurring_rules', 1);
+      final found = docs.where(
+        (doc) => doc['id']?['stringValue'] == rule.id && test(doc),
+      );
+      if (found.isNotEmpty) return found.first;
+      if (DateTime.now().isAfter(deadline)) {
+        fail('The rule ${rule.id} never matched on the server');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  // The server has the rule in the shared book.
+  final stored = await serverRuleWhere((_) => true);
+  expect(stored['kind']?['stringValue'], 'expense');
+  expect(stored['amount']?['integerValue'], '2000000');
+  expect(stored['currency']?['stringValue'], 'VND');
+  expect(stored['account_id']?['stringValue'], walletId);
+  expect(stored['category_id']?['stringValue'], categoryId);
+  expect(stored['interval']?['integerValue'], '1');
+  expect(stored['unit']?['stringValue'], 'month');
+  expect(stored['show_mode']?['stringValue'], 'on_day');
+  expect(stored['start_on']?['stringValue'], today);
+  expect(stored['effective_from']?['stringValue'], today);
+  expect(stored['version']?['integerValue'], '1');
+  expect(stored['created_by']?['stringValue'], uid);
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 3. The schedule edited to every week: version 2, effective today.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  expect(find.text(l10n.recurringFormEditTitle), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-unit-week')));
+  await takeScreenshot(binding, tester, '27d-recurring-edit');
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-save')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  final edited = await serverRuleWhere(
+    (doc) => doc['version']?['integerValue'] == '2',
+  );
+  expect(edited['unit']?['stringValue'], 'week');
+  expect(edited['effective_from']?['stringValue'], today);
+  expect(edited['start_on']?['stringValue'], today);
+  expect(edited['write_op']?['stringValue'], 'update');
+
+  // 4. "Xoá" asks first; confirmed, S32 is empty again and the server has
+  // `deleted_at`.
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.recurringDeleteTitle));
+  expect(find.text(l10n.recurringDeleteBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '27e-recurring-delete');
+  await _tap(tester, find.byKey(const ValueKey('recurring-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+  expect(find.text(l10n.recurringEmptyBody), findsOneWidget);
+  final deleted = await serverRuleWhere(
+    (doc) => doc['deleted_at']?.containsKey('timestampValue') ?? false,
+  );
+  expect(deleted['write_op']?['stringValue'], 'delete');
 
   // Back to the hub.
   await tester.pump(const Duration(seconds: 5));

@@ -8,9 +8,7 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 /// Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục ·
 /// Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt.
 ///
-/// Only the items that have a screen are listed; the others are left out
-/// until their story adds the screen, at their place in that order:
-/// recurring transactions.
+/// Every item has a screen now.
 const List<AppDestination> householdHubItems = [
   AppDestination.householdMembers,
   AppDestination.householdSettings,
@@ -18,6 +16,7 @@ const List<AppDestination> householdHubItems = [
   AppDestination.funds,
   AppDestination.categories,
   AppDestination.templates,
+  AppDestination.recurring,
   AppDestination.trash,
   AppDestination.settings,
 ];

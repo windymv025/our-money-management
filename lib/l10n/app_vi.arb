@@ -5602,5 +5602,127 @@
   "recordToAmountInvalid": "Nhập số tiền nhận lớn hơn 0",
   "@recordToAmountInvalid": {
     "description": "Reason Save is off when the destination amount of a cross-currency transfer is not above 0."
+  },
+  "navRecurring": "Giao dịch định kỳ",
+  "@navRecurring": {
+    "description": "Navigation label and title of the recurring transactions screen (S32)."
+  },
+  "recurringEmptyTitle": "Chưa có giao dịch định kỳ",
+  "@recurringEmptyTitle": {
+    "description": "Title of the empty state of the recurring transactions screen."
+  },
+  "recurringEmptyBody": "Giao dịch định kỳ lặp lại khoản cố định như học phí, tiền điện theo lịch bạn đặt.",
+  "@recurringEmptyBody": {
+    "description": "The one sentence of the empty state of the recurring transactions screen."
+  },
+  "recurringCreate": "Tạo giao dịch định kỳ",
+  "@recurringCreate": {
+    "description": "Button that opens the form of a new recurring transaction."
+  },
+  "recurringFormNewTitle": "Giao dịch định kỳ mới",
+  "@recurringFormNewTitle": {
+    "description": "Title of the form of a new recurring transaction."
+  },
+  "recurringFormEditTitle": "Sửa giao dịch định kỳ",
+  "@recurringFormEditTitle": {
+    "description": "Title of the form editing a recurring transaction."
+  },
+  "recurringFormAmountLabel": "Số tiền",
+  "@recurringFormAmountLabel": {
+    "description": "Label of the amount field of the recurring transaction form; the amount is required."
+  },
+  "recurringEveryLabel": "Mỗi",
+  "@recurringEveryLabel": {
+    "description": "Label of the field holding how many days, weeks, months or years pass between two occurrences."
+  },
+  "recurringIntervalInvalid": "Nhập số từ 1 đến 999",
+  "@recurringIntervalInvalid": {
+    "description": "Why Save is off on the recurring transaction form: the repeat count is not from 1 to 999."
+  },
+  "recurringUnitLabel": "Đơn vị lặp",
+  "@recurringUnitLabel": {
+    "description": "Accessible label of the group that picks days, weeks, months or years."
+  },
+  "recurringUnitDay": "Ngày",
+  "@recurringUnitDay": {
+    "description": "Repeat unit: days."
+  },
+  "recurringUnitWeek": "Tuần",
+  "@recurringUnitWeek": {
+    "description": "Repeat unit: weeks."
+  },
+  "recurringUnitMonth": "Tháng",
+  "@recurringUnitMonth": {
+    "description": "Repeat unit: months."
+  },
+  "recurringUnitYear": "Năm",
+  "@recurringUnitYear": {
+    "description": "Repeat unit: years."
+  },
+  "recurringStartLabel": "Ngày bắt đầu",
+  "@recurringStartLabel": {
+    "description": "Label of the start date field of the recurring transaction form."
+  },
+  "recurringShowModeLabel": "Cách hiện",
+  "@recurringShowModeLabel": {
+    "description": "Accessible label of the group that picks when an occurrence shows in the ledger."
+  },
+  "recurringShowOnDay": "Hiện vào đúng ngày",
+  "@recurringShowOnDay": {
+    "description": "Show mode: an occurrence shows on its exact day."
+  },
+  "recurringShowFromPeriodStart": "Hiện từ ngày đầu Kỳ",
+  "@recurringShowFromPeriodStart": {
+    "description": "Show mode: an occurrence shows from the first day of the period that holds its day."
+  },
+  "recurringSchedule": "Mỗi {interval} {unit, select, day{ngày} week{tuần} month{tháng} year{năm} other{}}, từ {date}",
+  "@recurringSchedule": {
+    "description": "Schedule line of a recurring transaction, like \"Every 1 month, from 05/01\"; unit is day, week, month or year; date is the start day without its year.",
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringRowSpoken": "{title}, {detail}, {schedule}",
+  "@recurringRowSpoken": {
+    "description": "What a screen reader says for a recurring transaction row: what it is, its amount and account, and its schedule.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      },
+      "schedule": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringDelete": "Xoá giao dịch định kỳ",
+  "@recurringDelete": {
+    "description": "Button of the recurring transaction form that deletes it."
+  },
+  "recurringDeleteTitle": "Xoá giao dịch định kỳ này?",
+  "@recurringDeleteTitle": {
+    "description": "Title of the dialog confirming that a recurring transaction is deleted."
+  },
+  "recurringDeleteBody": "Giao dịch đã ghi vẫn giữ nguyên.",
+  "@recurringDeleteBody": {
+    "description": "Body of the dialog confirming that a recurring transaction is deleted."
+  },
+  "recurringNotFoundTitle": "Giao dịch định kỳ này không còn",
+  "@recurringNotFoundTitle": {
+    "description": "Shown when the recurring transaction a form opens for no longer exists or was deleted."
+  },
+  "recurringNotFoundBody": "Có thể ai đó trong Hộ đã xoá giao dịch này.",
+  "@recurringNotFoundBody": {
+    "description": "Explanation under \"This recurring transaction is gone\"."
   }
 }

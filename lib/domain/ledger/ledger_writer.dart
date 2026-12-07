@@ -7,6 +7,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -369,6 +370,57 @@ final class TemplateChange extends LedgerChange {
 
   @override
   String toString() => 'TemplateChange(${op.wireName}, $id)';
+}
+
+/// A change to a recurring rule (Story 8.1), in the shared book or the
+/// writer's private zone by its accounts. The app creates, updates and
+/// deletes rules; there is no restore screen.
+final class RecurringRuleChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; this one exists
+  /// for the operations of later epics, which the writer refuses.
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [rule].
+  const new create(RecurringRule rule)
+    : op = WriteOp.create,
+      after = rule,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required RecurringRule this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [rule] (as stored).
+  const new delete(RecurringRule rule)
+    : op = WriteOp.delete,
+      after = rule,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored rule an update starts from; `null` for other operations.
+  final RecurringRule? before;
+
+  /// The rule to write: the new one for create and update, the stored one
+  /// for delete.
+  final RecurringRule after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecurringRuleChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'RecurringRuleChange(${op.wireName}, $id)';
 }
 
 /// A change to an installment plan (Story 7.3), always in the shared book.

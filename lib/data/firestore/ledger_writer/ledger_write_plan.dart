@@ -6,6 +6,7 @@ import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/recurring_rule_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -16,6 +17,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/fx.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -315,6 +317,7 @@ final class LedgerWritePlanner {
       AccountGroupChange() => _resolveGroupChange(change),
       CategoryChange() => _resolveCategoryChange(change),
       TemplateChange() => _resolveTemplateChange(change),
+      RecurringRuleChange() => _resolveRuleChange(change),
       InstallmentPlanChange() => _resolvePlanChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
@@ -672,6 +675,97 @@ final class LedgerWritePlanner {
     return null;
   }
 
+  /// A recurring rule goes where its accounts say (Story 8.1, AD-3), as a
+  /// template does: in the writer's private zone when its account or
+  /// destination is a private fund of the writer, otherwise in the shared
+  /// book. Its account fields always hold real account IDs.
+  ///
+  /// On create and update, an account the lookup does not have is
+  /// [NotFoundFailure] and another member's fund [PermissionDeniedFailure];
+  /// an update that would move the rule to the other zone is
+  /// [InvalidDataFailure] (the use case deletes it and creates a new one
+  /// instead). A delete takes the zone from the stored rule and never fails
+  /// on its accounts. The rules check each account with `existsAfter`: once
+  /// in the shared book, or in the zone and then the shared book (2 lookups)
+  /// for a private rule.
+  Result<_ResolvedChange, Failure> _resolveRuleChange(
+    RecurringRuleChange change,
+  ) {
+    final after = change.after;
+    final before = change.before;
+    // The app has no rule restore: create, update and delete only.
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    // The kind of a rule never changes (the rules keep it too).
+    if (before != null &&
+        (before.id != after.id || before.kind != after.kind)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op == WriteOp.delete) {
+      return Ok(
+        _ResolvedChange(
+          change: change,
+          key: '$recurringRulesCollection/${after.id}',
+          documentLookups: const [baseDocumentLookups],
+          placement: _Placement(
+            zone: _storedRuleZone(after),
+            accountId: after.accountId,
+            toAccountId: after.toAccountId,
+          ),
+        ),
+      );
+    }
+    if (validateRecurringRule(after) case Err(:final error)) return Err(error);
+    final refs = [after.accountId, ?after.toAccountId];
+    var private = false;
+    for (final accountId in refs) {
+      final account = accountLookup(accountId);
+      if (account == null) return const Err(NotFoundFailure());
+      switch (account.visibility) {
+        case SharedVisibility():
+          break;
+        case PrivateVisibility(:final membershipId)
+            when membershipId == this.membershipId:
+          private = true;
+        case PrivateVisibility():
+          return const Err(PermissionDeniedFailure());
+      }
+    }
+    final zone = private ? membershipId : null;
+    if (before != null && _storedRuleZone(before) != zone) {
+      return const Err(InvalidDataFailure());
+    }
+    final lookupsPerRef = zone == null ? 1 : 2;
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$recurringRulesCollection/${after.id}',
+        documentLookups: [baseDocumentLookups + lookupsPerRef * refs.length],
+        placement: _Placement(
+          zone: zone,
+          accountId: after.accountId,
+          toAccountId: after.toAccountId,
+        ),
+      ),
+    );
+  }
+
+  /// The zone of a stored [rule]: the writer's private zone when its account
+  /// or destination is a fund of the writer the lookup has, the shared book
+  /// otherwise. Never fails, see [_resolveRuleChange].
+  String? _storedRuleZone(RecurringRule rule) {
+    for (final accountId in [rule.accountId, ?rule.toAccountId]) {
+      if (accountLookup(accountId)?.visibility
+          case PrivateVisibility(:final membershipId)
+          when membershipId == this.membershipId) {
+        return membershipId;
+      }
+    }
+    return null;
+  }
+
   /// The zone document of the writer only; it names a fund the rules check
   /// with `existsAfter`.
   Result<_ResolvedChange, Failure> _resolveZoneChange(
@@ -880,6 +974,8 @@ final class LedgerWritePlanner {
             changes.add(_writeCategory(change, stamp, writes));
           case final TemplateChange change:
             changes.add(_writeTemplate(change, resolved, stamp, writes));
+          case final RecurringRuleChange change:
+            changes.add(_writeRule(change, resolved, stamp, writes));
           case final InstallmentPlanChange change:
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
@@ -1287,6 +1383,50 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return InstallmentPlanChange(
+      change.op,
+      before: change.before,
+      after: stamped,
+    );
+  }
+
+  /// The `recurring_rules` write of [change], in the shared book or the
+  /// writer's private zone as resolved: a create sets the whole document
+  /// (stamping `created_by` and `created_at`), an update merges the whole
+  /// DTO, and a delete changes only `deleted_at` and the protocol fields.
+  RecurringRuleChange _writeRule(
+    RecurringRuleChange change,
+    _ResolvedChange resolved,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final creates = change.op == WriteOp.create;
+    final stamped = change.after.copyWith(
+      createdBy: creates ? uid : (change.before ?? change.after).createdBy,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(
+      resolved.placement.zone,
+      recurringRulesCollection,
+      stamped.id,
+    );
+    final data = switch (change.op) {
+      WriteOp.create => RecurringRuleDto.fromRule(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => RecurringRuleDto.fromRule(
+        stamped,
+        stamp: stamp,
+      ).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return RecurringRuleChange(
       change.op,
       before: change.before,
       after: stamped,

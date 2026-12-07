@@ -443,6 +443,7 @@ final class MemoryLedgerServer {
     accountGroupsCollection,
     categoriesCollection,
     templatesCollection,
+    recurringRulesCollection,
     installmentPlansCollection,
     historyCollection,
     transferSidesCollection,

@@ -10,6 +10,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
@@ -60,6 +61,14 @@ enum LedgerChannel {
   /// templates that use a private fund of the signed-in member (Story 6.2).
   privateTemplates,
 
+  /// `households/{hid}/recurring_rules`: the recurring rules of the shared
+  /// book (Story 8.1).
+  sharedRecurringRules,
+
+  /// `households/{hid}/private/{membershipId}/recurring_rules`: the recurring
+  /// rules that use a private fund of the signed-in member (Story 8.1).
+  privateRecurringRules,
+
   /// `households/{hid}/private/{membershipId}`: the private zone document
   /// itself (Story 6.1), one document, not a collection. A missing document
   /// is a valid snapshot with no document.
@@ -73,12 +82,14 @@ enum LedgerChannel {
     sharedCategories ||
     sharedHistory ||
     sharedTemplates ||
-    sharedInstallmentPlans => false,
+    sharedInstallmentPlans ||
+    sharedRecurringRules => false,
     privateAccounts ||
     privateTransactions ||
     privateTransferSides ||
     privateHistory ||
     privateTemplates ||
+    privateRecurringRules ||
     privateZone => true,
   };
 }
@@ -127,6 +138,8 @@ final class LedgerSourceState {
     Map<String, HistoryEntry> history = const {},
     Map<String, TransactionTemplate> templates = const {},
     Map<String, EntryStamp> templateStamps = const {},
+    Map<String, RecurringRule> recurringRules = const {},
+    Map<String, EntryStamp> recurringRuleStamps = const {},
     Map<String, InstallmentPlan> installmentPlans = const {},
     Map<String, EntryStamp> installmentPlanStamps = const {},
     this.privateZone,
@@ -147,6 +160,8 @@ final class LedgerSourceState {
        history = Map.unmodifiable(history),
        templates = Map.unmodifiable(templates),
        templateStamps = Map.unmodifiable(templateStamps),
+       recurringRules = Map.unmodifiable(recurringRules),
+       recurringRuleStamps = Map.unmodifiable(recurringRuleStamps),
        installmentPlans = Map.unmodifiable(installmentPlans),
        installmentPlanStamps = Map.unmodifiable(installmentPlanStamps),
        transferSides = Map.unmodifiable(transferSides),
@@ -192,6 +207,12 @@ final class LedgerSourceState {
 
   /// The stamp of each template in [templates], by ID.
   final Map<String, EntryStamp> templateStamps;
+
+  /// Every recurring rule, deleted ones included, by ID (Story 8.1).
+  final Map<String, RecurringRule> recurringRules;
+
+  /// The stamp of each rule in [recurringRules], by ID.
+  final Map<String, EntryStamp> recurringRuleStamps;
 
   /// Every installment plan, deleted ones included, by ID (Story 7.3).
   final Map<String, InstallmentPlan> installmentPlans;
@@ -287,6 +308,7 @@ final class LedgerStore {
   final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final Map<String, _Overlay<Category>> _categoryOverlays = {};
   final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
+  final Map<String, _Overlay<RecurringRule>> _ruleOverlays = {};
   final Map<String, _Overlay<InstallmentPlan>> _planOverlays = {};
   final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
@@ -359,6 +381,13 @@ final class LedgerStore {
             );
           case TemplateChange(:final after):
             _templateOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case RecurringRuleChange(:final after):
+            _ruleOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -475,6 +504,7 @@ final class LedgerStore {
         AccountGroupChange() => _groupOverlays,
         CategoryChange() => _categoryOverlays,
         TemplateChange() => _templateOverlays,
+        RecurringRuleChange() => _ruleOverlays,
         InstallmentPlanChange() => _planOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
@@ -507,6 +537,7 @@ final class LedgerStore {
         _groupOverlays.length +
         _categoryOverlays.length +
         _templateOverlays.length +
+        _ruleOverlays.length +
         _planOverlays.length +
         _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
@@ -544,6 +575,13 @@ final class LedgerStore {
         overlay,
         _synced.templateStamps[id],
         _synced.templates.containsKey(id),
+      ),
+    );
+    _ruleOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.recurringRuleStamps[id],
+        _synced.recurringRules.containsKey(id),
       ),
     );
     _planOverlays.removeWhere(
@@ -595,6 +633,11 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _templateOverlays.entries)
         key: value.value,
     };
+    final rules = <String, RecurringRule>{
+      ..._synced.recurringRules,
+      for (final MapEntry(:key, :value) in _ruleOverlays.entries)
+        key: value.value,
+    };
     final plans = <String, InstallmentPlan>{
       ..._synced.installmentPlans,
       for (final MapEntry(:key, :value) in _planOverlays.entries)
@@ -616,6 +659,7 @@ final class LedgerStore {
         categories: categories.values,
         history: _synced.history.values,
         templates: templates.values,
+        recurringRules: rules.values,
         installmentPlans: plans.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,

@@ -33,6 +33,7 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/recurring_use_cases.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
@@ -988,6 +989,16 @@ TransactionUseCases? transactionUseCases(Ref ref) {
 TemplateUseCases? templateUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : TemplateUseCases(writer);
+}
+
+/// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:
+/// `null` while there is no writer. Today comes from [appClockProvider].
+@Riverpod(keepAlive: true)
+RecurringRuleUseCases? recurringRuleUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null
+      ? null
+      : RecurringRuleUseCases(writer, clock: ref.watch(appClockProvider));
 }
 
 /// The installment use cases (Story 7.4) on the [ledgerWriterProvider]:

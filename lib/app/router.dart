@@ -38,6 +38,8 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
+import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
+import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
@@ -315,6 +317,25 @@ abstract final class AppRoutes {
   static String editTemplate(String id) =>
       '/template/edit/${Uri.encodeComponent(id)}';
 
+  /// The recurring transactions (S32, Story 8.1), under the household.
+  static final String recurring = AppDestination.recurring.path;
+
+  /// The route of the recurring rule form for a new rule: a root route,
+  /// outside the shell.
+  static const String newRecurring = '/recurring/new';
+
+  /// Path parameter of the rule ID under [editRecurringPath].
+  static const String recurringIdParameter = 'ruleId';
+
+  /// The route of the recurring rule form for an existing rule.
+  static const String editRecurringPath =
+      '/recurring/edit/:$recurringIdParameter';
+
+  /// The location of the recurring rule form for rule [id]:
+  /// `/recurring/edit/<id>`.
+  static String editRecurring(String id) =>
+      '/recurring/edit/${Uri.encodeComponent(id)}';
+
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
@@ -364,9 +385,9 @@ abstract final class AppRoutes {
 /// expanded windows), the reports (S16), the household hub (S20),
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
-/// Household settings (S23), the templates (S31) and the trash (S33) have
-/// their screens; any other destination shows its empty state until its
-/// feature exists.
+/// Household settings (S23), the templates (S31), the recurring
+/// transactions (S32) and the trash (S33) have their screens; any other
+/// destination shows its empty state until its feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
 /// [AppRoutes.newMoneyAccount], [AppRoutes.newFund] and
@@ -374,7 +395,9 @@ abstract final class AppRoutes {
 /// [AppRoutes.balanceAdjustment], and S28 (the deleted money accounts), at
 /// [AppRoutes.deletedMoneyAccounts]; so is the category form, at
 /// [AppRoutes.newCategory] and [AppRoutes.editCategory], the template form,
-/// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], and S11 (the
+/// at [AppRoutes.newTemplate] and [AppRoutes.editTemplate], the recurring
+/// rule form, at [AppRoutes.newRecurring] and [AppRoutes.editRecurring],
+/// and S11 (the
 /// record form), at [AppRoutes.newTransaction] and, editing a transaction,
 /// [AppRoutes.editTransaction], and the review of the changes that could
 /// not sync, at [AppRoutes.syncReview], and S8 (the public account
@@ -472,6 +495,16 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editTemplatePath,
     builder: (_, state) => TemplateFormScreen(
       templateId: state.pathParameters[AppRoutes.templateIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.newRecurring,
+    builder: (_, _) => const RecurringFormScreen(),
+  ),
+  GoRoute(
+    path: AppRoutes.editRecurringPath,
+    builder: (_, state) => RecurringFormScreen(
+      ruleId: state.pathParameters[AppRoutes.recurringIdParameter],
     ),
   ),
   GoRoute(
@@ -580,6 +613,10 @@ List<RouteBase> appRoutes() => [
                         AppDestination.templates => DestinationPage(
                           destination: child,
                           body: templatesBody,
+                        ),
+                        AppDestination.recurring => DestinationPage(
+                          destination: child,
+                          body: recurringBody,
                         ),
                         AppDestination.trash => DestinationPage(
                           destination: child,
