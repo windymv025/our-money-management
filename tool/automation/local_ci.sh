@@ -125,9 +125,34 @@ functions_checks() {
     npm --prefix functions run build
 }
 
+# A Functions test against a loaded Emulator can hang for good (seen in
+# delete_household.test.ts on 2026-12-06: the run sat for 14 hours). The step
+# stops after EMULATOR_TESTS_TIMEOUT and exits 124 (GNU timeout), which
+# run_epic.sh reads as "retry on a fresh Emulator" rather than a code failure.
+EMULATOR_TESTS_TIMEOUT=${EMULATOR_TESTS_TIMEOUT:-25m}
 emulator_tests() {
-  npm ci --prefix test/rules --silent &&
-    with_emulator "npm --prefix functions test && npm --prefix test/rules test"
+  local rc
+  npm ci --prefix test/rules --silent || return
+  timeout --kill-after=30s "$EMULATOR_TESTS_TIMEOUT" \
+    bash -c "$(declare -f with_emulator firebase_tools); FIREBASE_TOOLS_VERSION=$FIREBASE_TOOLS_VERSION; with_emulator 'npm --prefix functions test && npm --prefix test/rules test'"
+  rc=$?
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    echo "TIMEOUT: Functions and Rules tests ran longer than $EMULATOR_TESTS_TIMEOUT"
+    kill_test_runners
+    return 124
+  fi
+  return "$rc"
+}
+
+# Native node.exe test runners do not always die with their bash parent on
+# Windows; stop the leftovers of `node --test` so the next try starts clean.
+kill_test_runners() {
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*)
+      powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -match '--test' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1 || true
+      ;;
+    *) pkill -f 'node .*--test' 2>/dev/null || true ;;
+  esac
 }
 
 e2e_web() {
