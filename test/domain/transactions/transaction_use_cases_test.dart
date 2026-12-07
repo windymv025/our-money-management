@@ -143,6 +143,9 @@ TransactionDraft _draft({
   String accountId = 'vi',
   String note = '',
   List<String> tags = const [],
+  String? mainCurrency,
+  Map<String, String> rates = const {},
+  String? fxToMain,
 }) => TransactionDraft(
   kind: kind,
   amount: amount ?? vnd(392000),
@@ -152,6 +155,9 @@ TransactionDraft _draft({
   occurredAt: DateTime(2026, 11, 30, 14, 32),
   note: note,
   tags: tags,
+  mainCurrency: mainCurrency,
+  rates: rates,
+  fxToMain: fxToMain,
 );
 
 void main() {
@@ -241,6 +247,60 @@ void main() {
         expect(env.doc('tx1'), isNull);
       });
     }
+  });
+
+  group('RecordTransaction in a secondary currency (Story 7.9)', () {
+    TransactionDraft usdDraft({String? fxToMain, Map<String, String>? rates}) =>
+        _draft(
+          categoryId: 'market',
+          accountId: 'usd',
+          amount: usd(1050),
+          mainCurrency: 'VND',
+          rates: rates ?? const {'USD': '25000'},
+          fxToMain: fxToMain,
+        );
+
+    test('takes the current rate when none is typed', () async {
+      await env.recorded(usdDraft());
+      expect(env.doc('tx1')!['fx_to_main'], '25000');
+      expect(env.doc('tx1')!['amount'], 1050);
+    });
+
+    test('takes the rate typed for this transaction', () async {
+      await env.recorded(usdDraft(fxToMain: '25500.50'));
+      expect(env.doc('tx1')!['fx_to_main'], '25500.5');
+    });
+
+    test('an account in the main currency stores no rate', () async {
+      await env.recorded(
+        _draft(mainCurrency: 'VND', rates: const {'USD': '25000'}),
+      );
+      expect(env.doc('tx1')!['fx_to_main'], isNull);
+    });
+
+    test('no valid rate: InvalidDataFailure, nothing written', () async {
+      for (final draft in [
+        usdDraft(rates: const {}),
+        usdDraft(fxToMain: '0'),
+        usdDraft(fxToMain: 'abc'),
+      ]) {
+        final result = await env.record(draft);
+        expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+      }
+      expect(env.doc('tx1'), isNull);
+    });
+
+    test('an edit changes the rate; without one it keeps the stored '
+        'rate', () async {
+      final before = await env.recorded(usdDraft());
+      final changed = await env.update(before, usdDraft(fxToMain: '26000'));
+      expect((changed as Ok<Transaction, Failure>).value.fxToMain, '26000');
+      final kept = await env.update(
+        env.stored('tx1'),
+        usdDraft(rates: const {'USD': '27000'}),
+      );
+      expect((kept as Ok<Transaction, Failure>).value.fxToMain, '26000');
+    });
   });
 
   group('RecordTransaction with an installment (Story 7.3)', () {

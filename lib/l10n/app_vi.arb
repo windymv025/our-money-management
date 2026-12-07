@@ -5541,5 +5541,66 @@
   "householdSettingsCurrencyPick": "Tiền tệ",
   "@householdSettingsCurrencyPick": {
     "description": "Label of the currency chooser when adding a secondary currency."
+  },
+  "recordRateLabel": "Tỷ giá",
+  "@recordRateLabel": {
+    "description": "Label of the collapsed exchange-rate field of an income or expense in a secondary currency."
+  },
+  "recordRateSummary": "1 {code} = {rate} {symbol}",
+  "@recordRateSummary": {
+    "description": "Summary of the collapsed rate field: one unit of the account currency in the main currency.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRateApprox": "≈ {amount}",
+  "@recordRateApprox": {
+    "description": "Hint under the amount of a secondary-currency entry: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRateInvalid": "Nhập tỷ giá lớn hơn 0",
+  "@recordRateInvalid": {
+    "description": "Reason Save is off when the exchange rate is empty or not a rate."
+  },
+  "recordCrossRateLabel": "Tỷ giá ({from} → {to})",
+  "@recordCrossRateLabel": {
+    "description": "Label of the rate field of a transfer across currencies.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "recordToAmountLabel": "Số tiền nhận ({code})",
+  "@recordToAmountLabel": {
+    "description": "Label of the destination amount field of a transfer across currencies.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRecalculated": "Đã tính lại",
+  "@recordRecalculated": {
+    "description": "Text label under the field that was recalculated after the other one changed."
+  },
+  "recordToAmountInvalid": "Nhập số tiền nhận lớn hơn 0",
+  "@recordToAmountInvalid": {
+    "description": "Reason Save is off when the destination amount of a cross-currency transfer is not above 0."
   }
 }

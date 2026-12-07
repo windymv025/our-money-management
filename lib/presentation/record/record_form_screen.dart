@@ -21,6 +21,9 @@ import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/amount_expression.dart';
+import 'package:our_money/domain/money/cross_currency.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -186,6 +189,9 @@ typedef _Values = ({
   String? feeCategoryId,
 });
 
+/// The two editable fields of a transfer across currencies.
+enum _FxField { rate, toAmount }
+
 class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   late TransactionKind _kind = widget.kind;
   AmountInputController? _amount;
@@ -207,6 +213,31 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   String? _toMemberFund;
   String? _feeCategoryId;
   bool _feeExpanded = false;
+
+  /// The rate of an income or expense on a secondary-currency account (Story
+  /// 7.9), or the rate between the two sides of a transfer across
+  /// currencies, as typed.
+  final TextEditingController _fxRate = TextEditingController();
+
+  /// What the destination of a transfer across currencies receives, as typed.
+  final TextEditingController _toAmountText = TextEditingController();
+  bool _rateExpanded = false;
+
+  /// Whether the rate of an income or expense is the person's (typed, or
+  /// the one of the saved transaction) and not the current one.
+  bool _rateEdited = false;
+
+  /// The field of a transfer across currencies the person changed last: the
+  /// other one follows it.
+  _FxField _fxLast = _FxField.rate;
+
+  /// The field recalculated after the person changed the other one, or
+  /// `null`.
+  _FxField? _recalculated;
+
+  /// The currencies (`FROM>TO`) the fields of a transfer across currencies
+  /// are for; a new pair starts again from the current rates.
+  String? _fxPair;
 
   /// The number of months of "Trả góp" as typed (Story 7.3).
   final TextEditingController _installments = TextEditingController();
@@ -392,6 +423,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _feeFocus.dispose();
     _note.dispose();
     _fee.dispose();
+    _fxRate.dispose();
+    _toAmountText.dispose();
     _installments.dispose();
     super.dispose();
   }
@@ -580,6 +613,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
+    _syncFx();
     _initial = _values;
   }
 
@@ -630,6 +664,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.text = prefill.note;
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
+    _syncFx();
     _initial = _values;
   }
 
@@ -669,6 +704,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = ref.read(appClockProvider)();
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
+    _syncFx();
     _initial = _values;
   }
 
@@ -741,10 +777,159 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
+    switch (tx) {
+      case Income(:final fxToMain) || Expense(:final fxToMain):
+        if (fxToMain != null) {
+          _fxRate.text = fxToMain;
+          _rateEdited = true;
+        }
+      case Transfer(:final amount, :final toAmount?):
+        _toAmountText.text = formatMoneyNumber(toAmount, language);
+        _fxLast = _FxField.toAmount;
+        _fxPair = '${amount.currency}>${toAmount.currency}';
+      case _:
+        break;
+    }
+    _syncFx();
     _initial = _values;
   }
 
+  /// The household's current rates by currency code.
+  Map<String, String> get _rates =>
+      ref.read(currencyRatesProvider).value ?? const {};
+
+  /// The two accounts of a transfer across currencies, or `null` when it is
+  /// not one: another kind, a side missing or another member's private funds,
+  /// or both sides in the same currency.
+  (Account, Account)? _crossSides(LedgerSnapshot snapshot) {
+    final fromId = _accountId;
+    final toId = _toAccountId;
+    if (_kind != TransactionKind.transfer ||
+        _toMemberFund != null ||
+        fromId == null ||
+        toId == null) {
+      return null;
+    }
+    final from = snapshot.account(fromId);
+    final to = snapshot.account(toId);
+    if (from == null || to == null || from.currency == to.currency) {
+      return null;
+    }
+    return (from, to);
+  }
+
+  /// The rate typed for an income or expense, or the rate between the sides
+  /// of a transfer across currencies, or `null` when it is not a rate.
+  String? get _rateValue => normalizeRateInput(_fxRate.text);
+
+  /// What the destination receives as typed, or `null` when it is not an
+  /// amount above 0.
+  Money? _toMoney(String currency, AppLanguage language) =>
+      switch (parseMoneyInput(_toAmountText.text, currency, language)) {
+        Ok(:final value) when value.minor > 0 => value,
+        _ => null,
+      };
+
+  void _setText(TextEditingController controller, String text) {
+    if (controller.text != text) controller.text = text;
+  }
+
+  /// Keeps the rate fields in step with the accounts and the amount (Story
+  /// 7.9): an income or expense on a secondary-currency account shows the
+  /// current rate until the person types one; a transfer across currencies
+  /// fills the rate from the current rates once for a pair of currencies,
+  /// then recalculates the destination amount from the rate, or the rate
+  /// from the destination amount, whichever the person changed last.
+  void _syncFx() {
+    final snapshot = ref.read(ledgerStoreProvider)?.current.snapshot;
+    final household = ref.read(currentHouseholdProvider).value;
+    final amount = _amount;
+    if (snapshot == null || household == null || amount == null) return;
+    final main = household.mainCurrency;
+    final language = ref.read(appLanguageProvider);
+    final accountId = _accountId;
+    final from = accountId == null ? null : snapshot.account(accountId);
+    if (_kind != TransactionKind.transfer) {
+      if (from == null || from.currency == main) {
+        _rateEdited = false;
+        _setText(_fxRate, '');
+      } else if (!_rateEdited) {
+        _setText(_fxRate, _rates[from.currency] ?? '');
+      }
+      return;
+    }
+    final sides = _crossSides(snapshot);
+    if (sides == null) {
+      _fxPair = null;
+      _fxLast = _FxField.rate;
+      _recalculated = null;
+      _setText(_fxRate, '');
+      _setText(_toAmountText, '');
+      return;
+    }
+    final (source, destination) = sides;
+    final pair = '${source.currency}>${destination.currency}';
+    if (_fxPair != pair) {
+      _fxPair = pair;
+      _fxLast = _FxField.rate;
+      _recalculated = null;
+      _setText(
+        _fxRate,
+        pairRateFromCurrent(
+              from: source.currency,
+              to: destination.currency,
+              main: main,
+              rates: _rates,
+            ) ??
+            '',
+      );
+    }
+    final money = _money;
+    if (_fxLast == _FxField.rate) {
+      final rate = _rateValue;
+      final converted = money == null || rate == null
+          ? null
+          : convertMoney(money, rate: rate, toCurrency: destination.currency);
+      _setText(_toAmountText, switch (converted) {
+        Ok(:final value) when value.minor > 0 => formatMoneyNumber(
+          value,
+          language,
+        ),
+        _ => '',
+      });
+    } else {
+      final received = _toMoney(destination.currency, language);
+      _setText(
+        _fxRate,
+        money == null || received == null
+            ? ''
+            : derivedPairRate(money, received) ?? '',
+      );
+    }
+  }
+
+  void _rateTyped() {
+    if (_kind == TransactionKind.transfer) {
+      _fxLast = _FxField.rate;
+      _recalculated = _FxField.toAmount;
+    } else {
+      _rateEdited = true;
+    }
+    _syncFx();
+    _rebuild();
+    _persistDraft();
+  }
+
+  void _toAmountTyped() {
+    _fxLast = _FxField.toAmount;
+    _recalculated = _FxField.rate;
+    _syncFx();
+    _rebuild();
+    _persistDraft();
+  }
+
   void _amountChanged() {
+    _syncFx();
     setState(() {});
     _persistDraft();
   }
@@ -867,6 +1052,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         _categoryId = null;
       }
     });
+    _syncFx();
   }
 
   /// Chooses account [id] (the source of a transfer); a destination that
@@ -877,8 +1063,10 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _update(() {
       _accountId = id;
       if (_toAccountId == id) _toAccountId = null;
+      _rateEdited = false;
     });
     _amount?.currency = account.currency;
+    _syncFx();
   }
 
   /// Chooses account [id] as the destination of a transfer.
@@ -888,14 +1076,18 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _toAccountId = id;
       _toMemberFund = null;
     });
+    _syncFx();
   }
 
   /// Chooses the private funds of the member of membership [membershipId]
   /// as the destination of a new transfer (Story 6.3).
-  void _setToMemberFund(String membershipId) => _update(() {
-    _toMemberFund = membershipId;
-    _toAccountId = null;
-  });
+  void _setToMemberFund(String membershipId) {
+    _update(() {
+      _toMemberFund = membershipId;
+      _toAccountId = null;
+    });
+    _syncFx();
+  }
 
   /// Swaps the source and the destination of a transfer, even when one is
   /// empty; the amount and the fee follow the currency of the new source.
@@ -909,6 +1101,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _amount?.currency =
         (source == null ? null : snapshot.account(source)?.currency) ??
         household.mainCurrency;
+    _syncFx();
   }
 
   Future<void> _pickCategory(
@@ -1119,6 +1312,14 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     if (_kind != TransactionKind.transfer) {
       if (_categoryId == null) return l10n.recordPickCategory;
       if (_accountId == null) return l10n.recordPickAccount;
+      final entryAccount = snapshot.account(_accountId!);
+      final main = ref.read(currentHouseholdProvider).value?.mainCurrency;
+      if (entryAccount != null &&
+          main != null &&
+          entryAccount.currency != main &&
+          _rateValue == null) {
+        return l10n.recordRateInvalid;
+      }
       final count = _installmentCount;
       if (count != null && _installmentCard(snapshot) != null) {
         if (!isValidInstallmentCount(count)) {
@@ -1153,7 +1354,31 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     } else if (toAccountId == null) {
       return l10n.recordPickTo;
     } else if (snapshot.account(toAccountId)?.currency != amount.currency) {
-      return l10n.recordTransferSameCurrency;
+      final sides = _crossSides(snapshot);
+      if (sides == null) return l10n.recordTransferSameCurrency;
+      final main = ref.read(currentHouseholdProvider).value?.mainCurrency;
+      final received = _toMoney(sides.$2.currency, language);
+      if (received == null && _fxLast == _FxField.toAmount) {
+        return l10n.recordToAmountInvalid;
+      }
+      if (main == null || _rateValue == null) return l10n.recordRateInvalid;
+      if (received == null) return l10n.recordToAmountInvalid;
+      if (transferRatesOf(
+            amount: money,
+            toAmount: received,
+            main: main,
+            rates: _rates,
+          ) ==
+          null) {
+        return l10n.recordRateInvalid;
+      }
+      if (!_takesEdit(
+        snapshot,
+        accountId: _accountId,
+        toAccountId: toAccountId,
+      )) {
+        return l10n.recordTransferZonePair;
+      }
     } else if (!_takesEdit(
       snapshot,
       accountId: _accountId,
@@ -1190,6 +1415,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                 null)) {
       return;
     }
+    final household = ref.read(currentHouseholdProvider).value;
     final useCases = ref.read(transactionUseCasesProvider);
     if (useCases == null || snapshot == null) {
       setState(() => _failure = const NotFoundFailure());
@@ -1224,7 +1450,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         Err() => null,
       };
       final feeCategoryId = _feeCategoryId;
+      final sides = _crossSides(snapshot);
       final draft = TransferDraft(
+        mainCurrency: household?.mainCurrency,
+        rates: _rates,
+        toAmount: sides == null ? null : _toMoney(sides.$2.currency, language),
         amount: money,
         fromAccountId: accountId,
         to: switch (_toMemberFund) {
@@ -1261,6 +1491,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         installmentCount: _installmentCard(snapshot) == null
             ? null
             : _installmentCount,
+        mainCurrency: household?.mainCurrency,
+        rates: _rates,
+        fxToMain: _rateValue,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1327,6 +1560,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     final language = ref.watch(appLanguageProvider);
     // The members a new transfer may go to (Story 6.3), kept loaded.
     ref.watch(householdMembersProvider);
+    // The current rates may load after the form opens (Story 7.9).
+    ref.listen(currencyRatesProvider, (_, _) {
+      _syncFx();
+      _rebuild();
+    });
     if (scope != null && _scope == null) {
       _scope = scope;
       if (_editing) {
@@ -1498,6 +1736,24 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     // The destination of an edited transfer to a member's private funds
     // stays.
     final toLocked = _editing && toMemberFund != null;
+    final fromAccount = accountId == null ? null : snapshot.account(accountId);
+    final mainCurrency = household.mainCurrency;
+    final foreign =
+        !transfer &&
+        fromAccount != null &&
+        fromAccount.currency != mainCurrency;
+    final cross = _crossSides(snapshot);
+    final entryRate = _rateValue;
+    final approx = !foreign || money == null || entryRate == null
+        ? null
+        : switch (convertMoney(
+            money,
+            rate: entryRate,
+            toCurrency: mainCurrency,
+          )) {
+            Ok(:final value) => formatMoney(value, language),
+            _ => null,
+          };
 
     // Focus follows the order of the fields, not where they are on the
     // screen: a field scrolled under the "Lưu" bar still comes before it.
@@ -1571,6 +1827,16 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             },
             onSubmitted: () => unawaited(_save()),
           ),
+          if (approx != null) ...[
+            const SizedBox(height: AppSpacing.spaceXs),
+            Text(
+              l10n.recordRateApprox(approx),
+              key: const ValueKey('record-form-rate-approx'),
+              style: AppTypography.bodySm.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceMd),
           if (transfer) ...[
             RecordPickerField(
@@ -1607,6 +1873,28 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
                         unawaited(_pickToAccount(snapshot, household, language))
                   : null,
             ),
+            if (cross != null) ...[
+              const SizedBox(height: AppSpacing.spaceMd),
+              RecordCrossCurrencyFields(
+                fromCurrency: cross.$1.currency,
+                toCurrency: cross.$2.currency,
+                rateController: _fxRate,
+                toAmountController: _toAmountText,
+                onRateChanged: (_) => _rateTyped(),
+                onToAmountChanged: (_) => _toAmountTyped(),
+                recalculatedRate: _recalculated == _FxField.rate,
+                recalculatedToAmount: _recalculated == _FxField.toAmount,
+                rateError: _fxRate.text.trim().isNotEmpty && entryRate == null
+                    ? l10n.recordRateInvalid
+                    : null,
+                toAmountError:
+                    _toAmountText.text.trim().isNotEmpty &&
+                        _toMoney(cross.$2.currency, language) == null
+                    ? l10n.recordToAmountInvalid
+                    : null,
+                enabled: enabled,
+              ),
+            ],
           ] else ...[
             RecordPickerField(
               key: const ValueKey('record-form-category'),
@@ -1668,6 +1956,26 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
               onPressed: enabled ? () => unawaited(_editTags(snapshot)) : null,
             ),
           ),
+          if (foreign) ...[
+            const SizedBox(height: AppSpacing.spaceSm),
+            RecordRateField(
+              expanded: _rateExpanded,
+              summary: l10n.recordRateSummary(
+                fromAccount.currency,
+                entryRate ?? _fxRate.text.trim(),
+                currencySymbolOf(mainCurrency),
+              ),
+              onToggle: enabled
+                  ? () => setState(() => _rateExpanded = !_rateExpanded)
+                  : null,
+              controller: _fxRate,
+              onChanged: (_) => _rateTyped(),
+              errorText: _fxRate.text.trim().isNotEmpty && entryRate == null
+                  ? l10n.recordRateInvalid
+                  : null,
+              enabled: enabled,
+            ),
+          ],
           if (_installmentCard(snapshot) != null) ...[
             const SizedBox(height: AppSpacing.spaceSm),
             RecordInstallmentField(

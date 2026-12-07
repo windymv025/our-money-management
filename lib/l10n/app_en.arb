@@ -1198,5 +1198,13 @@
   "householdSettingsCurrencyPick": "Currency",
   "@householdSettingsCurrencyPick": {
     "description": "Label of the currency chooser when adding a secondary currency."
-  }
+  },
+  "recordRateLabel": "Exchange rate",
+  "recordRateSummary": "1 {code} = {rate} {symbol}",
+  "recordRateApprox": "≈ {amount}",
+  "recordRateInvalid": "Enter an exchange rate above 0",
+  "recordCrossRateLabel": "Exchange rate ({from} → {to})",
+  "recordToAmountLabel": "Amount received ({code})",
+  "recordRecalculated": "Recalculated",
+  "recordToAmountInvalid": "Enter an amount received above 0"
 }

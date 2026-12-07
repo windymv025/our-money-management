@@ -636,4 +636,138 @@ void main() {
     expect(after.to, const AccountRef.owned('momo'));
     expect(after.note, 'sửa');
   });
+  group('across currencies (Story 7.9)', () {
+    TransferDraft cross({
+      Money? amount,
+      Money? toAmount,
+      String from = 'tcb',
+      String to = 'usd',
+      Map<String, String> rates = const {'USD': '25000'},
+      TransferFeeDraft? fee,
+    }) => TransferDraft(
+      amount: amount ?? vnd(2600000),
+      fromAccountId: from,
+      to: AccountRef.owned(to),
+      occurredOn: CalendarDay(2026, 11, 27),
+      occurredAt: DateTime(2026, 11, 27, 9, 15),
+      toAmount: toAmount ?? usd(10000),
+      mainCurrency: 'VND',
+      rates: rates,
+      fee: fee,
+    );
+
+    test('VND to USD: stores to_amount and the rate of the amounts, the '
+        'balances follow each currency', () async {
+      await env.recorded(cross(fee: _fee()));
+      final doc = env.doc('tx1')!;
+      expect(doc['amount'], 2600000);
+      expect(doc['to_amount'], 10000);
+      expect(doc['to_fx_to_main'], '26000');
+      expect(doc['fx_to_main'], isNull);
+      expect(env.doc(transferFeeId('tx1'))!['fx_to_main'], isNull);
+      expect(env.balance('tcb'), 3003300 - 2603300);
+      expect(env.balance('usd'), 10000);
+    });
+
+    test('USD to VND: the source rate is stored, the destination is the '
+        'main currency', () async {
+      await env.recorded(
+        cross(
+          amount: usd(10000),
+          toAmount: vnd(2500000),
+          from: 'usd',
+          to: 'tcb',
+          fee: TransferFeeDraft(amount: usd(100), categoryId: 'fees'),
+        ),
+      );
+      final doc = env.doc('tx1')!;
+      expect(doc['fx_to_main'], '25000');
+      expect(doc['to_fx_to_main'], '1');
+      expect(doc['to_amount'], 2500000);
+      expect(env.doc(transferFeeId('tx1'))!['fx_to_main'], '25000');
+    });
+
+    test('a transfer inside one currency other than the main one takes the '
+        'current rate', () async {
+      seedAccount(
+        env.server,
+        account('usd2', name: 'Chase 2', initialBalance: usd(0)),
+        householdId: 'h1',
+      );
+      await env.store.watch().firstWhere(
+        (state) => state.snapshot.account('usd2') != null,
+      );
+      await env.recorded(
+        TransferDraft(
+          amount: usd(1000),
+          fromAccountId: 'usd',
+          to: const AccountRef.owned('usd2'),
+          occurredOn: CalendarDay(2026, 11, 27),
+          occurredAt: DateTime(2026, 11, 27, 9, 15),
+          mainCurrency: 'VND',
+          rates: const {'USD': '25000'},
+        ),
+      );
+      expect(env.doc('tx1')!['fx_to_main'], '25000');
+      expect(env.doc('tx1')!['to_amount'], isNull);
+    });
+
+    final invalid = <String, TransferDraft>{
+      'a destination amount of 0': cross(toAmount: usd(0)),
+      'a destination amount in the source currency': cross(toAmount: vnd(1000)),
+      'a destination amount in another currency than the account': cross(
+        toAmount: const Money(1000, 'EUR'),
+      ),
+      'a destination amount to an account in the same currency': cross(
+        to: 'momo',
+      ),
+      'a source in a secondary currency without a current rate': cross(
+        amount: usd(10000),
+        toAmount: const Money(9000, 'EUR'),
+        from: 'usd',
+        to: 'momo',
+        rates: const {},
+      ),
+    };
+    for (final MapEntry(key: name, value: draft) in invalid.entries) {
+      test('$name: InvalidDataFailure, nothing written', () async {
+        final result = await env.record(draft);
+        expect(result, const Err<Transfer, Failure>(InvalidDataFailure()));
+        expect(env.writer.calls, isEmpty);
+      });
+    }
+
+    test('two currencies without a destination amount, and to another '
+        "member's private funds with one: refused", () async {
+      expect(
+        await env.record(_draft(to: 'usd')),
+        const Err<Transfer, Failure>(InvalidDataFailure()),
+      );
+      final toMember = TransferDraft(
+        amount: vnd(2600000),
+        fromAccountId: 'tcb',
+        to: const AccountRef.privateFundOf('m2'),
+        occurredOn: CalendarDay(2026, 11, 27),
+        occurredAt: DateTime(2026, 11, 27, 9, 15),
+        toAmount: usd(10000),
+        mainCurrency: 'VND',
+      );
+      expect(
+        await env.record(toMember),
+        const Err<Transfer, Failure>(InvalidDataFailure()),
+      );
+    });
+
+    test('an edit changes the destination amount and the rates', () async {
+      final before = await env.recorded(cross());
+      final result = await env.useCases.updateTransfer(
+        snapshot: env.snapshot,
+        before: before,
+        draft: cross(toAmount: usd(9800)),
+      );
+      expect(result.isOk, isTrue, reason: '$result');
+      expect(env.doc('tx1')!['to_amount'], 9800);
+      expect(env.doc('tx1')!['to_fx_to_main'], '26530.612244898');
+    });
+  });
 }

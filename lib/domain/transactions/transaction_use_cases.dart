@@ -15,6 +15,7 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -39,7 +40,22 @@ final class TransactionDraft {
     this.note = '',
     this.tags = const [],
     this.installmentCount,
+    this.mainCurrency,
+    this.rates = const {},
+    this.fxToMain,
   });
+
+  /// The household's main currency (Story 7.9); `null` leaves rates out: no
+  /// rate is stored.
+  final String? mainCurrency;
+
+  /// The household's current rates by currency code, used when [fxToMain]
+  /// is not set.
+  final Map<String, String> rates;
+
+  /// The rate typed for this transaction, for an account in a currency other
+  /// than [mainCurrency]; `null` takes the current rate of the currency.
+  final String? fxToMain;
 
   /// Income or expense; a transfer is not recorded here.
   final TransactionKind kind;
@@ -69,6 +85,24 @@ final class TransactionDraft {
   /// The number of installments (Trả góp, Story 7.3), 2 to 60, of an
   /// expense on a credit card; `null` for none.
   final int? installmentCount;
+}
+
+/// The rate an income or expense on [account] stores for [draft]: `null`
+/// for an account in the main currency (or a draft without
+/// [TransactionDraft.mainCurrency]), otherwise the rate typed, then [keep] (the
+/// rate a stored transaction has), then the current one; [InvalidDataFailure]
+/// when that is not a valid rate.
+Result<String?, Failure> entryRateOf(
+  Account account,
+  TransactionDraft draft, {
+  String? keep,
+}) {
+  final main = draft.mainCurrency;
+  if (main == null || account.currency == main) return const Ok(null);
+  final rate = normalizeRateInput(
+    draft.fxToMain ?? keep ?? draft.rates[account.currency] ?? '',
+  );
+  return rate == null ? const Err(InvalidDataFailure()) : Ok(rate);
 }
 
 /// The category kind that goes with a transaction of [kind], or `null` for
@@ -197,6 +231,9 @@ final class RecordTransaction {
         draft.amount.minor == 0) {
       return const Err(InvalidDataFailure());
     }
+    final rate = entryRateOf(account, draft);
+    if (rate is Err<String?, Failure>) return Err(rate.error);
+    final fxToMain = (rate as Ok<String?, Failure>).value;
     final id = (_newId ?? newId)();
     final occurredAt = draft.occurredAt.toUtc();
     final note = draft.note.trim();
@@ -216,6 +253,7 @@ final class RecordTransaction {
         editedAt: occurredAt,
         note: note,
         tags: tags,
+        fxToMain: fxToMain,
       ),
       _ => Transaction.expense(
         id: id,
@@ -230,6 +268,7 @@ final class RecordTransaction {
         editedAt: occurredAt,
         note: note,
         tags: tags,
+        fxToMain: fxToMain,
       ),
     };
     if (validateTransaction(transaction).isErr) {
@@ -359,10 +398,24 @@ final class UpdateTransaction {
       Owned(:final accountId) when accountId == account.id => keptAccount,
       _ => AccountRef.owned(account.id),
     };
-    // A rate stays only for an amount still in the currency it was for.
-    final fxToMain = draft.amount.currency == before.amount.currency
-        ? before.fxToMain
-        : null;
+    // With a main currency (Story 7.9) the rate is the one typed; without
+    // it, a rate stays only for an amount still in the currency it was for.
+    final String? fxToMain;
+    if (draft.mainCurrency != null) {
+      final rate = entryRateOf(
+        account,
+        draft,
+        keep: draft.amount.currency == before.amount.currency
+            ? before.fxToMain
+            : null,
+      );
+      if (rate is Err<String?, Failure>) return Err(rate.error);
+      fxToMain = (rate as Ok<String?, Failure>).value;
+    } else {
+      fxToMain = draft.amount.currency == before.amount.currency
+          ? before.fxToMain
+          : null;
+    }
     final occurredAt = draft.occurredAt.toUtc();
     final note = draft.note.trim();
     final tags = normalizeTags(draft.tags);
