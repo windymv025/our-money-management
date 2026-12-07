@@ -424,6 +424,35 @@ void main() {
       expect(env.snapshot.storedCategoryIds['t1'], 'home');
     });
 
+    test('templates and recurring rules follow the receiver too', () async {
+      final env = _Env(
+        seed: (server) {
+          seedAccount(server, account('A'), householdId: 'h1');
+          for (final c in [
+            category('home', name: 'Nhà'),
+            category('b', name: 'B'),
+          ]) {
+            seedCategory(server, c, householdId: 'h1');
+          }
+          seedTemplate(
+            server,
+            template('tpl', accountId: 'A', categoryId: 'home'),
+            householdId: 'h1',
+          );
+          seedRecurringRule(
+            server,
+            recurringRule('rule', accountId: 'A', categoryId: 'home'),
+            householdId: 'h1',
+          );
+        },
+      );
+      addTearDown(env.dispose);
+      await env.loaded();
+      await env.useCases.delete(env.snapshot, 'home', replacedBy: 'b');
+      expect(env.snapshot.template('tpl')!.categoryId, 'b');
+      expect(env.snapshot.recurringRule('rule')!.categoryId, 'b');
+    });
+
     test('refused: a system category, none, deleted, a bad receiver; nothing '
         'is written', () async {
       final systemId = adjustmentCategoryId('h1', CategoryKind.expense);
