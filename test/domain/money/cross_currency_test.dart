@@ -17,10 +17,7 @@ void main() {
 
     test('keeps ten decimals, rounded half up', () {
       expect(
-        derivedPairRate(
-          const Money(9800, 'USD'),
-          const Money(2500000, 'VND'),
-        ),
+        derivedPairRate(const Money(9800, 'USD'), const Money(2500000, 'VND')),
         '25510.2040816327',
       );
     });
