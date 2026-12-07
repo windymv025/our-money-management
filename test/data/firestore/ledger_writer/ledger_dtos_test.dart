@@ -213,6 +213,7 @@ void main() {
         'statement_day': null,
         'due_day': null,
         'include_in_total': true,
+        'transfer_as_expense': false,
         'hidden': true,
         'sort_order': 0,
         'deleted_at': null,
@@ -242,6 +243,23 @@ void main() {
       final read = _ok(AccountDto.fromMap(map));
       expect(read.extra, {'color': 'teal'});
       expect(read.toMap(), map);
+    });
+
+    test('writes transfer_as_expense and reads a missing one as false '
+        '(Story 7.7)', () {
+      final insurance = account(
+        'I',
+        type: AccountType.insurance,
+        transferAsExpense: true,
+      );
+      final map = AccountDto.fromAccount(insurance, stamp: _stamp()).toMap();
+      expect(map['transfer_as_expense'], isTrue);
+      expect(
+        _ok(AccountDto.fromMap(map)).toAccount(insurance.visibility),
+        insurance,
+      );
+      final old = {...map}..remove('transfer_as_expense');
+      expect(_ok(AccountDto.fromMap(old)).transferAsExpense, isFalse);
     });
 
     test('refuses a missing or wrong field', () {

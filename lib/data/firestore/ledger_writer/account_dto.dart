@@ -38,6 +38,9 @@ abstract final class AccountFields {
   /// `include_in_total`: see [AccountDto.includeInTotal].
   static const String includeInTotal = 'include_in_total';
 
+  /// `transfer_as_expense`: see [AccountDto.transferAsExpense].
+  static const String transferAsExpense = 'transfer_as_expense';
+
   /// `hidden`: see [AccountDto.hidden].
   static const String hidden = 'hidden';
 
@@ -57,6 +60,7 @@ abstract final class AccountFields {
     statementDay,
     dueDay,
     includeInTotal,
+    transferAsExpense,
     hidden,
     sortOrder,
     LedgerFields.deletedAt,
@@ -87,6 +91,7 @@ final class AccountDto {
     required this.hidden,
     required this.stamp,
     this.sortOrder = 0,
+    this.transferAsExpense = false,
     this.groupId,
     this.linkedAccountId,
     this.payingAccountId,
@@ -117,6 +122,7 @@ final class AccountDto {
     statementDay: account.statementDay,
     dueDay: account.dueDay,
     includeInTotal: account.includeInTotal,
+    transferAsExpense: account.transferAsExpense,
     hidden: account.hidden,
     sortOrder: account.sortOrder,
     deletedAt: account.deletedAt?.toUtc(),
@@ -145,6 +151,8 @@ final class AccountDto {
       statementDay: reader.optionalInteger(AccountFields.statementDay),
       dueDay: reader.optionalInteger(AccountFields.dueDay),
       includeInTotal: reader.boolean(AccountFields.includeInTotal),
+      transferAsExpense:
+          reader.optionalBoolean(AccountFields.transferAsExpense) ?? false,
       hidden: reader.boolean(AccountFields.hidden),
       sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
@@ -200,6 +208,10 @@ final class AccountDto {
   /// Whether the balance counts in the total assets.
   final bool includeInTotal;
 
+  /// Whether a transfer into the account counts as an expense. A missing
+  /// field (written before Story 7.7) reads as `false`.
+  final bool transferAsExpense;
+
   /// Whether the account is hidden from the pickers.
   final bool hidden;
 
@@ -236,6 +248,7 @@ final class AccountDto {
     AccountFields.statementDay: statementDay,
     AccountFields.dueDay: dueDay,
     AccountFields.includeInTotal: includeInTotal,
+    AccountFields.transferAsExpense: transferAsExpense,
     AccountFields.hidden: hidden,
     AccountFields.sortOrder: sortOrder,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
@@ -258,6 +271,7 @@ final class AccountDto {
     statementDay: statementDay,
     dueDay: dueDay,
     includeInTotal: includeInTotal,
+    transferAsExpense: transferAsExpense,
     hidden: hidden,
     sortOrder: sortOrder,
     deletedAt: deletedAt,

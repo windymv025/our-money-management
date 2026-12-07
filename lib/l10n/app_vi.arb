@@ -1603,6 +1603,26 @@
   "@accountFormIncludeInTotalHelper": {
     "description": "Helper of the Count in total switch."
   },
+  "accountFormTransferAsExpense": "Chuyển khoản tính như Chi",
+  "@accountFormTransferAsExpense": {
+    "description": "Switch of the money account form (savings, insurance, investment, loan): transfers into the account count as expense."
+  },
+  "accountFormTransferAsExpenseHelper": "Tiền chuyển vào tài khoản này tính là Chi, như khi đóng bảo hiểm. Chuyển khoản ra không tính là Thu.",
+  "@accountFormTransferAsExpenseHelper": {
+    "description": "Helper of the transfer-as-expense switch."
+  },
+  "accountTransferAsExpenseConfirmTitle": "Chuyển khoản tính như Chi",
+  "@accountTransferAsExpenseConfirmTitle": {
+    "description": "Title of the dialog asked when the transfer-as-expense switch changes."
+  },
+  "accountTransferAsExpenseConfirmBody": "Áp cho cả Chuyển khoản cũ, báo cáo sẽ tính lại.",
+  "@accountTransferAsExpenseConfirmBody": {
+    "description": "Body of that dialog: the change applies to old transfers too."
+  },
+  "accountTransferAsExpenseConfirmAction": "Áp dụng",
+  "@accountTransferAsExpenseConfirmAction": {
+    "description": "Confirm button of that dialog."
+  },
   "accountFormHidden": "Ẩn",
   "@accountFormHidden": {
     "description": "Switch of the money account form: hide the account from the pickers."
@@ -2521,6 +2541,14 @@
   "bookTransferTag": "Chuyển khoản nội bộ",
   "@bookTransferTag": {
     "description": "Tag of a transfer row in the book, and the kind of a transfer in the book table and transaction details."
+  },
+  "bookTransferAsExpenseTag": "Tính như Chi",
+  "@bookTransferAsExpenseTag": {
+    "description": "Tag of a transfer row that counts as an expense (Story 7.7)."
+  },
+  "bookTransferAsExpenseSpoken": "tính như chi",
+  "@bookTransferAsExpenseSpoken": {
+    "description": "What a screen reader says for that tag."
   },
   "bookRefundTag": "Hoàn",
   "@bookRefundTag": {

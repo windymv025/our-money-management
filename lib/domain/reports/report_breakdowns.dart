@@ -149,7 +149,8 @@ ReportBreakdown accountBreakdown(
     excludeAdjustments: excludeAdjustments,
     keyOf: (transaction) => switch (transaction) {
       Income(:final account) || Expense(:final account) => _accountKey(account),
-      Transfer() => null,
+      // Counted as an expense (Story 7.7): the source account pays.
+      Transfer(:final from) => _accountKey(from),
     },
   );
   if (amounts.isEmpty) return ReportBreakdown(kind: kind);
@@ -343,6 +344,19 @@ List<FundFlow> fundFlows(
         if (source == null && destination == null) continue;
         if (!ledgerVisibility(transfer, snapshot).isShown) continue;
         if (source != null) {
+          final share = incomeExpenseShare(
+            transfer,
+            snapshot,
+            mainCurrency,
+            excludeAdjustments: excludeAdjustments,
+          );
+          // A transfer counted as an expense (Story 7.7) is also an
+          // expense of its source fund.
+          if (share != null) {
+            sums.putIfAbsent(source, _FundSums.new).expense += share.expense;
+          }
+        }
+        if (source != null) {
           final out = _inMain(transfer.amount, transfer.fxToMain, mainCurrency);
           if (out != null) {
             sums.putIfAbsent(source, _FundSums.new).withdrawal += out;
@@ -414,7 +428,9 @@ Map<String, int> _amountsBy(
     final counts = switch (transaction) {
       Income() => kind == CategoryKind.income,
       Expense() => kind == CategoryKind.expense,
-      Transfer() => false,
+      Transfer() =>
+        kind == CategoryKind.expense &&
+            transferCountsAsExpense(transaction, snapshot),
     };
     if (!counts) continue;
     final day = transaction.occurredOn;

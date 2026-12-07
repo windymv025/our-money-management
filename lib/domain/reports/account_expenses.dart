@@ -42,8 +42,10 @@ final class AccountExpense {
 ///   shows, converted at its `fxToMain`, left out without a valid rate) to
 ///   its own account (`Expense.account`): a transfer fee to the source of
 ///   the transfer, a debit card's expense to the card, not its linked
-///   account. A transfer adds to no account. So the rows add up to the
-///   expense of `incomeExpenseTotals`.
+///   account. A transfer adds to no account, except one counted as an
+///   expense ([transferCountsAsExpense], Story 7.7), which adds to its
+///   source account. So the rows add up to the expense of
+///   `incomeExpenseTotals`.
 /// - An account has a row when at least one of its expenses counts, even
 ///   when they add up to 0 or less; a hidden account too.
 /// - Rows go by group (groups in order, then no group), then by order
@@ -60,13 +62,23 @@ List<AccountExpense> expenseByAccount(
 }) {
   final byAccount = <AccountRef, int>{};
   for (final transaction in snapshot.transactions) {
-    if (transaction is! Expense) continue;
+    final AccountRef side;
+    switch (transaction) {
+      case Expense(:final account):
+        side = account;
+      // Counted as an expense (Story 7.7): the source pays.
+      case Transfer(:final from)
+          when transferCountsAsExpense(transaction, snapshot):
+        side = from;
+      default:
+        continue;
+    }
     final day = transaction.occurredOn;
     if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
     final share = incomeExpenseShare(transaction, snapshot, mainCurrency);
     if (share == null) continue;
     byAccount.update(
-      transaction.account,
+      side,
       (sum) => sum + share.expense,
       ifAbsent: () => share.expense,
     );

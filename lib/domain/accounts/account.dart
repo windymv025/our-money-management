@@ -62,6 +62,15 @@ enum AccountType {
   }
 }
 
+/// The types whose account can count a transfer into it as an expense
+/// (Story 7.7, FR-50).
+const Set<AccountType> accountTypesCountingTransfers = {
+  AccountType.savings,
+  AccountType.insurance,
+  AccountType.investment,
+  AccountType.loan,
+};
+
 /// Who can see an account (AD-4).
 @freezed
 sealed class AccountVisibility with _$AccountVisibility {
@@ -105,6 +114,10 @@ abstract class Account with _$Account {
 
     /// Whether the balance counts in the household's total assets.
     @Default(true) bool includeInTotal,
+
+    /// For savings, insurance, investment and loan: whether a transfer into
+    /// the account counts as an expense (Story 7.7, FR-50).
+    @Default(false) bool transferAsExpense,
 
     /// Whether the account is hidden from the pickers for new transactions.
     /// Its transactions still show and still count.

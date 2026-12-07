@@ -127,6 +127,7 @@ final class AccountDraft {
     this.statementDay,
     this.dueDay,
     this.includeInTotal = true,
+    this.transferAsExpense = false,
     this.hidden = false,
     this.private = false,
     this.makeDefault = false,
@@ -174,6 +175,10 @@ final class AccountDraft {
   /// Whether the balance counts in the totals. Ignored for a debit card
   /// (always `true`).
   final bool includeInTotal;
+
+  /// Whether a transfer into the account counts as an expense (Story 7.7).
+  /// Kept only for savings, insurance, investment and loan.
+  final bool transferAsExpense;
 
   /// Whether the account is hidden from the pickers.
   final bool hidden;
@@ -523,6 +528,9 @@ final class SaveAccount {
         : _nextAccountOrder(snapshot, groupId);
     final initialBalance = Money(isCard ? 0 : draft.initialBalance, currency);
     final includeInTotal = isCard || draft.includeInTotal;
+    final transferAsExpense =
+        draft.transferAsExpense &&
+        accountTypesCountingTransfers.contains(draft.type);
 
     final Account after;
     if (before == null) {
@@ -540,6 +548,7 @@ final class SaveAccount {
         statementDay: statementDay,
         dueDay: dueDay,
         includeInTotal: includeInTotal,
+        transferAsExpense: transferAsExpense,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );
@@ -553,6 +562,7 @@ final class SaveAccount {
         statementDay: statementDay,
         dueDay: dueDay,
         includeInTotal: includeInTotal,
+        transferAsExpense: transferAsExpense,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );

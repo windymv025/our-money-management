@@ -131,6 +131,7 @@ typedef _Values = ({
   int? statementDay,
   int? dueDay,
   bool includeInTotal,
+  bool transferAsExpense,
   bool hidden,
   bool private,
   bool makeDefault,
@@ -149,6 +150,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   int? _statementDay;
   int? _dueDay;
   bool _includeInTotal = true;
+  bool _transferAsExpense = false;
   bool _hidden = false;
   bool _private = false;
   bool _makeDefault = false;
@@ -190,6 +192,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     statementDay: _statementDay,
     dueDay: _dueDay,
     includeInTotal: _includeInTotal,
+    transferAsExpense: _transferAsExpense,
     hidden: _hidden,
     private: _private,
     makeDefault: _makeDefault,
@@ -220,6 +223,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     _statementDay = account.statementDay;
     _dueDay = account.dueDay;
     _includeInTotal = account.includeInTotal;
+    _transferAsExpense = account.transferAsExpense;
     _hidden = account.hidden;
   }
 
@@ -332,6 +336,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       statementDay: isCredit ? _statementDay : null,
       dueDay: isCredit ? _dueDay : null,
       includeInTotal: isCard || _includeInTotal,
+      transferAsExpense: _transferAsExpense,
       hidden: _hidden,
       private: _isPrivate,
       makeDefault: _isPrivate && !_hidden && _makeDefault,
@@ -357,6 +362,34 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       case Err(:final error):
         setState(() => _failure = error);
     }
+  }
+
+  /// Asks before the setting changes: it applies to past transfers too
+  /// (Story 7.7); "Huỷ" keeps the old value.
+  Future<void> _askTransferAsExpense(bool value) async {
+    final l10n = AppLocalizations.of(context);
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.accountTransferAsExpenseConfirmTitle,
+        body: l10n.accountTransferAsExpenseConfirmBody,
+        actions: [
+          TextButton(
+            key: const ValueKey('account-form-transfer-as-expense-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('account-form-transfer-as-expense-apply'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.accountTransferAsExpenseConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (apply != true || !mounted) return;
+    setState(() => _transferAsExpense = value);
   }
 
   Future<void> _delete() async {
@@ -1074,6 +1107,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           onChanged: _busy
               ? null
               : (value) => setState(() => _includeInTotal = value),
+        ),
+      if (accountTypesCountingTransfers.contains(_type))
+        SwitchListTile(
+          key: const ValueKey('account-form-transfer-as-expense'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.accountFormTransferAsExpense),
+          subtitle: Text(l10n.accountFormTransferAsExpenseHelper),
+          value: _transferAsExpense,
+          onChanged: _busy || !_canManageShared
+              ? null
+              : (value) => unawaited(_askTransferAsExpense(value)),
         ),
       SwitchListTile(
         key: const ValueKey('account-form-hidden'),

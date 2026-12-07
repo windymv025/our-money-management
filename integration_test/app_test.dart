@@ -2840,6 +2840,12 @@ Future<void> _moneyAccounts(
     find.text(l10n.accountFormNewGroup(l10n.accountGroupDefaultBank)),
     findsOneWidget,
   );
+  // Only savings, insurance, investment and loan can count transfers as
+  // expense (Story 7.7).
+  expect(
+    find.byKey(const ValueKey('account-form-transfer-as-expense')),
+    findsNothing,
+  );
   await tester.enterText(
     find.byKey(const ValueKey('account-form-name')),
     'Techcombank',

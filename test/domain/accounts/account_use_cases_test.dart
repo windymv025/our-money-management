@@ -1583,4 +1583,28 @@ void main() {
       expect(env.writer.calls, isEmpty);
     });
   });
+
+  group('transfer as expense (Story 7.7)', () {
+    test('is saved for insurance and dropped for a bank account', () async {
+      final env = _Env();
+      final insurance = await env.create(
+        const AccountDraft(
+          type: AccountType.insurance,
+          name: 'Bảo hiểm',
+          group: NewDefaultGroup('Bảo hiểm'),
+          transferAsExpense: true,
+        ),
+      );
+      final bank = await env.create(
+        const AccountDraft(
+          type: AccountType.bank,
+          name: 'Bank',
+          group: NewDefaultGroup('Ngân hàng'),
+          transferAsExpense: true,
+        ),
+      );
+      expect(env.doc('accounts/$insurance')!['transfer_as_expense'], isTrue);
+      expect(env.doc('accounts/$bank')!['transfer_as_expense'], isFalse);
+    });
+  });
 }

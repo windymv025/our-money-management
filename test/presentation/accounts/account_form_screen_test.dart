@@ -573,6 +573,49 @@ void main() {
     expect(stored['write_op'], 'update');
   });
 
+  testWidgets('an insurance account: "Chuyển khoản tính như Chi" asks first, '
+      '"Huỷ" keeps it off, "Áp dụng" turns it on and saving stores it; a '
+      'bank account has no such switch', (tester) async {
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Bảo hiểm'));
+    seedAccount(
+      server,
+      account(
+        'I',
+        name: 'Bảo hiểm nhân thọ',
+        type: AccountType.insurance,
+        groupId: 'G',
+      ),
+    );
+    seedAccount(server, account('T', name: 'Techcombank', groupId: 'G'));
+    const toggle = ValueKey('account-form-transfer-as-expense');
+    await _pumpAccounts(tester, server, location: '/money-account/edit/T');
+    expect(find.byKey(toggle), findsNothing);
+
+    await _pumpAccounts(tester, server, location: '/money-account/edit/I');
+    expect(tester.widget<SwitchListTile>(find.byKey(toggle)).value, isFalse);
+
+    await tester.tap(find.byKey(toggle));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.accountTransferAsExpenseConfirmBody), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('account-form-transfer-as-expense-cancel')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byKey(toggle)).value, isFalse);
+
+    await tester.tap(find.byKey(toggle));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('account-form-transfer-as-expense-apply')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(find.byKey(toggle)).value, isTrue);
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+    expect(_doc(server, 'accounts/I')!['transfer_as_expense'], isTrue);
+  });
+
   testWidgets('an edit of a debit card whose bank is hidden keeps that bank '
       'and saves', (tester) async {
     final server = MemoryLedgerServer();

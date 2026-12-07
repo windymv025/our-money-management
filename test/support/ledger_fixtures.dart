@@ -31,6 +31,7 @@ Account account(
   int sortOrder = 0,
   bool hidden = false,
   bool includeInTotal = true,
+  bool transferAsExpense = false,
   DateTime? deletedAt,
   AccountVisibility visibility = const AccountVisibility.shared(),
 }) => Account(
@@ -47,6 +48,7 @@ Account account(
   sortOrder: sortOrder,
   hidden: hidden,
   includeInTotal: includeInTotal,
+  transferAsExpense: transferAsExpense,
   deletedAt: deletedAt,
 );
 
@@ -179,6 +181,7 @@ Transaction transfer(
   AccountRef? from,
   AccountRef? to,
   Money? toAmount,
+  String? fxToMain,
   String? toFxToMain,
   CalendarDay? occurredOn,
   DateTime? occurredAt,
@@ -192,6 +195,7 @@ Transaction transfer(
   from: from ?? owned('A'),
   to: to ?? owned('B'),
   toAmount: toAmount,
+  fxToMain: fxToMain,
   toFxToMain: toFxToMain,
   createdBy: createdBy,
   createdAt: fixedMoment,

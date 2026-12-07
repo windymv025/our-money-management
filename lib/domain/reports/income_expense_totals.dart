@@ -3,6 +3,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
 /// The income and the expense of [snapshot] from [from] to [to] (both
@@ -45,8 +46,9 @@ import 'package:our_money/domain/transactions/transaction.dart';
 ///
 /// - only a transaction that shows counts ([ledgerVisibility]): not
 ///   deleted, not on a deleted account, not the fee of a deleted transfer;
-/// - a transfer never counts (a transfer "counted as an expense", FR-50,
-///   comes in Epic 7);
+/// - a transfer counts only as an expense, in full, when its destination
+///   counts it so ([transferCountsAsExpense], FR-50); otherwise it never
+///   counts;
 /// - an income adds to `income`, an expense (a transfer fee too) to
 ///   `expense`; a negative amount (a refund) takes off as it is;
 /// - an amount in another currency is converted at its `fxToMain`
@@ -59,19 +61,34 @@ import 'package:our_money/domain/transactions/transaction.dart';
   String mainCurrency, {
   bool excludeAdjustments = false,
 }) {
-  if (transaction is Transfer) return null;
   if (excludeAdjustments &&
       transaction.origin == TransactionOrigin.adjustment) {
     return null;
   }
   if (!ledgerVisibility(transaction, snapshot).isShown) return null;
+  if (transaction is Transfer &&
+      !transferCountsAsExpense(transaction, snapshot)) {
+    return null;
+  }
   final minor = _inMain(transaction, mainCurrency);
   if (minor == null) return null;
   return switch (transaction) {
     Income() => (income: minor, expense: 0),
-    Expense() => (income: 0, expense: minor),
-    Transfer() => null,
+    Expense() || Transfer() => (income: 0, expense: minor),
   };
+}
+
+/// Whether [transfer] counts as an expense (Story 7.7, FR-50): its
+/// destination is a live account of the snapshot with "Chuyển khoản tính
+/// như Chi" on. A transfer out of such an account never counts, and nothing
+/// is ever counted as income.
+bool transferCountsAsExpense(Transfer transfer, LedgerSnapshot snapshot) {
+  final to = transfer.to;
+  if (to is! Owned) return false;
+  final account = snapshot.account(to.accountId);
+  return account != null &&
+      account.deletedAt == null &&
+      account.transferAsExpense;
 }
 
 /// The amount of [transaction] in minor units of [mainCurrency], or `null`

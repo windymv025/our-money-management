@@ -261,6 +261,7 @@ String encodeLedgerJson(
           'initial_balance': account.initialBalance.minor,
           'currency': account.currency,
           'include_in_total': account.includeInTotal,
+          'transfer_as_expense': account.transferAsExpense,
           'hidden': account.hidden,
           'sort_order': account.sortOrder,
           'deleted_at': _momentOrNull(account.deletedAt),
@@ -474,6 +475,8 @@ final class _Reader {
       statementDay: _intOrNull(map, 'statement_day'),
       dueDay: _intOrNull(map, 'due_day'),
       includeInTotal: _bool(map, 'include_in_total'),
+      // Missing in an export made before Story 7.7.
+      transferAsExpense: map['transfer_as_expense'] == true,
       hidden: _bool(map, 'hidden'),
       sortOrder: _int(map, 'sort_order'),
       deletedAt: _momentOrNullOf(map, 'deleted_at'),
