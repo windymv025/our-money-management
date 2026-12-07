@@ -213,12 +213,10 @@ class _Proposal extends ConsumerStatefulWidget {
 }
 
 class _ProposalState extends ConsumerState<_Proposal> {
-  late final Set<String> _accounts = {
-    for (final account in widget.state.leftovers.accounts) account.id,
-  };
-  late final Set<String> _categories = {
-    for (final category in widget.state.leftovers.categories) category.id,
-  };
+  // Nothing is ticked: the ledger cannot tell what the import created from
+  // what the household already had, so the owner picks what to delete.
+  final Set<String> _accounts = {};
+  final Set<String> _categories = {};
 
   @override
   void initState() {

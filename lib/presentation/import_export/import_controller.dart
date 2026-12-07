@@ -354,7 +354,8 @@ class ImportController extends _$ImportController {
     );
     final runner = ImportRunner(
       writer,
-      isOnline: () => ref.read(isOnlineProvider).value ?? true,
+      isOnline: () =>
+          !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
     );
     final result = await runner.run(
       plan,

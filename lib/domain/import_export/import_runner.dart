@@ -144,6 +144,8 @@ final class ImportRunner {
   static bool _isRow(LedgerOperation operation) =>
       operation.primary is TransactionChange && _stage(operation) == 3;
 
+  static const _confirmTimeout = Duration(minutes: 2);
+
   Future<_Confirmation> _confirm(List<LedgerBatch> batches) async {
     final done = Completer<_Confirmation>();
     final timer = Timer.periodic(_pollInterval, (_) {
@@ -160,10 +162,18 @@ final class ImportRunner {
                   ? _Confirmation.confirmed
                   : _Confirmation.rejected,
             );
+          })
+          .catchError((Object _) {
+            if (!done.isCompleted) done.complete(_Confirmation.rejected);
           }),
     );
     try {
-      return await done.future;
+      // A server that never answers while the link looks fine stops the run
+      // like an offline one, so the owner can retry.
+      return await done.future.timeout(
+        _confirmTimeout,
+        onTimeout: () => _Confirmation.offline,
+      );
     } finally {
       timer.cancel();
     }

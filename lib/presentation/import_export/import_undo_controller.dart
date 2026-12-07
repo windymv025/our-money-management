@@ -108,7 +108,8 @@ class ImportUndoController extends _$ImportUndoController {
     final result =
         await ImportRunner(
           writer,
-          isOnline: () => ref.read(isOnlineProvider).value ?? true,
+          isOnline: () =>
+              !ref.mounted || (ref.read(isOnlineProvider).value ?? true),
         ).run(
           plan,
           onProgress: (written, _) {
@@ -157,6 +158,11 @@ class ImportUndoController extends _$ImportUndoController {
       final snapshot = ref.read(bookSnapshotProvider);
       // A parent deleted first takes its subcategories with it.
       if (snapshot.category(category.id)?.deletedAt != null) continue;
+      // Keep the parent while a subcategory the owner kept still hangs on it.
+      final children = liveChildrenOf(snapshot, category.id);
+      if (children.any((child) => !categoryIds.contains(child.id))) {
+        continue;
+      }
       // Not `DeleteCategory`: it wants a replacement while deleted
       // transactions (the undone rows) are still filed under the category.
       final result = await writer.write([

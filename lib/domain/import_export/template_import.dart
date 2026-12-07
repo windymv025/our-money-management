@@ -542,11 +542,12 @@ String? _readDecimal(XlsxCell cell) {
   if (cell.kind != XlsxCellKind.text) return _plainDecimal(text);
   // Typed text: groups of three digits are thousands (`1.500.000,5` or
   // `1,500,000.5`), and a single `,` is the decimal mark. No currency has
-  // three decimals, so `14.000` is fourteen thousand, never fourteen.
-  if (RegExp(r'^\d{1,3}(?:\.\d{3})+(?:,\d+)?$').hasMatch(text)) {
+  // three decimals, so `14.000` is fourteen thousand, never fourteen. A
+  // leading zero is no group: `0.500` is a half.
+  if (RegExp(r'^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$').hasMatch(text)) {
     return _plainDecimal(text.replaceAll('.', '').replaceAll(',', '.'));
   }
-  if (RegExp(r'^\d{1,3}(?:,\d{3})+(?:\.\d+)?$').hasMatch(text)) {
+  if (RegExp(r'^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$').hasMatch(text)) {
     return _plainDecimal(text.replaceAll(',', ''));
   }
   return _plainDecimal(text.contains('.') ? text : text.replaceAll(',', '.'));

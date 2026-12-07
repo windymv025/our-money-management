@@ -273,6 +273,8 @@ void main() {
         amounts(['14.000', '1.500.000', '1,500,000', '1.500.000,5', '12,5']),
         ['14000', '1500000', '1500000', '1500000.5', '12.5'],
       );
+      // A leading zero is never a thousands group: `0.500` is a half.
+      expect(amounts(['0.500', '0,500']), ['0.5', '0.5']);
     });
 
     test('reads a plain number as a day only in the years 2000 to 2100', () {

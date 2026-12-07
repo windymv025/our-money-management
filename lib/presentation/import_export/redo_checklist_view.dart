@@ -102,7 +102,7 @@ class RedoChecklistView extends ConsumerWidget {
           ? null
           : TextButton(
               key: ValueKey('import-redo-open-${item.name}'),
-              onPressed: () => context.go(route),
+              onPressed: () => context.push(route),
               child: Text(l10n.importRedoOpen),
             ),
     );

@@ -14,6 +14,9 @@ import 'package:xml/xml.dart';
 /// The largest file [readXlsx] reads, in bytes.
 const int maxXlsxBytes = 30 * 1024 * 1024;
 
+/// The most one unzipped part of a file may hold, against a zip bomb.
+const int maxXlsxPartBytes = 200 * 1024 * 1024;
+
 /// The most rows of a sheet [readXlsx] reads.
 const int maxXlsxRows = 200000;
 
@@ -111,6 +114,9 @@ List<XlsxSheet> _read(Uint8List bytes) {
   XmlDocument? part(String name) {
     final file = archive.findFile(name);
     if (file == null) return null;
+    if (file.size > maxXlsxPartBytes) {
+      throw const FormatException('The file is too large');
+    }
     return XmlDocument.parse(utf8.decode(file.readBytes()!));
   }
 
@@ -240,7 +246,7 @@ List<List<XlsxCell>> _rows(
       byRow.putIfAbsent(rowIndex, () => {})[column] = value;
       if (column + 1 > width) width = column + 1;
     }
-    byRow.putIfAbsent(rowIndex, () => {});
+    if (rowIndex < maxXlsxRows) byRow.putIfAbsent(rowIndex, () => {});
   }
   if (byRow.isEmpty) return const [];
   final last = byRow.keys.reduce((a, b) => a > b ? a : b);
