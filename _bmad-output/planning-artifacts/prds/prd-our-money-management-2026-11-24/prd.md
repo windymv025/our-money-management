@@ -427,6 +427,12 @@ Người dùng có thể đặt widget trên màn hình chính Android để ghi
 - Widget theo quyền Vai trò: Người xem và Người ghi tạm khoá không thấy nút ghi. `[ASSUMPTION]`
 - Khi khoá app (FR-2) đang bật, widget không hiện số tiền, và nút ghi mở form chỉ sau khi mở khoá. `[ASSUMPTION]`
 - Widget tuân theo quy tắc riêng tư của Quỹ riêng (FR-13): không hiện Quỹ riêng hay Thu/Chi trong Quỹ riêng của người khác. Không có widget trên bản web ([addendum.md](addendum.md) §10).
+- **Lối tắt ghi nhanh** (quyết định của chủ sản phẩm, 07/12/2026): ngoài widget, Chủ hộ và Người ghi mở form ghi Giao dịch nhanh từ các bề mặt sau. Mọi bề mặt **chỉ mở form** (có thể chọn sẵn loại Thu/Chi/Chuyển khoản), không bao giờ tự ghi; theo cùng quy tắc Vai trò, khoá app và riêng tư như widget ở trên; không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay Hộ.
+  - **Thông báo ghi nhanh** (app Android): một thông báo nằm trên thanh thông báo với nút Chi, Thu, Chuyển khoản. Người dùng bật/tắt trong Cài đặt, theo thiết bị; mặc định tắt. Thông báo hiện lại sau khi khởi động lại máy hoặc cập nhật app; nếu người dùng vuốt bỏ (Android 14 trở lên cho vuốt bỏ), thông báo hiện lại lần mở app kế tiếp. Cần quyền thông báo (Android 13 trở lên), xin theo cùng cách với nhắc ghi sổ (FR-56). `[ASSUMPTION: mặc định tắt; theo thiết bị; vuốt bỏ thì hiện lại khi mở app]`
+  - **Ô Cài đặt nhanh** (app Android): ô "Ghi Chi" trong bảng Cài đặt nhanh, mở form ghi Chi (mở khoá máy trước nếu máy đang khoá). `[ASSUMPTION: một ô Ghi Chi, không có bộ chọn loại]`
+  - **Lối tắt trên biểu tượng app:** nhấn giữ biểu tượng app Android hiện "Ghi Chi", "Ghi Thu", "Chuyển khoản", ghim được ra màn hình chính; bản web đã cài như app trên Android Chrome hiện "Ghi Chi", "Ghi Thu". Safari iPhone không hỗ trợ lối tắt của bản web. `[ASSUMPTION: tên lối tắt của bản web bằng tiếng Việt]`
+  - Người xem và Người ghi tạm khoá: không có thông báo ghi nhanh và lối tắt Android; ô Cài đặt nhanh hiện "Chỉ xem"; lối tắt đã ghim hoặc lối tắt của bản web đưa về Home kèm lời báo không ghi được. `[ASSUMPTION]`
+  - Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ `[ASSUMPTION: kiểm tra trên máy đang dùng MM]`. Ô Cài đặt nhanh và lối tắt là phần riêng của OurMoney theo yêu cầu của chủ sản phẩm.
 
 ### 4.7 Báo cáo, Ngân sách, tìm kiếm
 
@@ -501,6 +507,7 @@ Chủ hộ và Người ghi có thể bật nhắc ghi sổ hằng ngày vào gi
 - **App Android:** nhắc là thông báo cục bộ hẹn giờ trên thiết bị, chạy cả khi mất mạng.
 - **Bản web (kể cả iPhone), có từ P1 ở mức cố gắng:** trình duyệt không tự hẹn giờ được khi trang đã đóng, nên nhắc là thông báo đẩy gửi qua mạng từ máy chủ. Nhắc chỉ tới khi thiết bị có mạng lúc đến giờ và Người dùng đã cho phép thông báo; trên iPhone, chỉ khi bản web đã được thêm vào màn hình chính (iOS 16.4 trở lên). Trình duyệt có thể trễ hoặc không hiện; app không hứa nhắc luôn tới. Chi tiết ở [addendum.md](addendum.md) §10. `[ASSUMPTION: có nhắc trên bản web ở P1]`
 - Nội dung nhắc không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
+- Trên app Android, nhắc có thêm nút "Ghi ngay" mở form ghi Chi (quyết định của chủ sản phẩm, 07/12/2026). Như mọi lối tắt ghi nhanh (FR-22), nút chỉ mở form; khoá app bật thì mở khoá trước.
 
 #### FR-28: Nhắc Giao dịch định kỳ — P2
 Thành viên nhận thông báo đẩy trước ngày đến hạn của Giao dịch định kỳ (mặc định trước 1 ngày, tắt được).
@@ -781,7 +788,7 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 
 - **NFR-1 Offline:** mọi thao tác xem, tạo, sửa Giao dịch dùng được khi mất mạng; không mất dữ liệu đã ghi khi app bị tắt trước lúc đồng bộ.
 - **NFR-2 Đồng bộ:** khi các thiết bị đều có mạng, thay đổi hiện trên thiết bị khác trong ≤ 5 giây ở 95% trường hợp. Dữ liệu đặt ở `asia-southeast1` (Q13). `[ASSUMPTION: tài liệu gốc ghi "vài giây"]`
-- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget (chỉ app mobile), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
+- **NFR-3 Nền tảng:** Android, iOS, web (PWA) từ cùng một bộ mã; app iOS từ P3, trước đó người dùng iPhone dùng bản web (FR-21). Tính năng giống nhau, trừ: widget, thông báo ghi nhanh và ô Cài đặt nhanh (chỉ app Android ở P1; iOS từ P3), lối tắt trên biểu tượng app (app Android; bản web đã cài chỉ trên Android Chrome, không có trên Safari iPhone), quảng cáo (chỉ app mobile), Sign in with Apple (chỉ app iOS), và các giới hạn của bản web ở FR-21 (kể cả nhắc ghi sổ chỉ ở mức cố gắng trên web, FR-56).
 - **NFR-4 Chi phí:** chi phí hạ tầng 0 USD ở giai đoạn gia đình; gần 0 USD tới khoảng 1.000 người dùng hoạt động/ngày; có cảnh báo khi chi phí vượt ngân sách đặt trước. Chi phí AI được đo riêng theo Hộ và theo Gói; có cảnh báo và có thể tạm tắt Trợ lý AI từ xa khi chi phí vượt ngân sách.
 - **NFR-5 Mở rộng:** phục vụ tới 10.000 Hộ hoạt động, mỗi Hộ tới 10 Thành viên và 5.000 Giao dịch/năm, mà không phải thay kiến trúc. `[ASSUMPTION: con số]`
 - **NFR-6 Bảo mật:** dữ liệu mã hoá khi truyền và khi lưu; mỗi Hộ chỉ đọc được dữ liệu của mình (FR-5); không bao giờ lưu mật khẩu ngân hàng.
@@ -846,7 +853,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.3 P3 — Ra mắt thương mại
 
 - **Thêm:**
-  - Nền tảng: app iOS (kèm Sign in with Apple ở FR-1, widget iOS ở FR-22).
+  - Nền tảng: app iOS (kèm Sign in with Apple ở FR-1, widget iOS và lối tắt trên biểu tượng app iOS ở FR-22).
   - Tính năng: FR-27, FR-33, FR-34, FR-35, FR-48 (`app-ads.txt`); Trợ lý AI FR-37…FR-42 và FR-46.
   - Pháp lý: CR-4, CR-8 (không quảng cáo cho Thành viên trẻ em), CR-9.
   - Gói: Gói AI Ultra Plus; bật bốn giới hạn Gói Miễn phí: Thành viên (2 Thành viên được ghi + 1 Người xem), số Quỹ chung, dung lượng ảnh, 5 Lượt AI/ngày. Quảng cáo ra cùng lúc với Gói trả phí và CR-8 (quyết định của chủ sản phẩm). `[ASSUMPTION: Trợ lý AI ra ở P3 vì hạn mức gắn với Gói trả phí]`
@@ -973,7 +980,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-53 — Chỉ thẻ tín dụng có Trả góp; mua trả góp ngoài thẻ ghi bằng khoản vay (chủ sản phẩm xác nhận 25/11/2026); x/n tính theo chu kỳ sao kê đã chốt; sửa/dừng tính lại phần chưa đến hạn.
 - FR-19 — Giới hạn dung lượng ảnh là khác biệt Gói; ảnh đính kèm lúc mất mạng tải lên sau.
 - FR-21 — Bản web ghi offline sau lần mở đầu có mạng; khoá bằng PIN trên web, giới hạn tính năng phụ thuộc nền tảng tới P3.
-- FR-22 — Widget theo quyền Vai trò, không hiện số tiền khi khoá app bật; các kiểu widget do UX chốt.
+- FR-22 — Widget theo quyền Vai trò, không hiện số tiền khi khoá app bật; các kiểu widget do UX chốt; thông báo ghi nhanh mặc định tắt, theo thiết bị, vuốt bỏ thì hiện lại khi mở app; một ô Cài đặt nhanh "Ghi Chi"; tên lối tắt của bản web bằng tiếng Việt; lối tắt với Người xem; Money Manager có ghi nhanh từ thanh thông báo hay không (kiểm tra trên máy đang dùng MM).
 - FR-23 — Đổi ngày bắt đầu Kỳ áp ngay cho cả báo cáo và Ngân sách (kiểm tra trên máy đang dùng MM); ngày đầu tuần mặc định Thứ Hai.
 - FR-24 — Báo cáo theo Quỹ hiện cả tiền nạp, rút.
 - FR-25 — Lọc nhiều điều kiện lấy giao; hiện tổng của kết quả; màn mở đầu và màu Thu/Chi theo từng Người dùng; tuần đầu/cuối Kỳ bị cắt ở ranh giới Kỳ (kiểm tra trên máy đang dùng MM).
