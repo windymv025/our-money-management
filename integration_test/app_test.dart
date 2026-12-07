@@ -340,6 +340,9 @@ void main() {
           householdSettingsRepositoryProvider.overrideWithValue(
             FirestoreHouseholdSettingsRepository(reporter: reporter),
           ),
+          currencyRatesRepositoryProvider.overrideWithValue(
+            FirestoreCurrencyRatesRepository(reporter: reporter),
+          ),
           membersRepositoryProvider.overrideWithValue(
             FirestoreMembersRepository(
               reporter: reporter,
@@ -1035,6 +1038,13 @@ void main() {
     // a workbook of four sheets; Cài đặt › Dữ liệu opens the sheet too. It
     // ends on the hub.
     await _export(tester, binding, l10n, sharedFiles);
+    _expectHub(tester, l10n);
+
+    // Stories 7.5, 7.7 and 7.9: a loan and a savings account on S25, the
+    // savings one counting transfers as expense; a transfer into it; a USD
+    // account and a transfer into it across currencies. It runs after the
+    // steps that count transactions and ends on the hub.
+    await _accountKinds(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 5.3: S9 › "Tạo Hộ mới" makes a test household; S21 › "Xoá Hộ",
@@ -7676,7 +7686,8 @@ Future<void> _creditCard(
   await _tap(tester, find.byKey(const ValueKey('account-form-type')));
   await tester.tap(find.text(l10n.accountTypeCreditCard).last);
   await tester.pumpAndSettle();
-  await tester.enterText(
+  await _enterText(
+    tester,
     find.byKey(const ValueKey('account-form-name')),
     'Visa E2E',
   );
@@ -7829,11 +7840,11 @@ Future<void> _creditCard(
     findsNothing,
   );
   await _tap(tester, installment);
-  await tester.enterText(
+  await _enterText(
+    tester,
     find.byKey(const ValueKey('record-form-installment-months')),
     '6',
   );
-  await tester.pumpAndSettle();
   expect(
     find.text(l10n.recordInstallmentPreview(6, plain(2000000))),
     findsOneWidget,
@@ -7878,7 +7889,8 @@ Future<void> _creditCard(
     tester,
     find.byKey(const ValueKey('installment-dialog-months')),
   );
-  await tester.enterText(
+  await _enterText(
+    tester,
     find.byKey(const ValueKey('installment-dialog-months')),
     '12',
   );
@@ -8921,4 +8933,236 @@ Future<void> _revokeOnServer(String householdId, String inviteId) async {
     }),
   );
   expect(response.statusCode, 200, reason: response.body);
+}
+
+/// Stories 7.5, 7.7 and 7.9, from the hub: S25 makes the loan "Vay E2E"
+/// (`28a`) and the savings account "Tiết kiệm E2E"; its "Chuyển khoản tính
+/// như Chi" first answered "Huỷ" (still off), then "Áp dụng" (`28b`); the
+/// server has `transfer_as_expense`. A transfer of 400.000 into it counts as
+/// an expense for the domain (`28c`). The USD account "Ví USD E2E" takes a
+/// transfer of 500.000 from "Ví E2E": S11 shows the rate and the received
+/// amount, which is typed as 20 USD (`28d`); the server has `to_amount` and
+/// `to_fx_to_main` (`28e`). Ends on the hub.
+Future<void> _accountKinds(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  Future<void> openNewAccount(String typeLabel, String name) async {
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(l10n.navMoneyAccounts),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+    await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+    await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+    await tester.tap(find.text(typeLabel).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('account-form-name')),
+      name,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<Account> saved(String name) async {
+    await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+    await _pumpUntil(
+      tester,
+      () => container
+          .read(ledgerStoreProvider)!
+          .current
+          .snapshot
+          .accounts
+          .any((account) => account.name == name),
+    );
+    return container
+        .read(ledgerStoreProvider)!
+        .current
+        .snapshot
+        .accounts
+        .singleWhere((account) => account.name == name);
+  }
+
+  // 1. A loan, owed 2.000.000.
+  await openNewAccount(l10n.accountTypeLoan, 'Vay E2E');
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-balance')),
+    '-2000000',
+  );
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '28a-loan-form');
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  final loan = await saved('Vay E2E');
+  expect(loan.type, AccountType.loan);
+  expect(
+    (await _readDocument(
+      '$householdsCollection/$householdId/accounts/${loan.id}',
+    ))['type']?['stringValue'],
+    'loan',
+  );
+  await _pumpUntilFound(tester, find.text('Vay E2E'));
+
+  // 2. Savings: "Huỷ" keeps the switch off, "Áp dụng" turns it on.
+  await _tap(tester, find.text(l10n.homeCreateMoneyAccount));
+  await _pumpUntilFound(tester, find.byType(AccountFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('account-form-type')));
+  await tester.tap(find.text(l10n.accountTypeSavings).last);
+  await tester.pumpAndSettle();
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-name')),
+    'Tiết kiệm E2E',
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-balance')),
+    '3000000',
+  );
+  await tester.pumpAndSettle();
+  final switchFinder = find.byKey(
+    const ValueKey('account-form-transfer-as-expense'),
+  );
+  await Scrollable.ensureVisible(tester.element(switchFinder), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await _tap(tester, switchFinder);
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('account-form-transfer-as-expense-cancel')),
+  );
+  expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
+  await _tap(tester, switchFinder);
+  await takeScreenshot(binding, tester, '28b-transfer-as-expense-confirm');
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('account-form-transfer-as-expense-apply')),
+  );
+  expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  final savings = await saved('Tiết kiệm E2E');
+  expect(savings.type, AccountType.savings);
+  expect(savings.transferAsExpense, isTrue);
+  expect(
+    (await _readDocument(
+      '$householdsCollection/$householdId/accounts/${savings.id}',
+    ))['transfer_as_expense']?['booleanValue'],
+    true,
+  );
+  await takeScreenshot(binding, tester, '28c-savings-listed');
+
+  // 3. A transfer of 400.000 into the savings account.
+  final wallet = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      );
+  Finder pickerRow(String id) => find.byKey(ValueKey('account-picker-$id'));
+  String fieldValue(String key) {
+    final field = tester.widget<RecordPickerField>(find.byKey(ValueKey(key)));
+    return field.value ?? field.placeholder;
+  }
+
+  Future<void> openTransfer(String toId, String digits) async {
+    container.read(routerProvider).go(AppRoutes.home);
+    await _pumpUntilFound(tester, find.byType(HomeBody));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('quick-record-transfer')));
+    await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+    for (final key in digits.split('')) {
+      final name = key == 'k'
+          ? AmountKey.tripleZero.name
+          : AmountKey.ofDigit(int.parse(key)).name;
+      await _tap(tester, find.byKey(ValueKey('keypad-key-$name')));
+    }
+    await _tap(tester, find.byKey(const ValueKey('record-form-from')));
+    await _pumpUntilFound(tester, find.byType(AccountPickerSheet));
+    await _tap(tester, pickerRow(wallet.id));
+    await _tap(tester, find.byKey(const ValueKey('record-form-to')));
+    await _pumpUntilFound(tester, find.byType(AccountPickerSheet));
+    await _tap(tester, pickerRow(toId));
+  }
+
+  await openTransfer(savings.id, '400k');
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntil(
+    tester,
+    () => find.byType(RecordFormScreen).evaluate().isEmpty,
+  );
+  final intoSavings = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['kind']?['stringValue'] == 'transfer' &&
+        doc['to_account_id']?['stringValue'] == savings.id,
+  );
+  expect(intoSavings['amount']!['integerValue'], '400000');
+  final liveSnapshot = container.read(ledgerStoreProvider)!.current.snapshot;
+  final transfer = liveSnapshot.transactions.whereType<Transfer>().singleWhere(
+    (tx) => tx.id == intoSavings['id']!['stringValue'],
+  );
+  expect(transferCountsAsExpense(transfer, liveSnapshot), isTrue);
+  await takeScreenshot(binding, tester, '28d-transfer-into-savings');
+
+  // 4. A USD account, then 500.000 from "Ví E2E" into it as 20 USD.
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  await openNewAccount(l10n.accountTypeCash, 'Ví USD E2E');
+  await _tap(tester, find.byKey(const ValueKey('account-form-currency')));
+  await tester.tap(find.text(l10n.currencyNameUsd).last);
+  await tester.pumpAndSettle();
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('account-form-balance')),
+    '100',
+  );
+  await tester.pumpAndSettle();
+  await _tap(tester, find.byKey(const ValueKey('account-form-save')));
+  final usd = await saved('Ví USD E2E');
+  expect(usd.currency, 'USD');
+
+  await openTransfer(usd.id, '500k');
+  await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
+  final toAmount = find.byKey(const ValueKey('record-form-cross-to-amount'));
+  await _pumpUntilFound(tester, toAmount);
+  await Scrollable.ensureVisible(tester.element(toAmount), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('record-form-cross-rate')), findsOneWidget);
+  await _enterText(tester, toAmount, '20');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  expect(fieldValue('record-form-to'), 'Ví USD E2E');
+  expect(
+    find.byKey(const ValueKey('record-form-cross-rate-recalculated')),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '28e-cross-currency-transfer');
+  await _tap(tester, find.byKey(const ValueKey('record-form-save')));
+  await _pumpUntil(
+    tester,
+    () => find.byType(RecordFormScreen).evaluate().isEmpty,
+  );
+  final cross = await _readTransactionWhere(
+    householdId,
+    (doc) =>
+        doc['kind']?['stringValue'] == 'transfer' &&
+        doc['to_account_id']?['stringValue'] == usd.id,
+  );
+  expect(cross['amount']!['integerValue'], '500000');
+  expect(cross['to_amount']!['integerValue'], '2000');
+  expect(cross['to_fx_to_main']!['stringValue'], '25000');
+
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
