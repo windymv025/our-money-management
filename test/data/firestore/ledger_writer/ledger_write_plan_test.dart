@@ -849,8 +849,16 @@ void main() {
       );
       expect(
         _plan([LedgerOperation(CategoryChange.delete(child))]).single.lookups,
+        3,
+      );
+      expect(
+        _plan([
+          LedgerOperation(
+            CategoryChange.delete(child.copyWith(replacedBy: 'R')),
+          ),
+        ]).single.lookups,
         4,
-        reason: 'a delete may name the category that takes over (Story 3.18)',
+        reason: 'a delete that names the category taking over reads it',
       );
       expect(write.merge, isFalse);
       expect(write.data['kind'], 'expense');

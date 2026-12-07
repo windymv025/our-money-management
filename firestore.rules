@@ -464,7 +464,7 @@ service cloud.firestore {
       // counts it on every update, since only the server knows whether the
       // parent changes), and 1 more on a delete with a `replaced_by`
       // (`getAfter` of the receiver, Story 3.18; the writer counts it on
-      // every category delete). The private zone document (Story 6.1) costs 1 more
+      // a category delete that names one). The private zone document (Story 6.1) costs 1 more
       // when its `default_receiving_fund_id` is not null (`existsAfter` of
       // the fund). A transfer side of a private zone (created or repinned,
       // Story 6.3) costs 1 more (`existsAfter` of its fund). A move of a

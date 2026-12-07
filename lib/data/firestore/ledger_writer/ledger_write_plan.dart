@@ -554,9 +554,10 @@ final class LedgerWritePlanner {
       _ => false,
     };
     // A delete may name the category that takes over (`replaced_by`, Story
-    // 3.18): the rules read the receiver with `getAfter`. Only the server
-    // knows whether it is named, so every delete counts the lookup.
-    final checksReceiver = change.op == WriteOp.delete;
+    // 3.18): the rules read the receiver with `getAfter` only when it is
+    // named, so only a delete that names one counts the lookup.
+    final checksReceiver =
+        change.op == WriteOp.delete && after.replacedBy != null;
     // Categories live in the shared book only.
     return Ok(
       _ResolvedChange(
