@@ -5744,5 +5744,29 @@
   "recurringOccurrenceError": "Không thực hiện được lần lặp này",
   "@recurringOccurrenceError": {
     "description": "Snackbar when skipping or editing one occurrence failed."
+  },
+  "householdSettingsCarryOver": "Chuyển số dư sang Kỳ sau",
+  "@householdSettingsCarryOver": {
+    "description": "S23: label of the switch that carries the remaining of each period into the next."
+  },
+  "householdSettingsCarryOverHelper": "Số Còn lại cuối mỗi Kỳ được cộng vào đầu Kỳ kế tiếp trong Sổ (Ngày, Lịch, Tổng kết). Không ghi gì vào Giao dịch.",
+  "@householdSettingsCarryOverHelper": {
+    "description": "S23: helper under the carry-over switch."
+  },
+  "householdSettingsCarryOverOnTitle": "Bật chuyển số dư sang Kỳ sau?",
+  "@householdSettingsCarryOverOnTitle": {
+    "description": "S23: title of the dialog that confirms turning carry-over on."
+  },
+  "householdSettingsCarryOverOffTitle": "Tắt chuyển số dư sang Kỳ sau?",
+  "@householdSettingsCarryOverOffTitle": {
+    "description": "S23: title of the dialog that confirms turning carry-over off."
+  },
+  "householdSettingsCarryOverConfirmBody": "Các cách xem Sổ sẽ tính lại. Không Giao dịch nào bị sửa. Có thể đổi lại bất cứ lúc nào.",
+  "@householdSettingsCarryOverConfirmBody": {
+    "description": "S23: body of the dialog that confirms a carry-over change."
+  },
+  "bookCarryOverLabel": "Chuyển từ Kỳ trước",
+  "@bookCarryOverLabel": {
+    "description": "Label of the row at the start of a period that shows what the earlier periods carry (carry-over-row)."
   }
 }

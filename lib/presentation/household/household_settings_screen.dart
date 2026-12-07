@@ -36,6 +36,11 @@ const ValueKey<String> householdSettingsConfirmKey = ValueKey(
   'household-settings-confirm',
 );
 
+/// Key of the dialog that confirms turning carry-over on or off.
+const ValueKey<String> householdSettingsCarryOverConfirmKey = ValueKey(
+  'household-settings-carry-over-confirm',
+);
+
 /// The key of the choice [value] in the sheet of a day setting of S23.
 ValueKey<String> householdSettingsChoiceKey(int value) =>
     ValueKey('household-settings-choice-$value');
@@ -132,6 +137,46 @@ class HouseholdSettingsBody extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
     await _save(context, ref, (repository) => save(repository, chosen));
+  }
+
+  /// Asks with a [ConfirmDialog] that the views of the book will be worked
+  /// out again, then turns carry-over to [enabled] for household
+  /// [householdId] (FR-54, UX-DR361).
+  Future<void> _confirmCarryOver(
+    BuildContext context,
+    WidgetRef ref,
+    String householdId, {
+    required bool enabled,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        key: householdSettingsCarryOverConfirmKey,
+        title: enabled
+            ? l10n.householdSettingsCarryOverOnTitle
+            : l10n.householdSettingsCarryOverOffTitle,
+        body: l10n.householdSettingsCarryOverConfirmBody,
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.householdSettingsChange),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await _save(
+      context,
+      ref,
+      (repository) =>
+          repository.setCarryOverEnabled(householdId, enabled: enabled),
+    );
   }
 
   @override
@@ -258,6 +303,58 @@ class HouseholdSettingsBody extends ConsumerWidget {
         ),
       );
     }
+    final carryEnabled = current?.carryOverEnabled ?? false;
+    final carryTitle = Text(
+      l10n.householdSettingsCarryOver,
+      style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+    );
+    final carryHelper = Text(
+      l10n.householdSettingsCarryOverHelper,
+      style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+    );
+    final Widget carryRow;
+    if (canManage && current != null) {
+      carryRow = SwitchListTile(
+        key: const ValueKey('household-settings-carry-over'),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.spaceSm,
+        ),
+        title: carryTitle,
+        subtitle: carryHelper,
+        value: carryEnabled,
+        onChanged: (value) => unawaited(
+          _confirmCarryOver(context, ref, current.id, enabled: value),
+        ),
+      );
+    } else {
+      carryRow = MergeSemantics(
+        child: Padding(
+          key: const ValueKey('household-settings-carry-over'),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.spaceSm,
+            vertical: AppSpacing.spaceSm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [carryTitle, carryHelper],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.spaceMd),
+              Text(
+                carryEnabled ? l10n.settingOn : l10n.settingOff,
+                key: const ValueKey('household-settings-carry-over-value'),
+                style: AppTypography.bodyLg.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return SingleChildScrollView(
       padding: padding.add(
         const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
@@ -272,6 +369,7 @@ class HouseholdSettingsBody extends ConsumerWidget {
               periodRow,
               weekRow,
               row,
+              carryRow,
               if (current != null) ...[
                 const Divider(height: AppSpacing.spaceLg),
                 CurrencyRatesSection(

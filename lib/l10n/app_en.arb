@@ -1236,5 +1236,11 @@
   "recurringSkipOccurrence": "Skip this one",
   "recurringEditOccurrence": "Edit this one",
   "recurringOccurrenceSkipped": "Skipped this one",
-  "recurringOccurrenceError": "Could not change this occurrence"
+  "recurringOccurrenceError": "Could not change this occurrence",
+  "householdSettingsCarryOver": "Carry over balance to next period",
+  "householdSettingsCarryOverHelper": "The remaining at the end of each period is added to the start of the next one in the book (Day, Calendar, Summary). Nothing is written to transactions.",
+  "householdSettingsCarryOverOnTitle": "Turn on carry-over?",
+  "householdSettingsCarryOverOffTitle": "Turn off carry-over?",
+  "householdSettingsCarryOverConfirmBody": "The views of the book will be worked out again. No transaction is changed. You can change it back at any time.",
+  "bookCarryOverLabel": "Carried from previous period"
 }

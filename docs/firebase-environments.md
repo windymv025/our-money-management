@@ -849,6 +849,10 @@ read through the seventh sync channel, and never queried by a screen.
   delete. The app reads it with the household (`CurrentHousehold`); when
   off, the record form's pickers offer top-level categories only, and no
   transaction or category is written.
+  Story 8.4 adds `carry_over_enabled` (bool, "Chuyển số dư sang Kỳ sau",
+  off when missing), written the same way by the owner; the rules accept
+  either field (a bool) with `server_updated_at` and nothing else. It only
+  changes how the book works out its views; no transaction is written.
 - **Collapsed sections:** the "Đã ẩn" sections of S30 use the fixed keys
   `_hidden_categories_expense` and `_hidden_categories_income`, collapsed
   by default, kept like the collapsed account groups.

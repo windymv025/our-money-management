@@ -980,6 +980,11 @@ void main() {
     await _recurringGeneration(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
+    // dialog and off again; it ends on the hub.
+    await _carryOver(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 3.15: the note of that expense became a note suggestion on the
     // server, and S11 offers it under the note field; it ends on the hub.
     await _noteSuggestions(tester, binding, l10n, householdId: householdId);
@@ -8535,6 +8540,76 @@ Future<void> _recurringGeneration(
   await _pumpUntil(tester, () => generated().isEmpty);
 
   router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.4, from the hub: S23's "Chuyển số dư sang Kỳ sau" is off; turning
+/// it on asks first (`29a`), "Đổi" saves it to `settings/display` on the
+/// server, and the book shows no error (`29b`); turning it off asks again
+/// and the server has `false`. Ends on the hub.
+Future<void> _carryOver(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  final carry = find.byKey(const ValueKey('household-settings-carry-over'));
+  expect(tester.widget<SwitchListTile>(carry).value, isFalse);
+
+  Future<void> change({required bool enabled}) async {
+    await _tap(tester, carry);
+    await _pumpUntilFound(
+      tester,
+      find.byKey(householdSettingsCarryOverConfirmKey),
+    );
+    if (enabled) {
+      await takeScreenshot(binding, tester, '29a-carry-over-confirm');
+    }
+    await _tap(tester, find.text(l10n.householdSettingsChange));
+    await _pumpUntil(
+      tester,
+      () => tester.widget<SwitchListTile>(carry).value == enabled,
+    );
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'settings', 1);
+      final landed = docs.any(
+        (doc) => doc['carry_over_enabled']?['booleanValue'] == enabled,
+      );
+      if (landed) break;
+      expect(DateTime.now().isBefore(deadline), isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  await change(enabled: true);
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await takeScreenshot(binding, tester, '29b-carry-over-book');
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await change(enabled: false);
+
+  container.read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 

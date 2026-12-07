@@ -1441,6 +1441,60 @@ describe('households/{hid}/settings/display (Story 3.6)', () => {
   });
 });
 
+describe('households/{hid}/settings/display carry_over_enabled (Story 8.4)', () => {
+  let count = 0;
+  async function freshHousehold(): Promise<string> {
+    const hid = `carry-${++count}-${Date.now().toString(36)}`;
+    await seedRoleHousehold(testEnv, hid);
+    return hid;
+  }
+  function display(uid: string, hid: string) {
+    return as(uid).doc(`households/${hid}/settings/display`);
+  }
+  const carry = (enabled: unknown): Record<string, unknown> => ({
+    carry_over_enabled: enabled,
+    server_updated_at: serverTimestamp(),
+  });
+
+  it('the owner creates the document with it, changes it and keeps the other switch', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    await assertSucceeds(display(owner, hid).set(carry(true), { merge: true }));
+    await assertSucceeds(display(owner, hid).set(carry(false), { merge: true }));
+    await assertSucceeds(
+      display(owner, hid).set(
+        { subcategories_enabled: false, server_updated_at: serverTimestamp() },
+        { merge: true },
+      ),
+    );
+    await assertSucceeds(display(owner, hid).update(carry(true)));
+  });
+
+  it('an editor or a viewer cannot change it', async () => {
+    const hid = await freshHousehold();
+    await assertSucceeds(display(ROLE_UIDS.owner, hid).set(carry(false), { merge: true }));
+    for (const uid of [ROLE_UIDS.editor, ROLE_UIDS.viewer]) {
+      await assertFails(display(uid, hid).set(carry(true), { merge: true }));
+      await assertFails(display(uid, hid).update(carry(true)));
+    }
+  });
+
+  it('refuses a value that is not a bool, other keys and a missing server time', async () => {
+    const hid = await freshHousehold();
+    const owner = ROLE_UIDS.owner;
+    for (const bad of ['true', 1, null]) {
+      await assertFails(display(owner, hid).set(carry(bad), { merge: true }));
+    }
+    await assertFails(display(owner, hid).set({ ...carry(true), extra: 1 }, { merge: true }));
+    await assertFails(display(owner, hid).set({ carry_over_enabled: true }, { merge: true }));
+    await assertSucceeds(display(owner, hid).set(carry(false), { merge: true }));
+    for (const bad of ['true', 1, null]) {
+      await assertFails(display(owner, hid).update(carry(bad)));
+    }
+    await assertFails(display(owner, hid).update({ ...carry(true), extra: 1 }));
+  });
+});
+
 // The period start day and the first day of the week (Story 4.1): the owner
 // changes `settings/period`, one field at a time, as the app merges it.
 describe('households/{hid}/settings/period (Story 4.1)', () => {

@@ -34,4 +34,13 @@ abstract interface class HouseholdSettingsRepository {
     String householdId, {
     required int day,
   });
+
+  /// Turns "Chuyển số dư sang Kỳ sau" (FR-54) on or off for household
+  /// [householdId]. Only the book's views are worked out again from it; no
+  /// transaction is written. Shows at once, like [setSubcategoriesEnabled];
+  /// a refused write gives [SyncRejectedFailure]. Never throws.
+  Future<Result<void, Failure>> setCarryOverEnabled(
+    String householdId, {
+    required bool enabled,
+  });
 }

@@ -33,6 +33,9 @@ const double periodCardIconSize = 18;
 /// Giao dịch khớp" instead of the range and the day chip, and what remains
 /// is "Còn lại"; [income] and [expense] are those of the results.
 ///
+/// With a [carryOver] (the book's "Chuyển từ Kỳ trước", FR-54), what
+/// remains includes it; [income] and [expense] never do.
+///
 /// A [note] is a third scope line under the two (the reports' "Đã loại
 /// Giao dịch điều chỉnh", Story 4.7).
 class PeriodCard extends StatelessWidget {
@@ -48,6 +51,7 @@ class PeriodCard extends StatelessWidget {
     this.remainingInPeriod = true,
     this.matchCount,
     this.note,
+    this.carryOver,
   });
 
   /// The current period.
@@ -82,6 +86,10 @@ class PeriodCard extends StatelessWidget {
   /// gồm Quỹ riêng của người khác", or `null` for none.
   final String? note;
 
+  /// What earlier periods carry into [period], in minor units of
+  /// [currency], or `null` for none.
+  final int? carryOver;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -89,7 +97,7 @@ class PeriodCard extends StatelessWidget {
     final caption = AppTypography.bodySm.copyWith(
       color: colors.onSurfaceVariant,
     );
-    final remaining = income - expense;
+    final remaining = income - expense + (carryOver ?? 0);
     final range = l10n.homePeriodRange(
       _day(period.start, language),
       _day(period.end, language),
