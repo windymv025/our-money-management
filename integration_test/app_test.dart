@@ -8367,6 +8367,49 @@ Future<void> _recurring(
   await _pumpUntilFound(tester, find.text(l10n.recurringOccurrenceSkipped));
   await takeScreenshot(binding, tester, '27f-recurring-skipped');
 
+  // Story 8.3: "Sửa lần này" on the next one saves its own note; the rule
+  // stays as it was. The made transaction is taken out again afterwards.
+  final editButton = find.byWidgetPredicate((widget) {
+    final key = widget.key;
+    return key is ValueKey<String> &&
+        key.value.startsWith('recurring-edit-occurrence-');
+  });
+  expect(editButton, findsWidgets);
+  await _tap(tester, editButton.first);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('recurring-occurrence-note')),
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('recurring-occurrence-note')),
+    'E2E one time',
+  );
+  await takeScreenshot(binding, tester, '27g-recurring-edit-occurrence');
+  await _tap(tester, find.byKey(const ValueKey('recurring-occurrence-save')));
+  List<Transaction> oneTime() => [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.ruleId == rule.id &&
+          transaction.note == 'E2E one time' &&
+          transaction.deletedAt == null)
+        transaction,
+  ];
+  await _pumpUntil(
+    tester,
+    () =>
+        oneTime().isNotEmpty ||
+        find.text(l10n.recurringOccurrenceError).evaluate().isNotEmpty,
+  );
+  expect(find.text(l10n.recurringOccurrenceError), findsNothing);
+  final occurrenceWriter = container.read(ledgerWriterProvider)!;
+  for (final transaction in oneTime()) {
+    final result = await occurrenceWriter.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
+  await _pumpUntil(tester, () => oneTime().isEmpty);
+
   Future<Map<String, Map<String, Object?>>> serverRuleWhere(
     bool Function(Map<String, Map<String, Object?>> fields) test,
   ) async {
@@ -8434,6 +8477,21 @@ Future<void> _recurring(
     (doc) => doc['deleted_at']?.containsKey('timestampValue') ?? false,
   );
   expect(deleted['write_op']?['stringValue'], 'delete');
+
+  // The background task may have made today's occurrence before the rule
+  // went; it leaves the balances the later steps read.
+  final madeByRule = [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.ruleId == rule.id && transaction.deletedAt == null)
+        transaction,
+  ];
+  final ruleWriter = container.read(ledgerWriterProvider)!;
+  for (final transaction in madeByRule) {
+    final result = await ruleWriter.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
 
   // Back to the hub.
   await tester.pump(const Duration(seconds: 5));
