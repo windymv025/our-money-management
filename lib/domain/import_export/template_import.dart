@@ -309,8 +309,8 @@ int? _templateVersion(Iterable<XlsxSheet> sheets) {
       final name = _norm(row[0].value);
       if (!name.contains('version') && !name.contains('phiên bản')) continue;
       if (row[1].kind == XlsxCellKind.number) {
-        final number = num.tryParse(row[1].value);
-        if (number != null) return number.toInt();
+        final plain = _plainDecimal(row[1].value.trim());
+        if (plain != null) return int.tryParse(plain.split('.').first);
       }
     }
   }
@@ -429,21 +429,37 @@ bool _isAboveZero(String decimal) => RegExp('[1-9]').hasMatch(decimal);
 /// A day, and the minutes since midnight when the cell also holds a time.
 typedef _When = ({CalendarDay day, int minutes});
 
+/// A spreadsheet serial (days, with the time as a day fraction) as whole
+/// days and the minutes of the fraction, rounded half up; `null` when it is
+/// not a plain non-negative number. Works on the stored text, never a `double`.
+({int days, int minutes})? _serialParts(String text) {
+  final plain = _plainDecimal(text.trim());
+  if (plain == null) return null;
+  final parts = plain.split('.');
+  final days = int.tryParse(parts.first);
+  if (days == null) return null;
+  final digits = parts.length > 1 ? parts[1] : '';
+  if (digits.isEmpty) return (days: days, minutes: 0);
+  final kept = digits.length > 12 ? digits.substring(0, 12) : digits;
+  final scale = int.parse('1${'0' * kept.length}');
+  final minutes = (int.parse(kept) * 1440 * 2 + scale) ~/ (2 * scale);
+  return (days: days, minutes: minutes);
+}
+
 final DateTime _serialEpoch = DateTime.utc(1899, 12, 30);
 
 _When? _readDay(XlsxCell cell) {
   if (cell.isBlank) return null;
   if (cell.kind == XlsxCellKind.number) {
-    final serial = double.tryParse(cell.value);
-    if (serial == null || !serial.isFinite) return null;
+    final serial = _serialParts(cell.value);
+    if (serial == null) return null;
     // A date-styled cell is any day; a plain number must fall in the years
     // 2000 to 2100, so an amount typed in this column is not read as a day.
-    final (lowest, highest) = cell.isDate
-        ? (1.0, 2958465.0)
-        : (36526.0, 73415.0);
-    if (serial < lowest || serial > highest) return null;
-    final days = serial.floor();
-    final minutes = ((serial - days) * 1440).round();
+    final (lowest, highest) = cell.isDate ? (1, 2958465) : (36526, 73415);
+    final days = serial.days;
+    if (days < lowest || days > highest) return null;
+    if (days == highest && serial.minutes > 0) return null;
+    final minutes = serial.minutes;
     // 23:59:30 and later round to the next midnight: stay on the day.
     final moment = _serialEpoch.add(Duration(days: days));
     return (
@@ -480,10 +496,9 @@ _When? _readDay(XlsxCell cell) {
 /// fraction.
 int? _readTime(XlsxCell cell) {
   if (cell.kind == XlsxCellKind.number) {
-    final serial = double.tryParse(cell.value);
-    if (serial == null || !serial.isFinite || serial < 0) return null;
-    final fraction = serial - serial.floor();
-    final minutes = (fraction * 1440).round();
+    final serial = _serialParts(cell.value);
+    if (serial == null) return null;
+    final minutes = serial.minutes;
     return minutes >= 1440 ? 1439 : minutes;
   }
   final match = RegExp(r'^(\d{1,2}):(\d{2})(?::\d{2})?$')
