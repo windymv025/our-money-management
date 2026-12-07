@@ -259,19 +259,29 @@ InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
   final restingStyle = AppTypography.bodyLg.copyWith(
     color: colors.onSurfaceVariant,
   );
+  Color labelColor(Set<WidgetState> states, {required bool floating}) {
+    if (states.contains(WidgetState.disabled)) {
+      return colors.onSurfaceVariant.withValues(alpha: disabledOpacity);
+    }
+    if (states.contains(WidgetState.error)) return colors.error;
+    if (floating && states.contains(WidgetState.focused)) return colors.primary;
+    return colors.onSurfaceVariant;
+  }
+
+  final restingLabelStyle = WidgetStateTextStyle.resolveWith(
+    (states) => AppTypography.bodyLg.copyWith(
+      color: labelColor(states, floating: false),
+    ),
+  );
   final floatingStyle = WidgetStateTextStyle.resolveWith(
     (states) => AppTypography.labelMd.copyWith(
-      color: states.contains(WidgetState.error)
-          ? colors.error
-          : states.contains(WidgetState.focused)
-          ? colors.primary
-          : colors.onSurfaceVariant,
+      color: labelColor(states, floating: true),
     ),
   );
   return InputDecorationThemeData(
     contentPadding: textFieldPadding,
     constraints: const BoxConstraints(minHeight: textFieldMinHeight),
-    labelStyle: restingStyle,
+    labelStyle: restingLabelStyle,
     floatingLabelStyle: floatingStyle,
     hintStyle: restingStyle,
     helperStyle: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),

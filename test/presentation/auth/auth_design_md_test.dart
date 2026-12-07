@@ -88,12 +88,11 @@ void main() {
           ),
         );
         final resting = typography(field['restingLabelTypography']);
-        expect(decoration.labelStyle?.fontSize, resting.fontSize);
-        expect(decoration.labelStyle?.fontWeight, resting.fontWeight);
-        expect(
-          decoration.labelStyle?.color,
-          color(field['labelColor'], colors),
-        );
+        final restingLabel = (decoration.labelStyle! as WidgetStateTextStyle)
+            .resolve(<WidgetState>{});
+        expect(restingLabel.fontSize, resting.fontSize);
+        expect(restingLabel.fontWeight, resting.fontWeight);
+        expect(restingLabel.color, color(field['labelColor'], colors));
         final label = typography(field['labelTypography']);
         final floating = decoration.floatingLabelStyle! as WidgetStateTextStyle;
         final unfocused = floating.resolve(<WidgetState>{});
