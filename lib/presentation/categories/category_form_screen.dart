@@ -20,6 +20,7 @@ import 'package:our_money/presentation/auth/password_field.dart'
     show fieldErrorBuilder;
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
 import 'package:our_money/presentation/categories/category_icons.dart';
+import 'package:our_money/presentation/categories/delete_category_flow.dart';
 import 'package:our_money/presentation/common/category_icon.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
@@ -369,6 +370,35 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         value: _hidden,
         onChanged: _busy ? null : (value) => setState(() => _hidden = value),
       ),
+      // Only the owner deletes a category, and never a system one (Story
+      // 3.18).
+      if (_editing &&
+          canWrite &&
+          snapshot.category(id!) != null &&
+          canDeleteCategory(
+            ref.read(currentHouseholdProvider).value?.id,
+            snapshot.category(id)!,
+          )) ...[
+        const SizedBox(height: AppSpacing.spaceLg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            key: const ValueKey('category-form-delete'),
+            style: OutlinedButton.styleFrom(foregroundColor: colors.error),
+            onPressed: _busy
+                ? null
+                : () => unawaited(
+                    startCategoryDelete(
+                      context,
+                      categoryId: id,
+                      leaveAfter: true,
+                    ),
+                  ),
+            icon: const Icon(Symbols.delete_rounded),
+            label: Text(l10n.categoryDelete),
+          ),
+        ),
+      ],
       if (failure != null) ...[
         const SizedBox(height: AppSpacing.spaceMd),
         Semantics(

@@ -99,16 +99,35 @@ final class BookLabels {
     },
   };
 
-  /// The label of category [id].
+  /// The label of category [id]; a deleted category nobody took over reads
+  /// "… (đã xoá)" (Story 3.18).
   String categoryName(String id) =>
-      categoryLabel(snapshot, id) ?? l10n.bookMissingCategory;
+      categoryLabel(snapshot, id, deletedSuffix: l10n.categoryDeletedSuffix) ??
+      l10n.bookMissingCategory;
+
+  /// The label of the category of [transaction] as an edit history version
+  /// shows it: the category as stored, so a deleted one reads "… (đã xoá)"
+  /// even when another took over its transactions; `null` for a transfer.
+  String? storedCategoryOf(Transaction transaction) => switch (transaction) {
+    Income(:final categoryId) || Expense(:final categoryId) =>
+      snapshot.category(categoryId)?.deletedAt != null
+          ? '${categoryLabel(snapshot, categoryId)}'
+                '${l10n.categoryDeletedSuffix}'
+          : categoryOf(transaction),
+    Transfer() => null,
+  };
 
   /// The name of the category of [transaction], or `null` for a transfer;
   /// "Điều chỉnh số dư" for a balance adjustment whose category is missing.
   String? categoryOf(Transaction transaction) => switch (transaction) {
     Income(:final categoryId) || Expense(:final categoryId)
         when transaction.origin == TransactionOrigin.adjustment =>
-      categoryLabel(snapshot, categoryId) ?? l10n.balanceAdjustmentCategoryName,
+      categoryLabel(
+            snapshot,
+            categoryId,
+            deletedSuffix: l10n.categoryDeletedSuffix,
+          ) ??
+          l10n.balanceAdjustmentCategoryName,
     Income(:final categoryId) ||
     Expense(:final categoryId) => categoryName(categoryId),
     Transfer() => null,

@@ -735,7 +735,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       switch (tx) {
         case Income(:final account, categoryId: final category) ||
             Expense(:final account, categoryId: final category):
-          categoryId = category;
+          // A deleted category nobody took over is not kept: the edit picks
+          // one in use (Story 3.18).
+          categoryId = snapshot.category(category)?.deletedAt == null
+              ? category
+              : null;
           accountId = ownedId(account);
         case Transfer(:final from, :final to):
           accountId = ownedId(from);
@@ -749,7 +753,9 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
           final fee = storedTransferFee(snapshot, tx.id);
           if (fee != null && fee.deletedAt == null) {
             feeText = formatMoneyNumber(fee.amount, language);
-            feeCategoryId = fee.categoryId;
+            feeCategoryId = snapshot.category(fee.categoryId)?.deletedAt == null
+                ? fee.categoryId
+                : null;
           }
       }
       final day = tx.occurredOn;

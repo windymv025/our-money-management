@@ -44,6 +44,8 @@ const RUN_ID = Date.now().toString(36);
 
 const OWNER = ROLE_UIDS.owner;
 const EDITOR = ROLE_UIDS.editor;
+const VIEWER = ROLE_UIDS.viewer;
+const OUTSIDER = ROLE_UIDS.outsider;
 
 /** A shared account every test household has. */
 const ACCOUNT_A = 'acc-a';
@@ -413,6 +415,17 @@ describe('ledger role table (Story 3.2)', () => {
       ...stored('delete', OWNER, { serverAt: ago(400 * DAY), editedAt: ago(400 * DAY) }),
     });
   };
+  /** Seeds a category deleted 5 days ago, on top of [seed] (Story 3.18). */
+  const seedDeletedCategory = async (admin: AdminDb, hid: string): Promise<void> => {
+    await seed(admin, hid);
+    await admin.doc(`households/${hid}/categories/cat-gone`).set({
+      ...newCategory('cat-gone', OWNER),
+      created_at: ago(500 * DAY),
+      deleted_at: ago(5 * DAY),
+      replaced_by: ROLE_CATEGORY_ID,
+      ...stored('delete', OWNER, { serverAt: ago(5 * DAY), editedAt: ago(5 * DAY) }),
+    });
+  };
   /** Seeds a shared fund in the shared book, on top of [seed]. */
   const seedSharedFund = async (admin: AdminDb, hid: string): Promise<void> => {
     await seed(admin, hid);
@@ -619,6 +632,41 @@ describe('ledger role table (Story 3.2)', () => {
       NOBODY,
       ({ db, hid }) => db.doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`).delete(),
       seed,
+    ],
+    // Delete and restore a category (Story 3.18): the owner only.
+    [
+      'soft-delete-category',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`)
+          .set({ deleted_at: ago(0), replaced_by: null, ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-category-with-receiver',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/${ROLE_CATEGORY_ID}`)
+          .set({ deleted_at: ago(0), replaced_by: 'cat-receiver', ...stamp('delete', uid) }, { merge: true }),
+      async (admin, hid) => {
+        await seed(admin, hid);
+        await admin.doc(`households/${hid}/categories/cat-receiver`).set({
+          ...newCategory('cat-receiver', OWNER),
+          created_at: ago(DAY),
+          ...stored('create', OWNER),
+        });
+      },
+    ],
+    [
+      'restore-category',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/categories/cat-gone`)
+          .set({ deleted_at: null, replaced_by: null, ...stamp('restore', uid) }, { merge: true }),
+      seedDeletedCategory,
     ],
     // Transaction templates (Story 3.14), written like transactions; the
     // seeded template is another member's, so any recorder edits any one.
@@ -2558,6 +2606,160 @@ describe('categories (Story 3.6)', () => {
         .doc(categoryPath(hid))
         .set({ parent_id: 'cat-0', sort_order: 0, ...stamp('update', OWNER) }, { merge: true }),
     );
+  });
+});
+
+describe('category delete and replaced_by (Story 3.18)', () => {
+  const categoryPath = (hid: string, id: string): string => `households/${hid}/categories/${id}`;
+  const SRC = 'cat-src';
+  const RECV = 'cat-recv';
+  const seedCategories = async (admin: AdminDb, hid: string): Promise<void> => {
+    for (const [id, kind] of [
+      [SRC, 'expense'],
+      [RECV, 'expense'],
+      ['cat-income', 'income'],
+    ] as const) {
+      await admin.doc(categoryPath(hid, id)).set({
+        ...newCategory(id, OWNER, kind),
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt: ago(10 * MINUTE) }),
+      });
+    }
+    await admin.doc(categoryPath(hid, 'cat-gone')).set({
+      ...newCategory('cat-gone', OWNER),
+      created_at: ago(DAY),
+      deleted_at: ago(2 * DAY),
+      replaced_by: null,
+      ...stored('delete', OWNER, { serverAt: ago(2 * DAY), editedAt: ago(2 * DAY) }),
+    });
+  };
+  const del = (hid: string, id: string, replacedBy: unknown, uid = OWNER): Promise<void> =>
+    dbOf(uid)
+      .doc(categoryPath(hid, id))
+      .set({ deleted_at: ago(0), replaced_by: replacedBy, ...stamp('delete', uid) }, { merge: true });
+
+  it('the owner deletes a category with no receiver, or with a live one of the same kind', async () => {
+    const hid = await household('category-delete-ok', seedCategories);
+    await assertSucceeds(del(hid, SRC, RECV));
+    const other = await household('category-delete-null', seedCategories);
+    await assertSucceeds(del(other, SRC, null));
+  });
+
+  it('refuses a receiver that is deleted, of another kind, itself, missing or not an ID', async () => {
+    const hid = await household('category-delete-bad', seedCategories);
+    await assertFails(del(hid, SRC, 'cat-gone'));
+    await assertFails(del(hid, SRC, 'cat-income'));
+    await assertFails(del(hid, SRC, SRC));
+    await assertFails(del(hid, SRC, 'cat-missing'));
+    await assertFails(del(hid, SRC, 'a/b'));
+    await assertFails(del(hid, SRC, 5));
+  });
+
+  it('a delete that changes another field is refused', async () => {
+    const hid = await household('category-delete-field', seedCategories);
+    await assertFails(
+      dbOf(OWNER)
+        .doc(categoryPath(hid, SRC))
+        .set({ deleted_at: ago(0), replaced_by: RECV, name: 'x', ...stamp('delete', OWNER) }, { merge: true }),
+    );
+  });
+
+  it('a receiver deleted in the same batch is refused; a parent and its subcategory take the same receiver', async () => {
+    const hid = await household('category-delete-batch', seedCategories);
+    const db = dbOf(OWNER);
+    const batch = db.batch();
+    const writeId = `w-delete-category-${++writeCount}`;
+    const at = ago(0);
+    batch.set(
+      db.doc(categoryPath(hid, SRC)),
+      { deleted_at: at, replaced_by: RECV, ...stamp('delete', OWNER, { writeId, editedAt: at }) },
+      { merge: true },
+    );
+    batch.set(
+      db.doc(categoryPath(hid, RECV)),
+      { deleted_at: at, replaced_by: null, ...stamp('delete', OWNER, { writeId, editedAt: at }) },
+      { merge: true },
+    );
+    await assertFails(batch.commit());
+    const parentHid = await household('category-delete-children', async (admin, id) => {
+      await seedCategories(admin, id);
+      await admin.doc(categoryPath(id, 'cat-kid')).set({
+        ...newCategory('cat-kid', OWNER),
+        parent_id: SRC,
+        created_at: ago(DAY),
+        ...stored('create', OWNER, { editedAt: ago(10 * MINUTE) }),
+      });
+    });
+    const parentDb = dbOf(OWNER);
+    const both = parentDb.batch();
+    const bothId = `w-delete-category-${++writeCount}`;
+    const bothAt = ago(0);
+    for (const id of [SRC, 'cat-kid']) {
+      both.set(
+        parentDb.doc(categoryPath(parentHid, id)),
+        { deleted_at: bothAt, replaced_by: RECV, ...stamp('delete', OWNER, { writeId: bothId, editedAt: bothAt }) },
+        { merge: true },
+      );
+    }
+    await assertSucceeds(both.commit());
+  });
+
+  it('replaced_by on an ordinary update or a create is refused; null stays', async () => {
+    const hid = await household('category-update-replaced', seedCategories);
+    const db = dbOf(OWNER);
+    await assertFails(
+      db.doc(categoryPath(hid, SRC)).set({ replaced_by: RECV, ...stamp('update', OWNER, { editedAt: ago(0) }) }, { merge: true }),
+    );
+    await assertFails(db.doc(categoryPath(hid, 'cat-new')).set({ ...newCategory('cat-new', OWNER), replaced_by: RECV }));
+    await assertSucceeds(db.doc(categoryPath(hid, 'cat-new')).set({ ...newCategory('cat-new', OWNER), replaced_by: null }));
+    await assertSucceeds(
+      db
+        .doc(categoryPath(hid, SRC))
+        .set({ replaced_by: null, name: 'Đổi tên', ...stamp('update', OWNER, { editedAt: ago(0) }) }, { merge: true }),
+    );
+  });
+
+  it('a restore sets replaced_by back to null; one that keeps a receiver is refused', async () => {
+    const hid = await household('category-restore', async (admin, id) => {
+      await seedCategories(admin, id);
+      await admin.doc(categoryPath(id, 'cat-took')).set({
+        ...newCategory('cat-took', OWNER),
+        created_at: ago(DAY),
+        deleted_at: ago(DAY),
+        replaced_by: RECV,
+        ...stored('delete', OWNER, { serverAt: ago(DAY), editedAt: ago(DAY) }),
+      });
+    });
+    const db = dbOf(OWNER);
+    await assertFails(
+      db.doc(categoryPath(hid, 'cat-took')).set({ deleted_at: null, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+    await assertFails(
+      db
+        .doc(categoryPath(hid, 'cat-took'))
+        .set({ deleted_at: null, replaced_by: RECV, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(
+      db
+        .doc(categoryPath(hid, 'cat-took'))
+        .set({ deleted_at: null, replaced_by: null, ...stamp('restore', OWNER) }, { merge: true }),
+    );
+  });
+
+  it('a deleted category takes no update, and nobody but the owner deletes or restores', async () => {
+    const hid = await household('category-roles', seedCategories);
+    await assertFails(
+      dbOf(OWNER).doc(categoryPath(hid, 'cat-gone')).set({ name: 'x', ...stamp('update', OWNER) }, { merge: true }),
+    );
+    for (const uid of [EDITOR, VIEWER, OUTSIDER]) {
+      await assertFails(del(hid, SRC, null, uid));
+      await assertFails(del(hid, SRC, RECV, uid));
+      await assertFails(
+        dbOf(uid)
+          .doc(categoryPath(hid, 'cat-gone'))
+          .set({ deleted_at: null, replaced_by: null, ...stamp('restore', uid) }, { merge: true }),
+      );
+    }
   });
 });
 

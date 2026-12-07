@@ -44,7 +44,13 @@ String recurringTitle(
     return _transferAccounts(l10n, snapshot, rule) ?? '';
   }
   final categoryId = rule.categoryId;
-  final label = categoryId == null ? null : categoryLabel(snapshot, categoryId);
+  final label = categoryId == null
+      ? null
+      : categoryLabel(
+          snapshot,
+          categoryId,
+          deletedSuffix: l10n.categoryDeletedSuffix,
+        );
   return label ?? l10n.bookMissingCategory;
 }
 

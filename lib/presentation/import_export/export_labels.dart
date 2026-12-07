@@ -24,6 +24,7 @@ ExportLabels exportLabelsOf(
   accountType: (type) => accountTypeLabel(l10n, type),
   privateFund: l10n.exportPrivateFund,
   yes: l10n.exportYes,
+  deletedCategorySuffix: l10n.categoryDeletedSuffix,
   memberName: (uid) {
     if (memberNames == null) return uid;
     if (!memberNames.containsKey(uid)) return l10n.bookFormerMember;

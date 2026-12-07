@@ -849,7 +849,8 @@ void main() {
       );
       expect(
         _plan([LedgerOperation(CategoryChange.delete(child))]).single.lookups,
-        3,
+        4,
+        reason: 'a delete may name the category that takes over (Story 3.18)',
       );
       expect(write.merge, isFalse);
       expect(write.data['kind'], 'expense');
@@ -885,18 +886,74 @@ void main() {
           .single;
       expect(deleted.writes.single.data.keys.toSet(), {
         'deleted_at',
+        'replaced_by',
         ...LedgerFields.protocol,
       });
+      expect(deleted.writes.single.data['replaced_by'], isNull);
       expect(
         (deleted.changes.single as CategoryChange).after.deletedAt,
         _nowMs,
       );
       final restored = _plan([
         LedgerOperation(
-          CategoryChange.restore(cat.copyWith(deletedAt: _nowMs)),
+          CategoryChange.restore(
+            cat.copyWith(deletedAt: _nowMs, replacedBy: 'R'),
+          ),
         ),
       ]).single;
       expect(restored.writes.single.data['deleted_at'], isNull);
+      expect(restored.writes.single.data['replaced_by'], isNull);
+      expect(
+        (restored.changes.single as CategoryChange).after.replacedBy,
+        isNull,
+      );
+    });
+
+    test('a delete carries replaced_by; the subcategories deleted with it '
+        'go in the same batch with theirs (Story 3.18)', () {
+      final parent = category('P');
+      final batch = _plan([
+        LedgerOperation(
+          CategoryChange.delete(parent.copyWith(replacedBy: 'R')),
+          companions: [
+            CategoryChange.delete(
+              category('K', parentId: 'P').copyWith(replacedBy: 'R'),
+            ),
+          ],
+        ),
+      ]).single;
+      expect(batch.writes, hasLength(2));
+      for (final write in batch.writes) {
+        expect(write.data['replaced_by'], 'R');
+        expect(write.data['write_op'], 'delete');
+      }
+      expect(batch.lookups, 8);
+      // Not a subcategory of the category, or not the same operation.
+      expect(
+        _failureOf([
+          LedgerOperation(
+            CategoryChange.delete(parent),
+            companions: [CategoryChange.delete(category('X'))],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            CategoryChange.delete(parent),
+            companions: [CategoryChange.restore(category('K', parentId: 'P'))],
+          ),
+        ]),
+        const InvalidDataFailure(),
+      );
+      // A restore never sends a receiver.
+      final restored = _plan([
+        LedgerOperation(
+          CategoryChange.restore(category('K', parentId: 'P', replacedBy: 'R')),
+        ),
+      ]).single;
+      expect(restored.writes.single.data['replaced_by'], isNull);
     });
 
     test('a change of kind, mismatched IDs, a missing before or the same '

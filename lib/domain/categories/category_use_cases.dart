@@ -1,10 +1,12 @@
 // The category use cases of the owner (Story 3.6, FR-12): create, edit,
-// hide and reorder. Categories are never deleted from the app.
+// hide and reorder; and (Story 3.18) delete, with the category that takes
+// over its transactions, and the undo of that delete.
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -282,14 +284,114 @@ final class ReorderCategories {
   }
 }
 
-/// Every category use case of Story 3.6, on one writer.
+/// Deletes (softly) a live category and its live subcategories in one
+/// batch (the owner only, Story 3.18, AD-27). Each document carries
+/// `replacedBy`: the category that takes over the transactions, or `null`.
+/// No transaction, template or recurring rule is written.
+///
+/// - [NotFoundFailure] when there is no such category; [InvalidDataFailure]
+///   for a system category (the balance adjustment one, when [householdId]
+///   is known), a deleted one, a `replacedBy` that is not one of
+///   [replacementChoices], or no `replacedBy` while transactions are still
+///   filed under the category or its subcategories.
+final class DeleteCategory {
+  /// Creates the use case writing through [_writer]; [householdId] tells
+  /// the system categories.
+  const new(this._writer, {this.householdId});
+
+  final LedgerWriter _writer;
+
+  /// The household, to tell its system categories; `null` when unknown.
+  final String? householdId;
+
+  /// Deletes category [categoryId], handing its transactions to
+  /// [replacedBy] (a category of [replacementChoices]).
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String categoryId, {
+    String? replacedBy,
+  }) async {
+    final Category category;
+    switch (_liveCategory(snapshot, categoryId)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        category = value;
+    }
+    final hid = householdId;
+    if (hid != null && isSystemCategory(hid, category)) {
+      return const Err(InvalidDataFailure());
+    }
+    final impact = categoryDeletionImpact(snapshot, categoryId);
+    if (impact.transactionCount > 0 && replacedBy == null) {
+      return const Err(InvalidDataFailure());
+    }
+    if (replacedBy != null &&
+        !replacementChoices(
+          snapshot,
+          categoryId,
+        ).any((choice) => choice.id == replacedBy)) {
+      return const Err(InvalidDataFailure());
+    }
+    return await _write(_writer, [
+      LedgerOperation(
+        CategoryChange.delete(category.copyWith(replacedBy: replacedBy)),
+        companions: [
+          for (final child in impact.children)
+            CategoryChange.delete(child.copyWith(replacedBy: replacedBy)),
+        ],
+      ),
+    ]);
+  }
+}
+
+/// Undoes [DeleteCategory] (the owner only): restores the deleted category
+/// and the subcategories deleted with it (the ones with the same
+/// `deletedAt`) in one batch, and clears `replacedBy`. Deleted categories
+/// are not in the trash, so only the undo of the snackbar uses this.
+/// [NotFoundFailure] when there is no such category; [InvalidDataFailure]
+/// when it is not deleted.
+final class RestoreCategory {
+  /// Creates the use case writing through [_writer].
+  const new(this._writer);
+
+  final LedgerWriter _writer;
+
+  /// Restores category [categoryId].
+  Future<Result<void, Failure>> call(
+    LedgerSnapshot snapshot,
+    String categoryId,
+  ) async {
+    final category = snapshot.category(categoryId);
+    if (category == null) return const Err(NotFoundFailure());
+    final deletedAt = category.deletedAt;
+    if (deletedAt == null) return const Err(InvalidDataFailure());
+    return await _write(_writer, [
+      LedgerOperation(
+        CategoryChange.restore(category),
+        companions: [
+          for (final other in snapshot.categories)
+            if (other.id != categoryId &&
+                other.parentId == categoryId &&
+                other.deletedAt == deletedAt)
+              CategoryChange.restore(other),
+        ],
+      ),
+    ]);
+  }
+}
+
+/// Every category use case of Stories 3.6 and 3.18, on one writer.
 final class CategoryUseCases {
   /// Creates the use cases writing through [writer]; [newId] makes the IDs
-  /// of new categories (UUID v7 by default).
-  new(LedgerWriter writer, {String Function()? newId})
+  /// of new categories (UUID v7 by default); [householdId] tells the system
+  /// categories that cannot be deleted.
+  new(LedgerWriter writer, {String Function()? newId, String? householdId})
     : save = SaveCategory(writer, newId: newId),
       setHidden = SetCategoryHidden(writer),
-      reorder = ReorderCategories(writer);
+      reorder = ReorderCategories(writer),
+      delete = DeleteCategory(writer, householdId: householdId),
+      restore = RestoreCategory(writer);
 
   /// See [SaveCategory].
   final SaveCategory save;
@@ -299,4 +401,10 @@ final class CategoryUseCases {
 
   /// See [ReorderCategories].
   final ReorderCategories reorder;
+
+  /// See [DeleteCategory].
+  final DeleteCategory delete;
+
+  /// See [RestoreCategory].
+  final RestoreCategory restore;
 }

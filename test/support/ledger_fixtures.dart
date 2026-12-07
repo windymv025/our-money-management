@@ -78,6 +78,7 @@ Category category(
   bool hidden = false,
   String? icon,
   DateTime? deletedAt,
+  String? replacedBy,
 }) => Category(
   id: id,
   name: name ?? 'Category $id',
@@ -87,6 +88,7 @@ Category category(
   hidden: hidden,
   icon: icon,
   deletedAt: deletedAt,
+  replacedBy: replacedBy,
 );
 
 Transaction income(

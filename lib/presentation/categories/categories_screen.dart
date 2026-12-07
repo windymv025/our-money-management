@@ -18,6 +18,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_group_header.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart'
     show categoryKindLabel;
+import 'package:our_money/presentation/categories/delete_category_flow.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
@@ -31,6 +32,9 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// The content of S30, for `DestinationPage(body:)`.
 Widget categoriesBody(BuildContext context, EdgeInsets padding) =>
     CategoriesBody(padding: padding);
+
+/// The width kept for the menu button of a category row.
+const double _menuWidth = 48;
 
 /// Minimum height of a category row.
 const double categoryRowMinHeight = 48;
@@ -46,7 +50,9 @@ const double categoryRowMinHeight = 48;
 /// subcategory moves only within its parent), "Thêm Danh mục con" on each
 /// top-level category, rows that open the category form, and "Bỏ ẩn" on
 /// hidden categories. Editors and viewers only read: no button, and a tap
-/// on a row does nothing. Categories are never deleted here (FR-12).
+/// on a row does nothing. Each row has a menu "Xoá" (Story 3.18; not for a
+/// system category), which asks first when no transaction is filed under
+/// the category and otherwise opens the delete screen.
 ///
 /// A progress ring shows until the ledger has loaded; a kind with no live
 /// category shows an empty state.
@@ -96,6 +102,9 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
 
   void _openEdit(Category category) =>
       unawaited(context.push(AppRoutes.editCategory(category.id)));
+
+  void _delete(Category category) =>
+      unawaited(startCategoryDelete(context, categoryId: category.id));
 
   void _unhide(Category category) => unawaited(
     _run(
@@ -216,6 +225,13 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
     final hiddenCollapsed = isSectionCollapsed(hiddenKey, toggled);
     VoidCallback? editOf(Category category) =>
         canManage ? () => _openEdit(category) : null;
+    final householdId = current?.id;
+    // The owner's menu of a row: "Xoá"; a system category has none.
+    Widget? menuOf(Category category) =>
+        canManage && canDeleteCategory(householdId, category)
+        ? _CategoryMenu(category: category, onDelete: () => _delete(category))
+        : null;
+
     // A subcategory reads as "Parent › Child" to screen readers, as it does
     // in a transaction; tapping it still opens the form.
     Widget childRow(Category parent, Category child) {
@@ -226,7 +242,12 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
         button: onTap != null,
         onTap: onTap,
         excludeSemantics: true,
-        child: CategoryRow(title: child.name, child: true, onTap: onTap),
+        child: CategoryRow(
+          title: child.name,
+          child: true,
+          onTap: onTap,
+          menu: menuOf(child),
+        ),
       );
     }
 
@@ -283,6 +304,7 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
               key: ValueKey('category-row-${node.parent.id}'),
               title: node.parent.name,
               onTap: editOf(node.parent),
+              menu: menuOf(node.parent),
               action: canManage
                   ? TextButton(
                       key: ValueKey('category-add-child-${node.parent.id}'),
@@ -318,6 +340,7 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
                             '$categoryLabelSeparator'
                             '${entry.category.name}',
                   onTap: editOf(entry.category),
+                  menu: menuOf(entry.category),
                   action: canManage
                       ? TextButton(
                           key: ValueKey('category-unhide-${entry.category.id}'),
@@ -341,6 +364,32 @@ class _CategoriesBodyState extends ConsumerState<CategoriesBody> {
   }
 }
 
+/// The owner's menu of a category row: "Xoá" (Story 3.18).
+class _CategoryMenu extends StatelessWidget {
+  const new({required this.category, required this.onDelete});
+
+  final Category category;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<VoidCallback>(
+      key: ValueKey('category-menu-${category.id}'),
+      tooltip: l10n.categoryActions(category.name),
+      icon: const Icon(Symbols.more_vert_rounded),
+      onSelected: (action) => action(),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          key: ValueKey('category-menu-delete-${category.id}'),
+          value: onDelete,
+          child: Text(l10n.commonDelete),
+        ),
+      ],
+    );
+  }
+}
+
 /// One category in the S30 list: its [title] (`body-lg`), indented when it
 /// is a subcategory ([child]), and [action] at the end. A tap calls
 /// [onTap]; with no [onTap] the row is plain text.
@@ -352,6 +401,7 @@ class CategoryRow extends StatelessWidget {
     this.child = false,
     this.onTap,
     this.action,
+    this.menu,
   });
 
   /// The category name, or "Parent › Child".
@@ -366,11 +416,15 @@ class CategoryRow extends StatelessWidget {
   /// A button after the name (outside the row's button), or `null`.
   final Widget? action;
 
+  /// The owner's menu button at the very end of the row, or `null`.
+  final Widget? menu;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final onTap = this.onTap;
     final action = this.action;
+    final menu = this.menu;
     final text = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: categoryRowMinHeight),
       child: Padding(
@@ -412,16 +466,23 @@ class CategoryRow extends StatelessWidget {
               ),
             ),
           );
-    if (action == null) return row;
-    // The button takes at most half the width; its text wraps beyond that.
+    if (action == null && menu == null) return row;
+    // The button takes at most half the width (less the menu button); its
+    // text wraps beyond that.
     return LayoutBuilder(
       builder: (context, constraints) => Row(
         children: [
           Expanded(child: row),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
-            child: action,
-          ),
+          if (action != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth:
+                    (constraints.maxWidth - (menu == null ? 0 : _menuWidth)) /
+                    2,
+              ),
+              child: action,
+            ),
+          ?menu,
         ],
       ),
     );

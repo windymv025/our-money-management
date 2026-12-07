@@ -462,7 +462,9 @@ service cloud.firestore {
       // transaction), and a category with a `parent_id` costs 1 more on
       // create and update (`getAfter` of the parent; again the writer
       // counts it on every update, since only the server knows whether the
-      // parent changes). The private zone document (Story 6.1) costs 1 more
+      // parent changes), and 1 more on a delete with a `replaced_by`
+      // (`getAfter` of the receiver, Story 3.18; the writer counts it on
+      // every category delete). The private zone document (Story 6.1) costs 1 more
       // when its `default_receiving_fund_id` is not null (`existsAfter` of
       // the fund). A transfer side of a private zone (created or repinned,
       // Story 6.3) costs 1 more (`existsAfter` of its fund). A move of a
@@ -551,6 +553,13 @@ service cloud.firestore {
         return changedKeys().hasOnly(protocolKeys().concat(['deleted_at']));
       }
 
+      // The same for a category (Story 3.18): a delete or restore may also
+      // set `replaced_by` (validReplacedBy checks the value).
+      function changesOnlyCategoryDeletion() {
+        return changedKeys().hasOnly(
+          protocolKeys().concat(['deleted_at', 'replaced_by']));
+      }
+
       // A write to an existing document (AD-12):
       // - update: a live document, a later `edited_at` (the later edit
       //   wins);
@@ -563,7 +572,7 @@ service cloud.firestore {
       //   differ from the stored document only in `server_updated_at`.
       // None of them on the tombstone of a moved transaction (Story 6.5),
       // nor sets `moved`.
-      function validChange(restoreAnyTime) {
+      function validChangeWith(restoreAnyTime, categoryDeletion) {
         let data = request.resource.data;
         let op = data.write_op;
         return keepsIdentity()
@@ -576,13 +585,17 @@ service cloud.firestore {
               && data.edited_at > resource.data.edited_at)
             || (op == 'delete' && isAlive()
               && data.deleted_at is timestamp
-              && changesOnlyDeletion())
+              && (categoryDeletion ? changesOnlyCategoryDeletion() : changesOnlyDeletion()))
             || (op == 'restore' && !isAlive()
               && data.get('deleted_at', null) == null
-              && changesOnlyDeletion()
+              && (categoryDeletion ? changesOnlyCategoryDeletion() : changesOnlyDeletion())
               && (restoreAnyTime
                 || request.time < resource.data.server_updated_at
                   + duration.value(30, 'd'))));
+      }
+
+      function validChange(restoreAnyTime) {
+        return validChangeWith(restoreAnyTime, false);
       }
 
       function validKind() {
@@ -1074,6 +1087,36 @@ service cloud.firestore {
           || (icon is string && icon.size() <= 40 && icon.matches('^[a-z0-9-]+$'));
       }
 
+      // The `replaced_by` of a category (Story 3.18, AD-27): the category
+      // that takes over the transactions of a deleted category. It is null
+      // on create and restore, never changes on an update, and is set only
+      // by a delete: null, or the ID of a live category of the same kind
+      // other than itself (`getAfter`, so a receiver written in the same
+      // batch counts; a receiver deleted in the same batch does not). The
+      // same write sent again is taken as stored.
+      function validReplacedBy(isNew) {
+        let data = request.resource.data;
+        let to = data.get('replaced_by', null);
+        return isNew
+          ? to == null
+          : (isResend()
+            || (data.write_op == 'delete'
+              && (to == null
+                || (isDocId(to) && to != data.id
+                  && validReceiver(
+                    getAfter(/databases/$(database)/documents/households/$(hid)/categories/$(to)),
+                    data.kind))))
+            || (data.write_op == 'restore' && to == null)
+            || (data.write_op == 'update'
+              && to == resource.data.get('replaced_by', null)));
+      }
+
+      function validReceiver(receiver, kind) {
+        return receiver != null
+          && receiver.data.get('deleted_at', null) == null
+          && receiver.data.get('kind', null) == kind;
+      }
+
       function isTopLevelParent(parent, kind) {
         return parent != null
           && parent.data.get('deleted_at', null) == null
@@ -1528,17 +1571,22 @@ service cloud.firestore {
       // only), shared book only. `createHousehold` seeds the defaults with
       // the write protocol. Two levels (`parent_id`, validParent); the
       // `kind` (`income` or `expense`) never changes (validChange keeps
-      // it). Deleting is soft; the app only hides a category.
+      // it). Deleting is soft: a delete may set `replaced_by` (Story 3.18,
+      // AD-27), the category that takes over the transactions; it costs 1
+      // more lookup (`getAfter` of the receiver, which the writer counts on
+      // every category delete).
       match /categories/{categoryId} {
         allow get, list: if isActiveMember(hid);
         allow create: if isHouseholdOwner(hid) && stampedWrite()
           && validCreate(categoryId, ['create'])
           && request.resource.data.kind in ['income', 'expense']
           && validParent(true)
+          && validReplacedBy(true)
           && validCategoryIcon();
         allow update: if isHouseholdOwner(hid) && stampedWrite()
-          && validChange(false)
+          && validChangeWith(false, true)
           && validParent(false)
+          && validReplacedBy(false)
           && validCategoryIcon();
         allow delete: if false;
       }

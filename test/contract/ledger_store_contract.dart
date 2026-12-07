@@ -547,6 +547,95 @@ void ledgerStoreContract(
       expect(shown.sortOrder, 4);
     });
 
+    define('a category deleted with a receiver: one write, the transactions '
+        'show under the receiver and the expense total does not change '
+        '(Story 3.18)', () async {
+      final h = await create();
+      addTearDown(h.dispose);
+      await _addAccount(h, account('A'));
+      final foodId = newId();
+      final coffeeId = newId();
+      for (final cat in [
+        category(foodId, name: 'Ăn uống'),
+        category(coffeeId, name: 'Cà phê', parentId: foodId),
+      ]) {
+        final batch = _batches(
+          await h.writer.write([LedgerOperation(CategoryChange.create(cat))]),
+        ).single;
+        expect(await batch.confirmed, const Ok<void, Failure>(null));
+      }
+      final spendId = newId();
+      final created = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            TransactionChange.create(
+              expense(
+                spendId,
+                amount: vnd(120000),
+                categoryId: coffeeId,
+                createdBy: h.uid,
+              ),
+            ),
+          ),
+        ]),
+      ).single;
+      expect(await created.confirmed, const Ok<void, Failure>(null));
+      int total(LedgerState state) => state.snapshot.transactions
+          .whereType<Expense>()
+          .where(
+            (expense) =>
+                state.snapshot.category(expense.categoryId)?.deletedAt == null,
+          )
+          .fold(0, (sum, expense) => sum + expense.amount.minor);
+      expect(total(h.store.current), 120000);
+
+      final coffee = h.store.current.snapshot.category(coffeeId)!;
+      final deleted = _batches(
+        await h.writer.write([
+          LedgerOperation(
+            CategoryChange.delete(coffee.copyWith(replacedBy: foodId)),
+          ),
+        ]),
+      ).single;
+      // At once: the transaction shows under the receiver.
+      final shown = h.store.current.snapshot.transaction(spendId)! as Expense;
+      expect(shown.categoryId, foodId);
+      expect(total(h.store.current), 120000);
+      expect(await deleted.confirmed, const Ok<void, Failure>(null));
+
+      // The server has the deleted category with its receiver and the
+      // transaction as it was written: nothing of it was rewritten.
+      final storedCategory = await h.serverDoc('categories/$coffeeId');
+      expect(storedCategory?['deleted_at'], isNotNull);
+      expect(storedCategory?['replaced_by'], foodId);
+      final storedExpense = await h.serverDoc('transactions/$spendId');
+      expect(storedExpense?['category_id'], coffeeId);
+
+      // Another device that still files under the old category: it shows
+      // under the receiver too.
+      final lateId = newId();
+      await h.serverWrite(
+        'transactions/$lateId',
+        _sharedDoc(
+          expense(
+            lateId,
+            amount: vnd(30000),
+            categoryId: coffeeId,
+            createdBy: 'other-device',
+          ),
+          accountId: 'A',
+        ),
+      );
+      final state = await h.waitFor(
+        (state) => state.snapshot.transaction(lateId) != null,
+      );
+      expect(
+        (state.snapshot.transaction(lateId)! as Expense).categoryId,
+        foodId,
+      );
+      expect(total(state), 150000);
+    });
+
     define('a template made offline shows at once, then reaches the server; '
         'a delete shows at once too (Story 3.14)', () async {
       final h = await create();

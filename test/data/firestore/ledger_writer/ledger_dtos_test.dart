@@ -485,6 +485,7 @@ void main() {
         'sort_order': 2,
         'hidden': true,
         'icon': null,
+        'replaced_by': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': _edited,
@@ -534,6 +535,17 @@ void main() {
       expect(read.sortOrder, 0);
       expect(read.hidden, isFalse);
       expect(read.parentId, isNull);
+    });
+
+    test('replaced_by round-trips (Story 3.18); a missing one reads as '
+        'none', () {
+      final gone = category('G', deletedAt: _edited, replacedBy: 'R');
+      final map = CategoryDto.fromCategory(gone, stamp: _stamp()).toMap();
+      expect(map['replaced_by'], 'R');
+      expect(_ok(CategoryDto.fromMap(map)).toCategory(), gone);
+      expect(_ok(CategoryDto.fromMap(map)).extra, isEmpty);
+      final old = {...map}..remove('replaced_by');
+      expect(_ok(CategoryDto.fromMap(old)).toCategory().replacedBy, isNull);
     });
 
     test('the icon round-trips; a missing one reads as none, an unknown key '

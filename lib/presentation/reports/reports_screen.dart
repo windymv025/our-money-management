@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -222,7 +223,11 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         // A row of a transfer counted as an expense (Story 7.7) is named
         // after the account it goes into.
         String nameOf(String id) =>
-            snapshot.category(id)?.name ??
+            categoryOwnName(
+              snapshot,
+              id,
+              deletedSuffix: l10n.categoryDeletedSuffix,
+            ) ??
             (adjustmentIds.contains(id)
                 ? l10n.balanceAdjustmentCategoryName
                 : snapshot.account(id)?.name ?? l10n.bookMissingCategory);

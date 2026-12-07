@@ -37,7 +37,9 @@ final class LedgerSnapshot {
     this.privateZone,
     Map<String, TransferSidePin> transferSides = const {},
     Set<String> movedTransactionIds = const {},
-  }) : transferSides = Map.unmodifiable(transferSides),
+    Map<String, String> storedCategoryIds = const {},
+  }) : storedCategoryIds = Map.unmodifiable(storedCategoryIds),
+       transferSides = Map.unmodifiable(transferSides),
        movedTransactionIds = Set.unmodifiable(movedTransactionIds),
        _history = Map.unmodifiable({
          for (final entry in history) entry.id: entry,
@@ -88,6 +90,13 @@ final class LedgerSnapshot {
   /// by transfer ID: which of their funds stands behind each `pf:` side of
   /// theirs. Only their own sides, so it shows nothing of anyone else.
   final Map<String, TransferSidePin> transferSides;
+
+  /// The `category_id` as stored of each transaction, template and
+  /// recurring rule whose category was deleted and replaced (Story 3.18,
+  /// AD-27), by the ID of the entity. The entities of this snapshot carry
+  /// the resolved category; the stored one shows in the edit history and
+  /// in old versions. Empty for a snapshot not built by the `LedgerStore`.
+  final Map<String, String> storedCategoryIds;
 
   /// The IDs of the transactions that have a `moved` tombstone in a zone
   /// the signed-in member reads (AD-22, Story 6.5), or a move waiting on

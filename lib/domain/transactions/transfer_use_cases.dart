@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -188,7 +189,7 @@ Account? _checkDraft(
     final storedCategory = before == null
         ? null
         : _storedFee(snapshot, before)?.categoryId;
-    if (fee.categoryId != storedCategory &&
+    if (!isKeptCategory(snapshot, fee.categoryId, storedCategory) &&
         !isPickableCategory(
           snapshot,
           fee.categoryId,
