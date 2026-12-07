@@ -1261,5 +1261,528 @@
   "categoryDeletedMoved": "Deleted {category}; its transactions moved to {target}",
   "categoryDeleteUndo": "Undo",
   "categoryRestored": "Restored {category}",
-  "categoryActions": "Actions for category {category}"
+  "categoryActions": "Actions for category {category}",
+  "settingsImportRow": "Import from a file",
+  "@settingsImportRow": {
+    "description": "Settings, data section (owner only): opens the import screen S35."
+  },
+  "importTitle": "Import from a file",
+  "@importTitle": {
+    "description": "S35 title."
+  },
+  "importOwnerOnly": "Only the owner can import files.",
+  "@importOwnerOnly": {
+    "description": "S35 message for a member who is not the owner."
+  },
+  "importSourceHeading": "Source",
+  "@importSourceHeading": {
+    "description": "S35 heading of the source choice."
+  },
+  "importSourceTemplate": "Excel template",
+  "@importSourceTemplate": {
+    "description": "S35 source name: the OurMoney Excel template."
+  },
+  "importSourceTemplateHint": "Download the template, fill in transactions from any source, then pick the filled file.",
+  "@importSourceTemplateHint": {
+    "description": "S35 explanation under the template source."
+  },
+  "importDownloadTemplate": "Download the template",
+  "@importDownloadTemplate": {
+    "description": "S35 button that shares or downloads the template file."
+  },
+  "importTemplateShareFailed": "Could not get the template file.",
+  "@importTemplateShareFailed": {
+    "description": "S35 error when the template file could not be shared."
+  },
+  "importTemplateInfoSheet": "Info",
+  "@importTemplateInfoSheet": {
+    "description": "Template file: name of the info sheet (at most 31 characters)."
+  },
+  "importTemplateVersionLabel": "Template version",
+  "@importTemplateVersionLabel": {
+    "description": "Template file, info sheet: the version of the template."
+  },
+  "importPickFile": "Choose the filled file",
+  "@importPickFile": {
+    "description": "S35 button that opens the file picker."
+  },
+  "importReading": "Reading the file…",
+  "@importReading": {
+    "description": "S35 progress text while the file is read on the device."
+  },
+  "importWrongFormat": "The file is not in the {source} format",
+  "@importWrongFormat": {
+    "description": "S35 error for a file that is not the chosen source; source is its name.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewerVersion": "This template is newer than this version of the app. Update the app or download a new template.",
+  "@importNewerVersion": {
+    "description": "S35 error for a template with a newer version."
+  },
+  "importPreviewHeading": "Preview",
+  "@importPreviewHeading": {
+    "description": "S35 heading of the preview."
+  },
+  "importPreviewRows": "{count} valid rows will be imported",
+  "@importPreviewRows": {
+    "description": "S35 preview: number of rows to import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewDuplicates": "{count} duplicate rows will be skipped",
+  "@importPreviewDuplicates": {
+    "description": "S35 preview: number of rows already imported; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewErrors": "{count} rows with errors will not be imported",
+  "@importPreviewErrors": {
+    "description": "S35 preview: number of rows with errors; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importErrorRow": "Row {row}: {reason}",
+  "@importErrorRow": {
+    "description": "S35 preview: one row with an error; row is its number in the sheet.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewAccountsHeading": "Accounts not in the household yet",
+  "@importNewAccountsHeading": {
+    "description": "S35 preview heading of account names the household does not have."
+  },
+  "importNewCategoriesHeading": "Categories not in the household yet",
+  "@importNewCategoriesHeading": {
+    "description": "S35 preview heading of category names the household does not have."
+  },
+  "importCreateNew": "Create new",
+  "@importCreateNew": {
+    "description": "S35 preview: the choice that creates an account or category."
+  },
+  "importSubcategoryOf": "{name} (in {parent})",
+  "@importSubcategoryOf": {
+    "description": "S35 preview: a subcategory name and its category.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "importMapTo": "Choose an existing item for {name}",
+  "@importMapTo": {
+    "description": "S35 preview: label of the choice for a new name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importRun": "Import {count} rows",
+  "@importRun": {
+    "description": "S35 main button; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importOfflineReason": "A network connection is needed to import",
+  "@importOfflineReason": {
+    "description": "S35 reason under the disabled import button while offline."
+  },
+  "importNothingToImport": "There are no rows to import.",
+  "@importNothingToImport": {
+    "description": "S35 preview when no row can be imported."
+  },
+  "importProgress": "Importing {done} / {total} rows",
+  "@importProgress": {
+    "description": "S35 progress text; done and total are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importMilestone": "{percent}% imported",
+  "@importMilestone": {
+    "description": "S35 announcement at each 25% of the import.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "importDone": "Imported {count} rows.",
+  "@importDone": {
+    "description": "S35 result after a complete import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importInterrupted": "The connection was lost: {written} / {total} rows imported. Continue when you are online; nothing is duplicated.",
+  "@importInterrupted": {
+    "description": "S35 result after the network was lost.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importFailed": "Could not continue: {written} / {total} rows imported. Trying again creates no duplicates.",
+  "@importFailed": {
+    "description": "S35 result after the server or writer refused.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importRetry": "Try again",
+  "@importRetry": {
+    "description": "S35 button that continues an interrupted import."
+  },
+  "importChooseAnother": "Choose another file",
+  "@importChooseAnother": {
+    "description": "S35 button that goes back to choosing a file."
+  },
+  "importRedoTitle": "To set up again",
+  "@importRedoTitle": {
+    "description": "S35 end screen heading: what Money Manager could not export."
+  },
+  "importRedoIntro": "Money Manager does not export these. Set them up again so nothing is forgotten.",
+  "@importRedoIntro": {
+    "description": "S35 end screen text above the list of things to redo."
+  },
+  "importRedoCardSettings": "Card settings: statement and payment days of each credit or debit card",
+  "@importRedoCardSettings": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoIncludeInTotal": "Include in total: check which accounts count in the total",
+  "@importRedoIncludeInTotal": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoTransferAsExpense": "Transfer counts as expense: set it on the accounts that need it",
+  "@importRedoTransferAsExpense": {
+    "description": "S35 item to redo, opens the money accounts (S25)."
+  },
+  "importRedoInstallments": "Running installments: attach them to the card expenses (paid part is worked out for you)",
+  "@importRedoInstallments": {
+    "description": "S35 item to redo, opens the money accounts (S27)."
+  },
+  "importRedoRecurring": "Recurring transactions",
+  "@importRedoRecurring": {
+    "description": "S35 item to redo, opens S32."
+  },
+  "importRedoTemplates": "Templates",
+  "@importRedoTemplates": {
+    "description": "S35 item to redo, opens S31."
+  },
+  "importRedoBudgets": "Budgets (not available yet)",
+  "@importRedoBudgets": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoDayNotes": "Notes of a day (not available yet)",
+  "@importRedoDayNotes": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoPhotos": "Photos of transactions (not available yet)",
+  "@importRedoPhotos": {
+    "description": "S35 item to redo for a feature that is not built yet; plain text."
+  },
+  "importRedoOpen": "Open",
+  "@importRedoOpen": {
+    "description": "S35 button that opens the screen of an item to redo."
+  },
+  "importDoneAction": "Done",
+  "@importDoneAction": {
+    "description": "S35 button after a complete import."
+  },
+  "importFeeCategoryName": "Fee",
+  "@importFeeCategoryName": {
+    "description": "Name of the expense category made for the fees of imported transfers."
+  },
+  "importProblemBadDate": "The date cannot be read",
+  "@importProblemBadDate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadTime": "The time cannot be read",
+  "@importProblemBadTime": {
+    "description": "S35 row error."
+  },
+  "importProblemBadKind": "The type must be Income, Expense or Transfer",
+  "@importProblemBadKind": {
+    "description": "S35 row error."
+  },
+  "importProblemBadAmount": "The amount must be a number above 0",
+  "@importProblemBadAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadCurrency": "The currency must be a 3-letter code",
+  "@importProblemBadCurrency": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingAccount": "The account is missing",
+  "@importProblemMissingAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingToAccount": "The destination account is missing",
+  "@importProblemMissingToAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemSameAccount": "The destination is the same as the source account",
+  "@importProblemSameAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingCategory": "The category is missing",
+  "@importProblemMissingCategory": {
+    "description": "S35 row error."
+  },
+  "importProblemCurrencyMismatch": "The currency differs from the currency of the account",
+  "@importProblemCurrencyMismatch": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingRate": "The exchange rate for this currency is missing",
+  "@importProblemMissingRate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadToAmount": "The destination amount or rate cannot be used",
+  "@importProblemBadToAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadFee": "The fee must be a number above 0",
+  "@importProblemBadFee": {
+    "description": "S35 row error."
+  },
+  "importProblemBadNote": "The note is too long or there are too many tags",
+  "@importProblemBadNote": {
+    "description": "S35 row error."
+  },
+  "importProblemBadName": "The name of a new account or category is too long",
+  "@importProblemBadName": {
+    "description": "S35 row error."
+  },
+  "importProblemInvalid": "The row is not valid",
+  "@importProblemInvalid": {
+    "description": "S35 row error."
+  },
+  "importSourceMoneyManager": "Money Manager",
+  "@importSourceMoneyManager": {
+    "description": "S35 source name: the Money Manager (Realbyte) Excel export."
+  },
+  "importSourceMoneyManagerHint": "Export your data from Money Manager to an Excel file, then pick it. The file holds transactions only, so you set up the new accounts in the preview.",
+  "@importSourceMoneyManagerHint": {
+    "description": "S35 explanation under the Money Manager source."
+  },
+  "importPickExportFile": "Choose the Money Manager export",
+  "@importPickExportFile": {
+    "description": "S35 button that opens the file picker for the Money Manager source."
+  },
+  "importOtherMainCurrency": "The main currency of this file is not the household's main currency, so it cannot be imported.",
+  "@importOtherMainCurrency": {
+    "description": "S35 error for a Money Manager file with another main currency."
+  },
+  "importPreviewCheck": "{count} transfers between two currencies need a check: the received amount is worked out at the current rate",
+  "@importPreviewCheck": {
+    "description": "S35 preview: transfers whose received amount is a guess; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountSetupHeading": "Set up the new accounts",
+  "@importAccountSetupHeading": {
+    "description": "S35 Money Manager preview: heading of the new accounts setup."
+  },
+  "importAccountType": "Type",
+  "@importAccountType": {
+    "description": "S35 account setup: the type choice."
+  },
+  "importAccountCurrency": "Currency",
+  "@importAccountCurrency": {
+    "description": "S35 account setup: the currency choice."
+  },
+  "importAccountIncludeInTotal": "Count in total",
+  "@importAccountIncludeInTotal": {
+    "description": "S35 account setup: whether the balance counts in the total."
+  },
+  "importAccountSeenBalance": "Balance you see in Money Manager",
+  "@importAccountSeenBalance": {
+    "description": "S35 account setup: field for the balance seen in Money Manager."
+  },
+  "importAccountCalculated": "Balance worked out from the file: {amount}",
+  "@importAccountCalculated": {
+    "description": "S35 account setup: the balance the rows add up to; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountUnitsHint": "The file does not say for sure which currency this account uses (it may count units such as gold). Choose one.",
+  "@importAccountUnitsHint": {
+    "description": "S35 account setup: shown when the currency is not certain."
+  },
+  "importAccountGroup": "Group",
+  "@importAccountGroup": {
+    "description": "S35 account setup: the account group choice."
+  },
+  "importAccountGroupNone": "No group",
+  "@importAccountGroupNone": {
+    "description": "S35 account setup: the choice of no group."
+  },
+  "importAccountSeenInvalid": "This balance cannot be read",
+  "@importAccountSeenInvalid": {
+    "description": "S35 account setup: error under the balance field; the opening balance stays 0."
+  },
+  "importHistoryHeading": "Past imports",
+  "@importHistoryHeading": {
+    "description": "S35 heading of the list of past imports (Story 9.4)."
+  },
+  "importHistoryRow": "{count} transactions, {from} – {to}",
+  "@importHistoryRow": {
+    "description": "S35 past import row title; count, from and to (dates) are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "importHistoryAt": "Imported on {date}",
+  "@importHistoryAt": {
+    "description": "S35 past import row subtitle: the day it was imported; date is formatted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoAction": "Undo",
+  "@importUndoAction": {
+    "description": "S35 button that undoes one past import."
+  },
+  "importUndoOfflineReason": "A network connection is needed to undo",
+  "@importUndoOfflineReason": {
+    "description": "S35 reason under the disabled undo buttons while offline."
+  },
+  "importUndoConfirmTitle": "Undo this import?",
+  "@importUndoConfirmTitle": {
+    "description": "S35 undo dialog title."
+  },
+  "importUndoConfirmBody": "{count} transactions from this import will be deleted. You can import the same file again afterwards.",
+  "@importUndoConfirmBody": {
+    "description": "S35 undo dialog text; count is the number of transactions deleted, formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoProgress": "Undoing {done} / {total} transactions",
+  "@importUndoProgress": {
+    "description": "S35 progress of an undo; both numbers are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoInterrupted": "The network was lost while undoing: {done} / {total} transactions deleted.",
+  "@importUndoInterrupted": {
+    "description": "S35 message when the network was lost during an undo.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoFailed": "The undo could not go on: {done} / {total} transactions deleted.",
+  "@importUndoFailed": {
+    "description": "S35 message when an undo was refused part way.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importLeftoversHeading": "Delete what only this import used?",
+  "@importLeftoversHeading": {
+    "description": "S35 heading of the proposal after an undo."
+  },
+  "importLeftoversBody": "The accounts and categories below have no transactions left.",
+  "@importLeftoversBody": {
+    "description": "S35 text of the proposal after an undo."
+  },
+  "importLeftoversAccounts": "Accounts",
+  "@importLeftoversAccounts": {
+    "description": "S35 proposal sub-heading for accounts."
+  },
+  "importLeftoversCategories": "Categories",
+  "@importLeftoversCategories": {
+    "description": "S35 proposal sub-heading for categories."
+  },
+  "importLeftoversDelete": "Delete selected",
+  "@importLeftoversDelete": {
+    "description": "S35 proposal button that deletes the ticked items."
+  },
+  "importLeftoversKeep": "Keep them",
+  "@importLeftoversKeep": {
+    "description": "S35 proposal button that keeps everything."
+  },
+  "importLeftoversFailed": "Some items could not be deleted.",
+  "@importLeftoversFailed": {
+    "description": "S35 proposal message when a delete failed."
+  },
+  "importUndone": "The import was undone.",
+  "@importUndone": {
+    "description": "S35 message after an undo with nothing left to propose."
+  }
 }

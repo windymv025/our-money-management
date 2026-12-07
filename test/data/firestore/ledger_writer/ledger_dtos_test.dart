@@ -115,6 +115,7 @@ void main() {
         'rule_id': null,
         'rule_version': null,
         'generated_by': null,
+        'import_batch_id': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': fixedMoment,
@@ -168,6 +169,52 @@ void main() {
         };
         expect((ruleId, ruleVersion, generatedBy), ('r1', 4, 'u2'));
       }
+    });
+
+    test('writes and reads the import batch of an imported transaction', () {
+      for (final kind in TransactionKind.values) {
+        final transaction = switch (kind) {
+          TransactionKind.income => income(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.import,
+          ),
+          TransactionKind.expense => expense(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.import,
+          ),
+          TransactionKind.transfer => transfer(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.import,
+          ),
+        }.copyWith(importBatchId: 'batch-1');
+        final map = TransactionDto.fromTransaction(
+          transaction,
+          accountId: 'A',
+          toAccountId: kind == TransactionKind.transfer ? 'B' : null,
+          stamp: _stamp(),
+        ).toMap();
+        expect(map['origin'], 'import');
+        expect(map['import_batch_id'], 'batch-1');
+        final read = _ok(TransactionDto.fromMap(map));
+        expect(read.extra, isEmpty, reason: 'the field is known');
+        final back = _ok(read.toTransaction(AccountRef.owned));
+        expect(back.importBatchId, 'batch-1');
+      }
+      expect(
+        _ok(
+          TransactionDto.fromMap(
+            {...expenseDto.toMap()}..remove('import_batch_id'),
+          ),
+        ).importBatchId,
+        isNull,
+      );
+      expect(
+        TransactionDto.fromMap({...expenseDto.toMap(), 'import_batch_id': 7}),
+        isA<Err<TransactionDto, Failure>>(),
+      );
     });
 
     test('a document without rule fields reads them as null; a wrong type is '

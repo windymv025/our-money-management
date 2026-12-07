@@ -16,7 +16,9 @@ import 'package:our_money/presentation/auth/delete_account_flow.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
+import 'package:our_money/presentation/import_export/import_controller.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_controller.dart';
@@ -218,9 +220,10 @@ Future<void> showSaveFailure(
   );
 }
 
-/// "Dữ liệu" and its row "Xuất Excel, CSV, JSON" (`settings-export`),
+/// "Dữ liệu", its row "Xuất Excel, CSV, JSON" (`settings-export`),
 /// which opens the export sheet with JSON offered (Story 5.2) and the
-/// book's range as "Kỳ đang xem"; nothing while no household is open.
+/// book's range as "Kỳ đang xem", and for the owner "Nhập từ file"
+/// (`settings-import`, S35, Story 9.1); nothing while no household is open.
 class _DataSection extends ConsumerWidget {
   const new();
 
@@ -228,6 +231,7 @@ class _DataSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final range = ref.watch(bookViewProvider.select((view) => view?.range));
     if (range == null) return const SizedBox.shrink();
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
@@ -286,6 +290,14 @@ class _DataSection extends ConsumerWidget {
             ),
           ),
         ),
+        if (canImport(household))
+          _LinkRow(
+            key: const ValueKey('settings-import'),
+            icon: Symbols.file_upload_rounded,
+            label: l10n.settingsImportRow,
+            trailing: Symbols.chevron_right_rounded,
+            onTap: () => unawaited(context.push(AppRoutes.importFile)),
+          ),
       ],
     );
   }
