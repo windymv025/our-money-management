@@ -356,9 +356,20 @@ void main() {
             const Offset(0, 5000),
           );
           await tester.pumpAndSettle();
+          // The chart sits above the buttons: centre them, clear of the bars.
+          await Scrollable.ensureVisible(
+            tester.element(find.text(lengthened(strings.moneyAccountsReorder))),
+            alignment: 0.5,
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text(lengthened(strings.moneyAccountsReorder)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 5000),
+          );
+          await tester.pumpAndSettle();
           expect(
             find.text(lengthened(strings.moneyAccountsReorderDone)),
             findsOneWidget,

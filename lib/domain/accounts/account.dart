@@ -19,7 +19,34 @@ enum AccountType {
   eWallet('e_wallet'),
 
   /// A fund (Quỹ).
-  fund('fund');
+  fund('fund'),
+
+  /// A credit card (Thẻ tín dụng): its spending makes the balance negative.
+  creditCard('credit_card'),
+
+  /// A loan (Khoản vay).
+  loan('loan'),
+
+  /// An overdraft (Thấu chi): its balance may go negative.
+  overdraft('overdraft'),
+
+  /// Savings (Tiết kiệm).
+  savings('savings'),
+
+  /// An investment (Đầu tư).
+  investment('investment'),
+
+  /// Insurance (Bảo hiểm).
+  insurance('insurance'),
+
+  /// Real estate (Bất động sản).
+  realEstate('real_estate'),
+
+  /// Money lent to someone (Cho vay).
+  lent('lent'),
+
+  /// Money borrowed from someone (Đi vay).
+  borrowed('borrowed');
 
   new(this.wireName);
 
@@ -34,6 +61,15 @@ enum AccountType {
     return null;
   }
 }
+
+/// The types whose account can count a transfer into it as an expense
+/// (Story 7.7, FR-50).
+const Set<AccountType> accountTypesCountingTransfers = {
+  AccountType.savings,
+  AccountType.insurance,
+  AccountType.investment,
+  AccountType.loan,
+};
 
 /// Who can see an account (AD-4).
 @freezed
@@ -67,8 +103,27 @@ abstract class Account with _$Account {
     /// For a debit card: the bank account its transactions draw on.
     String? linkedAccountId,
 
+    /// For a credit card: the account its payments come from.
+    String? payingAccountId,
+
+    /// For a credit card: the day of month the statement closes (1 to 31).
+    int? statementDay,
+
+    /// For a credit card: the day of month the payment is due (1 to 31).
+    int? dueDay,
+
     /// Whether the balance counts in the household's total assets.
     @Default(true) bool includeInTotal,
+
+    /// For savings, insurance, investment and loan: whether a transfer into
+    /// the account counts as an expense (Story 7.7, FR-50).
+    @Default(false) bool transferAsExpense,
+
+    /// For an account in a secondary currency: the rate to the main currency
+    /// (`fx_to_main`, a decimal string) at the moment the account was
+    /// created, which converts its opening balance (Story 7.8); `null` for
+    /// an account in the main currency.
+    String? initialFxToMain,
 
     /// Whether the account is hidden from the pickers for new transactions.
     /// Its transactions still show and still count.

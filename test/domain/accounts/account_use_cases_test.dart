@@ -9,10 +9,13 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
@@ -105,13 +108,17 @@ final class _Env {
     for (final operation in writer.calls.last) ...operation.changes,
   ];
 
-  Future<Result<void, Failure>> save(AccountDraft draft, {String? accountId}) =>
-      useCases.saveAccount(
-        snapshot: snapshot,
-        draft: draft,
-        mainCurrency: 'VND',
-        accountId: accountId,
-      );
+  Future<Result<void, Failure>> save(
+    AccountDraft draft, {
+    String? accountId,
+    Map<String, String> rates = const {},
+  }) => useCases.saveAccount(
+    snapshot: snapshot,
+    draft: draft,
+    mainCurrency: 'VND',
+    rates: rates,
+    accountId: accountId,
+  );
 
   /// Creates an account through the use case and returns its ID.
   Future<String> create(AccountDraft draft) async {
@@ -331,6 +338,207 @@ void main() {
       expect(env.snapshot.account(card)!.name, 'Thẻ mới');
     });
 
+    group('a credit card (Story 7.1)', () {
+      AccountDraft card(
+        String? paying, {
+        int? statementDay = 20,
+        int? dueDay = 5,
+        bool includeInTotal = true,
+      }) => AccountDraft(
+        type: AccountType.creditCard,
+        name: 'Visa',
+        group: const NewDefaultGroup('Thẻ tín dụng'),
+        payingAccountId: paying,
+        statementDay: statementDay,
+        dueDay: dueDay,
+        includeInTotal: includeInTotal,
+      );
+
+      test('is saved shared, in the main currency, with its three fields '
+          'and its own default group', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final id = await env.create(card(bank, includeInTotal: false));
+        final stored = env.snapshot.account(id)!;
+        expect(stored.type, AccountType.creditCard);
+        expect(stored.payingAccountId, bank);
+        expect(stored.statementDay, 20);
+        expect(stored.dueDay, 5);
+        expect(stored.currency, 'VND');
+        expect(stored.visibility, isA<SharedVisibility>());
+        expect(stored.includeInTotal, isFalse);
+        expect(
+          env.snapshot.accountGroup(stored.groupId!)!.defaultForType,
+          AccountType.creditCard,
+        );
+        final doc = env.doc('accounts/$id')!;
+        expect(doc['paying_account_id'], bank);
+        expect(doc['statement_day'], 20);
+        expect(doc['due_day'], 5);
+      });
+
+      test('needs a paying account and days from 1 to 31', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final calls = env.writer.calls.length;
+        for (final draft in [
+          card(null),
+          card(bank, statementDay: null),
+          card(bank, statementDay: 0),
+          card(bank, dueDay: 32),
+          card(bank, dueDay: null),
+        ]) {
+          expect(
+            await env.save(draft),
+            const Err<void, Failure>(InvalidDataFailure()),
+          );
+        }
+        expect(env.writer.calls, hasLength(calls));
+      });
+
+      test('refuses a paying account that is unknown, a fund, deleted or '
+          'hidden', () async {
+        expect(
+          await env.save(card('nope')),
+          const Err<void, Failure>(NotFoundFailure()),
+        );
+        final fund = await env.create(
+          const AccountDraft(
+            type: AccountType.fund,
+            name: 'Quỹ',
+            group: NewDefaultGroup('Quỹ'),
+          ),
+        );
+        expect(
+          await env.save(card(fund)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final bank = await env.create(_bank('Techcombank'));
+        final groupId = env.snapshot.account(bank)!.groupId!;
+        final gone = await env.create(
+          _bank('Cũ', group: ExistingGroup(groupId)),
+        );
+        expect(
+          await env.useCases.deleteAccount(env.snapshot, gone),
+          const Ok<void, Failure>(null),
+        );
+        expect(
+          await env.save(card(gone)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        final hidden = await env.create(
+          AccountDraft(
+            type: AccountType.bank,
+            name: 'Ẩn',
+            group: ExistingGroup(groupId),
+            hidden: true,
+          ),
+        );
+        expect(
+          await env.save(card(hidden)),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      });
+
+      test('an edit changes the paying account and the days, not the '
+          'type', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final cash = await env.create(
+          const AccountDraft(
+            type: AccountType.cash,
+            name: 'Ví',
+            group: NewDefaultGroup('Tiền mặt'),
+          ),
+        );
+        final id = await env.create(card(bank));
+        final groupId = env.snapshot.account(id)!.groupId!;
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.creditCard,
+              name: 'Visa',
+              group: ExistingGroup(groupId),
+              payingAccountId: cash,
+              statementDay: 31,
+              dueDay: 15,
+            ),
+            accountId: id,
+          ),
+          const Ok<void, Failure>(null),
+        );
+        final stored = env.snapshot.account(id)!;
+        expect(stored.payingAccountId, cash);
+        expect(stored.statementDay, 31);
+        expect(stored.dueDay, 15);
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.bank,
+              name: 'Visa',
+              group: ExistingGroup(groupId),
+            ),
+            accountId: id,
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+      });
+
+      test('keeps its statement day while a plan runs on it', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final id = await env.create(card(bank));
+        final groupId = env.snapshot.account(id)!.groupId!;
+        seedInstallmentPlan(
+          env.server,
+          InstallmentPlan(
+            id: 'plan1',
+            transactionId: 'tx1',
+            cardAccountId: id,
+            n: 6,
+            startCycle: CalendarDay(2027, 3, 20),
+            partAmount: const Money(2000000, 'VND'),
+          ),
+          householdId: 'h1',
+        );
+        await env.store.watch().firstWhere(
+          (state) => state.snapshot.installmentPlans.isNotEmpty,
+        );
+        AccountDraft withDay(int day) => AccountDraft(
+          type: AccountType.creditCard,
+          name: 'Visa',
+          group: ExistingGroup(groupId),
+          payingAccountId: bank,
+          statementDay: day,
+          dueDay: 5,
+        );
+        expect(
+          await env.save(withDay(25), accountId: id),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(
+          await env.save(withDay(20), accountId: id),
+          const Ok<void, Failure>(null),
+        );
+      });
+
+      test('is never private', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final calls = env.writer.calls.length;
+        expect(
+          await env.save(
+            AccountDraft(
+              type: AccountType.creditCard,
+              name: 'Visa',
+              group: const NewDefaultGroup('Thẻ tín dụng'),
+              payingAccountId: bank,
+              statementDay: 20,
+              dueDay: 5,
+              private: true,
+            ),
+          ),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(env.writer.calls, hasLength(calls));
+      });
+    });
+
     test('refuses a bad name or group name, and writes nothing', () async {
       for (final draft in [
         _bank('   '),
@@ -399,6 +607,75 @@ void main() {
       expect(edited.initialBalance, vnd(-300000));
       expect(edited.currency, 'VND');
       expect(env.snapshot.account(b)!.sortOrder, 1);
+    });
+  });
+
+  group('Story 7.5 account types', () {
+    const newTypes = [
+      AccountType.loan,
+      AccountType.overdraft,
+      AccountType.savings,
+      AccountType.investment,
+      AccountType.insurance,
+      AccountType.realEstate,
+      AccountType.lent,
+      AccountType.borrowed,
+    ];
+
+    test('wire names round trip', () {
+      const wire = {
+        AccountType.loan: 'loan',
+        AccountType.overdraft: 'overdraft',
+        AccountType.savings: 'savings',
+        AccountType.investment: 'investment',
+        AccountType.insurance: 'insurance',
+        AccountType.realEstate: 'real_estate',
+        AccountType.lent: 'lent',
+        AccountType.borrowed: 'borrowed',
+      };
+      for (final type in newTypes) {
+        expect(type.wireName, wire[type]);
+        expect(AccountType.fromWire(wire[type]), type);
+      }
+      expect(AccountType.fromWire('nonsense'), isNull);
+    });
+
+    test('the form offers every new type before the fund', () {
+      expect(creatableAccountTypes, containsAll(newTypes));
+      expect(creatableAccountTypes.last, AccountType.fund);
+    });
+
+    for (final type in newTypes) {
+      test('${type.wireName} saves in its default group with a negative '
+          'opening balance that counts in the total', () async {
+        final id = await env.create(
+          AccountDraft(
+            type: type,
+            name: 'A',
+            initialBalance: -50000000,
+            group: const NewDefaultGroup('G'),
+          ),
+        );
+        final stored = env.doc('accounts/$id')!;
+        expect(stored['type'], type.wireName);
+        final groupId = stored['group_id']! as String;
+        expect(
+          env.doc('account_groups/$groupId')!['default_for_type'],
+          type.wireName,
+        );
+        expect(accountBalances(env.snapshot)[id]!.minor, -50000000);
+      });
+    }
+
+    test('an empty name is refused', () async {
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.loan,
+          name: '  ',
+          group: NewDefaultGroup('G'),
+        ),
+      );
+      expect(result, isA<Err<void, Failure>>());
     });
   });
 
@@ -1348,6 +1625,133 @@ void main() {
         const Err<void, Failure>(NotFoundFailure()),
       );
       expect(env.writer.calls, isEmpty);
+    });
+  });
+
+  group('transfer as expense (Story 7.7)', () {
+    test('is saved for insurance and dropped for a bank account', () async {
+      final env = _Env();
+      final insurance = await env.create(
+        const AccountDraft(
+          type: AccountType.insurance,
+          name: 'Bảo hiểm',
+          group: NewDefaultGroup('Bảo hiểm'),
+          transferAsExpense: true,
+        ),
+      );
+      final bank = await env.create(
+        const AccountDraft(
+          type: AccountType.bank,
+          name: 'Bank',
+          group: NewDefaultGroup('Ngân hàng'),
+          transferAsExpense: true,
+        ),
+      );
+      expect(env.doc('accounts/$insurance')!['transfer_as_expense'], isTrue);
+      expect(env.doc('accounts/$bank')!['transfer_as_expense'], isFalse);
+    });
+  });
+
+  group('secondary currency (Story 7.8)', () {
+    const usd = AccountDraft(
+      type: AccountType.cash,
+      name: 'Ví đô',
+      group: NewDefaultGroup('Tiền mặt'),
+      initialBalance: 15000,
+      currency: 'USD',
+    );
+
+    test('a new account keeps the current rate beside its currency', () async {
+      final env = _Env();
+      expect(
+        await env.save(usd, rates: {'USD': '25000.5'}),
+        const Ok<void, Failure>(null),
+      );
+      final account = (env.lastChanges.last as AccountChange).after;
+      expect(account.currency, 'USD');
+      expect(account.initialFxToMain, '25000.5');
+      final stored = env.doc('accounts/${account.id}')!;
+      expect(stored['currency'], 'USD');
+      expect(stored['initial_balance'], 15000);
+      expect(stored['initial_fx_to_main'], '25000.5');
+    });
+
+    test('a currency without a rate is refused and writes nothing', () async {
+      final env = _Env();
+      expect(
+        await env.save(usd),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(env.writer.calls, isEmpty);
+    });
+
+    test('an unknown currency is refused', () async {
+      final env = _Env();
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.cash,
+          name: 'Ví',
+          group: NewDefaultGroup('Tiền mặt'),
+          currency: 'JPY',
+        ),
+        rates: {'JPY': '170'},
+      );
+      expect(result, const Err<void, Failure>(InvalidDataFailure()));
+    });
+
+    test('the main currency is a plain account with no rate', () async {
+      final env = _Env();
+      final id = await env.create(
+        const AccountDraft(
+          type: AccountType.cash,
+          name: 'Ví',
+          group: NewDefaultGroup('Tiền mặt'),
+          currency: 'VND',
+        ),
+      );
+      expect(env.doc('accounts/$id')!['currency'], 'VND');
+      expect(env.doc('accounts/$id')!['initial_fx_to_main'], isNull);
+    });
+
+    test('a fund ignores the currency', () async {
+      final env = _Env();
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.fund,
+          name: 'Quỹ',
+          group: NewDefaultGroup('Quỹ'),
+          currency: 'USD',
+        ),
+        rates: {'USD': '25000'},
+      );
+      expect(result, const Ok<void, Failure>(null));
+      final fund = (env.lastChanges.last as AccountChange).after;
+      expect(fund.currency, 'VND');
+      expect(fund.initialFxToMain, isNull);
+    });
+
+    test('editing keeps the currency and the rate of creation', () async {
+      final env = _Env();
+      await env.save(usd, rates: {'USD': '25000'});
+      final id = (env.lastChanges.last as AccountChange).after.id;
+      expect(
+        await env.save(
+          const AccountDraft(
+            type: AccountType.cash,
+            name: 'Ví đô mới',
+            group: NewDefaultGroup('Tiền mặt'),
+            initialBalance: 20000,
+            currency: 'EUR',
+          ),
+          accountId: id,
+          rates: {'USD': '26000', 'EUR': '27000'},
+        ),
+        const Ok<void, Failure>(null),
+      );
+      final after = env.snapshot.account(id)!;
+      expect(after.currency, 'USD');
+      expect(after.initialFxToMain, '25000');
+      expect(after.initialBalance.minor, 20000);
     });
   });
 }

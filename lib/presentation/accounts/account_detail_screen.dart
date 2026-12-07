@@ -7,15 +7,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/household/permissions.dart';
+import 'package:our_money/domain/installments/installment_use_cases.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_type_labels.dart';
@@ -29,6 +33,10 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/installments/installment_actions.dart';
+import 'package:our_money/presentation/installments/installment_widgets.dart';
+import 'package:our_money/presentation/record/open_record_form.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
@@ -192,7 +200,13 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
     final labels = _Labels(l10n, language, startDay, account.currency);
 
     final header = <Widget>[
-      _AccountHeader(account: account, snapshot: snapshot, language: language),
+      _AccountHeader(
+        account: account,
+        snapshot: snapshot,
+        language: language,
+        today: today,
+        canPay: current.can(HouseholdPermission.recordTransactions),
+      ),
       if (canManage) ...[
         const SizedBox(height: AppSpacing.spaceSm),
         Wrap(
@@ -458,17 +472,24 @@ class _AccountHeader extends StatelessWidget {
     required this.account,
     required this.snapshot,
     required this.language,
+    required this.today,
+    required this.canPay,
   });
 
   final Account account;
   final LedgerSnapshot snapshot;
   final AppLanguage language;
+  final CalendarDay today;
+
+  /// Whether the member may record transfers (the "Trả" button).
+  final bool canPay;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final isCard = account.type == AccountType.debitCard;
+    final isCredit = account.type == AccountType.creditCard;
     final linkedId = account.linkedAccountId;
     final linkedName = linkedId == null
         ? null
@@ -525,7 +546,31 @@ class _AccountHeader extends StatelessWidget {
             ),
           ],
         ),
-        if (!isCard) ...[
+        if (isCredit) ...[
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardDebt(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardDue(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+            today: today,
+            canPay: canPay,
+          ),
+          const SizedBox(height: AppSpacing.spaceSmMd),
+          _CreditCardBlock(account: account, snapshot: snapshot),
+          _RunningInstallments(
+            account: account,
+            snapshot: snapshot,
+            language: language,
+            today: today,
+            canRecord: canPay,
+          ),
+        ] else if (!isCard) ...[
           const SizedBox(height: AppSpacing.spaceSmMd),
           MergeSemantics(
             child: Column(
@@ -546,6 +591,301 @@ class _AccountHeader extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Dư nợ" of a credit card (Story 7.1): the unpaid card spending, the
+/// balance sign-flipped and unsigned, in neutral text, with an explanation.
+/// The accounts list still shows the signed balance.
+class _CreditCardDebt extends StatelessWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final debt = creditCardDebt(accountBalance(account, snapshot));
+    return Column(
+      key: const ValueKey('account-detail-debt'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.creditCardDebtLabel,
+                style: AppTypography.labelMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              MoneyText(
+                debt,
+                language: language,
+                style: AppTypography.currencyDisplay.copyWith(
+                  color: colors.onSurface,
+                ),
+                semanticsLabel: spokenMoney(l10n, language, debt),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space2xs),
+        Text(
+          debt.minor == 0
+              ? l10n.creditCardDebtNone
+              : l10n.creditCardDebtExplain,
+          key: const ValueKey('account-detail-debt-explain'),
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Số phải trả" of a credit card (Story 7.2): what is still to pay for the
+/// last closed statement, with its cycle, spending and due date, and the
+/// button "Trả (amount) từ (account)" that opens S11 as a transfer from the
+/// paying account to the card. Nothing without a statement day and due day.
+class _CreditCardDue extends StatelessWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+    required this.today,
+    required this.canPay,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+  final CalendarDay today;
+  final bool canPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final statement = creditCardStatement(account, snapshot, today);
+    if (statement == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final due = statement.amountDue;
+    String day(CalendarDay d) => formatDay(d.year, d.month, d.day, language);
+    final payingId = account.payingAccountId;
+    final paying = payingId == null ? null : snapshot.account(payingId);
+    final showPay =
+        canPay && due.minor > 0 && paying != null && paying.deletedAt == null;
+    return Column(
+      key: const ValueKey('account-detail-due'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.creditCardDueLabel,
+                style: AppTypography.labelMd.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              MoneyText(
+                due,
+                language: language,
+                style: AppTypography.currencyDisplay.copyWith(
+                  color: colors.onSurface,
+                ),
+                semanticsLabel: spokenMoney(l10n, language, due),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space2xs),
+        Text(
+          due.minor == 0
+              ? l10n.creditCardDueNone(day(statement.cycleEnd))
+              : l10n.creditCardDueExplain(
+                  day(statement.cycleStart),
+                  day(statement.cycleEnd),
+                  formatMoney(statement.spend, language),
+                  day(statement.dueDate),
+                ),
+          key: const ValueKey('account-detail-due-explain'),
+          style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+        ),
+        if (statement.paid.minor > 0 && due.minor > 0)
+          Text(
+            l10n.creditCardDuePart(
+              formatMoney(statement.paid, language),
+              day(statement.cycleEnd),
+            ),
+            key: const ValueKey('account-detail-due-paid'),
+            style: AppTypography.bodySm.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        if (showPay) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          FilledButton.icon(
+            key: const ValueKey('account-detail-pay'),
+            onPressed: () => unawaited(
+              openRecordForm(
+                context,
+                kind: TransactionKind.transfer,
+                transferPrefill: TransferPrefill(
+                  fromAccountId: paying.id,
+                  toAccountId: account.id,
+                  amountMinor: due.minor,
+                ),
+              ),
+            ),
+            icon: const Icon(Symbols.payments_rounded),
+            label: Text(
+              l10n.creditCardPayButton(formatMoney(due, language), paying.name),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The read-only "Thẻ" block of a credit card: paying account, statement
+/// day and due day. They are edited in S25.
+class _CreditCardBlock extends StatelessWidget {
+  const new({required this.account, required this.snapshot});
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final payingId = account.payingAccountId;
+    final payingName = payingId == null
+        ? null
+        : snapshot.account(payingId)?.name;
+    final statementDay = account.statementDay;
+    final dueDay = account.dueDay;
+    final style = AppTypography.bodyMd.copyWith(color: colors.onSurface);
+    return DecoratedBox(
+      key: const ValueKey('account-detail-card-block'),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+        boxShadow: context.appElevation.level1,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.creditCardBlockTitle,
+                style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
+            Text(
+              l10n.creditCardBlockPaying(
+                payingName ?? l10n.creditCardBlockPayingGone,
+              ),
+              key: const ValueKey('account-detail-card-paying'),
+              style: style,
+            ),
+            if (statementDay != null)
+              Text(
+                l10n.creditCardBlockStatement('$statementDay'),
+                key: const ValueKey('account-detail-card-statement'),
+                style: style,
+              ),
+            if (dueDay != null)
+              Text(
+                l10n.creditCardBlockDue('$dueDay'),
+                key: const ValueKey('account-detail-card-due'),
+                style: style,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Trả góp đang chạy" of a credit card (Story 7.3): the installments with a
+/// part still to close, each as "đã trả x/n · Còn lại X trên Y". Nothing
+/// shows when the card has none.
+class _RunningInstallments extends ConsumerWidget {
+  const new({
+    required this.account,
+    required this.snapshot,
+    required this.language,
+    required this.today,
+    required this.canRecord,
+  });
+
+  final Account account;
+  final LedgerSnapshot snapshot;
+  final AppLanguage language;
+  final CalendarDay today;
+  final bool canRecord;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final running = runningInstallments(account, snapshot, today);
+    final canAttach =
+        canRecord && attachableExpenses(account, snapshot).isNotEmpty;
+    if (running.isEmpty && !canAttach) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('account-detail-installments'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.spaceSmMd),
+        if (running.isNotEmpty)
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.installmentRunningTitle,
+              style: AppTypography.labelLg.copyWith(color: colors.onSurface),
+            ),
+          ),
+        for (final entry in running) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          InstallmentBlock(
+            entry: entry,
+            language: language,
+            showTitle: false,
+            canChange: canRecord,
+          ),
+        ],
+        if (canAttach) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              key: const ValueKey('account-detail-add-installment'),
+              onPressed: () => unawaited(
+                pickAttachInstallmentExpense(context, ref, card: account),
+              ),
+              icon: const Icon(Symbols.calendar_month_rounded),
+              label: Text(l10n.installmentAttach),
             ),
           ),
         ],

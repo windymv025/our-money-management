@@ -26,8 +26,23 @@ abstract final class AccountFields {
   /// `linked_account_id`: see [AccountDto.linkedAccountId].
   static const String linkedAccountId = 'linked_account_id';
 
+  /// `paying_account_id`: see [AccountDto.payingAccountId].
+  static const String payingAccountId = 'paying_account_id';
+
+  /// `statement_day`: see [AccountDto.statementDay].
+  static const String statementDay = 'statement_day';
+
+  /// `due_day`: see [AccountDto.dueDay].
+  static const String dueDay = 'due_day';
+
   /// `include_in_total`: see [AccountDto.includeInTotal].
   static const String includeInTotal = 'include_in_total';
+
+  /// `transfer_as_expense`: see [AccountDto.transferAsExpense].
+  static const String transferAsExpense = 'transfer_as_expense';
+
+  /// `initial_fx_to_main`: see [AccountDto.initialFxToMain].
+  static const String initialFxToMain = 'initial_fx_to_main';
 
   /// `hidden`: see [AccountDto.hidden].
   static const String hidden = 'hidden';
@@ -44,7 +59,12 @@ abstract final class AccountFields {
     currency,
     groupId,
     linkedAccountId,
+    payingAccountId,
+    statementDay,
+    dueDay,
     includeInTotal,
+    transferAsExpense,
+    initialFxToMain,
     hidden,
     sortOrder,
     LedgerFields.deletedAt,
@@ -75,8 +95,13 @@ final class AccountDto {
     required this.hidden,
     required this.stamp,
     this.sortOrder = 0,
+    this.transferAsExpense = false,
     this.groupId,
     this.linkedAccountId,
+    this.payingAccountId,
+    this.statementDay,
+    this.dueDay,
+    this.initialFxToMain,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -98,7 +123,12 @@ final class AccountDto {
     currency: account.currency,
     groupId: account.groupId,
     linkedAccountId: account.linkedAccountId,
+    payingAccountId: account.payingAccountId,
+    statementDay: account.statementDay,
+    dueDay: account.dueDay,
     includeInTotal: account.includeInTotal,
+    transferAsExpense: account.transferAsExpense,
+    initialFxToMain: account.initialFxToMain,
     hidden: account.hidden,
     sortOrder: account.sortOrder,
     deletedAt: account.deletedAt?.toUtc(),
@@ -123,7 +153,13 @@ final class AccountDto {
       currency: reader.string(AccountFields.currency),
       groupId: reader.optionalString(AccountFields.groupId),
       linkedAccountId: reader.optionalString(AccountFields.linkedAccountId),
+      payingAccountId: reader.optionalString(AccountFields.payingAccountId),
+      statementDay: reader.optionalInteger(AccountFields.statementDay),
+      dueDay: reader.optionalInteger(AccountFields.dueDay),
       includeInTotal: reader.boolean(AccountFields.includeInTotal),
+      transferAsExpense:
+          reader.optionalBoolean(AccountFields.transferAsExpense) ?? false,
+      initialFxToMain: reader.optionalString(AccountFields.initialFxToMain),
       hidden: reader.boolean(AccountFields.hidden),
       sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
@@ -167,8 +203,26 @@ final class AccountDto {
   /// The bank account of a debit card, or `null`.
   final String? linkedAccountId;
 
+  /// The paying account of a credit card, or `null`.
+  final String? payingAccountId;
+
+  /// The statement day of a credit card, or `null`.
+  final int? statementDay;
+
+  /// The due day of a credit card, or `null`.
+  final int? dueDay;
+
   /// Whether the balance counts in the total assets.
   final bool includeInTotal;
+
+  /// Whether a transfer into the account counts as an expense. A missing
+  /// field (written before Story 7.7) reads as `false`.
+  final bool transferAsExpense;
+
+  /// The rate to the main currency when the account was created, for an
+  /// account in a secondary currency (Story 7.8); `null` otherwise, and
+  /// for a document written before Story 7.8.
+  final String? initialFxToMain;
 
   /// Whether the account is hidden from the pickers.
   final bool hidden;
@@ -202,7 +256,12 @@ final class AccountDto {
     AccountFields.currency: currency,
     AccountFields.groupId: groupId,
     AccountFields.linkedAccountId: linkedAccountId,
+    AccountFields.payingAccountId: payingAccountId,
+    AccountFields.statementDay: statementDay,
+    AccountFields.dueDay: dueDay,
     AccountFields.includeInTotal: includeInTotal,
+    AccountFields.transferAsExpense: transferAsExpense,
+    AccountFields.initialFxToMain: initialFxToMain,
     AccountFields.hidden: hidden,
     AccountFields.sortOrder: sortOrder,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
@@ -221,7 +280,12 @@ final class AccountDto {
     visibility: visibility,
     groupId: groupId,
     linkedAccountId: linkedAccountId,
+    payingAccountId: payingAccountId,
+    statementDay: statementDay,
+    dueDay: dueDay,
     includeInTotal: includeInTotal,
+    transferAsExpense: transferAsExpense,
+    initialFxToMain: initialFxToMain,
     hidden: hidden,
     sortOrder: sortOrder,
     deletedAt: deletedAt,

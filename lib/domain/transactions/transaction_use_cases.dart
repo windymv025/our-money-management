@@ -6,13 +6,16 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -36,7 +39,23 @@ final class TransactionDraft {
     required this.occurredAt,
     this.note = '',
     this.tags = const [],
+    this.installmentCount,
+    this.mainCurrency,
+    this.rates = const {},
+    this.fxToMain,
   });
+
+  /// The household's main currency (Story 7.9); `null` leaves rates out: no
+  /// rate is stored.
+  final String? mainCurrency;
+
+  /// The household's current rates by currency code, used when [fxToMain]
+  /// is not set.
+  final Map<String, String> rates;
+
+  /// The rate typed for this transaction, for an account in a currency other
+  /// than [mainCurrency]; `null` takes the current rate of the currency.
+  final String? fxToMain;
 
   /// Income or expense; a transfer is not recorded here.
   final TransactionKind kind;
@@ -62,6 +81,28 @@ final class TransactionDraft {
 
   /// The tags as typed; trimmed, blanks and repeats dropped when recorded.
   final List<String> tags;
+
+  /// The number of installments (Trả góp, Story 7.3), 2 to 60, of an
+  /// expense on a credit card; `null` for none.
+  final int? installmentCount;
+}
+
+/// The rate an income or expense on [account] stores for [draft]: `null`
+/// for an account in the main currency (or a draft without
+/// [TransactionDraft.mainCurrency]), otherwise the rate typed, then [keep] (the
+/// rate a stored transaction has), then the current one; [InvalidDataFailure]
+/// when that is not a valid rate.
+Result<String?, Failure> entryRateOf(
+  Account account,
+  TransactionDraft draft, {
+  String? keep,
+}) {
+  final main = draft.mainCurrency;
+  if (main == null || account.currency == main) return const Ok(null);
+  final rate = normalizeRateInput(
+    draft.fxToMain ?? keep ?? draft.rates[account.currency] ?? '',
+  );
+  return rate == null ? const Err(InvalidDataFailure()) : Ok(rate);
 }
 
 /// The category kind that goes with a transaction of [kind], or `null` for
@@ -157,10 +198,16 @@ Account? pickableAccount(LedgerSnapshot snapshot, String id) {
 /// - the account cannot take new transactions ([pickableAccounts]);
 /// - the category is missing, deleted, hidden (or under a hidden parent),
 ///   or of the other kind;
-/// - the amount is zero, or in another currency than the account.
+/// - the amount is zero, or in another currency than the account;
+/// - an installment count is set (Story 7.3) but it is not 2 to 60, the
+///   transaction is not an expense above 0, the account is not a shared
+///   credit card with a statement day, or a plan could not be made.
 ///
 /// The note is trimmed, the tags trimmed without blanks and repeats. The
-/// writer stamps the creator, the times of the write and the zone.
+/// writer stamps the creator, the times of the write and the zone. With an
+/// installment count, the expense for the full amount and its
+/// [InstallmentPlan] are written in the same batch, and no transaction is
+/// made per part.
 final class RecordTransaction {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
   /// of new transactions (UUID v7 by default).
@@ -184,6 +231,9 @@ final class RecordTransaction {
         draft.amount.minor == 0) {
       return const Err(InvalidDataFailure());
     }
+    final rate = entryRateOf(account, draft);
+    if (rate is Err<String?, Failure>) return Err(rate.error);
+    final fxToMain = (rate as Ok<String?, Failure>).value;
     final id = (_newId ?? newId)();
     final occurredAt = draft.occurredAt.toUtc();
     final note = draft.note.trim();
@@ -203,6 +253,7 @@ final class RecordTransaction {
         editedAt: occurredAt,
         note: note,
         tags: tags,
+        fxToMain: fxToMain,
       ),
       _ => Transaction.expense(
         id: id,
@@ -217,18 +268,55 @@ final class RecordTransaction {
         editedAt: occurredAt,
         note: note,
         tags: tags,
+        fxToMain: fxToMain,
       ),
     };
     if (validateTransaction(transaction).isErr) {
       return const Err(InvalidDataFailure());
     }
+    final plan = _planOf(draft, account, id);
+    if (draft.installmentCount != null && plan == null) {
+      return const Err(InvalidDataFailure());
+    }
     final result = await _writer.write([
-      LedgerOperation(TransactionChange.create(transaction)),
+      LedgerOperation(
+        TransactionChange.create(transaction),
+        companions: [if (plan != null) InstallmentPlanChange.create(plan)],
+      ),
     ]);
     return switch (result) {
       Err(:final error) => Err(error),
       Ok(:final value) => Ok(_written(value, id) ?? transaction),
     };
+  }
+
+  /// The plan of the expense [transactionId] for [draft], or `null` when the
+  /// draft has no installment count or the plan cannot be made.
+  InstallmentPlan? _planOf(
+    TransactionDraft draft,
+    Account account,
+    String transactionId,
+  ) {
+    final count = draft.installmentCount;
+    final statementDay = account.statementDay;
+    if (count == null ||
+        draft.kind != TransactionKind.expense ||
+        draft.amount.minor <= 0 ||
+        account.type != AccountType.creditCard ||
+        account.visibility is! SharedVisibility ||
+        !isValidInstallmentCount(count) ||
+        !isValidCreditCardDay(statementDay)) {
+      return null;
+    }
+    final plan = InstallmentPlan(
+      id: (_newId ?? newId)(),
+      transactionId: transactionId,
+      cardAccountId: account.id,
+      n: count,
+      startCycle: installmentStartCycle(draft.occurredOn, statementDay!),
+      partAmount: installmentPartAmount(draft.amount, count),
+    );
+    return validateInstallmentPlan(plan).isOk ? plan : null;
   }
 
   /// The transaction [id] as the writer stamped it in [batches].
@@ -306,14 +394,38 @@ final class UpdateTransaction {
         draft.amount.minor == 0) {
       return const Err(InvalidDataFailure());
     }
+    // A running installment plan holds the card, the purchase cycle and the
+    // part amount; an edit that moves any of them would leave it stale.
+    final plan = snapshot.planOfTransaction(before.id);
+    if (plan != null &&
+        (account.id != plan.cardAccountId ||
+            draft.amount.minor != before.amount.minor ||
+            draft.amount.currency != before.amount.currency ||
+            draft.occurredOn != before.occurredOn)) {
+      return const Err(InvalidDataFailure());
+    }
     final accountRef = switch (keptAccount) {
       Owned(:final accountId) when accountId == account.id => keptAccount,
       _ => AccountRef.owned(account.id),
     };
-    // A rate stays only for an amount still in the currency it was for.
-    final fxToMain = draft.amount.currency == before.amount.currency
-        ? before.fxToMain
-        : null;
+    // With a main currency (Story 7.9) the rate is the one typed; without
+    // it, a rate stays only for an amount still in the currency it was for.
+    final String? fxToMain;
+    if (draft.mainCurrency != null) {
+      final rate = entryRateOf(
+        account,
+        draft,
+        keep: draft.amount.currency == before.amount.currency
+            ? before.fxToMain
+            : null,
+      );
+      if (rate is Err<String?, Failure>) return Err(rate.error);
+      fxToMain = (rate as Ok<String?, Failure>).value;
+    } else {
+      fxToMain = draft.amount.currency == before.amount.currency
+          ? before.fxToMain
+          : null;
+    }
     final occurredAt = draft.occurredAt.toUtc();
     final note = draft.note.trim();
     final tags = normalizeTags(draft.tags);

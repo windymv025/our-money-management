@@ -219,11 +219,13 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           for (final kind in CategoryKind.values)
             adjustmentCategoryId(shown.id, kind),
         };
+        // A row of a transfer counted as an expense (Story 7.7) is named
+        // after the account it goes into.
         String nameOf(String id) =>
             snapshot.category(id)?.name ??
             (adjustmentIds.contains(id)
                 ? l10n.balanceAdjustmentCategoryName
-                : l10n.bookMissingCategory);
+                : snapshot.account(id)?.name ?? l10n.bookMissingCategory);
         details = [
           ...chart(nameOf, _list),
           CategoryBreakdownList(

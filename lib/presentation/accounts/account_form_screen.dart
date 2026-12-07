@@ -10,11 +10,13 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/accounts/private_funds.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -126,11 +128,16 @@ typedef _Values = ({
   String balance,
   String? group,
   String? linked,
+  String? paying,
+  int? statementDay,
+  int? dueDay,
   bool includeInTotal,
+  bool transferAsExpense,
   bool hidden,
   bool private,
   bool makeDefault,
   String? newDefault,
+  String? currency,
 });
 
 class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
@@ -141,11 +148,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String? _group;
   bool _groupPicked = false;
   String? _linked;
+  String? _paying;
+  int? _statementDay;
+  int? _dueDay;
   bool _includeInTotal = true;
+  bool _transferAsExpense = false;
   bool _hidden = false;
   bool _private = false;
   bool _makeDefault = false;
   String? _newDefault;
+  // The secondary currency chosen for a new account; `null` is the main one.
+  String? _currency;
   bool _canManageShared = false;
   bool _busy = false;
   Failure? _failure;
@@ -179,11 +192,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     // A group the form chose by itself is no change of the user's.
     group: _groupPicked ? _group : null,
     linked: _linked,
+    paying: _paying,
+    statementDay: _statementDay,
+    dueDay: _dueDay,
     includeInTotal: _includeInTotal,
+    transferAsExpense: _transferAsExpense,
     hidden: _hidden,
     private: _private,
     makeDefault: _makeDefault,
     newDefault: _newDefault,
+    currency: _currency,
   );
 
   /// Whether the form is for a private fund now.
@@ -206,7 +224,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (_group == null && _private) _group = noGroupValue;
     _groupPicked = _group != null;
     _linked = account.linkedAccountId;
+    _paying = account.payingAccountId;
+    _statementDay = account.statementDay;
+    _dueDay = account.dueDay;
     _includeInTotal = account.includeInTotal;
+    _transferAsExpense = account.transferAsExpense;
     _hidden = account.hidden;
   }
 
@@ -282,14 +304,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     }
   }
 
-  Future<void> _save(LedgerSnapshot snapshot, String mainCurrency) async {
+  Future<void> _save(
+    LedgerSnapshot snapshot,
+    String mainCurrency,
+    Map<String, String> rates,
+  ) async {
     if (_busy) return;
     setState(() => _failure = null);
     if (!(_form.currentState?.validate() ?? false)) return;
     final l10n = AppLocalizations.of(context);
     final language = ref.read(appLanguageProvider);
     final isCard = _type == AccountType.debitCard;
-    final currency = _currencyOf(snapshot, mainCurrency);
+    final isCredit = _type == AccountType.creditCard;
+    final currency = _currencyOf(snapshot, mainCurrency, rates);
     var balance = 0;
     if (!isCard) {
       switch (parseMoneyInput(_balance.text, currency, language)) {
@@ -314,11 +341,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         _ => ExistingGroup(group),
       },
       linkedAccountId: isCard ? _linked : null,
+      payingAccountId: isCredit ? _paying : null,
+      statementDay: isCredit ? _statementDay : null,
+      dueDay: isCredit ? _dueDay : null,
       includeInTotal: isCard || _includeInTotal,
+      transferAsExpense: _transferAsExpense,
       hidden: _hidden,
       private: _isPrivate,
       makeDefault: _isPrivate && !_hidden && _makeDefault,
       newDefaultId: archivingDefault ? _newDefault : null,
+      currency: currency == mainCurrency ? null : currency,
     );
     final useCases = ref.read(accountUseCasesProvider);
     if (useCases == null) {
@@ -330,6 +362,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       snapshot: snapshot,
       draft: draft,
       mainCurrency: mainCurrency,
+      rates: rates,
       accountId: widget.accountId,
     );
     if (!mounted) return;
@@ -340,6 +373,34 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       case Err(:final error):
         setState(() => _failure = error);
     }
+  }
+
+  /// Asks before the setting changes: it applies to past transfers too
+  /// (Story 7.7); "Huỷ" keeps the old value.
+  Future<void> _askTransferAsExpense(bool value) async {
+    final l10n = AppLocalizations.of(context);
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmDialog(
+        title: l10n.accountTransferAsExpenseConfirmTitle,
+        body: l10n.accountTransferAsExpenseConfirmBody,
+        actions: [
+          TextButton(
+            key: const ValueKey('account-form-transfer-as-expense-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            key: const ValueKey('account-form-transfer-as-expense-apply'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.accountTransferAsExpenseConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (apply != true || !mounted) return;
+    setState(() => _transferAsExpense = value);
   }
 
   Future<void> _delete() async {
@@ -522,8 +583,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   /// The currency of the account: the stored one when editing; for a new
-  /// debit card its linked account's; otherwise the main currency.
-  String _currencyOf(LedgerSnapshot snapshot, String mainCurrency) {
+  /// debit card its linked account's; otherwise the secondary currency
+  /// chosen, while it still has a rate in [rates], or the main currency.
+  String _currencyOf(
+    LedgerSnapshot snapshot,
+    String mainCurrency,
+    Map<String, String> rates,
+  ) {
     final id = widget.accountId;
     final stored = id == null ? null : snapshot.account(id);
     if (stored != null) return stored.currency;
@@ -531,6 +597,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       final linkedId = _linked;
       final linked = linkedId == null ? null : snapshot.account(linkedId);
       if (linked != null) return linked.currency;
+    }
+    final chosen = _currency;
+    if (chosen != null && _type != AccountType.fund && rates[chosen] != null) {
+      return chosen;
     }
     return mainCurrency;
   }
@@ -595,6 +665,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           context,
           snapshot: ledger.snapshot,
           mainCurrency: household.mainCurrency,
+          rates: ref.watch(currencyRatesProvider).value ?? const {},
           language: language,
           canWrite: canWrite,
         ),
@@ -688,10 +759,124 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     ];
   }
 
+  /// The paying account choice and the statement and due day choices of a
+  /// credit card (Story 7.1).
+  List<Widget> _creditCardFields(
+    BuildContext context, {
+    required List<Account> payers,
+    required TextStyle choiceStyle,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    Widget dayField(
+      String key,
+      String label,
+      int? value,
+      ValueChanged<int?> onChanged,
+    ) => DropdownButtonFormField<int>(
+      key: ValueKey(key),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: l10n.accountFormDayHelper,
+        helperMaxLines: 3,
+      ),
+      items: [
+        for (var day = creditCardDayMin; day <= creditCardDayMax; day++)
+          DropdownMenuItem(
+            value: day,
+            child: Text('$day', style: choiceStyle),
+          ),
+      ],
+      validator: (day) => day == null ? l10n.accountFormDayEmpty : null,
+      errorBuilder: fieldErrorBuilder,
+      onChanged: _busy ? null : onChanged,
+    );
+    return [
+      if (payers.isEmpty)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            l10n.accountFormNoPayingAccount,
+            key: const ValueKey('account-form-no-paying'),
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        )
+      else
+        DropdownButtonFormField<String>(
+          key: const ValueKey('account-form-paying'),
+          initialValue: payers.any((account) => account.id == _paying)
+              ? _paying
+              : null,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.accountFormPayingLabel,
+            helperText: l10n.accountFormPayingHelper,
+            helperMaxLines: 3,
+          ),
+          items: [
+            for (final account in payers)
+              DropdownMenuItem(
+                value: account.id,
+                child: Text(account.name, style: choiceStyle),
+              ),
+          ],
+          validator: (value) =>
+              value == null ? l10n.accountFormPayingEmpty : null,
+          errorBuilder: fieldErrorBuilder,
+          onChanged: _busy ? null : (id) => setState(() => _paying = id),
+        ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      dayField(
+        'account-form-statement-day',
+        l10n.accountFormStatementDayLabel,
+        _statementDay,
+        (day) => setState(() => _statementDay = day),
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+      dayField(
+        'account-form-due-day',
+        l10n.accountFormDueDayLabel,
+        _dueDay,
+        (day) => setState(() => _dueDay = day),
+      ),
+      const SizedBox(height: AppSpacing.spaceMd),
+    ];
+  }
+
+  /// The helper of the opening balance in a secondary [currency]: what it
+  /// is worth in the main currency at [rate] ("≈ X ₫"), or the plain helper
+  /// while there is nothing to convert.
+  String _balanceInMain(
+    AppLocalizations l10n, {
+    required String currency,
+    required String mainCurrency,
+    required String? rate,
+    required AppLanguage language,
+  }) {
+    if (rate == null) return l10n.accountFormInitialBalanceHelper;
+    final parsed = parseMoneyInput(_balance.text, currency, language);
+    if (parsed case Ok(:final value) when value.minor != 0) {
+      final converted = convertMoney(
+        value,
+        rate: rate,
+        toCurrency: mainCurrency,
+      );
+      if (converted case Ok(value: final main)) {
+        return l10n.accountFormBalanceInMain(formatMoney(main, language));
+      }
+    }
+    return l10n.accountFormInitialBalanceHelper;
+  }
+
   Widget _buildForm(
     BuildContext context, {
     required LedgerSnapshot snapshot,
     required String mainCurrency,
+    required Map<String, String> rates,
     required AppLanguage language,
     required bool canWrite,
   }) {
@@ -723,7 +908,20 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         ? linkableBankAccounts(snapshot, keepId: stored?.linkedAccountId)
         : const <Account>[];
     final noBank = isCard && banks.isEmpty;
-    final currency = _currencyOf(snapshot, mainCurrency);
+    final isCredit = _type == AccountType.creditCard;
+    final currency = _currencyOf(snapshot, mainCurrency, rates);
+    final payers = isCredit
+        ? payingAccountCandidates(
+            snapshot,
+            currency: currency,
+            keepId: stored?.payingAccountId,
+          )
+        : const <Account>[];
+    final noPayer = isCredit && payers.isEmpty;
+    // A new account that is not a debit card or a fund may use any secondary
+    // currency that has a rate (Story 7.8).
+    final canChooseCurrency =
+        !_editing && !isCard && !isFund && rates.isNotEmpty;
     final failure = _failure;
     final margin = windowClassOf(context).margin;
 
@@ -834,20 +1032,53 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         errorBuilder: fieldErrorBuilder,
       ),
       const SizedBox(height: AppSpacing.spaceMd),
-      InputDecorator(
-        key: const ValueKey('account-form-currency'),
-        decoration: InputDecoration(
-          labelText: l10n.accountFormCurrencyLabel,
-          helperText: _editing
-              ? l10n.accountFormCurrencyFixed
-              : isCard
-              ? l10n.accountFormCurrencyLinked
-              : l10n.accountFormCurrencyMain,
-          helperMaxLines: 3,
-          enabled: false,
+      if (canChooseCurrency)
+        DropdownButtonFormField<String>(
+          key: const ValueKey('account-form-currency'),
+          initialValue: currency,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.accountFormCurrencyLabel,
+            helperText: currency == mainCurrency
+                ? l10n.accountFormCurrencyMain
+                : l10n.accountFormCurrencyRate(
+                    currency,
+                    rates[currency] ?? '',
+                    currencySymbolOf(mainCurrency),
+                  ),
+            helperMaxLines: 3,
+          ),
+          items: [
+            for (final code in [mainCurrency, ...rates.keys])
+              DropdownMenuItem(
+                value: code,
+                child: Text(
+                  currencyChoiceLabel(l10n, code),
+                  style: choiceStyle,
+                ),
+              ),
+          ],
+          onChanged: _busy
+              ? null
+              : (code) => setState(
+                  () => _currency = code == mainCurrency ? null : code,
+                ),
+        )
+      else
+        InputDecorator(
+          key: const ValueKey('account-form-currency'),
+          decoration: InputDecoration(
+            labelText: l10n.accountFormCurrencyLabel,
+            helperText: _editing
+                ? l10n.accountFormCurrencyFixed
+                : isCard
+                ? l10n.accountFormCurrencyLinked
+                : l10n.accountFormCurrencyMain,
+            helperMaxLines: 3,
+            enabled: false,
+          ),
+          child: Text(currencyChoiceLabel(l10n, currency), style: choiceStyle),
         ),
-        child: Text(currencyChoiceLabel(l10n, currency), style: choiceStyle),
-      ),
       const SizedBox(height: AppSpacing.spaceMd),
       if (isCard) ...[
         if (noBank)
@@ -887,6 +1118,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           ),
         const SizedBox(height: AppSpacing.spaceMd),
       ] else ...[
+        if (isCredit)
+          ..._creditCardFields(
+            context,
+            payers: payers,
+            choiceStyle: choiceStyle,
+          ),
         TextFormField(
           key: const ValueKey('account-form-balance'),
           controller: _balance,
@@ -897,7 +1134,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           ),
           decoration: InputDecoration(
             labelText: l10n.accountFormInitialBalanceLabel,
-            helperText: l10n.accountFormInitialBalanceHelper,
+            helperText: currency == mainCurrency
+                ? l10n.accountFormInitialBalanceHelper
+                : _balanceInMain(
+                    l10n,
+                    currency: currency,
+                    mainCurrency: mainCurrency,
+                    rate: stored?.initialFxToMain ?? rates[currency],
+                    language: language,
+                  ),
             helperMaxLines: 3,
             suffixText: currencySymbolOf(currency),
           ),
@@ -954,6 +1199,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           onChanged: _busy
               ? null
               : (value) => setState(() => _includeInTotal = value),
+        ),
+      if (accountTypesCountingTransfers.contains(_type))
+        SwitchListTile(
+          key: const ValueKey('account-form-transfer-as-expense'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.accountFormTransferAsExpense),
+          subtitle: Text(l10n.accountFormTransferAsExpenseHelper),
+          value: _transferAsExpense,
+          onChanged: _busy || !_canManageShared
+              ? null
+              : (value) => unawaited(_askTransferAsExpense(value)),
         ),
       SwitchListTile(
         key: const ValueKey('account-form-hidden'),
@@ -1039,9 +1295,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     width: double.infinity,
                     child: FilledButton(
                       key: const ValueKey('account-form-save'),
-                      onPressed: !canWrite || _busy || noBank
+                      onPressed: !canWrite || _busy || noBank || noPayer
                           ? null
-                          : () => unawaited(_save(snapshot, mainCurrency)),
+                          : () =>
+                                unawaited(_save(snapshot, mainCurrency, rates)),
                       child: Text(l10n.commonSave),
                     ),
                   ),

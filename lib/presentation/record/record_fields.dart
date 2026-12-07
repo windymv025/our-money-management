@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/domain/money/money.dart';
@@ -481,6 +482,151 @@ class RecordFeeField extends StatelessWidget {
   }
 }
 
+/// The collapsible "Trả góp" field of an expense on a credit card (Story
+/// 7.3, DESIGN `collapsible-field`): the header says [summary]; open, it
+/// takes the number of months and shows the [preview] of one part.
+class RecordInstallmentField extends StatelessWidget {
+  /// Creates the field.
+  const new({
+    super.key,
+    required this.expanded,
+    required this.summary,
+    required this.onToggle,
+    required this.monthsController,
+    required this.preview,
+    this.enabled = true,
+  });
+
+  /// Whether the months field shows.
+  final bool expanded;
+
+  /// What the header says the installments are now.
+  final String summary;
+
+  /// Opens or closes the field, or `null` when off.
+  final VoidCallback? onToggle;
+
+  /// The text of "Số tháng".
+  final TextEditingController monthsController;
+
+  /// "6 × 2.000.000 ₫" once the months and the amount are valid, otherwise
+  /// `null`.
+  final String? preview;
+
+  /// Whether the months field takes input.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final label = l10n.recordInstallmentLabel;
+    final header = Semantics(
+      button: true,
+      enabled: onToggle != null,
+      expanded: expanded,
+      label: l10n.recordFieldSemantics(label, summary),
+      onTap: onToggle,
+      excludeSemantics: true,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          key: const ValueKey('record-form-installment'),
+          onTap: onToggle,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: recordCollapsibleHeaderMinHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          summary,
+                          key: const ValueKey(
+                            'record-form-installment-summary',
+                          ),
+                          style: AppTypography.bodySm.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: reduceMotionOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
+                    child: Icon(
+                      Symbols.expand_more_rounded,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!expanded) return header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Padding(
+          // DESIGN `collapsible-field` `contentPadding`.
+          padding: const EdgeInsets.only(
+            top: AppSpacing.spaceSm,
+            bottom: AppSpacing.spaceMd,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const ValueKey('record-form-installment-months'),
+                controller: monthsController,
+                enabled: enabled,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.done,
+                decoration: recordFieldDecoration(
+                  l10n.recordInstallmentMonthsLabel,
+                ),
+              ),
+              if (preview != null) ...[
+                const SizedBox(height: AppSpacing.spaceXs),
+                Text(
+                  preview!,
+                  key: const ValueKey('record-form-installment-preview'),
+                  style: AppTypography.bodySm.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// DESIGN `input-chip` "Tag" ("Tag · 2" with two tags): opens the tag
 /// sheet.
 class RecordTagChip extends StatelessWidget {
@@ -690,4 +836,243 @@ Future<DateTime?> pickRecordDateTime(
   );
   final chosen = time ?? TimeOfDay.fromDateTime(value);
   return DateTime(day.year, day.month, day.day, chosen.hour, chosen.minute);
+}
+
+/// The collapsible "Tỷ giá" field of an income or expense on an account in a
+/// secondary currency (Story 7.9, DESIGN `collapsible-field`): the header
+/// says [summary]; open, it takes the rate for this transaction only.
+class RecordRateField extends StatelessWidget {
+  /// Creates the field.
+  const new({
+    super.key,
+    required this.expanded,
+    required this.summary,
+    required this.onToggle,
+    required this.controller,
+    required this.onChanged,
+    required this.errorText,
+    this.enabled = true,
+  });
+
+  /// Whether the rate field shows.
+  final bool expanded;
+
+  /// What the header says the rate is now ("1 USD = 25000 ₫").
+  final String summary;
+
+  /// Opens or closes the field, or `null` when off.
+  final VoidCallback? onToggle;
+
+  /// The text of the rate.
+  final TextEditingController controller;
+
+  /// Called when the person changes the rate.
+  final ValueChanged<String> onChanged;
+
+  /// Why the rate is not usable, or `null`.
+  final String? errorText;
+
+  /// Whether the rate takes input.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final label = l10n.recordRateLabel;
+    final header = Semantics(
+      button: true,
+      enabled: onToggle != null,
+      expanded: expanded,
+      label: l10n.recordFieldSemantics(label, summary),
+      onTap: onToggle,
+      excludeSemantics: true,
+      child: FocusRing(
+        borderRadius: radius,
+        child: InkWell(
+          key: const ValueKey('record-form-rate'),
+          onTap: onToggle,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: recordCollapsibleHeaderMinHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          summary,
+                          key: const ValueKey('record-form-rate-summary'),
+                          style: AppTypography.bodySm.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.spaceSm),
+                  AnimatedRotation(
+                    turns: expanded ? 0.5 : 0,
+                    duration: reduceMotionOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
+                    child: Icon(
+                      Symbols.expand_more_rounded,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!expanded) return header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.spaceSm,
+            bottom: AppSpacing.spaceMd,
+          ),
+          child: TextField(
+            key: const ValueKey('record-form-rate-input'),
+            controller: controller,
+            enabled: enabled,
+            onChanged: onChanged,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textInputAction: TextInputAction.done,
+            decoration: recordFieldDecoration(label)
+                .copyWith(errorText: errorText),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The rate and the destination amount of a transfer between accounts of
+/// two currencies (Story 7.9), under the source amount: editing one
+/// recalculates the other, and a text label says which one was recalculated
+/// (never colour alone).
+class RecordCrossCurrencyFields extends StatelessWidget {
+  /// Creates the fields.
+  const new({
+    super.key,
+    required this.fromCurrency,
+    required this.toCurrency,
+    required this.rateController,
+    required this.toAmountController,
+    required this.onRateChanged,
+    required this.onToAmountChanged,
+    required this.recalculatedRate,
+    required this.recalculatedToAmount,
+    required this.rateError,
+    required this.toAmountError,
+    this.enabled = true,
+  });
+
+  /// The ISO 4217 code of the source.
+  final String fromCurrency;
+
+  /// The ISO 4217 code of the destination.
+  final String toCurrency;
+
+  /// The text of the rate, source to destination.
+  final TextEditingController rateController;
+
+  /// The text of the amount the destination receives.
+  final TextEditingController toAmountController;
+
+  /// Called when the person changes the rate.
+  final ValueChanged<String> onRateChanged;
+
+  /// Called when the person changes the destination amount.
+  final ValueChanged<String> onToAmountChanged;
+
+  /// Whether the rate was recalculated from the destination amount.
+  final bool recalculatedRate;
+
+  /// Whether the destination amount was recalculated from the rate.
+  final bool recalculatedToAmount;
+
+  /// Why the rate is not usable, or `null`.
+  final String? rateError;
+
+  /// Why the destination amount is not usable, or `null`.
+  final String? toAmountError;
+
+  /// Whether the fields take input.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    Widget label(String text, Key key) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.spaceXs),
+      child: Text(
+        text,
+        key: key,
+        style: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('record-form-cross-rate'),
+          controller: rateController,
+          enabled: enabled,
+          onChanged: onRateChanged,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: recordFieldDecoration(
+            l10n.recordCrossRateLabel(fromCurrency, toCurrency),
+          ).copyWith(errorText: rateError),
+        ),
+        if (recalculatedRate)
+          label(
+            l10n.recordRecalculated,
+            const ValueKey('record-form-cross-rate-recalculated'),
+          ),
+        const SizedBox(height: AppSpacing.spaceMd),
+        TextField(
+          key: const ValueKey('record-form-cross-to-amount'),
+          controller: toAmountController,
+          enabled: enabled,
+          onChanged: onToAmountChanged,
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: minorDigitsOf(toCurrency) > 0,
+          ),
+          decoration:
+              recordFieldDecoration(l10n.recordToAmountLabel(toCurrency))
+                  .copyWith(
+                    suffixText: currencySymbolOf(toCurrency),
+                    errorText: toAmountError,
+                  ),
+        ),
+        if (recalculatedToAmount)
+          label(
+            l10n.recordRecalculated,
+            const ValueKey('record-form-cross-to-amount-recalculated'),
+          ),
+      ],
+    );
+  }
 }

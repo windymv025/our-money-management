@@ -10,6 +10,7 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
+import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
@@ -146,12 +147,17 @@ final class CategoryShare implements ChartShare {
     required this.amount,
     required this.slot,
     this.percent,
+    this.isAccount = false,
     List<SubcategoryShare> children = const [],
   }) : children = List.unmodifiable(children);
 
   /// The top-level category, or the ID of a category the snapshot does not
-  /// have.
+  /// have; for a row of [isAccount], the ID of the account.
   final String categoryId;
+
+  /// Whether the row is an account that transfers into count as expense
+  /// for (Story 7.7), named after the account, not a category.
+  final bool isAccount;
 
   /// [categoryId].
   @override
@@ -186,6 +192,7 @@ final class CategoryShare implements ChartShare {
   bool operator ==(Object other) =>
       other is CategoryShare &&
       other.categoryId == categoryId &&
+      other.isAccount == isAccount &&
       other.amount == amount &&
       other.percent == percent &&
       other.slot == slot &&
@@ -266,6 +273,9 @@ final class CategoryBreakdown implements ChartBreakdown {
 ///   a line per subcategory with transactions, and "Chỉ …" when the
 ///   parent has transactions of its own and another line is there; without
 ///   it, no lines;
+/// - for [CategoryKind.expense], a transfer counted as an expense
+///   ([transferCountsAsExpense], Story 7.7) adds to a row of its own named
+///   after the destination account ([CategoryShare.isAccount]);
 /// - rows and lines go by amount, largest first, then by the order of the
 ///   categories ([compareCategories]), then by ID;
 /// - each row above 0 has its [wholePercents] share of the rows above 0;
@@ -285,6 +295,25 @@ CategoryBreakdown categoryBreakdown(
   for (final transaction in snapshot.transactions) {
     final String categoryId;
     switch (transaction) {
+      // Counted as an expense (Story 7.7): a row named after the account
+      // it goes into, no subcategories.
+      case Transfer(to: Owned(:final accountId))
+          when kind == CategoryKind.expense &&
+              transferCountsAsExpense(transaction, snapshot):
+        final day = transaction.occurredOn;
+        if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
+        final share = incomeExpenseShare(
+          transaction,
+          snapshot,
+          mainCurrency,
+          excludeAdjustments: excludeAdjustments,
+        );
+        if (share == null) continue;
+        tops.putIfAbsent(accountId, () => _Top(isAccount: true))
+          ..amount += share.expense
+          ..own += share.expense
+          ..hasOwn = true;
+        continue;
       case Income(categoryId: final id) when kind == CategoryKind.income:
         categoryId = id;
       case Expense(categoryId: final id) when kind == CategoryKind.expense:
@@ -335,6 +364,7 @@ CategoryBreakdown categoryBreakdown(
           percent: percents[index],
           slot: slots[id]!,
           children: _lines(id, tops[id]!, order),
+          isAccount: tops[id]!.isAccount,
         ),
     ],
   );
@@ -380,6 +410,9 @@ int Function(String a, int amountA, String b, int amountB) _byAmountThenOrder(
 
 /// What a top-level row adds while it is computed.
 final class _Top {
+  new({this.isAccount = false});
+
+  final bool isAccount;
   int amount = 0;
   int own = 0;
   bool hasOwn = false;

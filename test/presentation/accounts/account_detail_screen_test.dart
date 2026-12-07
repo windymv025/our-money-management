@@ -8,6 +8,7 @@ import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/household/household.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
@@ -21,6 +22,7 @@ import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 
 import '../../support/book_harness.dart';
@@ -452,6 +454,432 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('a credit card (Story 7.1)', () {
+    MemoryLedgerServer cardServer() {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedAccount(
+        server,
+        account('over', name: 'Thẻ trả dư', type: AccountType.creditCard),
+      );
+      for (final (id, minor) in [('v1', 3000000), ('v2', 500000)]) {
+        seedTransaction(
+          server,
+          _at(
+            expense(
+              id,
+              amount: vnd(minor),
+              account: owned('visa'),
+              categoryId: bookFoodId,
+              createdBy: 'test-uid',
+            ),
+            _nov23,
+            12,
+          ),
+        );
+      }
+      seedTransaction(
+        server,
+        _at(
+          income(
+            'refund',
+            amount: vnd(200000),
+            account: owned('over'),
+            categoryId: bookSalaryId,
+            createdBy: 'test-uid',
+          ),
+          _nov23,
+          12,
+        ),
+      );
+      return server;
+    }
+
+    testWidgets('leads with Dư nợ, unsigned and neutral, an explanation, '
+        'then the Thẻ block, then the transactions', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: cardServer(),
+      );
+
+      final debit = find.descendant(
+        of: _key('account-detail-debt'),
+        matching: find.text(_money(3500000)),
+      );
+      expect(debit, findsOneWidget);
+      expect(
+        tester.widget<Text>(debit).style!.color,
+        isNot(AppColors.defaultLight.expenseText),
+      );
+      expect(find.text(vi.creditCardDebtLabel), findsOneWidget);
+      expect(find.text(vi.creditCardDebtExplain), findsOneWidget);
+      expect(_key('account-detail-balance'), findsNothing);
+      expect(find.text(vi.creditCardBlockPaying('Techcombank')), findsOne);
+      expect(find.text(vi.creditCardBlockStatement('20')), findsOneWidget);
+      expect(find.text(vi.creditCardBlockDue('5')), findsOneWidget);
+
+      double top(String key) => tester.getTopLeft(_key(key)).dy;
+      expect(
+        top('account-detail-debt'),
+        lessThan(top('account-detail-card-block')),
+      );
+      expect(
+        top('account-detail-card-block'),
+        lessThan(top('account-detail-mode')),
+      );
+      await _scrollTo(tester, _row('v1'));
+      expect(_row('v1'), findsOneWidget);
+      expect(_key('account-detail-adjust'), findsOneWidget);
+    });
+
+    testWidgets('a card in credit owes nothing: Dư nợ 0 and the no-debt '
+        'line', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/over',
+        server: cardServer(),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-debt'),
+          matching: find.text(_money(0)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.creditCardDebtNone), findsOneWidget);
+      expect(find.text(vi.creditCardDebtExplain), findsNothing);
+    });
+  });
+
+  group('Trả góp đang chạy (Story 7.3)', () {
+    MemoryLedgerServer installmentServer({bool plan = true}) {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedTransaction(
+        server,
+        _at(
+          expense(
+            'fridge',
+            amount: vnd(12000000),
+            account: owned('visa'),
+            categoryId: bookFoodId,
+            createdBy: 'test-uid',
+          ),
+          CalendarDay(2026, 11, 10),
+          12,
+        ),
+      );
+      if (plan) {
+        seedInstallmentPlan(
+          server,
+          InstallmentPlan(
+            id: 'plan-1',
+            transactionId: 'fridge',
+            cardAccountId: 'visa',
+            n: 6,
+            startCycle: CalendarDay(2026, 11, 20),
+            partAmount: vnd(2000000),
+          ),
+        );
+      }
+      return server;
+    }
+
+    testWidgets('lists the plan as "đã trả 1/6 · Còn lại 10.000.000 ₫ trên '
+        '12.000.000 ₫" and counts only the part due in Số phải trả', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+      );
+      expect(_key('account-detail-installments'), findsOneWidget);
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(
+        find.text(
+          vi.installmentProgress(1, 6, _money(10000000), _money(12000000)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(vi.installmentPart(_money(2000000))), findsOneWidget);
+      // The debt is the whole purchase, the amount due one part.
+      expect(
+        find.descendant(
+          of: _key('account-detail-debt'),
+          matching: find.text(_money(12000000)),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(2000000)),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('a card without a plan has no installments block', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(plan: false),
+      );
+      // The heading is for running plans; only "Gắn Trả góp" shows.
+      expect(find.text(vi.installmentRunningTitle), findsNothing);
+      expect(_key('account-detail-add-installment'), findsOneWidget);
+    });
+
+    testWidgets('a viewer sees the plan but no Sửa, Tất toán or Gắn buttons', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+        role: HouseholdRole.viewer,
+      );
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(_key('installment-edit-plan-1'), findsNothing);
+      expect(_key('installment-settle-plan-1'), findsNothing);
+      expect(_key('account-detail-add-installment'), findsNothing);
+    });
+
+    testWidgets('Sửa changes the months; Tất toán sớm settles into the next '
+        'cycle', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(),
+      );
+      await _tapShown(tester, _key('installment-edit-plan-1'));
+      expect(find.text(vi.installmentEditTitle), findsOneWidget);
+      await tester.enterText(_key('installment-dialog-months'), '12');
+      await tester.pumpAndSettle();
+      await _tapShown(tester, _key('installment-dialog-confirm'));
+      expect(
+        find.text(
+          vi.installmentProgress(1, 12, _money(11000000), _money(12000000)),
+        ),
+        findsOneWidget,
+      );
+
+      await _tapShown(tester, _key('installment-settle-plan-1'));
+      expect(find.text(vi.installmentSettleTitle), findsOneWidget);
+      await _tapShown(tester, _key('installment-settle-confirm'));
+      expect(find.text(vi.installmentSettled), findsOneWidget);
+    });
+
+    testWidgets('Gắn Trả góp picks an expense and asks for the months', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: installmentServer(plan: false),
+      );
+      await _tapShown(tester, _key('account-detail-add-installment'));
+      expect(find.text(vi.installmentPickExpenseTitle), findsOneWidget);
+      await tester.tap(_key('installment-pick-fridge'));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.installmentAttachBody), findsOneWidget);
+      // Below 2 months the dialog cannot confirm.
+      await tester.enterText(_key('installment-dialog-months'), '1');
+      await tester.pumpAndSettle();
+      expect(find.text(vi.installmentDialogInvalid), findsOneWidget);
+      await tester.enterText(_key('installment-dialog-months'), '6');
+      await tester.pumpAndSettle();
+      await _tapShown(tester, _key('installment-dialog-confirm'));
+      expect(find.text(vi.installmentRunningTitle), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget.key.toString().startsWith("[<'installment-edit-"),
+          description: 'the Sửa button of the new plan',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Số phải trả and the Trả button (Story 7.2)', () {
+    MemoryLedgerServer dueServer({int spend = 2500000, int paid = 0}) {
+      final server = _server();
+      seedAccount(
+        server,
+        account(
+          'visa',
+          name: 'Visa',
+          type: AccountType.creditCard,
+          payingAccountId: bookBankId,
+          statementDay: 20,
+          dueDay: 5,
+        ),
+      );
+      seedTransaction(
+        server,
+        _at(
+          expense(
+            'spend',
+            amount: vnd(spend),
+            account: owned('visa'),
+            categoryId: bookFoodId,
+            createdBy: 'test-uid',
+          ),
+          CalendarDay(2026, 11, 10),
+          12,
+        ),
+      );
+      if (paid > 0) {
+        seedTransaction(
+          server,
+          _at(
+            transfer(
+              'pay',
+              amount: vnd(paid),
+              from: owned(bookBankId),
+              to: owned('visa'),
+              createdBy: 'test-uid',
+            ),
+            CalendarDay(2026, 11, 22),
+            12,
+          ),
+        );
+      }
+      return server;
+    }
+
+    testWidgets('shows the amount, its explanation and the button under '
+        'Dư nợ', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(2500000)),
+        ),
+        findsWidgets,
+      );
+      expect(find.text(vi.creditCardDueLabel), findsOneWidget);
+      expect(
+        find.text(
+          vi.creditCardDueExplain(
+            '21/10/2026',
+            '20/11/2026',
+            _money(2500000),
+            '05/12/2026',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(vi.creditCardPayButton(_money(2500000), 'Techcombank')),
+        findsOneWidget,
+      );
+      double top(String key) => tester.getTopLeft(_key(key)).dy;
+      expect(top('account-detail-debt'), lessThan(top('account-detail-due')));
+      expect(
+        top('account-detail-due'),
+        lessThan(top('account-detail-card-block')),
+      );
+    });
+
+    testWidgets('a part payment lowers it', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(paid: 1000000),
+      );
+
+      expect(
+        find.descendant(
+          of: _key('account-detail-due'),
+          matching: find.text(_money(1500000)),
+        ),
+        findsWidgets,
+      );
+      expect(_key('account-detail-due-paid'), findsOneWidget);
+    });
+
+    testWidgets('nothing due: no button and a line saying so', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(paid: 2500000),
+      );
+
+      expect(_key('account-detail-pay'), findsNothing);
+      expect(find.text(vi.creditCardDueNone('20/11/2026')), findsOneWidget);
+    });
+
+    testWidgets('a viewer cannot pay', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        role: HouseholdRole.viewer,
+        server: dueServer(),
+      );
+
+      expect(_key('account-detail-due'), findsOneWidget);
+      expect(_key('account-detail-pay'), findsNothing);
+    });
+
+    testWidgets('the button opens S11 as a transfer with the amount', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: dueServer(),
+      );
+
+      // Centre the button: at the top edge it sits under the app bar.
+      await Scrollable.ensureVisible(
+        tester.element(_key('account-detail-pay')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_key('account-detail-pay'));
+      await tester.pumpAndSettle();
+
+      final form = tester.widget<RecordFormScreen>(
+        find.byType(RecordFormScreen),
+      );
+      expect(form.kind, TransactionKind.transfer);
+      expect(form.transferPrefill?.fromAccountId, bookBankId);
+      expect(form.transferPrefill?.toAccountId, 'visa');
+      expect(form.transferPrefill?.amountMinor, 2500000);
+    });
   });
 
   testWidgets("the linked account counts the card's expense", (tester) async {

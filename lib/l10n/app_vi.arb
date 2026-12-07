@@ -1603,6 +1603,26 @@
   "@accountFormIncludeInTotalHelper": {
     "description": "Helper of the Count in total switch."
   },
+  "accountFormTransferAsExpense": "Chuyển khoản tính như Chi",
+  "@accountFormTransferAsExpense": {
+    "description": "Switch of the money account form (savings, insurance, investment, loan): transfers into the account count as expense."
+  },
+  "accountFormTransferAsExpenseHelper": "Tiền chuyển vào tài khoản này tính là Chi, như khi đóng bảo hiểm. Chuyển khoản ra không tính là Thu.",
+  "@accountFormTransferAsExpenseHelper": {
+    "description": "Helper of the transfer-as-expense switch."
+  },
+  "accountTransferAsExpenseConfirmTitle": "Chuyển khoản tính như Chi",
+  "@accountTransferAsExpenseConfirmTitle": {
+    "description": "Title of the dialog asked when the transfer-as-expense switch changes."
+  },
+  "accountTransferAsExpenseConfirmBody": "Áp cho cả Chuyển khoản cũ, báo cáo sẽ tính lại.",
+  "@accountTransferAsExpenseConfirmBody": {
+    "description": "Body of that dialog: the change applies to old transfers too."
+  },
+  "accountTransferAsExpenseConfirmAction": "Áp dụng",
+  "@accountTransferAsExpenseConfirmAction": {
+    "description": "Confirm button of that dialog."
+  },
   "accountFormHidden": "Ẩn",
   "@accountFormHidden": {
     "description": "Switch of the money account form: hide the account from the pickers."
@@ -2521,6 +2541,14 @@
   "bookTransferTag": "Chuyển khoản nội bộ",
   "@bookTransferTag": {
     "description": "Tag of a transfer row in the book, and the kind of a transfer in the book table and transaction details."
+  },
+  "bookTransferAsExpenseTag": "Tính như Chi",
+  "@bookTransferAsExpenseTag": {
+    "description": "Tag of a transfer row that counts as an expense (Story 7.7)."
+  },
+  "bookTransferAsExpenseSpoken": "tính như chi",
+  "@bookTransferAsExpenseSpoken": {
+    "description": "What a screen reader says for that tag."
   },
   "bookRefundTag": "Hoàn",
   "@bookRefundTag": {
@@ -5071,5 +5099,508 @@
   "colorThemeNameBarossa": "Barossa",
   "@colorThemeNameBarossa": {
     "description": "Name of the barossa color theme."
+  },
+  "accountTypeCreditCard": "Thẻ tín dụng",
+  "@accountTypeCreditCard": {
+    "description": "Money account type: credit card."
+  },
+  "accountGroupDefaultCreditCard": "Thẻ tín dụng",
+  "@accountGroupDefaultCreditCard": {
+    "description": "Name of the default group of credit cards, created with the first credit card."
+  },
+  "accountTypeLoan": "Khoản vay",
+  "@accountTypeLoan": {
+    "description": "Money account type: loan."
+  },
+  "accountGroupDefaultLoan": "Khoản vay",
+  "@accountGroupDefaultLoan": {
+    "description": "Name of the default group of loans accounts, created with the first one."
+  },
+  "accountTypeOverdraft": "Thấu chi",
+  "@accountTypeOverdraft": {
+    "description": "Money account type: overdraft."
+  },
+  "accountGroupDefaultOverdraft": "Thấu chi",
+  "@accountGroupDefaultOverdraft": {
+    "description": "Name of the default group of overdrafts accounts, created with the first one."
+  },
+  "accountTypeSavings": "Tiết kiệm",
+  "@accountTypeSavings": {
+    "description": "Money account type: savings."
+  },
+  "accountGroupDefaultSavings": "Tiết kiệm",
+  "@accountGroupDefaultSavings": {
+    "description": "Name of the default group of savings accounts, created with the first one."
+  },
+  "accountTypeInvestment": "Đầu tư",
+  "@accountTypeInvestment": {
+    "description": "Money account type: investment."
+  },
+  "accountGroupDefaultInvestment": "Đầu tư",
+  "@accountGroupDefaultInvestment": {
+    "description": "Name of the default group of investments accounts, created with the first one."
+  },
+  "accountTypeInsurance": "Bảo hiểm",
+  "@accountTypeInsurance": {
+    "description": "Money account type: insurance."
+  },
+  "accountGroupDefaultInsurance": "Bảo hiểm",
+  "@accountGroupDefaultInsurance": {
+    "description": "Name of the default group of insurance accounts, created with the first one."
+  },
+  "accountTypeRealEstate": "Bất động sản",
+  "@accountTypeRealEstate": {
+    "description": "Money account type: real estate."
+  },
+  "accountGroupDefaultRealEstate": "Bất động sản",
+  "@accountGroupDefaultRealEstate": {
+    "description": "Name of the default group of real estate accounts, created with the first one."
+  },
+  "accountTypeLent": "Cho vay",
+  "@accountTypeLent": {
+    "description": "Money account type: lent."
+  },
+  "accountGroupDefaultLent": "Cho vay",
+  "@accountGroupDefaultLent": {
+    "description": "Name of the default group of lent accounts, created with the first one."
+  },
+  "accountTypeBorrowed": "Đi vay",
+  "@accountTypeBorrowed": {
+    "description": "Money account type: borrowed."
+  },
+  "accountGroupDefaultBorrowed": "Đi vay",
+  "@accountGroupDefaultBorrowed": {
+    "description": "Name of the default group of borrowed accounts, created with the first one."
+  },
+  "accountFormPayingLabel": "Tài khoản thanh toán",
+  "@accountFormPayingLabel": {
+    "description": "Label of the paying account choice of a credit card."
+  },
+  "accountFormPayingHelper": "Thẻ được trả từ tài khoản này.",
+  "@accountFormPayingHelper": {
+    "description": "Helper of the paying account choice of a credit card."
+  },
+  "accountFormPayingEmpty": "Chọn tài khoản thanh toán.",
+  "@accountFormPayingEmpty": {
+    "description": "Error under the paying account choice when none is chosen."
+  },
+  "accountFormNoPayingAccount": "Hộ chưa có tài khoản tiền mặt, ngân hàng hoặc ví điện tử cùng tiền tệ. Hãy tạo một tài khoản trước, rồi tạo thẻ tín dụng.",
+  "@accountFormNoPayingAccount": {
+    "description": "Shown instead of the paying account choice when no account can pay the card."
+  },
+  "accountFormStatementDayLabel": "Ngày chốt sao kê",
+  "@accountFormStatementDayLabel": {
+    "description": "Label of the statement closing day choice of a credit card."
+  },
+  "accountFormDueDayLabel": "Ngày đến hạn thanh toán",
+  "@accountFormDueDayLabel": {
+    "description": "Label of the payment due day choice of a credit card."
+  },
+  "accountFormDayHelper": "Ngày 29 đến 31 lấy ngày cuối tháng khi tháng đó không có ngày này.",
+  "@accountFormDayHelper": {
+    "description": "Helper of the statement day and due day choices."
+  },
+  "accountFormDayEmpty": "Chọn ngày.",
+  "@accountFormDayEmpty": {
+    "description": "Error under a day choice when none is chosen."
+  },
+  "creditCardDebtLabel": "Dư nợ",
+  "@creditCardDebtLabel": {
+    "description": "Credit card details: label of the debt figure (unpaid card spending)."
+  },
+  "creditCardDebtExplain": "Dư nợ là số tiền đã chi bằng thẻ mà chưa trả.",
+  "@creditCardDebtExplain": {
+    "description": "Credit card details: explanation under the debt figure."
+  },
+  "creditCardDebtNone": "Thẻ hiện không có dư nợ.",
+  "@creditCardDebtNone": {
+    "description": "Credit card details: explanation when the card owes nothing."
+  },
+  "creditCardBlockTitle": "Thẻ",
+  "@creditCardBlockTitle": {
+    "description": "Credit card details: title of the block with the card settings."
+  },
+  "creditCardBlockPaying": "Trả từ: {account}",
+  "@creditCardBlockPaying": {
+    "description": "Credit card details: the paying account.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBlockPayingGone": "Không còn",
+  "@creditCardBlockPayingGone": {
+    "description": "Credit card details: shown as the paying account name when it was deleted."
+  },
+  "creditCardBlockStatement": "Chốt sao kê: ngày {day}",
+  "@creditCardBlockStatement": {
+    "description": "Credit card details: the statement day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBlockDue": "Đến hạn: ngày {day}",
+  "@creditCardBlockDue": {
+    "description": "Credit card details: the due day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardDueLabel": "Số phải trả",
+  "@creditCardDueLabel": {
+    "description": "Credit card details: label of the amount to pay for the last closed statement."
+  },
+  "creditCardDueExplain": "Chi tiêu từ {start} đến {end}: {spend}. Hạn trả: {due}.",
+  "@creditCardDueExplain": {
+    "description": "Credit card details: explanation under the amount to pay: the cycle, its spending and the due date.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "spend": {"type": "String"}, "due": {"type": "String"}}
+  },
+  "creditCardDuePart": "Đã trả từ sau ngày {end}: {paid}.",
+  "@creditCardDuePart": {
+    "description": "Credit card details: what was already paid after the statement closed.",
+    "placeholders": {"paid": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "creditCardDueNone": "Không có khoản nào phải trả cho kỳ sao kê chốt ngày {end}.",
+  "@creditCardDueNone": {
+    "description": "Credit card details: shown when nothing is due for the last closed statement.",
+    "placeholders": {"end": {"type": "String"}}
+  },
+  "creditCardPayButton": "Trả {amount} từ {account}",
+  "@creditCardPayButton": {
+    "description": "Credit card details: button that opens a transfer from the paying account to the card.",
+    "placeholders": {"amount": {"type": "String"}, "account": {"type": "String"}}
+  },
+  "recordInstallmentLabel": "Trả góp",
+  "@recordInstallmentLabel": {
+    "description": "Title of the collapsible installment field of a credit card expense in the record form."
+  },
+  "recordInstallmentNone": "Không trả góp",
+  "@recordInstallmentNone": {
+    "description": "Summary of the collapsed installment field when the expense is not paid in installments."
+  },
+  "recordInstallmentMonthsLabel": "Số tháng",
+  "@recordInstallmentMonthsLabel": {
+    "description": "Label of the number of months field of the installment field."
+  },
+  "recordInstallmentSummary": "{months} tháng",
+  "@recordInstallmentSummary": {
+    "description": "Summary of the collapsed installment field: the number of months.",
+    "placeholders": {"months": {"type": "int"}}
+  },
+  "recordInstallmentPreview": "{months} × {part}",
+  "@recordInstallmentPreview": {
+    "description": "Preview of the installment: the number of months times the amount of one part, such as \"6 × 2.000.000 ₫\".",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}}
+  },
+  "recordInstallmentPreviewFirst": "{months} × {part}, phần đầu {first}",
+  "@recordInstallmentPreviewFirst": {
+    "description": "Preview of the installment when the first part is larger because it takes the remainder.",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}, "first": {"type": "String"}}
+  },
+  "recordInstallmentInvalid": "Số tháng trả góp từ 2 đến 60.",
+  "@recordInstallmentInvalid": {
+    "description": "Reason the record form cannot save: the installment months are not a whole number from 2 to 60."
+  },
+  "installmentBlockTitle": "Trả góp",
+  "@installmentBlockTitle": {
+    "description": "Title of the installment block of a transaction's details and of the running installments list of a card."
+  },
+  "installmentProgress": "đã trả {paid}/{n} · Còn lại {remaining} trên {total}",
+  "@installmentProgress": {
+    "description": "Progress of an installment plan: parts paid of the total parts, what is left and the full amount.",
+    "placeholders": {"paid": {"type": "int"}, "n": {"type": "int"}, "remaining": {"type": "String"}, "total": {"type": "String"}}
+  },
+  "installmentPart": "Mỗi kỳ: {part}",
+  "@installmentPart": {
+    "description": "The amount of one part of an installment plan.",
+    "placeholders": {"part": {"type": "String"}}
+  },
+  "installmentDone": "Đã trả hết",
+  "@installmentDone": {
+    "description": "Shown when every part of an installment plan has been paid."
+  },
+  "installmentRunningTitle": "Trả góp đang chạy",
+  "@installmentRunningTitle": {
+    "description": "Title of the list of running installments on the credit card details."
+  },
+  "installmentAttach": "Gắn Trả góp",
+  "@installmentAttach": {
+    "description": "Button on a credit card expense or the card details that attaches an installment plan to an expense already recorded."
+  },
+  "installmentEdit": "Sửa Trả góp",
+  "@installmentEdit": {
+    "description": "Button that changes the number of months of an installment plan."
+  },
+  "installmentSettle": "Tất toán sớm",
+  "@installmentSettle": {
+    "description": "Button that settles an installment plan early."
+  },
+  "installmentPickExpenseTitle": "Chọn khoản Chi trả góp",
+  "@installmentPickExpenseTitle": {
+    "description": "Title of the list of card expenses that can get an installment plan."
+  },
+  "installmentPickExpenseEmpty": "Thẻ chưa có khoản Chi nào để gắn Trả góp.",
+  "@installmentPickExpenseEmpty": {
+    "description": "Shown when the card has no expense without an installment plan."
+  },
+  "installmentPickExpenseRow": "{day} · {amount}",
+  "@installmentPickExpenseRow": {
+    "description": "One expense in the list to attach installments to: the purchase day and the amount.",
+    "placeholders": {"day": {"type": "String"}, "amount": {"type": "String"}}
+  },
+  "installmentAttachTitle": "Gắn Trả góp cho khoản Chi",
+  "@installmentAttachTitle": {
+    "description": "Title of the dialog that attaches an installment plan."
+  },
+  "installmentAttachBody": "Khoản Chi giữ nguyên. Phần đã trả tính từ ngày mua và các chu kỳ sao kê đã chốt, không sửa tay được.",
+  "@installmentAttachBody": {
+    "description": "Explanation in the dialog that attaches an installment plan."
+  },
+  "installmentEditTitle": "Sửa số tháng Trả góp",
+  "@installmentEditTitle": {
+    "description": "Title of the dialog that changes the installment months."
+  },
+  "installmentEditBody": "Các phần chưa đến hạn được chia lại theo số tháng mới; phần của chu kỳ đã chốt vẫn là đã trả. Khoản Chi gốc giữ nguyên, thay đổi ghi vào Lịch sử sửa của khoản Chi.",
+  "@installmentEditBody": {
+    "description": "Explanation in the dialog that changes the installment months."
+  },
+  "installmentSettleTitle": "Tất toán sớm Trả góp?",
+  "@installmentSettleTitle": {
+    "description": "Title of the dialog that settles an installment plan early."
+  },
+  "installmentSettleBody": "Phần chưa đến hạn ({remaining}) dồn hết vào chu kỳ sao kê kế tiếp, chốt ngày {day}. Khoản Chi gốc giữ nguyên, thay đổi ghi vào Lịch sử sửa của khoản Chi.",
+  "@installmentSettleBody": {
+    "description": "Explanation in the dialog that settles an installment plan early.",
+    "placeholders": {"remaining": {"type": "String"}, "day": {"type": "String"}}
+  },
+  "installmentMonthsField": "Số tháng",
+  "@installmentMonthsField": {
+    "description": "Label of the months field in the installment dialogs."
+  },
+  "installmentDialogPreview": "{months} × {part} · đã trả {paid}/{months}",
+  "@installmentDialogPreview": {
+    "description": "Live preview in the installment dialogs: months times one part, and the parts paid.",
+    "placeholders": {"months": {"type": "int"}, "part": {"type": "String"}, "paid": {"type": "int"}}
+  },
+  "installmentDialogInvalid": "Số tháng từ 2 đến 60 và lớn hơn số phần đã trả.",
+  "@installmentDialogInvalid": {
+    "description": "Reason an installment dialog cannot confirm."
+  },
+  "installmentSettled": "Đã tất toán sớm",
+  "@installmentSettled": {
+    "description": "Shown on an installment plan that was settled early and still has its last cycle to close."
+  },
+  "netWorthTitle": "Tài sản ròng",
+  "@netWorthTitle": {
+    "description": "Title of the net worth chart at the top of the money accounts screen."
+  },
+  "netWorthSummary": "{trend, select, up{Hôm nay {today}, tăng {change} so với kỳ trước} down{Hôm nay {today}, giảm {change} so với kỳ trước} same{Hôm nay {today}, không đổi so với kỳ trước} other{Hôm nay {today}}}",
+  "@netWorthSummary": {
+    "description": "Text summary of the net worth chart: today's net worth and its change from the end of the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthLegendNet": "Tài sản ròng",
+  "@netWorthLegendNet": {
+    "description": "Legend of the net worth line."
+  },
+  "netWorthLegendAssets": "Tài sản",
+  "@netWorthLegendAssets": {
+    "description": "Legend of the assets line of the net worth chart."
+  },
+  "netWorthLegendDebt": "Nợ",
+  "@netWorthLegendDebt": {
+    "description": "Legend of the debt line of the net worth chart."
+  },
+  "netWorthScopeNote": "Chỉ gồm tài khoản tính vào tổng và quỹ riêng của bạn, không gồm quỹ riêng của người khác.",
+  "@netWorthScopeNote": {
+    "description": "Note under the net worth chart on what it includes."
+  },
+  "netWorthTablePeriod": "Kỳ",
+  "@netWorthTablePeriod": {
+    "description": "First column heading of the net worth table: the period."
+  },
+  "netWorthPeriodRange": "{start} – {end}",
+  "@netWorthPeriodRange": {
+    "description": "A period as its first and last day in the net worth table.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "netWorthRowSpoken": "{period}: tài sản ròng {net}, tài sản {assets}, nợ {debt}",
+  "@netWorthRowSpoken": {
+    "description": "What a screen reader says for a row of the net worth table.",
+    "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
+  },
+  "accountFormCurrencyRate": "Số dư ban đầu quy đổi theo tỷ giá hiện hành: 1 {currency} = {rate} {main}.",
+  "@accountFormCurrencyRate": {
+    "description": "Helper under a secondary currency chosen for a new account.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormBalanceInMain": "≈ {amount} theo tỷ giá hiện hành.",
+  "@accountFormBalanceInMain": {
+    "description": "Helper under the opening balance of an account in a secondary currency: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsMainCurrency": "Tiền chính",
+  "@householdSettingsMainCurrency": {
+    "description": "S23: label of the read-only main currency row."
+  },
+  "householdSettingsMainCurrencyHelper": "Chỉ đọc: không đổi được Tiền chính sau khi Hộ đã tạo.",
+  "@householdSettingsMainCurrencyHelper": {
+    "description": "S23: helper under the read-only main currency."
+  },
+  "householdSettingsCurrenciesTitle": "Tiền tệ phụ",
+  "@householdSettingsCurrenciesTitle": {
+    "description": "S23: heading of the secondary currencies section."
+  },
+  "householdSettingsCurrenciesEmpty": "Chưa có Tiền tệ phụ. Thêm để tạo Tài khoản tiền bằng tiền tệ đó.",
+  "@householdSettingsCurrenciesEmpty": {
+    "description": "S23: text when the household has no secondary currency."
+  },
+  "householdSettingsRateValue": "1 {currency} = {rate} {main}",
+  "@householdSettingsRateValue": {
+    "description": "S23: the current rate of a secondary currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsAddCurrency": "Thêm Tiền tệ phụ",
+  "@householdSettingsAddCurrency": {
+    "description": "S23: button that adds a secondary currency with its rate."
+  },
+  "householdSettingsUpdateAllRates": "Cập nhật mọi tỷ giá",
+  "@householdSettingsUpdateAllRates": {
+    "description": "S23: button that opens every current rate for editing."
+  },
+  "householdSettingsRatesAddTitle": "Thêm Tiền tệ phụ",
+  "@householdSettingsRatesAddTitle": {
+    "description": "Title of the dialog that adds a secondary currency."
+  },
+  "householdSettingsRatesUpdateTitle": "Cập nhật mọi tỷ giá",
+  "@householdSettingsRatesUpdateTitle": {
+    "description": "Title of the dialog that edits every rate."
+  },
+  "householdSettingsRateEditTitle": "Tỷ giá {currency}",
+  "@householdSettingsRateEditTitle": {
+    "description": "Title of the dialog that edits one rate.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRatesHelper": "Giao dịch và Tài khoản tiền mới dùng các tỷ giá này; Giao dịch đã lưu giữ tỷ giá của nó. Chỉ đổi khi bạn bấm Lưu.",
+  "@householdSettingsRatesHelper": {
+    "description": "Helper in the rates dialog."
+  },
+  "householdSettingsRateFieldLabel": "1 {currency} = ? {main}",
+  "@householdSettingsRateFieldLabel": {
+    "description": "Label of a rate field.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRateInvalid": "Nhập tỷ giá lớn hơn 0, tối đa 10 chữ số lẻ.",
+  "@householdSettingsRateInvalid": {
+    "description": "Error under a rate field."
+  },
+  "householdSettingsRatesSave": "Lưu",
+  "@householdSettingsRatesSave": {
+    "description": "Button that saves the rates."
+  },
+  "householdSettingsCurrencyPick": "Tiền tệ",
+  "@householdSettingsCurrencyPick": {
+    "description": "Label of the currency chooser when adding a secondary currency."
+  },
+  "recordRateLabel": "Tỷ giá",
+  "@recordRateLabel": {
+    "description": "Label of the collapsed exchange-rate field of an income or expense in a secondary currency."
+  },
+  "recordRateSummary": "1 {code} = {rate} {symbol}",
+  "@recordRateSummary": {
+    "description": "Summary of the collapsed rate field: one unit of the account currency in the main currency.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRateApprox": "≈ {amount}",
+  "@recordRateApprox": {
+    "description": "Hint under the amount of a secondary-currency entry: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRateInvalid": "Nhập tỷ giá lớn hơn 0",
+  "@recordRateInvalid": {
+    "description": "Reason Save is off when the exchange rate is empty or not a rate."
+  },
+  "recordCrossRateLabel": "Tỷ giá ({from} → {to})",
+  "@recordCrossRateLabel": {
+    "description": "Label of the rate field of a transfer across currencies.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "recordToAmountLabel": "Số tiền nhận ({code})",
+  "@recordToAmountLabel": {
+    "description": "Label of the destination amount field of a transfer across currencies.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "recordRecalculated": "Đã tính lại",
+  "@recordRecalculated": {
+    "description": "Text label under the field that was recalculated after the other one changed."
+  },
+  "recordToAmountInvalid": "Nhập số tiền nhận lớn hơn 0",
+  "@recordToAmountInvalid": {
+    "description": "Reason Save is off when the destination amount of a cross-currency transfer is not above 0."
   }
 }

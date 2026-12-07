@@ -8,7 +8,9 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 
 import '../../../support/ledger_fixtures.dart';
@@ -18,6 +20,7 @@ const String _hid = 'h1';
 final Map<String, Account> _accounts = {
   'A': account('A'),
   'B': account('B'),
+  'V': account('V', type: AccountType.creditCard, statementDay: 20, dueDay: 5),
   'F': account(
     'F',
     type: AccountType.fund,
@@ -176,6 +179,38 @@ void main() {
       expect(OutboxEntry.marksOf(batch), [
         const OutboxMark(op: WriteOp.create, path: 'households/h1/templates/T'),
       ]);
+    });
+
+    test('installment plans: the shared-book document of the plan beside its '
+        'expense, no history entry of its own (Story 7.3)', () {
+      final batch = _plan([
+        LedgerOperation(
+          TransactionChange.create(
+            expense('T', amount: vnd(12000000), account: owned('V')),
+          ),
+          companions: [
+            InstallmentPlanChange.create(
+              InstallmentPlan(
+                id: 'P',
+                transactionId: 'T',
+                cardAccountId: 'V',
+                n: 6,
+                startCycle: CalendarDay(2027, 3, 20),
+                partAmount: vnd(2000000),
+              ),
+            ),
+          ],
+        ),
+      ]);
+      final marks = OutboxEntry.marksOf(batch);
+      expect(marks, hasLength(2));
+      expect(
+        marks.last,
+        const OutboxMark(
+          op: WriteOp.create,
+          path: 'households/h1/installment_plans/P',
+        ),
+      );
     });
 
     test('transfer sides (Story 6.3): a pin and a repin by the path of the '

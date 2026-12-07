@@ -3,6 +3,7 @@ import 'package:our_money/domain/categories/category_layout.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/book_days.dart';
+import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -167,10 +168,14 @@ final class BookLabels {
     Transfer() => l10n.bookTransferTag,
   };
 
-  /// The `row-tag`s of [transaction] besides the transfer tag: "Hoàn" for
+  /// The `row-tag`s of [transaction] besides the transfer tag: "Tính như Chi"
+  /// for a transfer counted as an expense (Story 7.7), "Hoàn" for
   /// a negative expense, "Giảm thu" for a negative income, "Điều chỉnh" for
   /// a balance adjustment.
   List<String> rowTagsOf(Transaction transaction) => [
+    if (transaction is Transfer &&
+        transferCountsAsExpense(transaction, snapshot))
+      l10n.bookTransferAsExpenseTag,
     if (transaction is Expense && transaction.amount.minor < 0)
       l10n.bookRefundTag,
     if (transaction is Income && transaction.amount.minor < 0)
@@ -181,6 +186,9 @@ final class BookLabels {
 
   /// What a screen reader says for the tags of [rowTagsOf].
   List<String> spokenTagsOf(Transaction transaction) => [
+    if (transaction is Transfer &&
+        transferCountsAsExpense(transaction, snapshot))
+      l10n.bookTransferAsExpenseSpoken,
     if (transaction is Expense && transaction.amount.minor < 0)
       l10n.bookRefundSpoken,
     if (transaction is Income && transaction.amount.minor < 0)

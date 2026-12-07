@@ -78,6 +78,15 @@ final class _Env {
     account('usd', initialBalance: usd(0)),
     account('old', hidden: true),
     account('gone', deletedAt: DateTime.utc(2026)),
+    account('visa', type: AccountType.creditCard, statementDay: 20, dueDay: 5),
+    account('visa-open', type: AccountType.creditCard),
+    account(
+      'mine-card',
+      type: AccountType.creditCard,
+      statementDay: 20,
+      dueDay: 5,
+      visibility: const AccountVisibility.private('m1'),
+    ),
   ];
 
   LedgerSnapshot get snapshot => LedgerSnapshot(
@@ -134,6 +143,9 @@ TransactionDraft _draft({
   String accountId = 'vi',
   String note = '',
   List<String> tags = const [],
+  String? mainCurrency,
+  Map<String, String> rates = const {},
+  String? fxToMain,
 }) => TransactionDraft(
   kind: kind,
   amount: amount ?? vnd(392000),
@@ -143,6 +155,9 @@ TransactionDraft _draft({
   occurredAt: DateTime(2026, 11, 30, 14, 32),
   note: note,
   tags: tags,
+  mainCurrency: mainCurrency,
+  rates: rates,
+  fxToMain: fxToMain,
 );
 
 void main() {
@@ -230,6 +245,184 @@ void main() {
         expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
         expect(env.writer.writes, 0);
         expect(env.doc('tx1'), isNull);
+      });
+    }
+  });
+
+  group('RecordTransaction in a secondary currency (Story 7.9)', () {
+    TransactionDraft usdDraft({String? fxToMain, Map<String, String>? rates}) =>
+        _draft(
+          categoryId: 'market',
+          accountId: 'usd',
+          amount: usd(1050),
+          mainCurrency: 'VND',
+          rates: rates ?? const {'USD': '25000'},
+          fxToMain: fxToMain,
+        );
+
+    test('takes the current rate when none is typed', () async {
+      await env.recorded(usdDraft());
+      expect(env.doc('tx1')!['fx_to_main'], '25000');
+      expect(env.doc('tx1')!['amount'], 1050);
+    });
+
+    test('takes the rate typed for this transaction', () async {
+      await env.recorded(usdDraft(fxToMain: '25500.50'));
+      expect(env.doc('tx1')!['fx_to_main'], '25500.5');
+    });
+
+    test('an account in the main currency stores no rate', () async {
+      await env.recorded(
+        _draft(mainCurrency: 'VND', rates: const {'USD': '25000'}),
+      );
+      expect(env.doc('tx1')!['fx_to_main'], isNull);
+    });
+
+    test('no valid rate: InvalidDataFailure, nothing written', () async {
+      for (final draft in [
+        usdDraft(rates: const {}),
+        usdDraft(fxToMain: '0'),
+        usdDraft(fxToMain: 'abc'),
+      ]) {
+        final result = await env.record(draft);
+        expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+      }
+      expect(env.doc('tx1'), isNull);
+    });
+
+    test('an edit changes the rate; without one it keeps the stored '
+        'rate', () async {
+      final before = await env.recorded(usdDraft());
+      final changed = await env.update(before, usdDraft(fxToMain: '26000'));
+      expect((changed as Ok<Transaction, Failure>).value.fxToMain, '26000');
+      final kept = await env.update(
+        env.stored('tx1'),
+        usdDraft(rates: const {'USD': '27000'}),
+      );
+      expect((kept as Ok<Transaction, Failure>).value.fxToMain, '26000');
+    });
+  });
+
+  group('RecordTransaction with an installment (Story 7.3)', () {
+    TransactionDraft cardDraft({
+      int? months = 6,
+      Money? amount,
+      String accountId = 'visa',
+      TransactionKind kind = TransactionKind.expense,
+      CalendarDay? on,
+    }) => TransactionDraft(
+      kind: kind,
+      amount: amount ?? vnd(12000000),
+      categoryId: kind == TransactionKind.income ? 'salary' : 'food',
+      accountId: accountId,
+      occurredOn: on ?? CalendarDay(2027, 3, 15),
+      occurredAt: DateTime(2027, 3, 15, 9),
+      installmentCount: months,
+    );
+
+    Map<String, Object?>? planDoc(String id) =>
+        env.server.document('households/h1/installment_plans/$id');
+
+    test('writes the expense for the full amount and one plan in the same '
+        'batch, no transaction per part', () async {
+      final result = await env.record(cardDraft());
+      expect(result.isOk, isTrue, reason: '$result');
+      final expense = (result as Ok<Transaction, Failure>).value;
+      expect(env.writer.writes, 1);
+      expect(env.doc(expense.id)!['amount'], 12000000);
+      final transactions = env.server.paths.where(
+        (path) => path.contains('/transactions/'),
+      );
+      expect(transactions, hasLength(1));
+      final plans = env.server.paths.where(
+        (path) => path.contains('/installment_plans/'),
+      );
+      expect(plans, hasLength(1));
+      final doc = env.server.document(plans.single)!;
+      expect(doc['transaction_id'], expense.id);
+      expect(doc['card_account_id'], 'visa');
+      expect(doc['n'], 6);
+      expect(doc['part_amount'], 2000000);
+      expect(doc['currency'], 'VND');
+      // 15/3 is in the cycle closing 20/3.
+      expect(doc['start_cycle'], '2027-03-20');
+      // The expense and the plan share one write.
+      expect(doc['write_id'], env.doc(expense.id)!['write_id']);
+      final plan = env.store.current.snapshot.planOfTransaction(expense.id);
+      expect(plan, isNotNull);
+      expect(plan!.n, 6);
+    });
+
+    test('a purchase after the closing day starts in the next cycle', () async {
+      final result = await env.record(cardDraft(on: CalendarDay(2027, 3, 21)));
+      expect(result.isOk, isTrue);
+      final plan = env.store.current.snapshot.installmentPlans.single;
+      expect(plan.startCycle, CalendarDay(2027, 4, 20));
+    });
+
+    test('the remainder is not stored: the part is the total divided by n, '
+        'rounded down', () async {
+      final result = await env.record(
+        cardDraft(months: 3, amount: vnd(10000000)),
+      );
+      expect(result.isOk, isTrue);
+      final plan = env.store.current.snapshot.installmentPlans.single;
+      expect(plan.partAmount, vnd(3333333));
+    });
+
+    test('without a count the card expense has no plan', () async {
+      final result = await env.record(cardDraft(months: null));
+      expect(result.isOk, isTrue);
+      expect(env.store.current.snapshot.installmentPlans, isEmpty);
+    });
+
+    test('an expense with a plan keeps its card, amount and day; a note or '
+        'category edit is fine', () async {
+      final expense =
+          (await env.record(cardDraft()) as Ok<Transaction, Failure>).value;
+      await env.store.watch().firstWhere(
+        (state) => state.snapshot.planOfTransaction(expense.id) != null,
+      );
+      Future<Result<Transaction, Failure>> update(
+        Transaction before,
+        TransactionDraft draft,
+      ) => env.useCases.update(
+        snapshot: env.store.current.snapshot,
+        before: before,
+        draft: draft,
+      );
+      for (final moved in [
+        cardDraft(amount: vnd(9000000)),
+        cardDraft(on: CalendarDay(2027, 4, 2)),
+        cardDraft(accountId: 'vi'),
+      ]) {
+        expect(
+          await update(expense, moved),
+          const Err<Transaction, Failure>(InvalidDataFailure()),
+        );
+      }
+      final edited = await update(expense, cardDraft());
+      expect(edited.isOk, isTrue, reason: '$edited');
+    });
+
+    final invalid = <String, TransactionDraft>{
+      'fewer than 2 months': cardDraft(months: 1),
+      'more than 60 months': cardDraft(months: 61),
+      'a negative count': cardDraft(months: -3),
+      'an account that is not a card': cardDraft(accountId: 'vi'),
+      'a card without a statement day': cardDraft(accountId: 'visa-open'),
+      'a private card': cardDraft(accountId: 'mine-card'),
+      'an income': cardDraft(kind: TransactionKind.income),
+      'a refund (negative amount)': cardDraft(amount: vnd(-1000)),
+    };
+    for (final MapEntry(key: name, value: draft) in invalid.entries) {
+      test('$name: InvalidDataFailure, nothing written', () async {
+        final result = await env.record(draft);
+        expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+        expect(env.writer.writes, 0);
+        expect(env.doc('tx1'), isNull);
+        expect(planDoc('tx2'), isNull);
+        expect(env.store.current.snapshot.installmentPlans, isEmpty);
       });
     }
   });

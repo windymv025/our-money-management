@@ -8,6 +8,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
@@ -18,6 +19,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -38,6 +40,7 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedCategories => categoriesCollection,
   LedgerChannel.sharedTemplates ||
   LedgerChannel.privateTemplates => templatesCollection,
+  LedgerChannel.sharedInstallmentPlans => installmentPlansCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
   LedgerChannel.privateZone => privateCollection,
@@ -66,7 +69,8 @@ final class LedgerReadError implements Exception {
   const new(this.collection);
 
   /// `accounts`, `transactions`, `transfer_sides`, `account_groups`,
-  /// `categories`, `history`, `templates` or `private` (the zone document).
+  /// `categories`, `history`, `templates`, `installment_plans` or `private`
+  /// (the zone document).
   final String collection;
 
   @override
@@ -185,6 +189,8 @@ final class LedgerFeed {
   final Map<String, TransactionTemplate> _templates = {};
   final Map<String, EntryStamp> _templateStamps = {};
   final Map<String, TransactionTemplate> _privateTemplates = {};
+  final Map<String, InstallmentPlan> _plans = {};
+  final Map<String, EntryStamp> _planStamps = {};
   final Map<String, EntryStamp> _privateTemplateStamps = {};
   final Map<String, HistoryDto> _sharedHistoryDtos = {};
   final Map<String, HistoryEntry> _sharedHistory = {};
@@ -500,6 +506,15 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedInstallmentPlans:
+        final dto = sameId ? InstallmentPlanDto.fromMap(data) : null;
+        if (dto case Ok(value: final plan)) {
+          _plans[id] = plan.toPlan();
+          _planStamps[id] = EntryStamp(plan.stamp.writeId, plan.stamp.editedAt);
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.privateZone:
         // Only the zone document of the signed-in membership.
         final dto = sameId && id == scope.membershipId
@@ -551,6 +566,9 @@ final class LedgerFeed {
       case LedgerChannel.privateTemplates:
         _privateTemplates.remove(id);
         _privateTemplateStamps.remove(id);
+      case LedgerChannel.sharedInstallmentPlans:
+        _plans.remove(id);
+        _planStamps.remove(id);
       case LedgerChannel.privateZone:
         _zone = null;
         _zoneStamp = null;
@@ -680,6 +698,8 @@ final class LedgerFeed {
       // new ID (Story 6.2).
       templates: {..._templates, ..._privateTemplates},
       templateStamps: {..._templateStamps, ..._privateTemplateStamps},
+      installmentPlans: _plans,
+      installmentPlanStamps: _planStamps,
       privateZone: _zone,
       privateZoneStamp: _zoneStamp,
       transferSides: {

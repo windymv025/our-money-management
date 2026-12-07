@@ -475,6 +475,7 @@ final class OutboxEntry {
           AccountGroupChange() => accountGroupsCollection,
           CategoryChange() => categoriesCollection,
           TemplateChange() => templatesCollection,
+          InstallmentPlanChange() => installmentPlansCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,
           // A pin or repin of a transfer side (Story 6.3): a create is on

@@ -7,6 +7,7 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/templates/template.dart';
@@ -51,6 +52,10 @@ enum LedgerChannel {
   /// book (Story 3.14).
   sharedTemplates,
 
+  /// `households/{hid}/installment_plans`: the installment plans of credit
+  /// card expenses (Story 7.3).
+  sharedInstallmentPlans,
+
   /// `households/{hid}/private/{membershipId}/templates`: the transaction
   /// templates that use a private fund of the signed-in member (Story 6.2).
   privateTemplates,
@@ -67,7 +72,8 @@ enum LedgerChannel {
     sharedAccountGroups ||
     sharedCategories ||
     sharedHistory ||
-    sharedTemplates => false,
+    sharedTemplates ||
+    sharedInstallmentPlans => false,
     privateAccounts ||
     privateTransactions ||
     privateTransferSides ||
@@ -121,6 +127,8 @@ final class LedgerSourceState {
     Map<String, HistoryEntry> history = const {},
     Map<String, TransactionTemplate> templates = const {},
     Map<String, EntryStamp> templateStamps = const {},
+    Map<String, InstallmentPlan> installmentPlans = const {},
+    Map<String, EntryStamp> installmentPlanStamps = const {},
     this.privateZone,
     this.privateZoneStamp,
     Map<String, TransferSidePin> transferSides = const {},
@@ -139,6 +147,8 @@ final class LedgerSourceState {
        history = Map.unmodifiable(history),
        templates = Map.unmodifiable(templates),
        templateStamps = Map.unmodifiable(templateStamps),
+       installmentPlans = Map.unmodifiable(installmentPlans),
+       installmentPlanStamps = Map.unmodifiable(installmentPlanStamps),
        transferSides = Map.unmodifiable(transferSides),
        transferSideStamps = Map.unmodifiable(transferSideStamps),
        movedTransactionIds = Set.unmodifiable(movedTransactionIds),
@@ -182,6 +192,12 @@ final class LedgerSourceState {
 
   /// The stamp of each template in [templates], by ID.
   final Map<String, EntryStamp> templateStamps;
+
+  /// Every installment plan, deleted ones included, by ID (Story 7.3).
+  final Map<String, InstallmentPlan> installmentPlans;
+
+  /// The stamp of each plan in [installmentPlans], by ID.
+  final Map<String, EntryStamp> installmentPlanStamps;
 
   /// The private zone document of the signed-in membership (Story 6.1), or
   /// `null` when it does not exist.
@@ -271,6 +287,7 @@ final class LedgerStore {
   final Map<String, _Overlay<AccountGroup>> _groupOverlays = {};
   final Map<String, _Overlay<Category>> _categoryOverlays = {};
   final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
+  final Map<String, _Overlay<InstallmentPlan>> _planOverlays = {};
   final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
@@ -342,6 +359,13 @@ final class LedgerStore {
             );
           case TemplateChange(:final after):
             _templateOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case InstallmentPlanChange(:final after):
+            _planOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -451,6 +475,7 @@ final class LedgerStore {
         AccountGroupChange() => _groupOverlays,
         CategoryChange() => _categoryOverlays,
         TemplateChange() => _templateOverlays,
+        InstallmentPlanChange() => _planOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
       };
@@ -482,6 +507,7 @@ final class LedgerStore {
         _groupOverlays.length +
         _categoryOverlays.length +
         _templateOverlays.length +
+        _planOverlays.length +
         _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
     final before = count();
@@ -518,6 +544,13 @@ final class LedgerStore {
         overlay,
         _synced.templateStamps[id],
         _synced.templates.containsKey(id),
+      ),
+    );
+    _planOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.installmentPlanStamps[id],
+        _synced.installmentPlans.containsKey(id),
       ),
     );
     _sideOverlays.removeWhere(
@@ -562,6 +595,11 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _templateOverlays.entries)
         key: value.value,
     };
+    final plans = <String, InstallmentPlan>{
+      ..._synced.installmentPlans,
+      for (final MapEntry(:key, :value) in _planOverlays.entries)
+        key: value.value,
+    };
     final sides = <String, TransferSidePin>{..._synced.transferSides};
     for (final MapEntry(key: id, value: overlay) in _sideOverlays.entries) {
       final pin = overlay.value;
@@ -578,6 +616,7 @@ final class LedgerStore {
         categories: categories.values,
         history: _synced.history.values,
         templates: templates.values,
+        installmentPlans: plans.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
         // A move waiting on this device leaves a tombstone where the

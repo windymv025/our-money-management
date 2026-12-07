@@ -5,6 +5,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/accounts/private_funds.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -13,6 +14,8 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 
 /// The longest account name, in characters after trimming.
@@ -22,13 +25,22 @@ const int accountNameMaxLength = 50;
 const int accountGroupNameMaxLength = 40;
 
 /// The account types the account form offers, in order: the four money
-/// account types of Story 3.4, then shared funds (Story 3.5). The other
-/// types come with Epic 7.
+/// account types of Story 3.4, the credit card, the Story 7.5 types, then
+/// shared funds (Story 3.5).
 const List<AccountType> creatableAccountTypes = [
   AccountType.cash,
   AccountType.bank,
   AccountType.debitCard,
   AccountType.eWallet,
+  AccountType.creditCard,
+  AccountType.loan,
+  AccountType.overdraft,
+  AccountType.savings,
+  AccountType.investment,
+  AccountType.insurance,
+  AccountType.realEstate,
+  AccountType.lent,
+  AccountType.borrowed,
   AccountType.fund,
 ];
 
@@ -113,12 +125,23 @@ final class AccountDraft {
     required this.group,
     this.initialBalance = 0,
     this.linkedAccountId,
+    this.payingAccountId,
+    this.statementDay,
+    this.dueDay,
     this.includeInTotal = true,
+    this.transferAsExpense = false,
     this.hidden = false,
     this.private = false,
     this.makeDefault = false,
     this.newDefaultId,
+    this.currency,
   });
+
+  /// For a new account: the ISO 4217 code of a secondary currency
+  /// (Story 7.8), or `null` for the main currency. Ignored once the account
+  /// exists (the currency never changes), for a debit card (the currency of
+  /// its linked account) and for a fund.
+  final String? currency;
 
   /// Whether the account is a private fund of the writer (Story 6.1); fixed
   /// once the account exists.
@@ -149,9 +172,22 @@ final class AccountDraft {
   /// For a debit card: the bank account it draws on.
   final String? linkedAccountId;
 
+  /// For a credit card: the account its payments come from.
+  final String? payingAccountId;
+
+  /// For a credit card: the statement day, 1 to 31.
+  final int? statementDay;
+
+  /// For a credit card: the due day, 1 to 31.
+  final int? dueDay;
+
   /// Whether the balance counts in the totals. Ignored for a debit card
   /// (always `true`).
   final bool includeInTotal;
+
+  /// Whether a transfer into the account counts as an expense (Story 7.7).
+  /// Kept only for savings, insurance, investment and loan.
+  final bool transferAsExpense;
 
   /// Whether the account is hidden from the pickers.
   final bool hidden;
@@ -388,11 +424,15 @@ final class SaveAccount {
 
   /// Saves [draft] as a new account ([accountId] `null`) or as the edit of
   /// account [accountId], in a household whose main currency is
-  /// [mainCurrency].
+  /// [mainCurrency]. [rates] are the household's current rates of its
+  /// secondary currencies (`currencies/{code}`): a new account in one of
+  /// them keeps the current rate in `initialFxToMain`, and has none to keep
+  /// when the currency has no rate, which gives [InvalidDataFailure].
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required AccountDraft draft,
     required String mainCurrency,
+    Map<String, String> rates = const {},
     String? accountId,
   }) async {
     final makeId = _newId ?? newId;
@@ -425,6 +465,22 @@ final class SaveAccount {
     final isCard = draft.type == AccountType.debitCard;
 
     var currency = before?.currency ?? mainCurrency;
+    var initialFxToMain = before?.initialFxToMain;
+    final chosen = draft.currency;
+    if (before == null &&
+        chosen != null &&
+        chosen != mainCurrency &&
+        draft.type != AccountType.debitCard &&
+        draft.type != AccountType.fund) {
+      final rate = rates[chosen];
+      if (!secondaryCurrencyChoices.contains(chosen) ||
+          rate == null ||
+          !isValidRate(rate)) {
+        return const Err(InvalidDataFailure());
+      }
+      currency = chosen;
+      initialFxToMain = rate;
+    }
     String? linkedId;
     if (isCard) {
       linkedId = draft.linkedAccountId;
@@ -442,6 +498,40 @@ final class SaveAccount {
         currency = linked.currency;
       } else if (linked.currency != currency) {
         return const Err(InvalidDataFailure());
+      }
+    }
+
+    String? payingId;
+    int? statementDay;
+    int? dueDay;
+    if (draft.type == AccountType.creditCard) {
+      payingId = draft.payingAccountId;
+      statementDay = draft.statementDay;
+      dueDay = draft.dueDay;
+      // A plan counts its parts in the cycles of the statement day it was
+      // made with, so the day stays while a plan runs on the card.
+      if (before != null &&
+          statementDay != before.statementDay &&
+          snapshot.installmentPlans.any(
+            (plan) =>
+                plan.deletedAt == null && plan.cardAccountId == before!.id,
+          )) {
+        return const Err(InvalidDataFailure());
+      }
+      if (payingId == null ||
+          !isValidCreditCardDay(statementDay) ||
+          !isValidCreditCardDay(dueDay)) {
+        return const Err(InvalidDataFailure());
+      }
+      final usable = payingAccountCandidates(
+        snapshot,
+        currency: currency,
+        keepId: before?.payingAccountId,
+      ).any((account) => account.id == payingId);
+      if (!usable) {
+        return snapshot.account(payingId) == null
+            ? const Err(NotFoundFailure())
+            : const Err(InvalidDataFailure());
       }
     }
 
@@ -477,6 +567,9 @@ final class SaveAccount {
         : _nextAccountOrder(snapshot, groupId);
     final initialBalance = Money(isCard ? 0 : draft.initialBalance, currency);
     final includeInTotal = isCard || draft.includeInTotal;
+    final transferAsExpense =
+        draft.transferAsExpense &&
+        accountTypesCountingTransfers.contains(draft.type);
 
     final Account after;
     if (before == null) {
@@ -490,7 +583,12 @@ final class SaveAccount {
             : const AccountVisibility.shared(),
         groupId: groupId,
         linkedAccountId: linkedId,
+        payingAccountId: payingId,
+        statementDay: statementDay,
+        dueDay: dueDay,
         includeInTotal: includeInTotal,
+        transferAsExpense: transferAsExpense,
+        initialFxToMain: initialFxToMain,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );
@@ -500,7 +598,11 @@ final class SaveAccount {
         initialBalance: initialBalance,
         groupId: groupId,
         linkedAccountId: linkedId,
+        payingAccountId: payingId,
+        statementDay: statementDay,
+        dueDay: dueDay,
         includeInTotal: includeInTotal,
+        transferAsExpense: transferAsExpense,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );

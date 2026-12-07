@@ -319,6 +319,11 @@
   "accountFormNewGroup": "New group: {group}",
   "accountFormIncludeInTotal": "Count in total",
   "accountFormIncludeInTotalHelper": "When off, the balance is left out of the totals. Its transactions still show.",
+  "accountFormTransferAsExpense": "Count transfers as expense",
+  "accountFormTransferAsExpenseHelper": "Money transferred into this account counts as an expense, like an insurance payment. Transfers out do not count as income.",
+  "accountTransferAsExpenseConfirmTitle": "Count transfers as expense",
+  "accountTransferAsExpenseConfirmBody": "This applies to past transfers too; reports will be recalculated.",
+  "accountTransferAsExpenseConfirmAction": "Apply",
   "accountFormHidden": "Hide",
   "accountFormHiddenHelper": "Left out of the pickers for new transactions. Past transactions and the balance stay.",
   "accountFormLinkedLabel": "Linked account",
@@ -489,6 +494,8 @@
   "bookDayToday": "{day} · Today",
   "bookDayTotalsSpoken": "Income {income}, expense {expense}",
   "bookTransferTag": "Internal transfer",
+  "bookTransferAsExpenseTag": "Counted as expense",
+  "bookTransferAsExpenseSpoken": "counted as expense",
   "bookRefundTag": "Refund",
   "bookIncomeReversalTag": "Income reversal",
   "bookAdjustmentTag": "Adjustment",
@@ -977,5 +984,227 @@
   "colorThemeNameGold": "Gold",
   "colorThemeNameDeepPurple": "Deep Purple",
   "colorThemeNameOuterSpace": "Outer Space",
-  "colorThemeNameBarossa": "Barossa"
+  "colorThemeNameBarossa": "Barossa",
+  "accountTypeCreditCard": "Credit card",
+  "accountGroupDefaultCreditCard": "Credit cards",
+  "accountTypeLoan": "Loan",
+  "accountGroupDefaultLoan": "Loans",
+  "accountTypeOverdraft": "Overdraft",
+  "accountGroupDefaultOverdraft": "Overdrafts",
+  "accountTypeSavings": "Savings",
+  "accountGroupDefaultSavings": "Savings",
+  "accountTypeInvestment": "Investment",
+  "accountGroupDefaultInvestment": "Investments",
+  "accountTypeInsurance": "Insurance",
+  "accountGroupDefaultInsurance": "Insurance",
+  "accountTypeRealEstate": "Real estate",
+  "accountGroupDefaultRealEstate": "Real estate",
+  "accountTypeLent": "Lent",
+  "accountGroupDefaultLent": "Lent",
+  "accountTypeBorrowed": "Borrowed",
+  "accountGroupDefaultBorrowed": "Borrowed",
+  "accountFormPayingLabel": "Paying account",
+  "accountFormPayingHelper": "The card is paid from this account.",
+  "accountFormPayingEmpty": "Choose the paying account.",
+  "accountFormNoPayingAccount": "The household has no cash, bank or e-wallet account in the same currency yet. Create one first, then create the credit card.",
+  "accountFormStatementDayLabel": "Statement day",
+  "accountFormDueDayLabel": "Payment due day",
+  "accountFormDayHelper": "Days 29 to 31 use the last day of a month that does not have that day.",
+  "accountFormDayEmpty": "Choose a day.",
+  "creditCardDebtLabel": "Outstanding debt",
+  "creditCardDebtExplain": "Debt is what you spent with the card and have not paid yet.",
+  "creditCardDebtNone": "The card has no debt now.",
+  "creditCardBlockTitle": "Card",
+  "creditCardBlockPaying": "Paid from: {account}",
+  "creditCardBlockPayingGone": "No longer exists",
+  "creditCardBlockStatement": "Statement closes: day {day}",
+  "creditCardBlockDue": "Payment due: day {day}",
+  "creditCardDueLabel": "Amount to pay",
+  "creditCardDueExplain": "Spending from {start} to {end}: {spend}. Pay by {due}.",
+  "creditCardDuePart": "Already paid since {end}: {paid}.",
+  "creditCardDueNone": "Nothing is due for the statement closed on {end}.",
+  "creditCardPayButton": "Pay {amount} from {account}",
+  "recordInstallmentLabel": "Installments",
+  "recordInstallmentNone": "No installments",
+  "recordInstallmentMonthsLabel": "Months",
+  "recordInstallmentSummary": "{months} months",
+  "recordInstallmentPreview": "{months} × {part}",
+  "recordInstallmentPreviewFirst": "{months} × {part}, first part {first}",
+  "recordInstallmentInvalid": "Installments run from 2 to 60 months.",
+  "installmentBlockTitle": "Installments",
+  "installmentProgress": "paid {paid}/{n} · {remaining} left of {total}",
+  "installmentPart": "Per period: {part}",
+  "installmentDone": "Fully paid",
+  "installmentRunningTitle": "Running installments",
+  "installmentAttach": "Add installments",
+  "installmentEdit": "Edit installments",
+  "installmentSettle": "Settle early",
+  "installmentPickExpenseTitle": "Choose the expense to pay in installments",
+  "installmentPickExpenseEmpty": "This card has no expense to attach installments to.",
+  "installmentPickExpenseRow": "{day} · {amount}",
+  "installmentAttachTitle": "Add installments to this expense",
+  "installmentAttachBody": "The expense stays as it is. The paid part is worked out from the purchase date and the statement cycles already closed; it cannot be set by hand.",
+  "installmentEditTitle": "Change the number of months",
+  "installmentEditBody": "The parts not yet due are split again over the new number of months; parts of closed cycles stay paid. The original expense stays as it is; the change goes into its edit history.",
+  "installmentSettleTitle": "Settle the installments early?",
+  "installmentSettleBody": "The part not yet due ({remaining}) moves entirely into the next statement cycle, closing on {day}. The original expense stays as it is; the change goes into its edit history.",
+  "installmentMonthsField": "Months",
+  "installmentDialogPreview": "{months} × {part} · paid {paid}/{months}",
+  "installmentDialogInvalid": "Months run from 2 to 60 and must be above the parts already paid.",
+  "installmentSettled": "Settled early",
+  "netWorthTitle": "Net worth",
+  "@netWorthTitle": {
+    "description": "Title of the net worth chart at the top of the money accounts screen."
+  },
+  "netWorthSummary": "{trend, select, up{Today {today}, up {change} from the previous period} down{Today {today}, down {change} from the previous period} same{Today {today}, unchanged from the previous period} other{Today {today}}}",
+  "@netWorthSummary": {
+    "description": "Text summary of the net worth chart: today's net worth and its change from the end of the previous period (trend: up, down, same, or none for a single period).",
+    "placeholders": {"trend": {"type": "String"}, "today": {"type": "String"}, "change": {"type": "String"}}
+  },
+  "netWorthLegendNet": "Net worth",
+  "@netWorthLegendNet": {
+    "description": "Legend of the net worth line."
+  },
+  "netWorthLegendAssets": "Assets",
+  "@netWorthLegendAssets": {
+    "description": "Legend of the assets line of the net worth chart."
+  },
+  "netWorthLegendDebt": "Debt",
+  "@netWorthLegendDebt": {
+    "description": "Legend of the debt line of the net worth chart."
+  },
+  "netWorthScopeNote": "Only accounts counted in the total and your own private funds, not other people's private funds.",
+  "@netWorthScopeNote": {
+    "description": "Note under the net worth chart on what it includes."
+  },
+  "netWorthTablePeriod": "Period",
+  "@netWorthTablePeriod": {
+    "description": "First column heading of the net worth table: the period."
+  },
+  "netWorthPeriodRange": "{start} – {end}",
+  "@netWorthPeriodRange": {
+    "description": "A period as its first and last day in the net worth table.",
+    "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}
+  },
+  "netWorthRowSpoken": "{period}: net worth {net}, assets {assets}, debt {debt}",
+  "@netWorthRowSpoken": {
+    "description": "What a screen reader says for a row of the net worth table.",
+    "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
+  },
+  "accountFormCurrencyRate": "Opening balance is converted at today's rate: 1 {currency} = {rate} {main}.",
+  "@accountFormCurrencyRate": {
+    "description": "Helper under a secondary currency chosen for a new account.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormBalanceInMain": "≈ {amount} at today's rate.",
+  "@accountFormBalanceInMain": {
+    "description": "Helper under the opening balance of an account in a secondary currency: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsMainCurrency": "Main currency",
+  "@householdSettingsMainCurrency": {
+    "description": "S23: label of the read-only main currency row."
+  },
+  "householdSettingsMainCurrencyHelper": "Read only: the main currency cannot change once the household exists.",
+  "@householdSettingsMainCurrencyHelper": {
+    "description": "S23: helper under the read-only main currency."
+  },
+  "householdSettingsCurrenciesTitle": "Secondary currencies",
+  "@householdSettingsCurrenciesTitle": {
+    "description": "S23: heading of the secondary currencies section."
+  },
+  "householdSettingsCurrenciesEmpty": "No secondary currency yet. Add one to create money accounts in it.",
+  "@householdSettingsCurrenciesEmpty": {
+    "description": "S23: text when the household has no secondary currency."
+  },
+  "householdSettingsRateValue": "1 {currency} = {rate} {main}",
+  "@householdSettingsRateValue": {
+    "description": "S23: the current rate of a secondary currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsAddCurrency": "Add secondary currency",
+  "@householdSettingsAddCurrency": {
+    "description": "S23: button that adds a secondary currency with its rate."
+  },
+  "householdSettingsUpdateAllRates": "Update all rates",
+  "@householdSettingsUpdateAllRates": {
+    "description": "S23: button that opens every current rate for editing."
+  },
+  "householdSettingsRatesAddTitle": "Add secondary currency",
+  "@householdSettingsRatesAddTitle": {
+    "description": "Title of the dialog that adds a secondary currency."
+  },
+  "householdSettingsRatesUpdateTitle": "Update all rates",
+  "@householdSettingsRatesUpdateTitle": {
+    "description": "Title of the dialog that edits every rate."
+  },
+  "householdSettingsRateEditTitle": "Rate of {currency}",
+  "@householdSettingsRateEditTitle": {
+    "description": "Title of the dialog that edits one rate.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRatesHelper": "New transactions and accounts use these rates; saved transactions keep their own. Nothing changes until you save.",
+  "@householdSettingsRatesHelper": {
+    "description": "Helper in the rates dialog."
+  },
+  "householdSettingsRateFieldLabel": "1 {currency} = ? {main}",
+  "@householdSettingsRateFieldLabel": {
+    "description": "Label of a rate field.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRateInvalid": "Enter a rate above 0, with at most 10 decimals.",
+  "@householdSettingsRateInvalid": {
+    "description": "Error under a rate field."
+  },
+  "householdSettingsRatesSave": "Save",
+  "@householdSettingsRatesSave": {
+    "description": "Button that saves the rates."
+  },
+  "householdSettingsCurrencyPick": "Currency",
+  "@householdSettingsCurrencyPick": {
+    "description": "Label of the currency chooser when adding a secondary currency."
+  },
+  "recordRateLabel": "Exchange rate",
+  "recordRateSummary": "1 {code} = {rate} {symbol}",
+  "recordRateApprox": "≈ {amount}",
+  "recordRateInvalid": "Enter an exchange rate above 0",
+  "recordCrossRateLabel": "Exchange rate ({from} → {to})",
+  "recordToAmountLabel": "Amount received ({code})",
+  "recordRecalculated": "Recalculated",
+  "recordToAmountInvalid": "Enter an amount received above 0"
 }

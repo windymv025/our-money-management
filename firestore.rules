@@ -392,6 +392,36 @@ service cloud.firestore {
               && request.resource.data.subcategories_enabled is bool));
       }
 
+      // Secondary currencies (Story 7.8; AD-10): one document per currency,
+      // its ID the ISO 4217 code (USD or EUR here, never the main
+      // currency), holding `fx_to_main`, the current rate as a decimal
+      // string (major units of the main currency for one major unit of the
+      // code; digits with at most one `.`, more than zero) and
+      // `server_updated_at`. Members read; only the owner writes, and only
+      // on an explicit action in the app. Nobody deletes one: accounts and
+      // transactions may still use the currency.
+      match /currencies/{code} {
+        function validCurrencyRate() {
+          return code in ['USD', 'EUR', 'VND']
+            && code != get(/databases/$(database)/documents/households/$(hid)/settings/currency)
+              .data.main_currency
+            && request.resource.data.keys()
+              .hasOnly(['fx_to_main', 'server_updated_at'])
+            && request.resource.data.fx_to_main is string
+            && request.resource.data.fx_to_main.size() <= 24
+            && request.resource.data.fx_to_main.matches('^[0-9]+([.][0-9]{1,10})?$')
+            && !request.resource.data.fx_to_main.matches('^[0.]*$');
+        }
+
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedNow()
+          && validCurrencyRate();
+        allow update: if isHouseholdOwner(hid) && stampedNow()
+          && changedKeys().hasOnly(['fx_to_main', 'server_updated_at'])
+          && validCurrencyRate();
+        allow delete: if false;
+      }
+
       // ---- The ledger (Story 3.2; AD-3, AD-4, AD-12, AD-20) ----
       //
       // Only `LedgerWriter` in the app writes these collections. Every write
@@ -796,6 +826,39 @@ service cloud.firestore {
         return ((amount == null && currency == null)
             || (amount is int && isCurrency(currency)))
           && validNoteAndTags(data);
+      }
+
+      // An installment plan (Story 7.3): `n` an int from 2 to 60,
+      // `part_amount` a positive int of `currency` (an ISO 4217 code),
+      // `start_cycle` a `YYYY-MM-DD` day, `settle_cycle` (Story 7.4, an
+      // early settlement) null or a `YYYY-MM-DD` day, and the transaction
+      // and the card named by `transaction_id` and `card_account_id`.
+      function validPlanContent() {
+        let data = request.resource.data;
+        return data.n is int && data.n >= 2 && data.n <= 60
+          && data.part_amount is int && data.part_amount > 0
+          && isCurrency(data.get('currency', null))
+          && data.start_cycle is string
+          && data.start_cycle.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (data.get('settle_cycle', null) == null
+            || (data.settle_cycle is string
+              && data.settle_cycle.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && data.transaction_id is string
+          && data.transaction_id.matches('^[^/:]+$')
+          && data.card_account_id is string;
+      }
+
+      // The transaction and the card of an installment plan, as they will be
+      // after the batch: checked when the plan is created or one of them
+      // changes. The app writes the plan with its expense in one batch.
+      function validPlanRefs(isNew) {
+        let data = request.resource.data;
+        let changed = isNew
+          || data.get('transaction_id', null) != resource.data.get('transaction_id', null)
+          || data.get('card_account_id', null) != resource.data.get('card_account_id', null);
+        return !changed
+          || (accountExists(data.card_account_id)
+            && existsAfter(/databases/$(database)/documents/households/$(hid)/transactions/$(data.transaction_id)));
       }
 
       // A document ID that is safe to put in a path.
@@ -1316,6 +1379,24 @@ service cloud.firestore {
           && validChange(false)
           && validTemplateContent()
           && validTemplateRefs(false);
+        allow delete: if false;
+      }
+
+      // Installment plans (Story 7.3) of credit card expenses, shared book
+      // only: the plan is written in the batch of its expense. Every active
+      // member reads; the owner and unlocked editors (canRecord) create,
+      // edit and soft-delete, like transactions. The card and the
+      // transaction must exist (validPlanRefs); `kind` is absent.
+      match /installment_plans/{planId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(planId, ['create'])
+          && validPlanContent()
+          && validPlanRefs(true);
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && validPlanContent()
+          && validPlanRefs(false);
         allow delete: if false;
       }
 

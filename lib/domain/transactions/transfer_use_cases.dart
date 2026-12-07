@@ -11,6 +11,8 @@ import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/cross_currency.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
@@ -49,9 +51,26 @@ final class TransferDraft {
     this.note = '',
     this.tags = const [],
     this.fee,
+    this.toAmount,
+    this.mainCurrency,
+    this.rates = const {},
   });
 
-  /// The amount moved, above zero, in the currency of both accounts.
+  /// What the destination receives, above zero, when its account has another
+  /// currency than the source (Story 7.9); `null` when both have the same.
+  /// Needs [mainCurrency].
+  final Money? toAmount;
+
+  /// The household's main currency; `null` leaves rates out: only transfers
+  /// within one currency, with no rate stored.
+  final String? mainCurrency;
+
+  /// The household's current rates by currency code, for the sides that are
+  /// not the main currency and have no rate of their own in the amounts.
+  final Map<String, String> rates;
+
+  /// The amount moved, above zero, in the currency of the source (and of
+  /// the destination, unless [toAmount] is set).
   final Money amount;
 
   /// The source (Nguồn).
@@ -144,11 +163,20 @@ Account? _checkDraft(
   switch (draft.to) {
     case Owned(:final accountId):
       final to = _sideAccount(snapshot, accountId, before?.to);
-      if (to == null || from.id == to.id || amount.currency != to.currency) {
+      if (to == null || from.id == to.id) return null;
+      final toAmount = draft.toAmount;
+      if (toAmount == null) {
+        if (amount.currency != to.currency) return null;
+      } else if (draft.mainCurrency == null ||
+          toAmount.minor <= 0 ||
+          toAmount.currency != to.currency ||
+          toAmount.currency == amount.currency) {
         return null;
       }
     case PrivateFundOf(:final membershipId):
-      if (membershipId.isEmpty || membershipId == ownMembershipId) {
+      if (membershipId.isEmpty ||
+          membershipId == ownMembershipId ||
+          draft.toAmount != null) {
         return null;
       }
   }
@@ -172,12 +200,62 @@ Account? _checkDraft(
   return from;
 }
 
+/// The rates and destination amount a transfer stores (Story 7.9).
+typedef _StoredRates = ({
+  String? fxToMain,
+  Money? toAmount,
+  String? toFxToMain,
+});
+
+/// What [draft] stores for a transfer from [from]: across currencies
+/// ([TransferDraft.toAmount]) the destination amount and both rates
+/// ([transferRatesOf]); within one currency other than the main one, the rate
+/// of the source, [keep] (the rate of a stored transfer) first, then the
+/// current one. `null` when a rate is missing. Without
+/// [TransferDraft.mainCurrency] nothing is stored.
+_StoredRates? _storedRatesOf(
+  Account from,
+  TransferDraft draft, {
+  String? keep,
+  String? keepTo,
+}) {
+  final main = draft.mainCurrency;
+  if (main == null) return (fxToMain: null, toAmount: null, toFxToMain: null);
+  final toAmount = draft.toAmount;
+  if (toAmount != null) {
+    final rates = transferRatesOf(
+      amount: draft.amount,
+      toAmount: toAmount,
+      main: main,
+      rates: draft.rates,
+      keepFxToMain: keep,
+      keepToFxToMain: keepTo,
+    );
+    return rates == null
+        ? null
+        : (
+            fxToMain: rates.fxToMain,
+            toAmount: toAmount,
+            toFxToMain: rates.toFxToMain,
+          );
+  }
+  if (from.currency == main) {
+    return (fxToMain: null, toAmount: null, toFxToMain: null);
+  }
+  final rate = normalizeRateInput(keep ?? draft.rates[from.currency] ?? '');
+  return rate == null
+      ? null
+      : (fxToMain: rate, toAmount: null, toFxToMain: null);
+}
+
 /// The fee expense of [transfer] for [fee]: an expense of the source, on
-/// the day and at the moment of the transfer, with no note or tags.
+/// the day and at the moment of the transfer, with no note or tags, at the
+/// rate of the source.
 Expense _feeExpense(Transfer transfer, TransferFeeDraft fee) =>
     Transaction.expense(
       id: transferFeeId(transfer.id),
       amount: fee.amount,
+      fxToMain: transfer.fxToMain,
       occurredOn: transfer.occurredOn,
       occurredAt: transfer.occurredAt,
       account: transfer.from,
@@ -214,8 +292,8 @@ Transaction? _written(List<LedgerBatch> batches, String id) {
 /// - the destination is `PrivateFundOf` the signed-in member's own
 ///   membership (their funds are named by their account, Story 6.3);
 /// - the amount is not above zero, or its currency is not the one of both
-///   accounts (transfers across currencies come in Epic 7; a transfer to
-///   another member's private funds checks the source only);
+///   accounts, unless `toAmount` gives what the other currency receives (a
+///   transfer to another member's private funds checks the source only);
 /// - the fee is not above zero, is in another currency than the source, or
 ///   its category cannot take a new expense ([isPickableCategory]).
 ///
@@ -238,6 +316,8 @@ final class RecordTransfer {
   }) async {
     final from = _checkDraft(snapshot, draft, ownMembershipId: _membershipId);
     if (from == null) return const Err(InvalidDataFailure());
+    final stored = _storedRatesOf(from, draft);
+    if (stored == null) return const Err(InvalidDataFailure());
     final occurredAt = draft.occurredAt.toUtc();
     // The writer stamps who and when; these only fill the fields.
     final transfer = Transaction.transfer(
@@ -253,6 +333,9 @@ final class RecordTransfer {
       editedAt: occurredAt,
       note: draft.note.trim(),
       tags: normalizeTags(draft.tags),
+      fxToMain: stored.fxToMain,
+      toAmount: stored.toAmount,
+      toFxToMain: stored.toFxToMain,
     ) as Transfer;
     final fee = draft.fee;
     final feeExpense = fee == null ? null : _feeExpense(transfer, fee);
@@ -350,9 +433,22 @@ final class UpdateTransfer {
     final occurredAt = draft.occurredAt.toUtc();
     // A rate stays only for an amount still in the currency it was for.
     final sameCurrency = draft.amount.currency == before.amount.currency;
+    final rates = _storedRatesOf(
+      from,
+      draft,
+      keep: sameCurrency ? before.fxToMain : null,
+      keepTo:
+          sameCurrency && draft.toAmount?.currency == before.toAmount?.currency
+          ? before.toFxToMain
+          : null,
+    );
+    if (rates == null) return const Err(InvalidDataFailure());
+    final legacy = draft.mainCurrency == null;
     final after = before.copyWith(
       amount: draft.amount,
-      fxToMain: sameCurrency ? before.fxToMain : null,
+      fxToMain: legacy
+          ? (sameCurrency ? before.fxToMain : null)
+          : rates.fxToMain,
       occurredOn: draft.occurredOn,
       occurredAt: occurredAt,
       from: _keptOrOwned(before.from, from.id),
@@ -361,8 +457,8 @@ final class UpdateTransfer {
           : _keptOrOwned(before.to, toAccountId),
       note: draft.note.trim(),
       tags: normalizeTags(draft.tags),
-      toAmount: null,
-      toFxToMain: null,
+      toAmount: rates.toAmount,
+      toFxToMain: rates.toFxToMain,
     );
     final stored = _storedFee(snapshot, before);
     final fee = draft.fee;
@@ -376,9 +472,11 @@ final class UpdateTransfer {
     } else {
       final feeAfter = stored.copyWith(
         amount: fee.amount,
-        fxToMain: fee.amount.currency == stored.amount.currency
-            ? stored.fxToMain
-            : null,
+        fxToMain: legacy
+            ? (fee.amount.currency == stored.amount.currency
+                  ? stored.fxToMain
+                  : null)
+            : after.fxToMain,
         categoryId: fee.categoryId,
         account: after.from,
         occurredOn: after.occurredOn,

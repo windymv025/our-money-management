@@ -766,8 +766,9 @@ void main() {
     await pumpRecord(tester, server, location: '/transaction/new/transfer');
     await typeOnKeypad(tester, '50k');
     await chooseTo(tester, 'acc-usd');
+    // Across currencies needs a rate (Story 7.9): none is set here.
     expect(saveEnabled(tester), isFalse);
-    expect(_reason(tester), vi.recordTransferSameCurrency);
+    expect(_reason(tester), vi.recordRateInvalid);
     await chooseTo(tester, momoId);
     expect(saveEnabled(tester), isTrue);
   });

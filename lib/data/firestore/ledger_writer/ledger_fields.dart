@@ -46,6 +46,9 @@ const String categoriesCollection = 'categories';
 /// 3.14).
 const String templatesCollection = 'templates';
 
+/// Ledger collection of installment plans (shared book only, Story 7.3).
+const String installmentPlansCollection = 'installment_plans';
+
 /// Ledger collection of edit history entries.
 const String historyCollection = 'history';
 

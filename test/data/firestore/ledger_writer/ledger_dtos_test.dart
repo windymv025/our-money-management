@@ -162,6 +162,23 @@ void main() {
       );
     });
 
+    test('writes initial_fx_to_main and reads a missing one as null '
+        '(Story 7.8)', () {
+      final dollars = account(
+        'U',
+        initialBalance: usd(5000),
+        initialFxToMain: '25000.5',
+      );
+      final map = AccountDto.fromAccount(dollars, stamp: _stamp()).toMap();
+      expect(map['initial_fx_to_main'], '25000.5');
+      expect(
+        _ok(AccountDto.fromMap(map)).toAccount(dollars.visibility),
+        dollars,
+      );
+      final old = {...map}..remove('initial_fx_to_main');
+      expect(_ok(AccountDto.fromMap(old)).initialFxToMain, isNull);
+    });
+
     test('refuses a missing or wrong field', () {
       final map = expenseDto.toMap();
       for (final broken in [
@@ -209,7 +226,12 @@ void main() {
         'currency': 'USD',
         'group_id': null,
         'linked_account_id': null,
+        'paying_account_id': null,
+        'statement_day': null,
+        'due_day': null,
         'include_in_total': true,
+        'transfer_as_expense': false,
+        'initial_fx_to_main': null,
         'hidden': true,
         'sort_order': 0,
         'deleted_at': null,
@@ -239,6 +261,23 @@ void main() {
       final read = _ok(AccountDto.fromMap(map));
       expect(read.extra, {'color': 'teal'});
       expect(read.toMap(), map);
+    });
+
+    test('writes transfer_as_expense and reads a missing one as false '
+        '(Story 7.7)', () {
+      final insurance = account(
+        'I',
+        type: AccountType.insurance,
+        transferAsExpense: true,
+      );
+      final map = AccountDto.fromAccount(insurance, stamp: _stamp()).toMap();
+      expect(map['transfer_as_expense'], isTrue);
+      expect(
+        _ok(AccountDto.fromMap(map)).toAccount(insurance.visibility),
+        insurance,
+      );
+      final old = {...map}..remove('transfer_as_expense');
+      expect(_ok(AccountDto.fromMap(old)).transferAsExpense, isFalse);
     });
 
     test('refuses a missing or wrong field', () {
@@ -327,11 +366,11 @@ void main() {
         expect(read.sortOrder, 0);
         expect(read.toGroup().defaultForType, isNull);
         final unknown = _ok(
-          AccountGroupDto.fromMap({...map, 'default_for_type': 'credit_card'}),
+          AccountGroupDto.fromMap({...map, 'default_for_type': 'crypto'}),
         );
         expect(unknown.toGroup().defaultForType, isNull);
         // Written back as stored.
-        expect(unknown.toMap()['default_for_type'], 'credit_card');
+        expect(unknown.toMap()['default_for_type'], 'crypto');
       },
     );
 
@@ -700,6 +739,33 @@ void main() {
       expect(
         _ok(noDestination).toTransaction(AccountRef.owned),
         const Err<Transaction, Failure>(InvalidDataFailure()),
+      );
+    });
+
+    test('a credit card keeps its paying account and days', () {
+      final card = account(
+        'C',
+        type: AccountType.creditCard,
+        payingAccountId: 'B',
+        statementDay: 20,
+        dueDay: 5,
+      );
+      final map = AccountDto.fromAccount(card, stamp: stamp).toMap();
+      expect(map['paying_account_id'], 'B');
+      expect(map['statement_day'], 20);
+      expect(map['due_day'], 5);
+      expect(map['type'], 'credit_card');
+      final dto = _ok(AccountDto.fromMap(map));
+      expect(dto.toAccount(const AccountVisibility.shared()), card);
+      // Documents written before Story 7.1 have none of the fields.
+      final old = {...map}
+        ..remove('paying_account_id')
+        ..remove('statement_day')
+        ..remove('due_day');
+      expect(_ok(AccountDto.fromMap(old)).payingAccountId, isNull);
+      expect(
+        AccountDto.fromMap({...map, 'statement_day': 'x'}),
+        const Err<AccountDto, Failure>(InvalidDataFailure()),
       );
     });
 

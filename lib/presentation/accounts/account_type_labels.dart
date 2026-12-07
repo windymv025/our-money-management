@@ -11,6 +11,15 @@ String accountTypeLabel(AppLocalizations l10n, AccountType type) =>
       AccountType.debitCard => l10n.accountTypeDebitCard,
       AccountType.eWallet => l10n.accountTypeEWallet,
       AccountType.fund => l10n.accountTypeFund,
+      AccountType.creditCard => l10n.accountTypeCreditCard,
+      AccountType.loan => l10n.accountTypeLoan,
+      AccountType.overdraft => l10n.accountTypeOverdraft,
+      AccountType.savings => l10n.accountTypeSavings,
+      AccountType.investment => l10n.accountTypeInvestment,
+      AccountType.insurance => l10n.accountTypeInsurance,
+      AccountType.realEstate => l10n.accountTypeRealEstate,
+      AccountType.lent => l10n.accountTypeLent,
+      AccountType.borrowed => l10n.accountTypeBorrowed,
     };
 
 /// The name of account [type] in the type choice of the account form: a
@@ -30,6 +39,15 @@ String defaultGroupName(AppLocalizations l10n, AccountType type) =>
       AccountType.debitCard => l10n.accountGroupDefaultDebitCard,
       AccountType.eWallet => l10n.accountGroupDefaultEWallet,
       AccountType.fund => l10n.accountGroupDefaultFund,
+      AccountType.creditCard => l10n.accountGroupDefaultCreditCard,
+      AccountType.loan => l10n.accountGroupDefaultLoan,
+      AccountType.overdraft => l10n.accountGroupDefaultOverdraft,
+      AccountType.savings => l10n.accountGroupDefaultSavings,
+      AccountType.investment => l10n.accountGroupDefaultInvestment,
+      AccountType.insurance => l10n.accountGroupDefaultInsurance,
+      AccountType.realEstate => l10n.accountGroupDefaultRealEstate,
+      AccountType.lent => l10n.accountGroupDefaultLent,
+      AccountType.borrowed => l10n.accountGroupDefaultBorrowed,
     };
 
 /// The icon of account [type].
@@ -39,4 +57,13 @@ IconData accountTypeIcon(AccountType type) => switch (type) {
   AccountType.debitCard => Symbols.credit_card_rounded,
   AccountType.eWallet => Symbols.account_balance_wallet_rounded,
   AccountType.fund => Symbols.savings_rounded,
+  AccountType.creditCard => Symbols.credit_score_rounded,
+  AccountType.loan => Symbols.request_quote_rounded,
+  AccountType.overdraft => Symbols.credit_card_off_rounded,
+  AccountType.savings => Symbols.savings_rounded,
+  AccountType.investment => Symbols.trending_up_rounded,
+  AccountType.insurance => Symbols.health_and_safety_rounded,
+  AccountType.realEstate => Symbols.home_work_rounded,
+  AccountType.lent => Symbols.call_made_rounded,
+  AccountType.borrowed => Symbols.call_received_rounded,
 };

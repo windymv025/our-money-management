@@ -157,8 +157,9 @@ void main() {
 
     expect(find.byType(MoneyAccountsBody), findsOneWidget);
     expect(find.text(vi.moneyAccountsTotal), findsOneWidget);
-    // Total: 1.000.000 + 500.000 + 200.000 + 300.000 (hidden counts).
-    expect(find.text(_money(2000000)), findsOneWidget);
+    // Total: 1.000.000 + 500.000 + 200.000 + 300.000 (hidden counts); the
+    // net worth chart shows it twice more, as net worth and as assets.
+    expect(find.text(_money(2000000)), findsNWidgets(3));
     expect(find.text('Ngân hàng'), findsOneWidget);
     expect(find.text(_money(1500000)), findsOneWidget);
     expect(_card('T'), findsOneWidget);
@@ -273,7 +274,18 @@ void main() {
 
     final negative = _money(-300000);
     expect(negative, startsWith(minusSign));
-    final totals = tester.widgetList<Text>(find.text(negative));
+    final inChart = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('net-worth-chart')),
+            matching: find.text(negative),
+          ),
+        )
+        .toSet();
+    final totals = tester
+        .widgetList<Text>(find.text(negative))
+        .where((text) => !inChart.contains(text))
+        .toList();
     // The total line and the group header.
     expect(totals, hasLength(2));
     final colors = tester.element(find.byType(MoneyAccountsBody)).appColors;
@@ -322,8 +334,9 @@ void main() {
       find.semantics.byLabel(RegExp('Vay.*âm 500.000 đồng', dotAll: true)),
       findsOneWidget,
     );
-    // The total line and the group header.
-    expect(find.semantics.byLabel(RegExp('âm 300.000 đồng')), findsNWidgets(2));
+    // The total line and the group header, and the chart's summary and net
+    // worth legend.
+    expect(find.semantics.byLabel(RegExp('âm 300.000 đồng')), findsNWidgets(4));
     expect(find.semantics.byLabel(RegExp('₫')), findsNothing);
     handle.dispose();
   });
@@ -351,6 +364,8 @@ void main() {
       expect(find.text(vi.accountGroupCreate), findsOneWidget);
       expect(find.text(vi.moneyAccountsReorder), findsOneWidget);
 
+      await tester.ensureVisible(_card('T'));
+      await tester.pumpAndSettle();
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
       expect(currentPath(router), '/household/accounts/T');
@@ -835,6 +850,53 @@ void main() {
       greaterThanOrEqualTo(accountGroupHeaderMinHeight),
     );
     expect(accountGroupHeaderMinHeight, AppSpacing.minTouchTarget);
+  });
+
+  testWidgets('the net worth chart is first, counts debt, and has a table', (
+    tester,
+  ) async {
+    final server = MemoryLedgerServer();
+    seedGroup(server, accountGroup('G', name: 'Nhóm'));
+    seedAccount(
+      server,
+      account('A', name: 'Ví', groupId: 'G', initialBalance: vnd(10000000)),
+    );
+    seedAccount(
+      server,
+      account(
+        'L',
+        name: 'Vay',
+        type: AccountType.loan,
+        groupId: 'G',
+        initialBalance: vnd(-50000000),
+      ),
+    );
+    await _pump(tester, server);
+
+    final chart = find.byKey(const ValueKey('net-worth-chart'));
+    expect(chart, findsOneWidget);
+    expect(
+      tester.getTopLeft(chart).dy,
+      lessThan(tester.getTopLeft(find.text(vi.homeCreateMoneyAccount)).dy),
+    );
+    Finder legend(String key, int minor) => find.descendant(
+      of: find.byKey(ValueKey('net-worth-legend-$key')),
+      matching: find.text(_money(minor)),
+    );
+    expect(legend('net', -40000000), findsOneWidget);
+    expect(legend('assets', 10000000), findsOneWidget);
+    expect(legend('debt', 50000000), findsOneWidget);
+    expect(find.text(vi.netWorthScopeNote), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('net-worth-toggle')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('net-worth-table')),
+        matching: find.text(_money(-40000000)),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('S24 compact light golden', (tester) async {

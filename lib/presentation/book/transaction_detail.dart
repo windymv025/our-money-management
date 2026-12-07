@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
+import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/permissions.dart';
@@ -31,6 +32,8 @@ import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
 import 'package:our_money/presentation/common/field_error.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/installments/installment_actions.dart';
+import 'package:our_money/presentation/installments/installment_widgets.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -430,6 +433,11 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
           ]
         : const <String>[];
     final pinnedFundId = snapshot.transferSides[transaction.id]?.fundId;
+    // The installment plan of an expense on a credit card (Story 7.3).
+    final plan = snapshot.planOfTransaction(transaction.id);
+    final installment = plan == null
+        ? null
+        : cardInstallmentOf(plan, snapshot, todayOf(ref));
     final tags = [
       if (showsMemberFundBadge(transaction)) const PrivateFundBadge(),
       for (final tag in labels.rowTagsOf(transaction)) RowTag(tag),
@@ -554,6 +562,17 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
             if (index > 0) const SizedBox(height: AppSpacing.spaceMd),
             field,
           ],
+          if (installment != null) ...[
+            const SizedBox(height: AppSpacing.spaceMd),
+            KeyedSubtree(
+              key: const ValueKey('transaction-detail-installment'),
+              child: InstallmentBlock(
+                entry: installment,
+                language: language,
+                canChange: canChange,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.spaceLg),
           EditHistorySection(
             transaction: transaction,
@@ -607,6 +626,21 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
                     icon: const Icon(Symbols.delete_rounded),
                     label: Text(l10n.commonDelete),
                   ),
+                  if (canAttachInstallment(snapshot, transaction.id))
+                    OutlinedButton.icon(
+                      key: const ValueKey('transaction-detail-add-installment'),
+                      onPressed: _deleting
+                          ? null
+                          : () => unawaited(
+                              attachInstallmentFlow(
+                                context,
+                                ref,
+                                transactionId: transaction.id,
+                              ),
+                            ),
+                      icon: const Icon(Symbols.calendar_month_rounded),
+                      label: Text(l10n.installmentAttach),
+                    ),
                 ],
                 if (transaction is Transfer && repinTo.isNotEmpty)
                   OutlinedButton.icon(
