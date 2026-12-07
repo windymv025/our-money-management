@@ -124,8 +124,9 @@ bool _isPrivateRule(LedgerSnapshot snapshot, RecurringRule rule) =>
 /// to the version and sets `effectiveFrom` to today (the injected clock);
 /// any other edit keeps both. An edit that keeps the zone updates the rule;
 /// one that moves it to the other zone deletes it and creates a new rule (a
-/// new ID, `effectiveFrom` today) in the other zone, in one write. [NotFoundFailure] for an edited
-/// rule the snapshot does not have. Nothing is written when nothing changed.
+/// new ID, `effectiveFrom` today) in the other zone, in one write.
+/// [NotFoundFailure] for an edited rule the snapshot does not have. Nothing is
+/// written when nothing changed.
 final class SaveRecurringRule {
   /// Creates the use case writing through [_writer]; [newId] makes the IDs
   /// of new rules (UUID v7 by default) and the clock tells today.
