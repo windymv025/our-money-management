@@ -63,6 +63,8 @@ typedef AccountLookup = Account? Function(String accountId);
 /// transaction change, `createdBy` and `createdAt` come from `before`. The one
 /// exception: a transaction created with `origin` recurring (Story 8.2) keeps
 /// the `createdBy` it carries, the creator of its rule, when that is not empty.
+/// Such a transaction created with a `deletedAt` (Story 8.3, a skipped
+/// occurrence) is stored deleted, with `deletedAt` = `editedAt`.
 @immutable
 sealed class LedgerChange {
   const new();

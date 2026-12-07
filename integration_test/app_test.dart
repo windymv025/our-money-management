@@ -8350,6 +8350,18 @@ Future<void> _recurring(
   await _pumpUntilFound(tester, row);
   await takeScreenshot(binding, tester, '27c-recurring-list');
 
+  // Story 8.3: the coming occurrences show under the rules; one is skipped
+  // and a snackbar says so.
+  expect(find.text(l10n.recurringUpcomingTitle), findsOneWidget);
+  final skipButton = find.byWidgetPredicate((widget) {
+    final key = widget.key;
+    return key is ValueKey<String> && key.value.startsWith('recurring-skip-');
+  });
+  expect(skipButton, findsWidgets);
+  await _tap(tester, skipButton.first);
+  await _pumpUntilFound(tester, find.text(l10n.recurringOccurrenceSkipped));
+  await takeScreenshot(binding, tester, '27f-recurring-skipped');
+
   Future<Map<String, Map<String, Object?>>> serverRuleWhere(
     bool Function(Map<String, Map<String, Object?>> fields) test,
   ) async {

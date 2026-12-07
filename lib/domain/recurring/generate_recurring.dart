@@ -13,6 +13,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurrence.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -108,7 +109,7 @@ final class GenerateRecurringTransactions {
     required int periodStartDay,
     required Map<String, String> rates,
   }) async {
-    final base = _eligible(snapshot, rule);
+    final base = recurringEligibility(snapshot, rule);
     if (base == null) return (written: 0, failure: null);
     var written = 0;
     final horizon = generationHorizon(rule, today, periodStartDay);
@@ -116,7 +117,15 @@ final class GenerateRecurringTransactions {
       if (written >= maxOccurrencesPerRun) break;
       final id = recurringOccurrenceId(rule.id, day.iso);
       if (snapshot.transaction(id) != null || _written.contains(id)) continue;
-      final transaction = _transactionOf(rule, base, id, day, rates);
+      final transaction = recurringOccurrenceTransaction(
+        rule,
+        base,
+        id,
+        day,
+        uid: _uid,
+        mainCurrency: _mainCurrency,
+        rates: rates,
+      );
       if (transaction == null) break;
       final result = await _writer.write([
         LedgerOperation(TransactionChange.create(transaction)),
@@ -129,116 +138,130 @@ final class GenerateRecurringTransactions {
     }
     return (written: written, failure: null);
   }
+}
 
-  /// The currencies of the sides of [rule], or `null` when it cannot
-  /// generate: an account missing, deleted or in another currency than the
-  /// amount, a category that cannot take a new transaction, or a transfer
-  /// between two currencies.
-  ({String sourceCurrency})? _eligible(
-    LedgerSnapshot snapshot,
-    RecurringRule rule,
-  ) {
-    final source = snapshot.account(rule.accountId);
-    if (source == null ||
-        source.deletedAt != null ||
-        source.currency != rule.amount.currency) {
+/// The currencies of the sides of [rule], or `null` when it cannot generate:
+/// an account missing, deleted or in another currency than the amount, a
+/// category that cannot take a new transaction, or a transfer between two
+/// currencies.
+({String sourceCurrency})? recurringEligibility(
+  LedgerSnapshot snapshot,
+  RecurringRule rule,
+) {
+  final source = snapshot.account(rule.accountId);
+  if (source == null ||
+      source.deletedAt != null ||
+      source.currency != rule.amount.currency) {
+    return null;
+  }
+  if (rule.kind == TransactionKind.transfer) {
+    final toId = rule.toAccountId;
+    final destination = toId == null ? null : snapshot.account(toId);
+    if (destination == null ||
+        destination.deletedAt != null ||
+        destination.currency != rule.amount.currency) {
       return null;
     }
-    if (rule.kind == TransactionKind.transfer) {
-      final toId = rule.toAccountId;
-      final destination = toId == null ? null : snapshot.account(toId);
-      if (destination == null ||
-          destination.deletedAt != null ||
-          destination.currency != rule.amount.currency) {
-        return null;
-      }
-    } else {
-      final categoryId = rule.categoryId;
-      if (categoryId == null ||
-          !isPickableCategory(snapshot, categoryId, rule.kind)) {
-        return null;
-      }
+  } else {
+    final categoryId = rule.categoryId;
+    if (categoryId == null ||
+        !isPickableCategory(snapshot, categoryId, rule.kind)) {
+      return null;
     }
-    return (sourceCurrency: source.currency);
   }
+  return (sourceCurrency: source.currency);
+}
 
-  /// The transaction of [rule] on [day], or `null` when a rate is missing or
-  /// the shape is not valid.
-  Transaction? _transactionOf(
-    RecurringRule rule,
-    ({String sourceCurrency}) base,
-    String id,
-    CalendarDay day,
-    Map<String, String> rates,
-  ) {
-    String? fxToMain;
-    if (base.sourceCurrency != _mainCurrency) {
-      fxToMain = normalizeRateInput(rates[base.sourceCurrency] ?? '');
-      if (fxToMain == null) return null;
-    }
-    // Noon UTC of the day: only for sorting, the day is `occurredOn`.
-    final at = DateTime.utc(day.year, day.month, day.day, 12);
-    final transaction = switch (rule.kind) {
-      TransactionKind.income => Transaction.income(
-        id: id,
-        amount: rule.amount,
-        occurredOn: day,
-        occurredAt: at,
-        account: AccountRef.owned(rule.accountId),
-        categoryId: rule.categoryId ?? '',
-        createdBy: rule.createdBy,
-        createdAt: at,
-        updatedBy: _uid,
-        editedAt: at,
-        note: rule.note,
-        tags: rule.tags,
-        origin: TransactionOrigin.recurring,
-        fxToMain: fxToMain,
-        ruleId: rule.id,
-        ruleVersion: rule.version,
-        generatedBy: _uid,
-      ),
-      TransactionKind.expense => Transaction.expense(
-        id: id,
-        amount: rule.amount,
-        occurredOn: day,
-        occurredAt: at,
-        account: AccountRef.owned(rule.accountId),
-        categoryId: rule.categoryId ?? '',
-        createdBy: rule.createdBy,
-        createdAt: at,
-        updatedBy: _uid,
-        editedAt: at,
-        note: rule.note,
-        tags: rule.tags,
-        origin: TransactionOrigin.recurring,
-        fxToMain: fxToMain,
-        ruleId: rule.id,
-        ruleVersion: rule.version,
-        generatedBy: _uid,
-      ),
-      TransactionKind.transfer => Transaction.transfer(
-        id: id,
-        amount: rule.amount,
-        occurredOn: day,
-        occurredAt: at,
-        from: AccountRef.owned(rule.accountId),
-        to: AccountRef.owned(rule.toAccountId ?? ''),
-        createdBy: rule.createdBy,
-        createdAt: at,
-        updatedBy: _uid,
-        editedAt: at,
-        note: rule.note,
-        tags: rule.tags,
-        origin: TransactionOrigin.recurring,
-        fxToMain: fxToMain,
-        ruleId: rule.id,
-        ruleVersion: rule.version,
-        generatedBy: _uid,
-      ),
-    };
-    return validateTransaction(transaction).isOk ? transaction : null;
+/// The transaction of [rule] on [day] with ID [id], generated by user [uid]
+/// in a household whose main currency is [mainCurrency]; `null` when a rate
+/// is missing in [rates] or the shape is not valid. [amount] and [note]
+/// replace those of the rule (an edited occurrence, Story 8.3); with
+/// [deleted] the transaction is a skipped occurrence: it carries a
+/// `deletedAt` (the writer sets it to the write time).
+Transaction? recurringOccurrenceTransaction(
+  RecurringRule rule,
+  ({String sourceCurrency}) base,
+  String id,
+  CalendarDay day, {
+  required String uid,
+  required String mainCurrency,
+  Map<String, String> rates = const {},
+  Money? amount,
+  String? note,
+  bool deleted = false,
+}) {
+  String? fxToMain;
+  if (base.sourceCurrency != mainCurrency) {
+    fxToMain = normalizeRateInput(rates[base.sourceCurrency] ?? '');
+    if (fxToMain == null) return null;
   }
+  // Noon UTC of the day: only for sorting, the day is `occurredOn`.
+  final at = DateTime.utc(day.year, day.month, day.day, 12);
+  final money = amount ?? rule.amount;
+  final text = note ?? rule.note;
+  final transaction = switch (rule.kind) {
+    TransactionKind.income => Transaction.income(
+      id: id,
+      amount: money,
+      occurredOn: day,
+      occurredAt: at,
+      account: AccountRef.owned(rule.accountId),
+      categoryId: rule.categoryId ?? '',
+      createdBy: rule.createdBy,
+      createdAt: at,
+      updatedBy: uid,
+      editedAt: at,
+      deletedAt: deleted ? at : null,
+      note: text,
+      tags: rule.tags,
+      origin: TransactionOrigin.recurring,
+      fxToMain: fxToMain,
+      ruleId: rule.id,
+      ruleVersion: rule.version,
+      generatedBy: uid,
+    ),
+    TransactionKind.expense => Transaction.expense(
+      id: id,
+      amount: money,
+      occurredOn: day,
+      occurredAt: at,
+      account: AccountRef.owned(rule.accountId),
+      categoryId: rule.categoryId ?? '',
+      createdBy: rule.createdBy,
+      createdAt: at,
+      updatedBy: uid,
+      editedAt: at,
+      deletedAt: deleted ? at : null,
+      note: text,
+      tags: rule.tags,
+      origin: TransactionOrigin.recurring,
+      fxToMain: fxToMain,
+      ruleId: rule.id,
+      ruleVersion: rule.version,
+      generatedBy: uid,
+    ),
+    TransactionKind.transfer => Transaction.transfer(
+      id: id,
+      amount: money,
+      occurredOn: day,
+      occurredAt: at,
+      from: AccountRef.owned(rule.accountId),
+      to: AccountRef.owned(rule.toAccountId ?? ''),
+      createdBy: rule.createdBy,
+      createdAt: at,
+      updatedBy: uid,
+      editedAt: at,
+      deletedAt: deleted ? at : null,
+      note: text,
+      tags: rule.tags,
+      origin: TransactionOrigin.recurring,
+      fxToMain: fxToMain,
+      ruleId: rule.id,
+      ruleVersion: rule.version,
+      generatedBy: uid,
+    ),
+  };
+  return validateTransaction(transaction).isOk ? transaction : null;
 }
 
 /// Runs [GenerateRecurringTransactions] in the background (Story 8.2,

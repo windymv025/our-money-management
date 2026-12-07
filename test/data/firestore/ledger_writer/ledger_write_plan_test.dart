@@ -2261,6 +2261,22 @@ void main() {
       );
       expect(recurringRuleLookups, 2);
     });
+
+    test('a recurring create with a deletedAt is a skipped occurrence: '
+        'deleted_at is the edit time; any other create is never deleted', () {
+      final skipped = occurrence().copyWith(deletedAt: fixedMoment);
+      final write = _plan([_create(skipped)]).single.writes.single;
+      expect(write.merge, isFalse);
+      expect(write.data['write_op'], 'create');
+      expect(write.data['deleted_at'], isNotNull);
+      expect(write.data['deleted_at'], write.data['edited_at']);
+      final live = _plan([_create(occurrence())]).single.writes.single;
+      expect(live.data['deleted_at'], isNull);
+      final normal = _plan([
+        _create(expense('t2', amount: vnd(5)).copyWith(deletedAt: fixedMoment)),
+      ]).single.writes.single;
+      expect(normal.data['deleted_at'], isNull);
+    });
   });
 
   group('lookup cost and batches', () {

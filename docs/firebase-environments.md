@@ -1018,6 +1018,43 @@ Function.
   refused and show as sync issues. `dev` gets it with the pipeline; `prod`
   only on purpose (Ask Vuong).
 
+## Upcoming, skipped and edited occurrences (Story 8.3)
+
+Binding decisions: Epic 8 technical decisions. S32 lists "Lần lặp sắp tới"
+under the rules: `upcomingOccurrences(snapshot, today, perRule: 3)` is a pure
+function (nothing is stored) that gives, for each live rule of the member's
+snapshot (so never a rule of another member's private fund), the first days
+on or after today and `effective_from` that have no transaction yet, deleted
+ones included, looking at most 5 years ahead, sorted by day then rule ID.
+Viewers see it without buttons.
+
+- **Skip this one:** `SkipRecurringOccurrence` creates the transaction of the
+  occurrence (same ID as generation, `recurringOccurrenceId`) already deleted:
+  `TransactionChange.create` of a `recurring` transaction with a `deletedAt`
+  is written with `deleted_at` = `edited_at`. No device generates it again
+  (the ID exists), its period shows nothing, the next periods are untouched.
+  It has the full content, so restoring it from the trash undoes the skip.
+  Another device that skipped first is a success (same ID).
+- **Edit this one:** `EditRecurringOccurrence` creates the live transaction
+  of the occurrence with the amount and note given (same currency, not 0, above
+  0 for a transfer) and the rule's `rule_version`; the other occurrences keep
+  the rule's content. Both use cases refuse (`InvalidDataFailure`, nothing
+  written) a day that is not an occurrence of a live rule, an occurrence that
+  has a transaction, or a rule that cannot generate.
+- **Rules:** `validRecurringCreate` now allows `deleted_at == null` or
+  `deleted_at == edited_at` (the stub of a skipped occurrence); every other
+  condition of Story 8.2 is unchanged, and a transaction that is not
+  recurring is still never created with `deleted_at`. Tests:
+  `test/rules/ledger.test.ts` (`recurring occurrences (Story 8.2)`, the
+  skipped-occurrence cases), `test/domain/recurring/`.
+- **Schedule edits:** unchanged from Story 8.1 (`version` + 1 and
+  `effective_from` = today when the schedule changes; transactions already
+  made keep their ID and `rule_version`), now covered by a test.
+- **Deploy:** the `firestore:rules` change must reach a project before (or
+  with) an app build that skips: without it the skip create is refused and
+  shows as a sync issue. `dev` gets it with the pipeline; `prod` only on
+  purpose (Ask Vuong).
+
 ## Note suggestions (Story 3.15)
 
 Binding decisions: spine AD-3, AD-4, AD-6, AD-7, AD-15, AD-21. The note

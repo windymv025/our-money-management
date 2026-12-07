@@ -5724,5 +5724,25 @@
   "recurringNotFoundBody": "Có thể ai đó trong Hộ đã xoá giao dịch này.",
   "@recurringNotFoundBody": {
     "description": "Explanation under \"This recurring transaction is gone\"."
+  },
+  "recurringUpcomingTitle": "Lần lặp sắp tới",
+  "@recurringUpcomingTitle": {
+    "description": "Heading of the list of coming occurrences under the recurring rules."
+  },
+  "recurringSkipOccurrence": "Bỏ qua lần này",
+  "@recurringSkipOccurrence": {
+    "description": "Button that skips one coming occurrence of a recurring rule."
+  },
+  "recurringEditOccurrence": "Sửa lần này",
+  "@recurringEditOccurrence": {
+    "description": "Button and dialog title to change the amount and note of one coming occurrence only."
+  },
+  "recurringOccurrenceSkipped": "Đã bỏ qua lần này",
+  "@recurringOccurrenceSkipped": {
+    "description": "Snackbar after one occurrence was skipped."
+  },
+  "recurringOccurrenceError": "Không thực hiện được lần lặp này",
+  "@recurringOccurrenceError": {
+    "description": "Snackbar when skipping or editing one occurrence failed."
   }
 }

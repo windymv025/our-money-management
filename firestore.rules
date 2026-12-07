@@ -933,6 +933,8 @@ service cloud.firestore {
       // checks that): it names a rule that is alive, in the shared book or
       // in the caller's own private zone ([callerMembershipId]); the rule
       // fixes `created_by` (not the caller), the caller is `generated_by`.
+      // It may be created already deleted, with `deleted_at == edited_at`:
+      // the stub of a skipped occurrence (Story 8.3).
       function validRecurringCreate(docId, callerMembershipId) {
         let data = request.resource.data;
         let shared = /databases/$(database)/documents/households/$(hid)/recurring_rules/$(data.rule_id);
@@ -940,7 +942,8 @@ service cloud.firestore {
         return data.write_op == 'create'
           && data.id == docId
           && data.created_at is timestamp
-          && data.get('deleted_at', null) == null
+          && (data.get('deleted_at', null) == null
+            || data.deleted_at == data.edited_at)
           && data.get('moved', null) == null
           && data.get('rule_id', null) is string
           && data.rule_id.matches('^[^/:]+$')

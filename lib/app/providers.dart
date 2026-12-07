@@ -34,6 +34,7 @@ import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/generate_recurring.dart';
+import 'package:our_money/domain/recurring/recurring_occurrence_use_cases.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -1000,6 +1001,26 @@ RecurringRuleUseCases? recurringRuleUseCases(Ref ref) {
   return writer == null
       ? null
       : RecurringRuleUseCases(writer, clock: ref.watch(appClockProvider));
+}
+
+/// The use cases that skip or edit one recurring occurrence (Story 8.3) on
+/// the [ledgerWriterProvider]: `null` while there is no writer, ledger scope
+/// or household (its main currency).
+@Riverpod(keepAlive: true)
+RecurringOccurrenceUseCases? recurringOccurrenceUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final currency = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value?.mainCurrency,
+    ),
+  );
+  if (writer == null || scope == null || currency == null) return null;
+  return RecurringOccurrenceUseCases(
+    writer,
+    uid: scope.uid,
+    mainCurrency: currency,
+  );
 }
 
 /// The installment use cases (Story 7.4) on the [ledgerWriterProvider]:

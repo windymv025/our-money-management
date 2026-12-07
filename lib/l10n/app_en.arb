@@ -1231,5 +1231,10 @@
   "recurringDeleteTitle": "Delete this recurring transaction?",
   "recurringDeleteBody": "Transactions already recorded stay as they are.",
   "recurringNotFoundTitle": "This recurring transaction is gone",
-  "recurringNotFoundBody": "Someone in the household may have deleted it."
+  "recurringNotFoundBody": "Someone in the household may have deleted it.",
+  "recurringUpcomingTitle": "Upcoming occurrences",
+  "recurringSkipOccurrence": "Skip this one",
+  "recurringEditOccurrence": "Edit this one",
+  "recurringOccurrenceSkipped": "Skipped this one",
+  "recurringOccurrenceError": "Could not change this occurrence"
 }

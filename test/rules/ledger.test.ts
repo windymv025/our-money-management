@@ -3059,6 +3059,42 @@ describe('recurring occurrences (Story 8.2)', () => {
     );
   });
 
+  it('a skipped occurrence is created already deleted, with deleted_at equal to edited_at (Story 8.3)', async () => {
+    const hid = await withSharedRule('occ-skip');
+    const db = dbOf(EDITOR);
+    const at = ago(0);
+    const skipped = (id: string, extra: Record<string, unknown> = {}): Record<string, unknown> =>
+      occurrence(id, EDITOR, { extra: { ...stamp('create', EDITOR, { editedAt: at }), deleted_at: at, ...extra } });
+    await assertSucceeds(db.doc(sharedTx(hid, 's1')).set(skipped('s1')));
+    // A deleted_at that is not the edit time is refused.
+    await assertFails(db.doc(sharedTx(hid, 's2')).set(skipped('s2', { deleted_at: ago(DAY) })));
+    // The stub is still an occurrence of a live rule, on a day from effective_from.
+    await assertFails(db.doc(sharedTx(hid, 's3')).set(skipped('s3', { rule_version: 1 })));
+    await assertFails(db.doc(sharedTx(hid, 's4')).set(skipped('s4', { occurred_on: '2026-02-01' })));
+    // A viewer cannot skip.
+    await assertFails(
+      dbOf(ROLE_UIDS.viewer).doc(sharedTx(hid, 's5')).set(
+        occurrence('s5', ROLE_UIDS.viewer, { extra: { ...stamp('create', ROLE_UIDS.viewer, { editedAt: at }), deleted_at: at } }),
+      ),
+    );
+    // A transaction that is not recurring is never created deleted.
+    await assertFails(
+      db.doc(sharedTx(hid, 's6')).set({ ...newExpense('s6', EDITOR), ...stamp('create', EDITOR, { editedAt: at }), deleted_at: at }),
+    );
+  });
+
+  it('a skipped occurrence may be created in the private zone too', async () => {
+    const hid = await household('occ-skip-zone', async (admin, id) => {
+      await admin.doc(zoneRule(id)).set(ruleDoc(EDITOR));
+    });
+    const at = ago(0);
+    await assertSucceeds(
+      dbOf(EDITOR)
+        .doc(zoneTx(hid, 'z1'))
+        .set(occurrence('z1', EDITOR, { creator: EDITOR, extra: { ...stamp('create', EDITOR, { editedAt: at }), deleted_at: at } })),
+    );
+  });
+
   it('a private zone occurrence of a deleted rule is refused', async () => {
     const hid = await household('occ-zone-deleted', async (admin, id) => {
       await admin.doc(zoneRule(id)).set(ruleDoc(EDITOR, { deleted_at: ago(DAY) }));

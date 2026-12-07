@@ -1031,10 +1031,16 @@ final class LedgerWritePlanner {
     final byRule =
         change.after.origin == TransactionOrigin.recurring &&
         change.after.createdBy.isNotEmpty;
+    // A skipped occurrence (Story 8.3) is created already deleted, at the
+    // time of the write.
+    final skipStub =
+        creates &&
+        change.after.origin == TransactionOrigin.recurring &&
+        change.after.deletedAt != null;
     final stamped = change.after.copyWith(
       editedAt: editedAt,
       updatedBy: uid,
-      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+      deletedAt: change.op == WriteOp.delete || skipStub ? editedAt : null,
       createdBy: creates
           ? (byRule ? change.after.createdBy : uid)
           : kept.createdBy,

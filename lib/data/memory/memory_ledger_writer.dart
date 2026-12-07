@@ -289,7 +289,10 @@ final class MemoryLedgerServer {
           next[LedgerFields.id] == id &&
           _validCreator(collection, next, uid) &&
           next[LedgerFields.createdAt] is DateTime &&
-          next[LedgerFields.deletedAt] == null &&
+          (next[LedgerFields.deletedAt] == null ||
+              (collection == transactionsCollection &&
+                  next[_origin] == 'recurring' &&
+                  next[LedgerFields.deletedAt] == editedAt)) &&
           next[LedgerFields.moved] == null;
     }
 

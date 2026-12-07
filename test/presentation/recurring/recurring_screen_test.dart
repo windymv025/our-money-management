@@ -7,11 +7,14 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
+import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/amount/amount_input.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/recurring/recurring_screen.dart';
@@ -103,16 +106,19 @@ void main() {
       expect(tops[i - 1], lessThan(tops[i]));
     }
     expect(_row('removed'), findsNothing);
-    expect(find.text('Học phí'), findsOneWidget);
-    expect(find.text('2.000.000 ₫ · Ví'), findsOneWidget);
-    expect(find.text('Mỗi 1 tháng, từ 05/01'), findsOneWidget);
+    // The upcoming section repeats titles, so look inside the rows.
+    Finder inRow(String id, String text) =>
+        find.descendant(of: _row(id), matching: find.text(text));
+    expect(inRow('tuition', 'Học phí'), findsOneWidget);
+    expect(inRow('tuition', '2.000.000 ₫ · Ví'), findsOneWidget);
+    expect(inRow('tuition', 'Mỗi 1 tháng, từ 05/01'), findsOneWidget);
     // A transfer: "Nguồn → Đích", the amount alone, every 2 weeks.
-    expect(find.text('Bank → Ví'), findsOneWidget);
-    expect(find.text('500.000 ₫'), findsOneWidget);
-    expect(find.text('Mỗi 2 tuần, từ 10/02'), findsOneWidget);
-    expect(find.text('Mỗi 1 năm, từ 01/03'), findsOneWidget);
+    expect(inRow('save', 'Bank → Ví'), findsOneWidget);
+    expect(inRow('save', '500.000 ₫'), findsOneWidget);
+    expect(inRow('save', 'Mỗi 2 tuần, từ 10/02'), findsOneWidget);
+    expect(inRow('power', 'Mỗi 1 năm, từ 01/03'), findsOneWidget);
     // A category that is gone.
-    expect(find.text(_vi.bookMissingCategory), findsOneWidget);
+    expect(inRow('power', _vi.bookMissingCategory), findsOneWidget);
     expect(
       tester.getSemantics(_row('tuition')),
       matchesSemantics(
@@ -236,6 +242,143 @@ void main() {
     await _pump(tester, _seeded(), locale: const Locale('en'));
     expect(find.text('Every 1 month, from Jan 5'), findsOneWidget);
     expect(find.text('Every 2 weeks, from Feb 10'), findsOneWidget);
+  });
+
+  group('upcoming occurrences (Story 8.3)', () {
+    // Today is 2026-11-24: the tuition (the 5th of each month) is next on
+    // 2026-12-05.
+    final nextTuition = CalendarDay(2026, 12, 5);
+    String txId(String ruleId, CalendarDay day) =>
+        recurringOccurrenceId(ruleId, day.iso);
+    Finder upcoming(String id, CalendarDay day) =>
+        find.byKey(ValueKey('recurring-upcoming-${txId(id, day)}'));
+    Finder skip(String id, CalendarDay day) =>
+        find.byKey(ValueKey('recurring-skip-$id-${day.iso}'));
+    Finder editOne(String id, CalendarDay day) =>
+        find.byKey(ValueKey('recurring-edit-occurrence-$id-${day.iso}'));
+    String path(MemoryLedgerServer server, String id) =>
+        'households/$testHouseholdId/transactions/$id';
+
+    /// Scrolls [button] clear of the top bar, then taps it.
+    Future<void> tapScrolled(WidgetTester tester, Finder button) async {
+      await tester.ensureVisible(button);
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, 200),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+    }
+
+    testWidgets('lists the next days of every live rule, sorted by day, '
+        'with buttons for the owner', (tester) async {
+      await _pump(tester, _seeded());
+      expect(find.text(_vi.recurringUpcomingTitle), findsOneWidget);
+      expect(upcoming('tuition', nextTuition), findsOneWidget);
+      expect(upcoming('tuition', CalendarDay(2027, 2, 5)), findsOneWidget);
+      expect(upcoming('tuition', CalendarDay(2027, 3, 5)), findsNothing);
+      expect(upcoming('removed', nextTuition), findsNothing);
+      expect(skip('tuition', nextTuition), findsOneWidget);
+      expect(editOne('tuition', nextTuition), findsOneWidget);
+      final tops = [
+        for (final day in [
+          nextTuition,
+          CalendarDay(2027, 1, 5),
+          CalendarDay(2027, 2, 5),
+        ])
+          tester.getTopLeft(upcoming('tuition', day)).dy,
+      ];
+      expect(tops[0], lessThan(tops[1]));
+      expect(tops[1], lessThan(tops[2]));
+    });
+
+    testWidgets('a viewer sees the list but no button', (tester) async {
+      await _pump(tester, _seeded(), role: HouseholdRole.viewer);
+      expect(find.text(_vi.recurringUpcomingTitle), findsOneWidget);
+      expect(upcoming('tuition', nextTuition), findsOneWidget);
+      expect(find.text(_vi.recurringSkipOccurrence), findsNothing);
+      expect(find.text(_vi.recurringEditOccurrence), findsNothing);
+    });
+
+    testWidgets('no rule: no upcoming section', (tester) async {
+      await _pump(tester, MemoryLedgerServer());
+      expect(find.text(_vi.recurringUpcomingTitle), findsNothing);
+    });
+
+    testWidgets('skip this one writes the deleted occurrence, shows a '
+        'snackbar and leaves the list', (tester) async {
+      final server = _seeded();
+      await _pump(tester, server);
+      final button = skip('tuition', nextTuition);
+      await tapScrolled(tester, button);
+      await tester.pumpAndSettle();
+      final stored = server.document(
+        path(server, txId('tuition', nextTuition)),
+      );
+      expect(stored, isNotNull);
+      expect(stored!['deleted_at'], isNotNull);
+      expect(stored['origin'], 'recurring');
+      expect(find.text(_vi.recurringOccurrenceSkipped), findsOneWidget);
+      expect(upcoming('tuition', nextTuition), findsNothing);
+      // The next one takes its place in the three.
+      expect(upcoming('tuition', CalendarDay(2027, 3, 5)), findsOneWidget);
+    });
+
+    testWidgets('edit this one makes the occurrence with the new amount and '
+        'note; the others stay', (tester) async {
+      final server = _seeded();
+      await _pump(tester, server);
+      final button = editOne('tuition', nextTuition);
+      await tapScrolled(tester, button);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('recurring-occurrence-amount')),
+        findsOneWidget,
+      );
+      // Empty the amount, type 2500000 and a note.
+      final amount = tester.widget<AmountInput>(
+        find.byKey(const ValueKey('recurring-occurrence-amount')),
+      );
+      amount.controller
+        ..clear()
+        ..replaceText('2500000', AppLanguage.vi);
+      await tester.enterText(
+        find.byKey(const ValueKey('recurring-occurrence-note')),
+        'thêm phụ phí',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recurring-occurrence-save')));
+      await tester.pumpAndSettle();
+      final stored = server.document(
+        path(server, txId('tuition', nextTuition)),
+      );
+      expect(stored, isNotNull);
+      expect(stored!['amount'], 2500000);
+      expect(stored['note'], 'thêm phụ phí');
+      expect(stored['deleted_at'], isNull);
+      expect(
+        server.document(path(server, txId('tuition', CalendarDay(2027, 1, 5)))),
+        isNull,
+      );
+      expect(upcoming('tuition', nextTuition), findsNothing);
+    });
+
+    testWidgets('the edit dialog cancels without writing', (tester) async {
+      final server = _seeded();
+      await _pump(tester, server);
+      final button = editOne('tuition', nextTuition);
+      await tapScrolled(tester, button);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('recurring-occurrence-cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        server.document(path(server, txId('tuition', nextTuition))),
+        isNull,
+      );
+      expect(upcoming('tuition', nextTuition), findsOneWidget);
+    });
   });
 
   testWidgets('S32 compact light golden', (tester) async {
