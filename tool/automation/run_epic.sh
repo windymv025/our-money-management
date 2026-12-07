@@ -665,7 +665,7 @@ merge_pr() {
 
 # Runs the quick checks after a story; a claude session fixes failures.
 quick_gate() {
-  local attempt=0 out
+  local attempt=0 hangs=0 out
   while :; do
     out=$LOG_DIR/$NUM-quick-$attempt.log
     restart_shared_emulator
@@ -676,6 +676,13 @@ quick_gate() {
       return 0
     fi
     require_clean_tree
+    # A hung Emulator test (local_ci.sh exits it with 124) is not a code
+    # failure: retry on a fresh Emulator, up to twice, without a fix session.
+    if grep -q 'Functions and Rules tests (Emulator): FAIL (exit 124)' "$out" && [ "$hangs" -lt 2 ]; then
+      hangs=$((hangs + 1))
+      log "story $LABEL: the Emulator tests hung; retrying on a fresh Emulator ($hangs/2)"
+      continue
+    fi
     attempt=$((attempt + 1))
     [ "$attempt" -le "$MAX_CI_FIXES" ] ||
       stop "quick checks still failing for story $LABEL after $MAX_CI_FIXES fixes; see $out"
