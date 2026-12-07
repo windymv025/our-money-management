@@ -215,6 +215,7 @@ FR-22 [P1 Android; P3 iOS] (F26) Widget: Người dùng đặt widget trên màn
   - Khoá app (FR-2) bật → widget không hiện số tiền; nút ghi mở form chỉ sau khi mở khoá. [ASSUMPTION]
   - Theo riêng tư Quỹ riêng (FR-13): không hiện Quỹ riêng hay Thu/Chi trong Quỹ riêng của người khác.
   - Không có widget trên bản web (addendum §10). Widget iOS từ P3.
+  - **Lối tắt ghi nhanh** (chủ sản phẩm 07/12/2026), chỉ mở form ghi (S11), không ghi thẳng: thông báo ghi nhanh trên thanh thông báo Android (nút Chi, Thu, Chuyển khoản; bật/tắt trong Cài đặt, mặc định tắt [ASSUMPTION]); ô Cài đặt nhanh "Ghi Chi" (Android); lối tắt khi nhấn giữ biểu tượng app (Android: Ghi Chi, Ghi Thu, Chuyển khoản; bản web đã cài trên Android Chrome: Ghi Chi, Ghi Thu; iPhone không có). Theo Vai trò và khoá app như widget; không chứa số tiền hay tên. Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ [ASSUMPTION: kiểm tra trên máy đang dùng MM].
 
 FR-23 [P1] (F20) Kỳ tuỳ chỉnh: Chủ hộ chọn ngày bắt đầu Kỳ (1–28) và ngày đầu tuần; mọi báo cáo và Ngân sách tính theo Kỳ; mọi báo cáo và cách xem theo tuần (FR-24, FR-25) tính theo ngày đầu tuần này.
   - Ngày đầu tuần là cài đặt như Money Manager (thay quy tắc cũ "theo Ngôn ngữ giao diện" ở FR-45). [ASSUMPTION: mặc định Thứ Hai] Mặc định ngày bắt đầu Kỳ: ngày 1 (§3).
@@ -450,6 +451,7 @@ FR-56 [P1] Nhắc ghi sổ hằng ngày: Chủ hộ và Người ghi bật đư�
   - **App Android:** thông báo cục bộ hẹn giờ trên thiết bị, chạy cả khi mất mạng.
   - **Bản web (kể cả iPhone), P1 mức cố gắng:** thông báo đẩy từ máy chủ; chỉ tới khi thiết bị có mạng lúc đến giờ và Người dùng đã cho phép thông báo; trên iPhone chỉ khi bản web đã thêm vào màn hình chính (iOS 16.4+). Trình duyệt có thể trễ hoặc không hiện; app không hứa nhắc luôn tới. (addendum §10) [ASSUMPTION: có nhắc trên bản web ở P1]
   - Nội dung không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
+  - Nhắc trên Android có thêm nút "Ghi ngay" mở S11 tab Chi (chủ sản phẩm 07/12/2026).
 
 FR-57 [P1] Nhập hàng loạt từ file Excel theo mẫu: Chủ hộ tải file Excel mẫu trong app, điền Giao dịch (từ bất kỳ nguồn nào) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
 FR-58 [P1] Kết nối AI qua MCP: Thành viên tạo/thu hồi kết nối (mã kết nối; giai đoạn 2 OAuth cho claude.ai), mỗi kết nối gắn một lần làm Thành viên, Chủ hộ bật/tắt cho Hộ (mặc định tắt), đồng ý riêng lần đầu.
@@ -979,6 +981,7 @@ Ngoài ra (không phải Deferred của spine nhưng cần trước khi build): 
 - AD-21 (snapshot máy chủ + khoá một-máy) → AD-13 (sinh định kỳ), ghim `pf:`, AD-19 (tải ảnh), dọn.
 - AD-20 → AD-25 (nhập file, sửa hàng loạt) và AD-19 (document ảnh).
 - AD-24 (`recordConsent`) → AD-17 (bật Analytics/báo lỗi) và P3 AdMob/AI.
+- AD-1, AD-15 → AD-28 (lối vào ghi nhanh: widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt).
 - AD-21 (`LedgerStore`) → AD-27 (giải `replaced_by` của Danh mục đã xoá một lần khi dựng entity); AD-26 (MCP) dùng cùng quy tắc giải.
 - AD-15 (dọn cache khi đăng xuất/rời Hộ) phụ thuộc outbox (AD-20) và mốc sync (AD-21 đặt lại về 0).
 - AD-16 quy trình khôi phục phải được tập dượt trên `dev` trước phát hành P1; câu hỏi pháp lý (Deferred) chốt trước phát hành P1.
@@ -1609,6 +1612,11 @@ UX-DR411: **S43 Trang cho phép kết nối** (OAuth, bản web) — tên ứng 
 UX-DR412: **proposal-card**, **proposal-banner** theo DESIGN §Components. (DESIGN)
 UX-DR413: **token-reveal** — mã hiện một lần, Sao chép, hướng dẫn Claude Code / Claude Desktop. (DESIGN)
 UX-DR415: **Xoá Danh mục** — menu ⋮ trên hàng S30 và "Xoá Danh mục" cuối form sửa; không có Giao dịch → `confirm-dialog` (kể cả "Cũng xoá N Danh mục con"); có Giao dịch → màn con / hộp thoại: số Giao dịch, hàng "Chuyển sang" (picker cùng loại, không chính nó và con; Danh mục con chọn sẵn cha), dòng tóm tắt gồm Mẫu, Định kỳ, Quỹ riêng, Ngân sách, nút "Chuyển và xoá"; snackbar có "Hoàn tác"; Danh mục đã xoá không chuyển hiện "(đã xoá)". FR-12. (EXPERIENCE HV-22, §State)
+UX-DR416: **S44 Thông báo ghi nhanh** (Android, FR-22): Cài đặt › Ghi nhanh › công tắc "Thông báo ghi nhanh" (Chủ hộ, Người ghi; mặc định tắt [ASSUMPTION]; theo thiết bị); thông báo kênh "Ghi nhanh" mức thấp, `ongoing`, "OurMoney" / "Chạm để ghi một khoản", nút Chi · Thu · Chuyển khoản; không số tiền, không tên; hiện lại sau khởi động lại, cập nhật app, và lần mở app kế tiếp nếu bị vuốt bỏ; luồng xin quyền dùng chung với nhắc. (EXPERIENCE HV-23)
+UX-DR417: **S45 Ô Cài đặt nhanh "Ghi Chi"** (Android, FR-22): ô hành động, icon đơn sắc, mở S11 tab Chi (mở khoá máy trước); "Thêm ô vào Cài đặt nhanh" trong Cài đặt › Ghi nhanh (Android 13+); không được ghi → ô không dùng được, dòng phụ "Chỉ xem". (EXPERIENCE HV-23)
+UX-DR418: **S46 Lối tắt biểu tượng app** (FR-22, FR-21): Android nhấn giữ biểu tượng → "Ghi Chi", "Ghi Thu", "Chuyển khoản", ghim được; bản web đã cài (Android Chrome) → "Ghi Chi", "Ghi Thu" từ `shortcuts` của manifest; iPhone không có. (EXPERIENCE HV-23)
+UX-DR419: **Lối vào ghi nhanh từ ngoài app** (FR-22, FR-56, FR-2, FR-5): mọi bề mặt ngoài app (widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt) chỉ mở S11, qua S6 nếu khoá bật; chưa đăng nhập → S1, chưa có Hộ → S3, Người xem / Người ghi tạm khoá → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản". (EXPERIENCE HV-23, §State)
+UX-DR420: **Nút "Ghi ngay" trên nhắc ghi sổ** (Android, FR-56): nút hành động duy nhất của thông báo nhắc, mở S11 tab Chi. (EXPERIENCE HV-13)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1834,7 +1842,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-19 | Epic 11 | Ảnh hoá đơn |
 | FR-20 | Epic 2 (1/2), Epic 3 (2/2) | Đọc dữ liệu Hộ offline, trạng thái đồng bộ / `LedgerWriter`, outbox, đồng bộ sổ, ghi Giao dịch offline |
 | FR-21 | Epic 1 | Bản web PWA, ghi nhanh trên trình duyệt điện thoại |
-| FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6) / độ trong suốt widget |
+| FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6), lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web (Story 12.6–12.8, thêm 07/12/2026) / độ trong suốt widget |
 | FR-23 | Epic 4 | Kỳ tuỳ chỉnh |
 | FR-24 | Epic 4 (1/2), Epic 10 (2/2) | Báo cáo cơ bản / xu hướng nhiều khoảng |
 | FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc / màu Thu/Chi, màn mở đầu |
@@ -1868,7 +1876,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-53 | Epic 7 | Trả góp (D-5) |
 | FR-54 | Epic 8 | Carry-over |
 | FR-55 | Epic 11 | Ghi chú theo ngày |
-| FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày |
+| FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày, nút "Ghi ngay" trên Android |
 | FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
 | FR-58 | Epic 14 | Kết nối AI qua MCP |
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
@@ -1947,7 +1955,7 @@ Sao chép Giao dịch, sửa hàng loạt, Ghi chú theo ngày, ảnh hoá đơn
 **FRs covered:** FR-19, FR-51, FR-52, FR-55
 
 ### Epic 12: Nhắc ghi sổ, widget và khoá app
-Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, khoá PIN/vân tay (PIN trên web).
+Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, lối tắt ghi nhanh (thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web; thêm 07/12/2026), khoá PIN/vân tay (PIN trên web).
 **FRs covered:** FR-2, FR-22, FR-56 · **Quyết định:** D-6
 
 **Tầng 5 — Tinh chỉnh**
@@ -4106,9 +4114,9 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 ## Epic 12: Nhắc ghi sổ, widget và khoá app
 
-Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ. Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
+Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
 
-**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21 · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397; component `pin-pad`, `widget`, `toggle-switch`
+**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget, thông báo, ô Cài đặt nhanh không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21, AD-28 (lối vào ghi nhanh) · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ, Ghi nhanh), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397, UX-DR416–UX-DR420; component `pin-pad`, `widget`, `toggle-switch`
 **UX-DR bổ sung (rà độ phủ):** UX-DR179
 
 ### Story 12.1: Khoá app bằng PIN hoặc sinh trắc
@@ -4155,8 +4163,16 @@ So that tôi không quên ghi như đã quen với Money Manager.
 
 **Given** đến giờ
 **When** thông báo hiện
-**Then** nội dung theo Ngôn ngữ giao diện, không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; chạm mở S11 (qua S6 nếu khoá bật) (FR-56, UX-DR339)
+**Then** nội dung theo Ngôn ngữ giao diện, không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; chạm mở S11 (qua S6 nếu khoá bật); thông báo có một nút "Ghi ngay" mở S11 tab Chi (FR-56, UX-DR339, UX-DR420)
 **And** đăng xuất hoặc rời Hộ thì huỷ nhắc cục bộ (AD-15)
+
+**Given** lối vào ghi nhanh từ ngoài app (AD-28), làm lần đầu ở story này và dùng lại ở Story 12.4, 12.6–12.8
+**When** một bề mặt ngoài app (ở đây: chạm nhắc hoặc "Ghi ngay") đưa vào một location
+**Then** chỉ location trong danh sách cho phép (`/transaction/new/<expense|income|transfer>`, tuỳ chọn `template`, `source`) được nhận, còn lại về Home; redirect của router (`lib/app/router.dart`) áp cổng: chưa đăng nhập → S1, chưa đồng ý → S2, chưa có Hộ → S3, Người xem hoặc Người ghi tạm khoá → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; khoá app bật → S6 phủ lên form; app lạnh hay đang chạy nền đều đi đúng; unit test cho danh sách cho phép và cho từng cổng của redirect (FR-2, FR-5, FR-22, FR-56, AD-28, UX-DR419)
+
+**Given** test
+**When** chạy
+**Then** unit test cho nội dung nhắc và payload của thân thông báo và nút "Ghi ngay" qua fake plugin; bước kiểm tay trên máy Android thật ghi trong Verification: chạm thân, chạm "Ghi ngay" khi app lạnh và đang chạy nền, khoá app bật
 
 ### Story 12.3: Nhắc ghi sổ trên bản web
 
@@ -4189,7 +4205,7 @@ So that tôi ghi một khoản mà không phải tìm app.
 
 **Given** widget S38 trên màn hình chính Android (kích thước 4×1 chỉ nút, 4×2 có Mẫu [ASSUMPTION])
 **When** chạm Chi, Thu hoặc Chuyển khoản
-**Then** mở S11 đúng tab; mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367)
+**Then** mở S11 đúng tab qua lối vào ghi nhanh của Story 12.2 (AD-28); mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367, UX-DR419)
 
 **Given** người dùng chọn hiện tối đa 4 Mẫu [ASSUMPTION]
 **When** chạm một Mẫu
@@ -4223,6 +4239,106 @@ So that liếc màn hình chính là biết tháng này đã chi bao nhiêu.
 **Given** có Giao dịch mới (kể cả từ máy khác)
 **When** app cập nhật kho widget
 **Then** widget làm mới số liệu khi app chạy hoặc đồng bộ; bản web không có widget (FR-22)
+
+### Story 12.6: Thông báo ghi nhanh trên thanh thông báo Android
+
+As a Chủ hộ hoặc Người ghi dùng Android,
+I want một thông báo luôn nằm trên thanh thông báo với nút Chi, Thu, Chuyển khoản,
+So that kéo thanh thông báo xuống là ghi được một khoản, không phải tìm app.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Ghi nhanh › "Thông báo ghi nhanh" (S34; chỉ app Android; chỉ Chủ hộ và Người ghi; mặc định tắt [ASSUMPTION]; cài đặt theo thiết bị, lưu trên máy, không đồng bộ [ASSUMPTION])
+**When** bật công tắc
+**Then** app dùng chung luồng xin quyền thông báo của Story 12.2: Android 13+ hiện câu giải thích trước rồi mới xin `POST_NOTIFICATIONS`; cho phép → thông báo S44 hiện ngay; từ chối → công tắc về tắt, dòng "Cần cho phép thông báo để hiện nút ghi nhanh" + nút "Mở cài đặt hệ thống" (FR-22, UX-DR416, UX-DR279)
+
+**Given** thông báo S44
+**When** hiện
+**Then** dùng `flutter_local_notifications` trên kênh riêng "Ghi nhanh" mức quan trọng thấp (không âm thanh, không rung, không huy hiệu), `ongoing`; tiêu đề "OurMoney", nội dung "Chạm để ghi một khoản" và ba nút "Chi", "Thu", "Chuyển khoản"; không có số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay tên Hộ (FR-22, AD-15, UX-DR339, UX-DR416)
+
+**Given** người dùng chạm một nút hoặc chạm thân thông báo
+**When** app mở
+**Then** đi qua lối vào ghi nhanh (AD-28): nút → S11 đúng tab, thân → S11 tab Chi [ASSUMPTION]; khoá app bật thì S6 trước rồi mới tới form; không ghi gì từ thông báo (FR-22, FR-2, AD-1, AD-28)
+
+**Given** công tắc đang bật
+**When** máy khởi động lại, app được cập nhật, hoặc người dùng vuốt bỏ thông báo (Android 14+ cho vuốt bỏ mọi thông báo không phải foreground service) rồi mở app
+**Then** khởi động lại và cập nhật: một `BroadcastReceiver` Kotlin (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) hiện lại thông báo với nhãn theo ngôn ngữ app đã lưu trên máy lúc bật, không đọc dữ liệu sổ; vuốt bỏ: thông báo hiện lại lần mở app kế tiếp, không hiện lại ngay [ASSUMPTION] (FR-22, AD-1)
+
+**Given** quyền thông báo hoặc kênh "Ghi nhanh" bị tắt trong cài đặt hệ thống sau khi đã bật
+**When** mở lại S34
+**Then** công tắc hiện tắt kèm lý do và nút "Mở cài đặt hệ thống"; không xin quyền lặp lại mỗi lần mở app (UX-DR279, UX-DR416)
+
+**Given** đăng xuất, rời Hộ, bị xoá khỏi Hộ, xoá tài khoản, hoặc Vai trò đổi thành Người xem hay Người ghi tạm khoá
+**When** app xử lý thay đổi đó
+**Then** gỡ thông báo và tắt công tắc trên máy; Người xem không thấy mục "Thông báo ghi nhanh" (FR-5, AD-15, UX-DR419)
+
+**Given** đổi Ngôn ngữ giao diện
+**When** công tắc đang bật
+**Then** thông báo được hiện lại với nhãn ngôn ngữ mới; nút có nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản" (FR-43, UX-DR416)
+
+**Given** test
+**When** chạy
+**Then** unit test cho dịch vụ thông báo ghi nhanh qua fake plugin (bật, tắt, gỡ khi đăng xuất và khi đổi Vai trò, nội dung không có dữ liệu sổ) và widget test cho công tắc và luồng quyền (cho phép, từ chối, bị tắt sau); bước kiểm tay trên máy Android thật ghi trong Verification: Android 13 và 14+, ba nút mở đúng tab, khoá app bật, khởi động lại máy, cập nhật app (`flutter install` đè), vuốt bỏ rồi mở app; Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ, ghi kết quả kiểm tra vào spec [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+### Story 12.7: Ô Cài đặt nhanh "Ghi Chi" trên Android
+
+As a người ghi sổ dùng Android,
+I want một ô trong bảng Cài đặt nhanh (kéo thanh thông báo xuống) mở thẳng form ghi Chi,
+So that ghi khoản chi chỉ cần kéo xuống và chạm một lần.
+
+**Acceptance Criteria:**
+
+**Given** `TileService` Kotlin "Ghi Chi" (S45) khai trong `AndroidManifest.xml`, icon đơn sắc Material Symbols Rounded, nhãn theo ngôn ngữ app
+**When** người dùng thêm ô từ bảng sửa Cài đặt nhanh, hoặc từ Cài đặt › Ghi nhanh › "Thêm ô vào Cài đặt nhanh" (Android 13+ dùng `requestAddTileService`; máy cũ hơn hiện hướng dẫn thêm tay) [ASSUMPTION]
+**Then** ô xuất hiện trong bảng Cài đặt nhanh; ô là nút hành động, không phải công tắc, nên luôn ở trạng thái không bật (FR-22, UX-DR417) [ASSUMPTION: một ô "Ghi Chi", không có bộ chọn loại]
+
+**Given** người dùng chạm ô
+**When** máy đang khoá màn hình
+**Then** `unlockAndRun` mở khoá máy trước; rồi ô mở app bằng intent tường minh tới `MainActivity` mang location `/transaction/new/expense?source=tile` (Android 14+ qua `startActivityAndCollapse(PendingIntent)`); lối vào ghi nhanh (AD-28) đưa tới S11 tab Chi, qua S6 nếu khoá app bật; mã Kotlin không đọc, không ghi dữ liệu sổ (FR-22, FR-2, AD-1, AD-28)
+
+**Given** chưa đăng nhập, chưa có Hộ, Người xem hoặc Người ghi tạm khoá
+**When** bảng Cài đặt nhanh hiện ô
+**Then** app ghi cờ "được ghi" vào kho trên máy mỗi khi trạng thái đăng nhập hay Vai trò đổi; cờ tắt thì ô ở trạng thái không dùng được, dòng phụ "Chỉ xem" (Android 10+); chạm vẫn mở app, và cổng của AD-28 đưa về đúng màn (đăng nhập, tạo Hộ, hoặc Home kèm thông báo) (FR-5, AD-15, AD-28, UX-DR419)
+
+**Given** đăng xuất, rời Hộ hoặc xoá tài khoản
+**When** app dọn dữ liệu trên máy
+**Then** cờ "được ghi" bị xoá cùng kho widget (AD-15)
+
+**Given** test
+**When** chạy
+**Then** unit test cho việc app ghi cờ "được ghi" theo trạng thái đăng nhập và Vai trò; bước kiểm tay trên máy Android thật ghi trong Verification: thêm ô bằng cả hai cách, chạm khi màn hình khoá và mở, khoá app bật, Người xem, Android 13 và 14+
+
+### Story 12.8: Lối tắt ghi nhanh trên biểu tượng app (Android và bản web)
+
+As a người ghi sổ,
+I want nhấn giữ biểu tượng OurMoney để thấy "Ghi Chi", "Ghi Thu", "Chuyển khoản" và ghim chúng ra màn hình chính,
+So that tôi bắt đầu ghi ngay từ biểu tượng app, trên Android lẫn bản web đã cài.
+
+**Acceptance Criteria:**
+
+**Given** app Android, package `quick_actions` (§Stack)
+**When** người dùng đã đăng nhập, có Hộ và được ghi (Chủ hộ, Người ghi không tạm khoá)
+**Then** app đặt ba lối tắt động "Ghi Chi", "Ghi Thu", "Chuyển khoản" (icon từ drawable của app, nhãn theo Ngôn ngữ giao diện, đặt lại khi đổi ngôn ngữ); nhấn giữ biểu tượng app thấy ba lối tắt, kéo ra để ghim lên màn hình chính được (FR-22, UX-DR418)
+
+**Given** người dùng chạm một lối tắt (trong menu hoặc đã ghim)
+**When** app mở (lạnh hoặc đang chạy nền)
+**Then** `type` của lối tắt là location `/transaction/new/<kind>?source=shortcut`; lối vào ghi nhanh (AD-28) mở S11 đúng tab, qua S6 nếu khoá app bật (FR-22, FR-2, AD-28)
+
+**Given** đăng xuất, rời Hộ, xoá tài khoản, hoặc Vai trò đổi thành Người xem hay Người ghi tạm khoá
+**When** app xử lý thay đổi đó
+**Then** gỡ các lối tắt động; lối tắt đã ghim không gỡ được nên khi chạm thì cổng của AD-28 đưa về đăng nhập hoặc Home kèm thông báo "Vai trò Người xem không ghi được Giao dịch" (FR-5, AD-15, AD-28, UX-DR419)
+
+**Given** bản web cài như app (Story 1.9), `web/manifest.json`
+**When** build
+**Then** manifest có `shortcuts` "Ghi Chi" và "Ghi Thu" (`url` `/transaction/new/expense?source=pwa`, `/transaction/new/income?source=pwa`; icon 96×96 PNG có `purpose`); tên tiếng Việt vì manifest không theo Ngôn ngữ giao diện [ASSUMPTION]; Android Chrome hiện khi nhấn giữ biểu tượng; iPhone không hỗ trợ, không có gì thay thế ở P1 (FR-21, FR-22, UX-DR418)
+
+**Given** mở URL lối tắt của bản web lúc đã cài, kể cả khi offline sau lần mở đầu tiên
+**When** trang tải
+**Then** service worker trả vỏ app cho điều hướng tới đường dẫn đó; router áp cùng cổng AD-28 (chưa đăng nhập, chưa có Hộ, Người xem, PIN web khi khoá bật) (FR-21, AD-18, AD-28)
+
+**Given** test
+**When** chạy
+**Then** unit test cho việc đặt và gỡ lối tắt qua fake `QuickActions` theo đăng nhập, Vai trò, ngôn ngữ, và cho handler biến `type` thành location; test đọc `web/manifest.json` kiểm `shortcuts` trỏ đúng route có trong router; automation test (`integration_test`, Emulator, web) mở app ở `/transaction/new/income?source=pwa` → thấy S11 tab Thu, và với Người xem → Home kèm thông báo, có `takeScreenshot`; bước kiểm tay trên máy Android thật: ba lối tắt, ghim, chạm khi app lạnh và đang chạy nền, khoá app bật; Chrome Android với bản web đã cài: hai lối tắt
 
 ## Epic 13: Tinh chỉnh theo thói quen
 

@@ -114,7 +114,7 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S8 | Trang xoá tài khoản công khai | URL web ngoài app | như mobile | FR-31, CR-10 | HV-21, §Đăng nhập |
 | S9 | Household switcher: danh sách Hộ, "Tạo Hộ mới", "Tham gia bằng mã" | thanh trên | đầu sidebar | FR-3, FR-4 | §Component |
 | S10 | Home | tab Trang chủ | Home | FR-7, FR-13, FR-16, FR-20, FR-23, FR-25 | UJ-2 · [mockup](mockups/key-home-mobile.html) |
-| S11 | Form Giao dịch: Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu | [+], nút ghi nhanh, hàng Mẫu, widget, nhắc | `{components.record-form-panel}` từ "Giao dịch mới" / "Chuyển khoản" | FR-11, FR-14, FR-16, FR-19, FR-45, FR-53 | §S11, UJ-2, UJ-3, HV-1…5, 12, 16, 17 · mockup [từ Mẫu](mockups/key-quick-add-mobile.html), [đủ trường + Chuyển khoản](mockups/key-record-form-transfer-mobile.html) |
+| S11 | Form Giao dịch: Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu | [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (HV-23) | `{components.record-form-panel}` từ "Giao dịch mới" / "Chuyển khoản" | FR-11, FR-14, FR-16, FR-19, FR-45, FR-53 | §S11, UJ-2, UJ-3, HV-1…5, 12, 16, 17 · mockup [từ Mẫu](mockups/key-quick-add-mobile.html), [đủ trường + Chuyển khoản](mockups/key-record-form-transfer-mobile.html) |
 | S12 | Chi tiết Giao dịch (Lịch sử sửa, ảnh, Sao chép, Xoá, Trả góp) | chạm dòng | Enter / chạm dòng bảng | FR-14, FR-15, FR-19, FR-51, FR-53 | UJ-2, HV-1, 6, §Quyền riêng tư |
 | S13 | Sổ: Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều, Xuất | tab Sổ | — | FR-25, FR-31, FR-52, FR-54, FR-55 | UJ-2, HV-7…10 · [mockup](mockups/key-book-mobile.html) |
 | S14 | Sổ dạng bảng (`{components.book-table}`; lọc nhiều điều kiện, thẻ tóm tắt theo Tài khoản tiền) | — | Book | FR-7, FR-21, FR-25, FR-52 | UJ-3, §Bàn phím desktop · [mockup](mockups/key-book-desktop.html) |
@@ -147,8 +147,11 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S41 | Kết nối AI (MCP): bật/tắt cho Hộ (Chủ hộ), danh sách kết nối, tạo mã kết nối (hiện một lần + cách dán vào Claude), thu hồi | Cài đặt › Kết nối AI | Settings › AI connections | FR-58 | §Kết nối AI |
 | S42 | Đề xuất từ AI: danh sách thẻ đề xuất, sửa trên thẻ, Xác nhận / Bỏ, Xác nhận tất cả | banner trên Home; Cài đặt › Kết nối AI | như mobile, mở thành panel bên phải | FR-60 | §Kết nối AI |
 | S43 | Trang cho phép kết nối (OAuth): tên ứng dụng AI, Hộ, quyền (đọc, đề xuất), Cho phép / Từ chối | mở từ claude.ai, chạy trên bản web | như mobile | FR-58 | §Kết nối AI |
+| S44 | Thông báo ghi nhanh (nút Chi · Thu · Chuyển khoản) | thanh thông báo Android; bật ở Cài đặt › Ghi nhanh | — | FR-22 | HV-23 |
+| S45 | Ô Cài đặt nhanh "Ghi Chi" | bảng Cài đặt nhanh Android | — | FR-22 | HV-23 |
+| S46 | Lối tắt biểu tượng app: Ghi Chi, Ghi Thu, Chuyển khoản (Android); Ghi Chi, Ghi Thu (bản web đã cài, Android Chrome) | nhấn giữ biểu tượng app; ghim ra màn hình chính | — | FR-21, FR-22 | HV-23 |
 
-**Nội dung S34 Cài đặt** (một danh sách, nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · **Kết nối AI** (S41, FR-58) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1), Xoá tài khoản (FR-31). Desktop thêm Templates, Recurring, Trash (L).
+**Nội dung S34 Cài đặt** (một danh sách, nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Ghi nhanh (chỉ app Android; Chủ hộ, Người ghi): công tắc "Thông báo ghi nhanh", "Thêm ô vào Cài đặt nhanh" — FR-22, HV-23 · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · **Kết nối AI** (S41, FR-58) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1), Xoá tài khoản (FR-31). Desktop thêm Templates, Recurring, Trash (L).
 
 **Bề mặt kiểu cài đặt** (chỉ trong spine): Lời mời — S21 "Tạo Lời mời" → chọn Vai trò → link + mã → bảng chia sẻ; danh sách Lời mời đang chờ kèm hạn và "Thu hồi" (FR-4); người nhận nhập mã ở S9 / S3 "Tham gia bằng mã". Danh mục (S30) — hai cấp, sắp xếp (§Interaction › Sắp xếp), ẩn, xoá (HV-22); Danh mục con tắt (S23) thì bộ chọn chỉ có cấp cha (FR-12). Mẫu (S31) — form như S11 nhưng số tiền tuỳ chọn, tab Chuyển khoản không có Danh mục (FR-16). Thùng rác (S33) — khôi phục từng dòng hoặc chọn nhiều `[ASSUMPTION]`. Ngôn ngữ, sáng/tối, màu Thu/Chi — áp ngay, không tải lại (FR-43).
 
@@ -306,7 +309,7 @@ Mở từ [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép, nút "Tr�
 | Quỹ chung chỉ đọc vì vượt giới hạn Gói | S29, S11 | **Từ P3, không xảy ra ở P1** (§9.1). |
 | Đã ẩn / đã lưu trữ | S24, S29, S11 | Không có trong bộ chọn khi ghi; Giao dịch cũ giữ nguyên. Cuối S24 và S29 có nhóm thu gọn "Đã ẩn (N)" / "Đã lưu trữ (N)" để bỏ ẩn / bỏ lưu trữ (Chủ hộ với Tài khoản tiền và Quỹ chung; chủ Quỹ với Quỹ riêng) (FR-7, FR-13). Quỹ riêng lưu trữ ẩn danh (người đã rời Hộ): không ai bỏ lưu trữ được (FR-6). |
 | Tài khoản tiền đã xoá | S28 | Khôi phục được; Chuyển khoản với phía còn dùng vẫn hiện (FR-7). |
-| Quyền thông báo bị từ chối | S34 › Nhắc ghi sổ | Công tắc không bật được; dòng giải thích cách cho phép trong hệ thống/trình duyệt. iPhone chưa thêm vào màn hình chính: giải thích phải thêm trước (FR-56). |
+| Quyền thông báo bị từ chối | S34 › Nhắc ghi sổ, S34 › Ghi nhanh | Công tắc không bật được; dòng giải thích cách cho phép trong hệ thống/trình duyệt. iPhone chưa thêm vào màn hình chính: giải thích phải thêm trước (FR-56). |
 | Đăng xuất khi còn thay đổi chưa đồng bộ | S36 | Hộp thoại nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ" (FR-1). Offline: lựa chọn đầu chờ tới khi có mạng `[ASSUMPTION]`. |
 | Giao dịch trong Thùng rác | S33 | "Còn N ngày để khôi phục" (FR-14). |
 
@@ -642,7 +645,7 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 | Nền tảng | Hành vi |
 |---|---|
 | Chung | Cài đặt › Nhắc ghi sổ: công tắc (mặc định tắt) + giờ; theo Người dùng và thiết bị; chỉ Chủ hộ, Người ghi. Chạm thông báo → S11 (qua S6 nếu khoá bật). Nội dung không có số tiền, tên Tài khoản tiền/Quỹ. |
-| Android | Thông báo cục bộ, chạy cả khi mất mạng. Xin quyền thông báo khi bật. |
+| Android | Thông báo cục bộ, chạy cả khi mất mạng. Xin quyền thông báo khi bật (luồng ở HV-23 › Quyền). Một nút hành động "Ghi ngay" → S11 tab Chi (qua S6 nếu khoá bật); chạm thân như mục Chung. |
 | Web | Bật → xin quyền thông báo của trình duyệt; chú thích "Có thể trễ hoặc không tới; cần mạng lúc đến giờ". iPhone chưa thêm vào màn hình chính: công tắc tắt, lý do đọc được (iOS 16.4+). |
 
 **HV-14 Widget Android** (FR-22; vị trí I). PRD FR-22 định nghĩa hai widget; dùng đúng tên đó. Kiểu thứ ba của Money Manager: UX-Q10.
@@ -711,6 +714,18 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 | Xoá: có Giao dịch | Màn con toàn phần (compact) / hộp thoại (expanded) tiêu đề "Xoá Danh mục Ăn uống". Thứ tự: câu "Ăn uống có 1.204 Giao dịch. Chọn Danh mục Chi sẽ nhận các Giao dịch này." (Danh mục cha: số gồm cả Danh mục con, và dòng "Cũng xoá 3 Danh mục con: Đi chợ, Nhà hàng, Cà phê. Muốn giữ Danh mục con nào thì chuyển nó sang Danh mục cha khác trước.") → hàng chọn "Chuyển sang" mở `{components.picker-sheet}` biến thể Danh mục, chỉ Danh mục đang dùng cùng loại, không có chính nó và con của nó; Danh mục con thì chọn sẵn Danh mục cha của nó `[ASSUMPTION]`, còn lại để trống → dòng tóm tắt sau khi chọn "1.204 Giao dịch sẽ chuyển sang Khác. Mẫu, Giao dịch định kỳ và Giao dịch trong Quỹ riêng của mọi người dùng Ăn uống cũng chuyển theo." (+ "Ngân sách của Ăn uống sẽ bị bỏ." khi có) → nút chính "Chuyển và xoá" (tắt tới khi chọn, lý do "Chọn Danh mục nhận") · "Huỷ". Số Giao dịch chỉ đếm những Giao dịch Chủ hộ thấy, gồm cả Thùng rác `[ASSUMPTION]`. |
 | Sau "Chuyển và xoá" | Một lần ghi, chạy cả offline; quay về S30, Danh mục đã biến mất; snackbar "Đã xoá Ăn uống, Giao dịch chuyển sang Khác" + "Hoàn tác". Sổ, báo cáo, Ngân sách tính lại ngay. Hoàn tác trả lại Danh mục (và Danh mục con) và mọi Giao dịch như cũ. |
 | Lỗi | Máy chủ từ chối (ví dụ Danh mục nhận vừa bị xoá trên máy khác): §State › Lỗi lưu, Danh mục hiện lại ở S30 với lý do "Danh mục nhận không còn — chọn lại". |
+
+**HV-23 Lối tắt ghi nhanh từ ngoài app** (FR-22, FR-56, FR-2, FR-5; quyết định của chủ sản phẩm, 07/12/2026). Mọi bề mặt dưới đây và widget (HV-14), nhắc (HV-13) chỉ **mở** S11, không lưu gì; không bao giờ hiện số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay Hộ.
+
+| Bề mặt | Hành vi |
+|---|---|
+| Cài đặt › Ghi nhanh (S34, chỉ app Android; Chủ hộ, Người ghi) | Công tắc "Thông báo ghi nhanh" (mặc định tắt `[ASSUMPTION]`; theo thiết bị) + dòng phụ "Hiện nút Chi, Thu, Chuyển khoản trên thanh thông báo". Hàng "Thêm ô vào Cài đặt nhanh" (Android 13+: hộp thoại hệ thống; máy cũ hơn: hướng dẫn "Kéo thanh thông báo xuống, chạm bút sửa, kéo ô Ghi Chi vào") `[ASSUMPTION]`. Người xem, Người ghi tạm khoá: cả nhóm ẩn. |
+| Quyền | Bật công tắc (hoặc nhắc ghi sổ) trên Android 13+ khi chưa có quyền: hộp thoại giải thích "OurMoney cần quyền thông báo để hiện nút ghi nhanh. Thông báo không chứa số tiền hay tên." · "Để sau" / "Tiếp tục" → hộp thoại hệ thống. Từ chối: công tắc về tắt, dòng `{components.field-error}` "Thông báo đang bị tắt cho OurMoney" + nút "Mở cài đặt hệ thống". Bị tắt sau đó (quyền hoặc kênh "Ghi nhanh"): lần mở S34 kế tiếp hiện như từ chối; không hỏi lại tự động. |
+| S44 Thông báo ghi nhanh | Kênh "Ghi nhanh", mức thấp (không âm thanh, rung, huy hiệu). Tiêu đề "OurMoney", nội dung "Chạm để ghi một khoản"; nút "Chi", "Thu", "Chuyển khoản" (nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản"). Nút → S11 đúng tab; chạm thân → S11 tab Chi `[ASSUMPTION]`. Hiện lại sau khởi động lại máy, cập nhật app; bị vuốt bỏ (Android 14+) → hiện lại lần mở app kế tiếp `[ASSUMPTION]`. Đổi ngôn ngữ → nhãn mới. |
+| S45 Ô Cài đặt nhanh | Nhãn "Ghi Chi", icon đơn sắc; là nút, không phải công tắc. Chạm khi màn hình khoá → hệ thống đòi mở khoá máy trước → S11 tab Chi. Không được ghi (chưa đăng nhập, Người xem, Người ghi tạm khoá): ô mờ (không dùng được), dòng phụ "Chỉ xem"; chạm vẫn mở app theo cổng bên dưới. |
+| S46 Lối tắt biểu tượng app | Android: nhấn giữ biểu tượng → "Ghi Chi", "Ghi Thu", "Chuyển khoản"; kéo ra để ghim. Chỉ có khi được ghi; gỡ khi đăng xuất hoặc mất quyền ghi. Bản web đã cài (Android Chrome): "Ghi Chi", "Ghi Thu" (tên tiếng Việt cố định `[ASSUMPTION]`). Safari iPhone: không có. |
+| Cổng khi mở | Chưa đăng nhập → S1 (sau đăng nhập về Home, không tự mở lại form `[ASSUMPTION]`); chưa có Hộ → S3; Người xem / Người ghi tạm khoá (kể cả lối tắt đã ghim, lối tắt bản web) → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; khoá app bật → S6 rồi S11, form chỉ hiện sau khi mở khoá (FR-2). Đang mở một form khác: form mới mở chồng lên, bản nháp form cũ giữ theo §S11 › Bản nháp `[ASSUMPTION]`. |
+| Đăng xuất, rời Hộ, bị xoá | Gỡ thông báo ghi nhanh, gỡ lối tắt Android, ô Cài đặt nhanh về "Chỉ xem" (AD-15). |
 
 ## Đồng bộ & offline
 

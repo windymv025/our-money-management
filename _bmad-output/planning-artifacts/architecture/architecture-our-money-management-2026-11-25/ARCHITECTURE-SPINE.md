@@ -58,7 +58,7 @@ flowchart LR
 
 - **Binds:** all
 - **Prevents:** gọi Firebase trong widget; nghiệp vụ rải ở màn hình; đổi backend phải sửa giao diện (NFR-7).
-- **Rule:** phụ thuộc chỉ theo sơ đồ trên. Chỉ `data/` và `services/impl/` được import SDK Firebase, AdMob, RevenueCat. `presentation/` chỉ gọi use case qua provider. **Chỉ use case được ghi**, và mọi lần ghi dữ liệu sổ đi qua `LedgerWriter` (AD-20). Use case trả `Result<T, Failure>` (sealed); không exception nào vượt ra khỏi `domain/`. Mã native (widget Android, Kotlin) không bao giờ ghi dữ liệu. Ghi đè skill `flutter-apply-architecture-best-practices` (không ChangeNotifier MVVM, không thư mục `ui/`).
+- **Rule:** phụ thuộc chỉ theo sơ đồ trên. Chỉ `data/` và `services/impl/` được import SDK Firebase, AdMob, RevenueCat. `presentation/` chỉ gọi use case qua provider. **Chỉ use case được ghi**, và mọi lần ghi dữ liệu sổ đi qua `LedgerWriter` (AD-20). Use case trả `Result<T, Failure>` (sealed); không exception nào vượt ra khỏi `domain/`. Mã native (widget Android, thông báo ghi nhanh, ô Cài đặt nhanh, Kotlin) không bao giờ ghi dữ liệu. Ghi đè skill `flutter-apply-architecture-best-practices` (không ChangeNotifier MVVM, không thư mục `ui/`).
 
 ### AD-2 — Kho trên máy là cache Firestore; báo cáo là hàm Dart thuần
 
@@ -429,11 +429,23 @@ flowchart LR
   - **Rules** (có test) cho `categories`: `replaced_by` chỉ được đặt trong `delete` (null, hoặc ID của Danh mục chưa xoá cùng `kind`, khác chính nó, kiểm bằng `getAfter`, tốn 1 lần tra cứu mỗi document), bất biến trên xác ghi, và `restore` phải đặt lại null. Rules không kiểm Giao dịch có trỏ tới Danh mục còn sống hay không, nên Giao dịch ghi offline vào Danh mục vừa bị xoá vẫn lên máy chủ và được giải như trên.
   - Mã phía máy chủ đọc Danh mục (MCP, AD-26) dùng cùng quy tắc giải: `list_categories` không trả Danh mục đã xoá; `list_transactions` trả `category_id` hiệu lực; `propose_*` từ chối Danh mục đã xoá.
 
+### AD-28 — Lối vào ghi nhanh từ ngoài app
+
+- **Binds:** FR-2, FR-5, FR-13, FR-21, FR-22, FR-56
+- **Prevents:** mỗi bề mặt (widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app, `shortcuts` của bản web) tự mở form theo một kiểu; bề mặt ngoài app ghi thẳng vào sổ; Người xem hay người chưa đăng nhập vào được form; form hiện trước màn khoá; dữ liệu sổ lọt ra thanh thông báo hay launcher.
+- **Rule:**
+  - Mọi bề mặt ngoài app chỉ mang **một location của router**: `/transaction/new/<expense|income|transfer>`, tuỳ chọn `?template=<id>` (chỉ widget ghi nhanh, Mẫu người đó thấy) và `source=<widget|reminder|notification|tile|shortcut|pwa>`. Không mang số tiền, ghi chú hay ID nào khác.
+  - Cách chuyển location vào app: `type` của `quick_actions` và payload/ID nút của `flutter_local_notifications` chính là location; mã Kotlin (widget, ô Cài đặt nhanh, receiver khởi động lại) mở `MainActivity` bằng **intent tường minh** mang location, không khai scheme công khai mới; bản web dùng location làm `url` trong `web/manifest.json`. Cách Flutter nhận intent (deep link của engine hay method channel) chọn ở Story 12.2.
+  - Một hàm duy nhất trong `lib/app/` kiểm location theo danh sách cho phép trên (sai thì về Home), rồi đi qua `redirect` của router (`lib/app/router.dart`), nơi duy nhất áp cổng: chưa đăng nhập → S1, chưa đồng ý → S2, chưa có Hộ → S3, Người xem hoặc Người ghi tạm khoá → Home + thông báo. Khoá app (FR-2) là lớp S6 phủ lên form, nên form chỉ hiện sau khi mở khoá.
+  - Bề mặt ngoài app chỉ hiện nhãn cố định theo ngôn ngữ app; nhãn cho mã native được app ghi vào kho trên máy (cùng kho widget, AD-15) cùng cờ "được ghi" (đã đăng nhập, có Hộ, Vai trò được ghi). Kho này bị dọn khi đăng xuất, rời Hộ, bị xoá khỏi Hộ, xoá tài khoản; lúc đó app gỡ thông báo ghi nhanh và lối tắt động.
+  - Thông báo ghi nhanh không phải foreground service (không có việc nền); kênh riêng mức thấp. Receiver `BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` chỉ đọc cờ và nhãn trong kho trên máy để hiện lại thông báo.
+  - Test: unit test cho danh sách cho phép và từng cổng của `redirect`; phần native kiểm tay trên máy Android thật (CI không có Android).
+
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `sync`, `consent` |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `sync`, `consent` |
 | Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
 | Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
 | Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
@@ -459,6 +471,7 @@ flowchart LR
 | cloud_functions / firebase_storage / firebase_remote_config | 7.1.0 / 14.1.0 / 7.1.0 |
 | firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
 | flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
+| quick_actions (thêm 07/12/2026: lối tắt biểu tượng app, AD-28; kiểm tra pub.dev 07/12/2026) | 1.1.1 |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |
@@ -596,7 +609,8 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Định kỳ, Trả góp (FR-17, FR-53) | `recurring`, `installments` | AD-7, AD-13, AD-8 |
 | Ảnh hoá đơn (FR-19) | `transactions` + service tải ảnh; Storage | AD-19 |
 | Offline, đồng bộ, web (FR-20, FR-21) | `sync`; `web/` service worker | AD-2, AD-20, AD-21, AD-18 |
-| Widget Android (FR-22) | `widget`; `home_widget` (chỉ đọc, mở form) | AD-1, AD-15 |
+| Widget Android (FR-22) | `widget`; `home_widget` (chỉ đọc, mở form) | AD-1, AD-15, AD-28 |
+| Lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app, `shortcuts` bản web, nút "Ghi ngay" của nhắc (FR-22, FR-56) | `quick_entry`, `reminders`; `flutter_local_notifications`, `quick_actions`, `TileService` và receiver Kotlin, `web/manifest.json` | AD-1, AD-15, AD-28 |
 | Kỳ, báo cáo, xu hướng, Sổ, Carry-over, ghi chú ngày, Ngân sách (FR-23..FR-26, FR-54, FR-55) | `reports`, `book`, `budgets`, `day_notes` | AD-2, AD-9, AD-10, AD-11 |
 | Nhắc ghi sổ (FR-56); nhắc định kỳ, cảnh báo Ngân sách (FR-28, FR-29, P2) | `reminders`; Android cục bộ, web `sendDueReminders` | AD-5, AD-15 |
 | Nhập, xuất, xoá dữ liệu, khôi phục từ file (FR-30, FR-31, FR-49, FR-57) | `import_export`; `deleteAccount`, `deleteHousehold` | AD-15, AD-25, AD-5, AD-16 |
