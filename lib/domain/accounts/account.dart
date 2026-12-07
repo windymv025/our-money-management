@@ -22,7 +22,31 @@ enum AccountType {
   fund('fund'),
 
   /// A credit card (Thẻ tín dụng): its spending makes the balance negative.
-  creditCard('credit_card');
+  creditCard('credit_card'),
+
+  /// A loan (Khoản vay).
+  loan('loan'),
+
+  /// An overdraft (Thấu chi): its balance may go negative.
+  overdraft('overdraft'),
+
+  /// Savings (Tiết kiệm).
+  savings('savings'),
+
+  /// An investment (Đầu tư).
+  investment('investment'),
+
+  /// Insurance (Bảo hiểm).
+  insurance('insurance'),
+
+  /// Real estate (Bất động sản).
+  realEstate('real_estate'),
+
+  /// Money lent to someone (Cho vay).
+  lent('lent'),
+
+  /// Money borrowed from someone (Đi vay).
+  borrowed('borrowed');
 
   new(this.wireName);
 

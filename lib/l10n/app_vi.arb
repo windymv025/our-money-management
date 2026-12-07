@@ -5080,6 +5080,70 @@
   "@accountGroupDefaultCreditCard": {
     "description": "Name of the default group of credit cards, created with the first credit card."
   },
+  "accountTypeLoan": "Khoản vay",
+  "@accountTypeLoan": {
+    "description": "Money account type: loan."
+  },
+  "accountGroupDefaultLoan": "Khoản vay",
+  "@accountGroupDefaultLoan": {
+    "description": "Name of the default group of loans accounts, created with the first one."
+  },
+  "accountTypeOverdraft": "Thấu chi",
+  "@accountTypeOverdraft": {
+    "description": "Money account type: overdraft."
+  },
+  "accountGroupDefaultOverdraft": "Thấu chi",
+  "@accountGroupDefaultOverdraft": {
+    "description": "Name of the default group of overdrafts accounts, created with the first one."
+  },
+  "accountTypeSavings": "Tiết kiệm",
+  "@accountTypeSavings": {
+    "description": "Money account type: savings."
+  },
+  "accountGroupDefaultSavings": "Tiết kiệm",
+  "@accountGroupDefaultSavings": {
+    "description": "Name of the default group of savings accounts, created with the first one."
+  },
+  "accountTypeInvestment": "Đầu tư",
+  "@accountTypeInvestment": {
+    "description": "Money account type: investment."
+  },
+  "accountGroupDefaultInvestment": "Đầu tư",
+  "@accountGroupDefaultInvestment": {
+    "description": "Name of the default group of investments accounts, created with the first one."
+  },
+  "accountTypeInsurance": "Bảo hiểm",
+  "@accountTypeInsurance": {
+    "description": "Money account type: insurance."
+  },
+  "accountGroupDefaultInsurance": "Bảo hiểm",
+  "@accountGroupDefaultInsurance": {
+    "description": "Name of the default group of insurance accounts, created with the first one."
+  },
+  "accountTypeRealEstate": "Bất động sản",
+  "@accountTypeRealEstate": {
+    "description": "Money account type: real estate."
+  },
+  "accountGroupDefaultRealEstate": "Bất động sản",
+  "@accountGroupDefaultRealEstate": {
+    "description": "Name of the default group of real estate accounts, created with the first one."
+  },
+  "accountTypeLent": "Cho vay",
+  "@accountTypeLent": {
+    "description": "Money account type: lent."
+  },
+  "accountGroupDefaultLent": "Cho vay",
+  "@accountGroupDefaultLent": {
+    "description": "Name of the default group of lent accounts, created with the first one."
+  },
+  "accountTypeBorrowed": "Đi vay",
+  "@accountTypeBorrowed": {
+    "description": "Money account type: borrowed."
+  },
+  "accountGroupDefaultBorrowed": "Đi vay",
+  "@accountGroupDefaultBorrowed": {
+    "description": "Name of the default group of borrowed accounts, created with the first one."
+  },
   "accountFormPayingLabel": "Tài khoản thanh toán",
   "@accountFormPayingLabel": {
     "description": "Label of the paying account choice of a credit card."

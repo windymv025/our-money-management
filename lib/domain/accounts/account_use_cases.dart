@@ -23,14 +23,22 @@ const int accountNameMaxLength = 50;
 const int accountGroupNameMaxLength = 40;
 
 /// The account types the account form offers, in order: the four money
-/// account types of Story 3.4, then shared funds (Story 3.5). The other
-/// types come with Epic 7.
+/// account types of Story 3.4, the credit card, the Story 7.5 types, then
+/// shared funds (Story 3.5).
 const List<AccountType> creatableAccountTypes = [
   AccountType.cash,
   AccountType.bank,
   AccountType.debitCard,
   AccountType.eWallet,
   AccountType.creditCard,
+  AccountType.loan,
+  AccountType.overdraft,
+  AccountType.savings,
+  AccountType.investment,
+  AccountType.insurance,
+  AccountType.realEstate,
+  AccountType.lent,
+  AccountType.borrowed,
   AccountType.fund,
 ];
 

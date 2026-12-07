@@ -566,6 +566,75 @@ void main() {
     });
   });
 
+  group('Story 7.5 account types', () {
+    const newTypes = [
+      AccountType.loan,
+      AccountType.overdraft,
+      AccountType.savings,
+      AccountType.investment,
+      AccountType.insurance,
+      AccountType.realEstate,
+      AccountType.lent,
+      AccountType.borrowed,
+    ];
+
+    test('wire names round trip', () {
+      const wire = {
+        AccountType.loan: 'loan',
+        AccountType.overdraft: 'overdraft',
+        AccountType.savings: 'savings',
+        AccountType.investment: 'investment',
+        AccountType.insurance: 'insurance',
+        AccountType.realEstate: 'real_estate',
+        AccountType.lent: 'lent',
+        AccountType.borrowed: 'borrowed',
+      };
+      for (final type in newTypes) {
+        expect(type.wireName, wire[type]);
+        expect(AccountType.fromWire(wire[type]), type);
+      }
+      expect(AccountType.fromWire('nonsense'), isNull);
+    });
+
+    test('the form offers every new type before the fund', () {
+      expect(creatableAccountTypes, containsAll(newTypes));
+      expect(creatableAccountTypes.last, AccountType.fund);
+    });
+
+    for (final type in newTypes) {
+      test('${type.wireName} saves in its default group with a negative '
+          'opening balance that counts in the total', () async {
+        final id = await env.create(
+          AccountDraft(
+            type: type,
+            name: 'A',
+            initialBalance: -50000000,
+            group: const NewDefaultGroup('G'),
+          ),
+        );
+        final stored = env.doc('accounts/$id')!;
+        expect(stored['type'], type.wireName);
+        final groupId = stored['group_id']! as String;
+        expect(
+          env.doc('account_groups/$groupId')!['default_for_type'],
+          type.wireName,
+        );
+        expect(accountBalances(env.snapshot)[id]!.minor, -50000000);
+      });
+    }
+
+    test('an empty name is refused', () async {
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.loan,
+          name: '  ',
+          group: NewDefaultGroup('G'),
+        ),
+      );
+      expect(result, isA<Err<void, Failure>>());
+    });
+  });
+
   group('shared funds', () {
     AccountDraft fund(String name, {int balance = 0, bool hidden = false}) =>
         AccountDraft(
