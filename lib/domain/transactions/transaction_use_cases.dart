@@ -394,6 +394,16 @@ final class UpdateTransaction {
         draft.amount.minor == 0) {
       return const Err(InvalidDataFailure());
     }
+    // A running installment plan holds the card, the purchase cycle and the
+    // part amount; an edit that moves any of them would leave it stale.
+    final plan = snapshot.planOfTransaction(before.id);
+    if (plan != null &&
+        (account.id != plan.cardAccountId ||
+            draft.amount.minor != before.amount.minor ||
+            draft.amount.currency != before.amount.currency ||
+            draft.occurredOn != before.occurredOn)) {
+      return const Err(InvalidDataFailure());
+    }
     final accountRef = switch (keptAccount) {
       Owned(:final accountId) when accountId == account.id => keptAccount,
       _ => AccountRef.owned(account.id),

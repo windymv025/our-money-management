@@ -376,6 +376,35 @@ void main() {
       expect(env.store.current.snapshot.installmentPlans, isEmpty);
     });
 
+    test('an expense with a plan keeps its card, amount and day; a note or '
+        'category edit is fine', () async {
+      final expense =
+          (await env.record(cardDraft()) as Ok<Transaction, Failure>).value;
+      await env.store.watch().firstWhere(
+        (state) => state.snapshot.planOfTransaction(expense.id) != null,
+      );
+      Future<Result<Transaction, Failure>> update(
+        Transaction before,
+        TransactionDraft draft,
+      ) => env.useCases.update(
+        snapshot: env.store.current.snapshot,
+        before: before,
+        draft: draft,
+      );
+      for (final moved in [
+        cardDraft(amount: vnd(9000000)),
+        cardDraft(on: CalendarDay(2027, 4, 2)),
+        cardDraft(accountId: 'vi'),
+      ]) {
+        expect(
+          await update(expense, moved),
+          const Err<Transaction, Failure>(InvalidDataFailure()),
+        );
+      }
+      final edited = await update(expense, cardDraft());
+      expect(edited.isOk, isTrue, reason: '$edited');
+    });
+
     final invalid = <String, TransactionDraft>{
       'fewer than 2 months': cardDraft(months: 1),
       'more than 60 months': cardDraft(months: 61),
