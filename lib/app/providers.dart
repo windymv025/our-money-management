@@ -33,6 +33,7 @@ import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/generate_recurring.dart';
 import 'package:our_money/domain/recurring/recurring_use_cases.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -1200,4 +1201,70 @@ PrivateTransferPinner? privateTransferPinner(Ref ref) {
   );
   ref.onDispose(() => unawaited(pinner.dispose()));
   return pinner;
+}
+
+/// Generates the transactions that recurring rules make due
+/// ([RecurringGenerator], Story 8.2); `null` while there is no
+/// [backgroundTaskRunnerProvider], [ledgerWriterProvider], ledger scope or
+/// household (its main currency and period start), and while the user may not
+/// record transactions (a viewer, or writes locked), whose writes the rules
+/// would refuse. A new household, user, membership, main currency, period
+/// start or right, or sign-out, disposes the old generator.
+///
+/// Watched by the root widget, so it lives as long as the app.
+@Riverpod(keepAlive: true)
+RecurringGenerator? recurringGenerator(Ref ref) {
+  final runner = ref.watch(backgroundTaskRunnerProvider);
+  final store = ref.watch(ledgerStoreProvider);
+  final writer = ref.watch(ledgerWriterProvider);
+  final scope = ref.watch(ledgerScopeProvider);
+  final household = ref.watch(
+    currentHouseholdProvider.select(
+      (household) => household.value == null
+          ? null
+          : (
+              id: household.value!.id,
+              currency: household.value!.mainCurrency,
+              periodStartDay: household.value!.periodStartDay,
+              canRecord: household.value!.can(
+                HouseholdPermission.recordTransactions,
+              ),
+            ),
+    ),
+  );
+  if (runner == null ||
+      store == null ||
+      writer == null ||
+      scope == null ||
+      household == null ||
+      !household.canRecord ||
+      household.id != scope.householdId) {
+    return null;
+  }
+  final clock = ref.watch(appClockProvider);
+  final generate = GenerateRecurringTransactions(
+    writer,
+    uid: scope.uid,
+    mainCurrency: household.currency,
+  );
+  final generator = RecurringGenerator(
+    store: store,
+    runner: runner,
+    generate: () async {
+      // A rate that does not arrive in time only holds back the rules of
+      // other currencies until the next run.
+      final rates = await ref
+          .read(currencyRatesProvider.future)
+          .timeout(const Duration(seconds: 5), onTimeout: () => const {})
+          .catchError((Object _) => const <String, String>{});
+      await generate(
+        snapshot: store.current.snapshot,
+        today: CalendarDay.localDateOf(clock()),
+        periodStartDay: household.periodStartDay,
+        rates: rates,
+      );
+    },
+  );
+  ref.onDispose(() => unawaited(generator.dispose()));
+  return generator;
 }

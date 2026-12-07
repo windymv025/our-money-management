@@ -287,7 +287,7 @@ final class MemoryLedgerServer {
           : op == WriteOp.create.wireName;
       return opOk &&
           next[LedgerFields.id] == id &&
-          next[LedgerFields.createdBy] == uid &&
+          _validCreator(collection, next, uid) &&
           next[LedgerFields.createdAt] is DateTime &&
           next[LedgerFields.deletedAt] == null &&
           next[LedgerFields.moved] == null;
@@ -434,6 +434,27 @@ final class MemoryLedgerServer {
         onlyDeletion;
   }
 
+  /// The creator of a new document is the caller, except for a recurring
+  /// transaction (Story 8.2): it names the rule's creator and the caller as
+  /// `generated_by`.
+  static bool _validCreator(
+    String collection,
+    Map<String, Object?> next,
+    String uid,
+  ) {
+    if (collection == transactionsCollection && next[_origin] == 'recurring') {
+      return next[_generatedBy] == uid &&
+          next[_ruleId] is String &&
+          next[_ruleVersion] is int &&
+          next[LedgerFields.createdBy] is String;
+    }
+    return next[LedgerFields.createdBy] == uid &&
+        (collection != transactionsCollection ||
+            (next[_ruleId] == null &&
+                next[_ruleVersion] == null &&
+                next[_generatedBy] == null));
+  }
+
   static const Duration _maxSkew = Duration(minutes: 5);
   static const Duration _restoreWindow = Duration(days: 30);
 
@@ -451,6 +472,9 @@ final class MemoryLedgerServer {
 
   static const String _origin = 'origin';
   static const String _feeOf = 'fee_of';
+  static const String _ruleId = 'rule_id';
+  static const String _ruleVersion = 'rule_version';
+  static const String _generatedBy = 'generated_by';
   static const String _side = 'side';
 
   static final Set<String> _historyOps = {

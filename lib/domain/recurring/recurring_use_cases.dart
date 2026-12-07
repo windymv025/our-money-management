@@ -1,6 +1,6 @@
 // The recurring rule use cases (Story 8.1): create, edit and delete. The
 // owner and editors write rules; the screen and the rules check the role.
-// A rule does not generate transactions yet (Story 8.2).
+// Its occurrences are made by the background task of Story 8.2.
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';

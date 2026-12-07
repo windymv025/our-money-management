@@ -99,7 +99,8 @@ class OurMoneyApp extends ConsumerWidget {
       ..listen(ledgerStoreProvider, (_, _) {})
       ..listen(outboxSettlerProvider, (_, _) {})
       ..listen(noteSuggestionHarvesterProvider, (_, _) {})
-      ..listen(privateTransferPinnerProvider, (_, _) {});
+      ..listen(privateTransferPinnerProvider, (_, _) {})
+      ..listen(recurringGeneratorProvider, (_, _) {});
     final language = ref.watch(appLanguageProvider);
     final theme = ref.watch(currentUserSettingsProvider.select((s) => s.theme));
     final colorTheme = ref.watch(appColorThemeProvider);

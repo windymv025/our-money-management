@@ -2190,6 +2190,79 @@ void main() {
     });
   });
 
+  group('recurring occurrences (Story 8.2)', () {
+    Transaction occurrence({String createdBy = 'owner-uid'}) => expense(
+      't1',
+      amount: vnd(5),
+      createdBy: createdBy,
+      origin: TransactionOrigin.recurring,
+    ).copyWith(ruleId: 'r1', ruleVersion: 2, generatedBy: 'u1');
+
+    test('the create keeps the creator of the rule as created_by and '
+        'writes the rule fields; updated_by is the caller', () {
+      final write = _plan([_create(occurrence())]).single.writes.single;
+      expect(write.path, '$_book/transactions/t1');
+      expect(write.merge, isFalse);
+      expect(write.data['created_by'], 'owner-uid');
+      expect(write.data['updated_by'], 'u1');
+      expect(write.data['origin'], 'recurring');
+      expect(write.data['rule_id'], 'r1');
+      expect(write.data['rule_version'], 2);
+      expect(write.data['generated_by'], 'u1');
+      expect(write.data['write_op'], 'create');
+    });
+
+    test('a rule without a creator falls back to the caller; any other '
+        'origin always has the caller as creator', () {
+      final fallback = _plan([_create(occurrence(createdBy: ''))])
+          .single
+          .writes
+          .single;
+      expect(fallback.data['created_by'], 'u1');
+      final normal = _plan([
+        _create(expense('t2', amount: vnd(5), createdBy: 'someone-else')),
+      ]).single.writes.single;
+      expect(normal.data['created_by'], 'u1');
+      expect(normal.data['rule_id'], isNull);
+      final copied = _plan([
+        _create(
+          expense(
+            't3',
+            amount: vnd(5),
+            createdBy: 'someone-else',
+            origin: TransactionOrigin.copy,
+          ),
+        ),
+      ]).single.writes.single;
+      expect(copied.data['created_by'], 'u1');
+    });
+
+    test('an edit keeps created_by out of the write and the rule fields in '
+        'it', () {
+      final before = occurrence() as Expense;
+      final write = _plan([_update(before, before.copyWith(note: 'x'))])
+          .single
+          .writes
+          .first;
+      expect(write.merge, isTrue);
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data['rule_id'], 'r1');
+      expect(write.data['generated_by'], 'u1');
+    });
+
+    test('the create counts the lookups of its rule (the shared one and the '
+        'private one)', () {
+      final plain = _plan([_create(expense('t2', amount: vnd(5)))])
+          .single
+          .lookups;
+      expect(
+        _plan([_create(occurrence())]).single.lookups,
+        plain + recurringRuleLookups,
+      );
+      expect(recurringRuleLookups, 2);
+    });
+  });
+
   group('lookup cost and batches', () {
     int lookupsOf(List<LedgerOperation> operations) =>
         _plan(operations).single.lookups;

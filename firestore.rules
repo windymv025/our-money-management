@@ -886,6 +886,79 @@ service cloud.firestore {
             : data.get('to_account_id', null) == null);
       }
 
+      // The fields a transaction generated from a recurring rule carries
+      // (Story 8.2): `rule_id`, `rule_version` and `generated_by`. Every
+      // other transaction has none of them (absent or null).
+      function noRuleFields() {
+        let data = request.resource.data;
+        return data.get('rule_id', null) == null
+          && data.get('rule_version', null) == null
+          && data.get('generated_by', null) == null;
+      }
+
+      function isRecurringOrigin() {
+        return request.resource.data.get('origin', 'normal') == 'recurring';
+      }
+
+      // A recurring transaction has the rule fields; any other has none.
+      function ruleFieldsFitOrigin() {
+        return isRecurringOrigin() || noRuleFields();
+      }
+
+      // `rule_id`, `rule_version` and `generated_by` never change on an
+      // existing transaction.
+      function ruleFieldsKept() {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return data.get('rule_id', null) == stored.get('rule_id', null)
+          && data.get('rule_version', null) == stored.get('rule_version', null)
+          && data.get('generated_by', null) == stored.get('generated_by', null);
+      }
+
+      // Whether [rule] (a recurring rule document) lets the transaction being
+      // created exist: it is alive, of the same kind, the transaction's day
+      // is not before its `effective_from`, its `rule_version` is the
+      // rule's, and its creator is the rule's creator.
+      function ruleAllows(rule) {
+        let data = request.resource.data;
+        return rule.data.get('deleted_at', null) == null
+          && rule.data.kind == data.kind
+          && data.occurred_on >= rule.data.effective_from
+          && data.rule_version == rule.data.version
+          && data.created_by == rule.data.created_by;
+      }
+
+      // A transaction generated from a recurring rule (Story 8.2), created
+      // by the device of any member who may record in this zone (the caller
+      // checks that): it names a rule that is alive, in the shared book or
+      // in the caller's own private zone ([callerMembershipId]); the rule
+      // fixes `created_by` (not the caller), the caller is `generated_by`.
+      function validRecurringCreate(docId, callerMembershipId) {
+        let data = request.resource.data;
+        let shared = /databases/$(database)/documents/households/$(hid)/recurring_rules/$(data.rule_id);
+        let zone = /databases/$(database)/documents/households/$(hid)/private/$(callerMembershipId)/recurring_rules/$(data.rule_id);
+        return data.write_op == 'create'
+          && data.id == docId
+          && data.created_at is timestamp
+          && data.get('deleted_at', null) == null
+          && data.get('moved', null) == null
+          && data.get('rule_id', null) is string
+          && data.rule_id.matches('^[^/:]+$')
+          && data.get('rule_version', null) is int
+          && data.generated_by == request.auth.uid
+          && data.created_by is string
+          && ((exists(shared) && ruleAllows(get(shared)))
+            || (exists(zone) && ruleAllows(get(zone))));
+      }
+
+      // The creation of a transaction: a recurring one as above, any other
+      // by the caller as its creator and with no rule fields.
+      function validNewTransaction(docId, callerMembershipId) {
+        return isRecurringOrigin()
+          ? validRecurringCreate(docId, callerMembershipId)
+          : (validCreate(docId, ['create']) && noRuleFields());
+      }
+
       // An installment plan (Story 7.3): `n` an int from 2 to 60,
       // `part_amount` a positive int of `currency` (an ISO 4217 code),
       // `start_cycle` a `YYYY-MM-DD` day, `settle_cycle` (Story 7.4, an
@@ -1099,7 +1172,8 @@ service cloud.firestore {
       match /transactions/{transactionId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
-          && validCreate(transactionId, ['create'])
+          && validNewTransaction(transactionId,
+            myMember().get('membership_id', '-'))
           && validKind()
           && validTransactionContent()
           && validOrigin(true)
@@ -1109,6 +1183,7 @@ service cloud.firestore {
           && validSharedRefs(true);
         allow update: if canRecord() && stampedWrite()
           && (((validChange(false) || isFeeRecreate())
+              && ruleFieldsKept()
               && validTransactionContent()
               && validOrigin(false)
               && validSharedFee()
@@ -1118,6 +1193,7 @@ service cloud.firestore {
             || isMoveOut(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
             // Back from the caller's private zone, checked as a create.
             || (isMoveIn(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
+              && ruleFieldsFitOrigin()
               && validKind()
               && validTransactionContent()
               && validOrigin(true)
@@ -1246,7 +1322,7 @@ service cloud.firestore {
         match /transactions/{transactionId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
-            && validCreate(transactionId, ['create'])
+            && validNewTransaction(transactionId, membershipId)
             && validKind()
             && validTransactionContent()
             && validOrigin(true)
@@ -1254,6 +1330,7 @@ service cloud.firestore {
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
             && (((validChange(false) || isFeeRecreate())
+                && ruleFieldsKept()
                 && validTransactionContent()
                 && validOrigin(false)
                 && validPrivateFee()
@@ -1262,6 +1339,7 @@ service cloud.firestore {
               || isMoveOut(sharedTransactionAfter(transactionId))
               // Back from the shared book, checked as a create.
               || (isMoveIn(sharedTransactionAfter(transactionId))
+                && ruleFieldsFitOrigin()
                 && validKind()
                 && validTransactionContent()
                 && validOrigin(true)

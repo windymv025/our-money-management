@@ -916,7 +916,7 @@ Binding decisions: spine AD-2, AD-3, AD-4, AD-6, AD-12, AD-20; Epic 8
 technical decisions. A recurring rule (Giao dịch định kỳ) is a template plus
 a schedule: it declares a fixed item (tuition, electricity) that repeats
 every N days, weeks, months or years. Story 8.1 only stores and manages the
-rules; nothing generates transactions from them yet (Story 8.2) and there is
+rules; Story 8.2 generates their transactions (below) and there is
 no upcoming list or "skip once" (Story 8.3). Rules are written only through
 `LedgerWriter` (a `RecurringRuleChange`, in the outbox, shown at once by the
 optimistic layer), read through two sync channels and never queried by a
@@ -969,6 +969,54 @@ lists them, the form is a root route (`/recurring/new`,
   (`permission-denied`, which the sync ignores), so those channels never load
   and the ledger stays on its first load. `dev` gets it with the pipeline
   (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Recurring occurrences (Story 8.2)
+
+Binding decisions: spine AD-7, AD-12, AD-21; Epic 8 technical decisions. A
+background task on every device (`RecurringGenerator`, started from the root
+widget for a user who may record) makes the transactions that the live rules
+make due. It runs only after the channels it reads came from the server and
+under the device lock `ourmoney.{hid}.generate-recurring` (Web Locks on web),
+two seconds after each change of the ledger or the rules (changes in quick
+succession make one run). The user sees nothing of it; there is no Cloud
+Function.
+
+- **What it makes:** for each live rule, one transaction per occurrence day
+  from `effective_from` (never before `start_on`) up to today (`on_day`) or
+  the last day of the current period (`from_period_start`), at most 1000 new
+  ones per rule per run. Months and years count from the day of `start_on`; a
+  month without that day takes its last day. Each occurrence is its own batch
+  through `LedgerWriter`, with the ID `recurringOccurrenceId(rule_id, day)`
+  (UUID v5). An ID the device's snapshot has already, deleted ones included,
+  is left alone, so a deleted or skipped occurrence is never made again. A
+  rule is skipped when it is deleted, an account or the category cannot take
+  a new transaction, the amount is not in the account's currency, a needed
+  rate is missing, or it is a transfer between two currencies.
+- **New transaction fields** (all three kinds, `null` otherwise): `rule_id`,
+  `rule_version` (int, the version of the rule when generated),
+  `generated_by` (the uid on the device that generated it). A generated
+  transaction has `origin: recurring`, `occurred_on` the occurrence day,
+  `occurred_at` noon UTC of that day (sorting only), `created_by` the creator
+  of the rule (the one exception to "the writer stamps the caller as
+  `created_by`") and `updated_by` and `generated_by` the caller.
+- **Rules:** creating a transaction with `origin: recurring` (shared book
+  and private zone) needs `canRecord()` / `canWriteZone()`, `stampedWrite()`,
+  `write_op = create`, `id` = the document ID, `generated_by` = the caller,
+  and a rule named by `rule_id` that exists in the shared book or in the
+  caller's own private zone, is not deleted, has the same `kind`, whose
+  `version` equals `rule_version`, whose `created_by` equals the
+  transaction's `created_by`, and with `occurred_on >= effective_from`
+  (`validRecurringCreate`; 2 more lookups, counted by the writer as
+  `recurringRuleLookups`). Any other transaction has no `rule_id`,
+  `rule_version` or `generated_by`. On an edit these three never change
+  (`ruleFieldsKept`). Two devices that make the same occurrence send the same
+  ID: the second create finds the document and is refused, which
+  `LedgerWriter` counts as taken. Tests: `test/rules/ledger.test.ts`
+  (`recurring occurrences (Story 8.2)`), `test/domain/recurring/`.
+- **Deploy:** the `firestore:rules` deploy must reach a project before (or
+  with) an app build that generates: without the new rules the creates are
+  refused and show as sync issues. `dev` gets it with the pipeline; `prod`
+  only on purpose (Ask Vuong).
 
 ## Note suggestions (Story 3.15)
 

@@ -62,7 +62,7 @@ enum RecurrenceShowMode {
 }
 
 /// A recurring rule (Quy tắc định kỳ, Story 8.1): a transaction template with
-/// a schedule. It does not generate anything yet (Story 8.2).
+/// a schedule. Its occurrences are made by the background task of Story 8.2.
 ///
 /// It is a template plus the schedule: every [interval] [unit]s from
 /// [startOn]. Unlike a template it has no name, and its [amount] is

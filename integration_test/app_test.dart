@@ -66,6 +66,8 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
+import 'package:our_money/domain/recurring/recurring_use_cases.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -971,6 +973,11 @@ void main() {
     // Story 8.1: a monthly recurring expense made on S32, its schedule
     // edited (version 2) and then deleted; it ends on the hub.
     await _recurring(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 8.2: a rule whose start day has passed makes its transactions on
+    // its own, with no step by the user; it ends on the hub.
+    await _recurringGeneration(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 3.15: the note of that expense became a note suggestion on the
@@ -8414,6 +8421,107 @@ Future<void> _recurring(
   // Back to the hub.
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.2: a monthly rule on "Ví E2E" that started two months and a bit
+/// ago is saved; with no step by the user, the background task makes its
+/// transactions (`origin: recurring`, one per due day, each with its own
+/// `occurred_on`, `rule_id`, `rule_version` 1 and the user as `generated_by`
+/// and `created_by`) and the server has them (`27f`). The rule is deleted
+/// and the transactions soft-deleted afterwards, so the balances the later
+/// steps read stay as they were. Ends on the hub.
+Future<void> _recurringGeneration(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final walletId = store.current.snapshot.accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      )
+      .id;
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  // Day 1 of the month two months back: at least two occurrences are due.
+  final startOn = CalendarDay(today.year, today.month - 2, 1);
+  final saved = await container
+      .read(recurringRuleUseCasesProvider)!
+      .save(
+        snapshot: store.current.snapshot,
+        draft: RecurringRuleDraft(
+          kind: TransactionKind.expense,
+          amount: const Money(1000, 'VND'),
+          accountId: walletId,
+          categoryId: categoryId,
+          interval: 1,
+          unit: RecurrenceUnit.month,
+          startOn: startOn,
+        ),
+      );
+  expect(saved.isOk, isTrue);
+  final rule = store.current.snapshot.recurringRules.singleWhere(
+    (rule) => rule.deletedAt == null,
+  );
+
+  // The user does nothing: the background task generates after its delay.
+  List<Transaction> generated() => [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.origin == TransactionOrigin.recurring &&
+          transaction.deletedAt == null)
+        transaction,
+  ];
+  await _pumpUntil(tester, () => generated().length >= 3);
+  await takeScreenshot(binding, tester, '27f-recurring-generated');
+  final days = {for (final t in generated()) t.occurredOn.iso};
+  expect(days.contains(startOn.iso), isTrue);
+  expect(days.every((day) => day.endsWith('-01')), isTrue);
+  for (final transaction in generated()) {
+    expect(transaction.createdBy, uid);
+  }
+
+  // The server has them with the rule fields.
+  final docs = await _readLedgerDocs(householdId, 'transactions', 1);
+  final fromRule = docs.where(
+    (doc) => doc['rule_id']?['stringValue'] == rule.id,
+  );
+  expect(fromRule.length, greaterThanOrEqualTo(3));
+  for (final doc in fromRule) {
+    expect(doc['origin']?['stringValue'], 'recurring');
+    expect(doc['rule_version']?['integerValue'], '1');
+    expect(doc['generated_by']?['stringValue'], uid);
+    expect(doc['created_by']?['stringValue'], uid);
+  }
+
+  // Clean up: no more occurrences, and the made ones out of the balances.
+  final removed = await container
+      .read(recurringRuleUseCasesProvider)!
+      .delete(snapshot: store.current.snapshot, ruleId: rule.id);
+  expect(removed.isOk, isTrue);
+  final writer = container.read(ledgerWriterProvider)!;
+  for (final transaction in generated()) {
+    final result = await writer.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
+  await _pumpUntil(tester, () => generated().isEmpty);
+
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

@@ -112,11 +112,82 @@ void main() {
         'to_amount': null,
         'to_currency': null,
         'to_fx_to_main': null,
+        'rule_id': null,
+        'rule_version': null,
+        'generated_by': null,
         'deleted_at': null,
         'created_by': 'u1',
         'created_at': fixedMoment,
         ..._stamp().toMap(),
       });
+    });
+
+    test('a transaction from a recurring rule writes and reads back its '
+        'rule fields, of every kind (Story 8.2)', () {
+      for (final kind in TransactionKind.values) {
+        final transaction = switch (kind) {
+          TransactionKind.income => income(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.recurring,
+          ),
+          TransactionKind.expense => expense(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.recurring,
+          ),
+          TransactionKind.transfer => transfer(
+            't',
+            amount: vnd(5),
+            origin: TransactionOrigin.recurring,
+          ),
+        }.copyWith(ruleId: 'r1', ruleVersion: 4, generatedBy: 'u2');
+        final dto = TransactionDto.fromTransaction(
+          transaction,
+          accountId: 'A',
+          toAccountId: kind == TransactionKind.transfer ? 'B' : null,
+          stamp: _stamp(),
+        );
+        final map = dto.toMap();
+        expect(map['origin'], 'recurring');
+        expect(map['rule_id'], 'r1');
+        expect(map['rule_version'], 4);
+        expect(map['generated_by'], 'u2');
+        final read = _ok(TransactionDto.fromMap(map));
+        expect(read.extra, isEmpty, reason: 'the fields are known');
+        final back = _ok(read.toTransaction(AccountRef.owned));
+        expect(back.origin, TransactionOrigin.recurring);
+        final (ruleId, ruleVersion, generatedBy) = switch (back) {
+          Income(:final ruleId, :final ruleVersion, :final generatedBy) ||
+          Expense(:final ruleId, :final ruleVersion, :final generatedBy) ||
+          Transfer(
+            :final ruleId,
+            :final ruleVersion,
+            :final generatedBy,
+          ) => (ruleId, ruleVersion, generatedBy),
+        };
+        expect((ruleId, ruleVersion, generatedBy), ('r1', 4, 'u2'));
+      }
+    });
+
+    test('a document without rule fields reads them as null; a wrong type is '
+        'refused', () {
+      final map = {...expenseDto.toMap()}
+        ..remove('rule_id')
+        ..remove('rule_version')
+        ..remove('generated_by');
+      final read = _ok(TransactionDto.fromMap(map));
+      expect(read.ruleId, isNull);
+      expect(read.ruleVersion, isNull);
+      expect(read.generatedBy, isNull);
+      expect(
+        TransactionDto.fromMap({...map, 'rule_version': '2'}),
+        isA<Err<TransactionDto, Failure>>(),
+      );
+      expect(
+        TransactionDto.fromMap({...map, 'rule_id': 5}),
+        isA<Err<TransactionDto, Failure>>(),
+      );
     });
 
     test('writes a transfer with the stored (aliased) sides', () {

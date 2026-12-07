@@ -53,6 +53,11 @@ const int transferSideLookups = baseDocumentLookups + 1;
 /// request: the Emulator counts each document once per batch.
 const int moveCompanionLookups = 1;
 
+/// The lookups the rules add when a recurring transaction is created (Story
+/// 8.2): its rule in the shared book and its rule in the caller's private
+/// zone.
+const int recurringRuleLookups = 2;
+
 /// One document write of a planned batch.
 @immutable
 final class PlannedWrite {
@@ -391,9 +396,17 @@ final class LedgerWritePlanner {
     final feeLookups = change.op == WriteOp.delete
         ? 0
         : _feeLookups(after, placement);
+    // A recurring transaction is created with the lookups of its rule: the
+    // shared one and the caller's private one (Story 8.2).
+    final ruleLookups =
+        change.op == WriteOp.create &&
+            after.origin == TransactionOrigin.recurring
+        ? recurringRuleLookups
+        : 0;
     final mainLookups =
         baseDocumentLookups +
         feeLookups +
+        ruleLookups +
         (placement.zone == null && checksRefs ? placement.refLookups : 0);
     final hasHistory = change.op != WriteOp.create || historyForCreate;
     final hasTransferSide =
@@ -1011,13 +1024,20 @@ final class LedgerWritePlanner {
     final creates = change.op == WriteOp.create;
     // The rules take only the caller as creator, and the server keeps the
     // stored `created_by` / `created_at`; a create stamps both, any other
-    // write keeps those of `before` and does not send them.
+    // write keeps those of `before` and does not send them. The one
+    // exception: a recurring transaction is created by the creator of its
+    // rule (Story 8.2), when the rule names one.
     final kept = change.before ?? change.after;
+    final byRule =
+        change.after.origin == TransactionOrigin.recurring &&
+        change.after.createdBy.isNotEmpty;
     final stamped = change.after.copyWith(
       editedAt: editedAt,
       updatedBy: uid,
       deletedAt: change.op == WriteOp.delete ? editedAt : null,
-      createdBy: creates ? uid : kept.createdBy,
+      createdBy: creates
+          ? (byRule ? change.after.createdBy : uid)
+          : kept.createdBy,
       createdAt: creates ? editedAt : kept.createdAt,
     );
     final path = _path(placement.zone, transactionsCollection, stamped.id);

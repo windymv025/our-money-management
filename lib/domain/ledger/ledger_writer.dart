@@ -60,7 +60,9 @@ typedef AccountLookup = Account? Function(String accountId);
 /// `LedgerWriter` stamps the fields it owns (`editedAt`, `updatedBy`,
 /// `deletedAt`, and on a transaction create `createdBy` and `createdAt`)
 /// itself; the values a use case passes for them are ignored. On any other
-/// transaction change, `createdBy` and `createdAt` come from `before`.
+/// transaction change, `createdBy` and `createdAt` come from `before`. The one
+/// exception: a transaction created with `origin` recurring (Story 8.2) keeps
+/// the `createdBy` it carries, the creator of its rule, when that is not empty.
 @immutable
 sealed class LedgerChange {
   const new();
