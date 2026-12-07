@@ -6,9 +6,15 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/accounts/account_use_cases.dart'
+    show creatableAccountTypes;
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/import_export/template_import.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/settings/user_settings.dart' show AppLanguage;
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
@@ -21,12 +27,17 @@ import 'package:our_money/presentation/theme/design_tokens.dart';
 
 /// S35, "Nhập từ file" (Story 9.1, FR-57), under Settings and only for the
 /// owner: the source "Excel theo mẫu" with "Tải file mẫu", "Chọn file đã
-/// điền", the preview (rows that will be imported, duplicates skipped, a
+/// điền", or "Money Manager" (Story 9.2, FR-30) with "Chọn file xuất", the
+/// preview (rows that will be imported, duplicates skipped, a
 /// line for each row with an error, new accounts and categories with the
 /// choice to map them to existing ones), and "Nhập N dòng". Nothing is
 /// written until that button; it is off with "Cần mạng để nhập file" while
 /// offline. While it runs: "Đang nhập 1.204 / 3.500 dòng", announced at
 /// every 25%. After a stop, "Thử lại" continues without duplicates.
+///
+/// For Money Manager the preview also asks, for each new account, its type,
+/// currency, "Tính vào tổng" and the balance the owner sees in Money
+/// Manager (the file has none of it).
 class ImportScreen extends StatelessWidget {
   /// Creates the screen.
   const new({super.key});
@@ -121,7 +132,30 @@ class _ImportBody extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Heading(l10n.importSourceHeading),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.spaceSm,
+                      ),
+                      child: SegmentedButton<ImportSource>(
+                        key: const ValueKey('import-source-choice'),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: ImportSource.template,
+                            label: Text(l10n.importSourceTemplate),
+                          ),
+                          ButtonSegment(
+                            value: ImportSource.moneyManager,
+                            label: Text(l10n.importSourceMoneyManager),
+                          ),
+                        ],
+                        selected: {state.source},
+                        onSelectionChanged: (chosen) =>
+                            controller.selectSource(chosen.first),
+                      ),
+                    ),
                     _SourceCard(
+                      source: state.source,
                       onDownload: () =>
                           unawaited(controller.downloadTemplate(l10n)),
                       templateFailed: state.templateFailed,
@@ -196,7 +230,13 @@ class _ImportBody extends ConsumerWidget {
     );
     switch (state.phase) {
       case ImportPhase.idle:
-        return [pick(l10n.importPickFile)];
+        return [
+          pick(
+            state.source == ImportSource.moneyManager
+                ? l10n.importPickExportFile
+                : l10n.importPickFile,
+          ),
+        ];
       case ImportPhase.reading:
         return [
           const LinearProgressIndicator(),
@@ -208,7 +248,13 @@ class _ImportBody extends ConsumerWidget {
           message(
             switch (state.problem) {
               ImportFileProblem.newerVersion => l10n.importNewerVersion,
-              _ => l10n.importWrongFormat(l10n.importSourceTemplate),
+              ImportFileProblem.otherMainCurrency =>
+                l10n.importOtherMainCurrency,
+              _ => l10n.importWrongFormat(
+                state.source == ImportSource.moneyManager
+                    ? l10n.importSourceMoneyManager
+                    : l10n.importSourceTemplate,
+              ),
             },
             key: const ValueKey('import-rejected'),
             color: colors.error,
@@ -330,9 +376,16 @@ class _ImportBody extends ConsumerWidget {
           key: const ValueKey('import-preview-errors'),
           color: colors.error,
         ),
+      if (state.conversion case final conversion?
+          when conversion.checkRows.isNotEmpty)
+        line(
+          l10n.importPreviewCheck(count(conversion.checkRows.length)),
+          key: const ValueKey('import-preview-check'),
+          color: colors.onSurfaceVariant,
+        ),
       if (plan.newAccounts.isNotEmpty) ...[
         _Heading(l10n.importNewAccountsHeading),
-        for (final entry in plan.newAccounts)
+        for (final entry in plan.newAccounts) ...[
           _MappingRow(
             key: ValueKey('import-map-account-${entry.key}'),
             label: entry.name,
@@ -345,6 +398,23 @@ class _ImportBody extends ConsumerWidget {
             ],
             onChanged: (id) => controller.mapAccount(entry.key, id, l10n),
           ),
+          if (state.conversion?.accounts
+                  .where((account) => account.key == entry.key)
+                  .firstOrNull
+              case final setup? when state.mapping.accounts[entry.key] == null)
+            _AccountSetup(
+              key: ValueKey('import-setup-${entry.key}'),
+              account: setup,
+              choice: state.choices[entry.key] ?? const MoneyManagerChoice(),
+              language: ref.watch(appLanguageProvider),
+              groups: [
+                for (final group in snapshot.accountGroups)
+                  if (group.deletedAt == null) (group.id, group.name),
+              ],
+              onChanged: (choice, {replan = true}) =>
+                  controller.setChoice(entry.key, choice, l10n, replan: replan),
+            ),
+        ],
       ],
       if (plan.newCategories.isNotEmpty) ...[
         _Heading(l10n.importNewCategoriesHeading),
@@ -400,8 +470,13 @@ class _ImportBody extends ConsumerWidget {
 }
 
 class _SourceCard extends StatelessWidget {
-  const new({required this.onDownload, required this.templateFailed});
+  const new({
+    required this.source,
+    required this.onDownload,
+    required this.templateFailed,
+  });
 
+  final ImportSource source;
   final VoidCallback onDownload;
   final bool templateFailed;
 
@@ -409,6 +484,28 @@ class _SourceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    if (source == ImportSource.moneyManager) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.spaceSm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.importSourceMoneyManager,
+              key: const ValueKey('import-source'),
+              style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: AppSpacing.spaceXs),
+            Text(
+              l10n.importSourceMoneyManagerHint,
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.spaceSm),
       child: Column(
@@ -521,6 +618,180 @@ class _MappingRow extends StatelessWidget {
                 for (final (id, name) in options)
                   DropdownMenuItem<String?>(value: id, child: Text(name)),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The setup of one new account of a Money Manager file: type, currency,
+/// "Tính vào tổng" and the balance the owner sees in Money Manager. The
+/// balance is applied when the field loses focus or is submitted, because
+/// every change plans the whole file again.
+class _AccountSetup extends StatefulWidget {
+  const new({
+    super.key,
+    required this.account,
+    required this.choice,
+    required this.language,
+    required this.groups,
+    required this.onChanged,
+  });
+
+  final MoneyManagerAccount account;
+  final MoneyManagerChoice choice;
+  final AppLanguage language;
+  final List<(String, String)> groups;
+  final void Function(MoneyManagerChoice choice, {bool replan}) onChanged;
+
+  @override
+  State<_AccountSetup> createState() => _AccountSetupState();
+}
+
+class _AccountSetupState extends State<_AccountSetup> {
+  late final TextEditingController _balance = TextEditingController(
+    text: widget.choice.seenBalance,
+  );
+
+  @override
+  void dispose() {
+    _balance.dispose();
+    super.dispose();
+  }
+
+  /// Keeps the typed balance at once, so a tap on "Nhập" never loses it;
+  /// the file is planned again when typing ends.
+  void _typed(String text) => widget.onChanged(
+    widget.choice.copyWith(seenBalance: text),
+    replan: false,
+  );
+
+  void _commitBalance() =>
+      widget.onChanged(widget.choice.copyWith(seenBalance: _balance.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final account = widget.account;
+    final types = [
+      for (final type in creatableAccountTypes)
+        if (type != AccountType.debitCard && type != AccountType.creditCard)
+          type,
+      AccountType.fund,
+    ];
+    final calculated = formatMoney(
+      Money(account.calculatedMinor, account.currency),
+      widget.language,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceMd,
+        vertical: AppSpacing.spaceXs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(l10n.importAccountType)),
+              DropdownButton<AccountType>(
+                key: ValueKey('import-type-${account.key}'),
+                value: widget.choice.type,
+                onChanged: (type) =>
+                    widget.onChanged(widget.choice.copyWith(type: type)),
+                items: [
+                  for (final type in types)
+                    DropdownMenuItem(
+                      value: type,
+                      child: Text(accountTypeChoiceLabel(l10n, type)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(child: Text(l10n.importAccountCurrency)),
+              DropdownButton<String>(
+                key: ValueKey('import-currency-${account.key}'),
+                value: account.currency,
+                onChanged: (code) =>
+                    widget.onChanged(widget.choice.copyWith(currency: code)),
+                items: [
+                  for (final code in account.currencies)
+                    DropdownMenuItem(value: code, child: Text(code)),
+                ],
+              ),
+            ],
+          ),
+          if (widget.groups.isNotEmpty)
+            Row(
+              children: [
+                Expanded(child: Text(l10n.importAccountGroup)),
+                DropdownButton<String>(
+                  key: ValueKey('import-group-${account.key}'),
+                  value:
+                      widget.groups.any(
+                        (group) => group.$1 == widget.choice.groupId,
+                      )
+                      ? widget.choice.groupId
+                      : '',
+                  onChanged: (id) =>
+                      widget.onChanged(widget.choice.copyWith(groupId: id)),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(l10n.importAccountGroupNone),
+                    ),
+                    for (final (id, name) in widget.groups)
+                      DropdownMenuItem(value: id, child: Text(name)),
+                  ],
+                ),
+              ],
+            ),
+          if (account.needsCurrencyChoice)
+            Text(
+              l10n.importAccountUnitsHint,
+              key: ValueKey('import-units-${account.key}'),
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(child: Text(l10n.importAccountIncludeInTotal)),
+              Switch(
+                key: ValueKey('import-total-${account.key}'),
+                value: widget.choice.includeInTotal,
+                onChanged: (value) => widget.onChanged(
+                  widget.choice.copyWith(includeInTotal: value),
+                ),
+              ),
+            ],
+          ),
+          Focus(
+            onFocusChange: (focused) {
+              if (!focused) _commitBalance();
+            },
+            child: TextField(
+              key: ValueKey('import-balance-${account.key}'),
+              controller: _balance,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.importAccountSeenBalance,
+                helperText: l10n.importAccountCalculated(calculated),
+                errorText: account.seenBalanceInvalid
+                    ? l10n.importAccountSeenInvalid
+                    : null,
+              ),
+              onChanged: _typed,
+              onSubmitted: (_) => _commitBalance(),
             ),
           ),
         ],

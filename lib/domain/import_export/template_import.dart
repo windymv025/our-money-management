@@ -11,6 +11,8 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_use_cases.dart'
     show accountNameMaxLength;
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_resolution.dart'
+    show adjustmentCategoryId;
 import 'package:our_money/domain/categories/category_use_cases.dart'
     show categoryNameMaxLength;
 import 'package:our_money/domain/core/ids.dart';
@@ -22,12 +24,15 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/cross_currency.dart';
 import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
+
+part 'money_manager_import.dart';
 
 /// Why a file is not an import template.
 enum ImportFileProblem {
@@ -40,6 +45,9 @@ enum ImportFileProblem {
 
   /// A template of a newer version than the app knows.
   newerVersion,
+
+  /// A Money Manager file whose main currency is not the household's.
+  otherMainCurrency,
 }
 
 /// Why a row cannot be imported.
@@ -141,6 +149,8 @@ final class TemplateRow {
     required this.subcategory,
     required this.note,
     required this.tags,
+    this.adjustment = false,
+    this.rawKey,
   });
 
   /// The 1-based row number in the sheet.
@@ -191,25 +201,36 @@ final class TemplateRow {
   /// The tags.
   final List<String> tags;
 
+  /// Whether an income or expense row is a balance adjustment (Money
+  /// Manager's "Modified Bal."): it has no [category].
+  final bool adjustment;
+
+  /// The text of the file's own cells when the file has more columns than
+  /// the row keeps (Money Manager): it stands for the row in [fingerprint],
+  /// so what the owner chooses in the preview never changes an ID.
+  final String? rawKey;
+
   /// The text that tells this row from every other row of the file, made of
   /// what is typed: the same typed row gives the same text in any run. It
   /// is the "row fingerprint" of the ID of the row (AD-7).
-  String get fingerprint => [
-    day.iso,
-    '$hour:$minute',
-    kind.wireName,
-    amount,
-    currency,
-    account.toLowerCase(),
-    toAccount.toLowerCase(),
-    fxRate,
-    toAmount,
-    fee,
-    category.toLowerCase(),
-    subcategory.toLowerCase(),
-    note,
-    tags.join('\u001e'),
-  ].join('\u001f');
+  String get fingerprint =>
+      rawKey ??
+      [
+        day.iso,
+        '$hour:$minute',
+        kind.wireName,
+        amount,
+        currency,
+        account.toLowerCase(),
+        toAccount.toLowerCase(),
+        fxRate,
+        toAmount,
+        fee,
+        category.toLowerCase(),
+        subcategory.toLowerCase(),
+        note,
+        tags.join('\u001e'),
+      ].join('\u001f');
 
   // Amounts, names and notes: kept out of logs.
   @override
@@ -624,6 +645,42 @@ String importCategoryKey(
   String subcategory = '',
 ]) => '${kind.wireName}\u001f${_norm(category)}\u001f${_norm(subcategory)}';
 
+/// How a new account is made when the file does not say (Money Manager).
+@immutable
+final class ImportAccountSetup {
+  /// Creates the setup.
+  const new({
+    required this.type,
+    required this.currency,
+    required this.includeInTotal,
+    required this.openingMinor,
+    this.fxToMain,
+    this.groupId,
+  });
+
+  /// The account type.
+  final AccountType type;
+
+  /// The currency of the account.
+  final String currency;
+
+  /// Whether the balance counts in the total assets.
+  final bool includeInTotal;
+
+  /// The balance before the imported rows, in the minor unit of [currency].
+  final int openingMinor;
+
+  /// For an account in another currency than the main one: the rate when it
+  /// was made.
+  final String? fxToMain;
+
+  /// The account group, or `null` for none.
+  final String? groupId;
+
+  @override
+  String toString() => 'ImportAccountSetup(${type.name})';
+}
+
 /// An account or category name of the file that the household does not
 /// have, and the choice it has now.
 @immutable
@@ -674,6 +731,8 @@ final class ImportContext {
     required this.mainCurrency,
     required this.batchId,
     required this.feeCategoryName,
+    this.adjustmentCategoryName = 'Balance adjustment',
+    this.accountSetups = const {},
     this.rates = const {},
     this.subcategoriesEnabled = true,
     this.mapping = ImportMapping.none,
@@ -703,6 +762,14 @@ final class ImportContext {
   /// The name of the expense category made for transfer fees when the
   /// household has none for them ("Phí").
   final String feeCategoryName;
+
+  /// The name of the hidden category of balance adjustments, when the
+  /// household has none yet.
+  final String adjustmentCategoryName;
+
+  /// How the new accounts are made, by [importAccountKey]; an account with
+  /// no entry is a cash account in the main currency with no balance.
+  final Map<String, ImportAccountSetup> accountSetups;
 
   /// The owner's choices for names the household does not have.
   final ImportMapping mapping;
@@ -788,6 +855,7 @@ final class _Planner {
   final Map<String, Category> _newCategories = {};
   final List<ImportNewName> _newCategoryNames = [];
   final List<LedgerOperation> _creates = [];
+  final Set<String> _restored = {};
   String? _feeCategoryId;
 
   ImportPlan plan(ParsedTemplate parsed) {
@@ -866,7 +934,12 @@ final class _Planner {
             operation = value;
         }
       case TransactionKind.income || TransactionKind.expense:
-        final category = _category(row, pending);
+        final category = row.adjustment
+            ? _adjustmentCategory(row.kind, pending)
+            : _category(row, pending);
+        final origin = row.adjustment
+            ? TransactionOrigin.adjustment
+            : TransactionOrigin.import;
         final transaction = row.kind == TransactionKind.income
             ? Transaction.income(
                 id: id,
@@ -881,7 +954,7 @@ final class _Planner {
                 editedAt: occurredAt,
                 note: row.note,
                 tags: row.tags,
-                origin: TransactionOrigin.import,
+                origin: origin,
                 fxToMain: currency == context.mainCurrency ? null : rate,
                 importBatchId: context.batchId,
               )
@@ -898,7 +971,7 @@ final class _Planner {
                 editedAt: occurredAt,
                 note: row.note,
                 tags: row.tags,
-                origin: TransactionOrigin.import,
+                origin: origin,
                 fxToMain: currency == context.mainCurrency ? null : rate,
                 importBatchId: context.batchId,
               );
@@ -1022,15 +1095,19 @@ final class _Planner {
     final existing =
         _accounts[key] ?? _newAccounts[key] ?? pending.accounts[key];
     if (existing != null) return existing;
+    final setup = context.accountSetups[key];
     final account = Account(
       id: newId(),
       name: name,
-      type: AccountType.cash,
+      type: setup?.type ?? AccountType.cash,
       initialBalance: Money(
-        0,
-        currency.isEmpty ? context.mainCurrency : currency,
+        setup?.openingMinor ?? 0,
+        currency.isEmpty ? setup?.currency ?? context.mainCurrency : currency,
       ),
       visibility: const AccountVisibility.shared(),
+      includeInTotal: setup?.includeInTotal ?? true,
+      initialFxToMain: setup?.fxToMain,
+      groupId: setup?.groupId,
     );
     if (name.length > accountNameMaxLength) pending.badName = true;
     pending.accounts[key] = account;
@@ -1112,6 +1189,34 @@ final class _Planner {
         : null;
   }
 
+  /// The hidden category of balance adjustments of [kind]: the household's,
+  /// restored when deleted, or one made once for this import.
+  String _adjustmentCategory(TransactionKind kind, _Pending pending) {
+    final categoryKind = kind == TransactionKind.income
+        ? CategoryKind.income
+        : CategoryKind.expense;
+    final id = adjustmentCategoryId(context.householdId, categoryKind);
+    final key = 'adjustment:${categoryKind.wireName}';
+    final stored = context.snapshot.category(id);
+    if (stored != null) {
+      if (stored.deletedAt != null && !_restored.contains(id)) {
+        pending.restores.add(stored);
+      }
+      return id;
+    }
+    if (_newCategories.containsKey(key) ||
+        pending.categories.containsKey(key)) {
+      return id;
+    }
+    pending.categories[key] = Category(
+      id: id,
+      name: context.adjustmentCategoryName,
+      kind: categoryKind,
+      hidden: true,
+    );
+    return id;
+  }
+
   /// The expense category of transfer fees: the household's "Phí", or one
   /// made once for this import.
   String _feeCategory(_Pending pending) {
@@ -1153,6 +1258,11 @@ final class _Planner {
       if (name != null) _newCategoryNames.add(name);
       _creates.add(LedgerOperation(CategoryChange.create(value)));
     }
+    for (final category in pending.restores) {
+      if (_restored.add(category.id)) {
+        _creates.add(LedgerOperation(CategoryChange.restore(category)));
+      }
+    }
   }
 }
 
@@ -1164,4 +1274,5 @@ final class _Pending {
   final Map<String, ImportNewName> accountNames = {};
   final Map<String, Category> categories = {};
   final Map<String, ImportNewName> categoryNames = {};
+  final List<Category> restores = [];
 }

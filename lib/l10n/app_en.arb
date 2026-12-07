@@ -1549,5 +1549,75 @@
   "importProblemInvalid": "The row is not valid",
   "@importProblemInvalid": {
     "description": "S35 row error."
+  },
+  "importSourceMoneyManager": "Money Manager",
+  "@importSourceMoneyManager": {
+    "description": "S35 source name: the Money Manager (Realbyte) Excel export."
+  },
+  "importSourceMoneyManagerHint": "Export your data from Money Manager to an Excel file, then pick it. The file holds transactions only, so you set up the new accounts in the preview.",
+  "@importSourceMoneyManagerHint": {
+    "description": "S35 explanation under the Money Manager source."
+  },
+  "importPickExportFile": "Choose the Money Manager export",
+  "@importPickExportFile": {
+    "description": "S35 button that opens the file picker for the Money Manager source."
+  },
+  "importOtherMainCurrency": "The main currency of this file is not the household's main currency, so it cannot be imported.",
+  "@importOtherMainCurrency": {
+    "description": "S35 error for a Money Manager file with another main currency."
+  },
+  "importPreviewCheck": "{count} transfers between two currencies need a check: the received amount is worked out at the current rate",
+  "@importPreviewCheck": {
+    "description": "S35 preview: transfers whose received amount is a guess; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountSetupHeading": "Set up the new accounts",
+  "@importAccountSetupHeading": {
+    "description": "S35 Money Manager preview: heading of the new accounts setup."
+  },
+  "importAccountType": "Type",
+  "@importAccountType": {
+    "description": "S35 account setup: the type choice."
+  },
+  "importAccountCurrency": "Currency",
+  "@importAccountCurrency": {
+    "description": "S35 account setup: the currency choice."
+  },
+  "importAccountIncludeInTotal": "Count in total",
+  "@importAccountIncludeInTotal": {
+    "description": "S35 account setup: whether the balance counts in the total."
+  },
+  "importAccountSeenBalance": "Balance you see in Money Manager",
+  "@importAccountSeenBalance": {
+    "description": "S35 account setup: field for the balance seen in Money Manager."
+  },
+  "importAccountCalculated": "Balance worked out from the file: {amount}",
+  "@importAccountCalculated": {
+    "description": "S35 account setup: the balance the rows add up to; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountUnitsHint": "The file does not say for sure which currency this account uses (it may count units such as gold). Choose one.",
+  "@importAccountUnitsHint": {
+    "description": "S35 account setup: shown when the currency is not certain."
+  },
+  "importAccountGroup": "Group",
+  "@importAccountGroup": {
+    "description": "S35 account setup: the account group choice."
+  },
+  "importAccountGroupNone": "No group",
+  "@importAccountGroupNone": {
+    "description": "S35 account setup: the choice of no group."
+  },
+  "importAccountSeenInvalid": "This balance cannot be read",
+  "@importAccountSeenInvalid": {
+    "description": "S35 account setup: error under the balance field; the opening balance stays 0."
   }
 }

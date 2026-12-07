@@ -1083,6 +1083,12 @@ void main() {
     await _importFromTemplate(tester, binding, l10n, sharedFiles, importPicker);
     _expectHub(tester, l10n);
 
+    // Story 9.2: the same screen with a Money Manager export: a preview, an
+    // adjustment row, and the same file again adds nothing. It ends on the
+    // hub. (The setup of a new account is covered by the widget tests.)
+    await _importFromMoneyManager(tester, binding, l10n, importPicker);
+    _expectHub(tester, l10n);
+
     // Stories 7.5, 7.7 and 7.9: a loan and a savings account on S25, the
     // savings one counting transfers as expense; a transfer into it; a USD
     // account and a transfer into it across currencies. It runs after the
@@ -6805,6 +6811,115 @@ Future<void> _importFromTemplate(
   expect(imported().length, before + 2);
 
   // Back to the hub for the steps after this one.
+  router.go(AppRoutes.household);
+  await tester.pumpAndSettle();
+}
+
+/// Story 9.2: Cài đặt › Nhập từ file with a Money Manager export (one
+/// account, an income, an expense and a "Modified Bal." row).
+Future<void> _importFromMoneyManager(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptPicker picker,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  Finder key(String name) => find.byKey(ValueKey(name));
+  List<Transaction> imported() => [
+    for (final transaction
+        in container.read(ledgerStoreProvider)!.current.snapshot.transactions)
+      if (transaction.importBatchId != null &&
+          transaction.origin != TransactionOrigin.fee)
+        transaction,
+  ];
+  const account = 'Ví Money Manager';
+  List<ExportCell> row(int day, String category, String kind, int amount) => [
+    ExportText('2026-10-0$day 08:30'),
+    const ExportText(account),
+    ExportText(category),
+    const ExportText(''),
+    const ExportText('từ Money Manager'),
+    ExportNumber(amount, 0),
+    ExportText(kind),
+    const ExportText(''),
+    const ExportText(''),
+    ExportText('$amount.0'),
+    const ExportText('VND'),
+    ExportNumber(amount, 0),
+  ];
+  picker.file = PickedFile(
+    name: 'money-manager.xlsx',
+    bytes: encodeXlsx([
+      ExportTable(
+        key: 'money-manager',
+        title: 'Money Manager',
+        headers: const [
+          'Date',
+          'Account',
+          'Category',
+          'Subcategory',
+          'Note',
+          'VND',
+          'Income/Expense',
+          'Tag',
+          'Description',
+          'Amount',
+          'Currency',
+          'Account',
+        ],
+        rows: [
+          row(1, 'Lương MM', 'Income', 5000000),
+          row(2, 'Ăn MM', 'Expense', 120000),
+          row(3, 'Modified Bal.', 'Expense', 30000),
+        ],
+      ),
+    ]),
+  );
+  final before = imported().length;
+
+  router.go(AppDestination.settings.path);
+  await _pumpUntilFound(tester, key('settings-import'));
+  await _tap(tester, key('settings-import'));
+  await _pumpUntilFound(tester, find.byType(ImportScreen));
+  await _tap(
+    tester,
+    find.descendant(
+      of: key('import-source-choice'),
+      matching: find.text(l10n.importSourceMoneyManager),
+    ),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewRows('3')), findsOneWidget);
+  expect(imported().length, before, reason: 'nothing is written yet');
+  await takeScreenshot(binding, tester, '43-import-money-manager');
+
+  await _tap(tester, key('import-run'));
+  await _pumpUntilFound(tester, key('import-done'));
+  expect(find.text(l10n.importDone('3')), findsOneWidget);
+  final added = imported().sublist(before);
+  expect(added, hasLength(3));
+  expect(
+    added.where((t) => t.origin == TransactionOrigin.adjustment),
+    hasLength(1),
+  );
+
+  await _tap(tester, key('import-finish'));
+  await _tap(
+    tester,
+    find.descendant(
+      of: key('import-source-choice'),
+      matching: find.text(l10n.importSourceMoneyManager),
+    ),
+  );
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewDuplicates('3')), findsOneWidget);
+  expect(imported().length, before + 3);
+
   router.go(AppRoutes.household);
   await tester.pumpAndSettle();
 }

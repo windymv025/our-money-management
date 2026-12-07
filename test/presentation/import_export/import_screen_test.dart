@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/data/memory/memory_ledger_source.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
+import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
@@ -96,6 +98,14 @@ int _imported(MemoryLedgerServer server) => [
       path,
 ].length;
 
+/// How many transactions of an import (any origin) the server holds.
+int _inBatches(MemoryLedgerServer server) => [
+  for (final path in server.paths)
+    if (path.startsWith('households/$testHouseholdId/transactions/') &&
+        server.document(path)?['import_batch_id'] != null)
+      path,
+].length;
+
 void main() {
   late AppLocalizations vi;
 
@@ -157,10 +167,17 @@ void main() {
 
     expect(find.text(vi.importPreviewRows('3')), findsOneWidget);
     expect(find.text(vi.importPreviewErrors('1')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      _key('import-error-5'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.text(vi.importErrorRow('5', importRowProblemText(vi, _badKind))),
       findsOneWidget,
     );
+    await tester.ensureVisible(_key('import-run'));
+    await tester.pumpAndSettle();
     expect(find.text(vi.importNewAccountsHeading), findsOneWidget);
     expect(find.text(vi.importNewCategoriesHeading), findsOneWidget);
     expect(_imported(server), 0, reason: 'nothing is written before Nhập');
@@ -268,6 +285,153 @@ void main() {
 
     expect(tester.widget<FilledButton>(_key('import-run')).onPressed, isNull);
     expect(find.text(vi.importOfflineReason), findsOneWidget);
+  });
+
+  testWidgets('Money Manager: sets up a new account, imports the file and '
+      'the same file again adds nothing', (tester) async {
+    final server = bookServer();
+    final picker = await _open(tester, server: server);
+    final bytes = File(
+      'test/fixtures/money_manager/money_manager_export_sample.xlsx',
+    ).readAsBytesSync();
+    final rows = (parseMoneyManager(
+      bytes,
+    ) as Ok<ParsedMoneyManager, ImportFileProblem>).value.rows.length;
+    picker.pick(bytes);
+
+    await tester.tap(
+      find.descendant(
+        of: _key('import-source-choice'),
+        matching: find.text(vi.importSourceMoneyManager),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importPreviewRows('$rows')), findsOneWidget);
+    final cash = importAccountKey('Tiền mặt (Cash)');
+    await tester.ensureVisible(_key('import-setup-$cash'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-total-$cash'));
+    await tester.pumpAndSettle();
+    // No submit and no focus change: tapping Nhập must still use it.
+    await tester.enterText(_key('import-balance-$cash'), '5000000');
+    await tester.pump();
+    expect(_inBatches(server), 0, reason: 'nothing is written before Nhập');
+
+    await tester.ensureVisible(_key('import-run'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importDone('$rows')), findsOneWidget);
+    expect(_inBatches(server), greaterThanOrEqualTo(rows));
+    final accounts = [
+      for (final path in server.paths)
+        if (path.startsWith('households/$testHouseholdId/accounts/'))
+          server.document(path)!,
+    ].where((doc) => doc['name'] == 'Tiền mặt (Cash)').single;
+    expect(accounts['include_in_total'], isFalse);
+    final calculated = convertMoneyManager(
+      (parseMoneyManager(
+        bytes,
+      ) as Ok<ParsedMoneyManager, ImportFileProblem>).value,
+      mainCurrency: 'VND',
+    ).accounts.firstWhere((account) => account.name == 'Tiền mặt (Cash)');
+    expect(accounts['initial_balance'], 5000000 - calculated.calculatedMinor);
+
+    await tester.tap(_key('import-finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: _key('import-source-choice'),
+        matching: find.text(vi.importSourceMoneyManager),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importPreviewDuplicates('$rows')), findsOneWidget);
+    expect(find.text(vi.importPreviewRows('0')), findsOneWidget);
+  });
+
+  testWidgets('Money Manager: a file of another kind is refused with its '
+      'name', (tester) async {
+    final picker = await _open(tester, server: bookServer());
+    picker.pick(_workbook([_row(day: 1)]));
+
+    await tester.tap(
+      find.descendant(
+        of: _key('import-source-choice'),
+        matching: find.text(vi.importSourceMoneyManager),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(vi.importWrongFormat(vi.importSourceMoneyManager)),
+      findsOneWidget,
+    );
+  });
+  testWidgets('Money Manager: a file with another main currency is refused', (
+    tester,
+  ) async {
+    final picker = await _open(tester, server: bookServer());
+    picker.pick(
+      encodeXlsx([
+        ExportTable(
+          key: 'mm',
+          title: 'Money Manager',
+          headers: const [
+            'Date',
+            'Account',
+            'Category',
+            'Subcategory',
+            'Note',
+            'USD',
+            'Income/Expense',
+            'Tag',
+            'Description',
+            'Amount',
+            'Currency',
+            'Account',
+          ],
+          rows: const [
+            [
+              ExportText('2026-12-01 08:30'),
+              ExportText('Cash'),
+              ExportText('Food'),
+              ExportText(''),
+              ExportText(''),
+              ExportNumber(10, 0),
+              ExportText('Expense'),
+              ExportText(''),
+              ExportText(''),
+              ExportText('10.0'),
+              ExportText('USD'),
+              ExportNumber(10, 0),
+            ],
+          ],
+        ),
+      ]),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: _key('import-source-choice'),
+        matching: find.text(vi.importSourceMoneyManager),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+
+    expect(_key('import-rejected'), findsOneWidget);
+    expect(find.text(vi.importOtherMainCurrency), findsOneWidget);
   });
 }
 

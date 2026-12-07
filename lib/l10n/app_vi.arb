@@ -6183,5 +6183,75 @@
   "importProblemInvalid": "Dòng không hợp lệ",
   "@importProblemInvalid": {
     "description": "S35 row error."
+  },
+  "importSourceMoneyManager": "Money Manager",
+  "@importSourceMoneyManager": {
+    "description": "S35 source name: the Money Manager (Realbyte) Excel export."
+  },
+  "importSourceMoneyManagerHint": "Xuất dữ liệu từ Money Manager ra file Excel rồi chọn file đó. File chỉ có Giao dịch nên bạn khai Tài khoản tiền mới ở bước xem trước.",
+  "@importSourceMoneyManagerHint": {
+    "description": "S35 explanation under the Money Manager source."
+  },
+  "importPickExportFile": "Chọn file xuất của Money Manager",
+  "@importPickExportFile": {
+    "description": "S35 button that opens the file picker for the Money Manager source."
+  },
+  "importOtherMainCurrency": "Tiền chính trong file này khác Tiền chính của Hộ, nên chưa nhập được.",
+  "@importOtherMainCurrency": {
+    "description": "S35 error for a Money Manager file with another main currency."
+  },
+  "importPreviewCheck": "{count} chuyển khoản giữa hai tiền tệ cần kiểm tra: số tiền nhận được tính theo tỷ giá hiện hành",
+  "@importPreviewCheck": {
+    "description": "S35 preview: transfers whose received amount is a guess; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountSetupHeading": "Khai Tài khoản tiền mới",
+  "@importAccountSetupHeading": {
+    "description": "S35 Money Manager preview: heading of the new accounts setup."
+  },
+  "importAccountType": "Loại",
+  "@importAccountType": {
+    "description": "S35 account setup: the type choice."
+  },
+  "importAccountCurrency": "Tiền tệ",
+  "@importAccountCurrency": {
+    "description": "S35 account setup: the currency choice."
+  },
+  "importAccountIncludeInTotal": "Tính vào tổng",
+  "@importAccountIncludeInTotal": {
+    "description": "S35 account setup: whether the balance counts in the total."
+  },
+  "importAccountSeenBalance": "Số dư đang thấy trong Money Manager",
+  "@importAccountSeenBalance": {
+    "description": "S35 account setup: field for the balance seen in Money Manager."
+  },
+  "importAccountCalculated": "Số dư tính từ file: {amount}",
+  "@importAccountCalculated": {
+    "description": "S35 account setup: the balance the rows add up to; amount is formatted money.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "importAccountUnitsHint": "File không nói rõ tài khoản này tính theo tiền tệ nào (có thể tính theo đơn vị như vàng). Hãy chọn.",
+  "@importAccountUnitsHint": {
+    "description": "S35 account setup: shown when the currency is not certain."
+  },
+  "importAccountGroup": "Nhóm",
+  "@importAccountGroup": {
+    "description": "S35 account setup: the account group choice."
+  },
+  "importAccountGroupNone": "Không có nhóm",
+  "@importAccountGroupNone": {
+    "description": "S35 account setup: the choice of no group."
+  },
+  "importAccountSeenInvalid": "Không đọc được số dư này",
+  "@importAccountSeenInvalid": {
+    "description": "S35 account setup: error under the balance field; the opening balance stays 0."
   }
 }
