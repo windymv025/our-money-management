@@ -162,6 +162,23 @@ void main() {
       );
     });
 
+    test('writes initial_fx_to_main and reads a missing one as null '
+        '(Story 7.8)', () {
+      final dollars = account(
+        'U',
+        initialBalance: usd(5000),
+        initialFxToMain: '25000.5',
+      );
+      final map = AccountDto.fromAccount(dollars, stamp: _stamp()).toMap();
+      expect(map['initial_fx_to_main'], '25000.5');
+      expect(
+        _ok(AccountDto.fromMap(map)).toAccount(dollars.visibility),
+        dollars,
+      );
+      final old = {...map}..remove('initial_fx_to_main');
+      expect(_ok(AccountDto.fromMap(old)).initialFxToMain, isNull);
+    });
+
     test('refuses a missing or wrong field', () {
       final map = expenseDto.toMap();
       for (final broken in [
@@ -214,6 +231,7 @@ void main() {
         'due_day': null,
         'include_in_total': true,
         'transfer_as_expense': false,
+        'initial_fx_to_main': null,
         'hidden': true,
         'sort_order': 0,
         'deleted_at': null,

@@ -1321,6 +1321,65 @@ describe('households/{hid}/settings/{id} (Story 2.1)', () => {
 
 // The "Danh mục con" switch (Story 3.6): `settings/display` has no document
 // until the owner first changes it.
+
+describe('households/{hid}/currencies/{code} (Story 7.8)', () => {
+  before(seedHouseholds);
+
+  function currency(uid: string, code: string, hid = LIVE) {
+    return as(uid).doc(`households/${hid}/currencies/${code}`);
+  }
+
+  const rate = (value: unknown) => ({ fx_to_main: value, server_updated_at: serverTimestamp() });
+
+  it('the owner adds and changes a secondary currency rate', async () => {
+    await assertSucceeds(currency(OWNER, 'USD').set(rate('25000.5')));
+    await assertSucceeds(currency(OWNER, 'USD').update(rate('25100')));
+    await assertSucceeds(currency(OWNER, 'EUR').set(rate('27000.1234')));
+  });
+
+  for (const uid of ACTIVE_MEMBERS) {
+    it(`an active member (${uid}) reads the rates`, async () => {
+      await assertSucceeds(currency(uid, 'USD').get());
+      await assertSucceeds(as(uid).collection(`households/${LIVE}/currencies`).get());
+    });
+  }
+
+  it('a member who left, an outsider, a signed-out client and a deleted household read nothing', async () => {
+    for (const uid of NOT_MEMBERS) {
+      await assertFails(currency(uid, 'USD').get());
+      await assertFails(as(uid).collection(`households/${LIVE}/currencies`).get());
+    }
+    await assertFails(signedOut().firestore().doc(`households/${LIVE}/currencies/USD`).get());
+    await assertFails(currency(DELETED_OWNER, 'USD', DELETED).get());
+  });
+
+  it('an editor, a viewer, a member who left, an outsider and the owner of a deleted household cannot write', async () => {
+    for (const uid of [EDITOR, VIEWER, LEFT, OUTSIDER]) {
+      await assertFails(currency(uid, 'USD').set(rate('25000')));
+    }
+    await assertFails(currency(DELETED_OWNER, 'USD', DELETED).set(rate('25000')));
+    await assertFails(signedOut().firestore().doc(`households/${LIVE}/currencies/USD`).set(rate('25000')));
+  });
+
+  it('refuses the main currency, unknown codes, bad rates, other keys and a missing server_updated_at', async () => {
+    await assertFails(currency(OWNER, 'VND').set(rate('1')));
+    for (const code of ['JPY', 'usd', 'US']) {
+      await assertFails(currency(OWNER, code).set(rate('25000')));
+    }
+    for (const value of [25000, null, '', '0', '0.0', '00.00', '-1', '1e3', '1,5', '1.', '.5', ' 5', '1.12345678901']) {
+      await assertFails(currency(OWNER, 'EUR').set(rate(value)));
+    }
+    await assertFails(currency(OWNER, 'EUR').set({ fx_to_main: '27000' }));
+    await assertFails(currency(OWNER, 'EUR').set({ fx_to_main: '27000', server_updated_at: Timestamp.fromMillis(5) }));
+    await assertFails(currency(OWNER, 'EUR').set({ ...rate('27000'), extra: 1 }));
+    await assertFails(currency(OWNER, 'USD').update({ ...rate('25000'), extra: 1 }));
+  });
+
+  it('nobody deletes a currency', async () => {
+    await assertFails(currency(OWNER, 'USD').delete());
+  });
+});
+
 describe('households/{hid}/settings/display (Story 3.6)', () => {
   let count = 0;
   async function freshHousehold(): Promise<string> {

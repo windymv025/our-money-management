@@ -14,6 +14,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -32,6 +33,7 @@ import 'package:our_money/domain/household/household_repository.dart';
 import 'package:our_money/domain/household/household_settings_repository.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/services/analytics_service.dart';
@@ -157,6 +159,7 @@ void bootstrap(
   UserSettingsRepository? settings,
   HouseholdRepository? households,
   HouseholdSettingsRepository? householdSettings,
+  CurrencyRatesRepository? currencyRates,
   HouseholdMembersRepository? members,
   LocalDataRepository? localData,
   LedgerBackend? ledger,
@@ -239,6 +242,10 @@ void bootstrap(
             householdSettingsRepositoryProvider.overrideWithValue(
               householdSettings ??
                   FirestoreHouseholdSettingsRepository(reporter: errorReporter),
+            ),
+            currencyRatesRepositoryProvider.overrideWithValue(
+              currencyRates ??
+                  FirestoreCurrencyRatesRepository(reporter: errorReporter),
             ),
             membersRepositoryProvider.overrideWithValue(
               members ??

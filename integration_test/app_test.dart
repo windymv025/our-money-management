@@ -28,6 +28,7 @@ import 'package:our_money/data/device/shared_preferences_collapsed_groups_reposi
 import 'package:our_money/data/device/shared_preferences_record_draft_repository.dart';
 import 'package:our_money/data/firestore/firestore_account_repository.dart';
 import 'package:our_money/data/firestore/firestore_consent_repository.dart';
+import 'package:our_money/data/firestore/firestore_currency_rates_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_repository.dart';
 import 'package:our_money/data/firestore/firestore_household_settings_repository.dart';
 import 'package:our_money/data/firestore/firestore_local_data_repository.dart';
@@ -118,6 +119,7 @@ import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
+import 'package:our_money/presentation/household/currency_rates_section.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -5598,6 +5600,32 @@ Future<void> _periodSettings(
   );
   final monday = await serverPeriodWith('week_start_day', DateTime.monday);
   expect(monday['week_start_day']!['integerValue'], '${DateTime.monday}');
+
+  // 7. Story 7.8: add the secondary currency USD at a typed rate. Nothing
+  // is written until "Lưu"; then S23 shows the rate and the server has it as
+  // a decimal string.
+  await _tap(
+    tester,
+    find.byKey(const ValueKey('household-settings-currency-add')),
+  );
+  await _pumpUntilFound(tester, find.byKey(currencyRatesDialogKey));
+  await _enterText(tester, find.byKey(currencyRateFieldKey('USD')), '25000,50');
+  await tester.pump();
+  await takeScreenshot(binding, tester, '29f-currency-rate-dialog');
+  await _tap(tester, find.byKey(currencyRatesSaveKey));
+  await _pumpUntilFound(tester, find.byKey(currencyRateValueKey('USD')));
+  expect(
+    textOf(find.byKey(currencyRateValueKey('USD'))),
+    l10n.householdSettingsRateValue('USD', '25000.5', '₫'),
+  );
+  final usdPath =
+      '$householdsCollection/$householdId/$currenciesCollection/USD';
+  final usd = await _readFieldsWhere(
+    usdPath,
+    (fields) => fields['fx_to_main']?['stringValue'] == '25000.5',
+  );
+  expect(usd?['fx_to_main']?['stringValue'], '25000.5');
+  await takeScreenshot(binding, tester, '29g-household-currencies');
 
   // Back to the hub.
   router.go(AppRoutes.household);

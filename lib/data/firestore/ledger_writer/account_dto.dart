@@ -41,6 +41,9 @@ abstract final class AccountFields {
   /// `transfer_as_expense`: see [AccountDto.transferAsExpense].
   static const String transferAsExpense = 'transfer_as_expense';
 
+  /// `initial_fx_to_main`: see [AccountDto.initialFxToMain].
+  static const String initialFxToMain = 'initial_fx_to_main';
+
   /// `hidden`: see [AccountDto.hidden].
   static const String hidden = 'hidden';
 
@@ -61,6 +64,7 @@ abstract final class AccountFields {
     dueDay,
     includeInTotal,
     transferAsExpense,
+    initialFxToMain,
     hidden,
     sortOrder,
     LedgerFields.deletedAt,
@@ -97,6 +101,7 @@ final class AccountDto {
     this.payingAccountId,
     this.statementDay,
     this.dueDay,
+    this.initialFxToMain,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -123,6 +128,7 @@ final class AccountDto {
     dueDay: account.dueDay,
     includeInTotal: account.includeInTotal,
     transferAsExpense: account.transferAsExpense,
+    initialFxToMain: account.initialFxToMain,
     hidden: account.hidden,
     sortOrder: account.sortOrder,
     deletedAt: account.deletedAt?.toUtc(),
@@ -153,6 +159,7 @@ final class AccountDto {
       includeInTotal: reader.boolean(AccountFields.includeInTotal),
       transferAsExpense:
           reader.optionalBoolean(AccountFields.transferAsExpense) ?? false,
+      initialFxToMain: reader.optionalString(AccountFields.initialFxToMain),
       hidden: reader.boolean(AccountFields.hidden),
       sortOrder: reader.optionalInteger(AccountFields.sortOrder) ?? 0,
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
@@ -212,6 +219,11 @@ final class AccountDto {
   /// field (written before Story 7.7) reads as `false`.
   final bool transferAsExpense;
 
+  /// The rate to the main currency when the account was created, for an
+  /// account in a secondary currency (Story 7.8); `null` otherwise, and
+  /// for a document written before Story 7.8.
+  final String? initialFxToMain;
+
   /// Whether the account is hidden from the pickers.
   final bool hidden;
 
@@ -249,6 +261,7 @@ final class AccountDto {
     AccountFields.dueDay: dueDay,
     AccountFields.includeInTotal: includeInTotal,
     AccountFields.transferAsExpense: transferAsExpense,
+    AccountFields.initialFxToMain: initialFxToMain,
     AccountFields.hidden: hidden,
     AccountFields.sortOrder: sortOrder,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
@@ -272,6 +285,7 @@ final class AccountDto {
     dueDay: dueDay,
     includeInTotal: includeInTotal,
     transferAsExpense: transferAsExpense,
+    initialFxToMain: initialFxToMain,
     hidden: hidden,
     sortOrder: sortOrder,
     deletedAt: deletedAt,

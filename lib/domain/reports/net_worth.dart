@@ -58,7 +58,8 @@ final class NetWorthPoint {
 ///
 /// Everything is in [mainCurrency]: an amount in another currency converts
 /// through [convertMoney] at the rate saved on its transaction, and one
-/// without a rate is left out, as is an opening balance in another currency.
+/// without a rate is left out. An opening balance in another currency converts
+/// at the rate its account kept at creation, and is left out without one.
 /// Balances use [balanceContribution] and group by `occurred_on`. Nothing is
 /// stored (AD-11).
 List<NetWorthPoint> netWorthTrend(
@@ -77,9 +78,7 @@ List<NetWorthPoint> netWorthTrend(
   };
   final opening = <String, int>{
     for (final account in counted.values)
-      account.id: account.initialBalance.currency == mainCurrency
-          ? account.initialBalance.minor
-          : 0,
+      account.id: _openingInMain(account, mainCurrency),
   };
 
   // What each transaction adds to a counted account, in the main currency.
@@ -165,5 +164,20 @@ int? _inMain(Transaction transaction, Money money, String mainCurrency) {
   return switch (converted) {
     Ok(:final value) => value.minor,
     Err() => null,
+  };
+}
+
+/// The opening balance of [account] in the main currency: as it is, or
+/// converted at the rate kept when the account was created
+/// (`initialFxToMain`); 0 when it has no rate.
+int _openingInMain(Account account, String mainCurrency) {
+  final opening = account.initialBalance;
+  if (opening.currency == mainCurrency) return opening.minor;
+  final rate = account.initialFxToMain;
+  if (rate == null) return 0;
+  final converted = convertMoney(opening, rate: rate, toCurrency: mainCurrency);
+  return switch (converted) {
+    Ok(:final value) => value.minor,
+    Err() => 0,
   };
 }

@@ -5433,5 +5433,113 @@
   "@netWorthRowSpoken": {
     "description": "What a screen reader says for a row of the net worth table.",
     "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
+  },
+  "accountFormCurrencyRate": "Số dư ban đầu quy đổi theo tỷ giá hiện hành: 1 {currency} = {rate} {main}.",
+  "@accountFormCurrencyRate": {
+    "description": "Helper under a secondary currency chosen for a new account.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormBalanceInMain": "≈ {amount} theo tỷ giá hiện hành.",
+  "@accountFormBalanceInMain": {
+    "description": "Helper under the opening balance of an account in a secondary currency: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsMainCurrency": "Tiền chính",
+  "@householdSettingsMainCurrency": {
+    "description": "S23: label of the read-only main currency row."
+  },
+  "householdSettingsMainCurrencyHelper": "Chỉ đọc: không đổi được Tiền chính sau khi Hộ đã tạo.",
+  "@householdSettingsMainCurrencyHelper": {
+    "description": "S23: helper under the read-only main currency."
+  },
+  "householdSettingsCurrenciesTitle": "Tiền tệ phụ",
+  "@householdSettingsCurrenciesTitle": {
+    "description": "S23: heading of the secondary currencies section."
+  },
+  "householdSettingsCurrenciesEmpty": "Chưa có Tiền tệ phụ. Thêm để tạo Tài khoản tiền bằng tiền tệ đó.",
+  "@householdSettingsCurrenciesEmpty": {
+    "description": "S23: text when the household has no secondary currency."
+  },
+  "householdSettingsRateValue": "1 {currency} = {rate} {main}",
+  "@householdSettingsRateValue": {
+    "description": "S23: the current rate of a secondary currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsAddCurrency": "Thêm Tiền tệ phụ",
+  "@householdSettingsAddCurrency": {
+    "description": "S23: button that adds a secondary currency with its rate."
+  },
+  "householdSettingsUpdateAllRates": "Cập nhật mọi tỷ giá",
+  "@householdSettingsUpdateAllRates": {
+    "description": "S23: button that opens every current rate for editing."
+  },
+  "householdSettingsRatesAddTitle": "Thêm Tiền tệ phụ",
+  "@householdSettingsRatesAddTitle": {
+    "description": "Title of the dialog that adds a secondary currency."
+  },
+  "householdSettingsRatesUpdateTitle": "Cập nhật mọi tỷ giá",
+  "@householdSettingsRatesUpdateTitle": {
+    "description": "Title of the dialog that edits every rate."
+  },
+  "householdSettingsRateEditTitle": "Tỷ giá {currency}",
+  "@householdSettingsRateEditTitle": {
+    "description": "Title of the dialog that edits one rate.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRatesHelper": "Giao dịch và Tài khoản tiền mới dùng các tỷ giá này; Giao dịch đã lưu giữ tỷ giá của nó. Chỉ đổi khi bạn bấm Lưu.",
+  "@householdSettingsRatesHelper": {
+    "description": "Helper in the rates dialog."
+  },
+  "householdSettingsRateFieldLabel": "1 {currency} = ? {main}",
+  "@householdSettingsRateFieldLabel": {
+    "description": "Label of a rate field.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRateInvalid": "Nhập tỷ giá lớn hơn 0, tối đa 10 chữ số lẻ.",
+  "@householdSettingsRateInvalid": {
+    "description": "Error under a rate field."
+  },
+  "householdSettingsRatesSave": "Lưu",
+  "@householdSettingsRatesSave": {
+    "description": "Button that saves the rates."
+  },
+  "householdSettingsCurrencyPick": "Tiền tệ",
+  "@householdSettingsCurrencyPick": {
+    "description": "Label of the currency chooser when adding a secondary currency."
   }
 }

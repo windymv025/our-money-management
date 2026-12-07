@@ -32,6 +32,7 @@ Account account(
   bool hidden = false,
   bool includeInTotal = true,
   bool transferAsExpense = false,
+  String? initialFxToMain,
   DateTime? deletedAt,
   AccountVisibility visibility = const AccountVisibility.shared(),
 }) => Account(
@@ -49,6 +50,7 @@ Account account(
   hidden: hidden,
   includeInTotal: includeInTotal,
   transferAsExpense: transferAsExpense,
+  initialFxToMain: initialFxToMain,
   deletedAt: deletedAt,
 );
 

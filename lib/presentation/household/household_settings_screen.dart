@@ -14,6 +14,7 @@ import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/failure_message.dart';
+import 'package:our_money/presentation/household/currency_rates_section.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/record/record_pickers.dart'
     show PickerSheetFrame, pickerSheetConstraintsOf;
@@ -267,7 +268,19 @@ class HouseholdSettingsBody extends ConsumerWidget {
           constraints: const BoxConstraints(maxWidth: mediumMaxContentWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [periodRow, weekRow, row],
+            children: [
+              periodRow,
+              weekRow,
+              row,
+              if (current != null) ...[
+                const Divider(height: AppSpacing.spaceLg),
+                CurrencyRatesSection(
+                  householdId: current.id,
+                  mainCurrency: current.mainCurrency,
+                  canManage: canManage,
+                ),
+              ],
+            ],
           ),
         ),
       ),

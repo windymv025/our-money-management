@@ -105,13 +105,17 @@ final class _Env {
     for (final operation in writer.calls.last) ...operation.changes,
   ];
 
-  Future<Result<void, Failure>> save(AccountDraft draft, {String? accountId}) =>
-      useCases.saveAccount(
-        snapshot: snapshot,
-        draft: draft,
-        mainCurrency: 'VND',
-        accountId: accountId,
-      );
+  Future<Result<void, Failure>> save(
+    AccountDraft draft, {
+    String? accountId,
+    Map<String, String> rates = const {},
+  }) => useCases.saveAccount(
+    snapshot: snapshot,
+    draft: draft,
+    mainCurrency: 'VND',
+    rates: rates,
+    accountId: accountId,
+  );
 
   /// Creates an account through the use case and returns its ID.
   Future<String> create(AccountDraft draft) async {
@@ -1605,6 +1609,109 @@ void main() {
       );
       expect(env.doc('accounts/$insurance')!['transfer_as_expense'], isTrue);
       expect(env.doc('accounts/$bank')!['transfer_as_expense'], isFalse);
+    });
+  });
+
+  group('secondary currency (Story 7.8)', () {
+    const usd = AccountDraft(
+      type: AccountType.cash,
+      name: 'Ví đô',
+      group: NewDefaultGroup('Tiền mặt'),
+      initialBalance: 15000,
+      currency: 'USD',
+    );
+
+    test('a new account keeps the current rate beside its currency', () async {
+      final env = _Env();
+      expect(
+        await env.save(usd, rates: {'USD': '25000.5'}),
+        const Ok<void, Failure>(null),
+      );
+      final account = (env.lastChanges.last as AccountChange).after;
+      expect(account.currency, 'USD');
+      expect(account.initialFxToMain, '25000.5');
+      final stored = env.doc('accounts/${account.id}')!;
+      expect(stored['currency'], 'USD');
+      expect(stored['initial_balance'], 15000);
+      expect(stored['initial_fx_to_main'], '25000.5');
+    });
+
+    test('a currency without a rate is refused and writes nothing', () async {
+      final env = _Env();
+      expect(
+        await env.save(usd),
+        const Err<void, Failure>(InvalidDataFailure()),
+      );
+      expect(env.writer.calls, isEmpty);
+    });
+
+    test('an unknown currency is refused', () async {
+      final env = _Env();
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.cash,
+          name: 'Ví',
+          group: NewDefaultGroup('Tiền mặt'),
+          currency: 'JPY',
+        ),
+        rates: {'JPY': '170'},
+      );
+      expect(result, const Err<void, Failure>(InvalidDataFailure()));
+    });
+
+    test('the main currency is a plain account with no rate', () async {
+      final env = _Env();
+      final id = await env.create(
+        const AccountDraft(
+          type: AccountType.cash,
+          name: 'Ví',
+          group: NewDefaultGroup('Tiền mặt'),
+          currency: 'VND',
+        ),
+      );
+      expect(env.doc('accounts/$id')!['currency'], 'VND');
+      expect(env.doc('accounts/$id')!['initial_fx_to_main'], isNull);
+    });
+
+    test('a fund ignores the currency', () async {
+      final env = _Env();
+      final result = await env.save(
+        const AccountDraft(
+          type: AccountType.fund,
+          name: 'Quỹ',
+          group: NewDefaultGroup('Quỹ'),
+          currency: 'USD',
+        ),
+        rates: {'USD': '25000'},
+      );
+      expect(result, const Ok<void, Failure>(null));
+      final fund = (env.lastChanges.last as AccountChange).after;
+      expect(fund.currency, 'VND');
+      expect(fund.initialFxToMain, isNull);
+    });
+
+    test('editing keeps the currency and the rate of creation', () async {
+      final env = _Env();
+      await env.save(usd, rates: {'USD': '25000'});
+      final id = (env.lastChanges.last as AccountChange).after.id;
+      expect(
+        await env.save(
+          const AccountDraft(
+            type: AccountType.cash,
+            name: 'Ví đô mới',
+            group: NewDefaultGroup('Tiền mặt'),
+            initialBalance: 20000,
+            currency: 'EUR',
+          ),
+          accountId: id,
+          rates: {'USD': '26000', 'EUR': '27000'},
+        ),
+        const Ok<void, Failure>(null),
+      );
+      final after = env.snapshot.account(id)!;
+      expect(after.currency, 'USD');
+      expect(after.initialFxToMain, '25000');
+      expect(after.initialBalance.minor, 20000);
     });
   });
 }

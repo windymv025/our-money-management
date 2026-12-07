@@ -14,6 +14,8 @@ import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
+import 'package:our_money/domain/money/fx.dart';
 import 'package:our_money/domain/money/money.dart';
 
 /// The longest account name, in characters after trimming.
@@ -132,7 +134,14 @@ final class AccountDraft {
     this.private = false,
     this.makeDefault = false,
     this.newDefaultId,
+    this.currency,
   });
+
+  /// For a new account: the ISO 4217 code of a secondary currency
+  /// (Story 7.8), or `null` for the main currency. Ignored once the account
+  /// exists (the currency never changes), for a debit card (the currency of
+  /// its linked account) and for a fund.
+  final String? currency;
 
   /// Whether the account is a private fund of the writer (Story 6.1); fixed
   /// once the account exists.
@@ -415,11 +424,15 @@ final class SaveAccount {
 
   /// Saves [draft] as a new account ([accountId] `null`) or as the edit of
   /// account [accountId], in a household whose main currency is
-  /// [mainCurrency].
+  /// [mainCurrency]. [rates] are the household's current rates of its
+  /// secondary currencies (`currencies/{code}`): a new account in one of
+  /// them keeps the current rate in `initialFxToMain`, and has none to keep
+  /// when the currency has no rate, which gives [InvalidDataFailure].
   Future<Result<void, Failure>> call({
     required LedgerSnapshot snapshot,
     required AccountDraft draft,
     required String mainCurrency,
+    Map<String, String> rates = const {},
     String? accountId,
   }) async {
     final makeId = _newId ?? newId;
@@ -452,6 +465,22 @@ final class SaveAccount {
     final isCard = draft.type == AccountType.debitCard;
 
     var currency = before?.currency ?? mainCurrency;
+    var initialFxToMain = before?.initialFxToMain;
+    final chosen = draft.currency;
+    if (before == null &&
+        chosen != null &&
+        chosen != mainCurrency &&
+        draft.type != AccountType.debitCard &&
+        draft.type != AccountType.fund) {
+      final rate = rates[chosen];
+      if (!secondaryCurrencyChoices.contains(chosen) ||
+          rate == null ||
+          !isValidRate(rate)) {
+        return const Err(InvalidDataFailure());
+      }
+      currency = chosen;
+      initialFxToMain = rate;
+    }
     String? linkedId;
     if (isCard) {
       linkedId = draft.linkedAccountId;
@@ -549,6 +578,7 @@ final class SaveAccount {
         dueDay: dueDay,
         includeInTotal: includeInTotal,
         transferAsExpense: transferAsExpense,
+        initialFxToMain: initialFxToMain,
         hidden: draft.hidden,
         sortOrder: sortOrder,
       );

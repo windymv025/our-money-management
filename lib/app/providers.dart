@@ -31,6 +31,7 @@ import 'package:our_money/domain/installments/installment_use_cases.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/currency_rates.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/theme_entitlement.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
@@ -38,10 +39,10 @@ import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/domain/sync/background_tasks.dart';
 import 'package:our_money/domain/sync/local_data_repository.dart';
 import 'package:our_money/domain/sync/pending_changes_repository.dart';
-import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
 import 'package:our_money/domain/sync/sync_issues.dart'
     as sync_issues
     show syncReview;
+import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
 import 'package:our_money/domain/templates/template_use_cases.dart';
 import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
@@ -137,6 +138,24 @@ HouseholdSettingsRepository householdSettingsRepository(Ref ref) =>
     throw UnimplementedError(
       'householdSettingsRepositoryProvider must be overridden.',
     );
+
+/// The app's single [CurrencyRatesRepository] (S23, Story 7.8). Overridden
+/// in `bootstrap` with the Firestore adapter; without an override it has no
+/// rates and saves nothing.
+@Riverpod(keepAlive: true)
+CurrencyRatesRepository currencyRatesRepository(Ref ref) =>
+    const UnavailableCurrencyRates();
+
+/// The current rates of the secondary currencies of the open household, by
+/// currency code (empty when it has none or none is open), on every change.
+@riverpod
+Stream<Map<String, String>> currencyRates(Ref ref) {
+  final householdId = ref.watch(
+    currentHouseholdProvider.select((household) => household.value?.id),
+  );
+  if (householdId == null) return Stream.value(const {});
+  return ref.watch(currencyRatesRepositoryProvider).watchRates(householdId);
+}
 
 /// Every household membership of the signed-in user, whatever its status:
 /// `null` while nobody is signed in, loading until the server answered,

@@ -1090,5 +1090,113 @@
   "@netWorthRowSpoken": {
     "description": "What a screen reader says for a row of the net worth table.",
     "placeholders": {"period": {"type": "String"}, "net": {"type": "String"}, "assets": {"type": "String"}, "debt": {"type": "String"}}
+  },
+  "accountFormCurrencyRate": "Opening balance is converted at today's rate: 1 {currency} = {rate} {main}.",
+  "@accountFormCurrencyRate": {
+    "description": "Helper under a secondary currency chosen for a new account.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "accountFormBalanceInMain": "≈ {amount} at today's rate.",
+  "@accountFormBalanceInMain": {
+    "description": "Helper under the opening balance of an account in a secondary currency: its value in the main currency.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsMainCurrency": "Main currency",
+  "@householdSettingsMainCurrency": {
+    "description": "S23: label of the read-only main currency row."
+  },
+  "householdSettingsMainCurrencyHelper": "Read only: the main currency cannot change once the household exists.",
+  "@householdSettingsMainCurrencyHelper": {
+    "description": "S23: helper under the read-only main currency."
+  },
+  "householdSettingsCurrenciesTitle": "Secondary currencies",
+  "@householdSettingsCurrenciesTitle": {
+    "description": "S23: heading of the secondary currencies section."
+  },
+  "householdSettingsCurrenciesEmpty": "No secondary currency yet. Add one to create money accounts in it.",
+  "@householdSettingsCurrenciesEmpty": {
+    "description": "S23: text when the household has no secondary currency."
+  },
+  "householdSettingsRateValue": "1 {currency} = {rate} {main}",
+  "@householdSettingsRateValue": {
+    "description": "S23: the current rate of a secondary currency.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsAddCurrency": "Add secondary currency",
+  "@householdSettingsAddCurrency": {
+    "description": "S23: button that adds a secondary currency with its rate."
+  },
+  "householdSettingsUpdateAllRates": "Update all rates",
+  "@householdSettingsUpdateAllRates": {
+    "description": "S23: button that opens every current rate for editing."
+  },
+  "householdSettingsRatesAddTitle": "Add secondary currency",
+  "@householdSettingsRatesAddTitle": {
+    "description": "Title of the dialog that adds a secondary currency."
+  },
+  "householdSettingsRatesUpdateTitle": "Update all rates",
+  "@householdSettingsRatesUpdateTitle": {
+    "description": "Title of the dialog that edits every rate."
+  },
+  "householdSettingsRateEditTitle": "Rate of {currency}",
+  "@householdSettingsRateEditTitle": {
+    "description": "Title of the dialog that edits one rate.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRatesHelper": "New transactions and accounts use these rates; saved transactions keep their own. Nothing changes until you save.",
+  "@householdSettingsRatesHelper": {
+    "description": "Helper in the rates dialog."
+  },
+  "householdSettingsRateFieldLabel": "1 {currency} = ? {main}",
+  "@householdSettingsRateFieldLabel": {
+    "description": "Label of a rate field.",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "main": {
+        "type": "String"
+      }
+    }
+  },
+  "householdSettingsRateInvalid": "Enter a rate above 0, with at most 10 decimals.",
+  "@householdSettingsRateInvalid": {
+    "description": "Error under a rate field."
+  },
+  "householdSettingsRatesSave": "Save",
+  "@householdSettingsRatesSave": {
+    "description": "Button that saves the rates."
+  },
+  "householdSettingsCurrencyPick": "Currency",
+  "@householdSettingsCurrencyPick": {
+    "description": "Label of the currency chooser when adding a secondary currency."
   }
 }

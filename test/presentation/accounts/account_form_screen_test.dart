@@ -20,6 +20,7 @@ import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 
+import '../../support/fake_currency_rates_repository.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/fake_private_receiving_publisher.dart';
 import '../../support/ledger_fixtures.dart';
@@ -67,6 +68,7 @@ Future<GoRouter> _pumpAccounts(
   Locale locale = fallbackLocale,
   String mainCurrency = 'VND',
   FakePrivateReceivingPublisher? receiving,
+  FakeCurrencyRatesRepository? rates,
 }) => pumpShell(
   tester,
   location: location,
@@ -78,6 +80,7 @@ Future<GoRouter> _pumpAccounts(
   ),
   ledger: MemoryLedgerBackend(server),
   overrides: [
+    if (rates != null) currencyRatesRepositoryProvider.overrideWithValue(rates),
     if (receiving != null)
       privateReceivingPublisherProvider.overrideWithValue(receiving),
   ],
@@ -171,6 +174,53 @@ void main() {
     expect(account['sort_order'], 0);
     expect(find.text('Ngân hàng'), findsOneWidget);
     expect(find.text('Techcombank'), findsOneWidget);
+  });
+
+  testWidgets('with a secondary currency, a new account can use it: the '
+      'balance converts at the current rate (Story 7.8)', (tester) async {
+    final server = MemoryLedgerServer();
+    await _pumpAccounts(
+      tester,
+      server,
+      rates: FakeCurrencyRatesRepository({'USD': '25000'}),
+    );
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<String>), findsWidgets);
+    await tester.tap(find.byKey(_currency));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(vi.currencyNameUsd).last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(vi.accountFormCurrencyRate('USD', '25000', '₫')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(_name), 'Ví đô');
+    await tester.enterText(find.byKey(_balance), '10,50');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('262.500'), findsOneWidget);
+    expect(find.textContaining('≈'), findsOneWidget);
+    await tester.tap(find.byKey(_save));
+    await tester.pumpAndSettle();
+
+    final account = _docs(server, 'accounts').single;
+    expect(account['currency'], 'USD');
+    expect(account['initial_balance'], 1050);
+    expect(account['initial_fx_to_main'], '25000');
+  });
+
+  testWidgets('without a secondary currency the currency stays read only', (
+    tester,
+  ) async {
+    await _pumpAccounts(tester, MemoryLedgerServer());
+    await tester.tap(find.text(vi.homeCreateMoneyAccount));
+    await tester.pumpAndSettle();
+    expect(find.byType(InputDecorator), findsWidgets);
+    expect(
+      tester.widget<InputDecorator>(find.byKey(_currency)).decoration.enabled,
+      isFalse,
+    );
   });
 
   testWidgets('a second bank account goes to the existing group, last', (

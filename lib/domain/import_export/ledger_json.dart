@@ -262,6 +262,7 @@ String encodeLedgerJson(
           'currency': account.currency,
           'include_in_total': account.includeInTotal,
           'transfer_as_expense': account.transferAsExpense,
+          'initial_fx_to_main': account.initialFxToMain,
           'hidden': account.hidden,
           'sort_order': account.sortOrder,
           'deleted_at': _momentOrNull(account.deletedAt),
@@ -477,6 +478,8 @@ final class _Reader {
       includeInTotal: _bool(map, 'include_in_total'),
       // Missing in an export made before Story 7.7.
       transferAsExpense: map['transfer_as_expense'] == true,
+      // Missing in an export made before Story 7.8.
+      initialFxToMain: _stringOrNull(map, 'initial_fx_to_main'),
       hidden: _bool(map, 'hidden'),
       sortOrder: _int(map, 'sort_order'),
       deletedAt: _momentOrNullOf(map, 'deleted_at'),

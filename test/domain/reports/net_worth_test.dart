@@ -139,6 +139,17 @@ void main() {
       },
     );
 
+    test('an opening balance converts at the rate kept at creation', () {
+      final snapshot = LedgerSnapshot(
+        accounts: [
+          account('A', initialBalance: vnd(1000000)),
+          account('U', initialBalance: usd(5000), initialFxToMain: '25000'),
+        ],
+      );
+      // 1.000.000 + 50 USD at 25.000 = 1.250.000.
+      expect(_trend(snapshot).single.net, 2250000);
+    });
+
     test('a transfer converts its destination at toFxToMain', () {
       final snapshot = LedgerSnapshot(
         accounts: [

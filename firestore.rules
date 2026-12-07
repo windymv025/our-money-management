@@ -392,6 +392,36 @@ service cloud.firestore {
               && request.resource.data.subcategories_enabled is bool));
       }
 
+      // Secondary currencies (Story 7.8; AD-10): one document per currency,
+      // its ID the ISO 4217 code (USD or EUR here, never the main
+      // currency), holding `fx_to_main`, the current rate as a decimal
+      // string (major units of the main currency for one major unit of the
+      // code; digits with at most one `.`, more than zero) and
+      // `server_updated_at`. Members read; only the owner writes, and only
+      // on an explicit action in the app. Nobody deletes one: accounts and
+      // transactions may still use the currency.
+      match /currencies/{code} {
+        function validCurrencyRate() {
+          return code in ['USD', 'EUR', 'VND']
+            && code != get(/databases/$(database)/documents/households/$(hid)/settings/currency)
+              .data.main_currency
+            && request.resource.data.keys()
+              .hasOnly(['fx_to_main', 'server_updated_at'])
+            && request.resource.data.fx_to_main is string
+            && request.resource.data.fx_to_main.size() <= 24
+            && request.resource.data.fx_to_main.matches('^[0-9]+([.][0-9]{1,10})?$')
+            && !request.resource.data.fx_to_main.matches('^[0.]*$');
+        }
+
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedNow()
+          && validCurrencyRate();
+        allow update: if isHouseholdOwner(hid) && stampedNow()
+          && changedKeys().hasOnly(['fx_to_main', 'server_updated_at'])
+          && validCurrencyRate();
+        allow delete: if false;
+      }
+
       // ---- The ledger (Story 3.2; AD-3, AD-4, AD-12, AD-20) ----
       //
       // Only `LedgerWriter` in the app writes these collections. Every write

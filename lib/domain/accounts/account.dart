@@ -119,6 +119,12 @@ abstract class Account with _$Account {
     /// the account counts as an expense (Story 7.7, FR-50).
     @Default(false) bool transferAsExpense,
 
+    /// For an account in a secondary currency: the rate to the main currency
+    /// (`fx_to_main`, a decimal string) at the moment the account was
+    /// created, which converts its opening balance (Story 7.8); `null` for
+    /// an account in the main currency.
+    String? initialFxToMain,
+
     /// Whether the account is hidden from the pickers for new transactions.
     /// Its transactions still show and still count.
     @Default(false) bool hidden,
