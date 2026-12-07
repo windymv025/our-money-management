@@ -594,6 +594,7 @@ void main() {
     );
     await _pumpAccounts(tester, server);
     // A card opens S26 (Story 3.13), which opens S25 with "Sửa".
+    await tester.ensureVisible(find.text('Thẻ TCB'));
     await tester.tap(find.text('Thẻ TCB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-detail-edit')));
@@ -1103,6 +1104,7 @@ void main() {
       final server = seeded();
       final transactions = _docs(server, 'transactions');
       final router = await _pumpAccounts(tester, server);
+      await tester.ensureVisible(find.byKey(const ValueKey('account-card-C')));
       await tester.tap(find.byKey(const ValueKey('account-card-C')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('account-detail-edit')));

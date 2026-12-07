@@ -84,6 +84,10 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.transactionDeletedBody(days));
 
   @override
+  String netWorthSummary(String trend, String today, String change) =>
+      lengthened(_base.netWorthSummary(trend, today, change));
+
+  @override
   String trashDaysLeft(int days) => lengthened(_base.trashDaysLeft(days));
 
   @override
