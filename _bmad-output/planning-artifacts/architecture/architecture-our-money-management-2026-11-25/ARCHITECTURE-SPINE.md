@@ -155,8 +155,7 @@ flowchart LR
     - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
     - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa; thay đổi bị từ chối dùng `vai_trò` là `rejected:{write_id}`;
-    - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document;
-    - Danh mục phổ biến (FR-12): `(hid, category-preset:{kind}:{preset_key})`, dùng cả khi Command `createHousehold` ghi bộ mặc định lẫn khi Chủ hộ thêm Danh mục phổ biến trong app, nên hai máy cùng thêm lúc offline vẫn ra một Danh mục. Nếu ID này đã là xác ghi (Danh mục phổ biến đã bị xoá, AD-27) thì thêm lại dùng UUID v7 mới. Hộ tạo trước quy tắc này có Danh mục mặc định ID UUID v7: nhận diện bằng tên (AD-27).
+    - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document.
 
 ### AD-8 — Hình dạng Giao dịch và bản ghi đi kèm
 
@@ -416,21 +415,18 @@ flowchart LR
   - **Quan sát:** mỗi lần gọi một log có cấu trúc (`token_id`, công cụ, số dòng, kết quả, thời gian); tạo/thu hồi token và mỗi đề xuất ghi một dòng `audit_log` (AD-5). Không số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ.
   - **Test:** chỉ trên Emulator: test handler qua client của SDK trên HTTP, test Rules cho `mcp_tokens`, `proposals`, `settings/integrations`, test riêng cho Quỹ riêng người khác và cho Thành viên đã rời.
 
-### AD-27 — Danh mục phổ biến và xoá Danh mục bằng tham chiếu chuyển
+### AD-27 — Xoá Danh mục bằng tham chiếu chuyển
 
-- **Binds:** FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-24..FR-27, FR-31, FR-44, FR-58, FR-59
-- **Prevents:** Danh mục trùng khi thêm Danh mục phổ biến hai lần hoặc trên hai máy offline; báo cáo sai sau khi xoá Danh mục; Chủ hộ phải đọc hay ghi vùng riêng của người khác để xoá một Danh mục; ghi lại hàng nghìn Giao dịch (vượt giới hạn batch, cần mạng, Lịch sử sửa phình) chỉ để đổi Danh mục; Giao dịch ghi offline vào Danh mục đã xoá thành mồ côi.
+- **Binds:** FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-24..FR-27, FR-31, FR-58, FR-59
+- **Prevents:** báo cáo sai sau khi xoá Danh mục; Chủ hộ phải đọc hay ghi vùng riêng của người khác để xoá một Danh mục; ghi lại hàng nghìn Giao dịch (vượt giới hạn batch, cần mạng, Lịch sử sửa phình) chỉ để đổi Danh mục; Giao dịch ghi offline vào Danh mục đã xoá thành mồ côi.
 - **Rule:**
-  - **Một nguồn cho bộ Danh mục phổ biến:** `functions/src/commands/category_presets.json` (mỗi mục: `key` `[a-z0-9-]` ≤ 40, `kind`, `vi`, `en`, `icon`, thứ tự). Command `createHousehold` đọc file này; app giữ một danh sách hằng Dart tương ứng trong `domain/categories/`, và một test Flutter đọc file JSON từ đĩa, hỏng khi hai bên khác nhau hoặc một `icon` không có trong catalog icon Danh mục. Bộ mặc định của Hộ mới = toàn bộ danh sách này.
-  - Danh mục có thêm trường `preset_key` (string ≤ 40 `[a-z0-9-]` hoặc null), ghi khi tạo từ danh sách phổ biến, không đổi về sau. ID theo AD-7.
-  - **Đã có** (hàm domain thuần): một Danh mục phổ biến là đã có trong Hộ khi có Danh mục chưa xoá (kể cả đang ẩn) cùng `kind` mà: ID bằng ID AD-7 của nó, hoặc `preset_key` bằng `key` của nó, hoặc tên sau chuẩn hoá (Unicode NFC, bỏ khoảng trắng đầu cuối và gộp khoảng trắng giữa, không phân biệt hoa thường; giữ dấu tiếng Việt) bằng tên `vi` hoặc `en` của nó.
   - **Xoá** là xoá mềm qua `LedgerWriter` (`write_op = delete`, AD-12), chỉ Chủ hộ, chạy được offline, **một** batch nhỏ: Danh mục đó cộng các Danh mục con của nó. Mỗi document đã xoá mang `replaced_by`: ID Danh mục nhận, hoặc null khi xoá không chuyển (không có Giao dịch Chủ hộ thấy). **Không** ghi lại Giao dịch, Mẫu, quy tắc định kỳ, Ngân sách nào, và không có Command.
   - **Giải khi đọc:** hàm domain thuần `effectiveCategoryId(categoryId, categoriesById)` đi theo chuỗi `replaced_by` của các Danh mục đã xoá (tối đa 10 bước, gặp vòng hay thiếu thì dừng ở Danh mục cuối đọc được). `LedgerStore` áp hàm này **một lần** khi dựng entity cho mọi thứ mang `category_id` (Giao dịch kể cả phí và Giao dịch trong Thùng rác, Mẫu, quy tắc định kỳ, Trả góp, đề xuất AI), giữ thêm `storedCategoryId` cho Lịch sử sửa. Vì vậy sổ, báo cáo, tìm và lọc, file xuất, Ngân sách, sinh lần lặp và ghi từ Mẫu chỉ thấy Danh mục hiệu lực, không phải tự giải. Ngân sách có `category_id` là Danh mục đã xoá thì bị bỏ khỏi danh sách (không gộp vào Ngân sách của Danh mục nhận).
   - Vùng riêng của mỗi người được giải bởi chính `LedgerStore` của người đó; không ai đọc hay ghi vùng riêng của người khác (AD-3). Danh mục đã xoá với `replaced_by = null` mà vẫn còn Giao dịch trỏ tới (Giao dịch trong Quỹ riêng người khác, hoặc ghi offline rồi mới đồng bộ) vẫn hiện tên của xác ghi kèm "(đã xoá)" và vẫn được tính trong báo cáo dưới tên đó, như Danh mục đã ẩn.
   - **Sửa dần:** khi một Giao dịch, Mẫu hay quy tắc định kỳ được sửa vì lý do khác, `LedgerWriter` ghi `category_id` hiệu lực; không có tác vụ nền ghi lại hàng loạt.
   - Bộ chọn Danh mục và Danh mục nhận chỉ có Danh mục chưa xoá, chưa ẩn, cùng `kind`; Danh mục nhận không là chính nó hay con của nó. Danh mục hệ thống (`adjustment-category:{kind}`) không xoá được.
   - **Hoàn tác:** `restore` (AD-12) trên cùng các document của batch xoá, xoá `replaced_by` về null; vì Giao dịch không bị ghi, mọi thứ trở lại như cũ. App chỉ cho Hoàn tác ngay sau khi xoá.
-  - **Rules** (có test): `categories` nhận `preset_key` theo định dạng trên, chỉ lúc `create`, bất biến sau đó; `replaced_by` chỉ được đặt trong `delete` (null, hoặc ID của Danh mục chưa xoá cùng `kind`, khác chính nó, kiểm bằng `getAfter`, tốn 1 lần tra cứu mỗi document), bất biến trên xác ghi, và `restore` phải đặt lại null. Rules không kiểm Giao dịch có trỏ tới Danh mục còn sống hay không, nên Giao dịch ghi offline vào Danh mục vừa bị xoá vẫn lên máy chủ và được giải như trên.
+  - **Rules** (có test) cho `categories`: `replaced_by` chỉ được đặt trong `delete` (null, hoặc ID của Danh mục chưa xoá cùng `kind`, khác chính nó, kiểm bằng `getAfter`, tốn 1 lần tra cứu mỗi document), bất biến trên xác ghi, và `restore` phải đặt lại null. Rules không kiểm Giao dịch có trỏ tới Danh mục còn sống hay không, nên Giao dịch ghi offline vào Danh mục vừa bị xoá vẫn lên máy chủ và được giải như trên.
   - Mã phía máy chủ đọc Danh mục (MCP, AD-26) dùng cùng quy tắc giải: `list_categories` không trả Danh mục đã xoá; `list_transactions` trả `category_id` hiệu lực; `propose_*` từ chối Danh mục đã xoá.
 
 ## Consistency Conventions
@@ -526,7 +522,7 @@ households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; R
 households/{hid}/invites/{id}
 households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả Quỹ chung
 households/{hid}/account_groups/{id}
-households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null; preset_key (AD-27); replaced_by khi đã xoá (AD-27); ID theo AD-7 với Danh mục phổ biến
+households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null; replaced_by khi đã xoá (AD-27)
 households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành
 households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id})
 households/{hid}/attachments/{id}
