@@ -64,5 +64,10 @@ abstract class Category with _$Category {
 
     /// When the category was deleted (soft delete), or `null`.
     DateTime? deletedAt,
+
+    /// For a deleted category: the category that takes over its
+    /// transactions (AD-27), or `null` when none does. Always `null` for a
+    /// live category.
+    String? replacedBy,
   }) = _Category;
 }

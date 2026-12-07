@@ -282,13 +282,15 @@ final class CategoryChange extends LedgerChange {
   const new update({required Category this.before, required this.after})
     : op = WriteOp.update;
 
-  /// Soft-deletes [category] (as stored).
+  /// Soft-deletes [category] (as stored). Its `replacedBy` names the
+  /// category that takes over its transactions, or `null` (Story 3.18).
   const new delete(Category category)
     : op = WriteOp.delete,
       after = category,
       before = null;
 
-  /// Restores the deleted [category] (as stored).
+  /// Restores the deleted [category] (as stored); the writer clears its
+  /// `replacedBy`.
   const new restore(Category category)
     : op = WriteOp.restore,
       after = category,
@@ -669,8 +671,10 @@ final class LedgerOperation {
   /// Changes to the companion records of [primary]: the fee expense of a
   /// transfer (`feeOf` set to the transfer's ID), the debit cards linked to
   /// a bank account that is deleted or restored (Story 3.16), with the same
-  /// operation, or the writer's private zone document when [primary]
-  /// changes one of the writer's private funds (Story 6.1).
+  /// operation, the live subcategories of a category that is deleted or
+  /// restored (Story 3.18), with the same operation, or the writer's private
+  /// zone document when [primary] changes one of the writer's private funds
+  /// (Story 6.1).
   final List<LedgerChange> companions;
 
   /// [primary] followed by [companions].

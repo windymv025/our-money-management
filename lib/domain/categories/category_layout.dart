@@ -233,13 +233,39 @@ List<PickableCategory> pickableCategories(
 /// The name of category [id] as a transaction shows it: "Parent › Child"
 /// for a subcategory, its name otherwise. Hidden and deleted categories
 /// keep their label. `null` when the snapshot has no category [id].
-String? categoryLabel(LedgerSnapshot snapshot, String id) {
+///
+/// A deleted category that no other category took over (`replacedBy` is
+/// `null`, Story 3.18) gets [deletedSuffix] after its label (for example
+/// " (đã xoá)"), when given.
+String? categoryLabel(
+  LedgerSnapshot snapshot,
+  String id, {
+  String? deletedSuffix,
+}) {
   final category = snapshot.category(id);
   if (category == null) return null;
   final parent = parentOf(snapshot, category);
-  return parent == null
+  final label = parent == null
       ? category.name
       : '${parent.name}$categoryLabelSeparator${category.name}';
+  final deleted = category.deletedAt != null && category.replacedBy == null;
+  return deleted && deletedSuffix != null ? '$label$deletedSuffix' : label;
+}
+
+/// The own name of category [id] (without its parent), with [deletedSuffix]
+/// after it for a deleted category nobody took over (Story 3.18); `null`
+/// when the snapshot has no category [id].
+String? categoryOwnName(
+  LedgerSnapshot snapshot,
+  String id, {
+  String? deletedSuffix,
+}) {
+  final category = snapshot.category(id);
+  if (category == null) return null;
+  final deleted = category.deletedAt != null && category.replacedBy == null;
+  return deleted && deletedSuffix != null
+      ? '${category.name}$deletedSuffix'
+      : category.name;
 }
 
 /// The parents the category form offers for a category of [kind]: every

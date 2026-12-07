@@ -25,6 +25,9 @@ abstract final class CategoryFields {
   /// `icon`: see [CategoryDto.icon].
   static const String icon = 'icon';
 
+  /// `replaced_by`: see [CategoryDto.replacedBy].
+  static const String replacedBy = 'replaced_by';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -34,6 +37,7 @@ abstract final class CategoryFields {
     sortOrder,
     hidden,
     icon,
+    replacedBy,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -59,6 +63,7 @@ final class CategoryDto {
     this.sortOrder = 0,
     this.hidden = false,
     this.icon,
+    this.replacedBy,
     this.deletedAt,
     this.createdBy,
     this.createdAt,
@@ -80,6 +85,7 @@ final class CategoryDto {
     sortOrder: category.sortOrder,
     hidden: category.hidden,
     icon: category.icon,
+    replacedBy: category.replacedBy,
     deletedAt: category.deletedAt?.toUtc(),
     createdBy: createdBy,
     createdAt: createdAt?.toUtc(),
@@ -102,6 +108,7 @@ final class CategoryDto {
       sortOrder: reader.optionalInteger(CategoryFields.sortOrder) ?? 0,
       hidden: reader.optionalBoolean(CategoryFields.hidden) ?? false,
       icon: reader.optionalString(CategoryFields.icon),
+      replacedBy: reader.optionalString(CategoryFields.replacedBy),
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.optionalString(LedgerFields.createdBy),
       createdAt: reader.optionalTime(LedgerFields.createdAt),
@@ -143,6 +150,10 @@ final class CategoryDto {
   /// The key of the icon in the category icon catalog, or `null`.
   final String? icon;
 
+  /// The category that took over the transactions of this deleted
+  /// category, or `null`.
+  final String? replacedBy;
+
   /// When the category was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -169,6 +180,7 @@ final class CategoryDto {
     CategoryFields.sortOrder: sortOrder,
     CategoryFields.hidden: hidden,
     CategoryFields.icon: icon,
+    CategoryFields.replacedBy: replacedBy,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: ?createdBy,
     LedgerFields.createdAt: ?createdAt?.toUtc(),
@@ -185,5 +197,6 @@ final class CategoryDto {
     hidden: hidden,
     icon: icon,
     deletedAt: deletedAt,
+    replacedBy: replacedBy,
   );
 }

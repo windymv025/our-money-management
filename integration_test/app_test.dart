@@ -48,6 +48,7 @@ import 'package:our_money/domain/accounts/account_deletion.dart';
 import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/household.dart';
@@ -78,7 +79,6 @@ import 'package:our_money/domain/reports/income_expense_totals.dart';
 import 'package:our_money/domain/reports/report_breakdowns.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
-import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -111,6 +111,7 @@ import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/category_icon_picker.dart';
+import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/common/category_icon.dart'
     show DuotoneIcon;
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -999,6 +1000,12 @@ void main() {
       l10n,
       householdId: householdId,
     );
+    _expectHub(tester, l10n);
+
+    // Story 3.18: a category with expenses deleted from S30, their
+    // transactions moved to another category, undone; then an empty one
+    // deleted; it ends on the hub.
+    await _deleteCategory(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 7.1: a credit card paid from "Ví E2E", statement day 20 and due
@@ -7472,6 +7479,186 @@ Future<String> _signUpOnAuthEmulator(String email, String password) async {
   expect(response.statusCode, 200, reason: response.body);
   return (jsonDecode(response.body) as Map<String, Object?>)['localId']!
       as String;
+}
+
+/// Story 3.18 on the Emulator, from the hub of [householdId] (expenses made
+/// by the steps before): S30 › the menu of a category with expenses › the
+/// delete screen, "Chuyển sang" another category, "Chuyển và xoá"; the
+/// expense total does not change, the server has the category with
+/// `replaced_by` and the expenses as they were written; "Hoàn tác" restores
+/// it. Then an empty category: the menu › the dialog › "Xoá".
+Future<void> _deleteCategory(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  LedgerSnapshot snapshot() => store.current.snapshot;
+  int expenseTotal() => snapshot().transactions
+      .whereType<Expense>()
+      .where((expense) => ledgerVisibility(expense, snapshot()).isShown)
+      .fold(0, (total, expense) => total + expense.amount.minor);
+  final used = snapshot().categories.firstWhere(
+    (category) =>
+        category.deletedAt == null &&
+        category.kind == CategoryKind.expense &&
+        categoryDeletionImpact(snapshot(), category.id).transactionCount > 0,
+  );
+  final receiver = replacementChoices(snapshot(), used.id).first;
+  final transaction = snapshot().transactions.whereType<Expense>().firstWhere(
+    (expense) =>
+        effectiveCategoryId(expense.categoryId, {
+          for (final category in snapshot().categories) category.id: category,
+        }) ==
+        used.id,
+  );
+  final total = expenseTotal();
+  String categoryPath(String id) =>
+      '$householdsCollection/$householdId/categories/$id';
+
+  Future<Map<String, Map<String, Object?>>> serverCategoryWhere(
+    String id,
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final fields = await _readDocument(categoryPath(id));
+      if (test(fields) || DateTime.now().isAfter(deadline)) return fields;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  // 1. S30 from the hub, the menu of the category with expenses › "Xoá":
+  // the delete screen with the count.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navCategories),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  final menu = find.byKey(ValueKey('category-menu-${used.id}'));
+  await _pumpUntilFound(tester, menu);
+  await _tap(tester, menu);
+  await _tap(tester, find.byKey(ValueKey('category-menu-delete-${used.id}')));
+  await _pumpUntilFound(tester, find.byType(DeleteCategoryScreen));
+  expect(router.state.uri.path, AppRoutes.deleteCategory(used.id));
+  final count = categoryDeletionImpact(snapshot(), used.id).transactionCount;
+  expect(find.text(l10n.categoryDeleteTransactions(count)), findsOneWidget);
+  final submit = find.byKey(const ValueKey('category-delete-submit'));
+  expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+  await takeScreenshot(binding, tester, '19e-category-delete');
+
+  // 2. "Chuyển sang" › the receiver › "Chuyển và xoá": back on S30 with the
+  // snackbar, the total is the same, the server has `replaced_by`.
+  await _tap(tester, find.byKey(const ValueKey('category-delete-target')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(ValueKey('category-delete-choice-${receiver.id}')),
+  );
+  await _tap(
+    tester,
+    find.byKey(ValueKey('category-delete-choice-${receiver.id}')),
+  );
+  await _pumpUntil(
+    tester,
+    () => tester.widget<FilledButton>(submit).onPressed != null,
+  );
+  await takeScreenshot(binding, tester, '19f-category-delete-target');
+  await _tap(tester, submit);
+  await _pumpUntilFound(tester, find.byType(CategoriesBody));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('category-deleted-snackbar')),
+  );
+  expect(find.byKey(ValueKey('category-row-${used.id}')), findsNothing);
+  expect(expenseTotal(), total);
+  expect(
+    (snapshot().transaction(transaction.id)! as Expense).categoryId,
+    receiver.id,
+  );
+  await takeScreenshot(binding, tester, '19g-category-deleted');
+  final stored = await serverCategoryWhere(
+    used.id,
+    (fields) => fields['replaced_by']?.containsKey('stringValue') ?? false,
+  );
+  expect(stored['replaced_by']?['stringValue'], receiver.id);
+  expect(stored['deleted_at']?.containsKey('timestampValue'), isTrue);
+  expect(stored['write_op']?['stringValue'], 'delete');
+  final expensePath =
+      '$householdsCollection/$householdId/transactions/${transaction.id}';
+  final storedExpense = await _readDocument(expensePath);
+  expect(storedExpense['category_id']?['stringValue'], isNot(receiver.id));
+
+  // 3. "Hoàn tác": the category and its expenses are back.
+  await _tap(tester, find.byKey(const ValueKey('category-delete-undo')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(ValueKey('category-row-${used.id}')),
+  );
+  expect(expenseTotal(), total);
+  expect(
+    (snapshot().transaction(transaction.id)! as Expense).categoryId,
+    isNot(receiver.id),
+  );
+  final restored = await serverCategoryWhere(
+    used.id,
+    (fields) => fields['deleted_at']?.containsKey('nullValue') ?? false,
+  );
+  expect(restored['replaced_by']?.containsKey('nullValue'), isTrue);
+  expect(restored['write_op']?['stringValue'], 'restore');
+
+  // 4. A category with no expense: the dialog, "Xoá", the server has it
+  // deleted with no receiver.
+  final empty = snapshot().categories.firstWhere(
+    (category) =>
+        category.deletedAt == null &&
+        category.kind == CategoryKind.expense &&
+        !category.hidden &&
+        category.id != used.id &&
+        categoryDeletionImpact(snapshot(), category.id).transactionCount == 0 &&
+        liveChildrenOf(snapshot(), category.id).isEmpty,
+  );
+  final emptyMenu = find.byKey(ValueKey('category-menu-${empty.id}'));
+  await tester.scrollUntilVisible(
+    emptyMenu,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await _tap(tester, emptyMenu);
+  await _tap(tester, find.byKey(ValueKey('category-menu-delete-${empty.id}')));
+  await _pumpUntilFound(
+    tester,
+    find.text(l10n.categoryDeleteTitle(empty.name)),
+  );
+  await takeScreenshot(binding, tester, '19h-category-delete-confirm');
+  await _tap(tester, find.byKey(const ValueKey('category-delete-confirm')));
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('category-deleted-snackbar')),
+  );
+  expect(find.byKey(ValueKey('category-row-${empty.id}')), findsNothing);
+  final emptyStored = await serverCategoryWhere(
+    empty.id,
+    (fields) => fields['deleted_at']?.containsKey('timestampValue') ?? false,
+  );
+  expect(emptyStored['deleted_at']?.containsKey('timestampValue'), isTrue);
+  expect(emptyStored['replaced_by']?.containsKey('nullValue'), isTrue);
+
+  // The snackbar of the last delete would sit over the next screen's bottom
+  // bar; the user lets it go, the test dismisses it.
+  ScaffoldMessenger.of(tester.element(find.byType(CategoriesBody)))
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
+
+  // Back to the hub.
+  await _tap(tester, find.byType(BackButton));
 }
 
 /// Story 3.16: hub › Tài khoản tiền › "Ví E2E" (S26) › "Sửa" (S25) ›

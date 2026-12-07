@@ -123,7 +123,7 @@ LedgerSnapshot _fullLedger() {
         hidden: true,
       ),
       category('fees', name: 'Phí'),
-      category('old', name: 'Cũ', deletedAt: _deletedAt),
+      category('old', name: 'Cũ', deletedAt: _deletedAt, replacedBy: 'food'),
     ],
     transactions: [
       income(
@@ -430,6 +430,7 @@ void main() {
         'sort_order',
         'hidden',
         'deleted_at',
+        'replaced_by',
       ]);
       const transactionKeys = [
         'id',

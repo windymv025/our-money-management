@@ -243,7 +243,8 @@ final class LedgerWritePlanner {
   /// 6.5), one change of its transfer side; the debit cards linked to a
   /// bank account deleted or restored with it (Story 3.16), with the same
   /// operation; or, with any change of a private fund, one change of the
-  /// zone document of that fund's membership (Story 6.1).
+  /// zone document of that fund's membership (Story 6.1); or the
+  /// subcategories deleted or restored with a category (Story 3.18).
   static bool _validCompanions(LedgerOperation operation) {
     if (operation.companions.isEmpty) return true;
     final primary = operation.primary;
@@ -297,6 +298,21 @@ final class LedgerWritePlanner {
             companion.op == primary.op &&
             companion.after.type == AccountType.debitCard &&
             companion.after.linkedAccountId == primary.id,
+      );
+    }
+    // The live subcategories deleted with a category, or restored with it,
+    // in the same operation (Story 3.18): each carries the same
+    // `replaced_by` as its parent.
+    if (primary is CategoryChange) {
+      if (primary.op != WriteOp.delete && primary.op != WriteOp.restore) {
+        return false;
+      }
+      return operation.companions.every(
+        (companion) =>
+            companion is CategoryChange &&
+            companion.op == primary.op &&
+            companion.after.parentId == primary.id &&
+            companion.after.kind == primary.after.kind,
       );
     }
     return false;
@@ -537,12 +553,19 @@ final class LedgerWritePlanner {
       WriteOp.create || WriteOp.update => after.parentId != null,
       _ => false,
     };
+    // A delete may name the category that takes over (`replaced_by`, Story
+    // 3.18): the rules read the receiver with `getAfter` only when it is
+    // named, so only a delete that names one counts the lookup.
+    final checksReceiver =
+        change.op == WriteOp.delete && after.replacedBy != null;
     // Categories live in the shared book only.
     return Ok(
       _ResolvedChange(
         change: change,
         key: '$categoriesCollection/${after.id}',
-        documentLookups: [baseDocumentLookups + (checksParent ? 1 : 0)],
+        documentLookups: [
+          baseDocumentLookups + (checksParent || checksReceiver ? 1 : 0),
+        ],
         placement: _Placement(zone: null, accountId: after.id),
       ),
     );
@@ -1350,8 +1373,8 @@ final class LedgerWritePlanner {
 
   /// The `categories` write of [change]: as for a group, a create sets the
   /// whole document, an update merges the whole DTO, and delete and
-  /// restore change only `deleted_at` and the protocol fields. Categories
-  /// have no edit history.
+  /// restore change only `deleted_at`, `replaced_by` (Story 3.18) and the
+  /// protocol fields. Categories have no edit history.
   CategoryChange _writeCategory(
     CategoryChange change,
     WriteStamp stamp,
@@ -1360,6 +1383,8 @@ final class LedgerWritePlanner {
     final editedAt = stamp.editedAt;
     final stamped = change.after.copyWith(
       deletedAt: change.op == WriteOp.delete ? editedAt : null,
+      // Only a delete names the category that takes over (Story 3.18).
+      replacedBy: change.op == WriteOp.delete ? change.after.replacedBy : null,
     );
     final path = _path(null, categoriesCollection, stamped.id);
     final data = switch (change.op) {
@@ -1370,7 +1395,11 @@ final class LedgerWritePlanner {
         createdAt: editedAt,
       ).toMap(),
       WriteOp.update => CategoryDto.fromCategory(stamped, stamp: stamp).toMap(),
-      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+      _ => {
+        LedgerFields.deletedAt: stamped.deletedAt,
+        CategoryFields.replacedBy: stamped.replacedBy,
+        ...stamp.toMap(),
+      },
     };
     writes.add(
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),

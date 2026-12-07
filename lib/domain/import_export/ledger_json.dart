@@ -281,6 +281,7 @@ String encodeLedgerJson(
           'sort_order': category.sortOrder,
           'hidden': category.hidden,
           'deleted_at': _momentOrNull(category.deletedAt),
+          'replaced_by': category.replacedBy,
         },
     ],
     // Built in file order, so the private fund aliases number by first
@@ -496,6 +497,8 @@ final class _Reader {
       sortOrder: _int(map, 'sort_order'),
       hidden: _bool(map, 'hidden'),
       deletedAt: _momentOrNullOf(map, 'deleted_at'),
+      // Missing in an export made before Story 3.18.
+      replacedBy: _stringOrNull(map, 'replaced_by'),
     );
   }
 

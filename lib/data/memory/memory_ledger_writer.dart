@@ -184,6 +184,9 @@ final class MemoryLedgerServer {
     // all staged, as the rules' `getAfter` does.
     final movedOut = <String>[];
     final movedIn = <String>[];
+    // The receivers named by deleted categories (`replaced_by`, Story 3.18),
+    // each checked against the batch once it is all staged.
+    final receivers = <(String, String)>[];
     for (final write in writes) {
       final stored = staged[write.path] ?? _documents[write.path];
       final data = {
@@ -201,6 +204,7 @@ final class MemoryLedgerServer {
         membershipId: membershipId,
         movedOut: movedOut,
         movedIn: movedIn,
+        receivers: receivers,
       );
       if (!allowed) return false;
       staged[write.path] = next;
@@ -213,6 +217,20 @@ final class MemoryLedgerServer {
           left[LedgerFields.moved] != true ||
           left[LedgerFields.writeId] != written[LedgerFields.writeId] ||
           left[LedgerFields.writeOp] != WriteOp.moveOut.wireName) {
+        return false;
+      }
+    }
+    for (final (path, receiverId) in receivers) {
+      final category = staged[path]!;
+      final receiverPath = [
+        ...path.split('/')..removeLast(),
+        receiverId,
+      ].join('/');
+      final receiver = staged[receiverPath] ?? _documents[receiverPath];
+      if (receiverId == category[LedgerFields.id] ||
+          receiver == null ||
+          receiver[LedgerFields.deletedAt] != null ||
+          receiver['kind'] != category['kind']) {
         return false;
       }
     }
@@ -243,6 +261,7 @@ final class MemoryLedgerServer {
     required String membershipId,
     required List<String> movedOut,
     required List<String> movedIn,
+    required List<(String, String)> receivers,
   }) {
     final segments = path.split('/');
     final zoneDocument =
@@ -280,6 +299,27 @@ final class MemoryLedgerServer {
     }
     if (schema is! int || schema < minWriteSchema) return false;
     final op = next[LedgerFields.writeOp];
+
+    // `replaced_by` of a category (Story 3.18): null on create and restore,
+    // unchanged by an update, set only by a delete, naming a live category
+    // of the same kind (checked once the batch is staged).
+    if (collection == categoriesCollection) {
+      final to = next[_replacedBy];
+      final storedTo = stored?[_replacedBy];
+      final resend =
+          stored != null &&
+          next[LedgerFields.writeId] == stored[LedgerFields.writeId] &&
+          editedAt == stored[LedgerFields.editedAt] &&
+          op == stored[LedgerFields.writeOp];
+      if (stored == null || op == WriteOp.restore.wireName) {
+        if (to != null) return false;
+      } else if (resend || op == WriteOp.update.wireName) {
+        if (to != storedTo) return false;
+      } else if (op == WriteOp.delete.wireName && to != null) {
+        if (to is! String || to.contains('/')) return false;
+        receivers.add((path, to));
+      }
+    }
 
     if (stored == null) {
       final opOk = collection == historyCollection
@@ -410,10 +450,11 @@ final class MemoryLedgerServer {
     if (resend && unchanged) return true;
 
     final wasDeleted = stored[LedgerFields.deletedAt] != null;
-    final onlyDeletion = _changedKeys(
-      stored,
-      next,
-    ).every((key) => _deletionKeys.contains(key));
+    final onlyDeletion = _changedKeys(stored, next).every(
+      (key) =>
+          _deletionKeys.contains(key) ||
+          (collection == categoriesCollection && key == _replacedBy),
+    );
     if (op == WriteOp.update.wireName) {
       final storedEditedAt = stored[LedgerFields.editedAt];
       return !wasDeleted &&
@@ -525,6 +566,8 @@ final class MemoryLedgerServer {
     LedgerFields.createdAt,
     'kind',
   ];
+
+  static const String _replacedBy = 'replaced_by';
 
   static const Set<String> _deletionKeys = {
     LedgerFields.deletedAt,

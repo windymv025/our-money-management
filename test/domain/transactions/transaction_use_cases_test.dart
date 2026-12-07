@@ -602,6 +602,30 @@ void main() {
       );
     });
 
+    test('an edit may not keep a deleted category nobody took over '
+        '(Story 3.18)', () async {
+      final before = await env.seeded(
+        expense(
+          'd1',
+          amount: vnd(50000),
+          account: owned('vi'),
+          categoryId: 'dropped',
+        ),
+      );
+      final writes = env.writer.writes;
+      final result = await env.update(
+        before,
+        _draft(amount: vnd(60000), categoryId: 'dropped'),
+      );
+      expect(result, const Err<Transaction, Failure>(InvalidDataFailure()));
+      expect(env.writer.writes, writes);
+      expect(
+        (await env.update(before, _draft(amount: vnd(60000)))).isOk,
+        isTrue,
+        reason: 'picking a category in use is fine',
+      );
+    });
+
     test('a hidden account and a hidden category the transaction is on '
         'stay allowed', () async {
       final before = await env.seeded(

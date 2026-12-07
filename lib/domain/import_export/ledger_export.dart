@@ -164,6 +164,7 @@ final class ExportLabels {
     required this.privateFund,
     required this.yes,
     required this.memberName,
+    this.deletedCategorySuffix = '',
   });
 
   /// The name of each column.
@@ -199,6 +200,10 @@ final class ExportLabels {
   /// "Quỹ riêng": the private fund of another member, never with a name,
   /// and the type of the exporter's own private fund.
   final String privateFund;
+
+  /// " (đã xoá)": after the name of a deleted category that no other
+  /// category took over (Story 3.18).
+  final String deletedCategorySuffix;
 
   /// "Có": a yes in a column such as "Ẩn".
   final String yes;
@@ -385,9 +390,13 @@ final class _TransactionCells {
       );
     }
     final parent = parentOf(snapshot, category);
+    final deleted = category.deletedAt != null && category.replacedBy == null;
+    final name = deleted
+        ? '${category.name}${labels.deletedCategorySuffix}'
+        : category.name;
     return parent == null
-        ? (_text(category.name), _empty)
-        : (_text(parent.name), _text(category.name));
+        ? (_text(name), _empty)
+        : (_text(parent.name), _text(name));
   }
 }
 

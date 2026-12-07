@@ -8,6 +8,7 @@
 
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -21,12 +22,8 @@ import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 
-/// The ID of the hidden system category "Điều chỉnh số dư" of [kind] in
-/// household [householdId] (like Money Manager's "Modified Bal."): a UUID
-/// v5 of the household and the kind (AD-7), so two devices that create it
-/// write one document.
-String adjustmentCategoryId(String householdId, CategoryKind kind) =>
-    companionId(householdId, 'adjustment-category:${kind.wireName}');
+export 'package:our_money/domain/categories/category_resolution.dart'
+    show adjustmentCategoryId;
 
 /// What an adjustment of [account] to [actual] records: [actual] minus the
 /// balance now ([accountBalance], every transaction counted); `null` when

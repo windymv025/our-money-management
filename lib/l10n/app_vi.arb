@@ -5768,5 +5768,132 @@
   "bookCarryOverLabel": "Chuyển từ Kỳ trước",
   "@bookCarryOverLabel": {
     "description": "Label of the row at the start of a period that shows what the earlier periods carry (carry-over-row)."
+  },
+  "categoryDeletedSuffix": " (đã xoá)",
+  "@categoryDeletedSuffix": {
+    "description": "Suffix after the name of a deleted category that no other category took over; keeps its leading space."
+  },
+  "categoryDelete": "Xoá Danh mục",
+  "@categoryDelete": {
+    "description": "Owner's button at the end of the category form (S31) that deletes the category."
+  },
+  "categoryDeleteTitle": "Xoá Danh mục {category}?",
+  "@categoryDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a category with no transactions; category is its name.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteEmptyBody": "Danh mục này chưa có Giao dịch nào. Có thể hoàn tác ngay sau khi xoá.",
+  "@categoryDeleteEmptyBody": {
+    "description": "Body of the delete category dialog when no transaction uses the category."
+  },
+  "categoryDeleteWithChildren": "{count, plural, other{Cũng xoá {count} Danh mục con: {names}}}",
+  "@categoryDeleteWithChildren": {
+    "description": "Delete category dialog for a parent category: the subcategories deleted with it; names is their names joined by commas.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteScreenTitle": "Xoá Danh mục {category}",
+  "@categoryDeleteScreenTitle": {
+    "description": "Title of the screen that moves transactions to another category and deletes a category; category is its name.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteTransactions": "{count, plural, other{{count} Giao dịch (kể cả trong Thùng rác) đang thuộc Danh mục này và Danh mục con của nó. Chọn Danh mục sẽ nhận chúng.}}",
+  "@categoryDeleteTransactions": {
+    "description": "Delete category screen: how many transactions are filed under the category and its subcategories.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryDeleteChildrenNote": "Danh mục con sẽ xoá cùng: {names}. Muốn giữ riêng, chuyển Danh mục con sang Danh mục cha khác trước.",
+  "@categoryDeleteChildrenNote": {
+    "description": "Delete category screen: the subcategories that are deleted with the category; names is their names joined by commas.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteTargetLabel": "Chuyển sang",
+  "@categoryDeleteTargetLabel": {
+    "description": "Label of the row that picks the category that takes over the transactions."
+  },
+  "categoryDeleteTargetNone": "Chọn Danh mục nhận",
+  "@categoryDeleteTargetNone": {
+    "description": "Value of the target row before a category is chosen, and the reason the submit button is off."
+  },
+  "categoryDeletePickerTitle": "Chuyển Giao dịch sang",
+  "@categoryDeletePickerTitle": {
+    "description": "Title of the picker of the category that takes over the transactions."
+  },
+  "categoryDeleteNoChoices": "Không có Danh mục nào để chuyển sang. Tạo hoặc hiện một Danh mục cùng loại trước.",
+  "@categoryDeleteNoChoices": {
+    "description": "Delete category screen: no category can take over the transactions."
+  },
+  "categoryDeleteSummary": "Mẫu giao dịch, Giao dịch định kỳ và Giao dịch trong Quỹ riêng của mọi người cũng chuyển theo.",
+  "@categoryDeleteSummary": {
+    "description": "Delete category screen: what else follows the transactions."
+  },
+  "categoryDeleteSubmit": "Chuyển và xoá",
+  "@categoryDeleteSubmit": {
+    "description": "Button of the delete category screen that moves the transactions and deletes the category."
+  },
+  "categoryDeleted": "Đã xoá {category}",
+  "@categoryDeleted": {
+    "description": "Snackbar after a category with no transactions was deleted; category is its name.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeletedMoved": "Đã xoá {category}, Giao dịch chuyển sang {target}",
+  "@categoryDeletedMoved": {
+    "description": "Snackbar after a category was deleted and its transactions moved; target is the category that took them over.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteUndo": "Hoàn tác",
+  "@categoryDeleteUndo": {
+    "description": "Action of the snackbar after a category was deleted: brings it back."
+  },
+  "categoryRestored": "Đã hoàn tác xoá {category}",
+  "@categoryRestored": {
+    "description": "Snackbar after the delete of a category was undone.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryActions": "Thao tác với Danh mục {category}",
+  "@categoryActions": {
+    "description": "Tooltip of the menu button of a category row on the categories screen (owner only); category is its name.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -5,6 +5,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
@@ -651,6 +652,15 @@ final class LedgerStore {
         transactions[id] = _pinned(transfer, pin, _synced.transferSides[id]);
       }
     }
+    // A deleted category hands its transactions to the category its
+    // `replaced_by` names (Story 3.18, AD-27): every `category_id` is
+    // resolved here, once, and the stored one is kept for the edit history.
+    final storedCategoryIds = _resolveCategories(
+      categories,
+      transactions,
+      templates,
+      rules,
+    );
     _current = LedgerState(
       snapshot: LedgerSnapshot(
         accounts: accounts.values,
@@ -660,6 +670,7 @@ final class LedgerStore {
         history: _synced.history.values,
         templates: templates.values,
         recurringRules: rules.values,
+        storedCategoryIds: storedCategoryIds,
         installmentPlans: plans.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
@@ -675,6 +686,55 @@ final class LedgerStore {
     );
     _changes.add(_current);
   }
+}
+
+/// Resolves the `category_id` of every transaction (the trash and fees
+/// included), template and recurring rule in place to the category that
+/// stands for it now ([effectiveCategoryId]). Returns the stored ID of each
+/// one that changed, by the ID of the entity.
+Map<String, String> _resolveCategories(
+  Map<String, Category> categories,
+  Map<String, Transaction> transactions,
+  Map<String, TransactionTemplate> templates,
+  Map<String, RecurringRule> rules,
+) {
+  final replaced = categories.values.any(
+    (category) => category.deletedAt != null && category.replacedBy != null,
+  );
+  if (!replaced) return const {};
+  final stored = <String, String>{};
+  String? resolve(String id, String? categoryId) {
+    if (categoryId == null) return null;
+    final effective = effectiveCategoryId(categoryId, categories);
+    if (effective == categoryId) return categoryId;
+    stored[id] = categoryId;
+    return effective;
+  }
+
+  for (final MapEntry(:key, :value) in transactions.entries.toList()) {
+    transactions[key] = switch (value) {
+      final Income income => income.copyWith(
+        categoryId: resolve(key, income.categoryId)!,
+      ),
+      final Expense expense => expense.copyWith(
+        categoryId: resolve(key, expense.categoryId)!,
+      ),
+      Transfer() => value,
+    };
+  }
+  for (final MapEntry(:key, :value) in templates.entries.toList()) {
+    final categoryId = resolve(key, value.categoryId);
+    if (categoryId != value.categoryId) {
+      templates[key] = value.copyWith(categoryId: categoryId);
+    }
+  }
+  for (final MapEntry(:key, :value) in rules.entries.toList()) {
+    final categoryId = resolve(key, value.categoryId);
+    if (categoryId != value.categoryId) {
+      rules[key] = value.copyWith(categoryId: categoryId);
+    }
+  }
+  return stored;
 }
 
 /// [transfer] with side [FundSide] of [pin] on its fund (AD-4), as the

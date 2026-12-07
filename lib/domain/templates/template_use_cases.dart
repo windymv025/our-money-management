@@ -4,6 +4,7 @@
 
 import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -179,7 +180,7 @@ final class SaveTemplate {
     final categoryId = draft.categoryId;
     if (!transfer &&
         categoryId != null &&
-        categoryId != before?.categoryId &&
+        !isKeptCategory(snapshot, categoryId, before?.categoryId) &&
         !isPickableCategory(snapshot, categoryId, draft.kind)) {
       return const Err(InvalidDataFailure());
     }

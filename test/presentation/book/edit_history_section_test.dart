@@ -322,6 +322,45 @@ void main() {
     expect(find.textContaining(vi.bookMissingCategory), findsNothing);
   });
 
+  testWidgets('a version whose category was deleted reads "Tên (đã xoá)", '
+      'a live one has no suffix (Story 3.18)', (tester) async {
+    final before = (bookExpense as Expense).copyWith(categoryId: 'gone-cat');
+    final after = before.copyWith(categoryId: bookFoodId);
+    await pumpHistory(
+      tester,
+      ledger: LedgerSnapshot(
+        accounts: bookAccounts,
+        categories: [
+          ...bookCategories,
+          category(
+            'gone-cat',
+            name: 'Cũ',
+            deletedAt: DateTime.utc(2026, 11),
+            replacedBy: bookFoodId,
+          ),
+        ],
+        transactions: [after],
+        history: [
+          historyEntry(
+            'h-cat',
+            before: before,
+            after: after,
+            by: 'test-uid',
+            at: localAt(bookToday, 19),
+          ),
+        ],
+      ),
+    );
+    expect(
+      find.text('Danh mục: Cũ${vi.categoryDeletedSuffix} → Ăn uống'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Ăn uống${vi.categoryDeletedSuffix}'),
+      findsNothing,
+    );
+  });
+
   testWidgets('a version not kept: "Bản sửa không được giữ" with "Không '
       'được giữ"; the user\'s own overwritten edit gets the tag too', (
     tester,

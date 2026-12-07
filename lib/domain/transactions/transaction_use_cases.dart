@@ -9,6 +9,7 @@ import 'package:our_money/domain/accounts/account_layout.dart';
 import 'package:our_money/domain/accounts/credit_card.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_layout.dart';
+import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -388,7 +389,7 @@ final class UpdateTransaction {
     if (zoneEdit == ZoneEdit.refused) return const Err(InvalidDataFailure());
     final account = _entryAccount(snapshot, draft.accountId, keptAccount);
     if (account == null ||
-        (draft.categoryId != keptCategory &&
+        (!isKeptCategory(snapshot, draft.categoryId, keptCategory) &&
             !isPickableCategory(snapshot, draft.categoryId, draft.kind)) ||
         draft.amount.currency != account.currency ||
         draft.amount.minor == 0) {

@@ -349,7 +349,12 @@ class _BookFilterChipsState extends ConsumerState<BookFilterChips> {
           );
         return many([
           for (final id in ids)
-            snapshot.category(id)?.name ?? l10n.bookMissingCategory,
+            categoryOwnName(
+                  snapshot,
+                  id,
+                  deletedSuffix: l10n.categoryDeletedSuffix,
+                ) ??
+                l10n.bookMissingCategory,
         ]);
       case BookFilterField.creators:
         if (!filter.isSet(field)) return l10n.bookFilterEveryone;

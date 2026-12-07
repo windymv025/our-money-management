@@ -966,7 +966,13 @@ AccountUseCases? accountUseCases(Ref ref) {
 @Riverpod(keepAlive: true)
 CategoryUseCases? categoryUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
-  return writer == null ? null : CategoryUseCases(writer);
+  if (writer == null) return null;
+  return CategoryUseCases(
+    writer,
+    householdId: ref.watch(
+      ledgerScopeProvider.select((scope) => scope?.householdId),
+    ),
+  );
 }
 
 /// The transaction use cases (Story 3.8) on the [ledgerWriterProvider],

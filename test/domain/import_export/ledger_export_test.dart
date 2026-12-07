@@ -428,6 +428,55 @@ void main() {
       expect(_cell(fxRow, ExportColumn.fxRate), const ExportEmpty());
     });
 
+    test('a deleted category nobody took over gets the suffix; one that '
+        'was replaced gets none (Story 3.18)', () {
+      final labels = ExportLabels(
+        column: (column) => column.name,
+        transactionsTitle: 'Giao dịch',
+        accountsTitle: 'Tài khoản tiền',
+        categoriesTitle: 'Danh mục',
+        income: 'Thu',
+        expense: 'Chi',
+        transfer: 'Chuyển khoản nội bộ',
+        incomeCategory: 'Thu (danh mục)',
+        expenseCategory: 'Chi (danh mục)',
+        accountType: (type) => 'type:${type.name}',
+        privateFund: 'Quỹ riêng',
+        yes: 'Có',
+        memberName: (uid) => uid,
+        deletedCategorySuffix: ' (đã xoá)',
+      );
+      final deletedAt = DateTime.utc(2026, 11);
+      final snapshot = LedgerSnapshot(
+        accounts: [account('A')],
+        categories: [
+          category('lost', name: 'Mất', deletedAt: deletedAt),
+          category(
+            'moved',
+            name: 'Chuyển',
+            deletedAt: deletedAt,
+            replacedBy: 'food',
+          ),
+          category('food', name: 'Ăn uống'),
+        ],
+        transactions: [
+          expense('t1', amount: vnd(1000), categoryId: 'lost'),
+          expense('t2', amount: vnd(1000), categoryId: 'moved'),
+        ],
+      );
+      final rows = ledgerExportTables(
+        snapshot,
+        labels: labels,
+        toLocal: _utc,
+      ).first.rows;
+      ExportCell categoryOf(String id) => _cell(
+        rows.firstWhere((row) => _cell(row, ExportColumn.id) == ExportText(id)),
+        ExportColumn.category,
+      );
+      expect(categoryOf('t1'), const ExportText('Mất (đã xoá)'));
+      expect(categoryOf('t2'), const ExportText('Chuyển'));
+    });
+
     test('writes the ID of an account or category the snapshot does not '
         'have', () {
       final table = _transactions(

@@ -761,6 +761,42 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.deletedAccountsRestoreLabel(account));
 
   @override
+  String categoryActions(String category) =>
+      lengthened(_base.categoryActions(category));
+
+  @override
+  String categoryDeleteTitle(String category) =>
+      lengthened(_base.categoryDeleteTitle(category));
+
+  @override
+  String categoryDeleteWithChildren(int count, String names) =>
+      lengthened(_base.categoryDeleteWithChildren(count, names));
+
+  @override
+  String categoryDeleteScreenTitle(String category) =>
+      lengthened(_base.categoryDeleteScreenTitle(category));
+
+  @override
+  String categoryDeleteTransactions(int count) =>
+      lengthened(_base.categoryDeleteTransactions(count));
+
+  @override
+  String categoryDeleteChildrenNote(String names) =>
+      lengthened(_base.categoryDeleteChildrenNote(names));
+
+  @override
+  String categoryDeleted(String category) =>
+      lengthened(_base.categoryDeleted(category));
+
+  @override
+  String categoryDeletedMoved(String category, String target) =>
+      lengthened(_base.categoryDeletedMoved(category, target));
+
+  @override
+  String categoryRestored(String category) =>
+      lengthened(_base.categoryRestored(category));
+
+  @override
   Object? noSuchMethod(Invocation invocation) {
     final name = _symbolName
         .firstMatch(invocation.memberName.toString())

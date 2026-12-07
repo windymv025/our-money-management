@@ -27,6 +27,7 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
+import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_gate.dart';
@@ -232,6 +233,16 @@ abstract final class AppRoutes {
   /// `/category/edit/<id>`.
   static String editCategory(String id) =>
       '/category/edit/${Uri.encodeComponent(id)}';
+
+  /// The route of the screen that moves the transactions of a category and
+  /// deletes it (Story 3.18): a root route, outside the shell.
+  static const String deleteCategoryPath =
+      '/category/delete/:$categoryIdParameter';
+
+  /// The location of the delete screen of category [id]:
+  /// `/category/delete/<id>`.
+  static String deleteCategory(String id) =>
+      '/category/delete/${Uri.encodeComponent(id)}';
 
   /// Path parameter of the kind of a new transaction (`expense`, `income`
   /// or `transfer`) under [newTransactionPath].
@@ -485,6 +496,12 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editCategoryPath,
     builder: (_, state) => CategoryFormScreen(
       categoryId: state.pathParameters[AppRoutes.categoryIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.deleteCategoryPath,
+    builder: (_, state) => DeleteCategoryScreen(
+      categoryId: state.pathParameters[AppRoutes.categoryIdParameter]!,
     ),
   ),
   GoRoute(

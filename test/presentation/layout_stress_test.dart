@@ -33,6 +33,7 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
+import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -1385,6 +1386,74 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('the delete category dialog and screen (Story 3.18)', (
+          tester,
+        ) async {
+          final server = MemoryLedgerServer();
+          seedAccount(server, account('A'));
+          for (final item in [
+            category(
+              'P',
+              name: 'Danh mục cha có tên rất dài để thử xuống dòng',
+            ),
+            category(
+              'K1',
+              name: 'Danh mục con thứ nhất cũng có tên khá dài',
+              parentId: 'P',
+            ),
+            category('E', name: 'Danh mục trống không có Giao dịch nào cả'),
+            category('R', name: 'Danh mục nhận có tên dài để thử xuống dòng'),
+          ]) {
+            seedCategory(server, item);
+          }
+          seedTransaction(
+            server,
+            expense('x1', amount: vnd(5000), categoryId: 'K1'),
+          );
+          await pumpAt(
+            tester,
+            location: '/category/edit/E',
+            ledger: MemoryLedgerBackend(server),
+          );
+          final delete = find.byKey(const ValueKey('category-form-delete'));
+          await tester.ensureVisible(delete);
+          await tester.pumpAndSettle();
+          await tester.tap(delete);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('category-delete-confirm')),
+            findsOneWidget,
+          );
+          await tester.tap(
+            find.byKey(const ValueKey('category-delete-cancel')),
+          );
+          await tester.pumpAndSettle();
+
+          routerOf(tester).go('/category/delete/P');
+          await tester.pumpAndSettle();
+          expect(find.byType(DeleteCategoryScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final target = find.byKey(const ValueKey('category-delete-target'));
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('category-delete-choice-R')),
+          );
+          await tester.tap(
+            find.byKey(const ValueKey('category-delete-choice-R')),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('category-delete-submit')),
+            findsOneWidget,
+          );
         });
 
         testWidgets('S11 editing a transfer with a fee, S12 of a deleted '
