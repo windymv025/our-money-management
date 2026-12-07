@@ -91,6 +91,10 @@ enum TransactionOrigin {
 /// that generated it); [createdBy] is then the creator of the rule. Every
 /// other transaction has these three as `null`.
 ///
+/// A transaction imported from a file (Story 9.1) has `origin`
+/// [TransactionOrigin.import] and the [importBatchId] of its import; every
+/// other transaction has no [importBatchId].
+///
 /// No transaction has a fund field, and a transfer has no category.
 @freezed
 sealed class Transaction with _$Transaction {
@@ -113,6 +117,7 @@ sealed class Transaction with _$Transaction {
     String? ruleId,
     int? ruleVersion,
     String? generatedBy,
+    String? importBatchId,
     DateTime? deletedAt,
   }) = Income;
 
@@ -139,6 +144,7 @@ sealed class Transaction with _$Transaction {
     String? ruleId,
     int? ruleVersion,
     String? generatedBy,
+    String? importBatchId,
     DateTime? deletedAt,
   }) = Expense;
 
@@ -166,6 +172,7 @@ sealed class Transaction with _$Transaction {
     String? ruleId,
     int? ruleVersion,
     String? generatedBy,
+    String? importBatchId,
     DateTime? deletedAt,
   }) = Transfer;
 

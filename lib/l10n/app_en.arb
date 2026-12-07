@@ -1261,5 +1261,293 @@
   "categoryDeletedMoved": "Deleted {category}; its transactions moved to {target}",
   "categoryDeleteUndo": "Undo",
   "categoryRestored": "Restored {category}",
-  "categoryActions": "Actions for category {category}"
+  "categoryActions": "Actions for category {category}",
+  "settingsImportRow": "Import from a file",
+  "@settingsImportRow": {
+    "description": "Settings, data section (owner only): opens the import screen S35."
+  },
+  "importTitle": "Import from a file",
+  "@importTitle": {
+    "description": "S35 title."
+  },
+  "importOwnerOnly": "Only the owner can import files.",
+  "@importOwnerOnly": {
+    "description": "S35 message for a member who is not the owner."
+  },
+  "importSourceHeading": "Source",
+  "@importSourceHeading": {
+    "description": "S35 heading of the source choice."
+  },
+  "importSourceTemplate": "Excel template",
+  "@importSourceTemplate": {
+    "description": "S35 source name: the OurMoney Excel template."
+  },
+  "importSourceTemplateHint": "Download the template, fill in transactions from any source, then pick the filled file.",
+  "@importSourceTemplateHint": {
+    "description": "S35 explanation under the template source."
+  },
+  "importDownloadTemplate": "Download the template",
+  "@importDownloadTemplate": {
+    "description": "S35 button that shares or downloads the template file."
+  },
+  "importTemplateShareFailed": "Could not get the template file.",
+  "@importTemplateShareFailed": {
+    "description": "S35 error when the template file could not be shared."
+  },
+  "importTemplateInfoSheet": "Info",
+  "@importTemplateInfoSheet": {
+    "description": "Template file: name of the info sheet (at most 31 characters)."
+  },
+  "importTemplateVersionLabel": "Template version",
+  "@importTemplateVersionLabel": {
+    "description": "Template file, info sheet: the version of the template."
+  },
+  "importPickFile": "Choose the filled file",
+  "@importPickFile": {
+    "description": "S35 button that opens the file picker."
+  },
+  "importReading": "Reading the file…",
+  "@importReading": {
+    "description": "S35 progress text while the file is read on the device."
+  },
+  "importWrongFormat": "The file is not in the {source} format",
+  "@importWrongFormat": {
+    "description": "S35 error for a file that is not the chosen source; source is its name.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewerVersion": "This template is newer than this version of the app. Update the app or download a new template.",
+  "@importNewerVersion": {
+    "description": "S35 error for a template with a newer version."
+  },
+  "importPreviewHeading": "Preview",
+  "@importPreviewHeading": {
+    "description": "S35 heading of the preview."
+  },
+  "importPreviewRows": "{count} valid rows will be imported",
+  "@importPreviewRows": {
+    "description": "S35 preview: number of rows to import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewDuplicates": "{count} duplicate rows will be skipped",
+  "@importPreviewDuplicates": {
+    "description": "S35 preview: number of rows already imported; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewErrors": "{count} rows with errors will not be imported",
+  "@importPreviewErrors": {
+    "description": "S35 preview: number of rows with errors; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importErrorRow": "Row {row}: {reason}",
+  "@importErrorRow": {
+    "description": "S35 preview: one row with an error; row is its number in the sheet.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewAccountsHeading": "Accounts not in the household yet",
+  "@importNewAccountsHeading": {
+    "description": "S35 preview heading of account names the household does not have."
+  },
+  "importNewCategoriesHeading": "Categories not in the household yet",
+  "@importNewCategoriesHeading": {
+    "description": "S35 preview heading of category names the household does not have."
+  },
+  "importCreateNew": "Create new",
+  "@importCreateNew": {
+    "description": "S35 preview: the choice that creates an account or category."
+  },
+  "importSubcategoryOf": "{name} (in {parent})",
+  "@importSubcategoryOf": {
+    "description": "S35 preview: a subcategory name and its category.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "importMapTo": "Choose an existing item for {name}",
+  "@importMapTo": {
+    "description": "S35 preview: label of the choice for a new name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importRun": "Import {count} rows",
+  "@importRun": {
+    "description": "S35 main button; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importOfflineReason": "A network connection is needed to import",
+  "@importOfflineReason": {
+    "description": "S35 reason under the disabled import button while offline."
+  },
+  "importNothingToImport": "There are no rows to import.",
+  "@importNothingToImport": {
+    "description": "S35 preview when no row can be imported."
+  },
+  "importProgress": "Importing {done} / {total} rows",
+  "@importProgress": {
+    "description": "S35 progress text; done and total are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importMilestone": "{percent}% imported",
+  "@importMilestone": {
+    "description": "S35 announcement at each 25% of the import.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "importDone": "Imported {count} rows.",
+  "@importDone": {
+    "description": "S35 result after a complete import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importInterrupted": "The connection was lost: {written} / {total} rows imported. Continue when you are online; nothing is duplicated.",
+  "@importInterrupted": {
+    "description": "S35 result after the network was lost.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importFailed": "Could not continue: {written} / {total} rows imported. Trying again creates no duplicates.",
+  "@importFailed": {
+    "description": "S35 result after the server or writer refused.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importRetry": "Try again",
+  "@importRetry": {
+    "description": "S35 button that continues an interrupted import."
+  },
+  "importChooseAnother": "Choose another file",
+  "@importChooseAnother": {
+    "description": "S35 button that goes back to choosing a file."
+  },
+  "importDoneAction": "Done",
+  "@importDoneAction": {
+    "description": "S35 button after a complete import."
+  },
+  "importFeeCategoryName": "Fee",
+  "@importFeeCategoryName": {
+    "description": "Name of the expense category made for the fees of imported transfers."
+  },
+  "importProblemBadDate": "The date cannot be read",
+  "@importProblemBadDate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadTime": "The time cannot be read",
+  "@importProblemBadTime": {
+    "description": "S35 row error."
+  },
+  "importProblemBadKind": "The type must be Income, Expense or Transfer",
+  "@importProblemBadKind": {
+    "description": "S35 row error."
+  },
+  "importProblemBadAmount": "The amount must be a number above 0",
+  "@importProblemBadAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadCurrency": "The currency must be a 3-letter code",
+  "@importProblemBadCurrency": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingAccount": "The account is missing",
+  "@importProblemMissingAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingToAccount": "The destination account is missing",
+  "@importProblemMissingToAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemSameAccount": "The destination is the same as the source account",
+  "@importProblemSameAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingCategory": "The category is missing",
+  "@importProblemMissingCategory": {
+    "description": "S35 row error."
+  },
+  "importProblemCurrencyMismatch": "The currency differs from the currency of the account",
+  "@importProblemCurrencyMismatch": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingRate": "The exchange rate for this currency is missing",
+  "@importProblemMissingRate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadToAmount": "The destination amount or rate cannot be used",
+  "@importProblemBadToAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadFee": "The fee must be a number above 0",
+  "@importProblemBadFee": {
+    "description": "S35 row error."
+  },
+  "importProblemBadNote": "The note is too long or there are too many tags",
+  "@importProblemBadNote": {
+    "description": "S35 row error."
+  },
+  "importProblemBadName": "The name of a new account or category is too long",
+  "@importProblemBadName": {
+    "description": "S35 row error."
+  },
+  "importProblemInvalid": "The row is not valid",
+  "@importProblemInvalid": {
+    "description": "S35 row error."
+  }
 }

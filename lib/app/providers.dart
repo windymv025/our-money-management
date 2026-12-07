@@ -61,8 +61,10 @@ import 'package:our_money/services/error_reporter.dart';
 import 'package:our_money/services/feature_flags.dart';
 import 'package:our_money/services/file_sharer.dart';
 import 'package:our_money/services/home_screen_hint_service.dart';
+import 'package:our_money/services/impl/file_picker/system_import_file_picker.dart';
 import 'package:our_money/services/impl/file_sharer/file_sharer.dart';
 import 'package:our_money/services/impl/theme_entitlement/free_theme_entitlement.dart';
+import 'package:our_money/services/import_file_picker.dart';
 import 'package:our_money/services/push_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:share_plus/share_plus.dart';
@@ -407,6 +409,11 @@ TextSharer textSharer(Ref ref) => (text) async {
 /// ([createFileSharer]). Tests override it.
 @Riverpod(keepAlive: true)
 FileSharer fileSharer(Ref ref) => createFileSharer();
+
+/// Lets the owner pick the spreadsheet to import (Story 9.1): the system
+/// file picker. Tests override it.
+@Riverpod(keepAlive: true)
+ImportFilePicker importFilePicker(Ref ref) => const SystemImportFilePicker();
 
 /// Where invite links lead: on web, the origin of the page itself (right
 /// for a preview build as for production); elsewhere the web app of the

@@ -55,6 +55,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/invite.dart';
 import 'package:our_money/domain/import_export/csv_encoder.dart';
 import 'package:our_money/domain/import_export/export_table.dart';
+import 'package:our_money/domain/import_export/import_template.dart';
 import 'package:our_money/domain/import_export/ledger_json.dart';
 import 'package:our_money/domain/import_export/xlsx_encoder.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -132,7 +133,9 @@ import 'package:our_money/presentation/household/member_detail_screen.dart';
 import 'package:our_money/presentation/household/members_providers.dart'
     show deleteHouseholdProvider;
 import 'package:our_money/presentation/household/members_screen.dart';
+import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
+import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
@@ -171,6 +174,7 @@ import 'package:our_money/services/impl/firebase/firebase_backend_initializer.da
 import 'package:our_money/services/impl/home_screen_hint/browser_home_screen_hint_service.dart';
 import 'package:our_money/services/impl/home_screen_hint/home_screen_hint_service.dart';
 import 'package:our_money/services/impl/platform_error_sink.dart';
+import 'package:our_money/services/import_file_picker.dart';
 
 import 'support/firestore_rest.dart';
 import 'support/screenshots.dart';
@@ -263,6 +267,10 @@ void main() {
 
     // The files of every export (Story 5.1), kept instead of shared.
     final sharedFiles = _KeptFiles();
+
+    // The file the import screen "picks" (Story 9.1): the system picker
+    // cannot be driven.
+    final importPicker = _KeptPicker();
 
     // As in a Safari tab on an iPhone, on every platform: S5 shows once,
     // after the first consent.
@@ -369,6 +377,7 @@ void main() {
           // The share sheet or the download would leave the app: the test
           // keeps the files instead.
           fileSharerProvider.overrideWithValue(sharedFiles),
+          importFilePickerProvider.overrideWithValue(importPicker),
           localDataRepositoryProvider.overrideWithValue(
             FirestoreLocalDataRepository(
               reporter: reporter,
@@ -1066,6 +1075,14 @@ void main() {
     await _export(tester, binding, l10n, sharedFiles);
     _expectHub(tester, l10n);
 
+    // Story 9.1: Cài đặt › Nhập từ file: the template downloads with the
+    // export columns; a filled file shows its preview (rows, a row with an
+    // error, a new account and category) and writes nothing until Nhập;
+    // then the rows are in the ledger with one import batch, and the same
+    // file again adds nothing. It ends on the hub.
+    await _importFromTemplate(tester, binding, l10n, sharedFiles, importPicker);
+    _expectHub(tester, l10n);
+
     // Stories 7.5, 7.7 and 7.9: a loan and a savings account on S25, the
     // savings one counting transfers as expense; a transfer into it; a USD
     // account and a transfer into it across currencies. It runs after the
@@ -1304,6 +1321,14 @@ class _KeptFiles implements FileSharer {
     shares.add(files);
     return true;
   }
+}
+
+/// An [ImportFilePicker] that hands out the file the test sets.
+class _KeptPicker implements ImportFilePicker {
+  PickedFile? file;
+
+  @override
+  Future<PickedFile?> pickSpreadsheet() async => file;
 }
 
 /// A Safari tab on an iPhone where S5 has not shown yet; remembers
@@ -6684,6 +6709,104 @@ Future<void> _reports(
   // Back to the hub.
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 9.1: Cài đặt › Nhập từ file with the template, a preview, the import
+/// and the same file again.
+Future<void> _importFromTemplate(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+  _KeptFiles kept,
+  _KeptPicker picker,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  Finder key(String name) => find.byKey(ValueKey(name));
+  List<Transaction> imported() => [
+    for (final transaction
+        in container.read(ledgerStoreProvider)!.current.snapshot.transactions)
+      if (transaction.origin == TransactionOrigin.import) transaction,
+  ];
+
+  // 1. Cài đặt › Nhập từ file › Tải file mẫu.
+  router.go(AppDestination.settings.path);
+  await _pumpUntilFound(tester, key('settings-import'));
+  await _tap(tester, key('settings-import'));
+  await _pumpUntilFound(tester, find.byType(ImportScreen));
+  final sharesBefore = kept.shares.length;
+  await _tap(tester, key('import-download-template'));
+  await _pumpUntil(tester, () => kept.shares.length > sharesBefore);
+  expect(kept.shares.last.single.name, importTemplateFileName);
+  await takeScreenshot(binding, tester, '40-import-start');
+
+  // 2. A filled file: two good rows and one with a kind that is not one.
+  final headers = [
+    for (final column in importTemplateColumns) exportColumnName(l10n, column),
+  ];
+  List<ExportCell> row(int day, String kind, int amount) => [
+    ExportDate(CalendarDay(2026, 11, day)),
+    const ExportText('08:30'),
+    ExportText(kind),
+    ExportNumber(amount, 0),
+    const ExportEmpty(),
+    const ExportText('Ví nhập thử'),
+    const ExportEmpty(),
+    const ExportEmpty(),
+    const ExportEmpty(),
+    const ExportEmpty(),
+    const ExportText('Danh mục nhập thử'),
+    const ExportEmpty(),
+    const ExportText('nhập từ file'),
+    const ExportEmpty(),
+  ];
+  picker.file = PickedFile(
+    name: 'import.xlsx',
+    bytes: encodeXlsx([
+      ExportTable(
+        key: 'transactions',
+        title: l10n.exportSheetTransactions,
+        headers: headers,
+        rows: [
+          row(1, l10n.bookKindExpense, 45000),
+          row(2, l10n.bookKindExpense, 90000),
+          row(3, 'Vay', 1000),
+        ],
+      ),
+    ]),
+  );
+  final before = imported().length;
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewRows('2')), findsOneWidget);
+  expect(find.text(l10n.importPreviewErrors('1')), findsOneWidget);
+  expect(find.text(l10n.importNewAccountsHeading), findsOneWidget);
+  expect(imported().length, before, reason: 'nothing is written yet');
+  await takeScreenshot(binding, tester, '41-import-preview');
+
+  // 3. Nhập: the rows are in the ledger with one batch.
+  await _tap(tester, key('import-run'));
+  await _pumpUntilFound(tester, key('import-done'));
+  expect(find.text(l10n.importDone('2')), findsOneWidget);
+  expect(imported().length, before + 2);
+  expect({
+    for (final transaction in imported()) transaction.importBatchId,
+  }, hasLength(1));
+  await takeScreenshot(binding, tester, '42-import-done');
+
+  // 4. The same file again: duplicates, nothing to import.
+  await _tap(tester, key('import-finish'));
+  await _tap(tester, key('import-pick'));
+  await _pumpUntilFound(tester, key('import-run'));
+  expect(find.text(l10n.importPreviewDuplicates('2')), findsOneWidget);
+  expect(tester.widget<FilledButton>(key('import-run')).onPressed, isNull);
+  expect(imported().length, before + 2);
+
+  // Back to the hub for the steps after this one.
+  router.go(AppRoutes.household);
+  await tester.pumpAndSettle();
 }
 
 /// Stories 5.1 and 5.2, the export sheet (S19) from its three ways in;

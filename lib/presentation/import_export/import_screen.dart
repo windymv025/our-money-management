@@ -1,0 +1,530 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/import_export/template_import.dart';
+import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/household/household_identity.dart';
+import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
+import 'package:our_money/presentation/theme/app_theme.dart';
+import 'package:our_money/presentation/theme/app_typography.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
+
+/// S35, "Nhập từ file" (Story 9.1, FR-57), under Settings and only for the
+/// owner: the source "Excel theo mẫu" with "Tải file mẫu", "Chọn file đã
+/// điền", the preview (rows that will be imported, duplicates skipped, a
+/// line for each row with an error, new accounts and categories with the
+/// choice to map them to existing ones), and "Nhập N dòng". Nothing is
+/// written until that button; it is off with "Cần mạng để nhập file" while
+/// offline. While it runs: "Đang nhập 1.204 / 3.500 dòng", announced at
+/// every 25%. After a stop, "Thử lại" continues without duplicates.
+class ImportScreen extends StatelessWidget {
+  /// Creates the screen.
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) => DestinationPage(
+    destination: AppDestination.settings,
+    title: AppLocalizations.of(context).importTitle,
+    body: (context, padding) => _ImportBody(padding: padding),
+  );
+}
+
+/// The text of [problem] in [l10n].
+String importRowProblemText(AppLocalizations l10n, ImportRowProblem problem) =>
+    switch (problem) {
+      ImportRowProblem.badDate => l10n.importProblemBadDate,
+      ImportRowProblem.badTime => l10n.importProblemBadTime,
+      ImportRowProblem.badKind => l10n.importProblemBadKind,
+      ImportRowProblem.badAmount => l10n.importProblemBadAmount,
+      ImportRowProblem.badCurrency => l10n.importProblemBadCurrency,
+      ImportRowProblem.missingAccount => l10n.importProblemMissingAccount,
+      ImportRowProblem.missingToAccount => l10n.importProblemMissingToAccount,
+      ImportRowProblem.sameAccount => l10n.importProblemSameAccount,
+      ImportRowProblem.missingCategory => l10n.importProblemMissingCategory,
+      ImportRowProblem.currencyMismatch => l10n.importProblemCurrencyMismatch,
+      ImportRowProblem.missingRate => l10n.importProblemMissingRate,
+      ImportRowProblem.badToAmount => l10n.importProblemBadToAmount,
+      ImportRowProblem.badFee => l10n.importProblemBadFee,
+      ImportRowProblem.badNote => l10n.importProblemBadNote,
+      ImportRowProblem.badName => l10n.importProblemBadName,
+      ImportRowProblem.invalid => l10n.importProblemInvalid,
+    };
+
+class _ImportBody extends ConsumerWidget {
+  const new({required this.padding});
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    if (!canImport(household)) {
+      return Padding(
+        padding: padding.add(const EdgeInsets.all(AppSpacing.spaceMd)),
+        child: Text(
+          l10n.importOwnerOnly,
+          key: const ValueKey('import-owner-only'),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+        ),
+      );
+    }
+    final state = ref.watch(importControllerProvider);
+    final controller = ref.read(importControllerProvider.notifier);
+    final online = ref.watch(isOnlineProvider).value ?? true;
+    final locale = l10n.localeName;
+    String count(int value) =>
+        NumberFormat.decimalPattern(locale).format(value);
+    ref.listen(importControllerProvider, (previous, next) {
+      if (next.phase != ImportPhase.importing || next.total == 0) return;
+      final before = previous?.phase == ImportPhase.importing
+          ? previous!.written * 4 ~/ next.total
+          : 0;
+      final now = next.written * 4 ~/ next.total;
+      if (now > before) {
+        unawaited(
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            l10n.importMilestone('${now * 25}'),
+            Directionality.of(context),
+          ),
+        );
+      }
+    });
+    final plan = state.plan;
+    final errors = plan?.errors ?? const <ImportRowError>[];
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: padding.add(
+            const EdgeInsets.symmetric(vertical: AppSpacing.spaceSm),
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: mediumMaxContentWidth,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Heading(l10n.importSourceHeading),
+                    _SourceCard(
+                      onDownload: () =>
+                          unawaited(controller.downloadTemplate(l10n)),
+                      templateFailed: state.templateFailed,
+                    ),
+                    const SizedBox(height: AppSpacing.spaceMd),
+                    ..._phaseWidgets(
+                      context,
+                      ref,
+                      state,
+                      controller,
+                      l10n,
+                      online: online,
+                      count: count,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (state.phase == ImportPhase.preview && errors.isNotEmpty)
+          SliverPadding(
+            padding: padding.add(
+              const EdgeInsets.symmetric(horizontal: AppSpacing.spaceXs),
+            ),
+            sliver: SliverList.builder(
+              itemCount: errors.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.spaceXs,
+                ),
+                child: Text(
+                  l10n.importErrorRow(
+                    '${errors[index].row}',
+                    importRowProblemText(l10n, errors[index].problem),
+                  ),
+                  key: ValueKey('import-error-${errors[index].row}'),
+                  style: AppTypography.bodyMd.copyWith(color: colors.error),
+                ),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
+      ],
+    );
+  }
+
+  List<Widget> _phaseWidgets(
+    BuildContext context,
+    WidgetRef ref,
+    ImportState state,
+    ImportController controller,
+    AppLocalizations l10n, {
+    required bool online,
+    required String Function(int) count,
+  }) {
+    final colors = context.appColors;
+    Widget message(String text, {Key? key, Color? color}) => Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        key: key,
+        style: AppTypography.bodyMd.copyWith(
+          color: color ?? colors.onSurfaceVariant,
+        ),
+      ),
+    );
+    Widget pick(String label, {Key? key}) => OutlinedButton(
+      key: key ?? const ValueKey('import-pick'),
+      onPressed: () => unawaited(controller.pickFile(l10n)),
+      child: Text(label),
+    );
+    switch (state.phase) {
+      case ImportPhase.idle:
+        return [pick(l10n.importPickFile)];
+      case ImportPhase.reading:
+        return [
+          const LinearProgressIndicator(),
+          const SizedBox(height: AppSpacing.spaceSm),
+          message(l10n.importReading, key: const ValueKey('import-reading')),
+        ];
+      case ImportPhase.rejected:
+        return [
+          message(
+            switch (state.problem) {
+              ImportFileProblem.newerVersion => l10n.importNewerVersion,
+              _ => l10n.importWrongFormat(l10n.importSourceTemplate),
+            },
+            key: const ValueKey('import-rejected'),
+            color: colors.error,
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          pick(l10n.importChooseAnother),
+        ];
+      case ImportPhase.preview:
+        return _preview(
+          context,
+          ref,
+          state,
+          controller,
+          l10n,
+          online: online,
+          count: count,
+        );
+      case ImportPhase.importing:
+        return [
+          LinearProgressIndicator(
+            key: const ValueKey('import-progress-bar'),
+            value: state.total == 0 ? null : state.written / state.total,
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.importProgress(count(state.written), count(state.total)),
+              key: const ValueKey('import-progress'),
+              style: AppTypography.bodyMd.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ];
+      case ImportPhase.done:
+        return [
+          message(
+            l10n.importDone(count(state.written)),
+            key: const ValueKey('import-done'),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          FilledButton(
+            key: const ValueKey('import-finish'),
+            onPressed: controller.reset,
+            child: Text(l10n.importDoneAction),
+          ),
+        ];
+      case ImportPhase.interrupted || ImportPhase.failed:
+        final interrupted = state.phase == ImportPhase.interrupted;
+        final written = count(state.written);
+        final total = count(state.total);
+        return [
+          message(
+            interrupted
+                ? l10n.importInterrupted(written, total)
+                : l10n.importFailed(written, total),
+            key: const ValueKey('import-stopped'),
+            color: colors.error,
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          FilledButton(
+            key: const ValueKey('import-retry'),
+            onPressed: online ? () => unawaited(controller.start(l10n)) : null,
+            child: Text(l10n.importRetry),
+          ),
+          if (!online) ...[
+            const SizedBox(height: AppSpacing.spaceXs),
+            message(l10n.importOfflineReason),
+          ],
+        ];
+    }
+  }
+
+  List<Widget> _preview(
+    BuildContext context,
+    WidgetRef ref,
+    ImportState state,
+    ImportController controller,
+    AppLocalizations l10n, {
+    required bool online,
+    required String Function(int) count,
+  }) {
+    final plan = state.plan;
+    if (plan == null) return const [];
+    final colors = context.appColors;
+    final snapshot = ref.watch(bookSnapshotProvider);
+    final accounts = [
+      for (final account in snapshot.accounts)
+        if (account.deletedAt == null) account,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final categories = [
+      for (final category in snapshot.categories)
+        if (category.deletedAt == null) category,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    Widget line(String text, {Key? key, Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.spaceXs),
+      child: Text(
+        text,
+        key: key,
+        style: AppTypography.bodyMd.copyWith(color: color ?? colors.onSurface),
+      ),
+    );
+    return [
+      _Heading(l10n.importPreviewHeading),
+      line(
+        l10n.importPreviewRows(count(plan.rowCount)),
+        key: const ValueKey('import-preview-rows'),
+      ),
+      if (plan.duplicateCount > 0)
+        line(
+          l10n.importPreviewDuplicates(count(plan.duplicateCount)),
+          key: const ValueKey('import-preview-duplicates'),
+        ),
+      if (plan.errors.isNotEmpty)
+        line(
+          l10n.importPreviewErrors(count(plan.errors.length)),
+          key: const ValueKey('import-preview-errors'),
+          color: colors.error,
+        ),
+      if (plan.newAccounts.isNotEmpty) ...[
+        _Heading(l10n.importNewAccountsHeading),
+        for (final entry in plan.newAccounts)
+          _MappingRow(
+            key: ValueKey('import-map-account-${entry.key}'),
+            label: entry.name,
+            helper: l10n.importMapTo(entry.name),
+            selected: state.mapping.accounts[entry.key],
+            createLabel: l10n.importCreateNew,
+            options: [
+              for (final Account account in accounts)
+                (account.id, account.name),
+            ],
+            onChanged: (id) => controller.mapAccount(entry.key, id, l10n),
+          ),
+      ],
+      if (plan.newCategories.isNotEmpty) ...[
+        _Heading(l10n.importNewCategoriesHeading),
+        for (final entry in plan.newCategories)
+          _MappingRow(
+            key: ValueKey('import-map-category-${entry.key}'),
+            label: entry.parentName == null
+                ? entry.name
+                : l10n.importSubcategoryOf(entry.name, entry.parentName!),
+            helper: l10n.importMapTo(entry.name),
+            selected: state.mapping.categories[entry.key],
+            createLabel: l10n.importCreateNew,
+            options: [
+              for (final Category category in categories)
+                if (category.kind == entry.categoryKind &&
+                    (category.parentId == null) == (entry.parentName == null))
+                  (category.id, category.name),
+            ],
+            onChanged: (id) => controller.mapCategory(entry.key, id, l10n),
+          ),
+      ],
+      const SizedBox(height: AppSpacing.spaceMd),
+      if (!plan.hasRows)
+        line(
+          l10n.importNothingToImport,
+          key: const ValueKey('import-nothing'),
+          color: colors.onSurfaceVariant,
+        ),
+      FilledButton(
+        key: const ValueKey('import-run'),
+        onPressed: online && plan.hasRows
+            ? () => unawaited(controller.start(l10n))
+            : null,
+        child: Text(l10n.importRun(count(plan.rowCount))),
+      ),
+      if (!online) ...[
+        const SizedBox(height: AppSpacing.spaceXs),
+        Text(
+          l10n.importOfflineReason,
+          key: const ValueKey('import-offline-reason'),
+          style: AppTypography.bodyMd.copyWith(color: colors.onSurfaceVariant),
+          textAlign: TextAlign.center,
+        ),
+      ],
+      const SizedBox(height: AppSpacing.spaceSm),
+      OutlinedButton(
+        key: const ValueKey('import-choose-another'),
+        onPressed: () => unawaited(controller.pickFile(l10n)),
+        child: Text(l10n.importChooseAnother),
+      ),
+    ];
+  }
+}
+
+class _SourceCard extends StatelessWidget {
+  const new({required this.onDownload, required this.templateFailed});
+
+  final VoidCallback onDownload;
+  final bool templateFailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.spaceSm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.importSourceTemplate,
+            key: const ValueKey('import-source'),
+            style: AppTypography.bodyLg.copyWith(color: colors.onSurface),
+          ),
+          const SizedBox(height: AppSpacing.spaceXs),
+          Text(
+            l10n.importSourceTemplateHint,
+            style: AppTypography.bodyMd.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.spaceSm),
+          OutlinedButton(
+            key: const ValueKey('import-download-template'),
+            onPressed: onDownload,
+            child: Text(l10n.importDownloadTemplate),
+          ),
+          if (templateFailed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.importTemplateShareFailed,
+                key: const ValueKey('import-template-failed'),
+                style: AppTypography.bodyMd.copyWith(color: colors.error),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(
+      left: AppSpacing.spaceSm,
+      right: AppSpacing.spaceSm,
+      top: AppSpacing.spaceSm,
+      bottom: AppSpacing.spaceXs,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: AppTypography.labelMd.copyWith(
+          color: context.appColors.onSurfaceVariant,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A new name of the file and the choice for it: created, or mapped to one
+/// of [options] (ID and name).
+class _MappingRow extends StatelessWidget {
+  const new({
+    super.key,
+    required this.label,
+    required this.helper,
+    required this.selected,
+    required this.createLabel,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String helper;
+  final String? selected;
+  final String createLabel;
+  final List<(String, String)> options;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spaceSm,
+        vertical: AppSpacing.spaceXs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.spaceSm),
+          Semantics(
+            label: helper,
+            child: DropdownButton<String?>(
+              value: options.any((option) => option.$1 == selected)
+                  ? selected
+                  : null,
+              onChanged: onChanged,
+              items: [
+                DropdownMenuItem<String?>(child: Text(createLabel)),
+                for (final (id, name) in options)
+                  DropdownMenuItem<String?>(value: id, child: Text(name)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

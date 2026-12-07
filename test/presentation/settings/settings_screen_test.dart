@@ -9,11 +9,13 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/settings/user_settings_repository.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/auth/sign_out_dialog.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
+import 'package:our_money/presentation/import_export/import_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -590,6 +592,43 @@ void main() {
   });
   group('data (Stories 5.1 and 5.2)', () {
     final exportRow = find.byKey(const ValueKey('settings-export'));
+
+    testWidgets('"Nhập từ file" is for the owner only and opens S35 '
+        '(Story 9.1)', (tester) async {
+      await pumpShell(
+        tester,
+        location: '/household/settings',
+        overrides: [TestLedger(bookLedger()).override],
+      );
+
+      final importRow = find.byKey(const ValueKey('settings-import'));
+      expect(
+        find.descendant(
+          of: importRow,
+          matching: find.text(vi.settingsImportRow),
+        ),
+        findsOneWidget,
+      );
+      await Scrollable.ensureVisible(tester.element(importRow));
+      await tester.pumpAndSettle();
+      await tester.tap(importRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ImportScreen), findsOneWidget);
+    });
+
+    testWidgets('an editor has no "Nhập từ file" row (Story 9.1)', (
+      tester,
+    ) async {
+      await pumpBook(
+        tester,
+        location: '/household/settings',
+        role: HouseholdRole.editor,
+      );
+
+      expect(exportRow, findsOneWidget);
+      expect(find.byKey(const ValueKey('settings-import')), findsNothing);
+    });
 
     testWidgets('with a household open: "Dữ liệu" before "Tài khoản", and '
         '"Xuất Excel, CSV, JSON" opens the export sheet on the book period, '

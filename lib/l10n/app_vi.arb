@@ -5895,5 +5895,293 @@
         "type": "String"
       }
     }
+  },
+  "settingsImportRow": "Nhập từ file",
+  "@settingsImportRow": {
+    "description": "Settings, data section (owner only): opens the import screen S35."
+  },
+  "importTitle": "Nhập từ file",
+  "@importTitle": {
+    "description": "S35 title."
+  },
+  "importOwnerOnly": "Chỉ Chủ hộ nhập được file.",
+  "@importOwnerOnly": {
+    "description": "S35 message for a member who is not the owner."
+  },
+  "importSourceHeading": "Nguồn",
+  "@importSourceHeading": {
+    "description": "S35 heading of the source choice."
+  },
+  "importSourceTemplate": "Excel theo mẫu",
+  "@importSourceTemplate": {
+    "description": "S35 source name: the OurMoney Excel template."
+  },
+  "importSourceTemplateHint": "Tải file mẫu, điền Giao dịch từ bất kỳ nguồn nào rồi chọn file đã điền.",
+  "@importSourceTemplateHint": {
+    "description": "S35 explanation under the template source."
+  },
+  "importDownloadTemplate": "Tải file mẫu",
+  "@importDownloadTemplate": {
+    "description": "S35 button that shares or downloads the template file."
+  },
+  "importTemplateShareFailed": "Không tải được file mẫu.",
+  "@importTemplateShareFailed": {
+    "description": "S35 error when the template file could not be shared."
+  },
+  "importTemplateInfoSheet": "Thông tin",
+  "@importTemplateInfoSheet": {
+    "description": "Template file: name of the info sheet (at most 31 characters)."
+  },
+  "importTemplateVersionLabel": "Phiên bản mẫu",
+  "@importTemplateVersionLabel": {
+    "description": "Template file, info sheet: the version of the template."
+  },
+  "importPickFile": "Chọn file đã điền",
+  "@importPickFile": {
+    "description": "S35 button that opens the file picker."
+  },
+  "importReading": "Đang đọc file…",
+  "@importReading": {
+    "description": "S35 progress text while the file is read on the device."
+  },
+  "importWrongFormat": "File không đúng định dạng {source}",
+  "@importWrongFormat": {
+    "description": "S35 error for a file that is not the chosen source; source is its name.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewerVersion": "File mẫu này mới hơn bản app đang dùng. Hãy cập nhật app hoặc tải file mẫu mới.",
+  "@importNewerVersion": {
+    "description": "S35 error for a template with a newer version."
+  },
+  "importPreviewHeading": "Xem trước",
+  "@importPreviewHeading": {
+    "description": "S35 heading of the preview."
+  },
+  "importPreviewRows": "{count} dòng hợp lệ sẽ được nhập",
+  "@importPreviewRows": {
+    "description": "S35 preview: number of rows to import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewDuplicates": "{count} dòng trùng sẽ bỏ qua",
+  "@importPreviewDuplicates": {
+    "description": "S35 preview: number of rows already imported; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importPreviewErrors": "{count} dòng lỗi, sẽ không được nhập",
+  "@importPreviewErrors": {
+    "description": "S35 preview: number of rows with errors; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importErrorRow": "Dòng {row}: {reason}",
+  "@importErrorRow": {
+    "description": "S35 preview: one row with an error; row is its number in the sheet.",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "importNewAccountsHeading": "Tài khoản tiền chưa có",
+  "@importNewAccountsHeading": {
+    "description": "S35 preview heading of account names the household does not have."
+  },
+  "importNewCategoriesHeading": "Danh mục chưa có",
+  "@importNewCategoriesHeading": {
+    "description": "S35 preview heading of category names the household does not have."
+  },
+  "importCreateNew": "Tạo mới",
+  "@importCreateNew": {
+    "description": "S35 preview: the choice that creates an account or category."
+  },
+  "importSubcategoryOf": "{name} (trong {parent})",
+  "@importSubcategoryOf": {
+    "description": "S35 preview: a subcategory name and its category.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "importMapTo": "Chọn mục có sẵn thay cho {name}",
+  "@importMapTo": {
+    "description": "S35 preview: label of the choice for a new name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importRun": "Nhập {count} dòng",
+  "@importRun": {
+    "description": "S35 main button; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importOfflineReason": "Cần mạng để nhập file",
+  "@importOfflineReason": {
+    "description": "S35 reason under the disabled import button while offline."
+  },
+  "importNothingToImport": "Không có dòng nào để nhập.",
+  "@importNothingToImport": {
+    "description": "S35 preview when no row can be imported."
+  },
+  "importProgress": "Đang nhập {done} / {total} dòng",
+  "@importProgress": {
+    "description": "S35 progress text; done and total are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importMilestone": "Đã nhập {percent}%",
+  "@importMilestone": {
+    "description": "S35 announcement at each 25% of the import.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "importDone": "Đã nhập {count} dòng.",
+  "@importDone": {
+    "description": "S35 result after a complete import; count is formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importInterrupted": "Mất mạng giữa chừng: đã nhập {written} / {total} dòng. Nhập tiếp khi có mạng, không bị trùng.",
+  "@importInterrupted": {
+    "description": "S35 result after the network was lost.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importFailed": "Không nhập tiếp được: đã nhập {written} / {total} dòng. Thử lại sẽ không tạo dòng trùng.",
+  "@importFailed": {
+    "description": "S35 result after the server or writer refused.",
+    "placeholders": {
+      "written": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importRetry": "Thử lại",
+  "@importRetry": {
+    "description": "S35 button that continues an interrupted import."
+  },
+  "importChooseAnother": "Chọn file khác",
+  "@importChooseAnother": {
+    "description": "S35 button that goes back to choosing a file."
+  },
+  "importDoneAction": "Xong",
+  "@importDoneAction": {
+    "description": "S35 button after a complete import."
+  },
+  "importFeeCategoryName": "Phí",
+  "@importFeeCategoryName": {
+    "description": "Name of the expense category made for the fees of imported transfers."
+  },
+  "importProblemBadDate": "Ngày không đọc được",
+  "@importProblemBadDate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadTime": "Giờ không đọc được",
+  "@importProblemBadTime": {
+    "description": "S35 row error."
+  },
+  "importProblemBadKind": "Loại phải là Thu, Chi hoặc Chuyển khoản",
+  "@importProblemBadKind": {
+    "description": "S35 row error."
+  },
+  "importProblemBadAmount": "Số tiền phải là số lớn hơn 0",
+  "@importProblemBadAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadCurrency": "Tiền tệ phải là mã 3 chữ cái",
+  "@importProblemBadCurrency": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingAccount": "Thiếu Tài khoản tiền",
+  "@importProblemMissingAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingToAccount": "Thiếu Tài khoản tiền đích",
+  "@importProblemMissingToAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemSameAccount": "Tài khoản tiền đích trùng Tài khoản tiền nguồn",
+  "@importProblemSameAccount": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingCategory": "Thiếu Danh mục",
+  "@importProblemMissingCategory": {
+    "description": "S35 row error."
+  },
+  "importProblemCurrencyMismatch": "Tiền tệ khác với tiền tệ của Tài khoản tiền",
+  "@importProblemCurrencyMismatch": {
+    "description": "S35 row error."
+  },
+  "importProblemMissingRate": "Thiếu tỷ giá cho tiền tệ này",
+  "@importProblemMissingRate": {
+    "description": "S35 row error."
+  },
+  "importProblemBadToAmount": "Số tiền đích hoặc tỷ giá không dùng được",
+  "@importProblemBadToAmount": {
+    "description": "S35 row error."
+  },
+  "importProblemBadFee": "Phí phải là số lớn hơn 0",
+  "@importProblemBadFee": {
+    "description": "S35 row error."
+  },
+  "importProblemBadNote": "Ghi chú quá dài hoặc quá nhiều Tag",
+  "@importProblemBadNote": {
+    "description": "S35 row error."
+  },
+  "importProblemBadName": "Tên Tài khoản tiền hoặc Danh mục mới quá dài",
+  "@importProblemBadName": {
+    "description": "S35 row error."
+  },
+  "importProblemInvalid": "Dòng không hợp lệ",
+  "@importProblemInvalid": {
+    "description": "S35 row error."
   }
 }
