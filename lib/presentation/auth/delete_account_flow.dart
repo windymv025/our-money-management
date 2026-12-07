@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -290,6 +291,7 @@ class _OwnerChoice extends StatelessWidget {
         ? value
         : _automaticOwner;
     return DropdownButtonFormField<String>(
+      icon: const Icon(Symbols.chevron_right_rounded),
       initialValue: shown,
       isExpanded: true,
       decoration: InputDecoration(labelText: label),

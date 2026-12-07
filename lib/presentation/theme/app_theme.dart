@@ -242,40 +242,49 @@ ButtonStyle _iconButtonStyle() => IconButton.styleFrom(
   ),
 ).copyWith(backgroundBuilder: focusRingLayer(AppRadius.full));
 
-/// DESIGN `text-field` and `field-error`: a `surface-container-lowest` box
-/// with an `outline` border (2px `primary` when focused, `error` on error),
-/// `rounded.DEFAULT` corners, the label always above the value
-/// (`label-md`), helper and error text in `body-sm`.
+/// DESIGN `text-field` and `field-error`: no fill, a 1px `outline-field`
+/// border (2px `primary` when focused, `error` on error), `rounded.md`
+/// corners. An empty, unfocused field shows its label inside in `body-lg`;
+/// focused or filled, the label floats onto the top border in `label-md`
+/// (`primary` when focused). The hint shows only while the label floats.
+/// Helper and error text are `body-sm`.
 ///
 /// The `field-error` icon is added by the field itself (`FieldError`), so
 /// an error is never shown by colour alone.
 InputDecorationThemeData _inputDecorationTheme(AppColors colors) {
   OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-    borderRadius: const BorderRadius.all(Radius.circular(AppRadius.base)),
+    borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
     borderSide: BorderSide(color: color, width: width),
   );
-  final labelStyle = AppTypography.labelMd.copyWith(
+  final restingStyle = AppTypography.bodyLg.copyWith(
     color: colors.onSurfaceVariant,
   );
+  final floatingStyle = WidgetStateTextStyle.resolveWith(
+    (states) => AppTypography.labelMd.copyWith(
+      color: states.contains(WidgetState.error)
+          ? colors.error
+          : states.contains(WidgetState.focused)
+          ? colors.primary
+          : colors.onSurfaceVariant,
+    ),
+  );
   return InputDecorationThemeData(
-    filled: true,
-    fillColor: colors.surfaceContainerLowest,
     contentPadding: textFieldPadding,
     constraints: const BoxConstraints(minHeight: textFieldMinHeight),
-    floatingLabelBehavior: FloatingLabelBehavior.always,
-    labelStyle: labelStyle,
-    floatingLabelStyle: labelStyle,
+    labelStyle: restingStyle,
+    floatingLabelStyle: floatingStyle,
+    hintStyle: restingStyle,
     helperStyle: AppTypography.bodySm.copyWith(color: colors.onSurfaceVariant),
     helperMaxLines: 3,
     errorStyle: AppTypography.bodySm.copyWith(color: colors.error),
     errorMaxLines: 3,
-    border: border(colors.outline, textFieldBorderWidth),
-    enabledBorder: border(colors.outline, textFieldBorderWidth),
+    border: border(colors.outlineField, textFieldBorderWidth),
+    enabledBorder: border(colors.outlineField, textFieldBorderWidth),
     focusedBorder: border(colors.primary, textFieldFocusedBorderWidth),
     errorBorder: border(colors.error, textFieldBorderWidth),
     focusedErrorBorder: border(colors.error, textFieldFocusedBorderWidth),
     disabledBorder: border(
-      colors.outline.withValues(alpha: disabledOpacity),
+      colors.outlineField.withValues(alpha: disabledOpacity),
       textFieldBorderWidth,
     ),
   );

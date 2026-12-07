@@ -53,8 +53,8 @@ void main() {
       test('text-field', () {
         final field = component('text-field');
         final decoration = theme.inputDecorationTheme;
-        expect(decoration.filled, isTrue);
-        expect(decoration.fillColor, color(field['background'], colors));
+        expect(field['background'], 'transparent');
+        expect(decoration.filled, isFalse);
 
         OutlineInputBorder outline(InputBorder? border) =>
             border! as OutlineInputBorder;
@@ -87,14 +87,22 @@ void main() {
             horizontal: length(padding[1]),
           ),
         );
-        final label = typography(field['labelTypography']);
-        expect(decoration.labelStyle?.fontSize, label.fontSize);
-        expect(decoration.labelStyle?.fontWeight, label.fontWeight);
+        final resting = typography(field['restingLabelTypography']);
+        expect(decoration.labelStyle?.fontSize, resting.fontSize);
+        expect(decoration.labelStyle?.fontWeight, resting.fontWeight);
         expect(
           decoration.labelStyle?.color,
           color(field['labelColor'], colors),
         );
-        expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+        final label = typography(field['labelTypography']);
+        final floating = decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        final unfocused = floating.resolve(<WidgetState>{});
+        final focused = floating.resolve({WidgetState.focused});
+        expect(unfocused.fontSize, label.fontSize);
+        expect(unfocused.fontWeight, label.fontWeight);
+        expect(unfocused.color, color(field['labelColor'], colors));
+        expect(focused.color, color(field['focusedLabelColor'], colors));
+        expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.auto);
         final helper = typography(field['helperTypography']);
         expect(decoration.helperStyle?.fontSize, helper.fontSize);
         expect(

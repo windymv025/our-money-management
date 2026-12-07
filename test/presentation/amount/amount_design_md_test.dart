@@ -29,7 +29,7 @@ void main() {
   test('amount-input', () {
     final input = component('amount-input');
     expect(input['background'], '{colors.surface-container-low}');
-    expect(input['border'], '{colors.outline}');
+    expect(input['border'], '{colors.outline-field}');
     expect(parsePx(input['borderWidth']), amountInputBorderWidth);
     expect(input['focusedBorder'], '{colors.primary}');
     expect(parsePx(input['focusedBorderWidth']), amountInputFocusedBorderWidth);

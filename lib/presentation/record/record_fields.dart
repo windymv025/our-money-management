@@ -105,7 +105,7 @@ class RecordPickerField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final value = this.value;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     final text = Text(
       value ?? placeholder,
       style: AppTypography.bodyLg.copyWith(
@@ -130,7 +130,7 @@ class RecordPickerField extends StatelessWidget {
               decoration: recordFieldDecoration(
                 label,
                 suffixIcon: Icon(
-                  Symbols.expand_more_rounded,
+                  Symbols.chevron_right_rounded,
                   color: colors.onSurfaceVariant,
                 ),
               ),
@@ -184,7 +184,7 @@ class RecordDateTimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     Widget step({
       required Key key,
       required IconData icon,

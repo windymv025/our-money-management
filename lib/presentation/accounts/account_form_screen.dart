@@ -485,6 +485,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ...blocks,
             if (needsNew)
               DropdownButtonFormField<String>(
+                icon: const Icon(Symbols.chevron_right_rounded),
                 key: const ValueKey('account-delete-new-receiving'),
                 initialValue: newDefault,
                 isExpanded: true,
@@ -733,6 +734,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           )
         else
           DropdownButtonFormField<String>(
+            icon: const Icon(Symbols.chevron_right_rounded),
             key: const ValueKey('account-form-new-receiving'),
             initialValue: candidates.any((fund) => fund.id == _newDefault)
                 ? _newDefault
@@ -774,6 +776,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       int? value,
       ValueChanged<int?> onChanged,
     ) => DropdownButtonFormField<int>(
+      icon: const Icon(Symbols.chevron_right_rounded),
       key: ValueKey(key),
       initialValue: value,
       isExpanded: true,
@@ -807,6 +810,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         )
       else
         DropdownButtonFormField<String>(
+          icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('account-form-paying'),
           initialValue: payers.any((account) => account.id == _paying)
               ? _paying
@@ -927,6 +931,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
     final fields = <Widget>[
       DropdownButtonFormField<AccountType>(
+        icon: const Icon(Symbols.chevron_right_rounded),
         key: const ValueKey('account-form-type'),
         initialValue: _type,
         isExpanded: true,
@@ -973,6 +978,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         // edit, reads it (Story 6.1).
         if (!_editing && _canManageShared)
           DropdownButtonFormField<bool>(
+            icon: const Icon(Symbols.chevron_right_rounded),
             key: const ValueKey('account-form-scope'),
             initialValue: _private,
             isExpanded: true,
@@ -1034,6 +1040,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       const SizedBox(height: AppSpacing.spaceMd),
       if (canChooseCurrency)
         DropdownButtonFormField<String>(
+          icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('account-form-currency'),
           initialValue: currency,
           isExpanded: true,
@@ -1094,6 +1101,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           )
         else
           DropdownButtonFormField<String>(
+            icon: const Icon(Symbols.chevron_right_rounded),
             key: const ValueKey('account-form-linked'),
             initialValue: banks.any((bank) => bank.id == _linked)
                 ? _linked
@@ -1157,6 +1165,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         const SizedBox(height: AppSpacing.spaceMd),
       ],
       DropdownButtonFormField<String>(
+        icon: const Icon(Symbols.chevron_right_rounded),
         key: ValueKey('account-form-group-$_type'),
         initialValue: groupValue,
         isExpanded: true,
