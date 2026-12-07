@@ -207,6 +207,75 @@ void main() {
     expect(_imported(server), 3);
   });
 
+  testWidgets('undo: lists the import, asks with the count, deletes its rows '
+      'and proposes what is left; the same file then comes back', (
+    tester,
+  ) async {
+    final server = bookServer();
+    final picker = await _open(tester, server: server);
+    final file = _workbook([
+      _row(day: 1),
+      _row(day: 2, account: 'Tiết kiệm', category: 'Du lịch'),
+      _row(day: 3, account: 'Tiết kiệm', category: 'Du lịch'),
+    ]);
+    picker.pick(file);
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('import-run'));
+    await tester.tap(_key('import-run'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-finish'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importHistoryHeading), findsOneWidget);
+    final undo = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('import-undo-') &&
+          widget is TextButton,
+    );
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(find.text(vi.importUndoConfirmBody('3')), findsOneWidget);
+    await tester.tap(_key('import-undo-confirm'));
+    await tester.pumpAndSettle();
+
+    final rows = [
+      for (final path in server.paths)
+        if (path.startsWith('households/$testHouseholdId/transactions/') &&
+            server.document(path)?['import_batch_id'] != null)
+          server.document(path)!,
+    ];
+    expect(rows, hasLength(3));
+    expect(rows.every((doc) => doc['deleted_at'] != null), isTrue);
+    expect(_key('import-leftovers'), findsOneWidget);
+    expect(find.text('Tiết kiệm'), findsOneWidget);
+    await tester.tap(_key('import-leftovers-delete'));
+    await tester.pumpAndSettle();
+    expect(_key('import-leftovers'), findsNothing);
+    expect(find.text(vi.importHistoryHeading), findsNothing);
+
+    picker.pick(file);
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+    expect(find.text(vi.importPreviewRows('3')), findsOneWidget);
+    expect(find.text(vi.importPreviewDuplicates('0')), findsNothing);
+    await tester.ensureVisible(_key('import-run'));
+    await tester.tap(_key('import-run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(vi.importDone('3')), findsOneWidget);
+    final back = [
+      for (final path in server.paths)
+        if (path.startsWith('households/$testHouseholdId/transactions/') &&
+            server.document(path)?['import_batch_id'] != null)
+          server.document(path)!,
+    ];
+    expect(back, hasLength(3));
+    expect(back.every((doc) => doc['deleted_at'] == null), isTrue);
+    expect(back.map((doc) => doc['import_batch_id']).toSet(), hasLength(1));
+  });
+
   testWidgets('mapping a new name to an existing account uses it and '
       'creates none', (tester) async {
     final server = bookServer();

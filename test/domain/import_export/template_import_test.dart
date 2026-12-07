@@ -401,6 +401,91 @@ void main() {
       expect(again.operations, isEmpty);
     });
 
+    group('after an undo', () {
+      final now = DateTime.utc(2026, 12, 10);
+      final undoneAt = DateTime.utc(2026, 12, 8);
+
+      ImportContext withNow(LedgerSnapshot snapshot) => ImportContext(
+        householdId: 'hid',
+        snapshot: snapshot,
+        mainCurrency: 'VND',
+        batchId: 'batch-2',
+        feeCategoryName: 'Phí',
+        now: now,
+      );
+
+      List<Transaction> undone(ImportPlan plan, {DateTime? at}) => [
+        for (final row in _transactions(plan))
+          row.copyWith(deletedAt: at ?? undoneAt),
+      ];
+
+      test('restores the deleted rows, then updates them to the new batch', () {
+        final parsed = _parse(
+          _file([_expenseRow(), _expenseRow(amount: 10000)]),
+        );
+        final first = planTemplateImport(parsed, _context(_household()));
+
+        final again = planTemplateImport(
+          parsed,
+          withNow(_household(transactions: undone(first))),
+        );
+
+        expect(again.duplicateCount, 0);
+        expect(again.rowCount, 2);
+        final ops = [for (final o in again.operations) o.primary.op];
+        expect(ops, [
+          WriteOp.restore,
+          WriteOp.restore,
+          WriteOp.update,
+          WriteOp.update,
+        ]);
+        final update = again.operations.last.primary as TransactionChange;
+        expect(update.after.importBatchId, 'batch-2');
+        expect(update.before!.deletedAt, isNull);
+      });
+
+      test('counts them as duplicates when the restore window is over', () {
+        final parsed = _parse(_file([_expenseRow()]));
+        final first = planTemplateImport(parsed, _context(_household()));
+
+        final again = planTemplateImport(
+          parsed,
+          withNow(
+            _household(transactions: undone(first, at: DateTime.utc(2026, 10))),
+          ),
+        );
+
+        expect(again.rowCount, 0);
+        expect(again.duplicateCount, 1);
+      });
+
+      test(
+        'keeps a row deleted by hand a duplicate while its import lives',
+        () {
+          final parsed = _parse(
+            _file([_expenseRow(), _expenseRow(amount: 10000)]),
+          );
+          final first = planTemplateImport(parsed, _context(_household()));
+          final rows = _transactions(first);
+
+          final again = planTemplateImport(
+            parsed,
+            withNow(
+              _household(
+                transactions: [
+                  rows.first.copyWith(deletedAt: undoneAt),
+                  rows.last,
+                ],
+              ),
+            ),
+          );
+
+          expect(again.rowCount, 0);
+          expect(again.duplicateCount, 2);
+        },
+      );
+    });
+
     test('continues after a stop: only the rows not written remain', () {
       final parsed = _parse(_file([_expenseRow(), _expenseRow(amount: 10000)]));
       final first = planTemplateImport(parsed, _context(_household()));

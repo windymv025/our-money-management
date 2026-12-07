@@ -426,6 +426,7 @@ class ImportController extends _$ImportController {
         accountSetups: conversion?.setups ?? const {},
         mapping: base.mapping,
         source: conversion == null ? importTemplateSource : moneyManagerSource,
+        now: ref.read(appClockProvider)(),
       ),
     );
     return base.copyWith(parsed: parsed, conversion: conversion, plan: plan);

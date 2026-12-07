@@ -83,6 +83,39 @@ void main() {
     expect(progress, [(0, 8), (4, 8), (8, 8)]);
   });
 
+  test('writes the updates of restored rows after their restores', () async {
+    final writer = _Writer();
+    final stored = expense(
+      'tx-0',
+      amount: vnd(1000),
+      account: owned('a'),
+      categoryId: 'c',
+      occurredOn: fixedDay,
+    );
+    final plan = ImportPlan(
+      operations: [
+        LedgerOperation(
+          TransactionChange.update(before: stored, after: stored),
+        ),
+        LedgerOperation(TransactionChange.restore(stored)),
+      ],
+      rowCount: 1,
+      duplicateCount: 0,
+      errors: const [],
+      newAccounts: const [],
+      newCategories: const [],
+    );
+
+    final result = await ImportRunner(writer, isOnline: () => true).run(plan);
+
+    expect(result.status, ImportRunStatus.completed);
+    expect(result.written, 1);
+    expect(
+      [for (final call in writer.calls) call.single.primary.op],
+      [WriteOp.restore, WriteOp.update],
+    );
+  });
+
   test('writes nothing and says offline when there is no network', () async {
     final writer = _Writer();
 

@@ -122,9 +122,10 @@ final class ImportRunner {
   }
 
   /// The operations with new accounts first, then new top categories, new
-  /// subcategories and the transactions, each group in its own order.
+  /// subcategories, the transactions and the updates of restored ones, each
+  /// group in its own order.
   static List<LedgerOperation> _byStage(List<LedgerOperation> operations) => [
-    for (var stage = 0; stage < 4; stage++)
+    for (var stage = 0; stage < 5; stage++)
       for (final operation in operations)
         if (_stage(operation) == stage) operation,
   ];
@@ -132,13 +133,16 @@ final class ImportRunner {
   static int _stage(LedgerOperation operation) => switch (operation.primary) {
     AccountChange() => 0,
     CategoryChange(:final after) => after.parentId == null ? 1 : 2,
+    // An undone row comes back with a restore, then its update (Story 9.4):
+    // the update waits for the restore to be confirmed.
+    TransactionChange(op: WriteOp.update) => 4,
     _ => 3,
   };
 
   /// Whether [operation] is one imported row (a transaction), not a new
-  /// account or category.
+  /// account or category, nor the update that follows a restored row.
   static bool _isRow(LedgerOperation operation) =>
-      operation.primary is TransactionChange;
+      operation.primary is TransactionChange && _stage(operation) == 3;
 
   Future<_Confirmation> _confirm(List<LedgerBatch> batches) async {
     final done = Completer<_Confirmation>();

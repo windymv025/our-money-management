@@ -1667,5 +1667,122 @@
   "importAccountSeenInvalid": "This balance cannot be read",
   "@importAccountSeenInvalid": {
     "description": "S35 account setup: error under the balance field; the opening balance stays 0."
+  },
+  "importHistoryHeading": "Past imports",
+  "@importHistoryHeading": {
+    "description": "S35 heading of the list of past imports (Story 9.4)."
+  },
+  "importHistoryRow": "{count} transactions, {from} – {to}",
+  "@importHistoryRow": {
+    "description": "S35 past import row title; count, from and to (dates) are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "importHistoryAt": "Imported on {date}",
+  "@importHistoryAt": {
+    "description": "S35 past import row subtitle: the day it was imported; date is formatted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoAction": "Undo",
+  "@importUndoAction": {
+    "description": "S35 button that undoes one past import."
+  },
+  "importUndoOfflineReason": "A network connection is needed to undo",
+  "@importUndoOfflineReason": {
+    "description": "S35 reason under the disabled undo buttons while offline."
+  },
+  "importUndoConfirmTitle": "Undo this import?",
+  "@importUndoConfirmTitle": {
+    "description": "S35 undo dialog title."
+  },
+  "importUndoConfirmBody": "{count} transactions from this import will be deleted. You can import the same file again afterwards.",
+  "@importUndoConfirmBody": {
+    "description": "S35 undo dialog text; count is the number of transactions deleted, formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoProgress": "Undoing {done} / {total} transactions",
+  "@importUndoProgress": {
+    "description": "S35 progress of an undo; both numbers are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoInterrupted": "The network was lost while undoing: {done} / {total} transactions deleted.",
+  "@importUndoInterrupted": {
+    "description": "S35 message when the network was lost during an undo.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoFailed": "The undo could not go on: {done} / {total} transactions deleted.",
+  "@importUndoFailed": {
+    "description": "S35 message when an undo was refused part way.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importLeftoversHeading": "Delete what only this import used?",
+  "@importLeftoversHeading": {
+    "description": "S35 heading of the proposal after an undo."
+  },
+  "importLeftoversBody": "The accounts and categories below have no transactions left.",
+  "@importLeftoversBody": {
+    "description": "S35 text of the proposal after an undo."
+  },
+  "importLeftoversAccounts": "Accounts",
+  "@importLeftoversAccounts": {
+    "description": "S35 proposal sub-heading for accounts."
+  },
+  "importLeftoversCategories": "Categories",
+  "@importLeftoversCategories": {
+    "description": "S35 proposal sub-heading for categories."
+  },
+  "importLeftoversDelete": "Delete selected",
+  "@importLeftoversDelete": {
+    "description": "S35 proposal button that deletes the ticked items."
+  },
+  "importLeftoversKeep": "Keep them",
+  "@importLeftoversKeep": {
+    "description": "S35 proposal button that keeps everything."
+  },
+  "importLeftoversFailed": "Some items could not be deleted.",
+  "@importLeftoversFailed": {
+    "description": "S35 proposal message when a delete failed."
+  },
+  "importUndone": "The import was undone.",
+  "@importUndone": {
+    "description": "S35 message after an undo with nothing left to propose."
   }
 }

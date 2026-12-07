@@ -18,6 +18,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/import_export/import_history_view.dart';
 import 'package:our_money/presentation/import_export/redo_checklist_view.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -171,6 +172,9 @@ class _ImportBody extends ConsumerWidget {
                       online: online,
                       count: count,
                     ),
+                    if (state.phase == ImportPhase.idle ||
+                        state.phase == ImportPhase.done)
+                      const ImportHistoryView(),
                   ],
                 ),
               ),

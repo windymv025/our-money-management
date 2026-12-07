@@ -18,6 +18,7 @@ import 'package:our_money/domain/categories/category_use_cases.dart'
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/import_export/import_template.dart';
+import 'package:our_money/domain/import_export/import_undo.dart';
 import 'package:our_money/domain/import_export/ledger_export.dart';
 import 'package:our_money/domain/import_export/xlsx_reader.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
@@ -31,6 +32,7 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/domain/transactions/transfer_use_cases.dart';
+import 'package:our_money/domain/transactions/trash.dart';
 
 part 'money_manager_import.dart';
 
@@ -737,6 +739,7 @@ final class ImportContext {
     this.subcategoriesEnabled = true,
     this.mapping = ImportMapping.none,
     this.source = importTemplateSource,
+    this.now,
   });
 
   /// The household the rows go to.
@@ -776,6 +779,11 @@ final class ImportContext {
 
   /// The import source in the ID of a row.
   final String source;
+
+  /// The current time. With it, a row whose earlier import was undone
+  /// (Story 9.4) and whose tombstone may still be restored comes back; with
+  /// none, such a row counts as a duplicate.
+  final DateTime? now;
 }
 
 /// The plan of an import: what the preview shows and what the import
@@ -856,11 +864,65 @@ final class _Planner {
   final List<ImportNewName> _newCategoryNames = [];
   final List<LedgerOperation> _creates = [];
   final Set<String> _restored = {};
+  late final Set<String> _undone = undoneBatchesOf(context.snapshot);
   String? _feeCategoryId;
+
+  /// Whether [stored], a row of this import found in the ledger, is deleted
+  /// by an undo (Story 9.4) and may still be restored.
+  bool _comesBack(Transaction stored) {
+    final now = context.now;
+    final batchId = stored.importBatchId;
+    return now != null &&
+        batchId != null &&
+        _undone.contains(batchId) &&
+        canRestore(stored, now);
+  }
+
+  /// The two writes that bring the undone row [stored] back as [made]: a
+  /// restore (a deleted document takes nothing else, AD-12), then an update
+  /// to what this import makes of the row, with its new batch ID. `null`
+  /// when the fee of [made] has no tombstone to bring back.
+  ({LedgerOperation restore, LedgerOperation update})? _restoreOf(
+    Transaction stored,
+    LedgerOperation made,
+  ) {
+    final primary = made.primary;
+    if (primary is! TransactionChange) return null;
+    final storedFees = <Transaction>[];
+    final madeFees = <Transaction>[];
+    for (final companion in made.companions) {
+      if (companion is! TransactionChange) return null;
+      final fee = context.snapshot.transaction(companion.after.id);
+      if (fee == null || fee.deletedAt == null) return null;
+      storedFees.add(fee);
+      madeFees.add(companion.after);
+    }
+    Transaction alive(Transaction transaction) =>
+        transaction.copyWith(deletedAt: null);
+    return (
+      restore: LedgerOperation(
+        TransactionChange.restore(stored),
+        companions: [
+          for (final fee in storedFees) TransactionChange.restore(fee),
+        ],
+      ),
+      update: LedgerOperation(
+        TransactionChange.update(before: alive(stored), after: primary.after),
+        companions: [
+          for (var i = 0; i < madeFees.length; i++)
+            TransactionChange.update(
+              before: alive(storedFees[i]),
+              after: madeFees[i],
+            ),
+        ],
+      ),
+    );
+  }
 
   ImportPlan plan(ParsedTemplate parsed) {
     final errors = [...parsed.errors];
     final transactions = <LedgerOperation>[];
+    final updates = <LedgerOperation>[];
     final seen = <String, int>{};
     var duplicates = 0;
     for (final row in parsed.rows) {
@@ -875,12 +937,21 @@ final class _Planner {
         context.source,
         '$fingerprint\u001f$occurrence',
       );
-      if (context.snapshot.transaction(id) != null) {
+      final stored = context.snapshot.transaction(id);
+      if (stored != null && !_comesBack(stored)) {
         duplicates++;
         continue;
       }
       final result = _build(row, id);
       switch (result) {
+        case Ok(:final value) when stored != null:
+          final pair = _restoreOf(stored, value);
+          if (pair == null) {
+            duplicates++;
+          } else {
+            transactions.add(pair.restore);
+            updates.add(pair.update);
+          }
         case Ok(:final value):
           transactions.add(value);
         case Err(:final error):
@@ -889,7 +960,7 @@ final class _Planner {
     }
     errors.sort((a, b) => a.row.compareTo(b.row));
     return ImportPlan(
-      operations: [..._creates, ...transactions],
+      operations: [..._creates, ...transactions, ...updates],
       rowCount: transactions.length,
       duplicateCount: duplicates,
       errors: errors,

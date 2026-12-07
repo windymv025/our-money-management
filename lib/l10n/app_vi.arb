@@ -6301,5 +6301,122 @@
   "importAccountSeenInvalid": "Không đọc được số dư này",
   "@importAccountSeenInvalid": {
     "description": "S35 account setup: error under the balance field; the opening balance stays 0."
+  },
+  "importHistoryHeading": "Các lần nhập",
+  "@importHistoryHeading": {
+    "description": "S35 heading of the list of past imports (Story 9.4)."
+  },
+  "importHistoryRow": "{count} giao dịch, {from} – {to}",
+  "@importHistoryRow": {
+    "description": "S35 past import row title; count, from and to (dates) are formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "importHistoryAt": "Nhập ngày {date}",
+  "@importHistoryAt": {
+    "description": "S35 past import row subtitle: the day it was imported; date is formatted.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoAction": "Hoàn tác",
+  "@importUndoAction": {
+    "description": "S35 button that undoes one past import."
+  },
+  "importUndoOfflineReason": "Cần mạng để hoàn tác",
+  "@importUndoOfflineReason": {
+    "description": "S35 reason under the disabled undo buttons while offline."
+  },
+  "importUndoConfirmTitle": "Hoàn tác lần nhập này?",
+  "@importUndoConfirmTitle": {
+    "description": "S35 undo dialog title."
+  },
+  "importUndoConfirmBody": "{count} giao dịch của lần nhập này sẽ bị xoá. Bạn có thể nhập lại cùng file sau đó.",
+  "@importUndoConfirmBody": {
+    "description": "S35 undo dialog text; count is the number of transactions deleted, formatted.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoProgress": "Đang hoàn tác {done} / {total} giao dịch",
+  "@importUndoProgress": {
+    "description": "S35 progress of an undo; both numbers are formatted.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoInterrupted": "Mất mạng khi hoàn tác: đã xoá {done} / {total} giao dịch.",
+  "@importUndoInterrupted": {
+    "description": "S35 message when the network was lost during an undo.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importUndoFailed": "Không hoàn tác tiếp được: đã xoá {done} / {total} giao dịch.",
+  "@importUndoFailed": {
+    "description": "S35 message when an undo was refused part way.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "importLeftoversHeading": "Xoá luôn những mục chỉ có trong lần nhập này?",
+  "@importLeftoversHeading": {
+    "description": "S35 heading of the proposal after an undo."
+  },
+  "importLeftoversBody": "Các Tài khoản tiền và Danh mục dưới đây không còn Giao dịch nào.",
+  "@importLeftoversBody": {
+    "description": "S35 text of the proposal after an undo."
+  },
+  "importLeftoversAccounts": "Tài khoản tiền",
+  "@importLeftoversAccounts": {
+    "description": "S35 proposal sub-heading for accounts."
+  },
+  "importLeftoversCategories": "Danh mục",
+  "@importLeftoversCategories": {
+    "description": "S35 proposal sub-heading for categories."
+  },
+  "importLeftoversDelete": "Xoá mục đã chọn",
+  "@importLeftoversDelete": {
+    "description": "S35 proposal button that deletes the ticked items."
+  },
+  "importLeftoversKeep": "Giữ lại",
+  "@importLeftoversKeep": {
+    "description": "S35 proposal button that keeps everything."
+  },
+  "importLeftoversFailed": "Không xoá được một số mục.",
+  "@importLeftoversFailed": {
+    "description": "S35 proposal message when a delete failed."
+  },
+  "importUndone": "Đã hoàn tác lần nhập.",
+  "@importUndone": {
+    "description": "S35 message after an undo with nothing left to propose."
   }
 }
