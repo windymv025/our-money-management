@@ -330,11 +330,11 @@ void main() {
         expect(read.sortOrder, 0);
         expect(read.toGroup().defaultForType, isNull);
         final unknown = _ok(
-          AccountGroupDto.fromMap({...map, 'default_for_type': 'loan'}),
+          AccountGroupDto.fromMap({...map, 'default_for_type': 'crypto'}),
         );
         expect(unknown.toGroup().defaultForType, isNull);
         // Written back as stored.
-        expect(unknown.toMap()['default_for_type'], 'loan');
+        expect(unknown.toMap()['default_for_type'], 'crypto');
       },
     );
 
