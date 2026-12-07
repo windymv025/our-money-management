@@ -37,6 +37,7 @@ final Map<String, Color Function(AppColors)> _colorGetters = {
   'on-surface-variant': (c) => c.onSurfaceVariant,
   'outline': (c) => c.outline,
   'outline-variant': (c) => c.outlineVariant,
+  'outline-field': (c) => c.outlineField,
   'error': (c) => c.error,
   'on-error': (c) => c.onError,
   'error-container': (c) => c.errorContainer,
@@ -77,7 +78,7 @@ void main() {
   final elevation = design['elevation'] as YamlMap;
 
   group('tokens match the DESIGN.md frontmatter', () {
-    test('colours: 41 light + 41 dark, same values', () {
+    test('colours: 42 light + 42 dark, same values', () {
       final light = {
         for (final MapEntry(:key, :value) in colors.entries)
           if (!(key as String).endsWith(darkTokenSuffix))
@@ -89,8 +90,8 @@ void main() {
             key: parseHexColor(value as String),
       };
 
-      expect(light, hasLength(41));
-      expect(dark, hasLength(41));
+      expect(light, hasLength(42));
+      expect(dark, hasLength(42));
       expect(lightColorTokens, light);
       expect(darkColorTokens, dark);
     });

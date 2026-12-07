@@ -416,6 +416,7 @@ class _RatesDialogState extends State<_RatesDialog> {
             const SizedBox(height: AppSpacing.spaceMd),
             if (addable != null) ...[
               DropdownButtonFormField<String>(
+                icon: const Icon(Symbols.chevron_right_rounded),
                 key: currencyRatesPickKey,
                 initialValue: _added,
                 isExpanded: true,

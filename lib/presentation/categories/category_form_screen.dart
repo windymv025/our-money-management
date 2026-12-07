@@ -335,6 +335,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       KeyedSubtree(
         key: ValueKey(_parentField),
         child: DropdownButtonFormField<String>(
+          icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('category-form-parent'),
           initialValue: _parent,
           isExpanded: true,

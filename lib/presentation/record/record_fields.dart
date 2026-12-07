@@ -50,14 +50,21 @@ String recordDateTimeText(
   };
 }
 
-/// The decoration of a field of the record form: the fixed [label] above
-/// the value, as the other text fields of the app.
-InputDecoration recordFieldDecoration(String label, {Widget? suffixIcon}) =>
-    InputDecoration(
-      labelText: label,
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      suffixIcon: suffixIcon,
-    );
+/// The decoration of a field of the record form. The [label] rests inside an
+/// empty field and floats on focus or a value, as the other text fields of
+/// the app. With [alwaysFloating] it stays above the value: for a field whose
+/// box holds a placeholder, prefix or suffix before any text is typed.
+InputDecoration recordFieldDecoration(
+  String label, {
+  Widget? suffixIcon,
+  bool alwaysFloating = false,
+}) => InputDecoration(
+  labelText: label,
+  floatingLabelBehavior: alwaysFloating
+      ? FloatingLabelBehavior.always
+      : FloatingLabelBehavior.auto,
+  suffixIcon: suffixIcon,
+);
 
 /// Size of the lock of a [RecordPickerField.locked] field.
 const double recordFieldLockSize = 18;
@@ -105,7 +112,7 @@ class RecordPickerField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final value = this.value;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     final text = Text(
       value ?? placeholder,
       style: AppTypography.bodyLg.copyWith(
@@ -129,8 +136,9 @@ class RecordPickerField extends StatelessWidget {
             child: InputDecorator(
               decoration: recordFieldDecoration(
                 label,
+                alwaysFloating: true,
                 suffixIcon: Icon(
-                  Symbols.expand_more_rounded,
+                  Symbols.chevron_right_rounded,
                   color: colors.onSurfaceVariant,
                 ),
               ),
@@ -184,7 +192,7 @@ class RecordDateTimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
     Widget step({
       required Key key,
       required IconData icon,
@@ -227,8 +235,11 @@ class RecordDateTimeField extends StatelessWidget {
                     minHeight: recordFieldMinHeight,
                   ),
                   child: InputDecorator(
-                    decoration: recordFieldDecoration(l10n.recordDateLabel)
-                        .copyWith(
+                    decoration:
+                        recordFieldDecoration(
+                          l10n.recordDateLabel,
+                          alwaysFloating: true,
+                        ).copyWith(
                           prefixIcon: Icon(
                             Symbols.calendar_today_rounded,
                             color: colors.primary,
@@ -455,8 +466,10 @@ class RecordFeeField extends StatelessWidget {
                   decimal: minorDigitsOf(currency) > 0,
                 ),
                 textInputAction: TextInputAction.done,
-                decoration: recordFieldDecoration(l10n.recordFeeAmountLabel)
-                    .copyWith(suffixText: currencySymbolOf(currency)),
+                decoration: recordFieldDecoration(
+                  l10n.recordFeeAmountLabel,
+                  alwaysFloating: true,
+                ).copyWith(suffixText: currencySymbolOf(currency)),
               ),
               const SizedBox(height: AppSpacing.spaceMd),
               RecordPickerField(
@@ -1061,11 +1074,13 @@ class RecordCrossCurrencyFields extends StatelessWidget {
             decimal: minorDigitsOf(toCurrency) > 0,
           ),
           decoration:
-              recordFieldDecoration(l10n.recordToAmountLabel(toCurrency))
-                  .copyWith(
-                    suffixText: currencySymbolOf(toCurrency),
-                    errorText: toAmountError,
-                  ),
+              recordFieldDecoration(
+                l10n.recordToAmountLabel(toCurrency),
+                alwaysFloating: true,
+              ).copyWith(
+                suffixText: currencySymbolOf(toCurrency),
+                errorText: toAmountError,
+              ),
         ),
         if (recalculatedToAmount)
           label(

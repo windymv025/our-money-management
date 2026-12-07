@@ -156,6 +156,10 @@ class AppColors extends ThemeExtension<AppColors> {
   /// `outline-variant`: decorative hairlines only.
   Color get outlineVariant => this['outline-variant'];
 
+  /// `outline-field`: the border of a text field, date-time field and
+  /// amount input.
+  Color get outlineField => this['outline-field'];
+
   /// `error`.
   Color get error => this['error'];
 

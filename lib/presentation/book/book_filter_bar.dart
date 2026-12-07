@@ -199,7 +199,6 @@ class _BookSearchFieldState extends ConsumerState<BookSearchField> {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         labelText: l10n.bookSearchLabel,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: const Icon(Symbols.search_rounded),
         suffixIcon: ValueListenableBuilder(
           valueListenable: _controller,

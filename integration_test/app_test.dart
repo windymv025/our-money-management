@@ -4224,6 +4224,22 @@ Future<void> _recordTransactions(
         .value,
     _fundName,
   );
+  // Story 4.10: the picker fields end in a chevron; the outlined text
+  // fields (note) carry none.
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-account')),
+      matching: find.byIcon(Symbols.chevron_right_rounded),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('record-form-category')),
+      matching: find.byIcon(Symbols.chevron_right_rounded),
+    ),
+    findsOneWidget,
+  );
   await takeScreenshot(binding, tester, '20a-record-form');
 
   // 2. 350000 + 42000 on the keypad, "Ăn uống", "Ví E2E", then save.
