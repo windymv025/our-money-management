@@ -475,6 +475,7 @@ final class OutboxEntry {
           AccountGroupChange() => accountGroupsCollection,
           CategoryChange() => categoriesCollection,
           TemplateChange() => templatesCollection,
+          RecurringRuleChange() => recurringRulesCollection,
           InstallmentPlanChange() => installmentPlansCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,

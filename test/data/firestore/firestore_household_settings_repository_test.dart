@@ -79,6 +79,23 @@ void main() {
     expect(reporter.recorded, isEmpty);
   });
 
+  test('merges carry_over_enabled and the server time into '
+      'households/{hid}/settings/display (Story 8.4)', () async {
+    final (:repository, :firestore, :doc, :reporter) = _setUp();
+
+    expect(
+      await repository.setCarryOverEnabled('h1', enabled: true),
+      const Ok<void, Failure>(null),
+    );
+
+    expect(doc.parts, ['h1', 'settings', 'display']);
+    final (data, options) = doc.writes.single;
+    expect(data.keys.toSet(), {carryOverEnabledField, 'server_updated_at'});
+    expect(data[carryOverEnabledField], isTrue);
+    expect(options?.merge, isTrue);
+    expect(reporter.recorded, isEmpty);
+  });
+
   test('merges start_day and the server time into '
       'households/{hid}/settings/period', () async {
     final (:repository, :firestore, :doc, :reporter) = _setUp();

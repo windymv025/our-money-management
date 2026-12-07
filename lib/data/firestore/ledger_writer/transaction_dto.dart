@@ -58,6 +58,15 @@ abstract final class TransactionFields {
   /// `to_fx_to_main`: see [TransactionDto.toFxToMain].
   static const String toFxToMain = 'to_fx_to_main';
 
+  /// `rule_id`: see [TransactionDto.ruleId].
+  static const String ruleId = 'rule_id';
+
+  /// `rule_version`: see [TransactionDto.ruleVersion].
+  static const String ruleVersion = 'rule_version';
+
+  /// `generated_by`: see [TransactionDto.generatedBy].
+  static const String generatedBy = 'generated_by';
+
   /// Every field this DTO knows, protocol fields included.
   static const List<String> all = [
     LedgerFields.id,
@@ -77,6 +86,9 @@ abstract final class TransactionFields {
     toAmount,
     toCurrency,
     toFxToMain,
+    ruleId,
+    ruleVersion,
+    generatedBy,
     LedgerFields.deletedAt,
     LedgerFields.createdBy,
     LedgerFields.createdAt,
@@ -116,6 +128,9 @@ final class TransactionDto {
     this.toAmount,
     this.toCurrency,
     this.toFxToMain,
+    this.ruleId,
+    this.ruleVersion,
+    this.generatedBy,
     this.deletedAt,
     this.extra = const {},
   });
@@ -160,6 +175,9 @@ final class TransactionDto {
       Transfer(:final toFxToMain) => toFxToMain,
       _ => null,
     },
+    ruleId: transaction.ruleId,
+    ruleVersion: transaction.ruleVersion,
+    generatedBy: transaction.generatedBy,
     deletedAt: transaction.deletedAt?.toUtc(),
     createdBy: transaction.createdBy,
     createdAt: transaction.createdAt.toUtc(),
@@ -195,6 +213,9 @@ final class TransactionDto {
       toAmount: reader.optionalInteger(TransactionFields.toAmount),
       toCurrency: reader.optionalString(TransactionFields.toCurrency),
       toFxToMain: reader.optionalString(TransactionFields.toFxToMain),
+      ruleId: reader.optionalString(TransactionFields.ruleId),
+      ruleVersion: reader.optionalInteger(TransactionFields.ruleVersion),
+      generatedBy: reader.optionalString(TransactionFields.generatedBy),
       deletedAt: reader.optionalTime(LedgerFields.deletedAt),
       createdBy: reader.string(LedgerFields.createdBy),
       createdAt: reader.time(LedgerFields.createdAt),
@@ -282,6 +303,15 @@ final class TransactionDto {
   /// The rate of [toAmount] to the main currency, or `null`.
   final String? toFxToMain;
 
+  /// The recurring rule this transaction was generated from, or `null`.
+  final String? ruleId;
+
+  /// The version of that rule when it was generated, or `null`.
+  final int? ruleVersion;
+
+  /// The uid of the user on the device that generated it, or `null`.
+  final String? generatedBy;
+
   /// When the transaction was soft-deleted, or `null`.
   final DateTime? deletedAt;
 
@@ -318,6 +348,9 @@ final class TransactionDto {
     TransactionFields.toAmount: toAmount,
     TransactionFields.toCurrency: toCurrency,
     TransactionFields.toFxToMain: toFxToMain,
+    TransactionFields.ruleId: ruleId,
+    TransactionFields.ruleVersion: ruleVersion,
+    TransactionFields.generatedBy: generatedBy,
     LedgerFields.deletedAt: deletedAt?.toUtc(),
     LedgerFields.createdBy: createdBy,
     LedgerFields.createdAt: createdAt.toUtc(),
@@ -356,6 +389,9 @@ final class TransactionDto {
             tags: tags,
             origin: origin,
             fxToMain: fxToMain,
+            ruleId: ruleId,
+            ruleVersion: ruleVersion,
+            generatedBy: generatedBy,
             deletedAt: deletedAt,
           ),
         );
@@ -378,6 +414,9 @@ final class TransactionDto {
             origin: origin,
             fxToMain: fxToMain,
             feeOf: feeOf,
+            ruleId: ruleId,
+            ruleVersion: ruleVersion,
+            generatedBy: generatedBy,
             deletedAt: deletedAt,
           ),
         );
@@ -406,6 +445,9 @@ final class TransactionDto {
                 ? Money(received, receivedCurrency)
                 : null,
             toFxToMain: toFxToMain,
+            ruleId: ruleId,
+            ruleVersion: ruleVersion,
+            generatedBy: generatedBy,
             deletedAt: deletedAt,
           ),
         );

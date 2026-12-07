@@ -125,15 +125,86 @@ void main() {
     ) async {
       final (_, settings) = await pump(tester, role: role);
       expect(find.byType(Switch), findsNothing);
-      expect(find.text(vi.settingOn), findsOneWidget);
+      final value = find.byKey(
+        const ValueKey('household-settings-subcategories-value'),
+      );
+      expect(_textOf(tester, value), vi.settingOn);
       await tester.tap(_row);
       await tester.pumpAndSettle();
       expect(settings.calls, isEmpty);
 
       await pump(tester, role: role, enabled: false);
-      expect(find.text(vi.settingOff), findsOneWidget);
+      expect(_textOf(tester, value), vi.settingOff);
     });
   }
+
+  group('carry-over (Story 8.4)', () {
+    final carryRow = find.byKey(
+      const ValueKey('household-settings-carry-over'),
+    );
+    final confirm = find.byKey(householdSettingsCarryOverConfirmKey);
+
+    testWidgets('off by default; the owner turns it on after a dialog that '
+        'says the views are worked out again, and off again', (tester) async {
+      final (households, settings) = await pump(tester);
+      expect(find.text(vi.householdSettingsCarryOver), findsOneWidget);
+      expect(find.text(vi.householdSettingsCarryOverHelper), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+
+      await tester.tap(carryRow);
+      await tester.pumpAndSettle();
+      expect(confirm, findsOneWidget);
+      expect(find.text(vi.householdSettingsCarryOverOnTitle), findsOneWidget);
+      expect(
+        find.text(vi.householdSettingsCarryOverConfirmBody),
+        findsOneWidget,
+      );
+      // Nothing is written until the owner confirms.
+      expect(settings.carryOverCalls, isEmpty);
+      await tester.tap(find.text(vi.householdSettingsChange));
+      await tester.pumpAndSettle();
+      expect(settings.carryOverCalls, [
+        (householdId: testHouseholdId, enabled: true),
+      ]);
+      expect(households.households!.single.carryOverEnabled, isTrue);
+      expect(tester.widget<SwitchListTile>(carryRow).value, isTrue);
+
+      await tester.tap(carryRow);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.householdSettingsCarryOverOffTitle), findsOneWidget);
+      await tester.tap(find.text(vi.householdSettingsChange));
+      await tester.pumpAndSettle();
+      expect(settings.carryOverCalls.last.enabled, isFalse);
+      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+      // No other setting was touched.
+      expect(settings.calls, isEmpty);
+    });
+
+    testWidgets('cancelling the dialog changes nothing', (tester) async {
+      final (_, settings) = await pump(tester);
+      await tester.tap(carryRow);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(vi.commonCancel));
+      await tester.pumpAndSettle();
+      expect(settings.carryOverCalls, isEmpty);
+      expect(tester.widget<SwitchListTile>(carryRow).value, isFalse);
+    });
+
+    for (final role in [HouseholdRole.editor, HouseholdRole.viewer]) {
+      testWidgets('${role.name}: reads "Tắt", no switch', (tester) async {
+        final (_, settings) = await pump(tester, role: role);
+        expect(find.byType(SwitchListTile), findsNothing);
+        expect(
+          find.byKey(const ValueKey('household-settings-carry-over-value')),
+          findsOneWidget,
+        );
+        await tester.tap(carryRow);
+        await tester.pumpAndSettle();
+        expect(confirm, findsNothing);
+        expect(settings.carryOverCalls, isEmpty);
+      });
+    }
+  });
 
   testWidgets('in English, and 200% text at 360 without overflow', (
     tester,

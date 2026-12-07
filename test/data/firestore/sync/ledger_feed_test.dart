@@ -6,6 +6,7 @@ import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/recurring_rule_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
@@ -745,6 +746,103 @@ void main() {
         isNot(contains(LedgerChannel.privateTemplates)),
       );
       feed.apply(LedgerChannel.privateTemplates, _server(const []));
+      expect(feed.state.loadedChannels, containsAll(LedgerChannel.values));
+    });
+  });
+
+  group('recurring rules (Story 8.1)', () {
+    const channel = LedgerChannel.sharedRecurringRules;
+    const private = LedgerChannel.privateRecurringRules;
+
+    RawLedgerDoc ruleDoc(
+      String id, {
+      required int micros,
+      int amount = 2000000,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        RecurringRuleDto.fromRule(
+          recurringRule(id, amount: vnd(amount)),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads rules with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([ruleDoc('R', micros: 100)]));
+      expect(feed.state.recurringRules['R'], recurringRule('R'));
+      expect(feed.state.recurringRuleStamps['R'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([ruleDoc('R', micros: 200, amount: 2500000, writeId: 'w2')]),
+      );
+      expect(feed.state.recurringRules['R']!.amount, vnd(2500000));
+      expect(feed.state.recurringRuleStamps['R'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable rule is left out, reported with the collection '
+        'only, and removes a known one', () async {
+      feed
+        ..apply(channel, _server([ruleDoc('R', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('R', {
+              'id': 'R',
+              'kind': 'expense',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.recurringRules, isEmpty);
+      expect(feed.state.recurringRuleStamps, isEmpty);
+      expect(
+        '${reporter.recorded.single.error}',
+        'LedgerReadError(recurring_rules)',
+      );
+    });
+
+    test('the channel paths: shared book and private zone', () {
+      expect(channelPath(_scope, channel), 'households/h1/recurring_rules');
+      expect(channelCollection(channel), 'recurring_rules');
+      expect(channel.isPrivate, isFalse);
+      expect(private.isPrivate, isTrue);
+      expect(channelCollection(private), 'recurring_rules');
+      expect(
+        channelPath(_scope, private),
+        'households/h1/private/m1/recurring_rules',
+      );
+    });
+
+    test('private rules are merged with the shared ones, and forgotten when '
+        'removed', () {
+      feed
+        ..apply(channel, _server([ruleDoc('R', micros: 100)]))
+        ..apply(private, _server([ruleDoc('P', micros: 150, writeId: 'w2')]));
+      expect(feed.state.recurringRules.keys.toSet(), {'R', 'P'});
+      expect(feed.state.recurringRuleStamps['P'], EntryStamp('w2', _edited));
+      expect(feed.mark(private), 150);
+
+      feed.apply(
+        private,
+        ChannelSnapshot([ruleDoc('Q', micros: 300)], replaceAll: true),
+      );
+      expect(feed.state.recurringRules.keys.toSet(), {'R', 'Q'});
+      expect(feed.state.recurringRuleStamps.keys.toSet(), {'R', 'Q'});
+    });
+
+    test('the first load waits for both rule channels', () {
+      for (final other in LedgerChannel.values) {
+        if (other == private) continue;
+        feed.apply(other, _server(const []));
+      }
+      expect(feed.state.loadedChannels, isNot(contains(private)));
+      feed.apply(private, _server(const []));
       expect(feed.state.loadedChannels, containsAll(LedgerChannel.values));
     });
   });

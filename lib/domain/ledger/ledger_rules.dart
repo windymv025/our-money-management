@@ -6,6 +6,7 @@ import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/edit_history.dart';
@@ -21,8 +22,9 @@ import 'package:our_money/domain/transactions/transaction.dart';
 @immutable
 final class LedgerSnapshot {
   /// Creates a snapshot of [accounts], [accountGroups], [categories],
-  /// [transactions], [history], [templates], [installmentPlans], [privateZone],
-  /// [transferSides] and [movedTransactionIds].
+  /// [transactions], [history], [templates], [recurringRules],
+  /// [installmentPlans], [privateZone], [transferSides] and
+  /// [movedTransactionIds].
   new({
     Iterable<Account> accounts = const [],
     Iterable<Transaction> transactions = const [],
@@ -30,6 +32,7 @@ final class LedgerSnapshot {
     Iterable<Category> categories = const [],
     Iterable<HistoryEntry> history = const [],
     Iterable<TransactionTemplate> templates = const [],
+    Iterable<RecurringRule> recurringRules = const [],
     Iterable<InstallmentPlan> installmentPlans = const [],
     this.privateZone,
     Map<String, TransferSidePin> transferSides = const {},
@@ -55,6 +58,9 @@ final class LedgerSnapshot {
        _templates = Map.unmodifiable({
          for (final template in templates) template.id: template,
        }),
+       _recurringRules = Map.unmodifiable({
+         for (final rule in recurringRules) rule.id: rule,
+       }),
        _installmentPlans = Map.unmodifiable({
          for (final plan in installmentPlans) plan.id: plan,
        }),
@@ -68,6 +74,7 @@ final class LedgerSnapshot {
   final Map<String, AccountGroup> _accountGroups;
   final Map<String, Category> _categories;
   final Map<String, TransactionTemplate> _templates;
+  final Map<String, RecurringRule> _recurringRules;
   final Map<String, InstallmentPlan> _installmentPlans;
   final Map<String, InstallmentPlan> _planByTransaction;
   final Map<String, HistoryEntry> _history;
@@ -109,6 +116,13 @@ final class LedgerSnapshot {
   /// The transaction template with [id], or `null` when the snapshot does
   /// not have it.
   TransactionTemplate? template(String id) => _templates[id];
+
+  /// Every recurring rule (Story 8.1), deleted ones included, one per ID.
+  Iterable<RecurringRule> get recurringRules => _recurringRules.values;
+
+  /// The recurring rule with [id], or `null` when the snapshot does not
+  /// have it.
+  RecurringRule? recurringRule(String id) => _recurringRules[id];
 
   /// Every installment plan (Story 7.3), deleted ones included, one per ID.
   Iterable<InstallmentPlan> get installmentPlans => _installmentPlans.values;

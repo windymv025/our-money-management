@@ -678,6 +678,97 @@ void main() {
     });
   });
 
+  group('recurring rules (Story 8.1)', () {
+    test('an overlay shows at once and goes with its synced version, even '
+        'when the synced content differs', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [
+          RecurringRuleChange.create(recurringRule('R', note: 'mine')),
+        ]),
+      ]);
+      expect(store.current.snapshot.recurringRule('R')!.note, 'mine');
+      source.emit(
+        LedgerSourceState(
+          recurringRules: {'R': recurringRule('R', note: 'synced')},
+          recurringRuleStamps: {'R': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.recurringRule('R')!.note, 'synced');
+    });
+
+    test('an older synced version keeps the overlay; a refused batch drops '
+        'it', () async {
+      final refused = Completer<Result<void, Failure>>();
+      final old = recurringRule('R', note: 'old');
+      source.emit(
+        LedgerSourceState(
+          recurringRules: {'R': old},
+          recurringRuleStamps: {'R': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          RecurringRuleChange.update(
+            before: old,
+            after: old.copyWith(note: 'new', interval: 2, version: 2),
+          ),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.recurringRule('R')!.interval, 2);
+      source.emit(
+        LedgerSourceState(
+          recurringRules: {'R': recurringRule('R', note: 'older')},
+          recurringRuleStamps: {'R': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.recurringRule('R')!.note, 'new');
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      expect(store.current.snapshot.recurringRule('R')!.note, 'older');
+    });
+
+    test('a delete overlay shows at once', () async {
+      final rule = recurringRule('R');
+      source.emit(
+        LedgerSourceState(
+          recurringRules: {'R': rule},
+          recurringRuleStamps: {'R': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      store.applyBatches([
+        _batch('w1', _t2, [
+          RecurringRuleChange.delete(rule.copyWith(deletedAt: _t2)),
+        ]),
+      ]);
+      expect(store.current.snapshot.recurringRule('R')!.deletedAt, isNotNull);
+    });
+
+    test('loaded waits for both rule channels; one is shared, one '
+        'private', () async {
+      for (final waiting in [
+        LedgerChannel.sharedRecurringRules,
+        LedgerChannel.privateRecurringRules,
+      ]) {
+        source.emit(
+          LedgerSourceState(
+            loadedChannels: {
+              for (final channel in LedgerChannel.values)
+                if (channel != waiting) channel,
+            },
+          ),
+        );
+        await pumpEventQueue();
+        expect(store.current.loaded, isFalse, reason: '$waiting');
+      }
+      expect(LedgerChannel.sharedRecurringRules.isPrivate, isFalse);
+      expect(LedgerChannel.privateRecurringRules.isPrivate, isTrue);
+    });
+  });
+
   group('templates (Story 3.14)', () {
     test('an overlay shows at once and goes with its synced version, even '
         'when the synced content differs', () async {

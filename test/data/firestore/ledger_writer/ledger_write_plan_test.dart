@@ -1394,6 +1394,182 @@ void main() {
     });
   });
 
+  group('recurring rules (Story 8.1)', () {
+    test('a rule of shared accounts goes to the shared book with its whole '
+        'document; each account costs a lookup on create and update, none '
+        'on delete', () {
+      final rule = recurringRule('R', accountId: 'A');
+      final batch = _plan([LedgerOperation(RecurringRuleChange.create(rule))])
+          .single;
+      final write = batch.writes.single;
+      expect(write.path, '$_book/recurring_rules/R');
+      expect(write.merge, isFalse);
+      expect(batch.lookups, 4);
+      expect(write.data['kind'], 'expense');
+      expect(write.data['account_id'], 'A');
+      expect(write.data['amount'], 2000000);
+      expect(write.data['interval'], 1);
+      expect(write.data['unit'], 'month');
+      expect(write.data['start_on'], '2026-01-05');
+      expect(write.data['effective_from'], '2026-01-05');
+      expect(write.data['version'], 1);
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(
+        (batch.changes.single as RecurringRuleChange).after.createdBy,
+        'u1',
+        reason: 'the writer stamps the creator',
+      );
+
+      final transfer = recurringRule(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'B',
+      );
+      expect(
+        _plan([LedgerOperation(RecurringRuleChange.create(transfer))])
+            .single
+            .lookups,
+        5,
+      );
+
+      final update = _plan([
+        LedgerOperation(
+          RecurringRuleChange.update(
+            before: rule,
+            after: rule.copyWith(note: 'Điện'),
+          ),
+        ),
+      ]).single;
+      expect(update.lookups, 4);
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(RecurringRuleChange.delete(rule))])
+          .single;
+      expect(deleted.lookups, 3);
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect(
+        (deleted.changes.single as RecurringRuleChange).after.deletedAt,
+        _nowMs,
+      );
+    });
+
+    test('a rule on an own fund goes to the private zone with real IDs; '
+        'each account costs 2 lookups', () {
+      final rule = recurringRule('R', accountId: 'F');
+      final batch = _plan([LedgerOperation(RecurringRuleChange.create(rule))])
+          .single;
+      expect(batch.writes.single.path, '$_zone/recurring_rules/R');
+      expect(batch.writes.single.data['account_id'], 'F');
+      expect(batch.lookups, 3 + 2);
+
+      final transfer = recurringRule(
+        'X',
+        kind: TransactionKind.transfer,
+        accountId: 'A',
+        toAccountId: 'F',
+      );
+      final transferBatch = _plan([
+        LedgerOperation(RecurringRuleChange.create(transfer)),
+      ]).single;
+      expect(transferBatch.writes.single.path, '$_zone/recurring_rules/X');
+      expect(transferBatch.writes.single.data['to_account_id'], 'F');
+      expect(transferBatch.lookups, 3 + 2 * 2);
+
+      final update = _plan([
+        LedgerOperation(
+          RecurringRuleChange.update(
+            before: rule,
+            after: rule.copyWith(accountId: 'F2'),
+          ),
+        ),
+      ]).single;
+      expect(update.writes.single.path, '$_zone/recurring_rules/R');
+      expect(update.writes.single.merge, isTrue);
+
+      final deleted = _plan([LedgerOperation(RecurringRuleChange.delete(rule))])
+          .single;
+      expect(deleted.writes.single.path, '$_zone/recurring_rules/R');
+      expect(deleted.lookups, 3);
+    });
+
+    test("another member's fund, an unknown account, a change of kind, an "
+        'update over zones or a shape that is not valid are refused', () {
+      final rule = recurringRule('R', accountId: 'A');
+      expect(
+        _failureOf([
+          LedgerOperation(
+            RecurringRuleChange.create(recurringRule('R', accountId: 'G')),
+          ),
+        ]),
+        const PermissionDeniedFailure(),
+      );
+      expect(
+        _failureOf([
+          LedgerOperation(
+            RecurringRuleChange.create(recurringRule('R', accountId: 'Z')),
+          ),
+        ]),
+        const NotFoundFailure(),
+      );
+      for (final operations in [
+        [
+          LedgerOperation(
+            RecurringRuleChange.update(
+              before: rule,
+              after: rule.copyWith(kind: TransactionKind.income),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            RecurringRuleChange.update(
+              before: rule,
+              after: rule.copyWith(accountId: 'F'),
+            ),
+          ),
+        ],
+        [
+          LedgerOperation(
+            RecurringRuleChange.create(rule.copyWith(interval: 0)),
+          ),
+        ],
+        [LedgerOperation(RecurringRuleChange(WriteOp.update, after: rule))],
+        // The app has no rule restore.
+        [
+          LedgerOperation(
+            RecurringRuleChange(
+              WriteOp.restore,
+              after: rule.copyWith(deletedAt: _nowMs),
+            ),
+          ),
+        ],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+
+    test('moving a rule is one write: delete in one zone, create in the '
+        'other', () {
+      final shared = recurringRule('R', accountId: 'A');
+      final moved = shared.copyWith(id: 'R2', accountId: 'F');
+      final batch = _plan([
+        LedgerOperation(RecurringRuleChange.delete(shared)),
+        LedgerOperation(RecurringRuleChange.create(moved)),
+      ]).single;
+      expect(batch.writes.map((write) => write.path), [
+        '$_book/recurring_rules/R',
+        '$_zone/recurring_rules/R2',
+      ]);
+      expect(batch.lookups, 3 + (3 + 2));
+    });
+  });
+
   group('private zone document (Story 6.1)', () {
     const zone = PrivateZone(membershipId: _me, defaultReceivingFundId: 'F');
     final fund = _accounts.account('F')!;
@@ -2011,6 +2187,95 @@ void main() {
         ]),
         isNull,
       );
+    });
+  });
+
+  group('recurring occurrences (Story 8.2)', () {
+    Transaction occurrence({String createdBy = 'owner-uid'}) => expense(
+      't1',
+      amount: vnd(5),
+      createdBy: createdBy,
+      origin: TransactionOrigin.recurring,
+    ).copyWith(ruleId: 'r1', ruleVersion: 2, generatedBy: 'u1');
+
+    test('the create keeps the creator of the rule as created_by and '
+        'writes the rule fields; updated_by is the caller', () {
+      final write = _plan([_create(occurrence())]).single.writes.single;
+      expect(write.path, '$_book/transactions/t1');
+      expect(write.merge, isFalse);
+      expect(write.data['created_by'], 'owner-uid');
+      expect(write.data['updated_by'], 'u1');
+      expect(write.data['origin'], 'recurring');
+      expect(write.data['rule_id'], 'r1');
+      expect(write.data['rule_version'], 2);
+      expect(write.data['generated_by'], 'u1');
+      expect(write.data['write_op'], 'create');
+    });
+
+    test('a rule without a creator falls back to the caller; any other '
+        'origin always has the caller as creator', () {
+      final fallback = _plan([_create(occurrence(createdBy: ''))])
+          .single
+          .writes
+          .single;
+      expect(fallback.data['created_by'], 'u1');
+      final normal = _plan([
+        _create(expense('t2', amount: vnd(5), createdBy: 'someone-else')),
+      ]).single.writes.single;
+      expect(normal.data['created_by'], 'u1');
+      expect(normal.data['rule_id'], isNull);
+      final copied = _plan([
+        _create(
+          expense(
+            't3',
+            amount: vnd(5),
+            createdBy: 'someone-else',
+            origin: TransactionOrigin.copy,
+          ),
+        ),
+      ]).single.writes.single;
+      expect(copied.data['created_by'], 'u1');
+    });
+
+    test('an edit keeps created_by out of the write and the rule fields in '
+        'it', () {
+      final before = occurrence() as Expense;
+      final write = _plan([_update(before, before.copyWith(note: 'x'))])
+          .single
+          .writes
+          .first;
+      expect(write.merge, isTrue);
+      expect(write.data.containsKey('created_by'), isFalse);
+      expect(write.data['rule_id'], 'r1');
+      expect(write.data['generated_by'], 'u1');
+    });
+
+    test('the create counts the lookups of its rule (the shared one and the '
+        'private one)', () {
+      final plain = _plan([_create(expense('t2', amount: vnd(5)))])
+          .single
+          .lookups;
+      expect(
+        _plan([_create(occurrence())]).single.lookups,
+        plain + recurringRuleLookups,
+      );
+      expect(recurringRuleLookups, 2);
+    });
+
+    test('a recurring create with a deletedAt is a skipped occurrence: '
+        'deleted_at is the edit time; any other create is never deleted', () {
+      final skipped = occurrence().copyWith(deletedAt: fixedMoment);
+      final write = _plan([_create(skipped)]).single.writes.single;
+      expect(write.merge, isFalse);
+      expect(write.data['write_op'], 'create');
+      expect(write.data['deleted_at'], isNotNull);
+      expect(write.data['deleted_at'], write.data['edited_at']);
+      final live = _plan([_create(occurrence())]).single.writes.single;
+      expect(live.data['deleted_at'], isNull);
+      final normal = _plan([
+        _create(expense('t2', amount: vnd(5)).copyWith(deletedAt: fixedMoment)),
+      ]).single.writes.single;
+      expect(normal.data['deleted_at'], isNull);
     });
   });
 

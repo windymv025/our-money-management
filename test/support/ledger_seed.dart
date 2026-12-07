@@ -5,6 +5,7 @@ import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
 import 'package:our_money/data/firestore/ledger_writer/private_zone_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/recurring_rule_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -13,6 +14,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -213,6 +215,26 @@ void seedTemplate(
     template,
     stamp: _stamp(template.id),
     createdBy: 'owner-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [rule] in the shared book of [householdId], or in the private zone
+/// of [membershipId] when given (Story 8.1).
+void seedRecurringRule(
+  MemoryLedgerServer server,
+  RecurringRule rule, {
+  String householdId = testHouseholdId,
+  String? membershipId,
+}) => server.serverWrite(
+  membershipId == null
+      ? _path(householdId, recurringRulesCollection, rule.id)
+      : 'households/$householdId/private/$membershipId/'
+            '$recurringRulesCollection/${rule.id}',
+  RecurringRuleDto.fromRule(
+    rule,
+    stamp: _stamp(rule.id),
+    createdBy: rule.createdBy.isEmpty ? 'owner-uid' : rule.createdBy,
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );

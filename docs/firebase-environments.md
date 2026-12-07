@@ -581,13 +581,14 @@ to the signed-in user, the household shown and their `active` membership);
 another household, another user or sign-out disposes it, which closes every
 listener and timer. Screens and reports will read only this store.
 
-- **Channels:** ten delta listeners, `households/{hid}/accounts`,
-  `/transactions`, `/account_groups`, `/categories`, `/history` and
-  `/templates` (shared book; groups since Story 3.4, categories since
-  Story 3.6, the edit history since Story 3.12, transaction templates
-  since Story 3.14), and `households/{hid}/private/{membershipId}/`
-  `accounts`, `transactions`, `transfer_sides` and `history` (the
-  signed-in member's private zone). No `limit`. An edit history entry's
+- **Channels:** delta listeners, `households/{hid}/accounts`,
+  `/transactions`, `/account_groups`, `/categories`, `/history`,
+  `/templates` and `/recurring_rules` (shared book; groups since Story 3.4,
+  categories since Story 3.6, the edit history since Story 3.12,
+  transaction templates since Story 3.14, recurring rules since Story 8.1),
+  and `households/{hid}/private/{membershipId}/` `accounts`,
+  `transactions`, `transfer_sides`, `history`, `templates` and
+  `recurring_rules` (the signed-in member's private zone). No `limit`. An edit history entry's
   `before` / `after` read as the transactions of its zone (`pf:` resolved
   the same way); an entry whose `after` cannot be read is left out and
   reported once (`LedgerReadError(history)`). The history channels count
@@ -848,6 +849,10 @@ read through the seventh sync channel, and never queried by a screen.
   delete. The app reads it with the household (`CurrentHousehold`); when
   off, the record form's pickers offer top-level categories only, and no
   transaction or category is written.
+  Story 8.4 adds `carry_over_enabled` (bool, "Chuyển số dư sang Kỳ sau",
+  off when missing), written the same way by the owner; the rules accept
+  either field (a bool) with `server_updated_at` and nothing else. It only
+  changes how the book works out its views; no transaction is written.
 - **Collapsed sections:** the "Đã ẩn" sections of S30 use the fixed keys
   `_hidden_categories_expense` and `_hidden_categories_income`, collapsed
   by default, kept like the collapsed account groups.
@@ -908,6 +913,151 @@ expanded window).
   (`permission-denied`, which the sync ignores), so that channel never
   loads and the ledger stays on its first load. `dev` gets it with the
   pipeline (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Recurring rules (Story 8.1)
+
+Binding decisions: spine AD-2, AD-3, AD-4, AD-6, AD-12, AD-20; Epic 8
+technical decisions. A recurring rule (Giao dịch định kỳ) is a template plus
+a schedule: it declares a fixed item (tuition, electricity) that repeats
+every N days, weeks, months or years. Story 8.1 only stores and manages the
+rules; Story 8.2 generates their transactions (below) and there is
+no upcoming list or "skip once" (Story 8.3). Rules are written only through
+`LedgerWriter` (a `RecurringRuleChange`, in the outbox, shown at once by the
+optimistic layer), read through two sync channels and never queried by a
+screen. S32 (`/household/recurring`, a Household hub row after the templates)
+lists them, the form is a root route (`/recurring/new`,
+`/recurring/edit/<id>`).
+
+- **Collections:** `households/{hid}/recurring_rules/{id}` (shared book) and
+  `households/{hid}/private/{membershipId}/recurring_rules/{id}` (private
+  zone). A rule lives in the private zone of the member who writes it when
+  its `account_id` or `to_account_id` is one of that member's private funds,
+  otherwise in the shared book. An edit that changes the zone soft-deletes
+  the old document and creates a new one (a new ID) in the other zone, in one
+  write. Account fields hold real IDs only, never a `pf:` alias. No other
+  member's private fund can be chosen: the app holds none, and the private
+  zone rules only let its holder read and write.
+- **Fields:** `id`, `kind` (`income`, `expense` or `transfer`, never
+  changes), `account_id` (the account of an income or expense, the source of
+  a transfer), `to_account_id` (the destination of a transfer, `null`
+  otherwise), `category_id` (`null` for a transfer), `amount` (a signed int
+  in minor units, never 0, above 0 for a transfer; required, unlike a
+  template) and `currency`, `note`, `tags`, `interval` (int, 1 to 999),
+  `unit` (`day`, `week`, `month` or `year`), `start_on` (`YYYY-MM-DD`),
+  `show_mode` (`on_day` or `from_period_start`), `effective_from`
+  (`YYYY-MM-DD`: the start day when created, the day of the change when the
+  schedule is edited), `version` (int, 1 when created, +1 each time the
+  schedule changes), `deleted_at`, `created_by`, `created_at` and the write
+  protocol fields. No name, no edit history, no trash, no restore in the
+  app. The DTO keeps fields it does not know. The editing of the schedule
+  (what applies from `effective_from`) is completed in Story 8.3.
+- **Who writes:** in the shared book the owner and editors whose writes are
+  not locked (`canRecord()`), for any rule, whoever made it; every active
+  member reads. In a private zone only its holder (`holdsZone()` to read,
+  `canWriteZone()` to write; the owner has no access to another member's
+  zone). Delete is soft (`deleted_at`); a real delete is refused.
+- **Rules:** create `canWrite && stampedWrite() && validCreate(id,
+  ['create']) && validKind() && validRecurringContent() &&
+  validRecurringRefs(true)` (`validZoneRecurringRefs(true)` in a zone);
+  update `canWrite && stampedWrite() && validChange(false) &&
+  versionKept() && validRecurringContent() && validRecurringRefs(false)`
+  (`kind` kept, `version` never goes down). `validRecurringContent` checks
+  the amount, the currency, the interval, the unit, the show mode, the two
+  days, the version and the kind-specific fields. Each account checked costs
+  one lookup in the shared book and two in a private zone, as for a template
+  (the writer counts the same). Tests: `test/rules/ledger.test.ts` (each
+  role, the wrong shapes, references, the zones, the version).
+- **Deploy:** the `firestore:rules` deploy with the `recurring_rules` rules
+  must reach a project before (or with) an app build that has the two
+  recurring channels: without the rules the listeners are refused
+  (`permission-denied`, which the sync ignores), so those channels never load
+  and the ledger stays on its first load. `dev` gets it with the pipeline
+  (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Recurring occurrences (Story 8.2)
+
+Binding decisions: spine AD-7, AD-12, AD-21; Epic 8 technical decisions. A
+background task on every device (`RecurringGenerator`, started from the root
+widget for a user who may record) makes the transactions that the live rules
+make due. It runs only after the channels it reads came from the server and
+under the device lock `ourmoney.{hid}.generate-recurring` (Web Locks on web),
+two seconds after each change of the ledger or the rules (changes in quick
+succession make one run). The user sees nothing of it; there is no Cloud
+Function.
+
+- **What it makes:** for each live rule, one transaction per occurrence day
+  from `effective_from` (never before `start_on`) up to today (`on_day`) or
+  the last day of the current period (`from_period_start`), at most 1000 new
+  ones per rule per run. Months and years count from the day of `start_on`; a
+  month without that day takes its last day. Each occurrence is its own batch
+  through `LedgerWriter`, with the ID `recurringOccurrenceId(rule_id, day)`
+  (UUID v5). An ID the device's snapshot has already, deleted ones included,
+  is left alone, so a deleted or skipped occurrence is never made again. A
+  rule is skipped when it is deleted, an account or the category cannot take
+  a new transaction, the amount is not in the account's currency, a needed
+  rate is missing, or it is a transfer between two currencies.
+- **New transaction fields** (all three kinds, `null` otherwise): `rule_id`,
+  `rule_version` (int, the version of the rule when generated),
+  `generated_by` (the uid on the device that generated it). A generated
+  transaction has `origin: recurring`, `occurred_on` the occurrence day,
+  `occurred_at` noon UTC of that day (sorting only), `created_by` the creator
+  of the rule (the one exception to "the writer stamps the caller as
+  `created_by`") and `updated_by` and `generated_by` the caller.
+- **Rules:** creating a transaction with `origin: recurring` (shared book
+  and private zone) needs `canRecord()` / `canWriteZone()`, `stampedWrite()`,
+  `write_op = create`, `id` = the document ID, `generated_by` = the caller,
+  and a rule named by `rule_id` that exists in the shared book or in the
+  caller's own private zone, is not deleted, has the same `kind`, whose
+  `version` equals `rule_version`, whose `created_by` equals the
+  transaction's `created_by`, and with `occurred_on >= effective_from`
+  (`validRecurringCreate`; 2 more lookups, counted by the writer as
+  `recurringRuleLookups`). Any other transaction has no `rule_id`,
+  `rule_version` or `generated_by`. On an edit these three never change
+  (`ruleFieldsKept`). Two devices that make the same occurrence send the same
+  ID: the second create finds the document and is refused, which
+  `LedgerWriter` counts as taken. Tests: `test/rules/ledger.test.ts`
+  (`recurring occurrences (Story 8.2)`), `test/domain/recurring/`.
+- **Deploy:** the `firestore:rules` deploy must reach a project before (or
+  with) an app build that generates: without the new rules the creates are
+  refused and show as sync issues. `dev` gets it with the pipeline; `prod`
+  only on purpose (Ask Vuong).
+
+## Upcoming, skipped and edited occurrences (Story 8.3)
+
+Binding decisions: Epic 8 technical decisions. S32 lists "Lần lặp sắp tới"
+under the rules: `upcomingOccurrences(snapshot, today, perRule: 3)` is a pure
+function (nothing is stored) that gives, for each live rule of the member's
+snapshot (so never a rule of another member's private fund), the first days
+on or after today and `effective_from` that have no transaction yet, deleted
+ones included, looking at most 5 years ahead, sorted by day then rule ID.
+Viewers see it without buttons.
+
+- **Skip this one:** `SkipRecurringOccurrence` creates the transaction of the
+  occurrence (same ID as generation, `recurringOccurrenceId`) already deleted:
+  `TransactionChange.create` of a `recurring` transaction with a `deletedAt`
+  is written with `deleted_at` = `edited_at`. No device generates it again
+  (the ID exists), its period shows nothing, the next periods are untouched.
+  It has the full content, so restoring it from the trash undoes the skip.
+  Another device that skipped first is a success (same ID).
+- **Edit this one:** `EditRecurringOccurrence` creates the live transaction
+  of the occurrence with the amount and note given (same currency, not 0, above
+  0 for a transfer) and the rule's `rule_version`; the other occurrences keep
+  the rule's content. Both use cases refuse (`InvalidDataFailure`, nothing
+  written) a day that is not an occurrence of a live rule, an occurrence that
+  has a transaction, or a rule that cannot generate.
+- **Rules:** `validRecurringCreate` now allows `deleted_at == null` or
+  `deleted_at == edited_at` (the stub of a skipped occurrence); every other
+  condition of Story 8.2 is unchanged, and a transaction that is not
+  recurring is still never created with `deleted_at`. Tests:
+  `test/rules/ledger.test.ts` (`recurring occurrences (Story 8.2)`, the
+  skipped-occurrence cases), `test/domain/recurring/`.
+- **Schedule edits:** unchanged from Story 8.1 (`version` + 1 and
+  `effective_from` = today when the schedule changes; transactions already
+  made keep their ID and `rule_version`), now covered by a test.
+- **Deploy:** the `firestore:rules` change must reach a project before (or
+  with) an app build that skips: without it the skip create is refused and
+  shows as a sync issue. `dev` gets it with the pipeline; `prod` only on
+  purpose (Ask Vuong).
 
 ## Note suggestions (Story 3.15)
 

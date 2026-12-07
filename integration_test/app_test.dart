@@ -66,6 +66,8 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/period/period.dart';
 import 'package:our_money/domain/period/report_range.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
+import 'package:our_money/domain/recurring/recurring_use_cases.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/account_expenses.dart';
 import 'package:our_money/domain/reports/balances.dart';
@@ -133,6 +135,8 @@ import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/record_fields.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
+import 'package:our_money/presentation/recurring/recurring_screen.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/color_theme_screen.dart';
@@ -964,6 +968,21 @@ void main() {
     // chip on Home in at most 3 actions, then the template edited and
     // deleted; it ends on the hub.
     await _templates(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 8.1: a monthly recurring expense made on S32, its schedule
+    // edited (version 2) and then deleted; it ends on the hub.
+    await _recurring(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 8.2: a rule whose start day has passed makes its transactions on
+    // its own, with no step by the user; it ends on the hub.
+    await _recurringGeneration(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
+    // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
+    // dialog and off again; it ends on the hub.
+    await _carryOver(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
     // Story 3.15: the note of that expense became a note suggestion on the
@@ -1858,7 +1877,8 @@ const List<String> _viIncomeCategories = [
 ];
 
 /// Expects the household hub (S20): "Thành viên & Lời mời", "Cài đặt Hộ",
-/// "Tài khoản tiền", "Quỹ", "Danh mục", then "Cài đặt".
+/// "Tài khoản tiền", "Quỹ", "Danh mục", "Mẫu giao dịch", "Giao dịch định
+/// kỳ", "Thùng rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.household);
@@ -1875,6 +1895,7 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
       l10n.navFunds,
       l10n.navCategories,
       l10n.navTemplates,
+      l10n.navRecurring,
       l10n.navTrash,
       l10n.navSettings,
     ],
@@ -8264,6 +8285,405 @@ Future<void> _templates(
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
   router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.1, from the hub: Hộ › Giao dịch định kỳ is empty (`27a`); "Tạo
+/// giao dịch định kỳ" makes a monthly expense of 2.000.000 in the first
+/// expense category on "Ví E2E" (`27b`); S32 lists it with its schedule
+/// (`27c`) and the server has the `recurring_rules` document with version 1
+/// and `effective_from` = the start day. Its schedule edited to every week
+/// (`27d`) takes version 2 and `effective_from` = today; "Xoá" asks first
+/// (`27e`) and S32 is empty again, the server has `deleted_at`. Ends on the
+/// hub.
+Future<void> _recurring(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now()).iso;
+  final walletId = store.current.snapshot.accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      )
+      .id;
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  final categories = find.byType(CategoryPickerSheet);
+  final accounts = find.byType(AccountPickerSheet);
+  Future<void> choose(Finder sheet, String name) =>
+      _tap(tester, find.descendant(of: sheet, matching: find.text(name)));
+
+  // 1. Hộ › Giao dịch định kỳ: no rule yet.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navRecurring),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  expect(router.state.uri.path, AppRoutes.recurring);
+  expect(find.text(l10n.recurringEmptyBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '27a-recurring-empty');
+
+  // 2. "Tạo giao dịch định kỳ": the amount, the category and the account;
+  // every month, on the day, from today.
+  await _tap(tester, find.byKey(const ValueKey('recurring-create')));
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  expect(find.text(l10n.recurringFormNewTitle), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-amount')));
+  for (final key in [
+    AmountKey.ofDigit(2),
+    AmountKey.tripleZero,
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-category')));
+  await _pumpUntilFound(tester, categories);
+  await choose(categories, _viExpenseCategories[0]);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-account')));
+  await _pumpUntilFound(tester, accounts);
+  await choose(accounts, 'Ví E2E');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '27b-recurring-form');
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-save')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  final rule = store.current.snapshot.recurringRules.singleWhere(
+    (rule) => rule.deletedAt == null,
+  );
+  final row = find.byKey(ValueKey('recurring-row-${rule.id}'));
+  await _pumpUntilFound(tester, row);
+  await takeScreenshot(binding, tester, '27c-recurring-list');
+
+  // Story 8.3: the coming occurrences show under the rules; one is skipped
+  // and a snackbar says so.
+  expect(find.text(l10n.recurringUpcomingTitle), findsOneWidget);
+  final skipButton = find.byWidgetPredicate((widget) {
+    final key = widget.key;
+    return key is ValueKey<String> && key.value.startsWith('recurring-skip-');
+  });
+  expect(skipButton, findsWidgets);
+  await _tap(tester, skipButton.first);
+  await _pumpUntilFound(tester, find.text(l10n.recurringOccurrenceSkipped));
+  await takeScreenshot(binding, tester, '27f-recurring-skipped');
+
+  // Story 8.3: "Sửa lần này" on the next one saves its own note; the rule
+  // stays as it was. The made transaction is taken out again afterwards.
+  final editButton = find.byWidgetPredicate((widget) {
+    final key = widget.key;
+    return key is ValueKey<String> &&
+        key.value.startsWith('recurring-edit-occurrence-');
+  });
+  expect(editButton, findsWidgets);
+  await _tap(tester, editButton.first);
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('recurring-occurrence-note')),
+  );
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('recurring-occurrence-note')),
+    'E2E one time',
+  );
+  await takeScreenshot(binding, tester, '27g-recurring-edit-occurrence');
+  await _tap(tester, find.byKey(const ValueKey('recurring-occurrence-save')));
+  List<Transaction> oneTime() => [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.ruleId == rule.id &&
+          transaction.note == 'E2E one time' &&
+          transaction.deletedAt == null)
+        transaction,
+  ];
+  await _pumpUntil(
+    tester,
+    () =>
+        oneTime().isNotEmpty ||
+        find.text(l10n.recurringOccurrenceError).evaluate().isNotEmpty,
+  );
+  expect(find.text(l10n.recurringOccurrenceError), findsNothing);
+  final occurrenceWriter = container.read(ledgerWriterProvider)!;
+  for (final transaction in oneTime()) {
+    final result = await occurrenceWriter.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
+  await _pumpUntil(tester, () => oneTime().isEmpty);
+
+  Future<Map<String, Map<String, Object?>>> serverRuleWhere(
+    bool Function(Map<String, Map<String, Object?>> fields) test,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'recurring_rules', 1);
+      final found = docs.where(
+        (doc) => doc['id']?['stringValue'] == rule.id && test(doc),
+      );
+      if (found.isNotEmpty) return found.first;
+      if (DateTime.now().isAfter(deadline)) {
+        fail('The rule ${rule.id} never matched on the server');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  // The server has the rule in the shared book.
+  final stored = await serverRuleWhere((_) => true);
+  expect(stored['kind']?['stringValue'], 'expense');
+  expect(stored['amount']?['integerValue'], '2000000');
+  expect(stored['currency']?['stringValue'], 'VND');
+  expect(stored['account_id']?['stringValue'], walletId);
+  expect(stored['category_id']?['stringValue'], categoryId);
+  expect(stored['interval']?['integerValue'], '1');
+  expect(stored['unit']?['stringValue'], 'month');
+  expect(stored['show_mode']?['stringValue'], 'on_day');
+  expect(stored['start_on']?['stringValue'], today);
+  expect(stored['effective_from']?['stringValue'], today);
+  expect(stored['version']?['integerValue'], '1');
+  expect(stored['created_by']?['stringValue'], uid);
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 3. The schedule edited to every week: version 2, effective today.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  expect(find.text(l10n.recurringFormEditTitle), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-unit-week')));
+  await takeScreenshot(binding, tester, '27d-recurring-edit');
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-save')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  final edited = await serverRuleWhere(
+    (doc) => doc['version']?['integerValue'] == '2',
+  );
+  expect(edited['unit']?['stringValue'], 'week');
+  expect(edited['effective_from']?['stringValue'], today);
+  expect(edited['start_on']?['stringValue'], today);
+  expect(edited['write_op']?['stringValue'], 'update');
+
+  // 4. "Xoá" asks first; confirmed, S32 is empty again and the server has
+  // `deleted_at`.
+  await _tap(tester, row);
+  await _pumpUntilFound(tester, find.byType(RecurringFormScreen));
+  await _tap(tester, find.byKey(const ValueKey('recurring-form-delete')));
+  await _pumpUntilFound(tester, find.text(l10n.recurringDeleteTitle));
+  expect(find.text(l10n.recurringDeleteBody), findsOneWidget);
+  await takeScreenshot(binding, tester, '27e-recurring-delete');
+  await _tap(tester, find.byKey(const ValueKey('recurring-delete-confirm')));
+  await _pumpUntilFound(tester, find.byType(RecurringBody));
+  await _pumpUntil(tester, () => row.evaluate().isEmpty);
+  expect(find.text(l10n.recurringEmptyBody), findsOneWidget);
+  final deleted = await serverRuleWhere(
+    (doc) => doc['deleted_at']?.containsKey('timestampValue') ?? false,
+  );
+  expect(deleted['write_op']?['stringValue'], 'delete');
+
+  // The background task may have made today's occurrence before the rule
+  // went; it leaves the balances the later steps read.
+  final madeByRule = [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.ruleId == rule.id && transaction.deletedAt == null)
+        transaction,
+  ];
+  final ruleWriter = container.read(ledgerWriterProvider)!;
+  for (final transaction in madeByRule) {
+    final result = await ruleWriter.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
+
+  // Back to the hub.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.2: a monthly rule on "Ví E2E" that started two months and a bit
+/// ago is saved; with no step by the user, the background task makes its
+/// transactions (`origin: recurring`, one per due day, each with its own
+/// `occurred_on`, `rule_id`, `rule_version` 1 and the user as `generated_by`
+/// and `created_by`) and the server has them (`27f`). The rule is deleted
+/// and the transactions soft-deleted afterwards, so the balances the later
+/// steps read stay as they were. Ends on the hub.
+Future<void> _recurringGeneration(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final uid = FirebaseAuth.instance.currentUser!.uid;
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final walletId = store.current.snapshot.accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      )
+      .id;
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  // Day 1 of the month two months back: at least two occurrences are due.
+  final startOn = CalendarDay(today.year, today.month - 2, 1);
+  final saved = await container
+      .read(recurringRuleUseCasesProvider)!
+      .save(
+        snapshot: store.current.snapshot,
+        draft: RecurringRuleDraft(
+          kind: TransactionKind.expense,
+          amount: const Money(1000, 'VND'),
+          accountId: walletId,
+          categoryId: categoryId,
+          interval: 1,
+          unit: RecurrenceUnit.month,
+          startOn: startOn,
+        ),
+      );
+  expect(saved.isOk, isTrue);
+  final rule = store.current.snapshot.recurringRules.singleWhere(
+    (rule) => rule.deletedAt == null,
+  );
+
+  // The user does nothing: the background task generates after its delay.
+  List<Transaction> generated() => [
+    for (final transaction in store.current.snapshot.transactions)
+      if (transaction.origin == TransactionOrigin.recurring &&
+          transaction.deletedAt == null)
+        transaction,
+  ];
+  await _pumpUntil(tester, () => generated().length >= 3);
+  await takeScreenshot(binding, tester, '27f-recurring-generated');
+  final days = {for (final t in generated()) t.occurredOn.iso};
+  expect(days.contains(startOn.iso), isTrue);
+  expect(days.every((day) => day.endsWith('-01')), isTrue);
+  for (final transaction in generated()) {
+    expect(transaction.createdBy, uid);
+  }
+
+  // The server has them with the rule fields.
+  final docs = await _readLedgerDocs(householdId, 'transactions', 1);
+  final fromRule = docs.where(
+    (doc) => doc['rule_id']?['stringValue'] == rule.id,
+  );
+  expect(fromRule.length, greaterThanOrEqualTo(3));
+  for (final doc in fromRule) {
+    expect(doc['origin']?['stringValue'], 'recurring');
+    expect(doc['rule_version']?['integerValue'], '1');
+    expect(doc['generated_by']?['stringValue'], uid);
+    expect(doc['created_by']?['stringValue'], uid);
+  }
+
+  // Clean up: no more occurrences, and the made ones out of the balances.
+  final removed = await container
+      .read(recurringRuleUseCasesProvider)!
+      .delete(snapshot: store.current.snapshot, ruleId: rule.id);
+  expect(removed.isOk, isTrue);
+  final writer = container.read(ledgerWriterProvider)!;
+  for (final transaction in generated()) {
+    final result = await writer.write([
+      LedgerOperation(TransactionChange.delete(transaction)),
+    ]);
+    expect(result.isOk, isTrue);
+  }
+  await _pumpUntil(tester, () => generated().isEmpty);
+
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 8.4, from the hub: S23's "Chuyển số dư sang Kỳ sau" is off; turning
+/// it on asks first (`29a`), "Đổi" saves it to `settings/display` on the
+/// server, and the book shows no error (`29b`); turning it off asks again
+/// and the server has `false`. Ends on the hub.
+Future<void> _carryOver(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  final carry = find.byKey(const ValueKey('household-settings-carry-over'));
+  expect(tester.widget<SwitchListTile>(carry).value, isFalse);
+
+  Future<void> change({required bool enabled}) async {
+    await _tap(tester, carry);
+    await _pumpUntilFound(
+      tester,
+      find.byKey(householdSettingsCarryOverConfirmKey),
+    );
+    if (enabled) {
+      await takeScreenshot(binding, tester, '29a-carry-over-confirm');
+    }
+    await _tap(tester, find.text(l10n.householdSettingsChange));
+    await _pumpUntil(
+      tester,
+      () => tester.widget<SwitchListTile>(carry).value == enabled,
+    );
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final docs = await _readLedgerDocs(householdId, 'settings', 1);
+      final landed = docs.any(
+        (doc) => doc['carry_over_enabled']?['booleanValue'] == enabled,
+      );
+      if (landed) break;
+      expect(DateTime.now().isBefore(deadline), isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  await change(enabled: true);
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  container.read(routerProvider).go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await takeScreenshot(binding, tester, '29b-carry-over-book');
+  container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(HubLinkRow),
+      matching: find.text(l10n.navHouseholdSettings),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(HouseholdSettingsBody));
+  await change(enabled: false);
+
+  container.read(routerProvider).go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 

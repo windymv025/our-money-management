@@ -163,6 +163,7 @@ final class CurrentHousehold {
     this.weekStartDay = defaultWeekStartDay,
     this.mainCurrency = defaultMainCurrency,
     this.subcategoriesEnabled = true,
+    this.carryOverEnabled = false,
   });
 
   /// The household (`hid`).
@@ -200,6 +201,11 @@ final class CurrentHousehold {
   /// `settings/display.subcategories_enabled`); on by default.
   final bool subcategoriesEnabled;
 
+  /// Whether the book carries the remaining of each period into the next
+  /// ("Chuyển số dư sang Kỳ sau", FR-54, `settings/display.carry_over_enabled`);
+  /// off by default. A report setting only: no transaction is written.
+  final bool carryOverEnabled;
+
   @override
   bool operator ==(Object other) =>
       other is CurrentHousehold &&
@@ -210,7 +216,8 @@ final class CurrentHousehold {
       other.periodStartDay == periodStartDay &&
       other.weekStartDay == weekStartDay &&
       other.mainCurrency == mainCurrency &&
-      other.subcategoriesEnabled == subcategoriesEnabled;
+      other.subcategoriesEnabled == subcategoriesEnabled &&
+      other.carryOverEnabled == carryOverEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -222,6 +229,7 @@ final class CurrentHousehold {
     weekStartDay,
     mainCurrency,
     subcategoriesEnabled,
+    carryOverEnabled,
   );
 
   // The name is user data: kept out of logs.
@@ -267,6 +275,7 @@ CurrentHousehold? currentHouseholdFrom({
   final weekStartDay = period?['week_start_day'];
   final mainCurrency = currency?['main_currency'];
   final subcategories = display?['subcategories_enabled'];
+  final carryOver = display?['carry_over_enabled'];
   return CurrentHousehold(
     id: householdId,
     name: name,
@@ -283,5 +292,6 @@ CurrentHousehold? currentHouseholdFrom({
         ? mainCurrency
         : defaultMainCurrency,
     subcategoriesEnabled: subcategories is! bool || subcategories,
+    carryOverEnabled: carryOver == true,
   );
 }

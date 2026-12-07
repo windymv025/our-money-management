@@ -45,7 +45,8 @@ typedef InviteCall = ({String code, bool join});
 /// A household named [name] where the user has [role] (locked when
 /// [writeLocked]), with periods from day [periodStartDay], weeks from
 /// [weekStartDay], [mainCurrency] and subcategories on unless
-/// [subcategoriesEnabled] is false.
+/// [subcategoriesEnabled] is false and carry-over off unless
+/// [carryOverEnabled].
 CurrentHousehold testHousehold({
   String id = testHouseholdId,
   String name = testHouseholdName,
@@ -55,6 +56,7 @@ CurrentHousehold testHousehold({
   int weekStartDay = defaultWeekStartDay,
   String mainCurrency = defaultMainCurrency,
   bool subcategoriesEnabled = true,
+  bool carryOverEnabled = false,
 }) => CurrentHousehold(
   id: id,
   name: name,
@@ -64,6 +66,7 @@ CurrentHousehold testHousehold({
   weekStartDay: weekStartDay,
   mainCurrency: mainCurrency,
   subcategoriesEnabled: subcategoriesEnabled,
+  carryOverEnabled: carryOverEnabled,
 );
 
 /// The membership of [uid] in [household], active unless [status] says

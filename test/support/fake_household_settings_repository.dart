@@ -33,6 +33,9 @@ class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
   /// Every [setSubcategoriesEnabled] call, in order.
   final List<SubcategoriesCall> calls = [];
 
+  /// Every [setCarryOverEnabled] call, in order.
+  final List<SubcategoriesCall> carryOverCalls = [];
+
   /// Every [setPeriodStartDay] call, in order.
   final List<DayCall> periodStartDayCalls = [];
 
@@ -51,6 +54,18 @@ class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
     return _apply(
       householdId,
       (household) => _with(household, subcategoriesEnabled: enabled),
+    );
+  }
+
+  @override
+  Future<Result<void, Failure>> setCarryOverEnabled(
+    String householdId, {
+    required bool enabled,
+  }) {
+    carryOverCalls.add((householdId: householdId, enabled: enabled));
+    return _apply(
+      householdId,
+      (household) => _with(household, carryOverEnabled: enabled),
     );
   }
 
@@ -108,6 +123,7 @@ class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
     int? periodStartDay,
     int? weekStartDay,
     bool? subcategoriesEnabled,
+    bool? carryOverEnabled,
   }) => CurrentHousehold(
     id: household.id,
     name: household.name,
@@ -118,5 +134,6 @@ class FakeHouseholdSettingsRepository implements HouseholdSettingsRepository {
     mainCurrency: household.mainCurrency,
     subcategoriesEnabled:
         subcategoriesEnabled ?? household.subcategoriesEnabled,
+    carryOverEnabled: carryOverEnabled ?? household.carryOverEnabled,
   );
 }

@@ -10,6 +10,7 @@ import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/sync/sync_issues.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -39,6 +40,7 @@ import 'package:our_money/presentation/household/household_settings_screen.dart'
 import 'package:our_money/presentation/household/members_screen.dart';
 import 'package:our_money/presentation/record/record_form_screen.dart';
 import 'package:our_money/presentation/record/record_pickers.dart';
+import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -549,6 +551,57 @@ void main() {
             }
           }
           expect(find.byType(TemplateFormScreen), findsOneWidget);
+        });
+
+        testWidgets('S32 with rules and the recurring rule form on the '
+            'transfer tab and editing (Story 8.1)', (tester) async {
+          final server = MemoryLedgerServer();
+          seedAccount(
+            server,
+            account('W', name: 'Ví tiền mặt của cả gia đình'),
+          );
+          seedAccount(server, account('B', name: 'Tài khoản ngân hàng chính'));
+          seedCategory(
+            server,
+            category('F', name: 'Học phí trường quốc tế cho cả hai bé'),
+          );
+          seedRecurringRule(
+            server,
+            recurringRule(
+              'R1',
+              amount: vnd(1234567890),
+              accountId: 'W',
+              categoryId: 'F',
+              interval: 999,
+              showMode: RecurrenceShowMode.fromPeriodStart,
+            ),
+          );
+          seedRecurringRule(
+            server,
+            recurringRule(
+              'R2',
+              kind: TransactionKind.transfer,
+              accountId: 'B',
+              toAccountId: 'W',
+              startOn: CalendarDay(2026, 2, 10),
+            ),
+          );
+          await pumpAt(
+            tester,
+            location: '/household/recurring',
+            ledger: MemoryLedgerBackend(server),
+          );
+          expect(tester.takeException(), isNull);
+          for (final location in [
+            '/recurring/edit/R1',
+            '/recurring/edit/R2',
+            '/recurring/new',
+          ]) {
+            routerOf(tester).go(location);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: location);
+          }
+          expect(find.byType(RecurringFormScreen), findsOneWidget);
         });
 
         testWidgets('S25 for a debit card, with its field errors '

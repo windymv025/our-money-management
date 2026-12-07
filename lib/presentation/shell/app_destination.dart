@@ -35,6 +35,10 @@ enum AppDestination {
   /// expanded windows it opens from Settings, like the trash.
   templates('/household/templates', Symbols.bolt_rounded),
 
+  /// Recurring transactions (S32, Story 8.1). Not a sidebar item: on
+  /// expanded windows it opens from Settings, like the templates.
+  recurring('/household/recurring', Symbols.event_repeat_rounded),
+
   /// Household and members.
   householdMembers('/household/members', Symbols.people_rounded),
 
@@ -105,6 +109,7 @@ enum AppDestination {
     funds => l10n.navFunds,
     categories => l10n.navCategories,
     templates => l10n.navTemplates,
+    recurring => l10n.navRecurring,
     householdMembers => l10n.navHouseholdMembers,
     householdSettings => l10n.navHouseholdSettings,
     trash => l10n.navTrash,
@@ -128,6 +133,7 @@ enum AppDestination {
     funds => l10n.emptyFundsTitle,
     categories => l10n.emptyCategoriesTitle,
     templates => l10n.templatesEmptyTitle,
+    recurring => l10n.recurringEmptyTitle,
     householdMembers => l10n.emptyHouseholdMembersTitle,
     householdSettings => l10n.emptyHouseholdSettingsTitle,
     trash => l10n.trashEmptyTitle,
@@ -144,6 +150,7 @@ enum AppDestination {
     funds => l10n.emptyFundsBody,
     categories => l10n.emptyCategoriesBody,
     templates => l10n.templatesEmptyBody,
+    recurring => l10n.recurringEmptyBody,
     householdMembers => l10n.emptyHouseholdMembersBody,
     householdSettings => l10n.emptyHouseholdSettingsBody,
     trash => l10n.trashEmptyBody,
@@ -155,7 +162,8 @@ enum AppDestination {
 /// the destination whose path is the longest prefix of [location], whole
 /// segments only. The household hub (`/household`) and household settings
 /// have no sidebar item of their own and select
-/// [AppDestination.householdMembers]; the trash and the templates select
+/// [AppDestination.householdMembers]; the trash, the templates and the
+/// recurring transactions select
 /// [AppDestination.settings], where it opens from. `null` when no
 /// destination matches (such as the splash route).
 AppDestination? sidebarDestinationFor(String location) {
@@ -172,7 +180,9 @@ AppDestination? sidebarDestinationFor(String location) {
   return switch (best) {
     AppDestination.household ||
     AppDestination.householdSettings => AppDestination.householdMembers,
-    AppDestination.trash || AppDestination.templates => AppDestination.settings,
+    AppDestination.trash ||
+    AppDestination.templates ||
+    AppDestination.recurring => AppDestination.settings,
     _ => best,
   };
 }

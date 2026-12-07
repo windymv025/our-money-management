@@ -22,6 +22,7 @@ import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/book/carry_over_row.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -168,6 +169,16 @@ class BookBody extends ConsumerWidget {
     final filterable = expanded || view.mode == BookViewMode.day;
     final results = filterable ? view.results : null;
     final shownDays = results ?? view.days;
+    // Only "Ngày", "Lịch" and "Tổng kết" of a compact window carry the
+    // remaining over: not S14 (the table), not a search or its results.
+    final carryOver = expanded || results != null ? null : view.carryOver;
+    final carryRow = carryOver == null
+        ? null
+        : CarryOverRow(
+            minor: carryOver,
+            currency: view.currency,
+            language: language,
+          );
     final Widget? card;
     if (results == null) {
       card = PeriodCard(
@@ -178,6 +189,7 @@ class BookBody extends ConsumerWidget {
         expense: view.expense,
         showDayOfPeriod: view.showsDayOfPeriod,
         remainingInPeriod: view.kind == ReportRangeKind.period,
+        carryOver: carryOver,
       );
     } else if (!expanded) {
       card = PeriodCard(
@@ -211,6 +223,10 @@ class BookBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.spaceSm),
         ],
         ?card,
+        if (carryRow != null) ...[
+          const SizedBox(height: AppSpacing.spaceSm),
+          carryRow,
+        ],
       ],
     );
     final rowFocus = RowFocusGroup.maybeOf(context)

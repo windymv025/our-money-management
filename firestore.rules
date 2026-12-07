@@ -354,7 +354,8 @@ service cloud.firestore {
       // (`start_day`, 1 to 28, and from Story 4.1 `week_start_day`, 1 =
       // Monday to 7 = Sunday as Dart numbers the weekdays, missing meaning
       // Monday), `currency` (`main_currency`) and `display`
-      // (`subcategories_enabled`, Story 3.6). The `createHousehold` Command
+      // (`subcategories_enabled`, Story 3.6, and `carry_over_enabled`, Story
+      // 8.4, both bool). The `createHousehold` Command
       // creates `period` and `currency`; afterwards only the owner changes
       // them, one known field at a time, with `server_updated_at`. `display`
       // has no document until the owner first changes it, so the owner may
@@ -367,8 +368,13 @@ service cloud.firestore {
           && stampedNow()
           && settingId == 'display'
           && request.resource.data.keys()
-            .hasOnly(['subcategories_enabled', 'server_updated_at'])
-          && request.resource.data.subcategories_enabled is bool;
+            .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
+          && request.resource.data.keys()
+            .hasAny(['subcategories_enabled', 'carry_over_enabled'])
+          && (!('subcategories_enabled' in request.resource.data)
+            || request.resource.data.subcategories_enabled is bool)
+          && (!('carry_over_enabled' in request.resource.data)
+            || request.resource.data.carry_over_enabled is bool);
 
         allow update: if isHouseholdOwner(hid)
           && stampedNow()
@@ -388,8 +394,12 @@ service cloud.firestore {
               && request.resource.data.main_currency in ['VND', 'USD', 'EUR'])
             || (settingId == 'display'
               && changedKeys()
-                .hasOnly(['subcategories_enabled', 'server_updated_at'])
-              && request.resource.data.subcategories_enabled is bool));
+                .hasOnly(['subcategories_enabled', 'carry_over_enabled', 'server_updated_at'])
+              && changedKeys().hasAny(['subcategories_enabled', 'carry_over_enabled'])
+              && (!('subcategories_enabled' in request.resource.data)
+                || request.resource.data.subcategories_enabled is bool)
+              && (!('carry_over_enabled' in request.resource.data)
+                || request.resource.data.carry_over_enabled is bool)));
       }
 
       // Secondary currencies (Story 7.8; AD-10): one document per currency,
@@ -443,7 +453,9 @@ service cloud.firestore {
       // (`account_id`, and `to_account_id` of a transfer); it never holds a
       // `pf:` alias. A template of a private zone (Story 6.2) costs up to 2
       // more per account ID instead (`existsAfter` in the zone, then in the
-      // shared book), so the writer counts 2 per account ID for it. The
+      // shared book), so the writer counts 2 per account ID for it. A
+      // recurring rule (Story 8.1) costs the same as a template: 1 per
+      // account ID in the shared book, 2 in a private zone. The
       // writer counts those on every create and update, since only the
       // server knows whether an update changes an account field. An edit
       // history entry costs 1 more (`getAfter` of its
@@ -828,6 +840,138 @@ service cloud.firestore {
           && validNoteAndTags(data);
       }
 
+      // A recurring rule (Story 8.1): `amount` a non-zero int (above zero
+      // for a transfer) of `currency` (an ISO 4217 code); `interval` an int
+      // from 1 to 999, `unit` one of day, week, month, year; `show_mode`
+      // `on_day` or `from_period_start`; `start_on` and `effective_from`
+      // `YYYY-MM-DD` days; `version` an int of at least 1; income and
+      // expense have a category and no destination, a transfer a
+      // destination other than its source and no category.
+      function validRecurringContent() {
+        let data = request.resource.data;
+        let day = '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$';
+        let amount = data.get('amount', null);
+        let category = data.get('category_id', null);
+        let to = data.get('to_account_id', null);
+        return amount is int && amount != 0
+          && amount <= 9007199254740991 && amount >= -9007199254740991
+          && (data.kind != 'transfer' || amount > 0)
+          && isCurrency(data.get('currency', null))
+          && data.get('account_id', null) is string
+          && data.account_id.size() > 0
+          && data.get('interval', null) is int
+          && data.interval >= 1 && data.interval <= 999
+          && data.get('unit', null) in ['day', 'week', 'month', 'year']
+          && data.get('show_mode', null) in ['on_day', 'from_period_start']
+          && data.get('start_on', null) is string
+          && data.start_on.matches(day)
+          && data.get('effective_from', null) is string
+          && data.effective_from.matches(day)
+          && data.get('version', null) is int
+          && data.version >= 1
+          && (data.kind == 'transfer'
+            ? (category == null && to is string && to != data.account_id)
+            : (category is string && category.size() > 0 && to == null))
+          && validNoteAndTags(data);
+      }
+
+      // A rule's `version` never goes down on an update.
+      function versionKept() {
+        return request.resource.data.get('version', 0)
+          >= resource.data.get('version', 0);
+      }
+
+      // The account fields of a recurring rule (Story 8.1), checked when it
+      // is created or when they change: real accounts of
+      // `households/{hid}/accounts` only, never a `pf:` alias.
+      function validRecurringRefs(isNew) {
+        let data = request.resource.data;
+        let accountChanged = isNew
+          || data.get('account_id', null) != resource.data.get('account_id', null);
+        let toChanged = isNew
+          || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+        return (!accountChanged || accountExists(data.get('account_id', null)))
+          && (data.kind == 'transfer'
+            ? (!toChanged || accountExists(data.get('to_account_id', null)))
+            : data.get('to_account_id', null) == null);
+      }
+
+      // The fields a transaction generated from a recurring rule carries
+      // (Story 8.2): `rule_id`, `rule_version` and `generated_by`. Every
+      // other transaction has none of them (absent or null).
+      function noRuleFields() {
+        let data = request.resource.data;
+        return data.get('rule_id', null) == null
+          && data.get('rule_version', null) == null
+          && data.get('generated_by', null) == null;
+      }
+
+      function isRecurringOrigin() {
+        return request.resource.data.get('origin', 'normal') == 'recurring';
+      }
+
+      // A recurring transaction has the rule fields; any other has none.
+      function ruleFieldsFitOrigin() {
+        return isRecurringOrigin() || noRuleFields();
+      }
+
+      // `rule_id`, `rule_version` and `generated_by` never change on an
+      // existing transaction.
+      function ruleFieldsKept() {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return data.get('rule_id', null) == stored.get('rule_id', null)
+          && data.get('rule_version', null) == stored.get('rule_version', null)
+          && data.get('generated_by', null) == stored.get('generated_by', null);
+      }
+
+      // Whether [rule] (a recurring rule document) lets the transaction being
+      // created exist: it is alive, of the same kind, the transaction's day
+      // is not before its `effective_from`, its `rule_version` is the
+      // rule's, and its creator is the rule's creator.
+      function ruleAllows(rule) {
+        let data = request.resource.data;
+        return rule.data.get('deleted_at', null) == null
+          && rule.data.kind == data.kind
+          && data.occurred_on >= rule.data.effective_from
+          && data.rule_version == rule.data.version
+          && data.created_by == rule.data.created_by;
+      }
+
+      // A transaction generated from a recurring rule (Story 8.2), created
+      // by the device of any member who may record in this zone (the caller
+      // checks that): it names a rule that is alive, in the shared book or
+      // in the caller's own private zone ([callerMembershipId]); the rule
+      // fixes `created_by` (not the caller), the caller is `generated_by`.
+      // It may be created already deleted, with `deleted_at == edited_at`:
+      // the stub of a skipped occurrence (Story 8.3).
+      function validRecurringCreate(docId, callerMembershipId) {
+        let data = request.resource.data;
+        let shared = /databases/$(database)/documents/households/$(hid)/recurring_rules/$(data.rule_id);
+        let zone = /databases/$(database)/documents/households/$(hid)/private/$(callerMembershipId)/recurring_rules/$(data.rule_id);
+        return data.write_op == 'create'
+          && data.id == docId
+          && data.created_at is timestamp
+          && (data.get('deleted_at', null) == null
+            || data.deleted_at == data.edited_at)
+          && data.get('moved', null) == null
+          && data.get('rule_id', null) is string
+          && data.rule_id.matches('^[^/:]+$')
+          && data.get('rule_version', null) is int
+          && data.generated_by == request.auth.uid
+          && data.created_by is string
+          && ((exists(shared) && ruleAllows(get(shared)))
+            || (exists(zone) && ruleAllows(get(zone))));
+      }
+
+      // The creation of a transaction: a recurring one as above, any other
+      // by the caller as its creator and with no rule fields.
+      function validNewTransaction(docId, callerMembershipId) {
+        return isRecurringOrigin()
+          ? validRecurringCreate(docId, callerMembershipId)
+          : (validCreate(docId, ['create']) && noRuleFields());
+      }
+
       // An installment plan (Story 7.3): `n` an int from 2 to 60,
       // `part_amount` a positive int of `currency` (an ISO 4217 code),
       // `start_cycle` a `YYYY-MM-DD` day, `settle_cycle` (Story 7.4, an
@@ -1041,7 +1185,8 @@ service cloud.firestore {
       match /transactions/{transactionId} {
         allow get, list: if isActiveMember(hid);
         allow create: if canRecord() && stampedWrite()
-          && validCreate(transactionId, ['create'])
+          && validNewTransaction(transactionId,
+            myMember().get('membership_id', '-'))
           && validKind()
           && validTransactionContent()
           && validOrigin(true)
@@ -1051,6 +1196,7 @@ service cloud.firestore {
           && validSharedRefs(true);
         allow update: if canRecord() && stampedWrite()
           && (((validChange(false) || isFeeRecreate())
+              && ruleFieldsKept()
               && validTransactionContent()
               && validOrigin(false)
               && validSharedFee()
@@ -1060,6 +1206,7 @@ service cloud.firestore {
             || isMoveOut(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
             // Back from the caller's private zone, checked as a create.
             || (isMoveIn(getAfter(/databases/$(database)/documents/households/$(hid)/private/$(myMember().get('membership_id', '-'))/transactions/$(transactionId)))
+              && ruleFieldsFitOrigin()
               && validKind()
               && validTransactionContent()
               && validOrigin(true)
@@ -1188,7 +1335,7 @@ service cloud.firestore {
         match /transactions/{transactionId} {
           allow get, list: if holdsZone();
           allow create: if canWriteZone() && stampedWrite()
-            && validCreate(transactionId, ['create'])
+            && validNewTransaction(transactionId, membershipId)
             && validKind()
             && validTransactionContent()
             && validOrigin(true)
@@ -1196,6 +1343,7 @@ service cloud.firestore {
             && !hasFundAlias(request.resource.data);
           allow update: if canWriteZone() && stampedWrite()
             && (((validChange(false) || isFeeRecreate())
+                && ruleFieldsKept()
                 && validTransactionContent()
                 && validOrigin(false)
                 && validPrivateFee()
@@ -1204,6 +1352,7 @@ service cloud.firestore {
               || isMoveOut(sharedTransactionAfter(transactionId))
               // Back from the shared book, checked as a create.
               || (isMoveIn(sharedTransactionAfter(transactionId))
+                && ruleFieldsFitOrigin()
                 && validKind()
                 && validTransactionContent()
                 && validOrigin(true)
@@ -1283,6 +1432,40 @@ service cloud.firestore {
             && validChange(false)
             && validTemplateContent()
             && validZoneTemplateRefs(false);
+          allow delete: if false;
+        }
+
+        // The account fields of a recurring rule of this zone (Story 8.1),
+        // checked like those of a template of this zone.
+        function validZoneRecurringRefs(isNew) {
+          let data = request.resource.data;
+          let accountChanged = isNew
+            || data.get('account_id', null) != resource.data.get('account_id', null);
+          let toChanged = isNew
+            || data.get('to_account_id', null) != resource.data.get('to_account_id', null);
+          return (!accountChanged || zoneAccountExists(data.get('account_id', null)))
+            && (data.kind == 'transfer'
+              ? (!toChanged || zoneAccountExists(data.get('to_account_id', null)))
+              : data.get('to_account_id', null) == null);
+        }
+
+        // Recurring rules that use a private fund of this zone (Story 8.1,
+        // AD-3): only the zone's holder reads and writes them. Account
+        // fields hold real IDs (a fund of this zone or a shared account),
+        // never a `pf:` alias. `kind` never changes (keepsIdentity); the app
+        // soft-deletes and has no restore.
+        match /recurring_rules/{ruleId} {
+          allow get, list: if holdsZone();
+          allow create: if canWriteZone() && stampedWrite()
+            && validCreate(ruleId, ['create'])
+            && validKind()
+            && validRecurringContent()
+            && validZoneRecurringRefs(true);
+          allow update: if canWriteZone() && stampedWrite()
+            && validChange(false)
+            && versionKept()
+            && validRecurringContent()
+            && validZoneRecurringRefs(false);
           allow delete: if false;
         }
 
@@ -1379,6 +1562,28 @@ service cloud.firestore {
           && validChange(false)
           && validTemplateContent()
           && validTemplateRefs(false);
+        allow delete: if false;
+      }
+
+      // Recurring rules (Story 8.1) of the shared book: those that use
+      // shared accounts only; a rule that uses a private fund of its writer
+      // lives in that private zone (`private/{membershipId}/recurring_rules`).
+      // Every active member reads; the owner and unlocked editors
+      // (canRecord) create, edit and soft-delete any rule. `kind` never
+      // changes (keepsIdentity) and `version` never goes down. Account
+      // fields hold real IDs of `accounts` only, never a `pf:` alias.
+      match /recurring_rules/{ruleId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if canRecord() && stampedWrite()
+          && validCreate(ruleId, ['create'])
+          && validKind()
+          && validRecurringContent()
+          && validRecurringRefs(true);
+        allow update: if canRecord() && stampedWrite()
+          && validChange(false)
+          && versionKept()
+          && validRecurringContent()
+          && validRecurringRefs(false);
         allow delete: if false;
       }
 

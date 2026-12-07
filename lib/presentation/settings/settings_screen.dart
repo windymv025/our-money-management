@@ -139,11 +139,14 @@ class _SettingsContent extends ConsumerWidget {
               const _TextSizeSection(),
               _GroupLabel(l10n.settingsPreviewLabel),
               _Preview(language: language),
-              // On expanded windows the templates and the trash have no hub:
-              // they open from here (EXPERIENCE "Settings › Trash").
+              // On expanded windows the templates, the recurring transactions
+              // and the trash have no hub: they open from here (EXPERIENCE
+              // "Settings › Trash").
               if (windowClassOf(context) == WindowClass.expanded) ...[
                 const SizedBox(height: AppSpacing.spaceSm),
                 const HubLinkRow(destination: AppDestination.templates),
+                const SizedBox(height: AppSpacing.spaceSm),
+                const HubLinkRow(destination: AppDestination.recurring),
                 const SizedBox(height: AppSpacing.spaceSm),
                 const HubLinkRow(destination: AppDestination.trash),
               ],

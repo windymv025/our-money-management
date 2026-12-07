@@ -18,6 +18,7 @@ import 'package:our_money/domain/reports/book_days.dart'
     as book_days
     show recentEntries;
 import 'package:our_money/domain/reports/book_filter.dart';
+import 'package:our_money/domain/reports/carry_over.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -358,6 +359,7 @@ final class BookView {
     required this.currency,
     required this.loaded,
     required List<BookDay> days,
+    this.carryOver,
     this.mode = BookViewMode.day,
     this.focusDay,
     BookFilter? filter,
@@ -392,6 +394,14 @@ final class BookView {
 
   /// The days of [range] that have transactions, newest first.
   final List<BookDay> days;
+
+  /// What the period of [range] carries from the periods before it
+  /// ("Chuyển từ Kỳ trước", FR-54, [carryOverInto]), in minor units of
+  /// [currency]; `null` when carry-over is off, [range] is not a period,
+  /// the view is not "Ngày", "Lịch" or "Tổng kết", or no earlier period has
+  /// a transaction. Only those three views show it; the totals of [income]
+  /// and [expense] never hold it.
+  final int? carryOver;
 
   /// How the book shows [range].
   final BookViewMode mode;
@@ -454,6 +464,7 @@ final class BookView {
       other.weekStartDay == weekStartDay &&
       other.currency == currency &&
       other.loaded == loaded &&
+      other.carryOver == carryOver &&
       other.mode == mode &&
       other.focusDay == focusDay &&
       other.filter == filter &&
@@ -469,6 +480,7 @@ final class BookView {
     weekStartDay,
     currency,
     loaded,
+    carryOver,
     mode,
     focusDay,
     filter,
@@ -521,6 +533,7 @@ BookView? bookView(Ref ref) {
               startDay: state.value!.periodStartDay,
               weekStartDay: state.value!.weekStartDay,
               currency: state.value!.mainCurrency,
+              carryOver: state.value!.carryOverEnabled,
             ),
     ),
   );
@@ -546,6 +559,18 @@ BookView? bookView(Ref ref) {
     weekStartDay: household.weekStartDay,
     currency: household.currency,
     loaded: loaded,
+    carryOver:
+        loaded &&
+            household.carryOver &&
+            choice.kind == ReportRangeKind.period &&
+            choice.mode != BookViewMode.week &&
+            choice.mode != BookViewMode.month
+        ? carryOverInto(
+            snapshot,
+            periodStart: range.first,
+            mainCurrency: household.currency,
+          )
+        : null,
     mode: choice.mode,
     focusDay: choice.focusDay,
     filter: filter,

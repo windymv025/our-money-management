@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/recurring/recurring_rule.dart';
 import 'package:our_money/domain/templates/template.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -231,5 +232,43 @@ TransactionTemplate template(
   note: note,
   tags: tags,
   sortOrder: sortOrder,
+  deletedAt: deletedAt,
+);
+
+/// A recurring rule: an expense of 2.000.000 ₫ from `wallet` every month
+/// from 2026-01-05, shown on the day.
+RecurringRule recurringRule(
+  String id, {
+  TransactionKind kind = TransactionKind.expense,
+  Money? amount,
+  String accountId = 'wallet',
+  String? toAccountId,
+  String? categoryId,
+  String note = '',
+  List<String> tags = const [],
+  int interval = 1,
+  RecurrenceUnit unit = RecurrenceUnit.month,
+  CalendarDay? startOn,
+  RecurrenceShowMode showMode = RecurrenceShowMode.onDay,
+  CalendarDay? effectiveFrom,
+  int version = 1,
+  String createdBy = 'u1',
+  DateTime? deletedAt,
+}) => RecurringRule(
+  id: id,
+  kind: kind,
+  amount: amount ?? vnd(2000000),
+  accountId: accountId,
+  toAccountId: kind == TransactionKind.transfer ? toAccountId ?? 'bank' : null,
+  categoryId: kind == TransactionKind.transfer ? null : categoryId ?? 'food',
+  note: note,
+  tags: tags,
+  interval: interval,
+  unit: unit,
+  startOn: startOn ?? CalendarDay(2026, 1, 5),
+  showMode: showMode,
+  effectiveFrom: effectiveFrom ?? startOn ?? CalendarDay(2026, 1, 5),
+  version: version,
+  createdBy: createdBy,
   deletedAt: deletedAt,
 );

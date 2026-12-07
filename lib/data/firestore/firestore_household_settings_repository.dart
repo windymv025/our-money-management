@@ -19,6 +19,10 @@ import 'package:our_money/services/error_reporter.dart';
 /// Field of `settings/display`: whether the pickers offer subcategories.
 const String subcategoriesEnabledField = 'subcategories_enabled';
 
+/// Field of `settings/display`: whether the book carries the remaining of a
+/// period into the next (FR-54).
+const String carryOverEnabledField = 'carry_over_enabled';
+
 /// Field of `settings/period`: the day of the month each period starts on,
 /// 1 to 28.
 const String periodStartDayField = 'start_day';
@@ -84,6 +88,12 @@ class FirestoreHouseholdSettingsRepository
   }) => _save(householdId, displaySettingsId, {
     subcategoriesEnabledField: enabled,
   });
+
+  @override
+  Future<Result<void, Failure>> setCarryOverEnabled(
+    String householdId, {
+    required bool enabled,
+  }) => _save(householdId, displaySettingsId, {carryOverEnabledField: enabled});
 
   @override
   Future<Result<void, Failure>> setPeriodStartDay(

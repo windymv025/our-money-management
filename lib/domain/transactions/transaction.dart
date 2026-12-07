@@ -85,6 +85,12 @@ enum TransactionOrigin {
 /// - [createdBy], [updatedBy]: user IDs; [editedAt]: the device time of the
 ///   last edit; [deletedAt]: set when soft-deleted.
 ///
+/// A transaction generated from a recurring rule (Story 8.2) has `origin`
+/// [TransactionOrigin.recurring] and carries [ruleId], [ruleVersion] (the
+/// rule's version when generated) and [generatedBy] (the user on the device
+/// that generated it); [createdBy] is then the creator of the rule. Every
+/// other transaction has these three as `null`.
+///
 /// No transaction has a fund field, and a transfer has no category.
 @freezed
 sealed class Transaction with _$Transaction {
@@ -104,6 +110,9 @@ sealed class Transaction with _$Transaction {
     @Default(<String>[]) List<String> tags,
     @Default(TransactionOrigin.normal) TransactionOrigin origin,
     String? fxToMain,
+    String? ruleId,
+    int? ruleVersion,
+    String? generatedBy,
     DateTime? deletedAt,
   }) = Income;
 
@@ -127,6 +136,9 @@ sealed class Transaction with _$Transaction {
     @Default(TransactionOrigin.normal) TransactionOrigin origin,
     String? fxToMain,
     String? feeOf,
+    String? ruleId,
+    int? ruleVersion,
+    String? generatedBy,
     DateTime? deletedAt,
   }) = Expense;
 
@@ -151,6 +163,9 @@ sealed class Transaction with _$Transaction {
     String? fxToMain,
     Money? toAmount,
     String? toFxToMain,
+    String? ruleId,
+    int? ruleVersion,
+    String? generatedBy,
     DateTime? deletedAt,
   }) = Transfer;
 

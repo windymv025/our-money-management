@@ -163,6 +163,29 @@ void main() {
       expect(off.hashCode, isNot(read()!.hashCode));
     });
 
+    test('carry-over is off unless settings/display turns it on '
+        '(Story 8.4)', () {
+      expect(read()!.carryOverEnabled, isFalse);
+      for (final display in <Map<String, Object?>>[
+        const {},
+        const {'carry_over_enabled': null},
+        const {'carry_over_enabled': 'true'},
+        const {'carry_over_enabled': 1},
+        const {'carry_over_enabled': false},
+      ]) {
+        expect(
+          read(display: display)!.carryOverEnabled,
+          isFalse,
+          reason: '$display',
+        );
+      }
+      final on = read(display: const {'carry_over_enabled': true})!;
+      expect(on.carryOverEnabled, isTrue);
+      expect(on.subcategoriesEnabled, isTrue);
+      expect(on, isNot(read()));
+      expect(on.hashCode, isNot(read()!.hashCode));
+    });
+
     test('reads week_start_day from settings/period; Monday when missing or '
         'unknown (Story 4.1)', () {
       expect(read()!.weekStartDay, DateTime.monday);

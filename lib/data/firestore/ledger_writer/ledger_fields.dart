@@ -46,6 +46,10 @@ const String categoriesCollection = 'categories';
 /// 3.14).
 const String templatesCollection = 'templates';
 
+/// Ledger collection of recurring rules (shared book or private zone, Story
+/// 8.1).
+const String recurringRulesCollection = 'recurring_rules';
+
 /// Ledger collection of installment plans (shared book only, Story 7.3).
 const String installmentPlansCollection = 'installment_plans';
 
