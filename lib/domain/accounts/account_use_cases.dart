@@ -508,6 +508,16 @@ final class SaveAccount {
       payingId = draft.payingAccountId;
       statementDay = draft.statementDay;
       dueDay = draft.dueDay;
+      // A plan counts its parts in the cycles of the statement day it was
+      // made with, so the day stays while a plan runs on the card.
+      if (before != null &&
+          statementDay != before.statementDay &&
+          snapshot.installmentPlans.any(
+            (plan) =>
+                plan.deletedAt == null && plan.cardAccountId == before!.id,
+          )) {
+        return const Err(InvalidDataFailure());
+      }
       if (payingId == null ||
           !isValidCreditCardDay(statementDay) ||
           !isValidCreditCardDay(dueDay)) {

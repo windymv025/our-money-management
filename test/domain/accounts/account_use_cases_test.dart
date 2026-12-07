@@ -9,10 +9,13 @@ import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/household/members_repository.dart';
+import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/reports/balances.dart';
 import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/reports/income_expense_totals.dart';
@@ -475,6 +478,43 @@ void main() {
             accountId: id,
           ),
           const Err<void, Failure>(InvalidDataFailure()),
+        );
+      });
+
+      test('keeps its statement day while a plan runs on it', () async {
+        final bank = await env.create(_bank('Techcombank'));
+        final id = await env.create(card(bank));
+        final groupId = env.snapshot.account(id)!.groupId!;
+        seedInstallmentPlan(
+          env.server,
+          InstallmentPlan(
+            id: 'plan1',
+            transactionId: 'tx1',
+            cardAccountId: id,
+            n: 6,
+            startCycle: CalendarDay(2027, 3, 20),
+            partAmount: const Money(2000000, 'VND'),
+          ),
+          householdId: 'h1',
+        );
+        await env.store.watch().firstWhere(
+          (state) => state.snapshot.installmentPlans.isNotEmpty,
+        );
+        AccountDraft withDay(int day) => AccountDraft(
+          type: AccountType.creditCard,
+          name: 'Visa',
+          group: ExistingGroup(groupId),
+          payingAccountId: bank,
+          statementDay: day,
+          dueDay: 5,
+        );
+        expect(
+          await env.save(withDay(25), accountId: id),
+          const Err<void, Failure>(InvalidDataFailure()),
+        );
+        expect(
+          await env.save(withDay(20), accountId: id),
+          const Ok<void, Failure>(null),
         );
       });
 
