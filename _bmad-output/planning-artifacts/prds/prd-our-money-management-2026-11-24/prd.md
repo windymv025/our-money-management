@@ -295,9 +295,8 @@ Chủ hộ có thể thêm Tiền tệ phụ và tạo Tài khoản tiền bằn
 **Mô tả:** Quỹ trả lời câu hỏi "tiền này để làm gì"; Danh mục trả lời "tiền đã tiêu vào việc gì". Quỹ là một loại Tài khoản tiền giữ tiền cho một mục đích, như quỹ nhóm MoMo của cả nhà. Từ P3, Gói Miễn phí **giới hạn số Quỹ chung**; Quỹ riêng không giới hạn. Realizes UJ-2, UJ-3.
 
 #### FR-12: Danh mục
-Chủ hộ có thể tạo, sửa, ẩn, xoá, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ (FR-44); Hộ nào cũng thêm được Danh mục phổ biến từ bộ này về sau.
+Chủ hộ có thể tạo, sửa, ẩn, xoá, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ của người tạo Hộ (FR-44).
 - Danh mục đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch cũ vẫn giữ Danh mục đó, vẫn hiện tên và vẫn được tính trong báo cáo. `[ASSUMPTION]`
-- **Danh mục phổ biến** (quyết định của chủ sản phẩm, 07/12/2026): Chủ hộ thêm được Danh mục từ một danh sách ngắn Danh mục Thu/Chi phổ biến có icon, vào Hộ đang dùng, kể cả Hộ tạo trước khi có bộ mặc định: chạm một Danh mục để thêm, hoặc "Thêm tất cả Danh mục còn thiếu". Danh sách này chính là bộ Danh mục mặc định của Hộ mới (một nguồn duy nhất). Danh mục đã có trong Hộ (cùng loại và trùng tên sau khi bỏ khoảng trắng thừa, không phân biệt hoa thường, theo tên tiếng Việt hoặc tiếng Anh; hoặc đã thêm từ danh sách này, kể cả khi đã đổi tên) hiện là "Đã có" và không thêm lần nữa; Danh mục đang ẩn cũng tính là đã có. Hai máy cùng thêm một Danh mục lúc offline vẫn chỉ ra một Danh mục. Tên được tạo theo Ngôn ngữ giao diện của Chủ hộ lúc thêm, rồi là dữ liệu của Hộ (FR-44). Thêm được khi offline như mọi lần ghi sổ. `[ASSUMPTION: tiêu chí trùng tên; danh sách = bộ mặc định hiện có, 13 Chi + 5 Thu]`
 - **Xoá Danh mục** (quyết định của chủ sản phẩm, 07/12/2026): Chủ hộ xoá được Danh mục, sau khi xác nhận.
   - Danh mục chưa có Giao dịch nào (trong những Giao dịch Chủ hộ thấy) bị xoá ngay.
   - Danh mục đã có Giao dịch: Chủ hộ phải chọn một Danh mục khác **cùng loại** (Thu hoặc Chi) đang dùng để nhận các Giao dịch đó, rồi Danh mục mới bị xoá. Từ lúc xoá, mọi Giao dịch của Danh mục cũ được tính và hiện dưới Danh mục nhận ở sổ, báo cáo, Ngân sách, tìm kiếm và lọc, file xuất, nên báo cáo vẫn đúng.
@@ -682,7 +681,7 @@ Người dùng có thể chọn Ngôn ngữ giao diện (tiếng Việt hoặc t
 
 #### FR-44: Dữ liệu người dùng không bị dịch
 Tên Danh mục, Tài khoản tiền, Quỹ, Mẫu giao dịch, ghi chú là dữ liệu của Hộ, hiện đúng như người tạo đã nhập, không tự dịch khi đổi ngôn ngữ.
-- Bộ Danh mục mặc định của Hộ mới (FR-3, FR-12) được tạo theo ngôn ngữ của người tạo Hộ; sau đó là dữ liệu của Hộ như mọi Danh mục khác. Danh mục phổ biến thêm về sau (FR-12) được tạo theo Ngôn ngữ giao diện của Chủ hộ lúc thêm. `[ASSUMPTION]`
+- Bộ Danh mục mặc định của Hộ mới (FR-3, FR-12) được tạo theo ngôn ngữ của người tạo Hộ; sau đó là dữ liệu của Hộ như mọi Danh mục khác. `[ASSUMPTION]`
 
 #### FR-45: Định dạng theo ngôn ngữ
 Số tiền và ngày giờ hiển thị theo quy ước của ngôn ngữ đã chọn (ví dụ `20.000 ₫` và `24/11/2026` ở tiếng Việt; `₫20,000` và `Nov 24, 2026` ở tiếng Anh), độc lập với Tiền chính của Hộ. Ngày đầu tuần không theo ngôn ngữ mà theo cài đặt của Hộ (FR-23).
@@ -955,7 +954,7 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-5 — Người ghi không được quản lý Danh mục; Người ghi tạm khoá vẫn mua được Gói trả phí.
 - FR-6 — Giao dịch của Thành viên đã rời được giữ.
 - FR-47 — Chủ hộ đánh dấu Thành viên trẻ em khi mời hoặc trong cài đặt; Thành viên trẻ em không thấy quảng cáo, không dùng Trợ lý AI, không làm Chủ hộ.
-- FR-12 — Danh mục đã ẩn vẫn hiện ở Giao dịch cũ và trong báo cáo; tiêu chí trùng tên khi thêm Danh mục phổ biến, danh sách phổ biến = bộ mặc định; xoá Danh mục: chuyển cả Thu/Chi trong Quỹ riêng của người khác, Mẫu, Định kỳ, Thùng rác; xoá cha xoá luôn con; Danh mục mặc định xoá được, Danh mục điều chỉnh thì không; Ngân sách của Danh mục đã xoá bị bỏ; chỉ có Hoàn tác ngay sau khi xoá; không có mục Lịch sử sửa cho Giao dịch được chuyển; cách Money Manager xoá Danh mục (kiểm tra trên máy đang dùng MM).
+- FR-12 — Danh mục đã ẩn vẫn hiện ở Giao dịch cũ và trong báo cáo; xoá Danh mục: chuyển cả Thu/Chi trong Quỹ riêng của người khác, Mẫu, Định kỳ, Thùng rác; xoá cha xoá luôn con; Danh mục mặc định xoá được, Danh mục điều chỉnh thì không; Ngân sách của Danh mục đã xoá bị bỏ; chỉ có Hoàn tác ngay sau khi xoá; không có mục Lịch sử sửa cho Giao dịch được chuyển; cách Money Manager xoá Danh mục (kiểm tra trên máy đang dùng MM).
 - FR-13 — Quỹ mới mặc định thuộc nhóm "Quỹ"; lưu trữ Quỹ là ẩn Tài khoản tiền; Quỹ đã lưu trữ không tính vào giới hạn, giới hạn chỉ đếm Quỹ chung; Quỹ chung vượt giới hạn chuyển chỉ đọc nhưng vẫn rút được tiền ra; Số dư Quỹ riêng không vào tổng của người khác; app ghi chú trên báo cáo rằng con số không gồm Quỹ riêng của người khác; Giao dịch định kỳ có Quỹ riêng chỉ do thiết bị chủ Quỹ sinh; Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy.
 
 **Tài khoản tiền, Giao dịch, báo cáo**

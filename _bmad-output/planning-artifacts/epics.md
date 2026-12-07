@@ -125,9 +125,8 @@ FR-11 [P1] (F27, Miễn phí) Đa tiền tệ: Chủ hộ thêm Tiền tệ ph�
   - **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản, tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính nó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. [ASSUMPTION: tỷ giá cho số dư ban đầu]
   - **Chữ số thập phân:** theo chuẩn của tiền tệ (VND: 0; USD, EUR: 2). Ô nhập, máy tính trong ô số tiền (FR-16), mọi chỗ hiển thị dùng đúng số chữ số này; cách gõ dấu thập phân ở FR-45. [ASSUMPTION: theo chuẩn tiền tệ, Người dùng không tự chọn số chữ số như ở Money Manager]
 
-FR-12 [P1] Danh mục: Chủ hộ tạo, sửa, ẩn, xoá, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ người tạo Hộ (FR-44); Hộ nào cũng thêm được Danh mục phổ biến từ bộ này về sau.
+FR-12 [P1] Danh mục: Chủ hộ tạo, sửa, ẩn, xoá, sắp xếp Danh mục Thu/Chi hai cấp (cha/con). Hộ mới có bộ Danh mục mặc định theo ngôn ngữ người tạo Hộ (FR-44).
   - Danh mục đã ẩn không hiện khi ghi Giao dịch mới; Giao dịch cũ vẫn giữ, vẫn hiện tên, vẫn tính trong báo cáo. [ASSUMPTION]
-  - **Danh mục phổ biến** (chủ sản phẩm 07/12/2026): Chủ hộ thêm từ danh sách ngắn có icon (= bộ mặc định, một nguồn) vào Hộ đang dùng, kể cả Hộ cũ: chạm để thêm một, hoặc "Thêm tất cả Danh mục còn thiếu". Không tạo trùng: Danh mục cùng loại trùng tên (chuẩn hoá, vi hoặc en) hoặc đã thêm từ danh sách (kể cả đã đổi tên, đang ẩn) là "Đã có"; hai máy offline vẫn ra một Danh mục. Tên theo Ngôn ngữ giao diện của Chủ hộ lúc thêm. Thêm được khi offline. [ASSUMPTION: tiêu chí trùng tên; danh sách = bộ mặc định 13 Chi + 5 Thu]
   - **Xoá Danh mục** (chủ sản phẩm 07/12/2026): sau xác nhận. Chưa có Giao dịch (Chủ hộ thấy) → xoá ngay. Có Giao dịch → chọn Danh mục khác cùng loại đang dùng để nhận, rồi xoá; mọi Giao dịch của Danh mục cũ tính dưới Danh mục nhận ở mọi nơi. Việc chuyển gồm cả Thu/Chi trong Quỹ riêng người khác (không lộ gì cho Chủ hộ), Mẫu, Định kỳ, phí chuyển khoản, Thùng rác, Giao dịch ghi offline rồi mới đồng bộ. Xoá cha xoá luôn con. Danh mục mặc định xoá được; Danh mục điều chỉnh số dư thì không. Ngân sách của Danh mục đã xoá bị bỏ. Chạy offline; chỉ có "Hoàn tác" ngay sau khi xoá. Không có mục Lịch sử sửa cho Giao dịch được chuyển. Cách Money Manager 4.13.3 xoá Danh mục chưa rõ [ASSUMPTION: kiểm tra trên máy đang dùng MM]; quyết định của chủ sản phẩm thắng. [ASSUMPTION: các điểm ngoài hai quyết định chính]
   - Chủ hộ bật/tắt Danh mục con (mặc định bật). Tắt → khi ghi chỉ chọn Danh mục cấp cha; Giao dịch cũ gắn Danh mục con giữ nguyên, báo cáo vẫn đúng. (Theo Money Manager.)
   - **Khác Money Manager có chủ đích:** bật/tắt Danh mục con là cài đặt của Hộ (MM: cài đặt của app trên từng máy), vì nhiều người cùng ghi một sổ.
@@ -1609,7 +1608,6 @@ UX-DR410: **S42 Đề xuất từ AI** — danh sách `proposal-card`, sửa tr�
 UX-DR411: **S43 Trang cho phép kết nối** (OAuth, bản web) — tên ứng dụng AI, Hộ, quyền, Cho phép / Từ chối. FR-58. (EXPERIENCE §Kết nối AI)
 UX-DR412: **proposal-card**, **proposal-banner** theo DESIGN §Components. (DESIGN)
 UX-DR413: **token-reveal** — mã hiện một lần, Sao chép, hướng dẫn Claude Code / Claude Desktop. (DESIGN)
-UX-DR414: **Danh mục phổ biến** — S30 menu ⋮ "Thêm Danh mục phổ biến" và nút chính của trạng thái trống "Chưa có Danh mục Chi"; sheet/hộp thoại "Danh mục phổ biến" có tab Chi · Thu, mỗi hàng icon + tên + "Thêm" / "Đã có" / "Đã có · đang ẩn" + "Hiện lại"; nút "Thêm N Danh mục còn thiếu" (tắt, "Đã có đủ" khi N = 0); thông báo "Đã thêm …"; S11 picker trống có link tới S30. FR-12. (EXPERIENCE HV-22, §State)
 UX-DR415: **Xoá Danh mục** — menu ⋮ trên hàng S30 và "Xoá Danh mục" cuối form sửa; không có Giao dịch → `confirm-dialog` (kể cả "Cũng xoá N Danh mục con"); có Giao dịch → màn con / hộp thoại: số Giao dịch, hàng "Chuyển sang" (picker cùng loại, không chính nó và con; Danh mục con chọn sẵn cha), dòng tóm tắt gồm Mẫu, Định kỳ, Quỹ riêng, Ngân sách, nút "Chuyển và xoá"; snackbar có "Hoàn tác"; Danh mục đã xoá không chuyển hiện "(đã xoá)". FR-12. (EXPERIENCE HV-22, §State)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
@@ -1826,7 +1824,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
 | FR-11 | Epic 7 | Đa tiền tệ |
-| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; Danh mục phổ biến và xoá Danh mục (Story 3.17, 3.18, thêm 07/12/2026) |
+| FR-12 | Epic 3, Epic 4 (icon Danh mục) | Danh mục; xoá Danh mục (Story 3.18, thêm 07/12/2026) |
 | FR-13 | Epic 3 (1/2), Epic 6 (2/2) | Quỹ chung + lớp dữ liệu sẵn cho Quỹ riêng (tầng 2) / Quỹ riêng (tầng 3) |
 | FR-14 | Epic 3 | Ghi Giao dịch, phí, số âm, xoá mềm |
 | FR-15 | Epic 3 | Lịch sử sửa |
@@ -2536,7 +2534,7 @@ So that cả nhà nhìn cùng một trạng thái mà không phải kéo làm m�
 Mở đầu bằng lõi ghi: domain tiền/ngày, hình dạng Giao dịch, `LedgerWriter` + outbox + đồng bộ sổ, với lớp dữ liệu sẵn cho Quỹ riêng. Rồi Chủ hộ tạo Tài khoản tiền, Quỹ chung, Danh mục; Chủ hộ và Người ghi ghi Thu/Chi/Chuyển khoản (phí, số âm) kể cả dưới hầm không sóng, ghi nhanh bằng Mẫu, xem Sổ theo Ngày có dấu chờ đồng bộ và Lịch sử sửa. UJ-2 đủ bước PIN trên web khi xong Epic 12.
 
 **FRs:** FR-7, FR-8, FR-12, FR-13 (Quỹ chung + lớp dữ liệu Quỹ riêng), FR-14, FR-15, FR-16, FR-20 (ghi), FR-25 (Sổ Ngày cơ bản) · **NFR:** NFR-1, NFR-2, NFR-5, NFR-11, NFR-12 · **Kiến trúc:** AD-2, AD-3, AD-4, AD-7–AD-12, AD-14, AD-15, AD-18, AD-20, AD-21 · **UX-DR:** UX-DR23–UX-DR27 (hiển thị số tiền), UX-DR124, UX-DR149–UX-DR153, UX-DR163–UX-DR165, UX-DR167–UX-DR170, UX-DR172, UX-DR180–UX-DR208 (phần dùng ở đây), UX-DR214–UX-DR228, UX-DR250, UX-DR253, UX-DR255, UX-DR256, UX-DR258, UX-DR277, UX-DR280, UX-DR297, UX-DR303–UX-DR306, UX-DR310, UX-DR313–UX-DR316, UX-DR355, UX-DR369–UX-DR371, UX-DR373, UX-DR375, UX-DR382, UX-DR384, UX-DR388–UX-DR390; component `amount-input`, `keypad-key`, `keypad-key-operator`, `type-selector`, `text-field`, `field-error`, `date-time-field`, `note-suggestion`, `picker-sheet`, `collapsible-field`, `input-chip`, `swap-button`, `transaction-row`, `day-group-header`, `pending-pill`, `row-tag`, `transfer-tag`, `summary-card`, `quick-record-button`, `template-chip`, `account-card`, `account-group-header`, `book-table`, `record-form-panel`
-**UX-DR bổ sung (rà độ phủ):** UX-DR60, UX-DR128 (B), UX-DR133 (G), UX-DR229–UX-DR233, UX-DR235, UX-DR236, UX-DR240, UX-DR259, UX-DR263, UX-DR266, UX-DR278, UX-DR281, UX-DR401, UX-DR402, UX-DR414, UX-DR415 (Story 3.17, 3.18) · **Kiến trúc bổ sung:** AD-27
+**UX-DR bổ sung (rà độ phủ):** UX-DR60, UX-DR128 (B), UX-DR133 (G), UX-DR229–UX-DR233, UX-DR235, UX-DR236, UX-DR240, UX-DR259, UX-DR263, UX-DR266, UX-DR278, UX-DR281, UX-DR401, UX-DR402, UX-DR415 (Story 3.18) · **Kiến trúc bổ sung:** AD-27
 
 ### Story 3.1: Lõi domain tiền, ngày và Giao dịch
 
@@ -2962,58 +2960,6 @@ So that danh sách gọn mà Số dư các tài khoản khác vẫn đúng.
 **Given** lối "Tài khoản tiền đã xoá" cuối S24 (S28)
 **When** Chủ hộ khôi phục
 **Then** tài khoản và Thu/Chi của nó trở lại; khôi phục không giới hạn thời gian; Rules cho `accounts` nhận `restore` không giới hạn thời gian (ngoại lệ AD-12), có test Rules (FR-7, AD-12, UX-DR167)
-
-### Story 3.17: Danh mục phổ biến cho mọi Hộ
-
-As a Chủ hộ,
-I want thêm Danh mục Thu/Chi phổ biến có sẵn icon vào Hộ đang dùng, từng cái hoặc tất cả cái còn thiếu,
-So that Hộ tạo trước khi có bộ mặc định (hoặc Hộ đã lỡ xoá bớt) có ngay bộ Danh mục dùng được mà không phải gõ tay từng cái.
-
-**Acceptance Criteria:**
-
-**Given** bộ Danh mục phổ biến
-**When** Command `createHousehold` và app cùng dùng
-**Then** chỉ có một nguồn: `functions/src/commands/category_presets.json` (mỗi mục `key` `[a-z0-9-]` ≤ 40, `kind`, `vi`, `en`, `icon`, theo thứ tự hiển thị), thay danh sách trong `default_categories.ts` và giữ nguyên 18 Danh mục hiện có (13 Chi gồm "Phí", 5 Thu); app có danh sách hằng Dart tương ứng trong `domain/categories/`; một test Flutter đọc file JSON từ đĩa và hỏng khi hai bên khác nhau hoặc một `icon` không có trong catalog `category_icons.dart` (FR-12, FR-44, AD-27)
-
-**Given** Danh mục tạo từ bộ phổ biến (Hộ mới qua `createHousehold`, hoặc Chủ hộ thêm trong app)
-**When** ghi
-**Then** ID là UUID v5 `(hid, category-preset:{kind}:{key})` (AD-7) và có `preset_key = key`; Rules nhận `preset_key` null hoặc đúng định dạng, chỉ lúc `create`, không đổi về sau, có test Rules; test Command cho `createHousehold` kiểm ID và `preset_key` (FR-12, AD-7, AD-27)
-
-**Given** hàm domain thuần "đã có"
-**When** xét một Danh mục phổ biến
-**Then** là đã có khi Hộ có Danh mục chưa xoá (kể cả đang ẩn) cùng `kind` mà ID bằng ID AD-7 của nó, hoặc `preset_key` bằng `key`, hoặc tên chuẩn hoá (NFC, bỏ khoảng trắng thừa, không phân biệt hoa thường, giữ dấu) bằng tên `vi` hoặc `en`; có unit test cho từng trường hợp, kể cả Hộ cũ có "Ăn uống" ID UUID v7 và "  ăn  UỐNG " (FR-12) [ASSUMPTION: tiêu chí trùng tên]
-
-**Given** Chủ hộ ở S30
-**When** mở menu ⋮ › "Thêm Danh mục phổ biến", hoặc S30 đang trống ở một loại ("Chưa có Danh mục Chi" + nút chính "Thêm Danh mục phổ biến")
-**Then** mở sheet (compact) / hộp thoại (expanded) "Danh mục phổ biến" ở loại đang xem, tab Chi · Thu; mỗi hàng: icon Danh mục, tên theo Ngôn ngữ giao diện, và "Thêm" / "Đã có" / "Đã có · đang ẩn" + "Hiện lại"; trình đọc màn hình đọc trạng thái từng hàng (FR-12, UX-DR414)
-
-**Given** Chủ hộ chạm "Thêm" trên một hàng
-**When** lưu
-**Then** use case ghi qua `LedgerWriter` một Danh mục cấp cha mới (tên theo Ngôn ngữ giao diện hiện tại, icon của bộ, cuối thứ tự của loại đó), hàng đổi thành "Đã có", thông báo "Đã thêm <tên>"; chạy được offline, có pill chờ đồng bộ như mọi lần ghi (FR-12, FR-44, AD-20)
-
-**Given** Chủ hộ chạm "Thêm N Danh mục còn thiếu"
-**When** lưu
-**Then** mọi Danh mục còn thiếu của tab đang xem được thêm trong một lần ghi (`LedgerWriter` tự chia batch theo AD-12), snackbar "Đã thêm N Danh mục"; N = 0 thì nút tắt với nhãn "Đã có đủ" (FR-12, UX-DR414) [ASSUMPTION: theo từng loại]
-
-**Given** hai máy của Chủ hộ cùng thêm "Ăn uống" lúc offline
-**When** cả hai đồng bộ
-**Then** chỉ có một Danh mục: lần tạo thứ hai trùng ID xác định bị Rules từ chối và `LedgerWriter` coi là thành công (AD-12); có test (FR-12, AD-7)
-
-**Given** Danh mục phổ biến đã bị xoá (xác ghi mang ID AD-7 của nó)
-**When** Chủ hộ thêm lại
-**Then** Danh mục mới dùng UUID v7 và vẫn có `preset_key` (AD-27)
-
-**Given** Danh mục trùng đang ẩn
-**When** Chủ hộ chạm "Hiện lại"
-**Then** bỏ ẩn đúng Danh mục đó qua use case ẩn/hiện hiện có, không tạo Danh mục mới (FR-12)
-
-**Given** Người ghi hoặc Người xem
-**When** mở S30 hoặc bộ chọn Danh mục ở S11 khi Hộ chưa có Danh mục của loại đó
-**Then** không có nút "Thêm Danh mục phổ biến"; S30 hiện "Chủ hộ chưa tạo Danh mục", S11 hiện "Chưa có Danh mục Chi" + "Nhờ Chủ hộ thêm Danh mục" (Chủ hộ thấy link tới S30), Lưu tắt với lý do "Chọn Danh mục" (FR-5, UX-DR414)
-
-**Given** golden và automation test
-**When** chạy
-**Then** có golden cho sheet (compact, expanded; sáng, tối) và trạng thái trống S30; automation test (`integration_test`, Emulator) với Hộ không có Danh mục: mở S30 → "Thêm Danh mục phổ biến" → thêm "Ăn uống" → "Thêm 12 Danh mục còn thiếu" → ghi một Chi vào "Ăn uống", có `takeScreenshot` ở từng bước
 
 ### Story 3.18: Xoá Danh mục và chuyển Giao dịch sang Danh mục khác
 
