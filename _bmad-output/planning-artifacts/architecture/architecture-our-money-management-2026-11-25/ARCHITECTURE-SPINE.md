@@ -7,7 +7,7 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-11-27'
+updated: '2026-12-07'
 binds: [FR-1..FR-60, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
@@ -141,7 +141,7 @@ flowchart LR
     - `audit_log`, `consents`, `config/app`, document job;
     - `mcp_tokens`, `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes`, `mcp_oauth_grants`; tạo đề xuất trong `private/{membership_id}/proposals` (chủ vùng riêng chỉ đổi `status`, `resolved_at`) (AD-26).
   - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations}`, do Chủ hộ ghi.
-  - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25.
+  - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25, AD-27.
   - Bật App Check cho Firestore, Functions, Storage, trừ HTTP function `mcp` (AD-26). Mỗi rule có test trên Emulator, chạy trong CI.
 
 ### AD-7 — Định danh
@@ -155,7 +155,8 @@ flowchart LR
     - dòng nhập file: `(hid, nguồn, dấu vân tay dòng)`;
     - Ngân sách: `(category_id, nhãn Kỳ)`;
     - bản ghi đi kèm: `(primary_id, vai_trò)`; với mục Lịch sử sửa, `vai_trò` là `history:{write_id}` (AD-12), nên mỗi lần ghi có đúng một mục và máy biết mục đó đã lên máy chủ hay chưa; thay đổi bị từ chối dùng `vai_trò` là `rejected:{write_id}`;
-    - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document.
+    - bản ghi hệ thống mỗi Hộ có đúng một: `(hid, vai_trò)`, ví dụ Danh mục điều chỉnh số dư `adjustment-category:{kind}`, nên hai máy cùng tạo lúc offline vẫn ra một document;
+    - Danh mục phổ biến (FR-12): `(hid, category-preset:{kind}:{preset_key})`, dùng cả khi Command `createHousehold` ghi bộ mặc định lẫn khi Chủ hộ thêm Danh mục phổ biến trong app, nên hai máy cùng thêm lúc offline vẫn ra một Danh mục. Nếu ID này đã là xác ghi (Danh mục phổ biến đã bị xoá, AD-27) thì thêm lại dùng UUID v7 mới. Hộ tạo trước quy tắc này có Danh mục mặc định ID UUID v7: nhận diện bằng tên (AD-27).
 
 ### AD-8 — Hình dạng Giao dịch và bản ghi đi kèm
 
@@ -415,6 +416,23 @@ flowchart LR
   - **Quan sát:** mỗi lần gọi một log có cấu trúc (`token_id`, công cụ, số dòng, kết quả, thời gian); tạo/thu hồi token và mỗi đề xuất ghi một dòng `audit_log` (AD-5). Không số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ.
   - **Test:** chỉ trên Emulator: test handler qua client của SDK trên HTTP, test Rules cho `mcp_tokens`, `proposals`, `settings/integrations`, test riêng cho Quỹ riêng người khác và cho Thành viên đã rời.
 
+### AD-27 — Danh mục phổ biến và xoá Danh mục bằng tham chiếu chuyển
+
+- **Binds:** FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-24..FR-27, FR-31, FR-44, FR-58, FR-59
+- **Prevents:** Danh mục trùng khi thêm Danh mục phổ biến hai lần hoặc trên hai máy offline; báo cáo sai sau khi xoá Danh mục; Chủ hộ phải đọc hay ghi vùng riêng của người khác để xoá một Danh mục; ghi lại hàng nghìn Giao dịch (vượt giới hạn batch, cần mạng, Lịch sử sửa phình) chỉ để đổi Danh mục; Giao dịch ghi offline vào Danh mục đã xoá thành mồ côi.
+- **Rule:**
+  - **Một nguồn cho bộ Danh mục phổ biến:** `functions/src/commands/category_presets.json` (mỗi mục: `key` `[a-z0-9-]` ≤ 40, `kind`, `vi`, `en`, `icon`, thứ tự). Command `createHousehold` đọc file này; app giữ một danh sách hằng Dart tương ứng trong `domain/categories/`, và một test Flutter đọc file JSON từ đĩa, hỏng khi hai bên khác nhau hoặc một `icon` không có trong catalog icon Danh mục. Bộ mặc định của Hộ mới = toàn bộ danh sách này.
+  - Danh mục có thêm trường `preset_key` (string ≤ 40 `[a-z0-9-]` hoặc null), ghi khi tạo từ danh sách phổ biến, không đổi về sau. ID theo AD-7.
+  - **Đã có** (hàm domain thuần): một Danh mục phổ biến là đã có trong Hộ khi có Danh mục chưa xoá (kể cả đang ẩn) cùng `kind` mà: ID bằng ID AD-7 của nó, hoặc `preset_key` bằng `key` của nó, hoặc tên sau chuẩn hoá (Unicode NFC, bỏ khoảng trắng đầu cuối và gộp khoảng trắng giữa, không phân biệt hoa thường; giữ dấu tiếng Việt) bằng tên `vi` hoặc `en` của nó.
+  - **Xoá** là xoá mềm qua `LedgerWriter` (`write_op = delete`, AD-12), chỉ Chủ hộ, chạy được offline, **một** batch nhỏ: Danh mục đó cộng các Danh mục con của nó. Mỗi document đã xoá mang `replaced_by`: ID Danh mục nhận, hoặc null khi xoá không chuyển (không có Giao dịch Chủ hộ thấy). **Không** ghi lại Giao dịch, Mẫu, quy tắc định kỳ, Ngân sách nào, và không có Command.
+  - **Giải khi đọc:** hàm domain thuần `effectiveCategoryId(categoryId, categoriesById)` đi theo chuỗi `replaced_by` của các Danh mục đã xoá (tối đa 10 bước, gặp vòng hay thiếu thì dừng ở Danh mục cuối đọc được). `LedgerStore` áp hàm này **một lần** khi dựng entity cho mọi thứ mang `category_id` (Giao dịch kể cả phí và Giao dịch trong Thùng rác, Mẫu, quy tắc định kỳ, Trả góp, đề xuất AI), giữ thêm `storedCategoryId` cho Lịch sử sửa. Vì vậy sổ, báo cáo, tìm và lọc, file xuất, Ngân sách, sinh lần lặp và ghi từ Mẫu chỉ thấy Danh mục hiệu lực, không phải tự giải. Ngân sách có `category_id` là Danh mục đã xoá thì bị bỏ khỏi danh sách (không gộp vào Ngân sách của Danh mục nhận).
+  - Vùng riêng của mỗi người được giải bởi chính `LedgerStore` của người đó; không ai đọc hay ghi vùng riêng của người khác (AD-3). Danh mục đã xoá với `replaced_by = null` mà vẫn còn Giao dịch trỏ tới (Giao dịch trong Quỹ riêng người khác, hoặc ghi offline rồi mới đồng bộ) vẫn hiện tên của xác ghi kèm "(đã xoá)" và vẫn được tính trong báo cáo dưới tên đó, như Danh mục đã ẩn.
+  - **Sửa dần:** khi một Giao dịch, Mẫu hay quy tắc định kỳ được sửa vì lý do khác, `LedgerWriter` ghi `category_id` hiệu lực; không có tác vụ nền ghi lại hàng loạt.
+  - Bộ chọn Danh mục và Danh mục nhận chỉ có Danh mục chưa xoá, chưa ẩn, cùng `kind`; Danh mục nhận không là chính nó hay con của nó. Danh mục hệ thống (`adjustment-category:{kind}`) không xoá được.
+  - **Hoàn tác:** `restore` (AD-12) trên cùng các document của batch xoá, xoá `replaced_by` về null; vì Giao dịch không bị ghi, mọi thứ trở lại như cũ. App chỉ cho Hoàn tác ngay sau khi xoá.
+  - **Rules** (có test): `categories` nhận `preset_key` theo định dạng trên, chỉ lúc `create`, bất biến sau đó; `replaced_by` chỉ được đặt trong `delete` (null, hoặc ID của Danh mục chưa xoá cùng `kind`, khác chính nó, kiểm bằng `getAfter`, tốn 1 lần tra cứu mỗi document), bất biến trên xác ghi, và `restore` phải đặt lại null. Rules không kiểm Giao dịch có trỏ tới Danh mục còn sống hay không, nên Giao dịch ghi offline vào Danh mục vừa bị xoá vẫn lên máy chủ và được giải như trên.
+  - Mã phía máy chủ đọc Danh mục (MCP, AD-26) dùng cùng quy tắc giải: `list_categories` không trả Danh mục đã xoá; `list_transactions` trả `category_id` hiệu lực; `propose_*` từ chối Danh mục đã xoá.
+
 ## Consistency Conventions
 
 | Concern | Convention |
@@ -508,7 +526,7 @@ households/{hid}/memberships/{membership_id}   uid, status (chỉ Command ghi; R
 households/{hid}/invites/{id}
 households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả Quỹ chung
 households/{hid}/account_groups/{id}
-households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null
+households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null; preset_key (AD-27); replaced_by khi đã xoá (AD-27); ID theo AD-7 với Danh mục phổ biến
 households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành
 households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id})
 households/{hid}/attachments/{id}
@@ -577,7 +595,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Đăng nhập, khoá app (FR-1, FR-2) | `auth`, `settings`; Firebase Auth (popup trên web); `local_auth`/PIN | AD-15, AD-18 |
 | Hộ, Lời mời, Vai trò, vòng đời, trẻ em (FR-3..FR-6, FR-47) | `household`; các Command Thành viên | AD-5, AD-6, AD-23 |
 | Tài khoản tiền, thẻ, vay, tài sản, Chuyển khoản tính như Chi, tiền tệ (FR-7..FR-11, FR-50) | `accounts`; `domain/money`, `domain/reports` | AD-2, AD-10, AD-11 |
-| Danh mục, Quỹ chung, Quỹ riêng (FR-12, FR-13) | `categories`, `accounts`; vùng riêng | AD-3, AD-4, AD-22 |
+| Danh mục, Quỹ chung, Quỹ riêng (FR-12, FR-13) | `categories`, `accounts`; vùng riêng | AD-3, AD-4, AD-22, AD-27 |
 | Ghi, sao chép, sửa hàng loạt, Lịch sử sửa, Mẫu, gợi ý ghi chú (FR-14..FR-16, FR-51, FR-52) | `transactions`, `templates`; `LedgerWriter` | AD-8, AD-12, AD-20, AD-25 |
 | Định kỳ, Trả góp (FR-17, FR-53) | `recurring`, `installments` | AD-7, AD-13, AD-8 |
 | Ảnh hoá đơn (FR-19) | `transactions` + service tải ảnh; Storage | AD-19 |
