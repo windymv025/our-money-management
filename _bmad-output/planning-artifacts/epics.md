@@ -215,6 +215,7 @@ FR-22 [P1 Android; P3 iOS] (F26) Widget: Người dùng đặt widget trên màn
   - Khoá app (FR-2) bật → widget không hiện số tiền; nút ghi mở form chỉ sau khi mở khoá. [ASSUMPTION]
   - Theo riêng tư Quỹ riêng (FR-13): không hiện Quỹ riêng hay Thu/Chi trong Quỹ riêng của người khác.
   - Không có widget trên bản web (addendum §10). Widget iOS từ P3.
+  - **Lối tắt ghi nhanh** (chủ sản phẩm 07/12/2026), chỉ mở form ghi (S11), không ghi thẳng: thông báo ghi nhanh trên thanh thông báo Android (nút Chi, Thu, Chuyển khoản; bật/tắt trong Cài đặt, mặc định tắt [ASSUMPTION]); ô Cài đặt nhanh "Ghi Chi" (Android); lối tắt khi nhấn giữ biểu tượng app (Android: Ghi Chi, Ghi Thu, Chuyển khoản; bản web đã cài trên Android Chrome: Ghi Chi, Ghi Thu; iPhone không có). Theo Vai trò và khoá app như widget; không chứa số tiền hay tên. Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ [ASSUMPTION: kiểm tra trên máy đang dùng MM].
 
 FR-23 [P1] (F20) Kỳ tuỳ chỉnh: Chủ hộ chọn ngày bắt đầu Kỳ (1–28) và ngày đầu tuần; mọi báo cáo và Ngân sách tính theo Kỳ; mọi báo cáo và cách xem theo tuần (FR-24, FR-25) tính theo ngày đầu tuần này.
   - Ngày đầu tuần là cài đặt như Money Manager (thay quy tắc cũ "theo Ngôn ngữ giao diện" ở FR-45). [ASSUMPTION: mặc định Thứ Hai] Mặc định ngày bắt đầu Kỳ: ngày 1 (§3).
@@ -450,6 +451,7 @@ FR-56 [P1] Nhắc ghi sổ hằng ngày: Chủ hộ và Người ghi bật đư�
   - **App Android:** thông báo cục bộ hẹn giờ trên thiết bị, chạy cả khi mất mạng.
   - **Bản web (kể cả iPhone), P1 mức cố gắng:** thông báo đẩy từ máy chủ; chỉ tới khi thiết bị có mạng lúc đến giờ và Người dùng đã cho phép thông báo; trên iPhone chỉ khi bản web đã thêm vào màn hình chính (iOS 16.4+). Trình duyệt có thể trễ hoặc không hiện; app không hứa nhắc luôn tới. (addendum §10) [ASSUMPTION: có nhắc trên bản web ở P1]
   - Nội dung không chứa số tiền, tên Tài khoản tiền hay tên Quỹ (FR-13); theo Ngôn ngữ giao diện (FR-43). Chạm vào nhắc mở form ghi Giao dịch.
+  - Nhắc trên Android có thêm nút "Ghi ngay" mở S11 tab Chi (chủ sản phẩm 07/12/2026).
 
 FR-57 [P1] Nhập hàng loạt từ file Excel theo mẫu: Chủ hộ tải file Excel mẫu trong app, điền Giao dịch (từ bất kỳ nguồn nào) rồi nhập hàng loạt vào Hộ. (Theo Money Manager.)
 FR-58 [P1] Kết nối AI qua MCP: Thành viên tạo/thu hồi kết nối (mã kết nối; giai đoạn 2 OAuth cho claude.ai), mỗi kết nối gắn một lần làm Thành viên, Chủ hộ bật/tắt cho Hộ (mặc định tắt), đồng ý riêng lần đầu.
@@ -979,6 +981,7 @@ Ngoài ra (không phải Deferred của spine nhưng cần trước khi build): 
 - AD-21 (snapshot máy chủ + khoá một-máy) → AD-13 (sinh định kỳ), ghim `pf:`, AD-19 (tải ảnh), dọn.
 - AD-20 → AD-25 (nhập file, sửa hàng loạt) và AD-19 (document ảnh).
 - AD-24 (`recordConsent`) → AD-17 (bật Analytics/báo lỗi) và P3 AdMob/AI.
+- AD-1, AD-15 → AD-28 (lối vào ghi nhanh: widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt).
 - AD-21 (`LedgerStore`) → AD-27 (giải `replaced_by` của Danh mục đã xoá một lần khi dựng entity); AD-26 (MCP) dùng cùng quy tắc giải.
 - AD-15 (dọn cache khi đăng xuất/rời Hộ) phụ thuộc outbox (AD-20) và mốc sync (AD-21 đặt lại về 0).
 - AD-16 quy trình khôi phục phải được tập dượt trên `dev` trước phát hành P1; câu hỏi pháp lý (Deferred) chốt trước phát hành P1.
@@ -997,7 +1000,7 @@ UX-DR1: **Color scheme sáng/tối (nhóm `colors`).** Triển khai 41 token mà
 
 UX-DR2: **Vai trò ngữ nghĩa của màu thương hiệu, amber, error, inverse, scrim.** `{colors.primary}` (Jade) là màu thương hiệu duy nhất: nút chính, nút [+], chỉ báo mục đang chọn, con trỏ ô số tiền, biểu tượng nhấn mạnh, con số Còn lại dương trên Period card; không dùng tô số tiền Thu. `{colors.secondary}` = `{colors.pending}` (`#D97706` / tối `#F59E0B`) **chỉ** cho Pending sync và chỗ cần chú ý; không cho Chi, biểu đồ, trang trí, thông báo. `{colors.error}` cho lỗi nhập, lỗi thao tác, dòng bị máy chủ từ chối, luôn kèm biểu tượng `error` và chữ. `{colors.inverse-surface}` / `{colors.inverse-on-surface}` cho snackbar và nút xoá trên ảnh thu nhỏ. `{colors.scrim}` ở độ mờ 32% sau hộp thoại và bottom sheet. (DESIGN §Colors, line ~877–887)
 
-UX-DR3: **Vai trò bề mặt và chữ.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `surface-container-low` → `surface-container-highest` cho ô nhập, phím số, chip, vùng nhóm. Tối ("deep mossy slate"): cùng vai trò. Chữ: `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ và dòng meta. `{colors.outline}` **chỉ** cho chi tiết phi chữ (viền ô nhập, rãnh/núm toggle tắt, viền input-chip, tay kéo sheet, nút ⇄ tắt, chấm PIN trống, gờ mặc định Ghi chú theo ngày) — không dùng cho chữ. `{colors.outline-variant}` chỉ là hairline trang trí, không bao giờ là tín hiệu trạng thái hay ranh giới. (DESIGN frontmatter line 37–38; §Colors line ~883–884)
+UX-DR3: **Vai trò bề mặt và chữ.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `surface-container-low` → `surface-container-highest` cho ô nhập, phím số, chip, vùng nhóm. Tối ("deep mossy slate"): cùng vai trò. Chữ: `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ và dòng meta. `{colors.outline-field}` cho viền ô nhập (text-field, date-time-field, amount-input; ≥ 3:1). `{colors.outline}` **chỉ** cho chi tiết phi chữ (rãnh/núm toggle tắt, viền input-chip, tay kéo sheet, nút ⇄ tắt, chấm PIN trống, gờ mặc định Ghi chú theo ngày) — không dùng cho chữ. `{colors.outline-variant}` chỉ là hairline trang trí, không bao giờ là tín hiệu trạng thái hay ranh giới. (DESIGN frontmatter line 37–38; §Colors line ~883–884)
 
 UX-DR4: **Màu Thu/Chi do Người dùng chọn (FR-25).** `income`/`income-text`/`expense`/`expense-text` là mặc định, không phải hằng số. Chỉ cho chọn từ bộ cặp màu định sẵn; mỗi cặp phải có tông chữ đạt 4.5:1 và tông biểu tượng đạt 3:1 trên `{colors.surface-container-lowest}` và `{colors.surface}` ở **cả hai chế độ**; không cho chọn cùng một màu cho Thu và Chi. Bộ cặp cụ thể là `[ASSUMPTION]`, dựng khi làm màn S34. (DESIGN §Colors line ~873, ~893)
 
@@ -1013,7 +1016,7 @@ UX-DR9: **Vùng chạm tối thiểu.** Mọi phần tử tương tác có vùng
 
 UX-DR10: **Bố cục responsive theo lớp kích thước cửa sổ Material 3** (dp/CSS px, dùng chung Android và web; hỗ trợ cả dọc và ngang, lớp tính theo bề rộng hiện tại): Compact < 600 — `top-app-bar` + `bottom-nav`, một cột, lề `margin` 16, hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn, `account-card` một cột (mock dựng ở 390). Medium 600–839 — khung mobile, nội dung giới hạn 680 ở giữa, lề `margin-tablet` 24, `account-card` hai cột. Expanded ≥ 840 — `sidebar-nav` 288 cố định trái, lề `margin-desktop` 32, Book là `book-table` hết chiều rộng còn lại (cột số tiền dính phải khi cuộn ngang), thẻ tóm tắt theo Tài khoản tiền xếp ngang trên bảng, `account-card` ba cột, form ghi là `record-form-panel`. (DESIGN §Layout & Spacing, line ~1018–1026)
 
-UX-DR11: **Radius/shape (nhóm `rounded`, "roundness 8").** 6 token: `sm` 4, `DEFAULT` 8, `md` 12, `lg` 16, `xl` 24, `full` 9999. Không có góc vuông. Ánh xạ: `sm` — khung checkbox; `DEFAULT` — ô con trong thẻ, nút ‹ ›, view-switcher, text-field, date-time-field, snackbar, ảnh thu nhỏ; `md` — thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, carry-over-row, day-note-card, khung book-table; `lg` — ô số tiền, nút chính, khung biểu đồ; `xl` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop; `full` — chip, pill, badge, tag, nút [+], household-switcher, role-chip, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục. (DESIGN frontmatter line 174–180; §Shapes line ~1043–1052)
+UX-DR11: **Radius/shape (nhóm `rounded`, "roundness 8").** 6 token: `sm` 4, `DEFAULT` 8, `md` 12, `lg` 16, `xl` 24, `full` 9999. Không có góc vuông. Ánh xạ: `sm` — khung checkbox; `DEFAULT` — ô con trong thẻ, nút ‹ ›, view-switcher, snackbar, ảnh thu nhỏ; `md` — text-field, date-time-field, thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, carry-over-row, day-note-card, khung book-table; `lg` — ô số tiền, nút chính, khung biểu đồ; `xl` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop; `full` — chip, pill, badge, tag, nút [+], household-switcher, role-chip, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục. (DESIGN frontmatter line 174–180; §Shapes line ~1043–1052)
 
 UX-DR12: **Elevation (nhóm `elevation`, nhóm mở rộng ngoài spec gốc).** 7 token sáng + 7 cặp `-dark` (cùng quy tắc twin như colors): `level-0` none; `level-1`; `level-1-row`; `bar-top`; `bar-bottom`; `level-2`; `level-3` (giá trị box-shadow nguyên văn trong frontmatter, sáng pha sắc ngọc bích). Tối: `level-0/1/1-row/bar-top/bar-bottom-dark` = none (phân tầng bằng tông bề mặt), `level-2-dark` `0 8px 24px rgba(0,0,0,0.48)`, `level-3-dark` `0 12px 32px rgba(0,0,0,0.56)`. Ánh xạ: level-1 — summary-card, account-card, template-chip, chart-frame, book-table; level-1-row — transaction-row; bar-top — top-app-bar, sidebar-nav; bar-bottom — bottom-nav; level-2 — fab-record, nút Lưu, bottom-sheet, snackbar, note-suggestion, batch-action-bar; level-3 — confirm-dialog, record-form-panel. (DESIGN frontmatter line 195–211; §Elevation & Depth line ~1028–1039)
 
@@ -1063,7 +1066,7 @@ UX-DR30: **button-primary.** Nền `primary`, chữ `on-primary`, `label-lg`, ra
 
 UX-DR31: **button-text.** Chữ `primary`, `label-lg`, radius `full`, minHeight 48, padding ngang `space-sm-md`. Dùng cho hành động phụ và nút trong hộp thoại. Biến thể phá huỷ (Xoá): `destructiveForeground` `error` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu. (DESIGN frontmatter line 229–235; §Components line ~1062)
 
-UX-DR32: **text-field.** Nền `surface-container-lowest`, viền 1px `outline`; tiêu điểm viền 2px `primary`; lỗi viền `error` + `field-error` bên dưới. Radius `DEFAULT`, minHeight 56, padding `space-sm-md space-md`; nhãn `label-md` `on-surface-variant` luôn hiện phía trên giá trị (không dùng placeholder thay nhãn); giá trị `body-lg` `on-surface`; helper `body-sm` `on-surface-variant`. Dùng cho mọi ô chữ (ghi chú, tên, tìm kiếm). Biến thể Ghi chú ở S11: nhiều dòng, tối đa 3 dòng hiện. (DESIGN frontmatter line 355–370; §Components line ~1063, ~1122)
+UX-DR32: **text-field.** Kiểu viền làm nhẹ (Sprint Change Proposal 07/12/2026): không nền, viền 1px `outline-field`; tiêu điểm viền 2px `primary`; lỗi viền `error` + `field-error` bên dưới. Radius `md`, minHeight 56, padding `space-sm-md space-md`; ô trống chưa có tiêu điểm: nhãn `body-lg` `on-surface-variant` nằm trong ô; có tiêu điểm hoặc có giá trị: nhãn `label-md` nổi lên viền trên (`primary` khi có tiêu điểm); gợi ý chỉ hiện khi có tiêu điểm và còn trống, không thay nhãn; ô chọn mở sheet có `chevron_right` ở cuối; giá trị `body-lg` `on-surface`; helper `body-sm` `on-surface-variant`. Dùng cho mọi ô chữ (ghi chú, tên, tìm kiếm). Biến thể Ghi chú ở S11: nhiều dòng, tối đa 3 dòng hiện. (DESIGN frontmatter line 355–370; §Components line ~1063, ~1122)
 
 UX-DR33: **field-error.** Biểu tượng `error` 16px màu `error` + chữ lỗi `error` `body-sm`; không bao giờ chỉ đổi màu viền. (DESIGN frontmatter line 371–376; §Components line ~1064)
 
@@ -1608,7 +1611,13 @@ UX-DR410: **S42 Đề xuất từ AI** — danh sách `proposal-card`, sửa tr�
 UX-DR411: **S43 Trang cho phép kết nối** (OAuth, bản web) — tên ứng dụng AI, Hộ, quyền, Cho phép / Từ chối. FR-58. (EXPERIENCE §Kết nối AI)
 UX-DR412: **proposal-card**, **proposal-banner** theo DESIGN §Components. (DESIGN)
 UX-DR413: **token-reveal** — mã hiện một lần, Sao chép, hướng dẫn Claude Code / Claude Desktop. (DESIGN)
+UX-DR416: **Ô nhập viền làm nhẹ** — mọi `text-field`, `date-time-field` và viền `amount-input` theo UX-DR32 mới: không nền, viền `outline-field` (sáng #879290, tối #5E7A76), bo `md`, nhãn nằm trong ô khi trống, ô chọn mở sheet dùng `chevron_right`. Áp dụng ở theme chung, không chỉnh riêng từng màn. (DESIGN §Colors, §Shapes, §Components; Sprint Change Proposal 07/12/2026)
 UX-DR415: **Xoá Danh mục** — menu ⋮ trên hàng S30 và "Xoá Danh mục" cuối form sửa; không có Giao dịch → `confirm-dialog` (kể cả "Cũng xoá N Danh mục con"); có Giao dịch → màn con / hộp thoại: số Giao dịch, hàng "Chuyển sang" (picker cùng loại, không chính nó và con; Danh mục con chọn sẵn cha), dòng tóm tắt gồm Mẫu, Định kỳ, Quỹ riêng, Ngân sách, nút "Chuyển và xoá"; snackbar có "Hoàn tác"; Danh mục đã xoá không chuyển hiện "(đã xoá)". FR-12. (EXPERIENCE HV-22, §State)
+UX-DR416: **S44 Thông báo ghi nhanh** (Android, FR-22): Cài đặt › Ghi nhanh › công tắc "Thông báo ghi nhanh" (Chủ hộ, Người ghi; mặc định tắt [ASSUMPTION]; theo thiết bị); thông báo kênh "Ghi nhanh" mức thấp, `ongoing`, "OurMoney" / "Chạm để ghi một khoản", nút Chi · Thu · Chuyển khoản; không số tiền, không tên; hiện lại sau khởi động lại, cập nhật app, và lần mở app kế tiếp nếu bị vuốt bỏ; luồng xin quyền dùng chung với nhắc. (EXPERIENCE HV-23)
+UX-DR417: **S45 Ô Cài đặt nhanh "Ghi Chi"** (Android, FR-22): ô hành động, icon đơn sắc, mở S11 tab Chi (mở khoá máy trước); "Thêm ô vào Cài đặt nhanh" trong Cài đặt › Ghi nhanh (Android 13+); không được ghi → ô không dùng được, dòng phụ "Chỉ xem". (EXPERIENCE HV-23)
+UX-DR418: **S46 Lối tắt biểu tượng app** (FR-22, FR-21): Android nhấn giữ biểu tượng → "Ghi Chi", "Ghi Thu", "Chuyển khoản", ghim được; bản web đã cài (Android Chrome) → "Ghi Chi", "Ghi Thu" từ `shortcuts` của manifest; iPhone không có. (EXPERIENCE HV-23)
+UX-DR419: **Lối vào ghi nhanh từ ngoài app** (FR-22, FR-56, FR-2, FR-5): mọi bề mặt ngoài app (widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt) chỉ mở S11, qua S6 nếu khoá bật; chưa đăng nhập → S1, chưa có Hộ → S3, Người xem / Người ghi tạm khoá → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản". (EXPERIENCE HV-23, §State)
+UX-DR420: **Nút "Ghi ngay" trên nhắc ghi sổ** (Android, FR-56): nút hành động duy nhất của thông báo nhắc, mở S11 tab Chi. (EXPERIENCE HV-13)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1834,7 +1843,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-19 | Epic 11 | Ảnh hoá đơn |
 | FR-20 | Epic 2 (1/2), Epic 3 (2/2) | Đọc dữ liệu Hộ offline, trạng thái đồng bộ / `LedgerWriter`, outbox, đồng bộ sổ, ghi Giao dịch offline |
 | FR-21 | Epic 1 | Bản web PWA, ghi nhanh trên trình duyệt điện thoại |
-| FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6) / độ trong suốt widget |
+| FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6), lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web (Story 12.6–12.8, thêm 07/12/2026) / độ trong suốt widget |
 | FR-23 | Epic 4 | Kỳ tuỳ chỉnh |
 | FR-24 | Epic 4 (1/2), Epic 10 (2/2) | Báo cáo cơ bản / xu hướng nhiều khoảng |
 | FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc / màu Thu/Chi, màn mở đầu |
@@ -1868,7 +1877,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-53 | Epic 7 | Trả góp (D-5) |
 | FR-54 | Epic 8 | Carry-over |
 | FR-55 | Epic 11 | Ghi chú theo ngày |
-| FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày |
+| FR-56 | Epic 12 | Nhắc ghi sổ hằng ngày, nút "Ghi ngay" trên Android |
 | FR-57 | Epic 9 | Nhập hàng loạt từ Excel theo mẫu |
 | FR-58 | Epic 14 | Kết nối AI qua MCP |
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
@@ -1947,7 +1956,7 @@ Sao chép Giao dịch, sửa hàng loạt, Ghi chú theo ngày, ảnh hoá đơn
 **FRs covered:** FR-19, FR-51, FR-52, FR-55
 
 ### Epic 12: Nhắc ghi sổ, widget và khoá app
-Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, khoá PIN/vân tay (PIN trên web).
+Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, lối tắt ghi nhanh (thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web; thêm 07/12/2026), khoá PIN/vân tay (PIN trên web).
 **FRs covered:** FR-2, FR-22, FR-56 · **Quyết định:** D-6
 
 **Tầng 5 — Tinh chỉnh**
@@ -3030,7 +3039,7 @@ So that danh sách Danh mục gọn mà báo cáo, Ngân sách và Số dư vẫ
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
 **FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc), FR-12 (icon Danh mục) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026)
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026)
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3234,6 +3243,38 @@ So that cả nhà nhận ra Danh mục trong Sổ và báo cáo chỉ bằng m�
 **Given** catalog icon Danh mục
 **When** build release
 **Then** là map hằng (khoá → `PhosphorIconData` duotone + tên vi/en) trong `presentation/`, để icon được tree-shake; spine §Stack ghi `phosphor_flutter` 2.1.0
+
+### Story 4.10: Ô nhập viền làm nhẹ
+
+As a người dùng OurMoney,
+I want các ô nhập trông nhẹ nhàng và dễ đọc hơn,
+So that form ghi Giao dịch và các form khác không còn giống một chồng hộp viền đậm.
+
+**Acceptance Criteria:**
+
+**Given** theme sáng và tối (`app_theme.dart`)
+**When** dựng `InputDecorationThemeData`
+**Then** ô không có nền, viền 1px `outline-field` (sáng #879290, tối #5E7A76, lấy từ token DESIGN, không suy ra trong code), bo `rounded.md`, tiêu điểm viền 2px `primary`, lỗi viền `error` + `field-error`; minHeight 56 và padding giữ nguyên (UX-DR32, UX-DR416)
+
+**Given** một ô trống chưa có tiêu điểm
+**When** hiển thị
+**Then** nhãn nằm trong ô, cỡ `body-lg`; khi ô có tiêu điểm hoặc có giá trị, nhãn nổi lên viền trên cỡ `label-md` (`primary` khi có tiêu điểm); gợi ý chỉ hiện khi có tiêu điểm và còn trống; nhãn vẫn là tên đọc được của ô cho trình đọc màn hình (UX-DR32)
+
+**Given** ô chọn mở sheet hoặc picker (Nguồn, Đích, Danh mục, Danh mục phí, Tài khoản tiền, Quỹ, ô chọn trong form Tài khoản tiền, Danh mục, Mẫu)
+**When** hiển thị
+**Then** icon cuối là `chevron_right` (Symbols Rounded); ô gõ chữ không có mũi tên ở cuối (UX-DR32)
+
+**Given** `AmountInput` (tự vẽ khung bằng `BoxDecoration`, không đi qua theme) và `date-time-field`
+**When** hiển thị ở mọi trạng thái
+**Then** viền dùng `outline-field` như ô nhập khác; `date-time-field` không nền và bo `rounded.md`; `amount-input` giữ nền và bo góc của nó (UX-DR416)
+
+**Given** các chỗ tự khai `InputDecoration` riêng (ví dụ ô tìm trong `book_filter_bar.dart`, ô trong `record_fields.dart`)
+**When** hiển thị
+**Then** theo cùng kiểu, không giữ lại viền `outline` hay nền cũ; không màn nào đặt màu viền ô nhập riêng
+
+**Given** golden test và widget test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic; widget test tìm ô theo nhãn vẫn qua; không đổi hành vi, chỉ đổi giao diện
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 
@@ -4106,9 +4147,9 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 ## Epic 12: Nhắc ghi sổ, widget và khoá app
 
-Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ. Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
+Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
 
-**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21 · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397; component `pin-pad`, `widget`, `toggle-switch`
+**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget, thông báo, ô Cài đặt nhanh không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21, AD-28 (lối vào ghi nhanh) · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ, Ghi nhanh), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397, UX-DR416–UX-DR420; component `pin-pad`, `widget`, `toggle-switch`
 **UX-DR bổ sung (rà độ phủ):** UX-DR179
 
 ### Story 12.1: Khoá app bằng PIN hoặc sinh trắc
@@ -4155,8 +4196,16 @@ So that tôi không quên ghi như đã quen với Money Manager.
 
 **Given** đến giờ
 **When** thông báo hiện
-**Then** nội dung theo Ngôn ngữ giao diện, không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; chạm mở S11 (qua S6 nếu khoá bật) (FR-56, UX-DR339)
+**Then** nội dung theo Ngôn ngữ giao diện, không chứa số tiền, tên Tài khoản tiền hay tên Quỹ; chạm mở S11 (qua S6 nếu khoá bật); thông báo có một nút "Ghi ngay" mở S11 tab Chi (FR-56, UX-DR339, UX-DR420)
 **And** đăng xuất hoặc rời Hộ thì huỷ nhắc cục bộ (AD-15)
+
+**Given** lối vào ghi nhanh từ ngoài app (AD-28), làm lần đầu ở story này và dùng lại ở Story 12.4, 12.6–12.8
+**When** một bề mặt ngoài app (ở đây: chạm nhắc hoặc "Ghi ngay") đưa vào một location
+**Then** chỉ location trong danh sách cho phép (`/transaction/new/<expense|income|transfer>`, tuỳ chọn `template`, `source`) được nhận, còn lại về Home; redirect của router (`lib/app/router.dart`) áp cổng: chưa đăng nhập → S1, chưa đồng ý → S2, chưa có Hộ → S3, Người xem hoặc Người ghi tạm khoá → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; khoá app bật → S6 phủ lên form; app lạnh hay đang chạy nền đều đi đúng; unit test cho danh sách cho phép và cho từng cổng của redirect (FR-2, FR-5, FR-22, FR-56, AD-28, UX-DR419)
+
+**Given** test
+**When** chạy
+**Then** unit test cho nội dung nhắc và payload của thân thông báo và nút "Ghi ngay" qua fake plugin; bước kiểm tay trên máy Android thật ghi trong Verification: chạm thân, chạm "Ghi ngay" khi app lạnh và đang chạy nền, khoá app bật
 
 ### Story 12.3: Nhắc ghi sổ trên bản web
 
@@ -4189,7 +4238,7 @@ So that tôi ghi một khoản mà không phải tìm app.
 
 **Given** widget S38 trên màn hình chính Android (kích thước 4×1 chỉ nút, 4×2 có Mẫu [ASSUMPTION])
 **When** chạm Chi, Thu hoặc Chuyển khoản
-**Then** mở S11 đúng tab; mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367)
+**Then** mở S11 đúng tab qua lối vào ghi nhanh của Story 12.2 (AD-28); mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367, UX-DR419)
 
 **Given** người dùng chọn hiện tối đa 4 Mẫu [ASSUMPTION]
 **When** chạm một Mẫu
@@ -4223,6 +4272,106 @@ So that liếc màn hình chính là biết tháng này đã chi bao nhiêu.
 **Given** có Giao dịch mới (kể cả từ máy khác)
 **When** app cập nhật kho widget
 **Then** widget làm mới số liệu khi app chạy hoặc đồng bộ; bản web không có widget (FR-22)
+
+### Story 12.6: Thông báo ghi nhanh trên thanh thông báo Android
+
+As a Chủ hộ hoặc Người ghi dùng Android,
+I want một thông báo luôn nằm trên thanh thông báo với nút Chi, Thu, Chuyển khoản,
+So that kéo thanh thông báo xuống là ghi được một khoản, không phải tìm app.
+
+**Acceptance Criteria:**
+
+**Given** Cài đặt › Ghi nhanh › "Thông báo ghi nhanh" (S34; chỉ app Android; chỉ Chủ hộ và Người ghi; mặc định tắt [ASSUMPTION]; cài đặt theo thiết bị, lưu trên máy, không đồng bộ [ASSUMPTION])
+**When** bật công tắc
+**Then** app dùng chung luồng xin quyền thông báo của Story 12.2: Android 13+ hiện câu giải thích trước rồi mới xin `POST_NOTIFICATIONS`; cho phép → thông báo S44 hiện ngay; từ chối → công tắc về tắt, dòng "Cần cho phép thông báo để hiện nút ghi nhanh" + nút "Mở cài đặt hệ thống" (FR-22, UX-DR416, UX-DR279)
+
+**Given** thông báo S44
+**When** hiện
+**Then** dùng `flutter_local_notifications` trên kênh riêng "Ghi nhanh" mức quan trọng thấp (không âm thanh, không rung, không huy hiệu), `ongoing`; tiêu đề "OurMoney", nội dung "Chạm để ghi một khoản" và ba nút "Chi", "Thu", "Chuyển khoản"; không có số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ hay tên Hộ (FR-22, AD-15, UX-DR339, UX-DR416)
+
+**Given** người dùng chạm một nút hoặc chạm thân thông báo
+**When** app mở
+**Then** đi qua lối vào ghi nhanh (AD-28): nút → S11 đúng tab, thân → S11 tab Chi [ASSUMPTION]; khoá app bật thì S6 trước rồi mới tới form; không ghi gì từ thông báo (FR-22, FR-2, AD-1, AD-28)
+
+**Given** công tắc đang bật
+**When** máy khởi động lại, app được cập nhật, hoặc người dùng vuốt bỏ thông báo (Android 14+ cho vuốt bỏ mọi thông báo không phải foreground service) rồi mở app
+**Then** khởi động lại và cập nhật: một `BroadcastReceiver` Kotlin (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) hiện lại thông báo với nhãn theo ngôn ngữ app đã lưu trên máy lúc bật, không đọc dữ liệu sổ; vuốt bỏ: thông báo hiện lại lần mở app kế tiếp, không hiện lại ngay [ASSUMPTION] (FR-22, AD-1)
+
+**Given** quyền thông báo hoặc kênh "Ghi nhanh" bị tắt trong cài đặt hệ thống sau khi đã bật
+**When** mở lại S34
+**Then** công tắc hiện tắt kèm lý do và nút "Mở cài đặt hệ thống"; không xin quyền lặp lại mỗi lần mở app (UX-DR279, UX-DR416)
+
+**Given** đăng xuất, rời Hộ, bị xoá khỏi Hộ, xoá tài khoản, hoặc Vai trò đổi thành Người xem hay Người ghi tạm khoá
+**When** app xử lý thay đổi đó
+**Then** gỡ thông báo và tắt công tắc trên máy; Người xem không thấy mục "Thông báo ghi nhanh" (FR-5, AD-15, UX-DR419)
+
+**Given** đổi Ngôn ngữ giao diện
+**When** công tắc đang bật
+**Then** thông báo được hiện lại với nhãn ngôn ngữ mới; nút có nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản" (FR-43, UX-DR416)
+
+**Given** test
+**When** chạy
+**Then** unit test cho dịch vụ thông báo ghi nhanh qua fake plugin (bật, tắt, gỡ khi đăng xuất và khi đổi Vai trò, nội dung không có dữ liệu sổ) và widget test cho công tắc và luồng quyền (cho phép, từ chối, bị tắt sau); bước kiểm tay trên máy Android thật ghi trong Verification: Android 13 và 14+, ba nút mở đúng tab, khoá app bật, khởi động lại máy, cập nhật app (`flutter install` đè), vuốt bỏ rồi mở app; Money Manager 4.13.3 có ghi nhanh từ thanh thông báo hay không: chưa rõ, ghi kết quả kiểm tra vào spec [ASSUMPTION: kiểm tra trên máy đang dùng MM]
+
+### Story 12.7: Ô Cài đặt nhanh "Ghi Chi" trên Android
+
+As a người ghi sổ dùng Android,
+I want một ô trong bảng Cài đặt nhanh (kéo thanh thông báo xuống) mở thẳng form ghi Chi,
+So that ghi khoản chi chỉ cần kéo xuống và chạm một lần.
+
+**Acceptance Criteria:**
+
+**Given** `TileService` Kotlin "Ghi Chi" (S45) khai trong `AndroidManifest.xml`, icon đơn sắc Material Symbols Rounded, nhãn theo ngôn ngữ app
+**When** người dùng thêm ô từ bảng sửa Cài đặt nhanh, hoặc từ Cài đặt › Ghi nhanh › "Thêm ô vào Cài đặt nhanh" (Android 13+ dùng `requestAddTileService`; máy cũ hơn hiện hướng dẫn thêm tay) [ASSUMPTION]
+**Then** ô xuất hiện trong bảng Cài đặt nhanh; ô là nút hành động, không phải công tắc, nên luôn ở trạng thái không bật (FR-22, UX-DR417) [ASSUMPTION: một ô "Ghi Chi", không có bộ chọn loại]
+
+**Given** người dùng chạm ô
+**When** máy đang khoá màn hình
+**Then** `unlockAndRun` mở khoá máy trước; rồi ô mở app bằng intent tường minh tới `MainActivity` mang location `/transaction/new/expense?source=tile` (Android 14+ qua `startActivityAndCollapse(PendingIntent)`); lối vào ghi nhanh (AD-28) đưa tới S11 tab Chi, qua S6 nếu khoá app bật; mã Kotlin không đọc, không ghi dữ liệu sổ (FR-22, FR-2, AD-1, AD-28)
+
+**Given** chưa đăng nhập, chưa có Hộ, Người xem hoặc Người ghi tạm khoá
+**When** bảng Cài đặt nhanh hiện ô
+**Then** app ghi cờ "được ghi" vào kho trên máy mỗi khi trạng thái đăng nhập hay Vai trò đổi; cờ tắt thì ô ở trạng thái không dùng được, dòng phụ "Chỉ xem" (Android 10+); chạm vẫn mở app, và cổng của AD-28 đưa về đúng màn (đăng nhập, tạo Hộ, hoặc Home kèm thông báo) (FR-5, AD-15, AD-28, UX-DR419)
+
+**Given** đăng xuất, rời Hộ hoặc xoá tài khoản
+**When** app dọn dữ liệu trên máy
+**Then** cờ "được ghi" bị xoá cùng kho widget (AD-15)
+
+**Given** test
+**When** chạy
+**Then** unit test cho việc app ghi cờ "được ghi" theo trạng thái đăng nhập và Vai trò; bước kiểm tay trên máy Android thật ghi trong Verification: thêm ô bằng cả hai cách, chạm khi màn hình khoá và mở, khoá app bật, Người xem, Android 13 và 14+
+
+### Story 12.8: Lối tắt ghi nhanh trên biểu tượng app (Android và bản web)
+
+As a người ghi sổ,
+I want nhấn giữ biểu tượng OurMoney để thấy "Ghi Chi", "Ghi Thu", "Chuyển khoản" và ghim chúng ra màn hình chính,
+So that tôi bắt đầu ghi ngay từ biểu tượng app, trên Android lẫn bản web đã cài.
+
+**Acceptance Criteria:**
+
+**Given** app Android, package `quick_actions` (§Stack)
+**When** người dùng đã đăng nhập, có Hộ và được ghi (Chủ hộ, Người ghi không tạm khoá)
+**Then** app đặt ba lối tắt động "Ghi Chi", "Ghi Thu", "Chuyển khoản" (icon từ drawable của app, nhãn theo Ngôn ngữ giao diện, đặt lại khi đổi ngôn ngữ); nhấn giữ biểu tượng app thấy ba lối tắt, kéo ra để ghim lên màn hình chính được (FR-22, UX-DR418)
+
+**Given** người dùng chạm một lối tắt (trong menu hoặc đã ghim)
+**When** app mở (lạnh hoặc đang chạy nền)
+**Then** `type` của lối tắt là location `/transaction/new/<kind>?source=shortcut`; lối vào ghi nhanh (AD-28) mở S11 đúng tab, qua S6 nếu khoá app bật (FR-22, FR-2, AD-28)
+
+**Given** đăng xuất, rời Hộ, xoá tài khoản, hoặc Vai trò đổi thành Người xem hay Người ghi tạm khoá
+**When** app xử lý thay đổi đó
+**Then** gỡ các lối tắt động; lối tắt đã ghim không gỡ được nên khi chạm thì cổng của AD-28 đưa về đăng nhập hoặc Home kèm thông báo "Vai trò Người xem không ghi được Giao dịch" (FR-5, AD-15, AD-28, UX-DR419)
+
+**Given** bản web cài như app (Story 1.9), `web/manifest.json`
+**When** build
+**Then** manifest có `shortcuts` "Ghi Chi" và "Ghi Thu" (`url` `/transaction/new/expense?source=pwa`, `/transaction/new/income?source=pwa`; icon 96×96 PNG có `purpose`); tên tiếng Việt vì manifest không theo Ngôn ngữ giao diện [ASSUMPTION]; Android Chrome hiện khi nhấn giữ biểu tượng; iPhone không hỗ trợ, không có gì thay thế ở P1 (FR-21, FR-22, UX-DR418)
+
+**Given** mở URL lối tắt của bản web lúc đã cài, kể cả khi offline sau lần mở đầu tiên
+**When** trang tải
+**Then** service worker trả vỏ app cho điều hướng tới đường dẫn đó; router áp cùng cổng AD-28 (chưa đăng nhập, chưa có Hộ, Người xem, PIN web khi khoá bật) (FR-21, AD-18, AD-28)
+
+**Given** test
+**When** chạy
+**Then** unit test cho việc đặt và gỡ lối tắt qua fake `QuickActions` theo đăng nhập, Vai trò, ngôn ngữ, và cho handler biến `type` thành location; test đọc `web/manifest.json` kiểm `shortcuts` trỏ đúng route có trong router; automation test (`integration_test`, Emulator, web) mở app ở `/transaction/new/income?source=pwa` → thấy S11 tab Thu, và với Người xem → Home kèm thông báo, có `takeScreenshot`; bước kiểm tay trên máy Android thật: ba lối tắt, ghim, chạm khi app lạnh và đang chạy nền, khoá app bật; Chrome Android với bản web đã cài: hai lối tắt
 
 ## Epic 13: Tinh chỉnh theo thói quen
 

@@ -41,6 +41,7 @@ colors:
   on-surface-variant: '#3E4947'
   outline: '#6E7977'
   outline-variant: '#BDC9C6'      # decorative hairline only; never a state or boundary cue
+  outline-field: '#879290'        # text-field, date-time-field and amount-input border: 3.21:1 on surface-container-lowest, 3.05:1 on surface (WCAG 1.4.11)
   error: '#BA1A1A'
   on-error: '#FFFFFF'
   error-container: '#FFDAD6'
@@ -85,6 +86,7 @@ colors:
   on-surface-variant-dark: '#A9C2BD'
   outline-dark: '#7F9894'
   outline-variant-dark: '#3F5A56'             # [ASSUMPTION] decorative hairline only
+  outline-field-dark: '#5E7A76'               # 3.29:1 on surface-container-lowest-dark, 3.74:1 on surface-dark
   error-dark: '#FFB4AB'                       # [ASSUMPTION] M3 baseline dark
   on-error-dark: '#690005'                    # [ASSUMPTION] M3 baseline dark
   error-container-dark: '#93000A'             # [ASSUMPTION] M3 baseline dark
@@ -316,7 +318,7 @@ components:
     padding: '{spacing.space-2xs} {spacing.space-sm}'
   amount-input:
     background: '{colors.surface-container-low}'
-    border: '{colors.outline}'
+    border: '{colors.outline-field}'
     borderWidth: 1px
     focusedBorder: '{colors.primary}'
     focusedBorderWidth: 2px
@@ -358,17 +360,23 @@ components:
     radius: '{rounded.full}'
     minTouchTarget: '{spacing.min-touch-target}'
   text-field:
-    background: '{colors.surface-container-lowest}'
-    border: '{colors.outline}'
+    background: transparent        # no fill: the field shows the card or page under it
+    border: '{colors.outline-field}'
     borderWidth: 1px
     focusedBorder: '{colors.primary}'
     focusedBorderWidth: 2px
     errorBorder: '{colors.error}'
-    radius: '{rounded.DEFAULT}'
+    radius: '{rounded.md}'
     minHeight: 56px
     padding: '{spacing.space-sm-md} {spacing.space-md}'
+    labelBehavior: auto            # empty and unfocused: label sits inside the field; focused or filled: floats onto the top border
+    restingLabelTypography: '{typography.body-lg}'
     labelTypography: '{typography.label-md}'
     labelColor: '{colors.on-surface-variant}'
+    focusedLabelColor: '{colors.primary}'
+    hintTypography: '{typography.body-lg}'
+    hintColor: '{colors.on-surface-variant}'
+    pickerTrailingIcon: chevron_right  # field that opens a sheet or picker; a text field has no trailing arrow
     inputTypography: '{typography.body-lg}'
     inputColor: '{colors.on-surface}'
     helperTypography: '{typography.body-sm}'
@@ -380,9 +388,9 @@ components:
     textColor: '{colors.error}'
     typography: '{typography.body-sm}'
   date-time-field:
-    background: '{colors.surface-container-lowest}'
-    border: '{colors.outline}'
-    radius: '{rounded.DEFAULT}'
+    background: transparent
+    border: '{colors.outline-field}'
+    radius: '{rounded.md}'
     minHeight: 56px
     leadingIcon: calendar_today
     iconColor: '{colors.primary}'
@@ -888,7 +896,7 @@ Bảng màu tonal kiểu Material 3 cộng các màu ngữ nghĩa cho tiền, th
 - **Transfer (`{colors.transfer}`, trung tính = `{colors.on-surface}`)** — Chuyển khoản nội bộ: không màu Thu/Chi, không dấu, ghi "Techcombank → MoMo". Không vào tổng Thu/Chi, **trừ Chuyển khoản tính như Chi** (FR-50): dòng vẫn trung tính, thêm `{components.row-tag}` "Tính như Chi", số tiền được tính vào tổng Chi. Phí chuyển khoản là Chi (FR-14), hiện bằng `{colors.expense-text}` trên dòng phụ.
 - **Pending container (`{colors.pending-container}` / `{colors.on-pending-container}`)** — nền và chữ của pill Pending sync; chấm/biểu tượng trong pill dùng `{colors.pending}`.
 - **Bề mặt.** Sáng: `{colors.surface}` là nền màn; thẻ và hàng nằm trên `{colors.surface-container-lowest}` (trắng); `{colors.surface-container-low}` → `{colors.surface-container-highest}` cho ô nhập, phím số, chip, vùng nhóm. Tối: "deep mossy slate" — nền `#061E1C`, thẻ `#0C2A27`, các bậc container nối tiếp; cùng vai trò như sáng.
-- **Chữ.** `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ **và dòng meta** (Tài khoản tiền • Người tạo • giờ). `{colors.outline}` chỉ cho chi tiết phi chữ: viền ô nhập, rãnh và núm toggle tắt, viền chip nhập, tay kéo sheet, nút ⇄ bị tắt, chấm PIN trống, gờ mặc định của Ghi chú theo ngày — không dùng cho chữ.
+- **Chữ.** `{colors.on-surface}` cho tiêu đề và số tiền trung tính; `{colors.on-surface-variant}` cho chữ phụ **và dòng meta** (Tài khoản tiền • Người tạo • giờ). `{colors.outline}` chỉ cho chi tiết phi chữ: rãnh và núm toggle tắt, viền chip nhập, tay kéo sheet, nút ⇄ bị tắt, chấm PIN trống, gờ mặc định của Ghi chú theo ngày — không dùng cho chữ. `{colors.outline-field}` là viền của ô nhập (`text-field`, `date-time-field`, `amount-input`): nhạt hơn `outline` nhưng vẫn đạt 3:1 với nền thẻ và nền màn (WCAG 1.4.11); `outline-variant` (1,7:1) không đủ cho viền ô nhập.
 - **Error (`{colors.error}`)** — lỗi nhập, lỗi thao tác, dòng bị máy chủ từ chối. Luôn kèm biểu tượng `error` và chữ.
 - **Inverse (`{colors.inverse-surface}` / `{colors.inverse-on-surface}`)** — snackbar và nút xoá trên ảnh thu nhỏ.
 - **Scrim (`{colors.scrim}` 32%)** — sau hộp thoại và bottom sheet.
@@ -1065,8 +1073,8 @@ Thanh trên và thanh dưới trong mờ (85% / 90% + blur). Khi hệ điều h�
 Thang bo góc "roundness 8": `{rounded.sm}` 4 · `{rounded.DEFAULT}` 8 · `{rounded.md}` 12 · `{rounded.lg}` 16 · `{rounded.xl}` 24 · `{rounded.full}`. Không có góc vuông.
 
 - `{rounded.sm}` — khung checkbox.
-- `{rounded.DEFAULT}` — ô con trong thẻ, nút ‹ ›, view-switcher, ô nhập (`text-field`, `date-time-field`), snackbar, ảnh thu nhỏ.
-- `{rounded.md}` — thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, dòng Carry-over, thẻ Ghi chú theo ngày, khung bảng Book.
+- `{rounded.DEFAULT}` — ô con trong thẻ, nút ‹ ›, view-switcher, snackbar, ảnh thu nhỏ.
+- `{rounded.md}` — ô nhập (`text-field`, `date-time-field`), thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, dòng Carry-over, thẻ Ghi chú theo ngày, khung bảng Book.
 - `{rounded.lg}` — ô số tiền, nút chính, khung biểu đồ.
 - `{rounded.xl}` — hộp thoại, bottom sheet và picker (góc trên), ngăn form desktop.
 - `{rounded.full}` — chip, pill, badge, tag, nút [+], bộ chọn Hộ, chip Vai trò, nút ⇄, chỉ báo bottom-nav, icon tròn Danh mục.
@@ -1081,7 +1089,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **category-icon** — icon Danh mục là Phosphor **duotone** (package `phosphor_flutter`) trong vòng tròn 40px `{colors.surface-container-high}`; glyph 22px, nét chính `{colors.on-surface-variant}`, lớp phụ `{colors.primary}` độ mờ 0.20 `[ASSUMPTION]`. Danh mục chưa có icon (hoặc khoá icon lạ): chữ cái đầu như hiện nay. Chuyển khoản: `swap_horiz` (Symbols Rounded) trên `{colors.surface-container-highest}`.
 - **button-primary** — tối đa một nút chính mỗi màn. Biến thể nút Lưu: rộng hết, nhãn `{typography.headline-sm}` kèm số tiền đã hiểu, neo trong thanh dính đáy. Tắt: nền `disabledBackground`, chữ `disabledForeground`, không bóng; vẫn nhận tiêu điểm để đọc được lý do.
 - **button-text** — hành động phụ và nút trong hộp thoại. Hành động phá huỷ (Xoá) dùng `destructiveForeground` kèm động từ rõ ("Xoá 3 Giao dịch"), không chỉ màu.
-- **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm). Nhãn luôn hiện phía trên giá trị, không dùng placeholder thay nhãn. Có viền `{colors.outline}`; tiêu điểm: viền 2px `{colors.primary}`; lỗi: viền `{colors.error}` + `field-error` bên dưới.
+- **text-field** — mọi ô chữ (ghi chú, tên, tìm kiếm) và ô chọn mở sheet (Nguồn, Danh mục, Tài khoản tiền…). Kiểu viền làm nhẹ (Sprint Change Proposal 07/12/2026): không nền, viền 1px `{colors.outline-field}`, bo `{rounded.md}`. Ô trống chưa có tiêu điểm: nhãn nằm trong ô, cỡ `body-lg`; có tiêu điểm hoặc có giá trị: nhãn nổi lên viền trên, cỡ `label-md` (màu `{colors.primary}` khi có tiêu điểm). Nhãn không bao giờ mất; gợi ý (hint) chỉ hiện khi ô có tiêu điểm và còn trống, không thay nhãn. Tiêu điểm: viền 2px `{colors.primary}`; lỗi: viền `{colors.error}` + `field-error` bên dưới. Ô chọn mở sheet có icon `chevron_right` ở cuối; ô gõ chữ không có mũi tên.
 - **field-error** — biểu tượng `error` + chữ lỗi `{colors.error}`; không bao giờ chỉ đổi màu viền.
 - **toggle-switch** — tắt: rãnh `{colors.surface-container-highest}` viền 2px `{colors.outline}`, núm `{colors.outline}`; bật: rãnh `{colors.primary}`, núm `{colors.on-primary}` có dấu `check`. Vị trí núm + dấu check là tín hiệu không phụ thuộc màu. Tắt (disabled): độ mờ 0.38 cả rãnh lẫn núm.
 - **checkbox** — ô chọn ở chế độ chọn nhiều và cột chọn của bảng; đã chọn: nền `{colors.primary}` + dấu check.
@@ -1169,6 +1177,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **net-worth-chart** — đầu màn Tài khoản tiền (S24) trong `chart-frame`: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ 05/10 – 04/11/2026"); đường tài sản ròng `{colors.primary}` 2px, một điểm mỗi Kỳ; đường tổng tài sản / tổng nợ dùng `{colors.chart-line}`, phân biệt bằng kiểu nét (liền / gạch) chứ không bằng màu; **không có nhãn trục tung** — giá trị nằm ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác."
 - **budget-bar** — thanh Ngân sách so với thực chi: chiều dài đầy = `max(đã chi, hạn mức)` (`scale`); phần trong hạn mức `{colors.primary}`, phần vượt `{colors.expense}` cách phần trong hạn mức khe 2px (`overGap`) kèm chữ "Vượt 600.000 ₫" `overLabelColor` có biểu tượng; chưa vượt: chữ "Còn 200.000 ₫". Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. Hàng tổng Ngân sách ở đầu danh sách; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh.
 - **widget** (Android) — nền `{colors.surface-container-lowest}` với độ trong suốt Người dùng chọn; nút theo kiểu quick-record-button; khi khoá app bật, vùng số hiện "Mở khoá để xem".
+- **Lối tắt ghi nhanh ngoài app** (Android: thông báo ghi nhanh S44, ô Cài đặt nhanh S45, lối tắt biểu tượng app S46; `shortcuts` của bản web) — hệ thống vẽ khung, app chỉ chọn icon và chữ. Icon nhỏ của thông báo và icon ô Cài đặt nhanh: glyph Material Symbols Rounded đơn sắc (trắng trên nền trong suốt, theo quy định của Android), dùng `edit_square` `[ASSUMPTION]`. Nút của thông báo: chỉ chữ ("Chi", "Thu", "Chuyển khoản"). Icon lối tắt biểu tượng app: glyph Rounded của loại (`remove` Chi, `add` Thu, `swap_horiz` Chuyển khoản) màu `{colors.on-primary-container}` trên vòng tròn `{colors.primary-container}`, cùng kiểu adaptive icon; bản web dùng PNG 96×96 cùng hình `[ASSUMPTION]`. Không màu Thu/Chi trên các bề mặt này vì hệ thống có thể đổi màu.
 
 **Khoá app (S6)**
 - **pin-pad** — tiêu đề, hàng chấm số đã nhập (chấm đặc / chấm viền, không hiện chữ số), lưới phím tròn 64, nút sinh trắc khi có, "Quên PIN?" dạng `button-text`.

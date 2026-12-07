@@ -53,8 +53,8 @@ void main() {
       test('text-field', () {
         final field = component('text-field');
         final decoration = theme.inputDecorationTheme;
-        expect(decoration.filled, isTrue);
-        expect(decoration.fillColor, color(field['background'], colors));
+        expect(field['background'], 'transparent');
+        expect(decoration.filled, isFalse);
 
         OutlineInputBorder outline(InputBorder? border) =>
             border! as OutlineInputBorder;
@@ -87,14 +87,21 @@ void main() {
             horizontal: length(padding[1]),
           ),
         );
+        final resting = typography(field['restingLabelTypography']);
+        final restingLabel = (decoration.labelStyle! as WidgetStateTextStyle)
+            .resolve(<WidgetState>{});
+        expect(restingLabel.fontSize, resting.fontSize);
+        expect(restingLabel.fontWeight, resting.fontWeight);
+        expect(restingLabel.color, color(field['labelColor'], colors));
         final label = typography(field['labelTypography']);
-        expect(decoration.labelStyle?.fontSize, label.fontSize);
-        expect(decoration.labelStyle?.fontWeight, label.fontWeight);
-        expect(
-          decoration.labelStyle?.color,
-          color(field['labelColor'], colors),
-        );
-        expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+        final floating = decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        final unfocused = floating.resolve(<WidgetState>{});
+        final focused = floating.resolve({WidgetState.focused});
+        expect(unfocused.fontSize, label.fontSize);
+        expect(unfocused.fontWeight, label.fontWeight);
+        expect(unfocused.color, color(field['labelColor'], colors));
+        expect(focused.color, color(field['focusedLabelColor'], colors));
+        expect(decoration.floatingLabelBehavior, FloatingLabelBehavior.auto);
         final helper = typography(field['helperTypography']);
         expect(decoration.helperStyle?.fontSize, helper.fontSize);
         expect(

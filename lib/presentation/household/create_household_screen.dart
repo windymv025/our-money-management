@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
@@ -167,6 +168,7 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         DropdownButtonFormField<int>(
+          icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('create-household-period'),
           initialValue: state.periodStartDay,
           isExpanded: true,
@@ -193,6 +195,7 @@ class _CreateHouseholdScreenState extends ConsumerState<CreateHouseholdScreen> {
         ),
         const SizedBox(height: AppSpacing.spaceMd),
         DropdownButtonFormField<String>(
+          icon: const Icon(Symbols.chevron_right_rounded),
           key: const ValueKey('create-household-currency'),
           initialValue: state.mainCurrency,
           isExpanded: true,

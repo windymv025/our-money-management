@@ -309,7 +309,7 @@ class _AmountInputState extends State<AmountInput> {
         ? colors.error
         : focused
         ? colors.primary
-        : colors.outline;
+        : colors.outlineField;
     final borderWidth = error != null || focused
         ? amountInputFocusedBorderWidth
         : amountInputBorderWidth;
