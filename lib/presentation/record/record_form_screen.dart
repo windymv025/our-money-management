@@ -134,6 +134,8 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.transactionId,
     this.templateId,
     this.transferPrefill,
+    this.date,
+    this.accountId,
   });
 
   /// The tab it opens on (a draft wins over it); ignored when editing.
@@ -152,6 +154,14 @@ class RecordFormScreen extends ConsumerStatefulWidget {
   /// The sides and amount a new transfer starts with (Story 7.2, paying a
   /// credit card), or `null`; ignored when editing or from a template.
   final TransferPrefill? transferPrefill;
+
+  /// The day a new transaction starts on (Story 4.12, a day heading), with
+  /// the hour and minute of now; or `null` for today.
+  final CalendarDay? date;
+
+  /// The account a new transaction starts with (Story 4.12, money account
+  /// details), while a new transaction may use it; or `null`.
+  final String? accountId;
 
   @override
   ConsumerState<RecordFormScreen> createState() => _RecordFormScreenState();
@@ -511,6 +521,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeFromTransferPrefill(snapshot, household, transferPrefill);
       return;
     }
+    final prefillAccount = widget.accountId;
+    if (widget.date != null ||
+        (prefillAccount != null &&
+            pickableAccount(snapshot, prefillAccount) != null)) {
+      _initializeFromDayAccount(snapshot, household, scope);
+      return;
+    }
     final draft = _draft;
     var expression = '';
     var note = '';
@@ -662,6 +679,42 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _when = ref.read(appClockProvider)();
     _tags = prefill.tags;
     _note.text = prefill.note;
+    _note.addListener(_textChanged);
+    _fee.addListener(_textChanged);
+    _syncFx();
+    _initial = _values;
+  }
+
+  /// Fills the form as a new transaction on [RecordFormScreen.date] (with
+  /// the hour and minute of now) and for [RecordFormScreen.accountId], once
+  /// (Story 4.12): the account only while a new transaction may use it,
+  /// otherwise the one used last, as without a prefill. A draft on the
+  /// device is not opened (this form's draft replaces it). These are the
+  /// values it opens with, so ✕ without a change closes at once.
+  void _initializeFromDayAccount(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    LedgerScope scope,
+  ) {
+    final accountId = widget.accountId;
+    final account = accountId == null
+        ? null
+        : pickableAccount(snapshot, accountId);
+    final id = account?.id ?? lastUsedAccountId(snapshot, scope.uid);
+    final used = id == null ? null : snapshot.account(id);
+    _amount = AmountInputController(
+      currency: used?.currency ?? household.mainCurrency,
+    )..addListener(_amountChanged);
+    _accountId = id;
+    _feeCategoryId = defaultFeeCategoryId(
+      snapshot,
+      subcategoriesEnabled: household.subcategoriesEnabled,
+    );
+    final now = ref.read(appClockProvider)();
+    final day = widget.date;
+    _when = day == null
+        ? now
+        : DateTime(day.year, day.month, day.day, now.hour, now.minute);
     _note.addListener(_textChanged);
     _fee.addListener(_textChanged);
     _syncFx();

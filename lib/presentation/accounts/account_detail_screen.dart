@@ -198,6 +198,7 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
           : HouseholdPermission.manageAccountsAndCategories,
     );
     final labels = _Labels(l10n, language, startDay, account.currency);
+    final canRecord = current.can(HouseholdPermission.recordTransactions);
 
     final header = <Widget>[
       _AccountHeader(
@@ -375,7 +376,27 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
                       top: AppSpacing.spaceLg,
                       bottom: AppSpacing.spaceSm,
                     ),
-                    child: _DayHeading(day: day, today: today, labels: labels),
+                    child: DayGroupHeader(
+                      day: day.day,
+                      today: today,
+                      income: day.totals.inflow,
+                      expense: day.totals.outflow,
+                      closingBalance: day.totals.closingBalance,
+                      currency: account.currency,
+                      language: language,
+                      account: true,
+                      onRecord: canRecord
+                          ? (focus) => unawaited(
+                              openRecordForm(
+                                context,
+                                kind: TransactionKind.expense,
+                                date: day.day,
+                                accountId: account.id,
+                                returnFocus: focus,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                   final BookEntry entry => Padding(
                     key: _keyOf(item),
@@ -1101,95 +1122,6 @@ class _InOut extends StatelessWidget {
           style: style,
         ),
       ],
-    );
-  }
-}
-
-/// The heading of a day of Ngày: the day (as in the book), what came in
-/// and went out, and "Số dư cuối ngày: X"; read as one sentence.
-class _DayHeading extends StatelessWidget {
-  const new({required this.day, required this.today, required this.labels});
-
-  final AccountDay day;
-  final CalendarDay today;
-  final _Labels labels;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = labels.l10n;
-    final colors = context.appColors;
-    final heading = dayHeadingText(
-      l10n,
-      labels.language,
-      day.day,
-      today: today,
-    );
-    final closing = day.totals.closingBalance;
-    return Semantics(
-      container: true,
-      header: true,
-      label: labels.sentence(heading, day.totals),
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.spaceSm,
-            runSpacing: AppSpacing.spaceXs,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: dayGroupMarkerSize,
-                    height: dayGroupMarkerSize,
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.spaceSm),
-                  Flexible(
-                    child: Text(
-                      heading,
-                      style: AppTypography.labelLg.copyWith(
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              _InOut(totals: day.totals, labels: labels),
-            ],
-          ),
-          if (closing != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: dayGroupMarkerSize + AppSpacing.spaceSm,
-                top: AppSpacing.space2xs,
-              ),
-              child: Text(
-                l10n.accountDetailDayClosing(
-                  formatSignedMoney(
-                    labels.money(closing),
-                    AmountTone.neutral,
-                    labels.language,
-                  ),
-                ),
-                key: ValueKey('account-detail-day-closing-${day.day.iso}'),
-                style: AppTypography.bodySm.copyWith(
-                  // A negative balance is always in `expense-text`.
-                  color: closing < 0
-                      ? colors.expenseText
-                      : colors.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

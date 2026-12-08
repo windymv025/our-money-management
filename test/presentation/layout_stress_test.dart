@@ -61,6 +61,7 @@ import '../support/ledger_fixtures.dart';
 import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
 import '../support/record_harness.dart' show typeOnKeypad;
+import '../support/shell_harness.dart' show pumpShell;
 import '../support/sync_issues_fixtures.dart';
 
 /// The layouts every screen must hold, each with every string 40% longer.
@@ -1663,4 +1664,48 @@ void main() {
       });
     }
   }
+
+  group('Home "Ghi nhanh" and the record buttons (Story 4.11)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 360.0, 600.0, 1000.0, 1600.0]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'the three buttons stay start-aligned and inside the content',
+            (tester) async {
+              await pumpShell(
+                tester,
+                size: Size(width, 800),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              final expense = find.byKey(
+                const ValueKey('quick-record-expense'),
+              );
+              final income = find.byKey(const ValueKey('quick-record-income'));
+              final transfer = find.byKey(
+                const ValueKey('quick-record-transfer'),
+              );
+              expect(expense, findsOneWidget);
+              final rects = [
+                for (final button in [expense, income, transfer])
+                  tester.getRect(button),
+              ];
+              for (final rect in rects) {
+                expect(rect.left, greaterThanOrEqualTo(0));
+                expect(rect.right, lessThanOrEqualTo(width));
+                expect(rect.height, greaterThanOrEqualTo(48));
+              }
+              // The primary is never below a secondary button.
+              expect(rects[0].top, lessThanOrEqualTo(rects[1].top));
+              expect(rects[0].top, lessThanOrEqualTo(rects[2].top));
+              // Never stretched to the width of the window.
+              expect(rects[0].width, lessThan(width * 0.8));
+            },
+          );
+        }
+      }
+    }
+  });
 }
