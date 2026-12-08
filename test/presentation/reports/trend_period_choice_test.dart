@@ -1,6 +1,3 @@
-// The tests step one at a time and read the result between steps.
-// ignore_for_file: cascade_invocations
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
