@@ -1,6 +1,8 @@
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -272,5 +274,20 @@ RecurringRule recurringRule(
   effectiveFrom: effectiveFrom ?? startOn ?? CalendarDay(2026, 1, 5),
   version: version,
   createdBy: createdBy,
+  deletedAt: deletedAt,
+);
+
+/// A budget of [categoryId] for the period labelled [periodLabel], with its
+/// real ID (`budgetId`).
+Budget budget(
+  String categoryId,
+  String periodLabel, {
+  Money? amount,
+  DateTime? deletedAt,
+}) => Budget(
+  id: budgetId(categoryId, periodLabel),
+  categoryId: categoryId,
+  periodLabel: periodLabel,
+  amount: amount ?? vnd(5000000),
   deletedAt: deletedAt,
 );

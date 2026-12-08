@@ -4,6 +4,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/categories/category_resolution.dart';
 import 'package:our_money/domain/core/failure.dart';
@@ -58,6 +59,9 @@ enum LedgerChannel {
   /// card expenses (Story 7.3).
   sharedInstallmentPlans,
 
+  /// `households/{hid}/budgets`: the budgets of the household (Story 10.1).
+  sharedBudgets,
+
   /// `households/{hid}/private/{membershipId}/templates`: the transaction
   /// templates that use a private fund of the signed-in member (Story 6.2).
   privateTemplates,
@@ -84,6 +88,7 @@ enum LedgerChannel {
     sharedHistory ||
     sharedTemplates ||
     sharedInstallmentPlans ||
+    sharedBudgets ||
     sharedRecurringRules => false,
     privateAccounts ||
     privateTransactions ||
@@ -143,6 +148,8 @@ final class LedgerSourceState {
     Map<String, EntryStamp> recurringRuleStamps = const {},
     Map<String, InstallmentPlan> installmentPlans = const {},
     Map<String, EntryStamp> installmentPlanStamps = const {},
+    Map<String, Budget> budgets = const {},
+    Map<String, EntryStamp> budgetStamps = const {},
     this.privateZone,
     this.privateZoneStamp,
     Map<String, TransferSidePin> transferSides = const {},
@@ -165,6 +172,8 @@ final class LedgerSourceState {
        recurringRuleStamps = Map.unmodifiable(recurringRuleStamps),
        installmentPlans = Map.unmodifiable(installmentPlans),
        installmentPlanStamps = Map.unmodifiable(installmentPlanStamps),
+       budgets = Map.unmodifiable(budgets),
+       budgetStamps = Map.unmodifiable(budgetStamps),
        transferSides = Map.unmodifiable(transferSides),
        transferSideStamps = Map.unmodifiable(transferSideStamps),
        movedTransactionIds = Set.unmodifiable(movedTransactionIds),
@@ -220,6 +229,12 @@ final class LedgerSourceState {
 
   /// The stamp of each plan in [installmentPlans], by ID.
   final Map<String, EntryStamp> installmentPlanStamps;
+
+  /// Every budget, deleted ones included, by ID (Story 10.1).
+  final Map<String, Budget> budgets;
+
+  /// The stamp of each budget in [budgets], by ID.
+  final Map<String, EntryStamp> budgetStamps;
 
   /// The private zone document of the signed-in membership (Story 6.1), or
   /// `null` when it does not exist.
@@ -311,6 +326,7 @@ final class LedgerStore {
   final Map<String, _Overlay<TransactionTemplate>> _templateOverlays = {};
   final Map<String, _Overlay<RecurringRule>> _ruleOverlays = {};
   final Map<String, _Overlay<InstallmentPlan>> _planOverlays = {};
+  final Map<String, _Overlay<Budget>> _budgetOverlays = {};
   final Map<String, _Overlay<TransferSidePin>> _sideOverlays = {};
   _Overlay<PrivateZone>? _zoneOverlay;
   final List<_SyncWaiter> _waiters = [];
@@ -396,6 +412,13 @@ final class LedgerStore {
             );
           case InstallmentPlanChange(:final after):
             _planOverlays[after.id] = _Overlay(
+              op: change.op,
+              writeId: batch.writeId,
+              editedAt: batch.editedAt,
+              value: after,
+            );
+          case BudgetChange(:final after):
+            _budgetOverlays[after.id] = _Overlay(
               op: change.op,
               writeId: batch.writeId,
               editedAt: batch.editedAt,
@@ -507,6 +530,7 @@ final class LedgerStore {
         TemplateChange() => _templateOverlays,
         RecurringRuleChange() => _ruleOverlays,
         InstallmentPlanChange() => _planOverlays,
+        BudgetChange() => _budgetOverlays,
         TransferSideChange() => _sideOverlays,
         PrivateZoneChange() => <String, _Overlay<Object>>{},
       };
@@ -540,6 +564,7 @@ final class LedgerStore {
         _templateOverlays.length +
         _ruleOverlays.length +
         _planOverlays.length +
+        _budgetOverlays.length +
         _sideOverlays.length +
         (_zoneOverlay == null ? 0 : 1);
     final before = count();
@@ -590,6 +615,13 @@ final class LedgerStore {
         overlay,
         _synced.installmentPlanStamps[id],
         _synced.installmentPlans.containsKey(id),
+      ),
+    );
+    _budgetOverlays.removeWhere(
+      (id, overlay) => settled(
+        overlay,
+        _synced.budgetStamps[id],
+        _synced.budgets.containsKey(id),
       ),
     );
     _sideOverlays.removeWhere(
@@ -644,6 +676,11 @@ final class LedgerStore {
       for (final MapEntry(:key, :value) in _planOverlays.entries)
         key: value.value,
     };
+    final budgets = <String, Budget>{
+      ..._synced.budgets,
+      for (final MapEntry(:key, :value) in _budgetOverlays.entries)
+        key: value.value,
+    };
     final sides = <String, TransferSidePin>{..._synced.transferSides};
     for (final MapEntry(key: id, value: overlay) in _sideOverlays.entries) {
       final pin = overlay.value;
@@ -672,6 +709,7 @@ final class LedgerStore {
         recurringRules: rules.values,
         storedCategoryIds: storedCategoryIds,
         installmentPlans: plans.values,
+        budgets: budgets.values,
         privateZone: _zoneOverlay?.value ?? _synced.privateZone,
         transferSides: sides,
         // A move waiting on this device leaves a tombstone where the

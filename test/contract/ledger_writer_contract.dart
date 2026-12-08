@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
@@ -1031,6 +1032,71 @@ void ledgerWriterContract(
       expect(after['deleted_at'], deleted.single.editedAt);
       expect(after['n'], 6);
       _expectStamped(after, h, deleted.single, WriteOp.delete);
+    });
+
+    define('a budget is created under the ID of its pair, updated and soft '
+        'deleted in the shared book (Story 10.1)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final budget = Budget(
+        id: budgetId('food', '2026-12'),
+        categoryId: 'food',
+        periodLabel: '2026-12',
+        amount: vnd(5000000),
+      );
+      final created = await _write(h, clock, [
+        LedgerOperation(BudgetChange.create(budget)),
+      ]);
+      var doc = await _doc(h, 'budgets/${budget.id}');
+      expect(doc['category_id'], 'food');
+      expect(doc['period_label'], '2026-12');
+      expect(doc['amount'], 5000000);
+      expect(doc['currency'], 'VND');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, created.single, WriteOp.create);
+      // Shared book only.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/budgets/${budget.id}'),
+        isNull,
+      );
+
+      final edited = Budget(
+        id: budget.id,
+        categoryId: 'food',
+        periodLabel: '2026-12',
+        amount: vnd(6000000),
+      );
+      final updated = await _write(h, clock, [
+        LedgerOperation(BudgetChange.update(before: budget, after: edited)),
+      ]);
+      doc = await _doc(h, 'budgets/${budget.id}');
+      expect(doc['amount'], 6000000);
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, updated.single, WriteOp.update);
+
+      final deleted = await _write(h, clock, [
+        LedgerOperation(BudgetChange.delete(edited)),
+      ]);
+      doc = await _doc(h, 'budgets/${budget.id}');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['amount'], 6000000);
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+    });
+
+    define('refuses a budget with an amount of 0 (Story 10.1)', () async {
+      final h = await create();
+      final bad = Budget(
+        id: budgetId('food', '2026-12'),
+        categoryId: 'food',
+        periodLabel: '2026-12',
+        amount: vnd(0),
+      );
+      final result = await h.writer.write([
+        LedgerOperation(BudgetChange.create(bad)),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(await h.serverDoc('budgets/${bad.id}'), isNull);
     });
 
     define('splits many operations into batches that fit the rules', () async {

@@ -990,6 +990,38 @@ service cloud.firestore {
       // `start_cycle` a `YYYY-MM-DD` day, `settle_cycle` (Story 7.4, an
       // early settlement) null or a `YYYY-MM-DD` day, and the transaction
       // and the card named by `transaction_id` and `card_account_id`.
+      // The content of a budget (Story 10.1): the category and the period
+      // label (`YYYY-MM`), and a positive limit in a valid currency. The
+      // document ID is a UUID v5 of the two, so the rules do not check it
+      // beyond `id == docId`.
+      // An update of a budget keeps its pair (`category_id`, `period_label`:
+      // they fix the ID), and is either the usual change or a `create` sent
+      // by a device that did not have the document yet: it lands on a live
+      // document, so it counts as an edit with a later `edited_at`.
+      function validBudgetUpdate() {
+        let data = request.resource.data;
+        let stored = resource.data;
+        return data.get('category_id', null) == stored.get('category_id', null)
+          && data.get('period_label', null) == stored.get('period_label', null)
+          && (validChange(false)
+            || (data.write_op == 'create' && isAlive()
+              && data.id == stored.get('id', null)
+              && data.get('deleted_at', null) == null
+              && data.get('moved', null) == null
+              && data.schema_version >= stored.get('schema_version', 0)
+              && data.edited_at > stored.edited_at));
+      }
+
+      function validBudgetContent() {
+        let data = request.resource.data;
+        return data.category_id is string
+          && data.category_id.matches('^[^/:]+$')
+          && data.period_label is string
+          && data.period_label.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+          && data.amount is int && data.amount > 0
+          && isCurrency(data.get('currency', null));
+      }
+
       function validPlanContent() {
         let data = request.resource.data;
         return data.n is int && data.n >= 2 && data.n <= 60
@@ -1588,6 +1620,23 @@ service cloud.firestore {
           && validParent(false)
           && validReplacedBy(false)
           && validCategoryIcon();
+        allow delete: if false;
+      }
+
+      // Budgets (Story 10.1; manage_accounts_and_categories, the owner only),
+      // shared book only: the limit of one expense category for one period
+      // (`period_label`, `YYYY-MM`). Every active member reads. The ID is
+      // fixed by (category, period), so a second create of the same pair is
+      // the same document: a `create` over a live budget is taken as an edit
+      // with a later `edited_at`. Deleting is soft.
+      match /budgets/{budgetId} {
+        allow get, list: if isActiveMember(hid);
+        allow create: if isHouseholdOwner(hid) && stampedWrite()
+          && validCreate(budgetId, ['create'])
+          && validBudgetContent();
+        allow update: if isHouseholdOwner(hid) && stampedWrite()
+          && validBudgetUpdate()
+          && validBudgetContent();
         allow delete: if false;
       }
 

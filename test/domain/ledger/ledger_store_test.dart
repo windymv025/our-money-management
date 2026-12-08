@@ -925,4 +925,61 @@ void main() {
       expect(LedgerChannel.sharedInstallmentPlans.isPrivate, isFalse);
     });
   });
+
+  group('budgets (Story 10.1)', () {
+    final saved = budget('food', '2026-12');
+
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [BudgetChange.create(saved)]),
+      ]);
+      expect(store.current.snapshot.budget(saved.id), saved);
+      source.emit(
+        LedgerSourceState(
+          budgets: {saved.id: saved},
+          budgetStamps: {saved.id: EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.budget(saved.id), saved);
+    });
+
+    test(
+      'an update shows over the synced limit; a refused batch drops it',
+      () async {
+        source.emit(
+          LedgerSourceState(
+            budgets: {saved.id: saved},
+            budgetStamps: {saved.id: EntryStamp('w0', _t1)},
+          ),
+        );
+        await pumpEventQueue();
+        final edited = budget('food', '2026-12', amount: vnd(6000000));
+        final refused = Completer<Result<void, Failure>>();
+        store.applyBatches([
+          _batch('w1', _t2, [
+            BudgetChange.update(before: saved, after: edited),
+          ], confirmed: refused.future),
+        ]);
+        expect(store.current.snapshot.budget(saved.id), edited);
+        refused.complete(const Err(SyncRejectedFailure()));
+        await pumpEventQueue();
+        expect(store.current.snapshot.budget(saved.id), saved);
+      },
+    );
+
+    test('loaded waits for the budget channel too; it is shared', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedBudgets) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedBudgets.isPrivate, isFalse);
+    });
+  });
 }

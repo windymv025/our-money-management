@@ -21,8 +21,8 @@ enum RedoItem {
   /// The templates (S31).
   templates(linked: true),
 
-  /// The budgets: no screen yet, shown as text.
-  budgets(linked: false),
+  /// The budgets (the budget tab of the reports, Story 10.1).
+  budgets(linked: true),
 
   /// The notes of a day: no screen yet, shown as text.
   dayNotes(linked: false),
@@ -36,11 +36,16 @@ enum RedoItem {
   final bool linked;
 }
 
-/// How many recurring rules, templates and installment plans a household
-/// has, to tell what the owner added after an import.
+/// How many recurring rules, templates, installment plans and budgets a
+/// household has, to tell what the owner added after an import.
 final class RedoCounts {
   /// Creates counts.
-  const new({this.recurring = 0, this.templates = 0, this.installments = 0});
+  const new({
+    this.recurring = 0,
+    this.templates = 0,
+    this.installments = 0,
+    this.budgets = 0,
+  });
 
   /// Live recurring rules.
   final int recurring;
@@ -50,24 +55,29 @@ final class RedoCounts {
 
   /// Live installment plans.
   final int installments;
+
+  /// Live budgets.
+  final int budgets;
 }
 
-/// Counts the live (not deleted) rules, templates and plans of [snapshot].
+/// Counts the live (not deleted) rules, templates, plans and budgets of
+/// [snapshot].
 RedoCounts redoCountsOf(LedgerSnapshot snapshot) => RedoCounts(
   recurring: snapshot.recurringRules.where((r) => r.deletedAt == null).length,
   templates: snapshot.templates.where((t) => t.deletedAt == null).length,
   installments: snapshot.installmentPlans
       .where((p) => p.deletedAt == null)
       .length,
+  budgets: snapshot.budgets.where((b) => b.deletedAt == null).length,
 );
 
 /// The items to redo, in the order shown.
 const List<RedoItem> redoItems = RedoItem.values;
 
 /// Whether [item] counts as done: the owner ticked it, or the household has
-/// more recurring rules, templates or installment plans now ([current]) than
-/// when the import ended ([baseline]), which is what saving the target screen
-/// leaves behind.
+/// more recurring rules, templates, installment plans or budgets now
+/// ([current]) than when the import ended ([baseline]), which is what saving
+/// the target screen leaves behind.
 bool redoItemDone(
   RedoItem item, {
   required Set<RedoItem> ticked,
@@ -79,6 +89,7 @@ bool redoItemDone(
     RedoItem.recurring => current.recurring > baseline.recurring,
     RedoItem.templates => current.templates > baseline.templates,
     RedoItem.installments => current.installments > baseline.installments,
+    RedoItem.budgets => current.budgets > baseline.budgets,
     _ => false,
   };
 }

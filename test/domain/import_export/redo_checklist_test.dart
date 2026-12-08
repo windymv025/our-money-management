@@ -22,7 +22,7 @@ void main() {
       done(RedoItem.cardSettings, ticked: {RedoItem.cardSettings}),
       isTrue,
     );
-    expect(done(RedoItem.budgets, ticked: {RedoItem.cardSettings}), isFalse);
+    expect(done(RedoItem.dayNotes, ticked: {RedoItem.cardSettings}), isFalse);
   });
 
   test('a new rule, template or plan ticks its item only', () {
@@ -32,8 +32,16 @@ void main() {
     expect(done(RedoItem.templates, current: current), isFalse);
   });
 
+  test('a new budget ticks the budgets item only', () {
+    const current = RedoCounts(budgets: 1);
+    expect(done(RedoItem.budgets, current: current), isTrue);
+    expect(done(RedoItem.recurring, current: current), isFalse);
+    expect(done(RedoItem.budgets), isFalse);
+    expect(RedoItem.budgets.linked, isTrue);
+  });
+
   test('only items with a screen are linked; the rest are plain text', () {
     final plain = redoItems.where((item) => !item.linked).toSet();
-    expect(plain, {RedoItem.budgets, RedoItem.dayNotes, RedoItem.photos});
+    expect(plain, {RedoItem.dayNotes, RedoItem.photos});
   });
 }

@@ -50,6 +50,9 @@ const String templatesCollection = 'templates';
 /// 8.1).
 const String recurringRulesCollection = 'recurring_rules';
 
+/// Ledger collection of budgets (shared book only, Story 10.1).
+const String budgetsCollection = 'budgets';
+
 /// Ledger collection of installment plans (shared book only, Story 7.3).
 const String installmentPlansCollection = 'installment_plans';
 

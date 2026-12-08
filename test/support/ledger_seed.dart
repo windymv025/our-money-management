@@ -1,5 +1,6 @@
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
@@ -11,6 +12,7 @@ import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
@@ -249,6 +251,21 @@ void seedInstallmentPlan(
   InstallmentPlanDto.fromPlan(
     plan,
     stamp: _stamp(plan.id),
+    createdBy: 'owner-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [budget] in the shared book of [householdId] (Story 10.1).
+void seedBudget(
+  MemoryLedgerServer server,
+  Budget budget, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  _path(householdId, budgetsCollection, budget.id),
+  BudgetDto.fromBudget(
+    budget,
+    stamp: _stamp(budget.id),
     createdBy: 'owner-uid',
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
