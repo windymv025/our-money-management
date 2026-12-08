@@ -2,7 +2,7 @@
 title: OurMoney — EXPERIENCE
 status: final
 created: 2026-11-24
-updated: 2026-11-25
+updated: 2026-12-08
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -71,10 +71,11 @@ Mốc cửa sổ theo lớp kích thước Material 3 (cùng số với DESIGN.m
 
 **Expanded (web máy tính):**
 
-- `{components.sidebar-nav}`: household-switcher ở đầu → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng.
+- `{components.sidebar-nav}`: household-switcher ở đầu → nút "+ Ghi giao dịch" (`{components.sidebar-record-button}`) → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng.
+- Nút "+ Ghi giao dịch" là lối ghi của desktop thay cho [+] (expanded không có bottom-nav): cố định ở mọi màn, mở `{components.record-form-panel}` tab Chi. Người xem và Người ghi tạm khoá không có nút này (như [+]). (Sprint Change Proposal 08/12/2026)
 - Templates, Recurring, Trash nằm **dưới Settings** (L). Household settings nằm trong **Household & members** (A).
 
-**Home** (đã chốt; [mockups/key-home-mobile.html](mockups/key-home-mobile.html)): dòng "N Giao dịch chờ đồng bộ" ở **đầu nội dung**, ngay dưới dải offline (ẩn khi N = 0, không chạm được) · Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, không có period-selector) · nút ghi nhanh Chi / Thu / Chuyển khoản nội bộ · hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) · Số dư Tài khoản tiền theo nhóm + tổng · 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Tiêu đề phần (heading): "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây".
+**Home** (đã chốt; [mockups/key-home-mobile.html](mockups/key-home-mobile.html)): dòng "N Giao dịch chờ đồng bộ" ở **đầu nội dung**, ngay dưới dải offline (ẩn khi N = 0, không chạm được) · Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, không có period-selector) · nút ghi nhanh `{components.quick-record-button}`: một nút chính "+ Ghi khoản chi" và hai nút phụ có viền "+ Thu", "⇄ Chuyển khoản", rộng theo nhãn, căn trái (Sprint Change Proposal 08/12/2026) · hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) · Số dư Tài khoản tiền theo nhóm + tổng · 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Tiêu đề phần (heading): "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây".
 
 **Báo cáo** (UX-Q4, Vương chốt 25/11/2026): ba tab trên cùng `{components.primary-tabs}` **Báo cáo · Xu hướng · Ngân sách** (S16 · S17 · S18). Nút Xuất trên thanh trên. Tab mở lần đầu: Báo cáo; giữ tab đang xem khi rời và quay lại trong phiên `[ASSUMPTION]`.
 
@@ -114,7 +115,7 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S8 | Trang xoá tài khoản công khai | URL web ngoài app | như mobile | FR-31, CR-10 | HV-21, §Đăng nhập |
 | S9 | Household switcher: danh sách Hộ, "Tạo Hộ mới", "Tham gia bằng mã" | thanh trên | đầu sidebar | FR-3, FR-4 | §Component |
 | S10 | Home | tab Trang chủ | Home | FR-7, FR-13, FR-16, FR-20, FR-23, FR-25 | UJ-2 · [mockup](mockups/key-home-mobile.html) |
-| S11 | Form Giao dịch: Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu | [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (HV-23) | `{components.record-form-panel}` từ "Giao dịch mới" / "Chuyển khoản" | FR-11, FR-14, FR-16, FR-19, FR-45, FR-53 | §S11, UJ-2, UJ-3, HV-1…5, 12, 16, 17 · mockup [từ Mẫu](mockups/key-quick-add-mobile.html), [đủ trường + Chuyển khoản](mockups/key-record-form-transfer-mobile.html) |
+| S11 | Form Giao dịch: Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu | [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (HV-23) | `{components.record-form-panel}` từ "+ Ghi giao dịch" trên sidebar (mọi màn), nút ghi nhanh ở Home, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book | FR-11, FR-14, FR-16, FR-19, FR-45, FR-53 | §S11, UJ-2, UJ-3, HV-1…5, 12, 16, 17 · mockup [từ Mẫu](mockups/key-quick-add-mobile.html), [đủ trường + Chuyển khoản](mockups/key-record-form-transfer-mobile.html) |
 | S12 | Chi tiết Giao dịch (Lịch sử sửa, ảnh, Sao chép, Xoá, Trả góp) | chạm dòng | Enter / chạm dòng bảng | FR-14, FR-15, FR-19, FR-51, FR-53 | UJ-2, HV-1, 6, §Quyền riêng tư |
 | S13 | Sổ: Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều, Xuất | tab Sổ | — | FR-25, FR-31, FR-52, FR-54, FR-55 | UJ-2, HV-7…10 · [mockup](mockups/key-book-mobile.html) |
 | S14 | Sổ dạng bảng (`{components.book-table}`; lọc nhiều điều kiện, thẻ tóm tắt theo Tài khoản tiền) | — | Book | FR-7, FR-21, FR-25, FR-52 | UJ-3, §Bàn phím desktop · [mockup](mockups/key-book-desktop.html) |
@@ -217,7 +218,9 @@ Hành vi. Đặc tả hình ảnh ở `DESIGN.md` › Components. Mọi thành p
 |---|---|---|
 | `{components.top-app-bar}` | Mobile, mọi màn | Màn cấp 1: household-switcher + chip Vai trò; ở cỡ chữ lớn, chip xuống dòng. Màn con: nút quay lại + tiêu đề, không có switcher. S11: ✕ + tiêu đề ("Giao dịch mới", hoặc "Mẫu: Đi chợ" khi mở từ Mẫu). |
 | `{components.bottom-nav}` | Compact/medium, màn cấp 1 và màn con của tab | 5 ô; ô giữa là [+]. Chạm tab đang mở thì cuộn về đầu `[ASSUMPTION]`. Màn con giữ bottom-nav với tab cha đang chọn; **ẩn** ở S11 và màn sửa toàn phần (§IA › Màn con và bottom-nav); thay bằng `{components.batch-action-bar}` khi đang chọn nhiều. Người xem: 4 ô. Mục đang chọn đọc "đã chọn". |
-| `{components.sidebar-nav}` | Expanded | Landmark điều hướng; mục đang mở có `aria-current`. Cuối: "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất). |
+| `{components.sidebar-nav}` | Expanded | Landmark điều hướng; mục đang mở có `aria-current`. Dưới household-switcher là nút "+ Ghi giao dịch". Cuối: "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất). |
+| `{components.sidebar-record-button}` ("+ Ghi giao dịch") | Expanded, mọi màn | Mở `{components.record-form-panel}` tab Chi (ngăn bên trên Book, hộp thoại ở màn khác). Nhãn đọc "Ghi giao dịch", vai trò nút. Ẩn với Người xem, Người ghi tạm khoá; Vai trò đổi khi đang mở → nút biến mất ngay. |
+| `{components.book-header-actions}` | Expanded, Book (S14) | Xuất (menu ⋮) · "Chuyển khoản" (nút phụ) → tab Chuyển khoản · "+ Giao dịch mới" (nút chính) → tab Chi. Hai nút ghi ẩn với Người xem, Người ghi tạm khoá. |
 | `{components.fab-record}` | Giữa bottom-nav | Mở S11 tab Chi, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất `[ASSUMPTION]`. Không hiện với Người xem. |
 | `{components.household-switcher}` (S9) | Thanh trên / đầu sidebar | Danh sách Hộ kèm Vai trò; chọn → toàn app đổi Hộ. Cuối danh sách: "Tạo Hộ mới" · "Tham gia bằng mã" (→ nhập mã → S4). Một Hộ hiện tại (FR-3). |
 | `{components.role-chip}` | Thanh trên, đầu sidebar | Chỉ đọc; nói vì sao một nút không có (FR-5). Đổi ngay khi Vai trò đổi (§State). |
@@ -229,7 +232,7 @@ Hành vi. Đặc tả hình ảnh ở `DESIGN.md` › Components. Mọi thành p
 | `{components.transaction-row}` | Home, Sổ, S14, S26 | Dòng 1: Danh mục (hoặc "Nguồn → Đích" với Chuyển khoản) + tag/pill + số tiền có dấu. Dòng 2: ghi chú. Dòng 3: Tài khoản tiền · Người tạo · giờ (Chuyển khoản: bỏ Tài khoản tiền vì đã có ở dòng 1); Người tạo đã xoá tài khoản hiện "Thành viên cũ" (FR-31); người đã rời Hộ giữ tên (FR-6). Phí chuyển khoản là dòng phụ "Phí −3.300 ₫" dưới số tiền của chính dòng Chuyển khoản, không có dòng Chi "Phí" riêng (UX-Q25 đã đóng). Biến thể (DESIGN): Chuyển khoản + phí, Tính như Chi, Hoàn, Thu âm, Điều chỉnh, Sắp tới, ảnh, Quỹ riêng, bị từ chối, bản sửa không được giữ. Chạm → S12. Nhấn giữ hoặc hành động "Chọn" → chọn nhiều. Không có Danh mục, không có Quỹ trên dòng Chuyển khoản. |
 | `{components.pending-pill}` | Dòng chưa đồng bộ | Chỉ trên **máy của người ghi**. Biến mất khi đồng bộ xong, không có hoạt ảnh "đã xong". Chữ + biểu tượng tĩnh. |
 | `{components.private-fund-badge}` | Phía Quỹ riêng của Chuyển khoản; Quỹ riêng của mình ở Home › Số dư, S24, S29 | Người khác thấy "Quỹ riêng của Lan" (khoá), không chạm được. Chủ Quỹ thấy tên Quỹ ở dòng tên + badge khoá "Quỹ riêng" (thay dòng loại). §Quyền riêng tư. |
-| `{components.quick-record-button}` (Chi / Thu / Chuyển khoản) | Home | Mở S11 đúng tab. Ẩn với Người xem. |
+| `{components.quick-record-button}` ("+ Ghi khoản chi" · "+ Thu" · "⇄ Chuyển khoản") | Home, mọi cỡ cửa sổ | Mở S11 đúng tab (expanded: hộp thoại `record-form-panel`). Nhãn đọc "Ghi khoản chi", "Ghi khoản thu", "Ghi Chuyển khoản" `[ASSUMPTION]` (chứa chữ hiện trên nút). Là nút, không phải bộ chọn: không có trạng thái "đang chọn"; tiêu điểm chỉ hiện `focus-ring`. Ẩn với Người xem, Người ghi tạm khoá. |
 | Hàng Mẫu (`{components.template-chip}`) | Home | Cuộn ngang (có nút ‹ › trên expanded). Mỗi chip: tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền khi Mẫu không có). Chạm Mẫu → S11 đã điền sẵn, tiêu điểm ở ô số tiền. Mẫu có sẵn số tiền → Lưu bật ngay. *Sửa* → S31. Ẩn với Người xem. Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ (FR-13). |
 | `{components.amount-input}` + `{components.keypad-key}` | S11, Điều chỉnh số dư, Ngân sách, tỷ giá | §Interaction › Ô số tiền; §S11. |
 | `{components.filter-chip}` / `{components.filter-chip-active}` | Sổ, S14 | Chip theo trường, đúng thứ tự: Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ"), Danh mục, Người tạo, Tag, Loại, Khoảng thời gian (mặc định "Cả Kỳ") (FR-25). Không có chip Quỹ. Chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng. AND giữa các chip. |
@@ -254,7 +257,7 @@ Hành vi. Đặc tả hình ảnh ở `DESIGN.md` › Components. Mọi thành p
 
 ### S11 Form Giao dịch
 
-Mở từ [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép, nút "Trả" ở S27. Compact/medium: màn toàn phần có thanh Lưu dính đáy, không có bottom-nav; expanded: `{components.record-form-panel}`. Mockup: [mở từ Mẫu, offline, có trạng thái lỗi](mockups/key-quick-add-mobile.html) · [đủ trường: Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích](mockups/key-record-form-transfer-mobile.html).
+Mở từ [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép, nút "Trả" ở S27; desktop thêm "+ Ghi giao dịch" trên sidebar và "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book. Compact/medium: màn toàn phần có thanh Lưu dính đáy, không có bottom-nav; expanded: `{components.record-form-panel}`. Mockup: [mở từ Mẫu, offline, có trạng thái lỗi](mockups/key-quick-add-mobile.html) · [đủ trường: Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích](mockups/key-record-form-transfer-mobile.html).
 
 | Phần | Hành vi |
 |---|---|
@@ -304,7 +307,7 @@ Mở từ [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép, nút "Tr�
 | Vai trò đổi khi đang mở | mọi màn | Giao diện đổi ngay (nút xuất hiện/biến mất, chip Vai trò đổi), snackbar "Vai trò của bạn giờ là Người xem". Form đang mở (S11, S15, sửa hàng loạt) ở lại với dải "Bạn không còn quyền ghi — không lưu được", Lưu tắt; nội dung giữ tới khi người dùng đóng. Thay đổi chưa đồng bộ bị từ chối → dòng "Lỗi lưu". Chuyển quyền Chủ hộ: chip đổi, không gián đoạn. |
 | App bị khoá | S6 | Phủ mọi màn; màn đa nhiệm không hiện số tiền (FR-2). Form đang mở giữ nguyên dưới màn khoá và hiện lại sau mở khoá (§S11 › Bản nháp). Widget không hiện số; nút ghi mở form sau khi mở khoá (FR-22). Quên PIN → đăng nhập lại, giữ dữ liệu chưa đồng bộ (FR-2). |
 | Bắt buộc cập nhật | S7 | Màn chặn với nút cập nhật; không ghi được (FR-36). `[ASSUMPTION]` chặn toàn bộ, kể cả xem. |
-| Người xem (chỉ đọc) | mọi màn | Không có [+], nút ghi nhanh, hàng Mẫu, sửa/xoá/sao chép/chọn nhiều; vẫn xem, tìm, lọc, xuất (FR-5, FR-31). Nút bị **ẩn**, không hiện mờ `[ASSUMPTION]`. |
+| Người xem (chỉ đọc) | mọi màn | Không có [+], nút ghi nhanh, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book, hàng Mẫu, sửa/xoá/sao chép/chọn nhiều; vẫn xem, tìm, lọc, xuất (FR-5, FR-31). Nút bị **ẩn**, không hiện mờ `[ASSUMPTION]`. |
 | Người ghi | S24, S29, S30, S21, S23 | Không có nút quản lý Tài khoản tiền, Quỹ chung, Danh mục, Thành viên, cài đặt Hộ (FR-5); vẫn tạo Quỹ riêng của mình, Mẫu, Giao dịch định kỳ, Ghi chú theo ngày. Cài đặt Hộ hiện chỉ đọc `[ASSUMPTION]`. |
 | Quỹ chung chỉ đọc vì vượt giới hạn Gói | S29, S11 | **Từ P3, không xảy ra ở P1** (§9.1). |
 | Đã ẩn / đã lưu trữ | S24, S29, S11 | Không có trong bộ chọn khi ghi; Giao dịch cũ giữ nguyên. Cuối S24 và S29 có nhóm thu gọn "Đã ẩn (N)" / "Đã lưu trữ (N)" để bỏ ẩn / bỏ lưu trữ (Chủ hộ với Tài khoản tiền và Quỹ chung; chủ Quỹ với Quỹ riêng) (FR-7, FR-13). Quỹ riêng lưu trữ ẩn danh (người đã rời Hộ): không ai bỏ lưu trữ được (FR-6). |
@@ -359,7 +362,7 @@ Trạng thái lỗi của biểu thức — `{components.field-error}` thay dòn
 
 | Vùng | Hành vi |
 |---|---|
-| Bố cục | Landmark: điều hướng (sidebar), nội dung chính; vùng phụ là ngăn form khi mở. Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch". Thứ tự trong Book (S14, không có bộ chuyển cách xem): nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả" ở chân bảng. Thứ tự đọc trùng thứ tự hiển thị. |
+| Bố cục | Landmark: điều hướng (sidebar), nội dung chính; vùng phụ là ngăn form khi mở. Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch". Trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục điều hướng. Thứ tự trong Book (S14, không có bộ chuyển cách xem): nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới; `{components.book-header-actions}`) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả" ở chân bảng. Thứ tự đọc trùng thứ tự hiển thị. |
 | `{components.book-table}` | Bảng dữ liệu thật, có tiêu đề cột. **Một** điểm Tab vào bảng; ↑/↓ đi giữa hàng; Home/End hàng đầu/cuối; PageUp/PageDown. Tiêu điểm theo cả hàng; hàng đọc thành một câu (§Accessibility Floor) và ô đọc kèm tiêu đề cột khi duyệt theo ô. Space bật/tắt ô chọn của hàng; Enter mở S12 trong ngăn bên; Esc bỏ chọn tất cả. Ô chọn ở tiêu đề chọn các hàng đã tải và đọc "Đã chọn N". |
 | `{components.batch-action-bar}` | Xuất hiện ngay trên bảng khi ≥ 1 hàng được chọn; Shift+Tab từ bảng tới nó; đọc "Đã chọn N". |
 | Chip lọc | Nút mở menu: Enter/Space mở, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip. ✕ là nút riêng "Xoá bộ lọc Danh mục". |
@@ -415,7 +418,7 @@ Hành vi. Độ tương phản, focus ring, vùng chạm và trạng thái chọ
 **Tiêu điểm**
 - Thứ tự theo thứ tự đọc; S11: loại → số tiền → Danh mục → Tài khoản tiền → ngày → ghi chú → Tag/Ảnh → trường điều kiện → Lưu.
 - `{components.focus-ring}` hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access).
-- **Sau Lưu S11:** form đóng, tiêu điểm về đúng nút đã mở nó ([+], nút ghi nhanh, chip Mẫu, nút "Giao dịch mới"); desktop: tiêu điểm vào hàng vừa thêm trong bảng. Kèm thông báo trạng thái ở trên.
+- **Sau Lưu S11:** form đóng, tiêu điểm về đúng nút đã mở nó ([+], nút ghi nhanh, chip Mẫu, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book); riêng Book desktop: tiêu điểm vào hàng vừa thêm trong bảng (kể cả khi mở từ sidebar). Đóng không lưu (Esc, ✕, Huỷ): luôn về nút đã mở. Kèm thông báo trạng thái ở trên.
 - **Hộp thoại, sheet, ngăn bên:** giữ tiêu điểm bên trong khi mở; đóng → trả về phần tử đã mở. Xoá từ S12: S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối) + snackbar.
 - Không có phần tử nhận tiêu điểm nào bị thanh dính (thanh trên, bottom-nav, thanh Lưu, cột số tiền dính) che: cuộn đệm bằng chiều cao vùng dính.
 
@@ -657,6 +660,7 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 | Chạm | Nút → S11 đúng tab. Mẫu → S11 đã điền sẵn, Lưu bật nếu Mẫu có số tiền `[ASSUMPTION: không lưu thẳng từ widget — UX-Q10]` | Chạm → Home |
 | Khoá app bật | Nút ghi mở form sau khi mở khoá | Không hiện số: "Mở khoá để xem" |
 | Người xem, Người ghi tạm khoá | Không có nút ghi (widget chỉ còn tên app + "Chỉ xem") | Như mọi người |
+| Nút | Theo `{components.quick-record-button}`: Chi là nút chính, Thu và Chuyển khoản là nút phụ có viền; màu theo chủ đề màu đang chọn mà app ghi vào kho widget, không màu Thu/Chi `[ASSUMPTION]`. | — |
 | Chung | Độ trong suốt ở Cài đặt › Hiển thị; nhãn đọc cho từng nút ("Ghi Chi"); không hiện Quỹ riêng của người khác; không có trên bản web (mục độ trong suốt ẩn trên web) | |
 
 **HV-15 Loại Tài khoản tiền, nhóm, Tính vào tổng, ẩn, xoá, chi tiết** (FR-7, FR-9, FR-10; vị trí C, G)
@@ -721,7 +725,7 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 |---|---|
 | Cài đặt › Ghi nhanh (S34, chỉ app Android; Chủ hộ, Người ghi) | Công tắc "Thông báo ghi nhanh" (mặc định tắt `[ASSUMPTION]`; theo thiết bị) + dòng phụ "Hiện nút Chi, Thu, Chuyển khoản trên thanh thông báo". Hàng "Thêm ô vào Cài đặt nhanh" (Android 13+: hộp thoại hệ thống; máy cũ hơn: hướng dẫn "Kéo thanh thông báo xuống, chạm bút sửa, kéo ô Ghi Chi vào") `[ASSUMPTION]`. Người xem, Người ghi tạm khoá: cả nhóm ẩn. |
 | Quyền | Bật công tắc (hoặc nhắc ghi sổ) trên Android 13+ khi chưa có quyền: hộp thoại giải thích "OurMoney cần quyền thông báo để hiện nút ghi nhanh. Thông báo không chứa số tiền hay tên." · "Để sau" / "Tiếp tục" → hộp thoại hệ thống. Từ chối: công tắc về tắt, dòng `{components.field-error}` "Thông báo đang bị tắt cho OurMoney" + nút "Mở cài đặt hệ thống". Bị tắt sau đó (quyền hoặc kênh "Ghi nhanh"): lần mở S34 kế tiếp hiện như từ chối; không hỏi lại tự động. |
-| S44 Thông báo ghi nhanh | Kênh "Ghi nhanh", mức thấp (không âm thanh, rung, huy hiệu). Tiêu đề "OurMoney", nội dung "Chạm để ghi một khoản"; nút "Chi", "Thu", "Chuyển khoản" (nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản"). Nút → S11 đúng tab; chạm thân → S11 tab Chi `[ASSUMPTION]`. Hiện lại sau khởi động lại máy, cập nhật app; bị vuốt bỏ (Android 14+) → hiện lại lần mở app kế tiếp `[ASSUMPTION]`. Đổi ngôn ngữ → nhãn mới. |
+| S44 Thông báo ghi nhanh | Kênh "Ghi nhanh", mức thấp (không âm thanh, rung, huy hiệu). Tiêu đề "OurMoney", nội dung "Chạm để ghi một khoản"; nút "Chi", "Thu", "Chuyển khoản" (nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản"). Nút → S11 đúng tab; chạm thân → S11 tab Chi `[ASSUMPTION]`. Hiện lại sau khởi động lại máy, cập nhật app; bị vuốt bỏ (Android 14+) → hiện lại lần mở app kế tiếp `[ASSUMPTION]`. Đổi ngôn ngữ → nhãn mới. Nút do hệ thống vẽ (chỉ chữ), **không** theo `{components.quick-record-button}` của Home; app không đặt màu. |
 | S45 Ô Cài đặt nhanh | Nhãn "Ghi Chi", icon đơn sắc; là nút, không phải công tắc. Chạm khi màn hình khoá → hệ thống đòi mở khoá máy trước → S11 tab Chi. Không được ghi (chưa đăng nhập, Người xem, Người ghi tạm khoá): ô mờ (không dùng được), dòng phụ "Chỉ xem"; chạm vẫn mở app theo cổng bên dưới. |
 | S46 Lối tắt biểu tượng app | Android: nhấn giữ biểu tượng → "Ghi Chi", "Ghi Thu", "Chuyển khoản"; kéo ra để ghim. Chỉ có khi được ghi; gỡ khi đăng xuất hoặc mất quyền ghi. Bản web đã cài (Android Chrome): "Ghi Chi", "Ghi Thu" (tên tiếng Việt cố định `[ASSUMPTION]`). Safari iPhone: không có. |
 | Cổng khi mở | Chưa đăng nhập → S1 (sau đăng nhập về Home, không tự mở lại form `[ASSUMPTION]`); chưa có Hộ → S3; Người xem / Người ghi tạm khoá (kể cả lối tắt đã ghim, lối tắt bản web) → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; khoá app bật → S6 rồi S11, form chỉ hiện sau khi mở khoá (FR-2). Đang mở một form khác: form mới mở chồng lên, bản nháp form cũ giữ theo §S11 › Bản nháp `[ASSUMPTION]`. |
@@ -750,7 +754,7 @@ Các luồng P1 không có hành trình riêng được đặc tả bằng bản
 |---|---|
 | Compact (< 600dp) | Khung mobile một cột; S11 toàn màn có bàn phím số. |
 | Medium (600–839dp) | Khung mobile (bottom-nav), nội dung giới hạn 680 ở giữa; Tài khoản tiền hai cột. Máy tính bảng không phải mục tiêu P1. |
-| Expanded (≥ 840dp) | Khung desktop với `{components.sidebar-nav}`; Sổ thành bảng (S14) với lọc nhiều điều kiện; form ghi là `{components.record-form-panel}`; bàn phím vật lý (§Interaction › Bàn phím trên desktop). |
+| Expanded (≥ 840dp) | Khung desktop với `{components.sidebar-nav}` (có nút "+ Ghi giao dịch" thay [+]); Sổ thành bảng (S14) với lọc nhiều điều kiện; form ghi là `{components.record-form-panel}`; bàn phím vật lý (§Interaction › Bàn phím trên desktop). |
 
 Cả dọc và ngang; lớp đổi theo bề rộng hiện tại, trạng thái (form đang nhập, bộ lọc) được giữ khi xoay hay đổi cỡ cửa sổ.
 

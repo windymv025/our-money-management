@@ -1094,7 +1094,7 @@ UX-DR44: **bottom-nav.** Nền `surface` độ mờ 0.9 + blur 24px, minHeight 6
 
 UX-DR45: **fab-record.** Nút [+] tròn 56px, icon 28, nền `primary`, chữ `on-primary`, radius `full`, bóng `level-2`, offsetY −20px — đặt ở **giữa** bottom-nav, nhô lên 20px; không đặt góc phải dưới. (DESIGN frontmatter line 236–243; §Components line ~1078)
 
-UX-DR46: **sidebar-nav** (expanded). Rộng 288, nền `surface-container-lowest`, bóng `bar-top`; mục `label-lg` `on-surface-variant`, minHeight 48, padding `space-sm space-md`, radius `md`, hover `surface-container-low`; mục đang chọn nền `primary-container` + chữ `on-primary-container` + icon tô đặc. Đầu: tên app, household-switcher + role-chip. Chân: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `surface-container-high` + tên + Vai trò). (DESIGN frontmatter line 639–651; §Components line ~1079)
+UX-DR46: **sidebar-nav** (expanded). Rộng 288, nền `surface-container-lowest`, bóng `bar-top`; mục `label-lg` `on-surface-variant`, minHeight 48, padding `space-sm space-md`, radius `md`, hover `surface-container-low`; mục đang chọn nền `primary-container` + chữ `on-primary-container` + icon tô đặc. Đầu: tên app, household-switcher + role-chip, rồi nút "+ Ghi giao dịch" (`sidebar-record-button`, UX-DR423). Chân: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `surface-container-high` + tên + Vai trò). (DESIGN frontmatter line 639–651; §Components line ~1079)
 
 UX-DR47: **offline-banner.** Dải đầu nội dung, dưới top-app-bar: icon `cloud_off` + "Offline · sẽ đồng bộ khi có mạng"; nền trung tính `surface-container-highest`, chữ `on-surface` `label-lg`, minHeight 40, padding `space-sm space-md` (không amber, không bao giờ là pill amber). Biến thể `warning` (nền `error-container`, chữ `on-error-container`, icon `warning`) chỉ cho cảnh báo Giao dịch chưa đồng bộ lâu trên Safari iPhone. (DESIGN frontmatter line 712–721; §Components line ~1080, ~1112)
 
@@ -1172,7 +1172,7 @@ UX-DR73: **summary-card.** Nền `surface-container-lowest`, radius `md`, paddin
   - Cấm: thanh tỉ lệ chia, "ai nợ ai", thanh % Ngân sách trên Home, badge "sức khoẻ tài chính".
   (DESIGN frontmatter line 492–510; §Components line ~1130–1133)
 
-UX-DR74: **quick-record-button.** Ba nút Chi / Thu / Chuyển khoản nội bộ: nền `surface-container-lowest`, chữ `on-surface` `label-md`, radius `DEFAULT`, minHeight 48, icon 18 theo màu loại (Chuyển khoản trung tính); trong panel gradient `linear-gradient(to right, surface-container-low, surface-container-high)` radius `md` (tự đổi theo chế độ tối). (DESIGN frontmatter line 511–519; §Components line ~1134)
+UX-DR74: **quick-record-button.** (Sửa theo Sprint Change Proposal 08/12/2026; chi tiết ở UX-DR422.) Một nút chính "+ Ghi khoản chi" nền `primary` chữ `on-primary` và hai nút phụ "+ Thu", "⇄ Chuyển khoản" kiểu `button-secondary`; `label-lg`, radius `lg`, minHeight 48, icon 20 theo màu chữ của nút; rộng theo nhãn, không khung chung, không gradient, không màu Thu/Chi. (DESIGN frontmatter `quick-record-button`; §Components "Home, tài khoản, báo cáo")
 
 UX-DR75: **template-chip.** Hàng Mẫu cuộn ngang: nền `surface-container-lowest`, radius `md`, padding `space-sm space-md`, minHeight 56, bóng `level-1`; icon tròn 40 nền `primary-fixed` màu `on-primary-fixed-variant`; tiêu đề = tên Mẫu `label-lg`; dòng phụ `label-md` `on-surface-variant` = "số tiền · Tài khoản tiền" khi Mẫu có số tiền, chỉ "Tài khoản tiền" khi không. (DESIGN frontmatter line 520–532; §Components line ~1135)
 
@@ -1198,7 +1198,7 @@ UX-DR85: **net-worth-chart.** Đầu màn Tài khoản tiền (S24) trong chart-
 
 UX-DR86: **budget-bar.** Track `surface-container`, cao 12, radius `full`; chiều dài đầy = `max(đã chi, hạn mức)`; phần trong hạn mức `primary`; phần vượt `expense` cách khe 2px màu `surface-container-lowest`, kèm chữ "Vượt 600.000 ₫" `expense-text` có biểu tượng; chưa vượt: "Còn 200.000 ₫"; nhãn `label-md`. Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Hàng tổng Ngân sách ở đầu; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh. Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. (DESIGN frontmatter line 813–823; §Components line ~1145)
 
-UX-DR87: **widget** (Android). Nền `surface-container-lowest` với độ trong suốt Người dùng chọn 0–100%, radius theo widget hệ thống, tiêu đề `label-md`, số `label-lg`, nút theo kiểu quick-record-button; khi khoá app bật, vùng số hiện "Mở khoá để xem". (DESIGN frontmatter line 846–852; §Components line ~1146)
+UX-DR87: **widget** (Android). Nền `surface-container-lowest` với độ trong suốt Người dùng chọn 0–100%, radius theo widget hệ thống, tiêu đề `label-md`, số `label-lg`, nút theo kiểu quick-record-button mới (Chi nút chính, Thu và Chuyển khoản nút phụ có viền, màu theo chủ đề màu đang chọn, không màu Thu/Chi [ASSUMPTION]; Sprint Change Proposal 08/12/2026); khi khoá app bật, vùng số hiện "Mở khoá để xem". (DESIGN frontmatter line 846–852; §Components line ~1146)
 
 UX-DR88: **pin-pad** (Khoá app S6). Tiêu đề `headline-sm`; hàng chấm 12px (đã nhập: chấm đặc `on-surface`; trống: chấm viền `outline`; không hiện chữ số); lưới phím tròn 64 (nền `surface-container`, chữ `on-surface` `headline-md`, radius `full`); nút sinh trắc khi có; "Quên PIN?" dạng `button-text`. (DESIGN frontmatter line 836–845; §Components line ~1149)
 
@@ -1276,8 +1276,8 @@ UX-DR119: Compact/medium: `{components.top-app-bar}` có household-switcher (*Nh
 UX-DR120: Compact/medium: `{components.bottom-nav}` 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Hộ** (*Home · Book · [+] · Reports · Household*), ô giữa là `{components.fab-record}`; Người xem có 4 ô, không có [+]. Nhãn là `[ASSUMPTION — UX-Q5]`. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR122: Modal chồng tối đa một lớp `[ASSUMPTION]`. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh Chi / Thu / Chuyển khoản nội bộ → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home)
+UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → nút "+ Ghi giao dịch" (UX-DR423) → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh "+ Ghi khoản chi" (chính) · "+ Thu" · "⇄ Chuyển khoản" (phụ) (UX-DR422) → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home)
 UX-DR125: Báo cáo có ba tab trên cùng `{components.primary-tabs}` **Báo cáo · Xu hướng · Ngân sách** (S16 · S17 · S18); nút Xuất trên thanh trên; tab mở lần đầu là Báo cáo; giữ tab đang xem khi rời và quay lại trong phiên `[ASSUMPTION]` (UX-Q4 đã đóng). (EXPERIENCE §IA › Báo cáo)
 UX-DR126: Màn con mở từ một tab (Tài khoản tiền, chi tiết Tài khoản tiền, chi tiết thẻ, Quỹ, Danh mục…) giữ bottom-nav với tab cha đang chọn; bottom-nav **ẩn** ở S11 và màn sửa toàn phần (sửa Ngân sách, S25, S15, các form khác), nơi thanh trên có ✕ hoặc quay lại + tiêu đề. (EXPERIENCE §IA › Màn con và bottom-nav)
 
@@ -1311,7 +1311,7 @@ UX-DR146: **S7 Màn bắt buộc cập nhật** — Màn hệ thống chặn, c�
 UX-DR147: **S8 Trang xoá tài khoản công khai** — URL web ngoài app, một trang, không dùng khung điều hướng của app; đăng nhập (Google/email) → luồng hai bước như S37; trạng thái lỗi (xem §Đăng nhập). Offline: "Cần mạng" + Thử lại. FR-31, CR-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Đăng nhập và tài khoản, HV-21)
 UX-DR148: **S9 Household switcher** — Ở thanh trên (mobile) / đầu sidebar (desktop). Danh sách Hộ kèm Vai trò; chọn → toàn app đổi Hộ; cuối danh sách "Tạo Hộ mới" (→ S3) · "Tham gia bằng mã" (→ nhập mã → S4). Chỉ một Hộ hiện tại. FR-3, FR-4. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Component Patterns)
 UX-DR149: **S10 Home** — Tab Trang chủ / Home. Ghi nhanh + liếc số dư: dòng chờ đồng bộ, Period card, nút ghi nhanh, hàng Mẫu, Số dư theo nhóm, 5 Giao dịch gần đây (bố cục ở §2). Biến thể Vai trò: Người xem không có nút ghi nhanh, hàng Mẫu, [+]. Quyền riêng tư: Quỹ riêng của mình hiện trong Số dư với private-fund-badge; Quỹ riêng của người khác không có dòng, không vào tổng; Period card luôn ghi "Không gồm Quỹ riêng của người khác". Hộ mới: khối Số dư là empty-state. FR-7, FR-13, FR-16, FR-20, FR-23, FR-25. Phase P1. Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §Danh mục bề mặt, §IA › Home, UJ-2)
-UX-DR150: **S11 Form Giao dịch** — Ghi Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu. Điểm vào mobile: [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép (S12), nút "Trả" ở S27; desktop: `{components.record-form-panel}` từ "Giao dịch mới" / "Chuyển khoản". Không có với Người xem. Chi tiết trường và hành vi ở §6. FR-11, FR-14, FR-16, FR-19, FR-45, FR-53; HV-1…5, 12, 16, 17. Phase P1. Mockup: `mockups/key-quick-add-mobile.html` (từ Mẫu, offline, trạng thái lỗi), `mockups/key-record-form-transfer-mobile.html` (đủ trường, Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích). (EXPERIENCE §Danh mục bề mặt, §S11 Form Giao dịch, UJ-2, UJ-3)
+UX-DR150: **S11 Form Giao dịch** — Ghi Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu. Điểm vào mobile: [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép (S12), nút "Trả" ở S27; desktop: `{components.record-form-panel}` từ "+ Ghi giao dịch" trên sidebar ở mọi màn (UX-DR423), nút ghi nhanh ở Home, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book (UX-DR424). Không có với Người xem. Chi tiết trường và hành vi ở §6. FR-11, FR-14, FR-16, FR-19, FR-45, FR-53; HV-1…5, 12, 16, 17. Phase P1. Mockup: `mockups/key-quick-add-mobile.html` (từ Mẫu, offline, trạng thái lỗi), `mockups/key-record-form-transfer-mobile.html` (đủ trường, Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích). (EXPERIENCE §Danh mục bề mặt, §S11 Form Giao dịch, UJ-2, UJ-3)
 UX-DR151: **S12 Chi tiết Giao dịch** — Lịch sử sửa, ảnh, Sao chép, Xoá, khối Trả góp. Điểm vào: chạm dòng (mobile); Enter / chạm dòng bảng → ngăn bên (desktop). Biến thể Vai trò/riêng tư: Người xem không có Sửa/Xoá/Sao chép; Chuyển khoản chạm Quỹ riêng của người khác theo bảng quyền §Quyền riêng tư › S12 hành động. Xoá → S12 đóng, tiêu điểm tới hàng kế tiếp + snackbar. FR-14, FR-15, FR-19, FR-51, FR-53. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-1, HV-6, §Quyền riêng tư)
 UX-DR152: **S13 Sổ (mobile)** — Tab Sổ; cách xem Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều, Xuất (menu ⋮ chứa "Chọn" và "Xuất"). Không có trên desktop (thay bằng S14). Người xem: xem, tìm, lọc, xuất; không chọn nhiều/sửa. Tổng luôn ghi chú phạm vi Quỹ riêng. FR-25, FR-31, FR-52, FR-54, FR-55; HV-7…10. Phase P1. Mockup: `mockups/key-book-mobile.html`. (EXPERIENCE §Danh mục bề mặt, UJ-2)
 UX-DR153: **S14 Sổ dạng bảng (desktop)** — Book trên expanded: `{components.book-table}`, lọc nhiều điều kiện, thẻ tóm tắt theo Tài khoản tiền, thanh chọn nhiều, dải "Tổng của kết quả" ở chân bảng; không có bộ chuyển cách xem; điều hướng bàn phím đầy đủ (§7). Không có trên mobile. FR-7, FR-21, FR-25, FR-52. Phase P1. Mockup: `mockups/key-book-desktop.html`. (EXPERIENCE §Danh mục bề mặt, UJ-3, §Bàn phím trên desktop)
@@ -1347,7 +1347,7 @@ UX-DR179: **S40 Thông báo nhắc ghi sổ** — Thông báo hệ thống (Andr
 UX-DR180: Mọi thành phần tương tác có vùng chạm ≥ 48dp và hiện `{components.focus-ring}` khi nhận tiêu điểm bàn phím. (EXPERIENCE §Component Patterns)
 UX-DR181: `top-app-bar` (mobile): màn cấp 1 có household-switcher + chip Vai trò (chip xuống dòng ở cỡ chữ lớn); màn con có nút quay lại + tiêu đề, không có switcher; S11 có ✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>" khi mở từ Mẫu. (EXPERIENCE §Component Patterns)
 UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns)
-UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns)
+UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; dưới household-switcher là nút "+ Ghi giao dịch" (UX-DR423); cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns)
 UX-DR184: `fab-record`: mở S11 tab Chi, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất `[ASSUMPTION]`; không hiện với Người xem. (EXPERIENCE §Component Patterns)
 UX-DR185: `role-chip`: chỉ đọc; nói vì sao một nút không có (FR-5); đổi ngay khi Vai trò đổi. (EXPERIENCE §Component Patterns)
 UX-DR186: `offline-banner`: "Offline · sẽ đồng bộ khi có mạng" ở đầu nội dung mọi màn; không chặn thao tác; thông báo một lần khi mất mạng và khi có mạng lại ("Đã có mạng"); có biến thể cảnh báo cho Safari iPhone. (EXPERIENCE §Component Patterns)
@@ -1358,7 +1358,7 @@ UX-DR190: Thẻ theo Tài khoản tiền (S14): **một** thẻ năm ô Số dư
 UX-DR191: `transaction-row`: dòng 1 Danh mục (hoặc "Nguồn → Đích") + tag/pill + số tiền có dấu; dòng 2 ghi chú; dòng 3 Tài khoản tiền · Người tạo · giờ (Chuyển khoản bỏ Tài khoản tiền). Người tạo đã xoá tài khoản → "Thành viên cũ"; người đã rời Hộ giữ tên. Phí là dòng phụ "Phí −3.300 ₫" dưới số tiền của chính dòng Chuyển khoản, không có dòng Chi "Phí" riêng (UX-Q25 đã đóng). Không có Danh mục/Quỹ trên dòng Chuyển khoản. Chạm → S12; nhấn giữ hoặc "Chọn" → chọn nhiều. Biến thể: Chuyển khoản + phí, Tính như Chi, Hoàn, Thu âm, Điều chỉnh, Sắp tới, ảnh, Quỹ riêng, bị từ chối, bản sửa không được giữ. (EXPERIENCE §Component Patterns)
 UX-DR192: `pending-pill`: chỉ trên **máy của người ghi**; chữ + biểu tượng tĩnh; biến mất khi đồng bộ xong, không có hoạt ảnh "đã xong". (EXPERIENCE §Component Patterns)
 UX-DR193: `private-fund-badge`: người khác thấy "Quỹ riêng của Lan" (khoá), không chạm được; chủ Quỹ thấy tên Quỹ ở dòng tên + badge khoá "Quỹ riêng" thay dòng loại (Home › Số dư, S24, S29). (EXPERIENCE §Component Patterns)
-UX-DR194: `quick-record-button` (Home, Chi/Thu/Chuyển khoản): mở S11 đúng tab; ẩn với Người xem. (EXPERIENCE §Component Patterns)
+UX-DR194: `quick-record-button` (Home, "+ Ghi khoản chi" · "+ Thu" · "⇄ Chuyển khoản"): mở S11 đúng tab (expanded: hộp thoại `record-form-panel`); là nút, không có trạng thái "đang chọn"; ẩn với Người xem, Người ghi tạm khoá. (EXPERIENCE §Component Patterns)
 UX-DR195: Hàng Mẫu (`template-chip`, Home): cuộn ngang (có nút ‹ › trên expanded); chip = tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền nếu Mẫu không có); chạm → S11 điền sẵn, tiêu điểm ở ô số tiền; Mẫu có số tiền → Lưu bật ngay; *Sửa* → S31; ẩn với Người xem; Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ. (EXPERIENCE §Component Patterns)
 UX-DR196: `filter-chip` (Sổ, S14): đúng thứ tự Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ") · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian (mặc định "Cả Kỳ"); không có chip Quỹ; chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng; AND giữa các chip. (EXPERIENCE §Component Patterns; FR-25)
 UX-DR197: "Tổng của kết quả" (Sổ: summary-card trên nhóm ngày; S14: dải chân bảng): khi có tìm/lọc hiện "N Giao dịch khớp" + Thu, Chi, Còn lại của kết quả (không gồm Carry-over) + "Chọn tất cả kết quả" + chú thích phạm vi; thông báo "N Giao dịch khớp" sau khi bộ lọc ổn định. (EXPERIENCE §Component Patterns; FR-52)
@@ -1414,7 +1414,7 @@ UX-DR240: Sắp xếp (Tài khoản tiền, nhóm, Danh mục): chế độ "S�
 UX-DR241: Lọc và tìm: ô tìm theo ghi chú (cả Ghi chú theo ngày); chip theo AND; tổng của kết quả cập nhật ngay; bộ lọc giữ khi chuyển cách xem trong Sổ, không giữ khi rời Sổ `[ASSUMPTION]`. (EXPERIENCE §Interaction Primitives › Lọc và tìm; FR-25)
 UX-DR242: Điều hướng thời gian: period-selector lùi/tiến, không vuốt ngang đổi Kỳ; Lịch: chạm ngày → Ngày ở ngày đó; Tuần/Tháng: chạm dòng → Ngày lọc theo khoảng đó. (EXPERIENCE §Interaction Primitives › Điều hướng thời gian)
 UX-DR243: Không dùng: kéo để làm mới (dữ liệu tự cập nhật, NFR-2); vuốt dòng để xoá `[ASSUMPTION]`; chuông thông báo trong app (nhắc định kỳ và cảnh báo Ngân sách là P2, FR-28, FR-29); hoạt ảnh chúc mừng. (EXPERIENCE §Interaction Primitives › Không dùng)
-UX-DR244: Desktop — bố cục bàn phím: landmark điều hướng (sidebar), nội dung chính, vùng phụ là ngăn form; Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả"; thứ tự đọc trùng thứ tự hiển thị. (EXPERIENCE §Interaction Primitives › Bàn phím trên desktop)
+UX-DR244: Desktop — bố cục bàn phím: landmark điều hướng (sidebar), nội dung chính, vùng phụ là ngăn form; Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục điều hướng; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới; `book-header-actions`, UX-DR424) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả"; thứ tự đọc trùng thứ tự hiển thị. (EXPERIENCE §Interaction Primitives › Bàn phím trên desktop)
 UX-DR245: Desktop — `book-table`: bảng dữ liệu thật có tiêu đề cột; **một** điểm Tab vào bảng; ↑/↓ giữa hàng; Home/End hàng đầu/cuối; PageUp/PageDown; tiêu điểm theo cả hàng, hàng đọc thành một câu, ô đọc kèm tiêu đề cột khi duyệt theo ô; Space bật/tắt ô chọn; Enter mở S12 trong ngăn bên; Esc bỏ chọn tất cả; ô chọn ở tiêu đề chọn các hàng đã tải và đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
 UX-DR246: Desktop — batch-action-bar xuất hiện ngay trên bảng khi ≥ 1 hàng được chọn; Shift+Tab từ bảng tới nó; đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
 UX-DR247: Desktop — chip lọc: Enter/Space mở menu, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip; ✕ là nút riêng "Xoá bộ lọc <trường>". (EXPERIENCE §Bàn phím trên desktop)
@@ -1494,7 +1494,7 @@ UX-DR311: Heading và landmark: Home "Kỳ này", "Ghi nhanh", "Mẫu giao dịc
 UX-DR312: Ở bản tiếng Anh, chuỗi tiếng Việt hiện thay chỗ chưa dịch mang mã `vi` trong semantics; dữ liệu người dùng đọc bằng giọng của Ngôn ngữ giao diện (giới hạn chấp nhận). (EXPERIENCE §Accessibility Floor › Ngôn ngữ của từng phần)
 UX-DR313: Điều khiển bị tắt (Lưu, ⇄, ô chọn, Nhập offline, công tắc nhắc trên iPhone web) vẫn nhận tiêu điểm và đọc lý do làm gợi ý; mọi trường có nhãn hiện cố định, nhãn đọc trùng chữ hiện. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
 UX-DR314: Thứ tự tiêu điểm theo thứ tự đọc; S11: loại → số tiền → Danh mục → Tài khoản tiền → ngày → ghi chú → Tag/Ảnh → trường điều kiện → Lưu. Focus-ring hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
-UX-DR315: Sau Lưu S11: form đóng, tiêu điểm về đúng nút đã mở ([+], nút ghi nhanh, chip Mẫu, "Giao dịch mới"); desktop: tiêu điểm vào hàng vừa thêm; kèm thông báo trạng thái. (EXPERIENCE §Accessibility Floor › Tiêu điểm)
+UX-DR315: Sau Lưu S11: form đóng, tiêu điểm về đúng nút đã mở ([+], nút ghi nhanh, chip Mẫu, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book); Book desktop: tiêu điểm vào hàng vừa thêm (kể cả khi mở từ sidebar); đóng không lưu → về nút đã mở; kèm thông báo trạng thái. (EXPERIENCE §Accessibility Floor › Tiêu điểm)
 UX-DR316: Hộp thoại, sheet, ngăn bên giữ tiêu điểm bên trong khi mở; đóng → trả về phần tử đã mở. Xoá từ S12: S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối) + snackbar. Không phần tử nhận tiêu điểm nào bị thanh dính che (cuộn đệm bằng chiều cao vùng dính). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
 UX-DR317: Vùng chạm ≥ 48dp trên Android và web điện thoại cho mọi phần tử tương tác (phím số, chip, nút ✕ của chip có vùng riêng, nút ‹ ›, ô chọn); desktop với con trỏ ≥ 24×24 px. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
 UX-DR318: Mọi cử chỉ có cách khác một chạm: nhấn giữ (Chọn nhiều), kéo sắp xếp (Lên/Xuống), vuốt ảnh (Trước/Sau + "Ảnh 2 trên 5"), vuốt đóng sheet (nút Đóng). Hỗ trợ cả dọc và ngang. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
@@ -1618,6 +1618,10 @@ UX-DR417: **S45 Ô Cài đặt nhanh "Ghi Chi"** (Android, FR-22): ô hành đ�
 UX-DR418: **S46 Lối tắt biểu tượng app** (FR-22, FR-21): Android nhấn giữ biểu tượng → "Ghi Chi", "Ghi Thu", "Chuyển khoản", ghim được; bản web đã cài (Android Chrome) → "Ghi Chi", "Ghi Thu" từ `shortcuts` của manifest; iPhone không có. (EXPERIENCE HV-23)
 UX-DR419: **Lối vào ghi nhanh từ ngoài app** (FR-22, FR-56, FR-2, FR-5): mọi bề mặt ngoài app (widget, nhắc, thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt) chỉ mở S11, qua S6 nếu khoá bật; chưa đăng nhập → S1, chưa có Hộ → S3, Người xem / Người ghi tạm khoá → Home + snackbar "Vai trò Người xem không ghi được Giao dịch"; nhãn đọc "Ghi Chi", "Ghi Thu", "Ghi Chuyển khoản". (EXPERIENCE HV-23, §State)
 UX-DR420: **Nút "Ghi ngay" trên nhắc ghi sổ** (Android, FR-56): nút hành động duy nhất của thông báo nhắc, mở S11 tab Chi. (EXPERIENCE HV-13)
+UX-DR421: **button-secondary** — nút phụ có viền: không nền, viền 1px `outline`, chữ và icon `primary`, `label-lg`, radius `lg`, minHeight 48, padding `0 space-md`, rộng theo nhãn; màu theo chủ đề màu đang chọn (Story 1.11), sáng lẫn tối; không màu Thu/Chi; tiêu điểm chỉ là `focus-ring`. (DESIGN §Components; Sprint Change Proposal 08/12/2026)
+UX-DR422: **Nút ghi nhanh ở Home (phương án B)** — `quick-record-button`: thứ tự "+ Ghi khoản chi" (nút chính, nền `primary`, chữ `on-primary`, không bóng) · "+ Thu" · "⇄ Chuyển khoản" (nút phụ UX-DR421); icon `add`, `add`, `swap_horiz` cỡ 20 theo màu chữ của nút; mỗi nút rộng theo nhãn, căn trái, cách nhau `space-sm`, không kéo giãn trên màn rộng; một hàng nếu vừa, không vừa thì nút chính dòng 1, hai nút phụ dòng 2 [ASSUMPTION]; không khung chung, không gradient, không mũi tên ↑/↓; tiêu điểm bàn phím chỉ là `focus-ring`, không đổi nền; nhãn đọc "Ghi khoản chi", "Ghi khoản thu", "Ghi Chuyển khoản" [ASSUMPTION]; heading "Ghi nhanh" giữ nguyên; chỉ hiện với Thành viên được ghi (FR-5). (DESIGN `quick-record-button`; EXPERIENCE §IA › Home, §Component Patterns; Sprint Change Proposal 08/12/2026)
+UX-DR423: **Nút "+ Ghi giao dịch" trên sidebar (phương án D)** — `sidebar-record-button` (expanded): cố định trong `sidebar-nav` dưới household-switcher, trên mục Home, ở mọi màn; nền `primary`, chữ và icon `add` `on-primary`, `label-lg`, cao 56, radius `lg`, rộng theo nhãn, không bóng; mở `record-form-panel` tab Chi (ngăn bên trên Book, hộp thoại ở màn khác); ẩn với Người xem, Người ghi tạm khoá, không để lại khoảng trống; nhãn đọc "Ghi giao dịch"; thuộc khung điều hướng nên không tính vào giới hạn "một nút chính mỗi màn" [ASSUMPTION]. (DESIGN `sidebar-record-button`; EXPERIENCE §IA › Khung điều hướng; Sprint Change Proposal 08/12/2026)
+UX-DR424: **Nút đầu trang Book (desktop)** — `book-header-actions` (S14, expanded), căn phải theo thứ tự đọc Xuất (menu ⋮ hiện có) · "Chuyển khoản" (UX-DR421, icon `swap_horiz`) → `record-form-panel` tab Chuyển khoản · "+ Giao dịch mới" (nút chính `primary` / `on-primary`, không bóng) → tab Chi; hai nút ghi ẩn với Người xem, Người ghi tạm khoá, Xuất vẫn còn; compact/medium không có (đã có [+]). (DESIGN `book-header-actions`; EXPERIENCE §Bàn phím trên desktop; Sprint Change Proposal 08/12/2026)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -3039,7 +3043,7 @@ So that danh sách Danh mục gọn mà báo cáo, Ngân sách và Số dư vẫ
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
 **FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc), FR-12 (icon Danh mục) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026)
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026); UX-DR74, UX-DR194, UX-DR315, UX-DR421–UX-DR424 (nút ghi ở Home và desktop, Sprint Change Proposal 08/12/2026)
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3275,6 +3279,64 @@ So that form ghi Giao dịch và các form khác không còn giống một chồ
 **Given** golden test và widget test
 **When** chạy
 **Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic; widget test tìm ô theo nhãn vẫn qua; không đổi hành vi, chỉ đổi giao diện
+
+### Story 4.11: Nút ghi rõ ràng ở Home và trên desktop
+
+As a Chủ hộ hoặc Người ghi,
+I want nút ghi ở Home trông rõ là nút thêm Giao dịch, và trên máy tính luôn có nút ghi ở mọi màn,
+So that tôi không nhầm nút ghi với bộ lọc và ghi được một khoản trên web máy tính mà không phải tìm.
+
+**Acceptance Criteria:**
+
+**Given** Home của Thành viên được ghi (Chủ hộ, Người ghi không bị tạm khoá), ở mọi cỡ cửa sổ
+**When** hiển thị phần "Ghi nhanh"
+**Then** heading "Ghi nhanh" giữ nguyên; dưới nó là ba nút theo thứ tự "+ Ghi khoản chi" (nút chính: nền `primary`, chữ và icon `on-primary`, không bóng) · "+ Thu" · "⇄ Chuyển khoản" (nút phụ `button-secondary`: không nền, viền 1px `outline`, chữ và icon `primary`); `label-lg`, radius `lg`, minHeight 48, padding `0 space-md`, icon `add` / `add` / `swap_horiz` cỡ 20 theo màu chữ của nút (UX-DR421, UX-DR422, UX-DR74)
+**And** không còn khung chung, gradient, mũi tên ↑/↓ hay nhãn danh từ trơn "Chi"/"Thu"; key `quick-record-expense`, `quick-record-income`, `quick-record-transfer` giữ nguyên để test cũ và integration test vẫn tìm được nút
+
+**Given** bề rộng nội dung từ 320 đến 1600 và cỡ chữ 100%, 130%, 200%
+**When** đặt ba nút
+**Then** mỗi nút rộng theo nhãn, căn trái, cách nhau `space-sm`, không kéo giãn theo bề rộng màn (trên desktop không thành thanh tab); vừa một hàng thì một hàng, không vừa thì nút chính ở dòng 1, hai nút phụ ở dòng 2 [ASSUMPTION]; ở 200% nhãn xuống dòng trong nút, không cắt, không tràn; `layout_stress_test` có ca cho phần này (UX-DR422, NFR-11)
+
+**Given** điều khiển bằng bàn phím hoặc trình đọc màn hình
+**When** tiêu điểm tới một nút ghi nhanh
+**Then** chỉ hiện `focus-ring` hai tông; nền nút không đổi khi có tiêu điểm (không nền xám, không viền đậm trông như "đang chọn"); nút không có trạng thái chọn; nhãn đọc "Ghi khoản chi", "Ghi khoản thu", "Ghi Chuyển khoản" (chứa chữ hiện trên nút) với vai trò nút [ASSUMPTION nhãn đọc]; nhãn hiện và nhãn đọc qua ARB `vi` và `en` ("Add expense", "Income", "Transfer"; đọc "Add expense", "Add income", "Add transfer") [ASSUMPTION bản tiếng Anh] (UX-DR422, UX-DR194)
+
+**Given** chạm hoặc nhấn Enter/Space trên một nút ghi nhanh
+**When** form mở rồi đóng
+**Then** mở S11 đúng tab (expanded: hộp thoại `record-form-panel`) như hiện nay; sau Lưu hoặc khi đóng không lưu, tiêu điểm về đúng nút đã mở (UX-DR194, UX-DR315)
+
+**Given** bản web expanded (≥ 840) của Thành viên được ghi, ở bất kỳ màn nào (Home, Book, Báo cáo, Tài khoản tiền, Cài đặt…)
+**When** hiển thị `sidebar-nav`
+**Then** ngay dưới household-switcher + chip Vai trò, trên mục Home, có nút "+ Ghi giao dịch" (`sidebar-record-button`): nền `primary`, chữ và icon `add` `on-primary`, `label-lg`, cao 56, radius `lg`, rộng theo nhãn (không kéo hết 288), không bóng; thứ tự Tab trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục điều hướng; nhãn đọc "Ghi giao dịch" (UX-DR423, UX-DR46, UX-DR123, UX-DR183, UX-DR244)
+
+**Given** nút "+ Ghi giao dịch"
+**When** chạm hoặc nhấn Enter/Space
+**Then** mở `record-form-panel` tab Chi qua `openRecordForm` (cùng cách mở với các lối vào desktop khác: hiện là hộp thoại 560; nếu ngăn bên 440 trên Book đã được dựng thì ở Book dùng ngăn đó; story này không dựng ngăn bên); sau Lưu: ở Book tiêu điểm vào hàng vừa thêm, ở màn khác tiêu điểm về nút; đóng không lưu: tiêu điểm về nút (UX-DR423, UX-DR150, UX-DR315)
+
+**Given** Book (S14) ở bản web expanded của Thành viên được ghi
+**When** hiển thị đầu trang
+**Then** căn phải theo thứ tự đọc: Xuất (menu ⋮ hiện có của Story 5.1) · "Chuyển khoản" (`button-secondary`, icon `swap_horiz`) · "+ Giao dịch mới" (nền `primary`, chữ `on-primary`, icon `add`, không bóng); "Chuyển khoản" mở `record-form-panel` tab Chuyển khoản, "Giao dịch mới" mở tab Chi; tiêu điểm sau Lưu vào hàng vừa thêm, đóng không lưu về nút đã mở (UX-DR424, UX-DR244, UX-DR150, UX-DR315)
+**And** compact/medium không có hai nút này (đã có [+]); phím tắt `N` và thứ tự Tab đầy đủ của Book vẫn thuộc Story 11.5
+
+**Given** Người xem, hoặc Người ghi tạm khoá
+**When** xem Home, sidebar hoặc đầu trang Book
+**Then** không có nút ghi nhanh, nút "+ Ghi giao dịch", "Chuyển khoản", "Giao dịch mới" (ẩn, không hiện mờ, không để lại khoảng trống); Xuất vẫn còn; Vai trò đổi khi đang mở thì các nút xuất hiện hoặc biến mất ngay, dùng cùng điều kiện "được ghi" với [+] (FR-5, UX-DR149, UX-DR423, UX-DR424)
+
+**Given** chế độ sáng và tối, và từng chủ đề màu miễn phí (deepBlue, bigStone, money, indigoM3, sakura) của Story 1.11
+**When** dựng các nút ghi
+**Then** màu lấy từ `ColorScheme` của chủ đề đang chọn (`primary`, `on-primary`, `outline`), đổi chủ đề hay chế độ thì nút đổi theo ngay; không dùng `income`, `expense`, `income-text`, `expense-text`, `transfer` cho nền, viền, chữ hay icon của nút; không có mã hex viết thẳng (`color_literal_scan_test` vẫn qua); `on-primary` trên `primary` và `primary` trên nền màn đạt ≥ 4.5:1 ở mọi chủ đề cho chọn, sáng lẫn tối, có test (DESIGN §Chủ đề màu, UX-DR421)
+
+**Given** test thiết kế đọc frontmatter DESIGN.md (`test/support/design_md.dart`)
+**When** chạy
+**Then** có test mới (ví dụ `test/presentation/home/home_design_md_test.dart`, thêm vào `shell_design_md_test.dart` và một test cho Book) so hằng số của `quick-record-button`, `button-secondary`, `sidebar-record-button`, `book-header-actions` với frontmatter; hằng số cũ không còn trong DESIGN (`panelBackground`, `panelRadius`, `iconSize` 18, typography `label-md`) bị bỏ khỏi `quick_record.dart` cùng test dùng chúng (`home_body_test.dart`, `record_form_screen_test.dart`, `record_transfer_test.dart`, `template_row_test.dart` nếu đụng `QuickRecordPanel`); test `sidebar-nav` và `fab-record` hiện có vẫn qua không sửa giá trị
+
+**Given** golden test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic: ít nhất `home_templates_compact`, `home_offline_compact`, `shell_compact`, `shell_expanded`, `book_table_expanded`; thêm golden Home ở chế độ tối và một golden expanded có Home + sidebar ở chủ đề không mặc định (ví dụ sakura) để thấy nút theo chủ đề
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng ghi Giao dịch
+**Then** có bước: Home compact chạm "+ Ghi khoản chi" → S11 tab Chi → Lưu → tiêu điểm về nút; rồi đặt cửa sổ expanded (`tester.view.physicalSize`, ≥ 840 logic) [ASSUMPTION cách đổi cỡ trong test]: nút "+ Ghi giao dịch" có ở sidebar trên Home và Báo cáo, chạm mở `record-form-panel` tab Chi; ở Book chạm "Chuyển khoản" mở tab Chuyển khoản; với Người xem không có các nút này; `takeScreenshot` ở Home compact và sidebar expanded
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 
@@ -4127,7 +4189,7 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 **Given** bản web expanded
 **When** dùng Tab
-**Then** Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều → bảng (UX-DR244)
+**Then** Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới, đã có từ Story 4.11) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều → bảng (UX-DR244)
 
 **Given** `book-table`
 **When** điều hướng
@@ -4239,6 +4301,7 @@ So that tôi ghi một khoản mà không phải tìm app.
 **Given** widget S38 trên màn hình chính Android (kích thước 4×1 chỉ nút, 4×2 có Mẫu [ASSUMPTION])
 **When** chạm Chi, Thu hoặc Chuyển khoản
 **Then** mở S11 đúng tab qua lối vào ghi nhanh của Story 12.2 (AD-28); mỗi nút có nhãn đọc ("Ghi Chi") (FR-22, UX-DR367, UX-DR419)
+**And** nút theo kiểu `quick-record-button` (Story 4.11): Chi là nút chính `primary` / `on-primary`, Thu và Chuyển khoản là nút phụ có viền `outline`, chữ `primary`; màu lấy từ chủ đề màu đang chọn mà app ghi vào kho widget (sáng/tối theo hệ thống), không màu Thu/Chi; mã native không tự đặt màu cố định cho nút [ASSUMPTION] (UX-DR87, UX-DR422)
 
 **Given** người dùng chọn hiện tối đa 4 Mẫu [ASSUMPTION]
 **When** chạm một Mẫu
