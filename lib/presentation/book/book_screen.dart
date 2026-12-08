@@ -308,7 +308,7 @@ class BookBody extends ConsumerWidget {
     // What stays at the top of the list when the toolbar is pinned. The day
     // list keeps its scope note at its foot, so the first day starts high
     // (UX-DR432).
-    final noteAtFoot = view.mode == BookViewMode.day;
+    final noteAtFoot = view.mode == BookViewMode.day && shownDays.isNotEmpty;
     final listHeader = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
