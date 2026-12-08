@@ -3,7 +3,7 @@
 - **Ngày:** 08/12/2026
 - **Người quyết định:** Vuong (chủ sản phẩm)
 - **Chế độ duyệt:** Batch
-- **Trạng thái:** thiết kế đã duyệt (Vuong, 08/12/2026, so với cách xem Ngày của Money Manager); đã áp dụng vào DESIGN.md, EXPERIENCE.md, epics.md, sprint-status.yaml. Các điểm `[ASSUMPTION]` ở mục 6 chờ Vuong xác nhận.
+- **Trạng thái:** thiết kế và mọi giả định đã duyệt (Vuong xác nhận các giả định ngày 08/12/2026); thiết kế đã duyệt (Vuong, 08/12/2026, so với cách xem Ngày của Money Manager); đã áp dụng vào DESIGN.md, EXPERIENCE.md, epics.md, sprint-status.yaml. Các điểm `[ASSUMPTION]` ở mục 6 chờ Vuong xác nhận.
 - **Phân loại:** Minor (thêm Story 4.12 vào Epic 4, sau Story 4.11; đổi giao diện tiêu đề ngày và thêm điền sẵn khi mở form ghi; không đổi FR, AD hay dữ liệu)
 - **Liên quan:** [sprint-change-proposal-2026-12-08-record-buttons.md](sprint-change-proposal-2026-12-08-record-buttons.md) (Story 4.11, nút `sidebar-record-button` mà story này dùng). Proposal này là file riêng để mỗi story có một proposal.
 
@@ -44,7 +44,7 @@ Chip chỉ trang trí: thứ luôn có chữ trên chip và được đọc đ�
 
 **Kiểm "bảng Sổ desktop có tiêu đề ngày không":** không. DESIGN `book-table` có cột Ngày, không nhóm theo ngày; EXPERIENCE S14 cũng vậy. Nên lối chạm tiêu đề ngày không có ở S14; desktop ghi bằng "+ Ghi giao dịch" (sidebar) và "Giao dịch mới" (đầu trang Book) của Story 4.11. Medium (600–839) vẫn là S13 có tiêu đề ngày.
 
-**Kiểm "có màn chi tiết Quỹ không":** không có màn riêng. Quỹ là Tài khoản tiền loại Quỹ (FR-13) và có chi tiết theo ngày/tháng/năm như mọi Tài khoản tiền, tức là S26 (mở từ S24). S29 hiện chỉ mở form sửa Quỹ. Vì vậy quy tắc S26 áp cho Quỹ chung và Quỹ riêng của chính mình mà không cần thêm gì. Nếu sau này S29 mở chi tiết Quỹ, đó là S26 và theo cùng quy tắc `[ASSUMPTION]`.
+**Kiểm "có màn chi tiết Quỹ không":** không có màn riêng. Quỹ là Tài khoản tiền loại Quỹ (FR-13) và có chi tiết theo ngày/tháng/năm như mọi Tài khoản tiền, tức là S26 (mở từ S24). S29 hiện chỉ mở form sửa Quỹ. Vì vậy quy tắc S26 áp cho Quỹ chung và Quỹ riêng của chính mình mà không cần thêm gì. Nếu sau này S29 mở chi tiết Quỹ, đó là S26 và theo cùng quy tắc `[Vuong xác nhận 08/12]`.
 
 **Money Manager parity:** áp dụng (cách xem Ngày và chi tiết tài khoản là tính năng chung, FR-25, FR-7). Hình thức vẫn theo DESIGN.md: token màu, chữ và bo góc của OurMoney; chỉ bố cục tiêu đề ngày theo Money Manager.
 
@@ -99,11 +99,11 @@ Chip chỉ trang trí: thứ luôn có chữ trên chip và được đọc đ�
 - §IA › Expanded: nút "+ Ghi giao dịch" điền sẵn Tài khoản tiền ở S26/S27.
 - Danh mục bề mặt S11: thêm lối "tiêu đề ngày (Sổ › Ngày, S26, S27)" (mobile) và "tiêu đề ngày ở S26, S27" (desktop).
 - §Component Patterns: `sidebar-record-button`, `fab-record` thêm điền sẵn ở S26/S27; hàng `day-group-header` viết lại (cũ: "Sổ › Ngày | Tiêu đề (heading) ngày + Thu/Chi của ngày có dấu; Ghi chú theo ngày ngay dưới").
-- §S11: "Mở từ" thêm tiêu đề ngày; hàng Ngày giờ thêm "mở từ tiêu đề ngày: ngày đó + giờ hiện tại"; hàng Bản nháp thêm quy tắc mở có điền sẵn `[ASSUMPTION]`; thêm hàng **Điền sẵn theo ngữ cảnh**.
+- §S11: "Mở từ" thêm tiêu đề ngày; hàng Ngày giờ thêm "mở từ tiêu đề ngày: ngày đó + giờ hiện tại"; hàng Bản nháp thêm quy tắc mở có điền sẵn `[Vuong xác nhận 08/12]`; thêm hàng **Điền sẵn theo ngữ cảnh**.
 - §Bàn phím trên desktop: thêm hàng "Tiêu đề ngày (S26, S27)".
 - §Accessibility › Trình đọc màn hình: thêm mục Tiêu đề ngày; › Tiêu điểm › Sau Lưu S11: thêm "tiêu đề ngày".
 - §State › Người xem: thêm "chạm tiêu đề ngày".
-- HV-10: bỏ "tiêu đề nhóm ngày" khỏi lối tạo Ghi chú theo ngày `[ASSUMPTION]`; sửa bằng cách chạm `day-note-card`.
+- HV-10: bỏ "tiêu đề nhóm ngày" khỏi lối tạo Ghi chú theo ngày `[Vuong xác nhận 08/12]`; sửa bằng cách chạm `day-note-card`.
 - HV-15 › S26: Quỹ xem ở S26; tiêu đề ngày biến thể Tài khoản tiền; điền sẵn.
 - §Responsive › Expanded: nút sidebar điền sẵn ở S26/S27.
 
@@ -113,7 +113,7 @@ Chip chỉ trang trí: thứ luôn có chữ trên chip và được đọc đ�
 - Thêm **UX-DR425** (kiểu tiêu đề ngày), **UX-DR426** (chạm để ghi, vai trò, trình đọc màn hình), **UX-DR427** (điền sẵn Tài khoản tiền ở S26/S27, route, bản nháp, AD-28), sau UX-DR424 là số lớn nhất.
 - Bảng FR: FR-7 và FR-25 thêm Story 4.12. Epic 4 (danh sách epic và phần epic): FRs thêm FR-7, FR-14 và tiêu đề ngày của FR-25; dòng "UX-DR bổ sung" thêm UX-DR49, UX-DR205, UX-DR425–UX-DR427.
 - Thêm **Story 4.12: Tiêu đề ngày chạm để ghi và điền sẵn Tài khoản tiền** sau Story 4.11 (12 tiêu chí: kiểu, chip theo thứ, hôm nay và màu Thu/Chi, thẳng cột, biến thể S26/S27, chữ lớn và màn hẹp, chạm → form với ngày, icon và tiêu điểm, trả tiêu điểm và không mở S15, Vai trò, trình đọc màn hình, điền sẵn ở S26/S27 gồm Nguồn của Chuyển khoản, Tài khoản tiền ẩn, Sổ đang lọc, `openRecordForm` và route, AD-28, bản nháp, sáng/tối và chủ đề màu, test design-md và test bị ảnh hưởng, golden, integration_test).
-- Story 11.3: lối tạo S15 bỏ "tiêu đề nhóm ngày (Ngày)" `[ASSUMPTION]`.
+- Story 11.3: lối tạo S15 bỏ "tiêu đề nhóm ngày (Ngày)" `[Vuong xác nhận 08/12]`.
 
 ### sprint-status.yaml
 
