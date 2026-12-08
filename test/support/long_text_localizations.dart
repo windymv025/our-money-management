@@ -605,8 +605,77 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.reportsTabSelectedSpoken(name, index, count));
 
   @override
-  String reportsTabUnavailableSpoken(String name, int index, int count) =>
-      lengthened(_base.reportsTabUnavailableSpoken(name, index, count));
+  String trendTitleCategory(String category) =>
+      lengthened(_base.trendTitleCategory(category));
+
+  @override
+  String trendSummaryHighestExpense(String start, String end, String amount) =>
+      lengthened(_base.trendSummaryHighestExpense(start, end, amount));
+
+  @override
+  String trendSummaryHighestIncome(String start, String end, String amount) =>
+      lengthened(_base.trendSummaryHighestIncome(start, end, amount));
+
+  @override
+  String trendRowSpoken(
+    String period,
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(_base.trendRowSpoken(period, income, expense, remaining));
+
+  @override
+  String trendRemoveFilter(String category) =>
+      lengthened(_base.trendRemoveFilter(category));
+
+  @override
+  String trendViewCategorySpoken(String category) =>
+      lengthened(_base.trendViewCategorySpoken(category));
+
+  @override
+  String trendWindowRange(String start, String end) =>
+      lengthened(_base.trendWindowRange(start, end));
+
+  @override
+  String reportsTabAvailableSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabAvailableSpoken(name, index, count));
+
+  @override
+  String budgetPeriodName(String label) =>
+      lengthened(_base.budgetPeriodName(label));
+
+  @override
+  String budgetFormTitle(String category) =>
+      lengthened(_base.budgetFormTitle(category));
+
+  @override
+  String budgetCopiedFrom(String amount) =>
+      lengthened(_base.budgetCopiedFrom(amount));
+
+  @override
+  String budgetSave(String amount) => lengthened(_base.budgetSave(amount));
+
+  @override
+  String budgetSummaryOverOne(String name, String amount) =>
+      lengthened(_base.budgetSummaryOverOne(name, amount));
+
+  @override
+  String budgetSummaryOverMany(int count, String names, String amount) =>
+      lengthened(_base.budgetSummaryOverMany(count, names, amount));
+
+  @override
+  String budgetLeft(String amount) => lengthened(_base.budgetLeft(amount));
+
+  @override
+  String budgetOver(String amount) => lengthened(_base.budgetOver(amount));
+
+  @override
+  String budgetBarSpoken(
+    String name,
+    String spent,
+    String limit,
+    String status,
+  ) => lengthened(_base.budgetBarSpoken(name, spent, limit, status));
 
   @override
   String reportsDetailHeading(String tab) =>

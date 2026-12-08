@@ -4117,24 +4117,6 @@
       }
     }
   },
-  "reportsTabUnavailableSpoken": "{name}, tab {index} trên {count}, chưa dùng được",
-  "@reportsTabUnavailableSpoken": {
-    "description": "What a screen reader says for a top tab of Reports that cannot be used yet (\"Xu hướng, tab 2 trên 3, chưa dùng được\").",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Xu hướng"
-      },
-      "index": {
-        "type": "int",
-        "example": "2"
-      },
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "reportsBreakdownLabel": "Báo cáo theo",
   "@reportsBreakdownLabel": {
     "description": "What a screen reader says for the group of breakdown tabs of Reports (Danh mục · Tài khoản tiền · Quỹ · Người tạo)."
@@ -6144,9 +6126,9 @@
   "@importRedoTemplates": {
     "description": "S35 item to redo, opens S31."
   },
-  "importRedoBudgets": "Ngân sách (chưa có)",
+  "importRedoBudgets": "Ngân sách",
   "@importRedoBudgets": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the budget tab of the reports."
   },
   "importRedoDayNotes": "Ghi chú theo ngày (chưa có)",
   "@importRedoDayNotes": {
@@ -6418,5 +6400,372 @@
   "importUndone": "Đã hoàn tác lần nhập.",
   "@importUndone": {
     "description": "S35 message after an undo with nothing left to propose."
+  },
+  "reportsTabAvailableSpoken": "{name}, tab {index} trên {count}",
+  "@reportsTabAvailableSpoken": {
+    "description": "What a screen reader says for a top tab of Reports that can be opened but is not selected.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ngân sách"
+      },
+      "index": {
+        "type": "int",
+        "example": "3"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "budgetPeriodName": "Kỳ {label}",
+  "@budgetPeriodName": {
+    "description": "Name of the budget period, label is month/year such as 12/2026.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "12/2026"
+      }
+    }
+  },
+  "budgetEdit": "Sửa Ngân sách",
+  "@budgetEdit": {
+    "description": "Owner button on the budget tab that starts setting a category limit."
+  },
+  "budgetListHeading": "Hạn mức theo Danh mục",
+  "@budgetListHeading": {
+    "description": "Heading of the list of category limits on the budget tab."
+  },
+  "budgetNotSet": "Chưa đặt",
+  "@budgetNotSet": {
+    "description": "Shown for an expense category that has no limit."
+  },
+  "budgetCopiedLabel": "Sao từ Kỳ trước",
+  "@budgetCopiedLabel": {
+    "description": "Label of a limit that comes from an earlier period because this period has none of its own."
+  },
+  "budgetNoCategories": "Chưa có Danh mục Chi để đặt Ngân sách.",
+  "@budgetNoCategories": {
+    "description": "Empty state of the budget tab."
+  },
+  "budgetFormTitle": "Ngân sách {category}",
+  "@budgetFormTitle": {
+    "description": "Title of the budget form.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "budgetFormCategoryLabel": "Danh mục",
+  "@budgetFormCategoryLabel": {
+    "description": "Label of the category row of the budget form."
+  },
+  "budgetFormPeriodLabel": "Kỳ",
+  "@budgetFormPeriodLabel": {
+    "description": "Label of the period row of the budget form."
+  },
+  "budgetFormAmountLabel": "Hạn mức",
+  "@budgetFormAmountLabel": {
+    "description": "Label of the amount field of the budget form."
+  },
+  "budgetCopiedFrom": "Sao từ Kỳ trước: {amount}",
+  "@budgetCopiedFrom": {
+    "description": "Line of the budget form that offers the limit of the previous period.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5.000.000 ₫"
+      }
+    }
+  },
+  "budgetCopiedFill": "Bấm để điền vào ô hạn mức",
+  "@budgetCopiedFill": {
+    "description": "Hint of the copied limit line."
+  },
+  "budgetSave": "Lưu · {amount}",
+  "@budgetSave": {
+    "description": "Save button of the budget form, with the limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5.000.000 ₫"
+      }
+    }
+  },
+  "budgetAmountRequired": "Nhập hạn mức lớn hơn 0",
+  "@budgetAmountRequired": {
+    "description": "Why Save is off on the budget form: the amount is empty or not above 0."
+  },
+  "budgetCategoryGoneTitle": "Danh mục này không còn",
+  "@budgetCategoryGoneTitle": {
+    "description": "Title shown when the category of the budget form is gone."
+  },
+  "budgetCategoryGoneBody": "Chọn một Danh mục Chi khác trong tab Ngân sách.",
+  "@budgetCategoryGoneBody": {
+    "description": "Body shown when the category of the budget form is gone."
+  },
+  "budgetSummaryHeading": "Ngân sách so với thực chi",
+  "@budgetSummaryHeading": {
+    "description": "Heading of the budget block in Book > Summary."
+  },
+  "budgetSummaryNone": "Chưa đặt Ngân sách cho Kỳ này",
+  "@budgetSummaryNone": {
+    "description": "Summary line of the budget tab when no category has a budget."
+  },
+  "budgetSummaryAllWithin": "Không có Danh mục nào vượt Ngân sách",
+  "@budgetSummaryAllWithin": {
+    "description": "Summary line when no category is over its budget."
+  },
+  "budgetSummaryOverOne": "1 Danh mục vượt Ngân sách: {name}, vượt {amount}",
+  "@budgetSummaryOverOne": {
+    "description": "Summary line with exactly one category over budget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetSummaryOverMany": "{count} Danh mục vượt Ngân sách: {names}, tổng vượt {amount}",
+  "@budgetSummaryOverMany": {
+    "description": "Summary line with several categories over budget; names is a comma separated list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetTotalLabel": "Tổng",
+  "@budgetTotalLabel": {
+    "description": "Label of the total row of the budget tab."
+  },
+  "budgetSpentOfLimit": "{spent} / {limit}",
+  "@budgetSpentOfLimit": {
+    "description": "Spent and limit of a budget bar.",
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLeft": "Còn {amount}",
+  "@budgetLeft": {
+    "description": "Text under a budget bar that is within its limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOver": "Vượt {amount}",
+  "@budgetOver": {
+    "description": "Text under a budget bar that is over its limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetBarSpoken": "{name}: đã chi {spent} trên hạn mức {limit}. {status}",
+  "@budgetBarSpoken": {
+    "description": "Screen reader label of a budget bar; status is the left or over text.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetPrivateNote": "Không gồm Quỹ riêng của người khác",
+  "@budgetPrivateNote": {
+    "description": "Note under the budget bars."
+  },
+  "budgetViewTable": "Xem dạng bảng",
+  "@budgetViewTable": {
+    "description": "Button that shows the budget as a table."
+  },
+  "budgetViewBars": "Xem dạng thanh",
+  "@budgetViewBars": {
+    "description": "Button that shows the budget as bars."
+  },
+  "budgetTableCategory": "Danh mục",
+  "@budgetTableCategory": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableLimit": "Hạn mức",
+  "@budgetTableLimit": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableSpent": "Đã chi",
+  "@budgetTableSpent": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableRemaining": "Còn/Vượt",
+  "@budgetTableRemaining": {
+    "description": "Column header of the budget table."
+  },
+  "budgetPeriodPrevious": "Kỳ trước",
+  "@budgetPeriodPrevious": {
+    "description": "Tooltip of the button to the budget period before."
+  },
+  "budgetPeriodNext": "Kỳ sau",
+  "@budgetPeriodNext": {
+    "description": "Tooltip of the button to the budget period after."
+  },
+  "trendTitle": "Thu, Chi và Còn lại theo Kỳ",
+  "@trendTitle": {
+    "description": "Title of the trend chart of Reports."
+  },
+  "trendTitleCategory": "{category} theo Kỳ",
+  "@trendTitleCategory": {
+    "description": "Title of the trend chart filtered to one category.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendSummaryHighestExpense": "Chi cao nhất: {start} – {end}, {amount}",
+  "@trendSummaryHighestExpense": {
+    "description": "Text summary of the trend: the period with the largest expense.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/08"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/09"
+      },
+      "amount": {
+        "type": "String",
+        "example": "27.900.000 ₫"
+      }
+    }
+  },
+  "trendSummaryHighestIncome": "Thu cao nhất: {start} – {end}, {amount}",
+  "@trendSummaryHighestIncome": {
+    "description": "Text summary of the trend: the period with the largest income.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/08"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/09"
+      },
+      "amount": {
+        "type": "String",
+        "example": "27.900.000 ₫"
+      }
+    }
+  },
+  "trendSummaryNoExpense": "Không có khoản chi trong 6 Kỳ này",
+  "@trendSummaryNoExpense": {
+    "description": "Text summary of the trend when no period has an expense."
+  },
+  "trendSummaryNoIncome": "Không có khoản thu trong 6 Kỳ này",
+  "@trendSummaryNoIncome": {
+    "description": "Text summary of the trend when no period has an income."
+  },
+  "trendLegendIncome": "Thu",
+  "@trendLegendIncome": {
+    "description": "Legend of the trend chart: income bars."
+  },
+  "trendLegendExpense": "Chi",
+  "@trendLegendExpense": {
+    "description": "Legend of the trend chart: expense bars."
+  },
+  "trendLegendRemaining": "Còn lại",
+  "@trendLegendRemaining": {
+    "description": "Legend of the trend chart: the remaining line."
+  },
+  "trendTablePeriod": "Kỳ",
+  "@trendTablePeriod": {
+    "description": "First column heading of the trend table."
+  },
+  "trendRowSpoken": "{period}: Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@trendRowSpoken": {
+    "description": "What a screen reader says for a row of the trend table.",
+    "placeholders": {
+      "period": {
+        "type": "String",
+        "example": "05/08 – 04/09"
+      },
+      "income": {
+        "type": "String",
+        "example": "5.000.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "3.000.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "2.000.000 đồng"
+      }
+    }
+  },
+  "trendRemoveFilter": "Bỏ lọc {category}",
+  "@trendRemoveFilter": {
+    "description": "Tooltip of the cross on the category chip of the trend tab.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendViewCategory": "Xem xu hướng",
+  "@trendViewCategory": {
+    "description": "Button under a category row of Reports that opens its trend."
+  },
+  "trendViewCategorySpoken": "Xem xu hướng của {category}",
+  "@trendViewCategorySpoken": {
+    "description": "What a screen reader says for the button that opens the trend of a category.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendWindowRange": "{start} – {end}",
+  "@trendWindowRange": {
+    "description": "Two days with a dash between: the days of a period or of the whole window of the trend.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/07/2026"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/01/2027"
+      }
+    }
   }
 }

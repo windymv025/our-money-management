@@ -141,10 +141,10 @@ development_status:
   9-4-hoàn-tác-một-lần-nhập: done
   epic-9-retrospective: optional
 
-  epic-10: backlog
-  10-1-đặt-ngân-sách-theo-danh-mục: backlog
-  10-2-ngân-sách-so-với-thực-chi: backlog
-  10-3-xu-hướng-nhiều-khoảng: backlog
+  epic-10: in-progress
+  10-1-đặt-ngân-sách-theo-danh-mục: done
+  10-2-ngân-sách-so-với-thực-chi: done
+  10-3-xu-hướng-nhiều-khoảng: done
   epic-10-retrospective: optional
 
   epic-11: backlog

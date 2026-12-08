@@ -188,6 +188,25 @@ function newCategory(id: string, uid: string, kind = 'expense'): Record<string, 
   };
 }
 
+/** A budget the role-table households have. */
+const BUDGET = 'bud-1';
+
+/** A new budget of the role category for December 2026 as the app creates it. */
+function newBudget(id: string, uid: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    category_id: ROLE_CATEGORY_ID,
+    period_label: '2026-12',
+    amount: 5000000,
+    currency: 'VND',
+    deleted_at: null,
+    created_by: uid,
+    created_at: ago(0),
+    ...stamp('create', uid),
+    ...extra,
+  };
+}
+
 /** A template the role-table households have. */
 const TEMPLATE = 'tpl-1';
 
@@ -380,6 +399,9 @@ describe('ledger role table (Story 3.2)', () => {
     await admin
       .doc(`households/${hid}/recurring_rules/${RULE}`)
       .set({ ...newRecurringRule(RULE, OTHER_MEMBER_UID), created_at: ago(DAY), ...stored('create', OTHER_MEMBER_UID) });
+    await admin
+      .doc(`households/${hid}/budgets/${BUDGET}`)
+      .set({ ...newBudget(BUDGET, OWNER), created_at: ago(DAY), ...stored('create', OWNER) });
   };
   /** Seeds a fund and a transaction in every member's private zone, without the zone document. */
   const seedZoneFunds = async (admin: AdminDb, hid: string): Promise<void> => {
@@ -668,6 +690,32 @@ describe('ledger role table (Story 3.2)', () => {
           .set({ deleted_at: null, replaced_by: null, ...stamp('restore', uid) }, { merge: true }),
       seedDeletedCategory,
     ],
+    // Budgets (Story 10.1): every member reads, the owner only writes.
+    ['get-budget', READERS, ({ db, hid }) => db.doc(`households/${hid}/budgets/${BUDGET}`).get(), seed],
+    ['list-budgets', READERS, ({ db, hid }) => db.collection(`households/${hid}/budgets`).get(), seed],
+    [
+      'create-budget',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) => db.doc(`households/${hid}/budgets/bud-new`).set(newBudget('bud-new', uid)),
+      seed,
+    ],
+    [
+      'update-budget',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db.doc(`households/${hid}/budgets/${BUDGET}`).set({ amount: 6000000, ...stamp('update', uid) }, { merge: true }),
+      seed,
+    ],
+    [
+      'soft-delete-budget',
+      ACCOUNT_MANAGERS,
+      ({ db, hid, uid }) =>
+        db
+          .doc(`households/${hid}/budgets/${BUDGET}`)
+          .set({ deleted_at: ago(0), ...stamp('delete', uid) }, { merge: true }),
+      seed,
+    ],
+    ['delete-budget-for-real', NOBODY, ({ db, hid }) => db.doc(`households/${hid}/budgets/${BUDGET}`).delete(), seed],
     // Transaction templates (Story 3.14), written like transactions; the
     // seeded template is another member's, so any recorder edits any one.
     ['get-template', READERS, ({ db, hid }) => db.doc(`households/${hid}/templates/${TEMPLATE}`).get(), seed],
@@ -4172,5 +4220,135 @@ describe('installment plans (Story 7.3)', () => {
     const hid = await household('plan-zone');
     const zone = `households/${hid}/private/${membershipIdOf(EDITOR)}`;
     await assertFails(dbOf(EDITOR).doc(`${zone}/installment_plans/plan-new`).set(newPlan('plan-new', EDITOR)));
+  });
+});
+
+describe('budgets (Story 10.1)', () => {
+  const budgetPath = (hid: string, id = BUDGET): string => `households/${hid}/budgets/${id}`;
+  const seedBudget = async (admin: AdminDb, hid: string): Promise<void> => {
+    await admin.doc(budgetPath(hid)).set({
+      ...newBudget(BUDGET, OWNER),
+      created_at: ago(DAY),
+      ...stored('create', OWNER),
+    });
+  };
+
+  it('the owner creates a budget; an editor, a viewer and an outsider cannot', async () => {
+    const hid = await household('budget-create');
+    await assertSucceeds(dbOf(OWNER).doc(budgetPath(hid, 'b-new')).set(newBudget('b-new', OWNER)));
+    await assertFails(dbOf(EDITOR).doc(budgetPath(hid, 'b-editor')).set(newBudget('b-editor', EDITOR)));
+    await assertFails(dbOf(VIEWER).doc(budgetPath(hid, 'b-viewer')).set(newBudget('b-viewer', VIEWER)));
+    await assertFails(dbOf(OUTSIDER).doc(budgetPath(hid, 'b-out')).set(newBudget('b-out', OUTSIDER)));
+  });
+
+  it('refuses an amount of 0 or less, or one that is not a whole number', async () => {
+    const hid = await household('budget-amount');
+    const db = dbOf(OWNER);
+    const attempt = (extra: Record<string, unknown>) =>
+      db.doc(budgetPath(hid, 'b-new')).set(newBudget('b-new', OWNER, extra));
+    await assertFails(attempt({ amount: 0 }));
+    await assertFails(attempt({ amount: -1 }));
+    await assertFails(attempt({ amount: 5.5 }));
+    await assertFails(attempt({ amount: '5000000' }));
+    await assertFails(attempt({ amount: null }));
+    await assertSucceeds(attempt({ amount: 1 }));
+  });
+
+  it('refuses a missing or malformed field', async () => {
+    const hid = await household('budget-shape');
+    const db = dbOf(OWNER);
+    const attempt = (extra: Record<string, unknown>) =>
+      db.doc(budgetPath(hid, 'b-new')).set(newBudget('b-new', OWNER, extra));
+    await assertFails(attempt({ category_id: null }));
+    await assertFails(attempt({ category_id: 'a/b' }));
+    await assertFails(attempt({ category_id: 7 }));
+    await assertFails(attempt({ period_label: null }));
+    await assertFails(attempt({ period_label: '2026-13' }));
+    await assertFails(attempt({ period_label: '2026-1' }));
+    await assertFails(attempt({ period_label: '2026-12-01' }));
+    await assertFails(attempt({ currency: 'vnd' }));
+    await assertFails(attempt({ currency: null }));
+    await assertFails(attempt({ id: 'other' }));
+    await assertFails(attempt({ created_by: EDITOR }));
+    await assertFails(attempt({ deleted_at: ago(0) }));
+    await assertSucceeds(attempt({}));
+  });
+
+  it('every active member reads budgets; an outsider does not', async () => {
+    const hid = await household('budget-read', seedBudget);
+    for (const uid of [OWNER, EDITOR, VIEWER]) {
+      await assertSucceeds(dbOf(uid).doc(budgetPath(hid)).get());
+      await assertSucceeds(dbOf(uid).collection(`households/${hid}/budgets`).get());
+    }
+    await assertFails(dbOf(OUTSIDER).doc(budgetPath(hid)).get());
+    await assertFails(dbOf(OUTSIDER).collection(`households/${hid}/budgets`).get());
+  });
+
+  it('the owner edits the limit with a later edit; an editor, an older edit and a bad amount are refused', async () => {
+    const hid = await household('budget-update', seedBudget);
+    await assertSucceeds(
+      dbOf(OWNER).doc(budgetPath(hid)).set({ amount: 6000000, ...stamp('update', OWNER) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(OWNER)
+        .doc(budgetPath(hid))
+        .set({ amount: 7000000, ...stamp('update', OWNER, { editedAt: ago(DAY) }) }, { merge: true }),
+    );
+    await assertFails(dbOf(OWNER).doc(budgetPath(hid)).set({ amount: 0, ...stamp('update', OWNER) }, { merge: true }));
+    await assertFails(
+      dbOf(EDITOR).doc(budgetPath(hid)).set({ amount: 8000000, ...stamp('update', EDITOR) }, { merge: true }),
+    );
+  });
+
+  it('refuses an update that repoints the category or the period', async () => {
+    const hid = await household('budget-repoint', seedBudget);
+    const db = dbOf(OWNER);
+    await assertFails(
+      db.doc(budgetPath(hid)).set({ category_id: 'other-cat', ...stamp('update', OWNER) }, { merge: true }),
+    );
+    await assertFails(
+      db.doc(budgetPath(hid)).set({ period_label: '2027-01', ...stamp('update', OWNER) }, { merge: true }),
+    );
+    await assertSucceeds(
+      db.doc(budgetPath(hid)).set({ amount: 7000000, ...stamp('update', OWNER) }, { merge: true }),
+    );
+  });
+
+  it('a create over a live budget (a device that lacked it) is an edit for the owner only', async () => {
+    const hid = await household('budget-create-over', seedBudget);
+    await assertFails(dbOf(EDITOR).doc(budgetPath(hid)).set(newBudget(BUDGET, EDITOR, { amount: 8000000 })));
+    // An older edit does not win.
+    await assertFails(
+      dbOf(OWNER)
+        .doc(budgetPath(hid))
+        .set(newBudget(BUDGET, OWNER, { amount: 8000000, ...stamp('create', OWNER, { editedAt: ago(DAY) }) })),
+    );
+    // A different pair is no edit of this document.
+    await assertFails(
+      dbOf(OWNER).doc(budgetPath(hid)).set(newBudget(BUDGET, OWNER, { period_label: '2027-01' })),
+    );
+    await assertSucceeds(dbOf(OWNER).doc(budgetPath(hid)).set(newBudget(BUDGET, OWNER, { amount: 8000000 })));
+  });
+
+  it('the owner soft-deletes a budget; nobody deletes one for real; a deleted one takes no edits', async () => {
+    const hid = await household('budget-delete', seedBudget);
+    await assertFails(dbOf(OWNER).doc(budgetPath(hid)).delete());
+    await assertFails(
+      dbOf(EDITOR).doc(budgetPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', EDITOR) }, { merge: true }),
+    );
+    await assertSucceeds(
+      dbOf(OWNER).doc(budgetPath(hid)).set({ deleted_at: ago(0), ...stamp('delete', OWNER) }, { merge: true }),
+    );
+    await assertFails(
+      dbOf(OWNER)
+        .doc(budgetPath(hid))
+        .set({ amount: 1, ...stamp('update', OWNER, { editedAt: ago(-MINUTE) }) }, { merge: true }),
+    );
+  });
+
+  it('budgets live in the shared book only: no private zone path takes one', async () => {
+    const hid = await household('budget-zone');
+    const zone = `households/${hid}/private/${membershipIdOf(OWNER)}`;
+    await assertFails(dbOf(OWNER).doc(`${zone}/budgets/b-new`).set(newBudget('b-new', OWNER)));
   });
 });

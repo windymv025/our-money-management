@@ -19,6 +19,8 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/import_export/export_labels.dart';
 import 'package:our_money/presentation/import_export/import_screen.dart';
+import 'package:our_money/presentation/reports/reports_screen.dart'
+    show ReportsBody;
 
 import '../../support/book_harness.dart';
 import '../../support/fake_connectivity_service.dart';
@@ -416,7 +418,8 @@ void main() {
       expect(_key('import-redo-$item'), findsOneWidget);
     }
     expect(_key('import-redo-open-recurring'), findsOneWidget);
-    expect(_key('import-redo-open-budgets'), findsNothing);
+    expect(_key('import-redo-open-budgets'), findsOneWidget);
+    expect(_key('import-redo-open-dayNotes'), findsNothing);
     final cardTile = find.descendant(
       of: _key('import-redo-cardSettings'),
       matching: find.byType(Checkbox),
@@ -452,6 +455,38 @@ void main() {
 
     expect(find.text(vi.importPreviewDuplicates('$rows')), findsOneWidget);
     expect(find.text(vi.importPreviewRows('0')), findsOneWidget);
+  });
+
+  testWidgets('Money Manager: the budgets item of the to-do list opens the '
+      'budget tab of the reports (Story 10.1)', (tester) async {
+    final picker = await _open(tester, server: bookServer());
+    picker.pick(
+      File('test/fixtures/money_manager/money_manager_export_sample.xlsx')
+          .readAsBytesSync(),
+    );
+    await tester.tap(
+      find.descendant(
+        of: _key('import-source-choice'),
+        matching: find.text(vi.importSourceMoneyManager),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-pick'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('import-run'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-run'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(_key('import-redo-open-budgets'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('import-redo-open-budgets'));
+    await tester.pumpAndSettle();
+
+    expect(_key('budget-tab'), findsOneWidget);
+    expect(find.byType(ReportsBody), findsOneWidget);
   });
 
   testWidgets('Money Manager: a file of another kind is refused with its '
