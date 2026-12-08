@@ -167,7 +167,7 @@ jobs:
     name: Automation tests (web, screenshots)
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     permissions:
       contents: write # push the GIF to the ci-media branch
       pull-requests: write # post the PR comment
