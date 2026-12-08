@@ -62,7 +62,7 @@ Future<GoRouter> _pumpAccounts(
   WidgetTester tester,
   MemoryLedgerServer server, {
   HouseholdRole role = HouseholdRole.owner,
-  String location = '/household/accounts',
+  String location = '/accounts',
   Size size = compactSize,
   double textScale = 1,
   Locale locale = fallbackLocale,
@@ -159,7 +159,7 @@ void main() {
     await tester.tap(find.byKey(_save));
     await tester.pumpAndSettle();
 
-    expect(currentPath(router), '/household/accounts');
+    expect(currentPath(router), '/accounts');
     expect(find.byType(MoneyAccountsBody), findsOneWidget);
     final groups = _docs(server, 'account_groups');
     expect(groups.single['name'], 'Ngân hàng');
@@ -517,7 +517,7 @@ void main() {
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(find.text(vi.discardChangesTitle), findsNothing);
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
     });
 
     testWidgets('with a change, ✕ asks "Bỏ thay đổi?"', (tester) async {
@@ -539,7 +539,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(vi.discardChangesDiscard));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
       expect(_docs(server, 'accounts'), isEmpty);
     });
 
@@ -566,7 +566,7 @@ void main() {
       expect(find.byType(AccountFormScreen), findsOneWidget);
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
     });
   });
 
@@ -742,7 +742,7 @@ void main() {
           await tester.tap(find.byKey(_save));
           await tester.pumpAndSettle();
           // Opened by its link, nothing to pop: back to S24.
-          expect(currentPath(router), '/household/accounts');
+          expect(currentPath(router), '/accounts');
           final stored = _doc(server, 'accounts/U')!;
           expect(stored['name'], 'Chase Bank');
           expect(stored['initial_balance'], balance.minor);
@@ -863,7 +863,7 @@ void main() {
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
       expect(find.byType(FundsBody), findsOneWidget);
       final group = _docs(server, 'account_groups').single;
       expect(group['name'], vi.accountGroupDefaultFund);
@@ -885,7 +885,7 @@ void main() {
       );
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
     });
 
     testWidgets('choosing "Quỹ" from S24 shows "Phạm vi" and "Lưu trữ"; '
@@ -907,7 +907,7 @@ void main() {
       await tester.enterText(find.byKey(_name), 'Quỹ du lịch');
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
       expect(_docs(server, 'accounts').single['type'], 'fund');
     });
 
@@ -939,7 +939,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
       final stored = _doc(server, 'accounts/F')!;
       expect(stored['hidden'], isTrue);
       expect(stored['initial_balance'], 200000);
@@ -957,7 +957,7 @@ void main() {
       await tester.enterText(find.byKey(_name), 'Ví');
       await tester.tap(find.byKey(_save));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
       expect(_docs(server, 'accounts').single['type'], 'cash');
     });
 
@@ -1206,7 +1206,7 @@ void main() {
       await tester.tap(find.byKey(confirm));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
       expect(find.byType(MoneyAccountsBody), findsOneWidget);
       expect(find.byKey(const ValueKey('account-card-C')), findsNothing);
       expect(
@@ -1229,7 +1229,7 @@ void main() {
       await openDialog(tester);
       await tester.tap(find.byKey(confirm));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/funds');
+      expect(currentPath(router), '/accounts/funds');
       expect(find.byType(FundsBody), findsOneWidget);
       expect(find.text(vi.accountDeleted('Quỹ nhà')), findsOneWidget);
     });

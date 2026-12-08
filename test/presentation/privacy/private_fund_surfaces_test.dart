@@ -411,7 +411,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await pumpMinh(tester, location: AppRoutes.moneyAccounts);
+      await pumpMinh(tester, location: AppRoutes.accounts);
 
       final card = find.byKey(const ValueKey('account-card-$bookBankId'));
       expect(card, findsOneWidget);
@@ -430,10 +430,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpMinh(
         tester,
-        location: AppRoutes.accountDetail(
-          AppDestination.moneyAccounts,
-          bookBankId,
-        ),
+        location: AppRoutes.accountDetail(AppDestination.accounts, bookBankId),
         size: _tallerExpandedSize,
       );
 
@@ -527,7 +524,7 @@ void main() {
 
     testWidgets('S24: her fund by its name with the badge', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpLan(tester, location: AppRoutes.moneyAccounts);
+      await pumpLan(tester, location: AppRoutes.accounts);
 
       final card = find.byKey(const ValueKey('account-card-$secretFundId'));
       expect(card, findsOneWidget);

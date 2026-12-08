@@ -34,7 +34,7 @@ const double sidebarIconSize = 20;
 const double sidebarAvatarSize = 36;
 
 /// DESIGN `sidebar-nav` on expanded windows: the app name, the [household]
-/// switcher and role chip under it, the eight
+/// switcher and role chip under it, the five
 /// [AppDestination.sidebarItems] and the [SidebarFooter].
 ///
 /// The [selected] item has the `primary-container` background, an

@@ -19,7 +19,8 @@ import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/sync/sync_issue_announcer.dart';
 
-/// The adaptive navigation frame around the four tab branches.
+/// The adaptive navigation frame around the four tab branches (Trang chủ,
+/// Sổ, Báo cáo, Tài khoản).
 ///
 /// Below [expandedMinWidth] it is a [Scaffold] with the [AppBottomNav] (the
 /// body runs under the translucent bar); from [expandedMinWidth] the
@@ -48,53 +49,30 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final FocusNode _recordFocus = FocusNode(debugLabel: 'FabRecord');
-  final FocusNode _sidebarRecordFocus = FocusNode(debugLabel: 'SidebarRecord');
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;
 
   @override
   void dispose() {
     _recordFocus.dispose();
-    _sidebarRecordFocus.dispose();
     super.dispose();
   }
 
   /// Goes to tab [index]; tapping the selected tab returns to its root.
   void _goTab(int index) {
-    _leaveBook(index);
+    clearBookFilterOutsideBook(ref, index);
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
     );
   }
 
-  /// Clears the book's search and filters when the user goes to a
-  /// destination of branch [index] other than the book (EXPERIENCE: they
-  /// are not kept once the user leaves the book).
-  void _leaveBook(int index) {
-    if (index != AppDestination.book.branchIndex) {
-      ref.read(bookFilterProvider.notifier).clearAll();
-    }
-  }
-
   void _goDestination(BuildContext context, AppDestination destination) {
-    _leaveBook(destination.branchIndex);
     if (destination.isTabRoot) {
       _goTab(destination.branchIndex);
     } else {
+      clearBookFilterOutsideBook(ref, destination.branchIndex);
       GoRouter.of(context).go(destination.path);
-    }
-  }
-
-  /// The account whose details (S26, S27) are open, for the form to start
-  /// with (Story 4.12); `null` anywhere else, even on S12 below it.
-  String? _openAccountId(BuildContext context) {
-    final path = GoRouterState.of(context).uri.path;
-    if (!AppRoutes.isAccountDetailPath(path)) return null;
-    try {
-      return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
-    } on FormatException {
-      return null;
     }
   }
 
@@ -106,74 +84,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Record buttons only once the household is shown and the user may
     // record transactions (FR-5): never while it loads or cannot be read, so
     // a viewer never sees them flash by.
-    final canRecord = ref.watch(
-      currentHouseholdProvider.select(
-        (state) =>
-            shownHouseholdOf(state)
-                ?.can(HouseholdPermission.recordTransactions) ??
-            false,
-      ),
-    );
+    final canRecord = ref.watch(canRecordProvider);
     if (windowClassOf(context) == WindowClass.expanded) {
-      final location = GoRouterState.of(context).uri.path;
-      final account = ref.watch(
-        authStateProvider.select((auth) {
-          final user = auth.value;
-          return user == null
-              ? null
-              : (name: user.displayName, email: user.email);
-        }),
-      );
-      final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
-      final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
-      final l10n = AppLocalizations.of(context);
-      return Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppSidebarNav(
-              selected: sidebarDestinationFor(location),
-              onSelected: (destination) => _goDestination(context, destination),
-              pendingCount: pendingCount,
-              household: household == null
-                  ? null
-                  : HouseholdIdentity(household: household),
-              account: account == null
-                  ? null
-                  : sidebarAccountOf(
-                      displayName: account.name,
-                      email: account.email,
-                      role: household == null
-                          ? null
-                          : roleLabel(l10n, household.role),
-                    ),
-              onSignOut: () => unawaited(showSignOutDialog(context)),
-              onRecord: canRecord
-                  ? () => unawaited(
-                      openRecordForm(
-                        context,
-                        kind: TransactionKind.expense,
-                        accountId: _openAccountId(context),
-                        returnFocus: _sidebarRecordFocus,
-                      ),
-                    )
-                  : null,
-              recordFocusNode: _sidebarRecordFocus,
-            ),
-            // The sidebar already keeps clear of the left system inset.
-            Expanded(
-              child: Semantics(
-                container: true,
-                role: SemanticsRole.main,
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeLeft: true,
-                  child: navigationShell,
-                ),
-              ),
-            ),
-          ],
-        ),
+      return SidebarFrame(
+        onSelected: (destination) => _goDestination(context, destination),
+        child: navigationShell,
       );
     }
     return Scaffold(
@@ -187,12 +102,172 @@ class _AppShellState extends ConsumerState<AppShell> {
                 openRecordForm(
                   context,
                   kind: TransactionKind.expense,
-                  accountId: _openAccountId(context),
+                  accountId: openAccountIdOf(context),
                   returnFocus: _recordFocus,
                 ),
               )
             : null,
         recordFocusNode: _recordFocus,
+      ),
+    );
+  }
+}
+
+/// Whether the member may record transactions now (FR-5): `false` while the
+/// household loads or cannot be read.
+final canRecordProvider = Provider<bool>(
+  (ref) => ref.watch(
+    currentHouseholdProvider.select(
+      (state) =>
+          shownHouseholdOf(state)
+              ?.can(HouseholdPermission.recordTransactions) ??
+          false,
+    ),
+  ),
+);
+
+/// Clears the book's search and filters when the user goes to a destination
+/// of branch [index] other than the book (EXPERIENCE: they are not kept once
+/// the user leaves the book).
+void clearBookFilterOutsideBook(WidgetRef ref, int index) {
+  if (index != AppDestination.book.branchIndex) {
+    ref.read(bookFilterProvider.notifier).clearAll();
+  }
+}
+
+/// The account whose details (S26, S27) are open, for the form to start
+/// with (Story 4.12); `null` anywhere else, even on S12 below it.
+String? openAccountIdOf(BuildContext context) {
+  final path = GoRouterState.of(context).uri.path;
+  if (!AppRoutes.isAccountDetailPath(path)) return null;
+  try {
+    return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The expanded layout: the [AppSidebarNav] on the left and [child] in the
+/// content area. It is the frame of the tab branches ([AppShell]) and of the
+/// household hub and its screens (outside the shell), so the sidebar stays
+/// when "Hộ và Cài đặt" opens. [onSelected] goes to the tapped item.
+///
+/// The sidebar shows the household switcher and role chip at its head, "+
+/// Ghi giao dịch" for a member who may record, and its footer the
+/// pending-change count and the signed-in user, whose account menu opens
+/// S36.
+class SidebarFrame extends ConsumerStatefulWidget {
+  /// Creates the frame around [child].
+  const new({super.key, required this.onSelected, required this.child});
+
+  /// Called with the tapped sidebar item.
+  final ValueChanged<AppDestination> onSelected;
+
+  /// The content area.
+  final Widget child;
+
+  @override
+  ConsumerState<SidebarFrame> createState() => _SidebarFrameState();
+}
+
+class _SidebarFrameState extends ConsumerState<SidebarFrame> {
+  final FocusNode _sidebarRecordFocus = FocusNode(debugLabel: 'SidebarRecord');
+
+  @override
+  void dispose() {
+    _sidebarRecordFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canRecord = ref.watch(canRecordProvider);
+    final location = GoRouterState.of(context).uri.path;
+    final account = ref.watch(
+      authStateProvider.select((auth) {
+        final user = auth.value;
+        return user == null
+            ? null
+            : (name: user.displayName, email: user.email);
+      }),
+    );
+    final pendingCount = ref.watch(pendingChangeCountProvider).value ?? 0;
+    final household = shownHouseholdOf(ref.watch(currentHouseholdProvider));
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSidebarNav(
+            selected: sidebarDestinationFor(location),
+            onSelected: widget.onSelected,
+            pendingCount: pendingCount,
+            household: household == null
+                ? null
+                : HouseholdIdentity(household: household),
+            account: account == null
+                ? null
+                : sidebarAccountOf(
+                    displayName: account.name,
+                    email: account.email,
+                    role: household == null
+                        ? null
+                        : roleLabel(l10n, household.role),
+                  ),
+            onSignOut: () => unawaited(showSignOutDialog(context)),
+            onRecord: canRecord
+                ? () => unawaited(
+                    openRecordForm(
+                      context,
+                      kind: TransactionKind.expense,
+                      accountId: openAccountIdOf(context),
+                      returnFocus: _sidebarRecordFocus,
+                    ),
+                  )
+                : null,
+            recordFocusNode: _sidebarRecordFocus,
+          ),
+          // The sidebar already keeps clear of the left system inset.
+          Expanded(
+            child: Semantics(
+              container: true,
+              role: SemanticsRole.main,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                child: widget.child,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The frame of the household hub and its screens (outside the tab
+/// branches): on expanded windows the sidebar with the screen in its content
+/// area ("Hộ và Cài đặt" selected); on compact and medium windows the screen
+/// alone, full-screen with no bottom bar.
+class HubFrame extends ConsumerWidget {
+  /// Creates the frame around [child].
+  const new({super.key, required this.child});
+
+  /// The screen of the hub.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (windowClassOf(context) != WindowClass.expanded) {
+      return SyncIssueAnnouncer(child: child);
+    }
+    return SyncIssueAnnouncer(
+      child: SidebarFrame(
+        onSelected: (destination) {
+          clearBookFilterOutsideBook(ref, destination.branchIndex);
+          GoRouter.of(context).go(destination.path);
+        },
+        child: child,
       ),
     );
   }

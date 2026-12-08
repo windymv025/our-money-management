@@ -4,11 +4,14 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 
 /// A place the navigation frame leads to.
 ///
-/// [home], [book], [reports] and [household] are the roots of the four
-/// bottom-bar tabs (one navigation branch each); the others are child
-/// screens of [household] that the sidebar lists on expanded windows. Icons
-/// are Material Symbols Rounded (UX-DR28): one [icon] per destination, drawn
-/// with fill 0 at rest and fill 1 while selected (the nav items pass `fill`).
+/// [home], [book], [reports] and [accounts] are the roots of the four
+/// bottom-bar tabs (one navigation branch each); [funds] is the second
+/// segment of [accounts] (S29 next to S24). [householdHub] is the hub "Hộ và
+/// Cài đặt" (S20), opened from the ⚙ button, with the other destinations as
+/// its child screens; it is outside the tab branches and has no bottom bar.
+/// Icons are Material Symbols Rounded (UX-DR28): one [icon] per destination,
+/// drawn with fill 0 at rest and fill 1 while selected (the nav items pass
+/// `fill`).
 enum AppDestination {
   /// Home.
   home('/home', Symbols.home_rounded),
@@ -19,39 +22,36 @@ enum AppDestination {
   /// Reports.
   reports('/reports', Symbols.pie_chart_rounded),
 
-  /// The hub of the household branch.
-  household('/household', Symbols.groups_rounded),
+  /// Accounts: the money accounts (S24), with the funds ([funds]) as its
+  /// second segment (UX-DR442).
+  accounts('/accounts', Symbols.account_balance_wallet_rounded),
 
-  /// Money accounts.
-  moneyAccounts('/household/accounts', Symbols.account_balance_wallet_rounded),
+  /// Funds (S29), the second segment of [accounts].
+  funds('/accounts/funds', Symbols.savings_rounded),
 
-  /// Funds.
-  funds('/household/funds', Symbols.savings_rounded),
+  /// The household and settings hub (S20), outside the tab branches.
+  householdHub('/household', Symbols.settings_rounded),
 
   /// Categories.
   categories('/household/categories', Symbols.category_rounded),
 
-  /// Transaction templates (S31, Story 3.14). Not a sidebar item: on
-  /// expanded windows it opens from Settings, like the trash.
+  /// Transaction templates (S31, Story 3.14).
   templates('/household/templates', Symbols.bolt_rounded),
 
-  /// Recurring transactions (S32, Story 8.1). Not a sidebar item: on
-  /// expanded windows it opens from Settings, like the templates.
+  /// Recurring transactions (S32, Story 8.1).
   recurring('/household/recurring', Symbols.event_repeat_rounded),
 
   /// Household and members.
   householdMembers('/household/members', Symbols.people_rounded),
 
-  /// Household settings (S23). Not a sidebar item: on expanded windows it
-  /// opens from Household and members (UX-DR127).
+  /// Household settings (S23, UX-DR127).
   householdSettings('/household/household-settings', Symbols.tune_rounded),
 
-  /// The trash (S33). Not a sidebar item: on expanded windows it opens
-  /// from Settings (EXPERIENCE "Settings › Trash").
+  /// The trash (S33).
   trash('/household/trash', Symbols.delete_rounded),
 
   /// Settings.
-  settings('/household/settings', Symbols.settings_rounded);
+  settings('/household/settings', Symbols.display_settings_rounded);
 
   new(this.path, this.icon);
 
@@ -67,35 +67,46 @@ enum AppDestination {
     home,
     book,
     reports,
-    household,
+    accounts,
   ];
 
-  /// The eight sidebar items, in DESIGN order.
+  /// The five sidebar items, in DESIGN order.
   static const List<AppDestination> sidebarItems = [
     home,
     book,
     reports,
-    moneyAccounts,
-    funds,
-    categories,
-    householdMembers,
-    settings,
+    accounts,
+    householdHub,
   ];
 
   /// The tab root this destination belongs to: itself for a tab root,
-  /// [household] for its child screens.
-  AppDestination get tab => isTabRoot ? this : household;
+  /// [accounts] for [funds], [householdHub] for the hub and its children
+  /// (which are outside the tab branches).
+  AppDestination get tab {
+    if (isTabRoot) return this;
+    return this == funds ? accounts : householdHub;
+  }
 
   /// Whether this destination is the root of a bottom-bar tab.
   bool get isTabRoot => bottomTabs.contains(this);
 
-  /// Index of [tab] in [bottomTabs], which is also its branch index.
+  /// Whether this destination is the hub or one of its child screens, which
+  /// have no bottom bar.
+  bool get isInHub => tab == householdHub;
+
+  /// Whether this screen is a root of its tab as far as the top bar goes: a
+  /// tab root, or [funds] (a segment of the Accounts tab), which show the
+  /// household switcher and the ⚙ button and no back button.
+  bool get showsAsTabRoot => isTabRoot || this == funds;
+
+  /// Index of [tab] in [bottomTabs], which is also its branch index; -1 for
+  /// the hub and its children.
   int get branchIndex => bottomTabs.indexOf(tab);
 
   /// The path relative to [tab], for a child screen (`funds` for
-  /// `/household/funds`).
+  /// `/accounts/funds`, `members` for `/household/members`).
   String get childSegment {
-    assert(!isTabRoot, 'a tab root has no parent');
+    assert(!isTabRoot && this != householdHub, 'a tab root has no parent');
     return path.substring(tab.path.length + 1);
   }
 
@@ -104,9 +115,9 @@ enum AppDestination {
     home => l10n.navHome,
     book => l10n.navBook,
     reports => l10n.navReports,
-    household => l10n.navHousehold,
-    moneyAccounts => l10n.navMoneyAccounts,
+    accounts => l10n.navAccounts,
     funds => l10n.navFunds,
+    householdHub => l10n.navHouseholdAndSettings,
     categories => l10n.navCategories,
     templates => l10n.navTemplates,
     recurring => l10n.navRecurring,
@@ -128,9 +139,9 @@ enum AppDestination {
     home => l10n.emptyHomeTitle,
     book => l10n.emptyBookTitle,
     reports => l10n.emptyReportsTitle,
-    household => l10n.emptyHouseholdTitle,
-    moneyAccounts => l10n.emptyMoneyAccountsTitle,
+    accounts => l10n.emptyMoneyAccountsTitle,
     funds => l10n.emptyFundsTitle,
+    householdHub => l10n.emptyHouseholdTitle,
     categories => l10n.emptyCategoriesTitle,
     templates => l10n.templatesEmptyTitle,
     recurring => l10n.recurringEmptyTitle,
@@ -145,9 +156,9 @@ enum AppDestination {
     home => l10n.emptyHomeBody,
     book => l10n.emptyBookBody,
     reports => l10n.emptyReportsBody,
-    household => l10n.emptyHouseholdBody,
-    moneyAccounts => l10n.emptyMoneyAccountsBody,
+    accounts => l10n.emptyMoneyAccountsBody,
     funds => l10n.emptyFundsBody,
+    householdHub => l10n.emptyHouseholdBody,
     categories => l10n.emptyCategoriesBody,
     templates => l10n.templatesEmptyBody,
     recurring => l10n.recurringEmptyBody,
@@ -160,12 +171,10 @@ enum AppDestination {
 
 /// The sidebar item to show as selected for the route [location] (a path):
 /// the destination whose path is the longest prefix of [location], whole
-/// segments only. The household hub (`/household`) and household settings
-/// have no sidebar item of their own and select
-/// [AppDestination.householdMembers]; the trash, the templates and the
-/// recurring transactions select
-/// [AppDestination.settings], where it opens from. `null` when no
-/// destination matches (such as the splash route).
+/// segments only. The hub "Hộ và Cài đặt" and every screen below it select
+/// [AppDestination.householdHub]; [AppDestination.funds] selects
+/// [AppDestination.accounts]. `null` when no destination matches (such as the
+/// splash route).
 AppDestination? sidebarDestinationFor(String location) {
   AppDestination? best;
   for (final destination in AppDestination.values) {
@@ -178,11 +187,9 @@ AppDestination? sidebarDestinationFor(String location) {
     }
   }
   return switch (best) {
-    AppDestination.household ||
-    AppDestination.householdSettings => AppDestination.householdMembers,
-    AppDestination.trash ||
-    AppDestination.templates ||
-    AppDestination.recurring => AppDestination.settings,
+    null => null,
+    AppDestination.funds => AppDestination.accounts,
+    _ when best.isInHub => AppDestination.householdHub,
     _ => best,
   };
 }

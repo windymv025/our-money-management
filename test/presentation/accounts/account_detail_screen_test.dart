@@ -169,7 +169,7 @@ MemoryLedgerServer _server() {
 
 Future<GoRouter> _pump(
   WidgetTester tester, {
-  String location = '/household/accounts/$bookWalletId',
+  String location = '/accounts/$bookWalletId',
   HouseholdRole role = HouseholdRole.owner,
   int periodStartDay = 1,
   Size size = compactSize,
@@ -314,7 +314,7 @@ void main() {
         visibility: const AccountVisibility.private(testMembershipId),
       ),
     );
-    await _pump(tester, server: server, location: '/household/accounts/P');
+    await _pump(tester, server: server, location: '/accounts/P');
     expect(find.byType(PrivateFundBadge), findsOneWidget);
     expect(find.text(vi.accountTypeFund), findsNothing);
     expect(find.text(_money(80000)), findsWidgets);
@@ -511,7 +511,7 @@ void main() {
       tester,
       server: server,
       role: HouseholdRole.editor,
-      location: '/household/accounts/P',
+      location: '/accounts/P',
     );
 
     expect(accountDetailMenu, findsOneWidget);
@@ -521,7 +521,7 @@ void main() {
     await tester.tapAt(const Offset(5, 400));
     await tester.pumpAndSettle();
 
-    router.go('/household/accounts/$bookWalletId');
+    router.go('/accounts/$bookWalletId');
     await tester.pumpAndSettle();
     expect(_row('ck'), findsOneWidget);
     expect(accountDetailMenu, findsNothing);
@@ -531,7 +531,7 @@ void main() {
   testWidgets('a debit card: its own side, no balance, no adjustment', (
     tester,
   ) async {
-    await _pump(tester, location: '/household/accounts/card');
+    await _pump(tester, location: '/accounts/card');
 
     expect(find.text(vi.accountDebitCardLine('Techcombank')), findsOneWidget);
     expect(_key('account-detail-balance'), findsNothing);
@@ -601,11 +601,7 @@ void main() {
 
     testWidgets('leads with Dư nợ, unsigned and neutral, an explanation, '
         'then the Thẻ block, then the transactions', (tester) async {
-      await _pump(
-        tester,
-        location: '/household/accounts/visa',
-        server: cardServer(),
-      );
+      await _pump(tester, location: '/accounts/visa', server: cardServer());
 
       final debit = find.descendant(
         of: _key('account-detail-debt'),
@@ -639,11 +635,7 @@ void main() {
 
     testWidgets('a card in credit owes nothing: Dư nợ 0 and the no-debt '
         'line', (tester) async {
-      await _pump(
-        tester,
-        location: '/household/accounts/over',
-        server: cardServer(),
-      );
+      await _pump(tester, location: '/accounts/over', server: cardServer());
 
       expect(
         find.descendant(
@@ -657,11 +649,7 @@ void main() {
     });
 
     testWidgets('golden: S27 compact, light', (tester) async {
-      await _pump(
-        tester,
-        location: '/household/accounts/visa',
-        server: cardServer(),
-      );
+      await _pump(tester, location: '/accounts/visa', server: cardServer());
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile(
@@ -721,7 +709,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: installmentServer(),
       );
       expect(_key('account-detail-installments'), findsOneWidget);
@@ -755,7 +743,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: installmentServer(plan: false),
       );
       // The heading is for running plans; only "Gắn Trả góp" shows.
@@ -768,7 +756,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: installmentServer(),
         role: HouseholdRole.viewer,
       );
@@ -782,7 +770,7 @@ void main() {
         'cycle', (tester) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: installmentServer(),
       );
       await _tapShown(tester, _key('installment-edit-plan-1'));
@@ -808,7 +796,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: installmentServer(plan: false),
       );
       await _tapShown(tester, _key('account-detail-add-installment'));
@@ -883,11 +871,7 @@ void main() {
 
     testWidgets('shows the amount, its explanation and the button under '
         'Dư nợ', (tester) async {
-      await _pump(
-        tester,
-        location: '/household/accounts/visa',
-        server: dueServer(),
-      );
+      await _pump(tester, location: '/accounts/visa', server: dueServer());
 
       expect(
         find.descendant(
@@ -923,7 +907,7 @@ void main() {
     testWidgets('a part payment lowers it', (tester) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: dueServer(paid: 1000000),
       );
 
@@ -940,7 +924,7 @@ void main() {
     testWidgets('nothing due: no button and a line saying so', (tester) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         server: dueServer(paid: 2500000),
       );
 
@@ -951,7 +935,7 @@ void main() {
     testWidgets('a viewer cannot pay', (tester) async {
       await _pump(
         tester,
-        location: '/household/accounts/visa',
+        location: '/accounts/visa',
         role: HouseholdRole.viewer,
         server: dueServer(),
       );
@@ -963,11 +947,7 @@ void main() {
     testWidgets('the button opens S11 as a transfer with the amount', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        location: '/household/accounts/visa',
-        server: dueServer(),
-      );
+      await _pump(tester, location: '/accounts/visa', server: dueServer());
 
       // Centre the button: at the top edge it sits under the app bar.
       await Scrollable.ensureVisible(
@@ -989,7 +969,7 @@ void main() {
   });
 
   testWidgets("the linked account counts the card's expense", (tester) async {
-    await _pump(tester, location: '/household/accounts/$bookBankId');
+    await _pump(tester, location: '/accounts/$bookBankId');
 
     expect(_row('ck'), findsOneWidget);
     await _scrollTo(tester, _row('card-chi'));
@@ -1009,7 +989,7 @@ void main() {
     Color? colorOf(Finder finder) => tester.widget<Text>(finder).style!.color;
     final colors = AppColors.defaultLight;
 
-    await _pump(tester, location: '/household/accounts/$bookBankId');
+    await _pump(tester, location: '/accounts/$bookBankId');
     final dayClosing = _key('account-detail-day-closing-${bookToday.iso}');
     expect(
       tester.widget<Text>(dayClosing).data,
@@ -1032,7 +1012,7 @@ void main() {
   testWidgets('a hidden account left out of the total has both tags', (
     tester,
   ) async {
-    await _pump(tester, location: '/household/accounts/hidden');
+    await _pump(tester, location: '/accounts/hidden');
 
     expect(find.text(vi.accountTagHidden), findsOneWidget);
     expect(find.text(vi.accountTagNotInTotal), findsOneWidget);
@@ -1042,7 +1022,7 @@ void main() {
   for (final id in ['gone', 'nope']) {
     testWidgets('a ${id == 'gone' ? 'deleted' : 'missing'} account: '
         '"Tài khoản tiền này không còn"', (tester) async {
-      await _pump(tester, location: '/household/accounts/$id');
+      await _pump(tester, location: '/accounts/$id');
 
       expect(find.byType(EmptyState), findsOneWidget);
       expect(find.text(vi.accountDetailGoneTitle), findsOneWidget);
@@ -1052,7 +1032,7 @@ void main() {
   testWidgets('while the ledger loads: the skeleton', (tester) async {
     await pumpBook(
       tester,
-      location: '/household/accounts/$bookWalletId',
+      location: '/accounts/$bookWalletId',
       ledger: TestLedger(LedgerSnapshot(), loaded: false),
       settle: false,
     );
@@ -1067,15 +1047,12 @@ void main() {
     final router = await _pump(tester);
 
     await _tapShown(tester, _row('ck'));
-    expect(
-      currentPath(router),
-      '/household/accounts/$bookWalletId/transaction/ck',
-    );
+    expect(currentPath(router), '/accounts/$bookWalletId/transaction/ck');
     expect(find.byType(TransactionDetailScreen), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(currentPath(router), '/household/accounts/$bookWalletId');
+    expect(currentPath(router), '/accounts/$bookWalletId');
   });
 
   testWidgets("below Home, S12 opens below Home's S26", (tester) async {
@@ -1093,7 +1070,7 @@ void main() {
 
     await _tapShown(tester, _row('ck'));
     expect(_key('transaction-detail-panel'), findsOneWidget);
-    expect(currentPath(router), '/household/accounts/$bookWalletId');
+    expect(currentPath(router), '/accounts/$bookWalletId');
   });
 
   for (final mode in AccountDetailMode.values) {
@@ -1102,7 +1079,7 @@ void main() {
           'no overflow', (tester) async {
         await pumpShell(
           tester,
-          location: '/household/accounts/$bookWalletId',
+          location: '/accounts/$bookWalletId',
           locale: locale,
           textScale: 2,
           households: FakeHouseholdRepository.owner(),

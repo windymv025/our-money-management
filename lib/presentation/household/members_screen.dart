@@ -22,9 +22,6 @@ import 'package:our_money/presentation/household/delete_household_flow.dart';
 import 'package:our_money/presentation/household/household_exit_controller.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/members_providers.dart';
-import 'package:our_money/presentation/shell/app_destination.dart';
-import 'package:our_money/presentation/shell/destination_page.dart'
-    show HubLinkRow;
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
@@ -142,10 +139,6 @@ class MembersScreenBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Expanded windows have no household hub: household settings
-              // open from here (UX-DR127, "Household & members").
-              if (windowClassOf(context) == WindowClass.expanded)
-                const HubLinkRow(destination: AppDestination.householdSettings),
               MembersSectionHeading(l10n.membersHeading),
               ...switch (members) {
                 AsyncValue(hasError: true) => [

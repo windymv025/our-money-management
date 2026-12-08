@@ -38,7 +38,7 @@ import '../../support/shell_harness.dart';
 /// (CI).
 const Set<String> _goldenPlatforms = {'linux', 'windows'};
 
-const String _detailPath = '/household/accounts/$bookWalletId';
+const String _detailPath = '/accounts/$bookWalletId';
 
 const String _adjustPath = '/money-account/adjust/$bookWalletId';
 
@@ -355,7 +355,7 @@ void main() {
     final router = await _pump(
       tester,
       server,
-      location: '/household/accounts/P',
+      location: '/accounts/P',
       role: HouseholdRole.editor,
     );
 
@@ -366,7 +366,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapShown(tester, _key('balance-adjustment-save'));
 
-    expect(currentPath(router), '/household/accounts/P');
+    expect(currentPath(router), '/accounts/P');
     expect(_transactions(server), isEmpty);
     const privatePrefix =
         'households/$testHouseholdId/private/$testMembershipId/transactions/';

@@ -10,7 +10,6 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_member.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_exit_gate.dart';
-import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 
 import '../../support/auth_harness.dart';
@@ -88,17 +87,12 @@ void main() {
     en = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  testWidgets('on a phone, step 1 opens three taps from Home: Hộ › Cài đặt › '
+  testWidgets('on a phone, step 1 opens three taps from Home: ⚙ › Cài đặt › '
       'Xoá tài khoản', (tester) async {
     await _pump(tester, location: '/home');
     var taps = 0;
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.text(vi.navHousehold),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('hub-button')));
     taps++;
     await tester.pumpAndSettle();
     await tester.tap(

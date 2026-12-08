@@ -64,9 +64,22 @@
   "@navReports": {
     "description": "Navigation label of the Reports destination."
   },
-  "navHousehold": "Hộ",
-  "@navHousehold": {
-    "description": "Navigation label of the Household hub in the bottom bar."
+  "navAccounts": "Tài khoản",
+  "@navAccounts": {
+    "description": "Navigation label of the Accounts tab (money accounts and funds) in the bottom bar and the sidebar."
+  },
+  "navHouseholdAndSettings": "Hộ và Cài đặt",
+  "@navHouseholdAndSettings": {
+    "description": "Label of the button that opens the household and settings hub, the sidebar item and the title of the hub."
+  },
+  "navTabPosition": "{label}, tab {index} trên {count}",
+  "@navTabPosition": {
+    "description": "Accessible label of a bottom bar tab: its name and its place among the tabs.",
+    "placeholders": {
+      "label": {"type": "String"},
+      "index": {"type": "int"},
+      "count": {"type": "int"}
+    }
   },
   "navMoneyAccounts": "Tài khoản tiền",
   "@navMoneyAccounts": {

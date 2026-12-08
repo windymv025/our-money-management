@@ -449,7 +449,7 @@ void main() {
       await tester.tap(find.text(vi.homeCreateMoneyAccount));
       await tester.pumpAndSettle();
 
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
     });
 
     for (final (name, household) in [
@@ -836,7 +836,7 @@ void main() {
       await tester.ensureVisible(link);
       await tester.tap(link);
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts');
+      expect(currentPath(router), '/accounts');
     });
 
     testWidgets('a tap on a group opens it in place, reads "đã mở", and a '
@@ -1182,7 +1182,7 @@ void main() {
     testWidgets('a child screen has the back button and its title instead', (
       tester,
     ) async {
-      await pumpShell(tester, location: '/household/funds');
+      await pumpShell(tester, location: '/household/categories');
 
       expect(
         find.descendant(of: _topBar, matching: find.byType(HouseholdSwitcher)),

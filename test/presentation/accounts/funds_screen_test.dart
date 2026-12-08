@@ -33,7 +33,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
 
-const String _path = '/household/funds';
+const String _path = '/accounts/funds';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -253,7 +253,7 @@ void main() {
       findsOneWidget,
     );
     // The same card, with its badge, on S24.
-    router.go('/household/accounts');
+    router.go('/accounts');
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: _card('FP'), matching: find.byType(PrivateFundBadge)),
@@ -283,7 +283,7 @@ void main() {
     expect(find.text('Quỹ của Lan'), findsNothing);
     expect(find.text(_money(1800000)), findsOneWidget);
     expect(find.byType(PrivateFundBadge), findsNothing);
-    router.go('/household/accounts');
+    router.go('/accounts');
     await tester.pumpAndSettle();
     expect(_card('FX'), findsNothing);
     expect(find.text('Quỹ của Lan'), findsNothing);

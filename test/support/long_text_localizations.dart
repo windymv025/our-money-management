@@ -65,6 +65,10 @@ class LongTextLocalizations implements AppLocalizations {
   String get localeName => _base.localeName;
 
   @override
+  String navTabPosition(String label, int index, int count) =>
+      lengthened(_base.navTabPosition(label, index, count));
+
+  @override
   String pendingSyncCount(int count) =>
       lengthened(_base.pendingSyncCount(count));
 

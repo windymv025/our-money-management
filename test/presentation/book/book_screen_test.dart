@@ -57,12 +57,14 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('a screen without actions has none in its top bar', (
+  testWidgets('a screen without actions has only the ⚙ in its top bar', (
     tester,
   ) async {
     await pumpBook(tester, location: '/home');
 
-    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, isNull);
+    expect(tester.widget<AppTopBar>(find.byType(AppTopBar)).actions, [
+      isA<HubButton>(),
+    ]);
     expect(find.byKey(const ValueKey('book-more')), findsNothing);
   });
 

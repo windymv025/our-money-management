@@ -31,7 +31,7 @@ import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/shell_harness.dart';
 
-const String _path = '/household/accounts';
+const String _path = '/accounts';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -388,7 +388,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
-      expect(currentPath(router), '/household/accounts/T');
+      expect(currentPath(router), '/accounts/T');
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.byType(AccountFormScreen), findsNothing);
 
@@ -412,7 +412,7 @@ void main() {
       await tester.ensureVisible(_card('M'));
       await tester.tap(_card('M'));
       await tester.pumpAndSettle();
-      expect(currentPath(router), startsWith('/household/accounts/'));
+      expect(currentPath(router), startsWith('/accounts/'));
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.text(vi.accountTagHidden), findsOneWidget);
     });
@@ -687,7 +687,7 @@ void main() {
       await tester.tap(_card('T'));
       await tester.pumpAndSettle();
       expect(find.byType(AccountFormScreen), findsNothing);
-      expect(currentPath(router), '/household/accounts/T');
+      expect(currentPath(router), '/accounts/T');
       expect(find.byType(AccountDetailScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('account-detail-adjust')), findsNothing);
       expect(find.byKey(const ValueKey('account-detail-edit')), findsNothing);
@@ -963,7 +963,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('net-worth-lines')), findsOneWidget);
 
-      router.go('/household/accounts/A');
+      router.go('/accounts/A');
       await tester.pumpAndSettle();
       router.go(_path);
       await tester.pumpAndSettle();
@@ -988,14 +988,15 @@ void main() {
     });
   });
 
-  testWidgets('at 360 x 800 the first group heading is not below y = 220, '
+  testWidgets('at 360 x 800 the first group heading is not below y = 290 (the '
+      'Tài khoản · Quỹ segments of Story 4.19 sit above it), '
       'and the hidden group and the deleted entry stay at the end', (
     tester,
   ) async {
     final server = _seeded();
     seedAccount(server, account('X', deletedAt: DateTime.utc(2026, 11, 2)));
     await _pump(tester, server);
-    expect(tester.getTopLeft(_header('bank')).dy, lessThanOrEqualTo(220));
+    expect(tester.getTopLeft(_header('bank')).dy, lessThanOrEqualTo(290));
     final deleted = find.byKey(const ValueKey('deleted-accounts-entry'));
     await tester.scrollUntilVisible(
       deleted,

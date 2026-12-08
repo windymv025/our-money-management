@@ -155,9 +155,7 @@ void main() {
   });
 
   group('the way to S34', () {
-    testWidgets('on a phone, the "Cài đặt" row under the household tab', (
-      tester,
-    ) async {
+    testWidgets('on a phone, the "Cài đặt" row of the hub', (tester) async {
       await _pumpSettings(
         tester,
         settings: FakeUserSettingsRepository(),
@@ -182,7 +180,8 @@ void main() {
       expect(pathOf(tester), '/household');
     });
 
-    testWidgets('on a wide window, the sidebar item, with the page heading', (
+    testWidgets('on a wide window, the sidebar item "Hộ và Cài đặt" opens the '
+        'hub, whose "Cài đặt" row opens S34 with the page heading', (
       tester,
     ) async {
       await _pumpSettings(
@@ -195,6 +194,14 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppSidebarNav),
+          matching: find.text(vi.navHouseholdAndSettings),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(pathOf(tester), '/household');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(HubLinkRow),
           matching: find.text(vi.navSettings),
         ),
       );
@@ -210,44 +217,29 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets('on a wide window, the link to the trash (S33), which keeps '
-        'Cài đặt selected', (tester) async {
-      await _pumpSettings(
-        tester,
-        settings: FakeUserSettingsRepository(),
-        size: const Size(1280, 800),
-      );
-      final link = find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is HubLinkRow &&
-              widget.destination == AppDestination.trash,
-        ),
-      );
-      expect(link, findsOneWidget);
-      await tester.ensureVisible(link);
-      await tester.pumpAndSettle();
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(pathOf(tester), '/household/trash');
-      expect(sidebarDestinationFor(pathOf(tester)), AppDestination.settings);
-    });
-
-    testWidgets('on a phone, no link to the trash in S34: the hub has it', (
-      tester,
-    ) async {
-      await _pumpSettings(tester, settings: FakeUserSettingsRepository());
       expect(
-        find.descendant(
-          of: find.byType(SettingsScreen),
-          matching: find.byType(HubLinkRow),
-        ),
-        findsNothing,
+        sidebarDestinationFor(pathOf(tester)),
+        AppDestination.householdHub,
       );
     });
+
+    for (final size in [const Size(360, 800), const Size(1280, 800)]) {
+      testWidgets('at ${size.width}, no link to the templates, the recurring '
+          'transactions or the trash in S34: the hub has them', (tester) async {
+        await _pumpSettings(
+          tester,
+          settings: FakeUserSettingsRepository(),
+          size: size,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(HubLinkRow),
+          ),
+          findsNothing,
+        );
+      });
+    }
   });
 
   group('language', () {
@@ -264,7 +256,7 @@ void main() {
       expect(find.byType(SettingsChoiceRow), findsNothing);
       expect(_valueOf(tester, _languageKey), en.languageEnglish);
       expect(find.text(en.settingsDisplayHeading), findsOneWidget);
-      expect(find.text(en.navHousehold), findsOneWidget);
+      expect(find.text(en.navSettings), findsWidgets);
       expect(find.text(vi.settingsDisplayHeading), findsNothing);
       expect(pathOf(tester), '/household/settings');
       expect(settings.calls, [

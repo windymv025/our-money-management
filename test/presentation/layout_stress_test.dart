@@ -49,6 +49,7 @@ import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_choice_row.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
+import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
@@ -356,7 +357,7 @@ void main() {
           await tester.tap(group);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          routerOf(tester).go('/household/accounts');
+          routerOf(tester).go('/accounts');
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
@@ -410,7 +411,7 @@ void main() {
             ),
           );
           final ledger = MemoryLedgerBackend(server);
-          await pumpAt(tester, location: '/household/funds', ledger: ledger);
+          await pumpAt(tester, location: '/accounts/funds', ledger: ledger);
           expect(tester.takeException(), isNull);
           final strings = lookupAppLocalizations(locale);
           final archived = find.text(
@@ -1358,7 +1359,7 @@ void main() {
           );
           await pumpAt(
             tester,
-            location: '/household/accounts',
+            location: '/accounts',
             ledger: MemoryLedgerBackend(server),
           );
           expect(tester.takeException(), isNull);
@@ -1437,7 +1438,7 @@ void main() {
           }
           await pumpAt(
             tester,
-            location: '/household/accounts/long',
+            location: '/accounts/long',
             ledger: MemoryLedgerBackend(server),
           );
           expect(find.byType(AccountDetailBody), findsOneWidget);
@@ -1825,6 +1826,43 @@ void main() {
             }
           });
         }
+
+        for (final tab in AppDestination.bottomTabs) {
+          testWidgets('the bottom bar and the ⚙ button on ${tab.name} '
+              '(Story 4.19)', (tester) async {
+            await pumpAt(tester, location: tab.path);
+            final hubButton = find.byKey(const ValueKey('hub-button'));
+            final bar = find.byType(AppBottomNav);
+            if (layout.size.width >= 840) {
+              expect(bar, findsNothing);
+              expect(hubButton, findsNothing);
+              return;
+            }
+            expect(bar, findsOneWidget);
+            final strings = lookupAppLocalizations(locale);
+            for (final destination in AppDestination.bottomTabs) {
+              expect(
+                find.descendant(
+                  of: bar,
+                  matching: find.text(lengthened(destination.label(strings))),
+                ),
+                findsOneWidget,
+                reason: destination.name,
+              );
+            }
+            expect(hubButton, findsOneWidget);
+            final rect = tester.getRect(hubButton);
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(layout.size.width));
+          });
+        }
+
+        testWidgets('the hub has seven rows and no bottom bar '
+            '(Story 4.19)', (tester) async {
+          await pumpAt(tester, location: '/household');
+          expect(find.byType(AppBottomNav), findsNothing);
+          expect(find.byType(HubLinkRow), findsNWidgets(7));
+        });
       });
     }
   }

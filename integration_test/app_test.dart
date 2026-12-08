@@ -731,12 +731,18 @@ void main() {
     for (final (destination, shot) in [
       (AppDestination.book, '07-book'),
       (AppDestination.reports, '08-reports'),
-      (AppDestination.household, '09-household'),
+      (AppDestination.accounts, '09-accounts'),
     ]) {
       await tester.tap(_inBottomNav(find.text(destination.label(l10n))));
       await tester.pumpAndSettle();
-      if (destination == AppDestination.household) {
-        _expectHub(tester, l10n);
+      if (destination == AppDestination.accounts) {
+        // Story 4.19: the fifth tab is Tài khoản (S24, segments Tài khoản
+        // tiền · Quỹ); the household hub opens from ⚙ on any tab root.
+        expect(find.byType(MoneyAccountsBody), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('accounts-segment-funds')),
+          findsOneWidget,
+        );
       } else if (destination == AppDestination.book) {
         // The book since Story 3.10: a new household has an empty period,
         // with "Ghi Giao dịch" for its owner.
@@ -755,6 +761,33 @@ void main() {
       }
       await takeScreenshot(binding, tester, shot);
     }
+    await openHub(tester, l10n);
+    await takeScreenshot(binding, tester, '09a-hub');
+    // ⚙ › Danh mục › Back returns to the hub, Back again to the tab.
+    await _tap(
+      tester,
+      find.descendant(
+        of: find.byType(HubLinkRow),
+        matching: find.text(l10n.navCategories),
+      ),
+    );
+    await _pumpUntilFound(tester, find.byType(CategoriesBody));
+    expect(find.byType(AppBottomNav), findsNothing);
+    await _tap(tester, find.byType(BackButton));
+    _expectHub(tester, l10n);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    // The old address of the money accounts leads to the Tài khoản tab.
+    _routerOf(tester).go('/household/accounts');
+    await tester.pumpAndSettle();
+    expect(_routerOf(tester).state.uri.path, AppRoutes.accounts);
+    expect(find.byType(MoneyAccountsBody), findsOneWidget);
+    expect(
+      _inBottomNav(find.text(AppDestination.accounts.label(l10n))),
+      findsOneWidget,
+    );
+    await tester.tap(_inBottomNav(find.text(AppDestination.home.label(l10n))));
+    await tester.pumpAndSettle();
 
     // Another device makes the user a viewer on the server, as
     // `changeRole` does: [+] goes at once, the chip says "Người xem", the
@@ -823,11 +856,7 @@ void main() {
         matching: find.text(l10n.roleOwner),
       ),
     );
-    await tester.tap(
-      _inBottomNav(find.text(AppDestination.household.label(l10n))),
-    );
-    await tester.pumpAndSettle();
-    _expectHub(tester, l10n);
+    await openHub(tester, l10n);
 
     // S21: the owner sees themself with "(Bạn)" and "Chủ hộ", and invites
     // an editor. The link and code show once the Emulator confirmed the
@@ -1180,38 +1209,42 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
-    final funds = AppDestination.funds.label(l10n);
     await tester.tap(
       find.descendant(
         of: find.byType(AppSidebarNav),
-        matching: find.text(funds),
+        matching: find.text(AppDestination.accounts.label(l10n)),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('accounts-segment-funds')));
     await tester.pumpAndSettle();
     _expectFunds(tester);
     await takeScreenshot(binding, tester, '10-sidebar');
 
-    // Back to the phone size: Funds stays open as a child of the household tab.
+    // Back to the phone size: Funds stays open, in the Accounts tab.
     final semantics = tester.ensureSemantics();
     tester.view.resetPhysicalSize();
     await tester.pumpAndSettle();
     expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.byType(AppSidebarNav), findsNothing);
-    expect(
-      tester.getSemantics(
-        _inBottomNav(
-          find.bySemanticsLabel(AppDestination.household.label(l10n)),
+    final accountsTab = tester.getSemantics(
+      _inBottomNav(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(AppDestination.accounts.label(l10n))}, '),
         ),
       ),
-      isSemantics(isSelected: true),
     );
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(accountsTab.label, endsWith(', tab 5 trên 5'));
+    expect(
+      accountsTab,
+      isSemantics(isSelected: true, label: accountsTab.label),
+    );
+    expect(find.byType(BackButton), findsNothing);
     _expectFunds(tester);
     semantics.dispose();
 
-    // Back on the household tab, the "Cài đặt" row opens S34.
-    await _tap(tester, find.byType(BackButton));
-    _expectHub(tester, l10n);
+    // ⚙ opens the hub, whose "Cài đặt" row opens S34.
+    await openHub(tester, l10n);
     await _tap(
       tester,
       find.descendant(
@@ -1232,7 +1265,7 @@ void main() {
     );
     await _pumpUntilFound(tester, find.text(l10nEn.settingsLanguageHeading));
     expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text(l10nEn.navHousehold), findsOneWidget);
+    expect(find.text(l10nEn.navSettings), findsWidgets);
     await _expectServerSetting(uid, localeField, 'en');
 
     // Dark.
@@ -1356,7 +1389,7 @@ void main() {
     await _tap(tester, find.text(l10n.authSignIn).last);
     await _pumpUntilFound(tester, find.byType(AppShell));
     expect(FirebaseAuth.instance.currentUser?.email, email);
-    await _pumpUntilFound(tester, find.text(l10nEn.navHousehold));
+    await _pumpUntilFound(tester, find.text(l10nEn.navAccounts));
 
     // Story 5.4, the last step: S34 › About & legal › Withdraw consent shows
     // the optional consents (closed again), then S34 › Account › Delete
@@ -2011,12 +2044,59 @@ const List<String> _viIncomeCategories = [
   'Khác',
 ];
 
-/// Expects the household hub (S20): "Thành viên & Lời mời", "Cài đặt Hộ",
-/// "Tài khoản tiền", "Quỹ", "Danh mục", "Mẫu giao dịch", "Giao dịch định
-/// kỳ", "Thùng rác", then "Cài đặt".
+/// Opens the household and settings hub (S20) from the ⚙ button of the top
+/// bar of a tab root (Story 4.19), and expects it. Without a top bar
+/// (expanded) it goes to the hub through the router.
+Future<void> openHub(WidgetTester tester, AppLocalizations l10n) async {
+  final button = find.byKey(const ValueKey('hub-button'));
+  if (button.evaluate().isEmpty) {
+    _routerOf(tester).go(AppRoutes.household);
+  } else {
+    await tester.tap(button);
+  }
+  await tester.pumpAndSettle();
+  _expectHub(tester, l10n);
+}
+
+GoRouter _routerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(OurMoneyApp)))
+        .read(routerProvider);
+
+/// Opens the money accounts (S24, the Tài khoản tab) through the router, from
+/// any screen.
+Future<void> _openAccounts(WidgetTester tester) async {
+  _routerOf(tester).go(AppRoutes.accounts);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the funds (S29, the Quỹ segment of the Tài khoản tab) through the
+/// router, from any screen.
+Future<void> _openFunds(WidgetTester tester) async {
+  _routerOf(tester).go(AppRoutes.funds);
+  await tester.pumpAndSettle();
+}
+
+/// Taps the bottom-bar tab [tab], or goes there through the router when
+/// there is no bottom bar (a hub screen).
+Future<void> _openTab(
+  WidgetTester tester,
+  AppLocalizations l10n,
+  AppDestination tab,
+) async {
+  if (find.byType(AppBottomNav).evaluate().isEmpty) {
+    _routerOf(tester).go(tab.path);
+    await tester.pumpAndSettle();
+  } else {
+    await _tap(tester, _inBottomNav(find.text(tab.label(l10n))));
+  }
+}
+
+/// Expects the household and settings hub (S20): "Thành viên & Lời mời",
+/// "Cài đặt Hộ", "Danh mục", "Mẫu giao dịch", "Giao dịch định kỳ", "Thùng
+/// rác", then "Cài đặt".
 void _expectHub(WidgetTester tester, AppLocalizations l10n) {
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
-  expect(page.destination, AppDestination.household);
+  expect(page.destination, AppDestination.householdHub);
   expect(find.byType(HouseholdHub), findsOneWidget);
   expect(
     [
@@ -2026,8 +2106,6 @@ void _expectHub(WidgetTester tester, AppLocalizations l10n) {
     [
       l10n.membersAndInvitesTitle,
       l10n.navHouseholdSettings,
-      l10n.navMoneyAccounts,
-      l10n.navFunds,
       l10n.navCategories,
       l10n.navTemplates,
       l10n.navRecurring,
@@ -2983,16 +3061,8 @@ Future<void> _moneyAccounts(
   final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
   String money(int minor) => formatMoney(Money(minor, 'VND'), language);
 
-  // 1. S24 from the hub.
-  await _tap(tester, find.byType(BackButton));
-  _expectHub(tester, l10n);
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  // 1. S24: the Tài khoản tab.
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, find.text('Ví E2E'));
   expect(find.text(l10n.accountSectionUngrouped), findsOneWidget);
@@ -3086,7 +3156,7 @@ Future<void> _moneyAccounts(
     tester,
     () => find.byType(AccountFormScreen).evaluate().isEmpty,
   );
-  container.read(routerProvider).go(AppRoutes.moneyAccounts);
+  container.read(routerProvider).go(AppRoutes.accounts);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, hiddenHeader);
   expect(
@@ -3257,16 +3327,8 @@ Future<void> _funds(
   final language = AppLanguage.fromCode(l10n.localeName) ?? AppLanguage.vi;
   String money(int minor) => formatMoney(Money(minor, 'VND'), language);
 
-  // 1. S29 from the hub: no fund yet.
-  await _tap(tester, find.byType(BackButton));
-  _expectHub(tester, l10n);
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navFunds),
-    ),
-  );
+  // 1. S29, the Quỹ segment of the Tài khoản tab: no fund yet.
+  await _openFunds(tester);
   await _pumpUntilFound(tester, find.byType(FundsBody));
   await _pumpUntilFound(tester, find.text(l10n.emptyFundsTitle));
   expect(find.text(l10n.emptyFundsOwnerBody), findsOneWidget);
@@ -4784,7 +4846,7 @@ Future<void> _book(
   }
 
   // 1. The book tab.
-  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   expect(find.byType(SummaryStrip), findsOneWidget);
@@ -5910,7 +5972,7 @@ Future<void> _dayHeadingRecord(
   Finder field(String key) => find.byKey(ValueKey(key));
 
   // 1. Sổ › Ngày.
-  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _openTab(tester, l10n, AppDestination.book);
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
   await takeScreenshot(binding, tester, '31a-book-day-heading');
@@ -5931,7 +5993,7 @@ Future<void> _dayHeadingRecord(
   expect(find.byType(BookBody), findsOneWidget);
 
   // 2. S26: [+] fills the account, the heading fills the day too.
-  router.go(AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id));
+  router.go(AppRoutes.accountDetail(AppDestination.accounts, wallet.id));
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
   await _tap(tester, field('fab-record'));
@@ -8249,13 +8311,7 @@ Future<void> _deleteAndRestoreAccount(
   }
 
   // 1. S24 › "Ví E2E" (S26) › "Sửa": S25 with "Xoá Tài khoản tiền".
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _pumpUntilFound(tester, card);
   await _tap(tester, card);
@@ -8287,7 +8343,7 @@ Future<void> _deleteAndRestoreAccount(
   // deleted_at.
   await _tap(tester, find.byKey(const ValueKey('account-delete-confirm')));
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
-  expect(router.state.uri.path, AppRoutes.moneyAccounts);
+  expect(router.state.uri.path, AppRoutes.accounts);
   expect(card, findsNothing);
   final deleted = deletedAccounts(store.current.snapshot);
   expect(deleted.map((account) => account.id), contains(wallet.id));
@@ -8444,13 +8500,7 @@ Future<void> _creditCard(
   );
 
   // 1. Create the card on S25.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
   await _pumpUntilFound(tester, find.byType(AccountFormScreen));
@@ -9452,13 +9502,7 @@ Future<void> _accountDetailAndAdjust(
   );
 
   // 1. S24 › "Ví E2E": S26 by day, with the balance of S24.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(HubLinkRow),
-      matching: find.text(l10n.navMoneyAccounts),
-    ),
-  );
+  await _openAccounts(tester);
   await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
   final card = find.byKey(ValueKey('account-card-${wallet.id}'));
   await _pumpUntilFound(tester, card);
@@ -9466,7 +9510,7 @@ Future<void> _accountDetailAndAdjust(
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
   expect(
     router.state.uri.path,
-    AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id),
+    AppRoutes.accountDetail(AppDestination.accounts, wallet.id),
   );
   final before = accountBalance(wallet, store.current.snapshot);
   expect(

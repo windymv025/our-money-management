@@ -413,14 +413,14 @@ class _NoMoneyAccounts extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return EmptyState(
-      icon: AppDestination.moneyAccounts.icon,
+      icon: AppDestination.accounts.icon,
       title: l10n.emptyMoneyAccountsTitle,
       body: canCreate
           ? l10n.homeNoMoneyAccountsOwnerBody
           : l10n.homeNoMoneyAccountsOthersBody,
       action: canCreate
           ? FilledButton(
-              onPressed: () => context.go(AppDestination.moneyAccounts.path),
+              onPressed: () => context.go(AppDestination.accounts.path),
               child: Text(l10n.homeCreateMoneyAccount),
             )
           : null,

@@ -900,7 +900,7 @@ class AccountPickerSheet extends StatelessWidget {
     final Widget content;
     if (sections.isEmpty && memberFunds.isEmpty) {
       content = EmptyState(
-        icon: AppDestination.moneyAccounts.icon,
+        icon: AppDestination.accounts.icon,
         title: l10n.emptyMoneyAccountsTitle,
         body: canCreate
             ? l10n.homeNoMoneyAccountsOwnerBody

@@ -1007,12 +1007,12 @@ void main() {
     _filter(tester).setKinds({TransactionKind.expense});
     await tester.pumpAndSettle();
     final sidebar = find.byType(AppSidebarNav);
-    expect(AppDestination.categories.isTabRoot, isFalse);
+    expect(AppDestination.householdHub.isTabRoot, isFalse);
 
     await tester.tap(
       find.descendant(
         of: sidebar,
-        matching: find.text(AppDestination.categories.label(vi)),
+        matching: find.text(AppDestination.householdHub.label(vi)),
       ),
     );
     await tester.pumpAndSettle();

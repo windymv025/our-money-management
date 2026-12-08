@@ -224,7 +224,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
       unawaited(context.push(AppRoutes.deletedMoneyAccounts));
 
   void _openDetail(AccountEntry entry) => context.go(
-    AppRoutes.accountDetail(AppDestination.moneyAccounts, entry.account.id),
+    AppRoutes.accountDetail(AppDestination.accounts, entry.account.id),
   );
 
   @override
@@ -256,7 +256,7 @@ class _MoneyAccountsBodyState extends ConsumerState<MoneyAccountsBody> {
         : DeletedAccountsEntry(count: deletedCount, onTap: _openDeleted);
     if (layout == null || layout.isEmpty) {
       final empty = EmptyState(
-        icon: AppDestination.moneyAccounts.icon,
+        icon: AppDestination.accounts.icon,
         title: l10n.emptyMoneyAccountsTitle,
         body: canManage
             ? l10n.homeNoMoneyAccountsOwnerBody

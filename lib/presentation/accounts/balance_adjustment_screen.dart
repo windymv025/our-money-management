@@ -123,7 +123,7 @@ class _BalanceAdjustmentScreenState
       context.pop();
     } else {
       context.go(
-        AppRoutes.accountDetail(AppDestination.moneyAccounts, widget.accountId),
+        AppRoutes.accountDetail(AppDestination.accounts, widget.accountId),
       );
     }
   }

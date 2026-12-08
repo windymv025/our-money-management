@@ -104,7 +104,7 @@ class HomeBalances extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             key: const ValueKey('home-see-accounts'),
-            onPressed: () => context.go(AppDestination.moneyAccounts.path),
+            onPressed: () => context.go(AppDestination.accounts.path),
             icon: const Icon(Symbols.arrow_forward_rounded),
             iconAlignment: IconAlignment.end,
             label: Text(l10n.homeSeeMoneyAccounts),

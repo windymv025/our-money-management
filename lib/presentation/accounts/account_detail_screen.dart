@@ -64,7 +64,7 @@ enum AccountDetailMode {
 }
 
 /// S26 (FR-7), the details of money account [accountId], below [tab]:
-/// below the money accounts (S24, [AppDestination.moneyAccounts]) or Home
+/// below the Accounts tab (S24, [AppDestination.accounts]) or Home
 /// ([AppDestination.home]), a [DestinationPage] of that tab titled with the
 /// account's name, with a back button; the bottom bar and the sidebar keep
 /// the tab.
@@ -90,7 +90,7 @@ class AccountDetailScreen extends ConsumerWidget {
       destination: tab,
       title: account != null && account.deletedAt == null
           ? account.name
-          : AppDestination.moneyAccounts.compactLabel(l10n),
+          : l10n.navMoneyAccounts,
       actions: [AccountDetailActions(accountId: accountId)],
       body: (context, padding) => RowFocusGroup(
         child: AccountDetailBody(accountId: accountId, padding: padding),
@@ -239,7 +239,7 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
         account.deletedAt != null) {
       return EmptyState(
         key: const ValueKey('account-detail-gone'),
-        icon: AppDestination.moneyAccounts.icon,
+        icon: AppDestination.accounts.icon,
         title: l10n.accountDetailGoneTitle,
         body: l10n.accountDetailGoneBody,
         padding: padding,

@@ -7,12 +7,12 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 
 void main() {
-  test('bottom tabs are Home, Book, Reports, Household in branch order', () {
+  test('bottom tabs are Home, Book, Reports, Accounts in branch order', () {
     expect(AppDestination.bottomTabs, [
       AppDestination.home,
       AppDestination.book,
       AppDestination.reports,
-      AppDestination.household,
+      AppDestination.accounts,
     ]);
     for (final (index, tab) in AppDestination.bottomTabs.indexed) {
       expect(tab.isTabRoot, isTrue);
@@ -20,24 +20,32 @@ void main() {
     }
   });
 
-  test('sidebar lists the eight items in DESIGN order', () {
+  test('sidebar lists the five items in DESIGN order', () {
     expect(AppDestination.sidebarItems, [
       AppDestination.home,
       AppDestination.book,
       AppDestination.reports,
-      AppDestination.moneyAccounts,
-      AppDestination.funds,
-      AppDestination.categories,
-      AppDestination.householdMembers,
-      AppDestination.settings,
+      AppDestination.accounts,
+      AppDestination.householdHub,
     ]);
   });
 
-  test('child screens live under the household tab', () {
+  test('the funds are a segment of the Accounts tab', () {
+    expect(AppDestination.funds.tab, AppDestination.accounts);
+    expect(AppDestination.funds.branchIndex, 3);
+    expect(AppDestination.funds.childSegment, 'funds');
+    expect(AppDestination.funds.path, '/accounts/funds');
+    expect(AppDestination.funds.showsAsTabRoot, isTrue);
+    expect(AppDestination.funds.isInHub, isFalse);
+  });
+
+  test('the hub and its screens are outside the tab branches', () {
     for (final destination in AppDestination.values) {
-      if (destination.isTabRoot) continue;
-      expect(destination.tab, AppDestination.household);
-      expect(destination.branchIndex, 3);
+      if (!destination.isInHub) continue;
+      expect(destination.tab, AppDestination.householdHub);
+      expect(destination.branchIndex, -1);
+      expect(destination.isTabRoot, isFalse);
+      if (destination == AppDestination.householdHub) continue;
       expect(destination.path, '/household/${destination.childSegment}');
     }
   });
@@ -49,8 +57,8 @@ void main() {
     expect(AppRoutes.book, '/book');
     expect(AppRoutes.reports, '/reports');
     expect(AppRoutes.household, '/household');
-    expect(AppRoutes.moneyAccounts, '/household/accounts');
-    expect(AppRoutes.funds, '/household/funds');
+    expect(AppRoutes.accounts, '/accounts');
+    expect(AppRoutes.funds, '/accounts/funds');
     expect(AppRoutes.categories, '/household/categories');
     expect(AppRoutes.householdMembers, '/household/members');
     expect(AppRoutes.settings, '/household/settings');
@@ -58,6 +66,25 @@ void main() {
     expect(AppRoutes.trash, '/household/trash');
     expect(AppRoutes.editTransaction('tx/1'), '/transaction/edit/tx%2F1');
     expect(AppRoutes.deletedMoneyAccounts, '/money-account/deleted');
+  });
+
+  test('S26 is below Accounts or Home', () {
+    expect(
+      AppRoutes.accountDetail(AppDestination.accounts, 'a/1'),
+      '/accounts/a%2F1',
+    );
+    expect(
+      AppRoutes.accountDetail(AppDestination.home, 'a1'),
+      '/home/account/a1',
+    );
+    expect(AppRoutes.isAccountDetailPath('/accounts/a1'), isTrue);
+    expect(AppRoutes.isAccountDetailPath('/home/account/a1'), isTrue);
+    expect(AppRoutes.isAccountDetailPath('/accounts/funds'), isFalse);
+    expect(
+      AppRoutes.isAccountDetailPath('/accounts/a1/transaction/t'),
+      isFalse,
+    );
+    expect(AppRoutes.isAccountDetailPath('/accounts'), isFalse);
   });
 
   test('category form routes', () {
@@ -79,8 +106,8 @@ void main() {
     );
   });
 
-  test('the trash is a child of Hộ, not a sidebar item', () {
-    expect(AppDestination.trash.tab, AppDestination.household);
+  test('the trash is a child of the hub, not a sidebar item', () {
+    expect(AppDestination.trash.tab, AppDestination.householdHub);
     expect(AppDestination.trash.childSegment, 'trash');
     expect(AppDestination.sidebarItems, isNot(contains(AppDestination.trash)));
   });
@@ -96,59 +123,41 @@ void main() {
       expect(sidebarDestinationFor('/home'), AppDestination.home);
       expect(sidebarDestinationFor('/book'), AppDestination.book);
       expect(sidebarDestinationFor('/reports'), AppDestination.reports);
-      expect(sidebarDestinationFor('/household/funds'), AppDestination.funds);
-      expect(
-        sidebarDestinationFor('/household/accounts'),
-        AppDestination.moneyAccounts,
-      );
-      expect(
-        sidebarDestinationFor('/household/categories'),
-        AppDestination.categories,
-      );
-      expect(
-        sidebarDestinationFor('/household/settings'),
-        AppDestination.settings,
-      );
-      expect(
-        sidebarDestinationFor('/household/members'),
-        AppDestination.householdMembers,
-      );
+      expect(sidebarDestinationFor('/accounts'), AppDestination.accounts);
+      expect(sidebarDestinationFor('/accounts/funds'), AppDestination.accounts);
     });
 
     test('matches deeper paths by whole segments only', () {
+      expect(sidebarDestinationFor('/accounts/a1'), AppDestination.accounts);
       expect(
-        sidebarDestinationFor('/household/funds/abc'),
-        AppDestination.funds,
+        sidebarDestinationFor('/accounts/funds/abc'),
+        AppDestination.accounts,
       );
       expect(sidebarDestinationFor('/book/2026-11'), AppDestination.book);
       expect(sidebarDestinationFor('/bookmarks'), isNull);
-      // Under the household branch but no sidebar item of its own.
-      expect(
-        sidebarDestinationFor('/household/fundsx'),
-        AppDestination.householdMembers,
-      );
+      expect(sidebarDestinationFor('/accountsx'), isNull);
     });
 
-    test('the household hub selects Hộ & Thành viên', () {
-      expect(
-        sidebarDestinationFor('/household'),
-        AppDestination.householdMembers,
-      );
-    });
-
-    test('household settings select Hộ & Thành viên (UX-DR127)', () {
-      expect(
-        sidebarDestinationFor('/household/household-settings'),
-        AppDestination.householdMembers,
-      );
-    });
-
-    test('the trash selects Cài đặt, where it opens from on expanded '
-        'windows', () {
-      expect(
-        sidebarDestinationFor('/household/trash'),
-        AppDestination.settings,
-      );
+    test('the hub and every screen below it select Hộ và Cài đặt', () {
+      for (final path in [
+        '/household',
+        '/household/members',
+        '/household/members/uid-1',
+        '/household/household-settings',
+        '/household/categories',
+        '/household/templates',
+        '/household/recurring',
+        '/household/trash',
+        '/household/settings',
+        '/household/settings/color-theme',
+        '/household/fundsx',
+      ]) {
+        expect(
+          sidebarDestinationFor(path),
+          AppDestination.householdHub,
+          reason: path,
+        );
+      }
     });
 
     test('routes outside the shell select nothing', () {
@@ -177,13 +186,11 @@ void main() {
       'Trang chủ',
       'Sổ',
       'Báo cáo',
-      'Tài khoản tiền',
-      'Quỹ',
-      'Danh mục',
-      'Hộ & Thành viên',
-      'Cài đặt',
+      'Tài khoản',
+      'Hộ và Cài đặt',
     ]);
-    expect(AppDestination.household.label(l10n), 'Hộ');
+    expect(AppDestination.funds.label(l10n), 'Quỹ');
+    expect(l10n.navTabPosition('Tài khoản', 5, 5), 'Tài khoản, tab 5 trên 5');
     expect(l10n.recordTransaction, 'Ghi Giao dịch');
     expect(l10n.pendingSyncCount(3), '3 thay đổi chờ đồng bộ');
   });
