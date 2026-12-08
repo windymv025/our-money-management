@@ -444,6 +444,17 @@ class LongTextLocalizations implements AppLocalizations {
   String bookDayToday(String day) => lengthened(_base.bookDayToday(day));
 
   @override
+  String bookDaySpokenToday(String day) =>
+      lengthened(_base.bookDaySpokenToday(day));
+
+  @override
+  String get bookDayTodayLabel => lengthened(_base.bookDayTodayLabel);
+
+  @override
+  String bookDayRecordAction(String date) =>
+      lengthened(_base.bookDayRecordAction(date));
+
+  @override
   String bookDayTotalsSpoken(String income, String expense) =>
       lengthened(_base.bookDayTotalsSpoken(income, expense));
 

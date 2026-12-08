@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/record_button.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -48,11 +49,20 @@ class AppSidebarNav extends StatelessWidget {
     this.account,
     this.onSignOut,
     this.household,
+    this.onRecord,
+    this.recordFocusNode,
   });
 
   /// The household switcher and role chip shown under the app name, or
   /// `null` for none (while the household loads).
   final Widget? household;
+
+  /// Called by "+ Ghi giao dịch" (`sidebar-record-button`), or `null` to
+  /// hide the button (a member who may not record transactions).
+  final VoidCallback? onRecord;
+
+  /// The focus of "+ Ghi giao dịch", given back when the form closes.
+  final FocusNode? recordFocusNode;
 
   /// The selected item, or `null` for none.
   final AppDestination? selected;
@@ -129,6 +139,29 @@ class AppSidebarNav extends StatelessWidget {
                                   AppSpacing.spaceMd,
                                 ),
                                 child: identity,
+                              ),
+                            if (onRecord case final record?)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.spaceSm,
+                                  0,
+                                  AppSpacing.spaceSm,
+                                  AppSpacing.spaceMd,
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: RecordButton(
+                                    key: const ValueKey('sidebar-record'),
+                                    label: l10n.sidebarRecordTransaction,
+                                    icon: Symbols.add_rounded,
+                                    onPressed: record,
+                                    focusNode: recordFocusNode,
+                                    minHeight: RecordButtonTokens.sidebarHeight,
+                                    iconSize:
+                                        RecordButtonTokens.sidebarIconSize,
+                                    horizontalPadding: AppSpacing.spaceLg,
+                                  ),
+                                ),
                               ),
                             for (final destination
                                 in AppDestination.sidebarItems)

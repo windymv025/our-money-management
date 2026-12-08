@@ -7,6 +7,7 @@ import 'package:our_money/app/providers.dart';
 import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
@@ -28,12 +29,18 @@ const double recordFormPanelMaxHeight = 760;
 /// [templateId] when given (Story 3.14). Once the form closes, however it
 /// closes, the focus goes back to [returnFocus] (the button or template
 /// chip that opened it).
+///
+/// With [date] (a day heading) the form starts on that day; with
+/// [accountId] (money account details) it starts with that account, while a
+/// new transaction may use it (Story 4.12).
 Future<void> openRecordForm(
   BuildContext context, {
   required TransactionKind kind,
   FocusNode? returnFocus,
   String? templateId,
   TransferPrefill? transferPrefill,
+  CalendarDay? date,
+  String? accountId,
 }) async {
   if (windowClassOf(context) == WindowClass.expanded) {
     await showDialog<void>(
@@ -42,6 +49,8 @@ Future<void> openRecordForm(
         kind: kind,
         templateId: templateId,
         transferPrefill: transferPrefill,
+        date: date,
+        accountId: accountId,
       ),
     );
   } else {
@@ -52,6 +61,8 @@ Future<void> openRecordForm(
         fromAccountId: transferPrefill?.fromAccountId,
         toAccountId: transferPrefill?.toAccountId,
         amountMinor: transferPrefill?.amountMinor,
+        date: date,
+        accountId: accountId,
       ),
     );
   }
@@ -99,6 +110,8 @@ class RecordFormPanel extends StatelessWidget {
     this.transactionId,
     this.templateId,
     this.transferPrefill,
+    this.date,
+    this.accountId,
   });
 
   /// The tab the form opens on.
@@ -112,6 +125,12 @@ class RecordFormPanel extends StatelessWidget {
 
   /// The sides and amount a new transfer starts with, or `null`.
   final TransferPrefill? transferPrefill;
+
+  /// The day a new transaction starts on, or `null`.
+  final CalendarDay? date;
+
+  /// The account a new transaction starts with, or `null`.
+  final String? accountId;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +172,8 @@ class RecordFormPanel extends StatelessWidget {
                     transactionId: transactionId,
                     templateId: templateId,
                     transferPrefill: transferPrefill,
+                    date: date,
+                    accountId: accountId,
                   ),
                 ),
               ),

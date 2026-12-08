@@ -459,6 +459,13 @@
   "recordOpenCategories": "Open categories",
   "recordNoAccountsOthersBody": "The owner hasn't created a money account yet. Ask them to create one to start recording.",
   "homeQuickRecordHeading": "Quick add",
+  "quickRecordExpense": "Add expense",
+  "quickRecordIncome": "Income",
+  "quickRecordExpenseSemantics": "Add expense",
+  "quickRecordIncomeSemantics": "Add income",
+  "quickRecordTransferSemantics": "Add transfer",
+  "sidebarRecordTransaction": "Record transaction",
+  "bookNewTransaction": "New transaction",
   "recordKindTransfer": "Transfer",
   "recordFromLabel": "From",
   "recordToLabel": "To",
@@ -493,6 +500,28 @@
   "bookDayHeading": "{weekday}, {day}",
   "bookDayToday": "{day} · Today",
   "bookDayTotalsSpoken": "Income {income}, expense {expense}",
+  "bookDayTodayLabel": "Today",
+  "@bookDayTodayLabel": {
+    "description": "The word after the month and year of today's day heading."
+  },
+  "bookDaySpokenToday": "{day}, today",
+  "@bookDaySpokenToday": {
+    "description": "What a screen reader says for the day heading of today: the full date followed by \"today\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayRecordAction": "Record a transaction on {date}",
+  "@bookDayRecordAction": {
+    "description": "The action of a day heading that records a transaction on that day; date is the day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "bookTransferTag": "Internal transfer",
   "bookTransferAsExpenseTag": "Counted as expense",
   "bookTransferAsExpenseSpoken": "counted as expense",

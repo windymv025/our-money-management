@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -47,12 +48,14 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final FocusNode _recordFocus = FocusNode(debugLabel: 'FabRecord');
+  final FocusNode _sidebarRecordFocus = FocusNode(debugLabel: 'SidebarRecord');
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;
 
   @override
   void dispose() {
     _recordFocus.dispose();
+    _sidebarRecordFocus.dispose();
     super.dispose();
   }
 
@@ -83,11 +86,34 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
+  /// The account whose details (S26, S27) are open, for the form to start
+  /// with (Story 4.12); `null` anywhere else, even on S12 below it.
+  String? _openAccountId(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
+    if (!AppRoutes.isAccountDetailPath(path)) return null;
+    try {
+      return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) =>
       SyncIssueAnnouncer(child: _layout(context));
 
   Widget _layout(BuildContext context) {
+    // Record buttons only once the household is shown and the user may
+    // record transactions (FR-5): never while it loads or cannot be read, so
+    // a viewer never sees them flash by.
+    final canRecord = ref.watch(
+      currentHouseholdProvider.select(
+        (state) =>
+            shownHouseholdOf(state)
+                ?.can(HouseholdPermission.recordTransactions) ??
+            false,
+      ),
+    );
     if (windowClassOf(context) == WindowClass.expanded) {
       final location = GoRouterState.of(context).uri.path;
       final account = ref.watch(
@@ -122,6 +148,17 @@ class _AppShellState extends ConsumerState<AppShell> {
                           : roleLabel(l10n, household.role),
                     ),
               onSignOut: () => unawaited(showSignOutDialog(context)),
+              onRecord: canRecord
+                  ? () => unawaited(
+                      openRecordForm(
+                        context,
+                        kind: TransactionKind.expense,
+                        accountId: _openAccountId(context),
+                        returnFocus: _sidebarRecordFocus,
+                      ),
+                    )
+                  : null,
+              recordFocusNode: _sidebarRecordFocus,
             ),
             // The sidebar already keeps clear of the left system inset.
             Expanded(
@@ -139,17 +176,6 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       );
     }
-    // [+] only once the household is shown and the user may record
-    // transactions (FR-5): never while it loads or cannot be read, so a
-    // viewer never sees it flash by.
-    final canRecord = ref.watch(
-      currentHouseholdProvider.select(
-        (state) =>
-            shownHouseholdOf(state)
-                ?.can(HouseholdPermission.recordTransactions) ??
-            false,
-      ),
-    );
     return Scaffold(
       extendBody: true,
       body: navigationShell,
@@ -161,6 +187,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 openRecordForm(
                   context,
                   kind: TransactionKind.expense,
+                  accountId: _openAccountId(context),
                   returnFocus: _recordFocus,
                 ),
               )

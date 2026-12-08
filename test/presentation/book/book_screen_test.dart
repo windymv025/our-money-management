@@ -136,10 +136,10 @@ void main() {
     );
 
     expect(find.byType(DayGroupHeader), findsOneWidget);
-    expect(
-      _inHeader(find.text('Thứ Ba, 24/11/2026 · Hôm nay')),
-      findsOneWidget,
-    );
+    expect(_inHeader(find.text('24')), findsOneWidget);
+    expect(_inHeader(find.text('T3')), findsOneWidget);
+    expect(_inHeader(find.text('11.2026')), findsOneWidget);
+    expect(_inHeader(find.text('Hôm nay')), findsOneWidget);
     final income = _inHeader(find.text(_money(5000000, AmountTone.income)));
     final expense = _inHeader(find.text(_money(395300, AmountTone.expense)));
     expect(income, findsOneWidget);
@@ -158,6 +158,108 @@ void main() {
     );
   });
 
+  group('the day heading records on its day (Story 4.12)', () {
+    testWidgets('a tap opens S11 on the expense tab with that day', (
+      tester,
+    ) async {
+      final router = await pumpBook(tester, size: tallCompactSize);
+
+      await tester.tap(find.byType(DayGroupHeader));
+      await tester.pumpAndSettle();
+
+      expect(
+        router.state.uri.toString(),
+        '/transaction/new/expense?date=${bookToday.iso}',
+      );
+      expect(find.byType(RecordFormScreen), findsOneWidget);
+      expect(find.text(vi.recordDateToday('10:16')), findsOneWidget);
+    });
+
+    testWidgets('on an older day the form is on that day; closing without a '
+        'change gives the focus back to the heading', (tester) async {
+      final router = await pumpBook(
+        tester,
+        size: tallCompactSize,
+        ledger: TestLedger(
+          bookLedger([
+            bookExpense,
+            expense(
+              'y',
+              amount: vnd(1000),
+              categoryId: bookFoodId,
+              account: owned(bookWalletId),
+              occurredOn: bookYesterday,
+              occurredAt: localAt(bookYesterday, 12),
+            ),
+          ]),
+        ),
+      );
+
+      await tester.tap(find.byType(DayGroupHeader).last);
+      await tester.pumpAndSettle();
+      expect(
+        router.state.uri.toString(),
+        '/transaction/new/expense?date=${bookYesterday.iso}',
+      );
+      expect(find.text(vi.recordDateYesterday('10:16')), findsOneWidget);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/book');
+      expect(find.text(vi.recordDiscardTitle), findsNothing);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'day-heading');
+    });
+
+    testWidgets('a viewer and a locked editor get a plain heading', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final households in [
+        FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.viewer),
+        ),
+        FakeHouseholdRepository.owner(
+          testHousehold(role: HouseholdRole.editor, writeLocked: true),
+        ),
+      ]) {
+        await pumpBook(tester, households: households);
+
+        expect(find.byType(DayGroupHeader), findsOneWidget);
+        expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(DayGroupHeader),
+            matching: find.byType(InkWell),
+          ),
+          findsNothing,
+        );
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(
+              'Thứ Ba, 24/11/2026, hôm nay. '
+              'Thu 5.000.000 đồng, Chi 395.300 đồng',
+            ),
+          ),
+          isSemantics(isHeader: true, isButton: false),
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the totals end where the amounts of the rows below end', (
+      tester,
+    ) async {
+      await pumpBook(tester, size: tallCompactSize);
+
+      final total = tester.getRect(
+        find.byKey(const ValueKey('day-heading-expense')),
+      );
+      // The row card has the same padding at its end as the heading.
+      final rows = tester.getRect(bookRow('tx-chi'));
+      expect(total.right, moreOrLessEquals(rows.right - 16, epsilon: 0.5));
+    });
+  });
+
   testWidgets('a new period start day of the household moves the period '
       'at once (Story 4.1)', (tester) async {
     final households = FakeHouseholdRepository.owner(
@@ -173,20 +275,19 @@ void main() {
     expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsNothing);
   });
 
-  testWidgets('the day heading is a heading; its totals read "Thu …, Chi …"', (
-    tester,
-  ) async {
+  testWidgets('the day heading is a heading and a button for who may record; '
+      'it reads the day in full, then "Thu …, Chi …"', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpBook(tester);
 
+    const label =
+        'Thứ Ba, 24/11/2026, hôm nay. Thu 5.000.000 đồng, Chi 395.300 đồng';
+    expect(find.bySemanticsLabel(label), findsOneWidget);
     expect(
-      tester.getSemantics(_inHeader(find.text('Thứ Ba, 24/11/2026 · Hôm nay'))),
-      isSemantics(isHeader: true),
+      tester.getSemantics(find.bySemanticsLabel(label)),
+      isSemantics(isHeader: true, isButton: true, hasTapAction: true),
     );
-    expect(
-      find.bySemanticsLabel('Thu 5.000.000 đồng, Chi 395.300 đồng'),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('T3'), findsNothing);
     semantics.dispose();
   });
 
@@ -208,7 +309,8 @@ void main() {
       ),
     );
 
-    expect(_inHeader(find.text('Thứ Hai, 23/11/2026')), findsOneWidget);
+    expect(_inHeader(find.text('23')), findsOneWidget);
+    expect(_inHeader(find.text('T2')), findsOneWidget);
     expect(_inHeader(find.textContaining('Hôm nay')), findsNothing);
     expect(_inHeader(find.text('+${_money(0, AmountTone.neutral)}')), findsOne);
     expect(
@@ -220,6 +322,7 @@ void main() {
   testWidgets('days newest first, each with its own heading', (tester) async {
     await pumpBook(
       tester,
+      size: tallCompactSize,
       ledger: TestLedger(
         bookLedger([
           bookExpense,
@@ -447,7 +550,7 @@ void main() {
 
   testWidgets('a tap opens S12 at /book/transaction/<id> with a back button '
       'and the tab kept; back gives the focus to the row', (tester) async {
-    final router = await pumpBook(tester);
+    final router = await pumpBook(tester, size: tallCompactSize);
 
     await tester.tap(bookRow('tx-chi'));
     await tester.pumpAndSettle();
@@ -487,6 +590,16 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         'goldens/${Platform.operatingSystem}/book_day_compact.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('S13 compact dark golden: one day', (tester) async {
+    await pumpBook(tester, brightness: Brightness.dark);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_day_compact_dark.png',
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
