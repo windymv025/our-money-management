@@ -4982,6 +4982,14 @@ Future<void> _book(
   }
   expect(find.text('Người sửa cuối'), findsNothing);
   await takeScreenshot(binding, tester, '22b-transaction-detail');
+  // Story 11.1: "Sao chép Giao dịch" › "Lấy hôm nay" opens S11 filled with
+  // the expense and not saved; closing it changes nothing.
+  await _tap(tester, find.byKey(const ValueKey('transaction-detail-copy')));
+  await _tap(tester, find.byKey(const ValueKey('transaction-copy-today')));
+  await _pumpUntilFound(tester, find.text(l10n.recordCopyTitle));
+  await takeScreenshot(binding, tester, '22b1-transaction-copy');
+  await _tap(tester, find.byType(CloseButton));
+  await _pumpUntilFound(tester, find.byType(TransactionDetailView));
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));
 

@@ -123,6 +123,15 @@ String transactionKindLabel(AppLocalizations l10n, TransactionKind kind) =>
 /// it between the shared book and their private funds (Story 6.5); ⇄ is
 /// off, saying why, when swapping would be neither.
 ///
+/// With [copyOfId] (Story 11.1) it records a new transaction filled from that
+/// saved one, titled "Sao chép Giao dịch": kind,
+/// amount, category, accounts, note, tags, the live fee and what the other
+/// currency receives, each only while a new transaction may use it; never the
+/// rate, photos, history, recurring link or installment. A side in a private
+/// fund stays blank. The day and time are the original's with
+/// [copyKeepDate], otherwise now. No draft on the device is opened. A source
+/// that is gone opens the usual new form.
+///
 /// With [templateId] of a live template (Story 3.14) it records a new
 /// transaction from that template, titled "Mẫu: (name)": the fields start
 /// with what [templatePrefill] keeps of it (kind, amount, category,
@@ -145,7 +154,17 @@ class RecordFormScreen extends ConsumerStatefulWidget {
     this.transferPrefill,
     this.date,
     this.accountId,
+    this.copyOfId,
+    this.copyKeepDate = false,
   });
+
+  /// The saved transaction a new one is copied from (Story 11.1), or
+  /// `null`; ignored when editing.
+  final String? copyOfId;
+
+  /// Whether the copy keeps the day and time of the original, otherwise it
+  /// takes now.
+  final bool copyKeepDate;
 
   /// The tab it opens on (a draft wins over it); ignored when editing.
   final TransactionKind kind;
@@ -283,6 +302,12 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// The name of the template the form was filled from, or `null`.
   String? _templateName;
   bool _busy = false;
+
+  /// The kind of the transaction the form was filled from as a copy (Story
+  /// 11.1), or `null`; a transaction of another kind (the tab was changed)
+  /// is no copy.
+  TransactionKind? _copiedKind;
+  bool get _copying => _copiedKind == _kind;
   bool _canWrite = false;
   Failure? _failure;
   _Values? _initial;
@@ -535,6 +560,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
       _initializeEdit(snapshot, household, language);
       return;
     }
+    final source = _copySource(snapshot);
+    if (source != null) {
+      _initializeFromCopy(snapshot, household, language, source);
+      return;
+    }
     final template = _liveTemplate(snapshot);
     if (template != null) {
       _initializeFromTemplate(snapshot, household, template);
@@ -654,6 +684,121 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     _note.addListener(_textChanged);
     _fee.text = feeText;
     _fee.addListener(_textChanged);
+    _syncFx();
+    _initial = _values;
+  }
+
+  /// The saved transaction [RecordFormScreen.copyOfId] of [snapshot] that may
+  /// be copied, or `null`: none, gone, deleted, a transfer fee or a balance
+  /// adjustment, or the form edits.
+  Transaction? _copySource(LedgerSnapshot snapshot) {
+    final id = widget.copyOfId;
+    if (id == null || _editing) return null;
+    final tx = snapshot.transaction(id);
+    if (tx == null ||
+        tx.deletedAt != null ||
+        tx.origin == TransactionOrigin.fee ||
+        tx.origin == TransactionOrigin.adjustment) {
+      return null;
+    }
+    return tx;
+  }
+
+  /// Fills the form from [source], once (Story 11.1): its kind, amount,
+  /// category, accounts, note, tags, live fee and the amount the other
+  /// currency receives. A category, account or fee category is kept only
+  /// while a new transaction may use it, and a side in a private fund stays
+  /// blank. The rate is not copied (the current one applies). The day and
+  /// time are the original's with [RecordFormScreen.copyKeepDate], otherwise
+  /// now. Nothing is saved until "Lưu"; these are the values it opens with.
+  void _initializeFromCopy(
+    LedgerSnapshot snapshot,
+    CurrentHousehold household,
+    AppLanguage language,
+    Transaction source,
+  ) {
+    _kind = source.kind;
+    _copiedKind = source.kind;
+    String? ownedPickable(AccountRef side) => switch (side) {
+      Owned(:final accountId)
+          when pickableAccount(snapshot, accountId) != null =>
+        accountId,
+      _ => null,
+    };
+    String? categoryId;
+    String? accountId;
+    String? toAccountId;
+    String? feeCategoryId;
+    var feeText = '';
+    switch (source) {
+      case Income(:final account, categoryId: final category) ||
+          Expense(:final account, categoryId: final category):
+        if (offersCategory(
+          snapshot,
+          category,
+          source.kind,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        )) {
+          categoryId = category;
+        }
+        accountId = ownedPickable(account);
+      case Transfer(:final from, :final to):
+        accountId = ownedPickable(from);
+        toAccountId = ownedPickable(to);
+        if (toAccountId == accountId) toAccountId = null;
+        final fee = storedTransferFee(snapshot, source.id);
+        if (fee != null && fee.deletedAt == null) {
+          feeText = formatMoneyNumber(fee.amount, language);
+          if (offersCategoryOf(
+            snapshot,
+            fee.categoryId,
+            CategoryKind.expense,
+            subcategoriesEnabled: household.subcategoriesEnabled,
+          )) {
+            feeCategoryId = fee.categoryId;
+          }
+        }
+    }
+    _amount = AmountInputController(
+      currency: source.amount.currency,
+      initial: source.amount,
+    )..addListener(_amountChanged);
+    _focusAmount = false;
+    _keypadOpen = false;
+    _categoryId = categoryId;
+    _accountId = accountId;
+    _toAccountId = toAccountId;
+    _feeCategoryId =
+        feeCategoryId ??
+        defaultFeeCategoryId(
+          snapshot,
+          subcategoriesEnabled: household.subcategoriesEnabled,
+        );
+    _feeExpanded = feeText.isNotEmpty;
+    if (widget.copyKeepDate) {
+      final day = source.occurredOn;
+      final local = source.occurredAt.toLocal();
+      _when = DateTime(day.year, day.month, day.day, local.hour, local.minute);
+    } else {
+      _when = ref.read(appClockProvider)();
+    }
+    _tags = List.unmodifiable(source.tags);
+    _note.text = source.note;
+    _note.addListener(_textChanged);
+    _fee.text = feeText;
+    _fee.addListener(_textChanged);
+    if (source case Transfer(:final amount, :final toAmount?)) {
+      final from = accountId == null ? null : snapshot.account(accountId);
+      final to = toAccountId == null ? null : snapshot.account(toAccountId);
+      if (from != null &&
+          to != null &&
+          from.currency == amount.currency &&
+          to.currency == toAmount.currency) {
+        _toAmountText.text = formatMoneyNumber(toAmount, language);
+        _fxLast = _FxField.toAmount;
+        _fxPair = '${amount.currency}>${toAmount.currency}';
+      }
+    }
     _syncFx();
     _initial = _values;
   }
@@ -1061,7 +1206,13 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
   /// Keeps the draft when the form has data, drops it when not.
   void _persistDraft({bool force = false}) {
     final scope = _scope;
-    if (scope == null || _initial == null || _closing || _editing) return;
+    if (scope == null ||
+        _initial == null ||
+        _closing ||
+        _editing ||
+        widget.copyOfId != null) {
+      return;
+    }
     final repository = ref.read(recordDraftRepositoryProvider);
     if (_dirty) {
       final draft = _currentDraft();
@@ -1078,7 +1229,8 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
 
   void _clearDraft() {
     final scope = _scope;
-    if (scope == null || _editing) return;
+    // A copy leaves the draft of a new transaction alone.
+    if (scope == null || _editing || widget.copyOfId != null) return;
     final repository = ref.read(recordDraftRepositoryProvider);
     _draftStored = false;
     _lastSaved = null;
@@ -1617,6 +1769,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         fee: fee == null || feeCategoryId == null
             ? null
             : TransferFeeDraft(amount: fee, categoryId: feeCategoryId),
+        origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
       );
       result = switch (stored) {
         null => await useCases.recordTransfer(snapshot: snapshot, draft: draft),
@@ -1643,6 +1796,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
         mainCurrency: household?.mainCurrency,
         rates: _rates,
         fxToMain: _rateValue,
+        origin: _copying ? TransactionOrigin.copy : TransactionOrigin.normal,
       );
       result = stored == null
           ? await useCases.record(snapshot: snapshot, draft: draft)
@@ -1716,7 +1870,7 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
     });
     if (scope != null && _scope == null) {
       _scope = scope;
-      if (_editing) {
+      if (_editing || widget.copyOfId != null) {
         _draftLoaded = true;
       } else {
         unawaited(_readDraft(scope));
@@ -1755,6 +1909,11 @@ class _RecordFormScreenState extends ConsumerState<RecordFormScreen> {
             : null);
     final title = _editing
         ? l10n.recordEditTitle
+        : _copiedKind != null ||
+              (_initial == null &&
+                  ledger != null &&
+                  _copySource(ledger.snapshot) != null)
+        ? l10n.recordCopyTitle
         : templateName != null
         ? l10n.recordFromTemplateTitle(templateName)
         : l10n.recordFormTitle;

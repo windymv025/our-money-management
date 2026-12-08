@@ -557,11 +557,14 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
 /// The buttons of the top bar of S12 (Story 4.17, UX-DR438): "Sửa Giao
 /// dịch" (`edit`, S11 editing it, [openEditForm]) then "Xoá Giao dịch"
 /// (`delete`), as icon buttons with a tooltip and a screen reader label; "Sao
-/// chép Giao dịch" comes with Story 11.1.
+/// chép Giao dịch" (`content_copy`, Story 11.1) comes first and opens a menu
+/// "Giữ ngày gốc" / "Lấy hôm nay" ([openCopyForm]).
 ///
-/// Only for a member who may record transactions and may change this one
-/// ([canChangeTransaction]); a viewer, or a transaction that cannot be
-/// changed, gets nothing, not even a gap, and a change of role shows at once.
+/// Only for a member who may record transactions: "Sửa" and "Xoá" only when
+/// they may change this one too ([canChangeTransaction]); "Sao chép" even
+/// when they may not (another member's private fund), but never for a
+/// transfer fee or a balance adjustment. A viewer gets nothing, not even a
+/// gap, and a change of role shows at once.
 /// "Xoá" asks "Xoá Giao dịch này?" ("Huỷ" first and focused), soft-deletes it
 /// (a transfer with its fee), calls [onClose] with
 /// [TransactionDetailResult.deleted] and says "Đã chuyển Giao dịch vào Thùng
@@ -677,33 +680,66 @@ class _TransactionDetailActionsState
     }
     final snapshot = ledgerState.value?.snapshot ?? LedgerSnapshot();
     final entry = bookEntryOf(snapshot, widget.transactionId);
-    if (entry == null || !canChangeTransaction(entry.transaction, uid)) {
-      return const SizedBox.shrink();
-    }
+    if (entry == null) return const SizedBox.shrink();
+    final canChange = canChangeTransaction(entry.transaction, uid);
+    // A fee and a balance adjustment are never copied (Story 11.1).
+    final canCopy = switch (entry.transaction.origin) {
+      TransactionOrigin.fee || TransactionOrigin.adjustment => false,
+      _ => true,
+    };
+    if (!canChange && !canCopy) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          key: const ValueKey('transaction-detail-edit'),
-          focusNode: _editFocus,
-          tooltip: l10n.transactionDetailEdit,
-          onPressed: _deleting
-              ? null
-              : () => unawaited(
-                  openEditForm(
-                    context,
-                    transactionId: entry.transaction.id,
-                    returnFocus: _editFocus,
+        if (canCopy)
+          PopupMenuButton<bool>(
+            key: const ValueKey('transaction-detail-copy'),
+            tooltip: l10n.transactionDetailCopy,
+            enabled: !_deleting,
+            icon: const Icon(Symbols.content_copy_rounded),
+            onSelected: (keepDate) => unawaited(
+              openCopyForm(
+                context,
+                transactionId: entry.transaction.id,
+                keepDate: keepDate,
+              ),
+            ),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey('transaction-copy-keep-date'),
+                value: true,
+                child: Text(l10n.transactionCopyKeepDate),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('transaction-copy-today'),
+                value: false,
+                child: Text(l10n.transactionCopyToday),
+              ),
+            ],
+          ),
+        if (canChange) ...[
+          IconButton(
+            key: const ValueKey('transaction-detail-edit'),
+            focusNode: _editFocus,
+            tooltip: l10n.transactionDetailEdit,
+            onPressed: _deleting
+                ? null
+                : () => unawaited(
+                    openEditForm(
+                      context,
+                      transactionId: entry.transaction.id,
+                      returnFocus: _editFocus,
+                    ),
                   ),
-                ),
-          icon: const Icon(Symbols.edit_rounded),
-        ),
-        IconButton(
-          key: const ValueKey('transaction-detail-delete'),
-          tooltip: l10n.transactionDetailDelete,
-          onPressed: _deleting ? null : () => unawaited(_delete(entry)),
-          icon: const Icon(Symbols.delete_rounded),
-        ),
+            icon: const Icon(Symbols.edit_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('transaction-detail-delete'),
+            tooltip: l10n.transactionDetailDelete,
+            onPressed: _deleting ? null : () => unawaited(_delete(entry)),
+            icon: const Icon(Symbols.delete_rounded),
+          ),
+        ],
       ],
     );
   }

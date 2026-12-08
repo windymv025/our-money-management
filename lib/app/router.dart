@@ -293,6 +293,10 @@ abstract final class AppRoutes {
   /// With [date] (a day heading, Story 4.12) the form starts on that day,
   /// `?date=YYYY-MM-DD`; with [accountId] (money account details) it starts
   /// with that account, `?account=<id>`. Both are in-app only.
+  ///
+  /// With [copyOfId] (Story 11.1) the form starts as a copy of that
+  /// transaction, `?copy=<id>`, on the day and time of the original with
+  /// [keepDate] (`&keepDate=1`), otherwise on now.
   static String newTransaction(
     TransactionKind kind, {
     String? templateId,
@@ -301,6 +305,8 @@ abstract final class AppRoutes {
     int? amountMinor,
     CalendarDay? date,
     String? accountId,
+    String? copyOfId,
+    bool keepDate = false,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
@@ -309,12 +315,20 @@ abstract final class AppRoutes {
       if (amountMinor != null) transactionAmountParameter: '$amountMinor',
       if (date != null) transactionDateParameter: date.iso,
       transactionAccountParameter: ?accountId,
+      transactionCopyParameter: ?copyOfId,
+      if (copyOfId != null && keepDate) transactionKeepDateParameter: '1',
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the transaction S11 starts as a copy of (Story 11.1).
+  static const String transactionCopyParameter = 'copy';
+
+  /// Query parameter: a copy keeps the day and time of the original.
+  static const String transactionKeepDateParameter = 'keepDate';
 
   /// Query parameter of the day S11 starts on (Story 4.12).
   static const String transactionDateParameter = 'date';
@@ -607,6 +621,10 @@ List<RouteBase> appRoutes() => [
       ),
       accountId:
           state.uri.queryParameters[AppRoutes.transactionAccountParameter],
+      copyOfId: state.uri.queryParameters[AppRoutes.transactionCopyParameter],
+      copyKeepDate:
+          state.uri.queryParameters[AppRoutes.transactionKeepDateParameter] ==
+          '1',
     ),
   ),
   GoRoute(

@@ -147,6 +147,25 @@ void main() {
     await env.loaded();
   });
 
+  test('a transfer draft with origin copy is stored as a copy, its fee '
+      'stays a fee (Story 11.1)', () async {
+    final base = _draft(fee: _fee());
+    final result = await env.record(
+      TransferDraft(
+        amount: base.amount,
+        fromAccountId: base.fromAccountId,
+        to: base.to,
+        occurredOn: base.occurredOn,
+        occurredAt: base.occurredAt,
+        fee: base.fee,
+        origin: TransactionOrigin.copy,
+      ),
+    );
+    final id = (result as Ok<Transfer, Failure>).value.id;
+    expect(env.doc(id)!['origin'], 'copy');
+    expect(env.doc(transferFeeId(id))!['origin'], 'fee');
+  });
+
   test('transferFeeId is the UUID v5 companion of the transfer, role '
       '"fee"', () {
     expect(transferFeeId('tx1'), companionId('tx1', 'fee'));

@@ -2941,6 +2941,22 @@
   "@transactionDetailEdit": {
     "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that edits the transaction."
   },
+  "transactionDetailCopy": "Sao chép Giao dịch",
+  "@transactionDetailCopy": {
+    "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that opens a menu to copy the transaction."
+  },
+  "transactionCopyKeepDate": "Giữ ngày gốc",
+  "@transactionCopyKeepDate": {
+    "description": "Menu item of the copy menu: the copy keeps the day and time of the original."
+  },
+  "transactionCopyToday": "Lấy hôm nay",
+  "@transactionCopyToday": {
+    "description": "Menu item of the copy menu: the copy takes the current day and time."
+  },
+  "recordCopyTitle": "Sao chép Giao dịch",
+  "@recordCopyTitle": {
+    "description": "Title of the record form (S11) when it is filled as a copy of a saved transaction."
+  },
   "transactionDetailDelete": "Xoá Giao dịch",
   "@transactionDetailDelete": {
     "description": "Icon button (tooltip and screen reader label) in the top bar of the transaction details that deletes the transaction."

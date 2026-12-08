@@ -55,7 +55,12 @@ final class TransferDraft {
     this.toAmount,
     this.mainCurrency,
     this.rates = const {},
+    this.origin = TransactionOrigin.normal,
   });
+
+  /// Where the transfer comes from: `normal`, or `copy` for a copy of
+  /// another one (Story 11.1).
+  final TransactionOrigin origin;
 
   /// What the destination receives, above zero, when its account has another
   /// currency than the source (Story 7.9); `null` when both have the same.
@@ -337,6 +342,7 @@ final class RecordTransfer {
       fxToMain: stored.fxToMain,
       toAmount: stored.toAmount,
       toFxToMain: stored.toFxToMain,
+      origin: draft.origin,
     ) as Transfer;
     final fee = draft.fee;
     final feeExpense = fee == null ? null : _feeExpense(transfer, fee);
