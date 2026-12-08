@@ -1084,21 +1084,21 @@ UX-DR39: **empty-state.** Biểu tượng 48px `on-surface-variant` + một câu
 
 UX-DR40: **skeleton.** Khối `surface-container`, radius `DEFAULT`, theo đúng bố cục thật; animation pulse dừng sau 5 giây; tĩnh khi bật giảm chuyển động. (DESIGN frontmatter line 832–835; §Components line ~1071)
 
-UX-DR41: **top-app-bar.** Nền `surface` độ mờ 0.85 + backdrop blur 24px, minHeight 64, bóng `bar-top`. Màn cấp 1: `household-switcher` + `role-chip`. Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (✕ ở S11) + tiêu đề `headline-sm`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, role-chip xuống dòng dưới switcher thay vì bị cắt. (DESIGN frontmatter line 615–620; §Components line ~1074)
+UX-DR41: **top-app-bar.** Nền `surface` độ mờ 0.85 + backdrop blur 24px, minHeight 64, bóng `bar-top`. Màn cấp 1: `household-switcher` + `role-chip`. Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (✕ ở S11) + tiêu đề `headline-sm`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, role-chip xuống dòng dưới switcher thay vì bị cắt. (DESIGN frontmatter line 615–620; §Components line ~1074) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: màn gốc của tab có nút ⚙ "Hộ và Cài đặt" ở cuối thanh (compact/medium), sau hành động của màn; màn con có hành động quản lý ở cuối thanh (UX-DR437, UX-DR438, UX-DR443).
 
 UX-DR42: **household-switcher.** Capsule nền `surface-container-low`, chữ `on-surface` `label-lg`, icon `primary`, radius `full`, minHeight 48. Chỉ một cái mỗi màn; tên Hộ là dữ liệu người dùng (không dịch). (DESIGN frontmatter line 602–608; §Components line ~1075)
 
 UX-DR43: **role-chip.** Nền `surface-container-high`, chữ `on-surface-variant` `label-md`, radius `full`, padding `space-2xs space-sm`. Chỉ đọc, không tương tác: "Chủ hộ" / "Người ghi" / "Người xem". (DESIGN frontmatter line 609–614; §Components line ~1076)
 
-UX-DR44: **bottom-nav.** Nền `surface` độ mờ 0.9 + blur 24px, minHeight 64, item minWidth 64, icon 24, nhãn `label-md` (co tối đa 1.3×), bóng `bar-bottom`. 5 khe Home · Book · [+] · Reports · Household (nhãn tiếng Việt Trang chủ · Sổ · [+] · Báo cáo · Hộ `[ASSUMPTION — UX-Q5]`); với Người xem 4 khe (không có [+]), giãn đều. Mục đang chọn: chỉ báo viên thuốc 64×32 `primary` radius `full` phía sau icon tô đặc `on-primary` + nhãn đậm 700 `on-surface`; mục không chọn `on-surface-variant`. (DESIGN frontmatter line 621–638; §Components line ~1077)
+UX-DR44: **bottom-nav.** Nền `surface` độ mờ 0.9 + blur 24px, minHeight 64, item minWidth 64, icon 24, nhãn `label-md` (co tối đa 1.3×), bóng `bar-bottom`. 5 khe Home · Book · [+] · Reports · Household (nhãn tiếng Việt Trang chủ · Sổ · [+] · Báo cáo · Hộ `[ASSUMPTION — UX-Q5]`); với Người xem 4 khe (không có [+]), giãn đều. Mục đang chọn: chỉ báo viên thuốc 64×32 `primary` radius `full` phía sau icon tô đặc `on-primary` + nhãn đậm 700 `on-surface`; mục không chọn `on-surface-variant`. (DESIGN frontmatter line 621–638; §Components line ~1077) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: 5 khe Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (Home · Book · [+] · Reports · Accounts), Vuong chốt 08/12/2026 (UX-DR442).
 
 UX-DR45: **fab-record.** Nút [+] tròn 56px, icon 28, nền `primary`, chữ `on-primary`, radius `full`, bóng `level-2`, offsetY −20px — đặt ở **giữa** bottom-nav, nhô lên 20px; không đặt góc phải dưới. (DESIGN frontmatter line 236–243; §Components line ~1078)
 
-UX-DR46: **sidebar-nav** (expanded). Rộng 288, nền `surface-container-lowest`, bóng `bar-top`; mục `label-lg` `on-surface-variant`, minHeight 48, padding `space-sm space-md`, radius `md`, hover `surface-container-low`; mục đang chọn nền `primary-container` + chữ `on-primary-container` + icon tô đặc. Đầu: tên app, household-switcher + role-chip, rồi nút "+ Ghi giao dịch" (`sidebar-record-button`, UX-DR423). Chân: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `surface-container-high` + tên + Vai trò). (DESIGN frontmatter line 639–651; §Components line ~1079)
+UX-DR46: **sidebar-nav** (expanded). Rộng 288, nền `surface-container-lowest`, bóng `bar-top`; mục `label-lg` `on-surface-variant`, minHeight 48, padding `space-sm space-md`, radius `md`, hover `surface-container-low`; mục đang chọn nền `primary-container` + chữ `on-primary-container` + icon tô đặc. Đầu: tên app, household-switcher + role-chip, rồi nút "+ Ghi giao dịch" (`sidebar-record-button`, UX-DR423). Chân: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `surface-container-high` + tên + Vai trò). (DESIGN frontmatter line 639–651; §Components line ~1079) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: mục Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt (UX-DR443).
 
 UX-DR47: **offline-banner.** Dải đầu nội dung, dưới top-app-bar: icon `cloud_off` + "Offline · sẽ đồng bộ khi có mạng"; nền trung tính `surface-container-highest`, chữ `on-surface` `label-lg`, minHeight 40, padding `space-sm space-md` (không amber, không bao giờ là pill amber). Biến thể `warning` (nền `error-container`, chữ `on-error-container`, icon `warning`) chỉ cho cảnh báo Giao dịch chưa đồng bộ lâu trên Safari iPhone. (DESIGN frontmatter line 712–721; §Components line ~1080, ~1112)
 
-UX-DR48: **transaction-row.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, gap `space-sm`, bóng `level-1-row`, minHeight 64. Trái: icon Danh mục 40px trong vòng tròn `surface-container-high`, màu `on-surface-variant`. Giữa: dòng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") `label-lg` `on-surface` + tag/pill; dòng 2 ghi chú `body-md` `on-surface-variant` (cắt một dòng ở 100%, xuống dòng ở cỡ chữ lớn); dòng 3 meta "Tài khoản tiền • Người tạo • giờ" `body-sm` `on-surface-variant` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền `headline-sm` 700, tabular-nums, không bao giờ bị cắt (Thu `income-text`, Chi `expense-text`, Chuyển khoản `transfer`, hoàn tiền `income-text`). Biến thể (mỗi biến thể là một AC):
+UX-DR48: **transaction-row.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, gap `space-sm`, bóng `level-1-row`, minHeight 64. Trái: icon Danh mục 40px trong vòng tròn `surface-container-high`, màu `on-surface-variant`. Giữa: dòng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") `label-lg` `on-surface` + tag/pill; dòng 2 ghi chú `body-md` `on-surface-variant` (cắt một dòng ở 100%, xuống dòng ở cỡ chữ lớn); dòng 3 meta "Tài khoản tiền • Người tạo • giờ" `body-sm` `on-surface-variant` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền `headline-sm` 700, tabular-nums, không bao giờ bị cắt (Thu `income-text`, Chi `expense-text`, Chuyển khoản `transfer`, hoàn tiền `income-text`). Biến thể (mỗi biến thể là một AC): **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.13: hàng hai tầng trong khối `day-group`, không nền/bo/bóng riêng, minHeight 56, icon 36, padding `space-sm-md space-md`, số tiền `currency-body` 600, ghi chú cắt một dòng ở tầng 1 (UX-DR430).
   - *Chuyển khoản* — icon `swap_horiz` trên `surface-container-highest`, `transfer-tag` "Chuyển khoản nội bộ", dòng 1 "Techcombank → MoMo", số tiền trung tính không dấu, meta "Người tạo • giờ"; có phí → dòng phụ "Phí −3.300 ₫" `body-sm` `expense-text` dưới số tiền; không có dòng Chi "Phí" riêng.
   - *Tính như Chi* — như Chuyển khoản + `row-tag` "Tính như Chi".
   - *Hoàn tiền (Chi âm)* — "+25.000 ₫" `income-text` + `row-tag` "Hoàn"; Danh mục vẫn là Danh mục Chi gốc.
@@ -1165,7 +1165,7 @@ UX-DR71: **swap-button.** Nút ⇄ tròn (icon `swap_vert`, hình 40px, vùng ch
 
 UX-DR72: **record-form-panel** (expanded). Form ghi mở thành ngăn phải rộng 440 trên bảng Book, hoặc hộp thoại maxWidth 560 khi mở từ Home; nền `surface-container-lowest`, radius `xl`, padding `space-lg`, bóng `level-3`, tiêu đề `headline-sm`; bố cục trường giống điện thoại, không có lưới phím số. (DESIGN frontmatter line 676–683; §Components line ~1127)
 
-UX-DR73: **summary-card.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, bóng `level-1`; eyebrow `label-md` `on-surface-variant`; con số `currency-display` `primary` (âm: `expense-text` + `−`; trung tính: `on-surface`); chú thích `body-sm` `on-surface-variant`; ô con nền `surface-container-low` radius `DEFAULT`, số ô `label-lg`, chú thích ô `body-sm`. Biến thể:
+UX-DR73: **summary-card.** Nền `surface-container-lowest`, radius `md`, padding `space-md`, bóng `level-1`; eyebrow `label-md` `on-surface-variant`; con số `currency-display` `primary` (âm: `expense-text` + `−`; trung tính: `on-surface`); chú thích `body-sm` `on-surface-variant`; ô con nền `surface-container-low` radius `DEFAULT`, số ô `label-lg`, chú thích ô `body-sm`. Biến thể: **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.13: biến thể Home gọn (dòng đầu "Kỳ này · khoảng · Ngày N/M" là heading, ô Thu/Chi không icon, cao ≤ ~180); ở Sổ, Báo cáo, S26 thay bằng `summary-strip`; chú thích phạm vi là `scope-note` (UX-DR428, UX-DR429, UX-DR431).
   - *Home* — eyebrow "Kỳ này" + khoảng Kỳ + "Ngày N/M"; nhãn "Còn lại kỳ này"; chú thích phạm vi ("Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi" và "Không gồm Quỹ riêng của người khác"); hai ô Thu/Chi có icon tròn tint và số có dấu. Cùng khung cho "Tổng của kết quả" ở Sổ mobile và tóm tắt ở Báo cáo.
   - *Thẻ theo Tài khoản tiền (S14)* — eyebrow "<Tài khoản tiền> · Kỳ này" + dòng công thức ("Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính là Chi."); năm ô Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra, mỗi ô có dòng phụ (ngày hoặc số Giao dịch); bên phải, sau đường mảnh `outline-variant`, Số dư cuối lớn (`primary`; âm `expense-text`). Thu/Chi có dấu và màu Thu/Chi; Chuyển khoản vào/ra trung tính không dấu.
   - *Chi tiết thẻ tín dụng (S27)* — Dư nợ và Số phải trả không dấu, `on-surface` (`figureNeutralColor`), mỗi số có dòng giải thích; ngay dưới `button-primary` rộng hết "Trả 2.500.000 ₫ từ Techcombank" + dòng phụ "Mở Chuyển khoản Techcombank → VIB Card. Sửa được số tiền trước khi lưu."
@@ -1186,7 +1186,7 @@ UX-DR79: **segmented-tabs.** Tab breakdown trong tab Báo cáo, đúng thứ t�
 
 UX-DR80: **view-switcher.** Bộ chuyển cách xem Book (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes): nền `surface-container`, đoạn chọn nền `primary` + chữ `on-primary` đậm, đoạn không chọn không nền chữ thường `on-surface-variant`, `label-md`, radius `DEFAULT`, vùng chạm 48; cuộn ngang trên compact. (DESIGN frontmatter line 466–473; §Components line ~1140)
 
-UX-DR81: **period-selector.** `‹ khoảng ›`: nền `surface-container-low`, radius `md`, padding `space-xs`; nhãn `label-lg` `on-surface`; icon lịch `primary`; nút ‹ › 40 radius `DEFAULT` `on-surface-variant` (vùng chạm 48); chú thích `label-md` `on-surface-variant` ("Kỳ bắt đầu ngày 5"). Chạm nhãn mở bottom-sheet "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại. Home không có thành phần này (chỉ nhãn Kỳ tĩnh trong Period card). (DESIGN frontmatter line 453–465; §Components line ~1141)
+UX-DR81: **period-selector.** `‹ khoảng ›`: nền `surface-container-low`, radius `md`, padding `space-xs`; nhãn `label-lg` `on-surface`; icon lịch `primary`; nút ‹ › 40 radius `DEFAULT` `on-surface-variant` (vùng chạm 48); chú thích `label-md` `on-surface-variant` ("Kỳ bắt đầu ngày 5"). Chạm nhãn mở bottom-sheet "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại. Home không có thành phần này (chỉ nhãn Kỳ tĩnh trong Period card). (DESIGN frontmatter line 453–465; §Components line ~1141) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.13: không có dòng chú thích dưới khoảng; "Kỳ bắt đầu ngày N" chỉ trong sheet (UX-DR431).
 
 UX-DR82: **filter-chip** (chưa chọn). Nền `surface-container-low`, chữ `on-surface-variant` `label-md`, radius `full`, padding `space-xs space-sm-md`, minHeight 32 (vùng chạm 48); nội dung "Danh mục: Tất cả" + `expand_more`. Hàng chip của Sổ: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian ("Khoảng thời gian: Cả Kỳ"); cuộn ngang trên compact. (DESIGN frontmatter line 474–481; §Components line ~1142)
 
@@ -1273,19 +1273,19 @@ UX-DR117: Không dùng từ tự chế (*Ledger Fund, Household Fund, Source, Ti
 
 UX-DR118: Mốc cửa sổ theo lớp kích thước Material 3, cùng số với DESIGN.md: **compact** < 600dp, **medium** 600–839dp, **expanded** ≥ 840dp. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR119: Compact/medium: `{components.top-app-bar}` có household-switcher (*Nhà Minh ▾*) + role-chip; chỉ **một** switcher trong app. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR120: Compact/medium: `{components.bottom-nav}` 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Hộ** (*Home · Book · [+] · Reports · Household*), ô giữa là `{components.fab-record}`; Người xem có 4 ô, không có [+]. Nhãn là `[ASSUMPTION — UX-Q5]`. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR120: Compact/medium: `{components.bottom-nav}` 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Hộ** (*Home · Book · [+] · Reports · Household*), ô giữa là `{components.fab-record}`; Người xem có 4 ô, không có [+]. Nhãn là `[ASSUMPTION — UX-Q5]`. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản**, Vuong chốt 08/12/2026, hết `[ASSUMPTION]` (UX-DR442).
+UX-DR121: Tab **Hộ** là hub, đúng thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Tài khoản tiền · Quỹ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: hub **Hộ và Cài đặt** mở từ nút ⚙, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt; Tài khoản tiền và Quỹ sang tab Tài khoản (UX-DR443).
 UX-DR122: Modal chồng tối đa một lớp `[ASSUMPTION]`. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → nút "+ Ghi giao dịch" (UX-DR423) → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng)
-UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh "+ Ghi khoản chi" (chính) · "+ Thu" · "⇄ Chuyển khoản" (phụ) (UX-DR422) → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home)
+UX-DR123: Expanded: `{components.sidebar-nav}` thứ tự: household-switcher ở đầu → nút "+ Ghi giao dịch" (UX-DR423) → Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings → cuối: trạng thái đồng bộ + người dùng. (EXPERIENCE §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: … → Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt → … (UX-DR443).
+UX-DR124: Bố cục Home (đã chốt) đúng thứ tự: dòng "N Giao dịch chờ đồng bộ" ở đầu nội dung ngay dưới dải offline (ẩn khi N = 0, không chạm được) → Period card (Kỳ, ngày N/M, Thu, Chi, Còn lại; nhãn Kỳ tĩnh, **không** có period-selector) → nút ghi nhanh "+ Ghi khoản chi" (chính) · "+ Thu" · "⇄ Chuyển khoản" (phụ) (UX-DR422) → hàng Mẫu giao dịch (cuộn ngang, có *Sửa*) → Số dư Tài khoản tiền theo nhóm + tổng → 5 Giao dịch gần đây (*Xem tất cả trong Sổ*). Heading: "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây". Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §IA › Home) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.15: thứ tự mới Period card gọn → (banner AI) → Ghi nhanh → Mẫu → Giao dịch gần đây → Số dư thu gọn theo nhóm + "Xem Tài khoản tiền"; heading "Kỳ này" là dòng đầu của Period card (UX-DR431, UX-DR434).
 UX-DR125: Báo cáo có ba tab trên cùng `{components.primary-tabs}` **Báo cáo · Xu hướng · Ngân sách** (S16 · S17 · S18); nút Xuất trên thanh trên; tab mở lần đầu là Báo cáo; giữ tab đang xem khi rời và quay lại trong phiên `[ASSUMPTION]` (UX-Q4 đã đóng). (EXPERIENCE §IA › Báo cáo)
-UX-DR126: Màn con mở từ một tab (Tài khoản tiền, chi tiết Tài khoản tiền, chi tiết thẻ, Quỹ, Danh mục…) giữ bottom-nav với tab cha đang chọn; bottom-nav **ẩn** ở S11 và màn sửa toàn phần (sửa Ngân sách, S25, S15, các form khác), nơi thanh trên có ✕ hoặc quay lại + tiêu đề. (EXPERIENCE §IA › Màn con và bottom-nav)
+UX-DR126: Màn con mở từ một tab (Tài khoản tiền, chi tiết Tài khoản tiền, chi tiết thẻ, Quỹ, Danh mục…) giữ bottom-nav với tab cha đang chọn; bottom-nav **ẩn** ở S11 và màn sửa toàn phần (sửa Ngân sách, S25, S15, các form khác), nơi thanh trên có ✕ hoặc quay lại + tiêu đề. (EXPERIENCE §IA › Màn con và bottom-nav) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: ví dụ tab cha là Tài khoản; hub "Hộ và Cài đặt" và màn con của nó không có bottom-nav (UX-DR443).
 
 ##### 3. Quyết định vị trí A–M
 
-UX-DR127: **A** — Cài đặt của Hộ (ngày bắt đầu Kỳ + ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ + tỷ giá) nằm ở mục **Cài đặt Hộ** trong hub Hộ (mobile) / **Household & members** (desktop). (EXPERIENCE §IA › Quyết định vị trí A–M)
-UX-DR128: **B** — Quỹ là mục **Quỹ** riêng (hub + sidebar), là cách xem lọc các Tài khoản tiền loại Quỹ. (EXPERIENCE §IA › A–M)
-UX-DR129: **C** — Biểu đồ tài sản ròng ở đầu màn **Tài khoản tiền** (S24). (EXPERIENCE §IA › A–M)
+UX-DR127: **A** — Cài đặt của Hộ (ngày bắt đầu Kỳ + ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ + tỷ giá) nằm ở mục **Cài đặt Hộ** trong hub Hộ (mobile) / **Household & members** (desktop). (EXPERIENCE §IA › Quyết định vị trí A–M) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: Cài đặt Hộ trong hub **Hộ và Cài đặt** ở mọi cỡ cửa sổ (UX-DR443).
+UX-DR128: **B** — Quỹ là mục **Quỹ** riêng (hub + sidebar), là cách xem lọc các Tài khoản tiền loại Quỹ. (EXPERIENCE §IA › A–M) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: Quỹ là đoạn **Quỹ** của tab Tài khoản (`segmented-tabs` Tài khoản tiền · Quỹ) (UX-DR442).
+UX-DR129: **C** — Biểu đồ tài sản ròng ở đầu màn **Tài khoản tiền** (S24). (EXPERIENCE §IA › A–M) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18: thu thành một hàng tóm tắt, chạm mở biểu đồ; < 3 Kỳ không có biểu đồ (UX-DR440).
 UX-DR130: **D** — Ngân sách (đặt và xem) ở tab **Ngân sách** trong **Báo cáo**; sửa hạn mức là màn con toàn phần. (EXPERIENCE §IA › A–M)
 UX-DR131: **E** — Danh sách Ghi chú theo ngày là cách xem **Notes** trong bộ chuyển cách xem của Sổ. (EXPERIENCE §IA › A–M)
 UX-DR132: **F** — Xuất Excel có ở cả hai chỗ: nút Xuất ở Báo cáo/Sổ (chọn định dạng + khoảng) **và** Cài đặt cạnh JSON. (EXPERIENCE §IA › A–M)
@@ -1294,7 +1294,7 @@ UX-DR134: **H** — Chuyển quyền Chủ hộ trên **chi tiết Thành viên*
 UX-DR135: **I** — Màn mở đầu của Sổ và độ trong suốt widget ở **Cài đặt › Hiển thị**, cạnh sáng/tối. (EXPERIENCE §IA › A–M)
 UX-DR136: **J** — Chính sách bảo mật và rút lại đồng ý ở **Cài đặt › Giới thiệu & pháp lý**. (EXPERIENCE §IA › A–M)
 UX-DR137: **K** — Gợi ý "Thêm vào màn hình chính" hiện **một lần** ngay sau khi nhận Lời mời / đăng nhập trên Safari iPhone; cảnh báo dữ liệu chưa đồng bộ lặp theo quy tắc §Đồng bộ. (EXPERIENCE §IA › A–M)
-UX-DR138: **L** — Desktop: Templates, Recurring, Trash nằm **dưới Settings**. (EXPERIENCE §IA › A–M, §IA › Khung điều hướng)
+UX-DR138: **L** — Desktop: Templates, Recurring, Trash nằm **dưới Settings**. (EXPERIENCE §IA › A–M, §IA › Khung điều hướng) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: thay bằng hub Hộ và Cài đặt như mobile (UX-DR443).
 UX-DR139: **M** — Sửa / dừng Trả góp có ở cả **chi tiết thẻ tín dụng** (S27) lẫn **chi tiết Giao dịch Chi gốc** (S12), là cùng một hành động. (EXPERIENCE §IA › A–M)
 
 ##### 4. Danh mục bề mặt S1–S40
@@ -1324,20 +1324,20 @@ UX-DR159: **S20 Hub Hộ** — Tab Hộ (mobile) liệt kê 9 mục theo thứ t
 UX-DR160: **S21 Thành viên & Lời mời** — Hộ › Thành viên & Lời mời / Household & members. Tạo Lời mời ("Tạo Lời mời" → chọn Vai trò → link + mã → bảng chia sẻ), danh sách Lời mời đang chờ kèm hạn và "Thu hồi"; cuối màn: Rời Hộ, Xoá Hộ (Chủ hộ). Người ghi không có nút quản lý Thành viên. FR-4, FR-6, FR-31; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, UJ-1 bước 7)
 UX-DR161: **S22 Chi tiết Thành viên** — Từ S21: đổi Vai trò, xoá Thành viên, "Chuyển quyền Chủ hộ" (Chủ hộ). FR-6; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21)
 UX-DR162: **S23 Cài đặt Hộ** — Hộ › Cài đặt Hộ / Household & members: ngày bắt đầu Kỳ + ngày đầu tuần, Carry-over, bật/tắt Danh mục con, Tiền tệ phụ + tỷ giá. Chủ hộ sửa; Người ghi xem chỉ đọc `[ASSUMPTION]`. FR-11, FR-12, FR-23, FR-54; HV-4, HV-9. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns › Người ghi)
-UX-DR163: **S24 Tài khoản tiền** — Hộ › Tài khoản tiền / Money accounts (màn con của tab Hộ). Biểu đồ tài sản ròng ở đầu, nhóm, tổng, sắp xếp, nhóm "Đã ẩn (N)", lối vào Tài khoản tiền đã xoá ở cuối. Chủ hộ: sắp xếp, tạo/đổi tên nhóm, tạo/sửa; Người ghi/Người xem chỉ xem (trừ Quỹ riêng của mình). Quỹ riêng của người khác không có dòng, không vào tổng. Medium: hai cột. FR-7, FR-10, FR-13; HV-15. Phase P1. Mockup: `mockups/key-money-accounts-mobile.html`. (EXPERIENCE §Danh mục bề mặt, HV-15)
+UX-DR163: **S24 Tài khoản tiền** — Hộ › Tài khoản tiền / Money accounts (màn con của tab Hộ). Biểu đồ tài sản ròng ở đầu, nhóm, tổng, sắp xếp, nhóm "Đã ẩn (N)", lối vào Tài khoản tiền đã xoá ở cuối. Chủ hộ: sắp xếp, tạo/đổi tên nhóm, tạo/sửa; Người ghi/Người xem chỉ xem (trừ Quỹ riêng của mình). Quỹ riêng của người khác không có dòng, không vào tổng. Medium: hai cột. FR-7, FR-10, FR-13; HV-15. Phase P1. Mockup: `mockups/key-money-accounts-mobile.html`. (EXPERIENCE §Danh mục bề mặt, HV-15) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: gốc của tab Tài khoản; "+" và ⋮ trên thanh trên thay nút lớn; hàng tài sản ròng thu gọn (UX-DR440, UX-DR442).
 UX-DR164: **S25 Form Tài khoản tiền** — Mọi loại, kể cả Quỹ và thẻ; chọn loại trước, form đổi theo loại; công tắc "Quỹ nhận mặc định" cho Quỹ riêng. Điểm vào: S24, S29. Màn sửa toàn phần (không bottom-nav). Chủ hộ với mọi loại; Người ghi chỉ Quỹ riêng của mình. FR-7, FR-9, FR-10, FR-11, FR-13, FR-50; HV-3, HV-15, HV-19. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-15, HV-19)
 UX-DR165: **S26 Chi tiết Tài khoản tiền** — Chạm dòng ở S24 hoặc Số dư trên Home. Bộ chuyển Ngày / Tháng / Năm; "Điều chỉnh số dư" (chỉ Chủ hộ). Chuyển khoản vào/ra Quỹ riêng của người khác vẫn tính vào Số dư phía này. FR-7, FR-8; HV-18. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-15, HV-18, UJ-3)
 UX-DR166: **S27 Chi tiết thẻ tín dụng** — Biến thể của S26 cho thẻ: Dư nợ, Số phải trả, nút "Trả", khối Thẻ chỉ đọc, Trả góp đang chạy (Gắn / Sửa / Tất toán sớm), Giao dịch gần đây. FR-9, FR-53; HV-1, HV-15 › S27. Phase P1. Mockup: `mockups/key-credit-card-mobile.html`. (EXPERIENCE §Danh mục bề mặt, HV-15, UJ-3 bước 6–7)
 UX-DR167: **S28 Tài khoản tiền đã xoá** — Lối vào cuối S24 (mobile/desktop); khôi phục được; Chuyển khoản với phía còn dùng vẫn hiện. FR-7; HV-15. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns)
-UX-DR168: **S29 Quỹ** — Hộ › Quỹ / Funds: Quỹ chung + Quỹ riêng của chính mình (không bao giờ Quỹ riêng của người khác); nhóm "Đã lưu trữ (N)"; "Tạo Quỹ" (Chủ hộ: Chung/Riêng; Người ghi: Riêng). Trống: "Chưa có Quỹ" + "Tạo Quỹ". FR-13; HV-19. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-19, §State Patterns)
+UX-DR168: **S29 Quỹ** — Hộ › Quỹ / Funds: Quỹ chung + Quỹ riêng của chính mình (không bao giờ Quỹ riêng của người khác); nhóm "Đã lưu trữ (N)"; "Tạo Quỹ" (Chủ hộ: Chung/Riêng; Người ghi: Riêng). Trống: "Chưa có Quỹ" + "Tạo Quỹ". FR-13; HV-19. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-19, §State Patterns) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: đoạn Quỹ của tab Tài khoản; "+" trên thanh trên, trạng thái trống giữ "Tạo Quỹ" (UX-DR437, UX-DR442).
 UX-DR169: **S30 Danh mục** — Hộ › Danh mục / Categories: hai cấp; tạo, sửa, ẩn, sắp xếp (chế độ Sắp xếp). Chủ hộ quản lý; Người ghi không có nút quản lý. Danh mục con tắt (S23) thì bộ chọn chỉ có cấp cha. FR-12. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt)
 UX-DR170: **S31 Mẫu giao dịch + form Mẫu** — Hộ › Mẫu; *Sửa* trên hàng Mẫu ở Home; desktop Settings › Templates. Form như S11 nhưng số tiền tuỳ chọn; tab Chuyển khoản không có Danh mục. Chủ hộ, Người ghi tạo được. Người khác không chọn được "Quỹ riêng của <tên>" làm Đích `[ASSUMPTION — UX-Q21]`; Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy. FR-16; HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §Quyền riêng tư)
 UX-DR171: **S32 Giao dịch định kỳ** — Hộ › Giao dịch định kỳ / Settings › Recurring: danh sách, form, Lần lặp sắp tới, "Sửa lần này" / "Bỏ qua lần này". Chủ hộ, Người ghi tạo được. Người khác không chọn Quỹ riêng của người khác làm Đích `[ASSUMPTION — UX-Q21]`. FR-17; UJ-5. Phase P1 (nhắc trước ngày là FR-28, P2). Mockup: không. (EXPERIENCE §Danh mục bề mặt, UJ-5)
 UX-DR172: **S33 Thùng rác** — Hộ › Thùng rác / Settings › Trash: Giao dịch đã xoá giữ 30 ngày, mỗi dòng "Còn N ngày để khôi phục"; khôi phục từng dòng hoặc chọn nhiều `[ASSUMPTION]`. FR-14. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §State Patterns)
-UX-DR173: **S34 Cài đặt (theo Người dùng)** — Hộ › Cài đặt / Settings; một danh sách nhóm theo thứ tự: Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại) · Ngôn ngữ · Hiển thị (sáng/tối, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget — chỉ Android, ẩn trên web; "Cỡ chữ" 100–200%) · Nhắc ghi sổ · Xoá gợi ý ghi chú · Dữ liệu (Nhập, Xuất Excel, Xuất JSON) · Giới thiệu & pháp lý (chính sách bảo mật, rút lại đồng ý) · Tài khoản (email đăng nhập, Đăng xuất, Xoá tài khoản). Desktop thêm Templates, Recurring, Trash. Ngôn ngữ, sáng/tối, màu Thu/Chi áp ngay, không tải lại. FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt › Nội dung S34, §Bề mặt kiểu cài đặt, §Responsive & Platform)
+UX-DR173: **S34 Cài đặt (theo Người dùng)** — Hộ › Cài đặt / Settings; một danh sách nhóm theo thứ tự: Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại) · Ngôn ngữ · Hiển thị (sáng/tối, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget — chỉ Android, ẩn trên web; "Cỡ chữ" 100–200%) · Nhắc ghi sổ · Xoá gợi ý ghi chú · Dữ liệu (Nhập, Xuất Excel, Xuất JSON) · Giới thiệu & pháp lý (chính sách bảo mật, rút lại đồng ý) · Tài khoản (email đăng nhập, Đăng xuất, Xoá tài khoản). Desktop thêm Templates, Recurring, Trash. Ngôn ngữ, sáng/tối, màu Thu/Chi áp ngay, không tải lại. FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt › Nội dung S34, §Bề mặt kiểu cài đặt, §Responsive & Platform) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: mở từ ⚙ › Cài đặt (desktop: Hộ và Cài đặt › Cài đặt); mỗi mục là `settings-row`; Mẫu, Định kỳ, Thùng rác không còn trong Cài đặt trên desktop (UX-DR441, UX-DR443).
 UX-DR174: **S35 Trình nhập** — Cài đặt › Nhập / Settings › Import; nguồn Money Manager hoặc Excel theo mẫu: xem trước, ánh xạ, dòng lỗi, tiến độ, danh sách việc khai lại. Chỉ Chủ hộ thấy mục Nhập `[ASSUMPTION]`. Cần mạng (nút tắt kèm lý do khi offline). FR-30, FR-57; UJ-1, HV-2, HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-2, §State Patterns › Nhập file)
 UX-DR175: **S36 Hộp thoại đăng xuất** — Cài đặt › Tài khoản › Đăng xuất (mobile); Settings / menu người dùng cuối sidebar (desktop). Nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ"; không bao giờ âm thầm xoá thay đổi chưa đồng bộ. FR-1. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns, §Đồng bộ & offline)
-UX-DR176: **S37 Luồng xoá tài khoản (hai bước)** — Cài đặt › Tài khoản › Xoá tài khoản, tối đa 3 chạm từ Home (Hộ › Cài đặt › Xoá tài khoản); desktop ở Settings. FR-31, CR-1, CR-10; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21)
+UX-DR176: **S37 Luồng xoá tài khoản (hai bước)** — Cài đặt › Tài khoản › Xoá tài khoản, tối đa 3 chạm từ Home (Hộ › Cài đặt › Xoá tài khoản); desktop ở Settings. FR-31, CR-1, CR-10; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: 3 chạm là ⚙ › Cài đặt › Xoá tài khoản; desktop ở Hộ và Cài đặt › Cài đặt (UX-DR443).
 UX-DR177: **S38 Widget Android: ghi nhanh** — Màn hình chính Android; không có trên web/desktop. Nút Chi, Thu, Chuyển khoản nội bộ + hàng Mẫu tuỳ chọn. Người xem / Người ghi tạm khoá: không có nút ghi. FR-22; HV-14. Phase P1 (Android; widget iOS P3). Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-14)
 UX-DR178: **S39 Widget Android: tổng** — Màn hình chính Android: Thu, Chi, Còn lại của Kỳ hiện tại theo quyền xem; không hiện Quỹ riêng của người khác; khoá app bật → không hiện số. FR-22; HV-14. Phase P1 (Android). Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-14)
 UX-DR179: **S40 Thông báo nhắc ghi sổ** — Thông báo hệ thống (Android) / thông báo trình duyệt (web); chạm → S11 (qua S6 nếu khoá bật); không chứa số tiền, tên Tài khoản tiền/Quỹ. Chủ hộ, Người ghi. FR-56; HV-13. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-13)
@@ -1346,7 +1346,7 @@ UX-DR179: **S40 Thông báo nhắc ghi sổ** — Thông báo hệ thống (Andr
 
 UX-DR180: Mọi thành phần tương tác có vùng chạm ≥ 48dp và hiện `{components.focus-ring}` khi nhận tiêu điểm bàn phím. (EXPERIENCE §Component Patterns)
 UX-DR181: `top-app-bar` (mobile): màn cấp 1 có household-switcher + chip Vai trò (chip xuống dòng ở cỡ chữ lớn); màn con có nút quay lại + tiêu đề, không có switcher; S11 có ✕ + tiêu đề "Giao dịch mới" hoặc "Mẫu: <tên Mẫu>" khi mở từ Mẫu. (EXPERIENCE §Component Patterns)
-UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns)
+UX-DR182: `bottom-nav`: 5 ô, ô giữa [+]; chạm tab đang mở → cuộn về đầu `[ASSUMPTION]`; thay bằng batch-action-bar khi đang chọn nhiều; Người xem 4 ô; mục đang chọn đọc "đã chọn". (EXPERIENCE §Component Patterns) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: ô thứ năm là Tài khoản; đọc "Tài khoản, tab 5 trên 5" (UX-DR442).
 UX-DR183: `sidebar-nav` (expanded): là landmark điều hướng; mục đang mở có `aria-current`; dưới household-switcher là nút "+ Ghi giao dịch" (UX-DR423); cuối có "N thay đổi chờ đồng bộ" (ẩn khi 0) + người dùng (menu: Đăng xuất, Phím tắt). (EXPERIENCE §Component Patterns)
 UX-DR184: `fab-record`: mở S11 tab Chi, ngày giờ = bây giờ, Tài khoản tiền = lần dùng gần nhất `[ASSUMPTION]`; không hiện với Người xem. (EXPERIENCE §Component Patterns)
 UX-DR185: `role-chip`: chỉ đọc; nói vì sao một nút không có (FR-5); đổi ngay khi Vai trò đổi. (EXPERIENCE §Component Patterns)
@@ -1414,7 +1414,7 @@ UX-DR240: Sắp xếp (Tài khoản tiền, nhóm, Danh mục): chế độ "S�
 UX-DR241: Lọc và tìm: ô tìm theo ghi chú (cả Ghi chú theo ngày); chip theo AND; tổng của kết quả cập nhật ngay; bộ lọc giữ khi chuyển cách xem trong Sổ, không giữ khi rời Sổ `[ASSUMPTION]`. (EXPERIENCE §Interaction Primitives › Lọc và tìm; FR-25)
 UX-DR242: Điều hướng thời gian: period-selector lùi/tiến, không vuốt ngang đổi Kỳ; Lịch: chạm ngày → Ngày ở ngày đó; Tuần/Tháng: chạm dòng → Ngày lọc theo khoảng đó. (EXPERIENCE §Interaction Primitives › Điều hướng thời gian)
 UX-DR243: Không dùng: kéo để làm mới (dữ liệu tự cập nhật, NFR-2); vuốt dòng để xoá `[ASSUMPTION]`; chuông thông báo trong app (nhắc định kỳ và cảnh báo Ngân sách là P2, FR-28, FR-29); hoạt ảnh chúc mừng. (EXPERIENCE §Interaction Primitives › Không dùng)
-UX-DR244: Desktop — bố cục bàn phím: landmark điều hướng (sidebar), nội dung chính, vùng phụ là ngăn form; Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục điều hướng; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới; `book-header-actions`, UX-DR424) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả"; thứ tự đọc trùng thứ tự hiển thị. (EXPERIENCE §Interaction Primitives › Bàn phím trên desktop)
+UX-DR244: Desktop — bố cục bàn phím: landmark điều hướng (sidebar), nội dung chính, vùng phụ là ngăn form; Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục điều hướng; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới; `book-header-actions`, UX-DR424) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng → dải "Tổng của kết quả"; thứ tự đọc trùng thứ tự hiển thị. (EXPERIENCE §Interaction Primitives › Bàn phím trên desktop) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.14: thứ tự trong Book: nút đầu trang → khoảng → ô tìm → "Bộ lọc (n)" → chip đang lọc → dải tổng / thẻ theo Tài khoản tiền → thanh chọn nhiều → bảng; dải "Tổng của kết quả" ở trên bảng (UX-DR433). Từ Story 4.15: Home hai cột đọc hết cột trái rồi cột phải (UX-DR435).
 UX-DR245: Desktop — `book-table`: bảng dữ liệu thật có tiêu đề cột; **một** điểm Tab vào bảng; ↑/↓ giữa hàng; Home/End hàng đầu/cuối; PageUp/PageDown; tiêu điểm theo cả hàng, hàng đọc thành một câu, ô đọc kèm tiêu đề cột khi duyệt theo ô; Space bật/tắt ô chọn; Enter mở S12 trong ngăn bên; Esc bỏ chọn tất cả; ô chọn ở tiêu đề chọn các hàng đã tải và đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
 UX-DR246: Desktop — batch-action-bar xuất hiện ngay trên bảng khi ≥ 1 hàng được chọn; Shift+Tab từ bảng tới nó; đọc "Đã chọn N". (EXPERIENCE §Bàn phím trên desktop)
 UX-DR247: Desktop — chip lọc: Enter/Space mở menu, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip; ✕ là nút riêng "Xoá bộ lọc <trường>". (EXPERIENCE §Bàn phím trên desktop)
@@ -1490,7 +1490,7 @@ UX-DR307: Lịch: mỗi ô ngày là một mục ("Thứ Ba, 24 tháng 11: Thu 5
 UX-DR308: Quỹ riêng đọc: người khác "Quỹ riêng của Lan, ẩn tên Quỹ và số dư"; bộ chọn Đích "… tiền vào Quỹ nhận mặc định của Lan"; chủ Quỹ "<tên Quỹ>, Quỹ riêng, chỉ bạn thấy"; biểu tượng khoá là trang trí. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
 UX-DR309: Biểu đồ: đọc dòng tóm tắt; "Xem dạng bảng" mở bảng đọc được; breakdown hai cấp báo "đã mở"/"đã gập". (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
 UX-DR310: Thông báo trạng thái lịch sự, không cướp tiêu điểm: sau Lưu ("Đã lưu Chi 392.000 đồng trên máy này, chờ đồng bộ" / online "Đã lưu Chi 392.000 đồng"); mất/có mạng (một lần); "N Giao dịch khớp" sau khi lọc ổn định; "Đã chọn N"; tiến độ nhập theo mốc; lỗi biểu thức sau khi ngừng gõ; thay đổi bị từ chối / không được giữ (một lần); "N Giao dịch chờ đồng bộ" chỉ đọc khi N đổi sau một lần lưu hoặc về 0. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
-UX-DR311: Heading và landmark: Home "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây"; Báo cáo › tab Báo cáo "Tóm tắt", "Biểu đồ", "Chi tiết theo <tab>"; tab Xu hướng: tiêu đề biểu đồ; tab Ngân sách "Ngân sách so với thực chi"; Sổ: mỗi tiêu đề nhóm ngày; S24: mỗi tiêu đề nhóm; desktop landmark điều hướng / nội dung / ngăn bên. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
+UX-DR311: Heading và landmark: Home "Kỳ này", "Ghi nhanh", "Mẫu giao dịch", "Số dư", "Giao dịch gần đây"; Báo cáo › tab Báo cáo "Tóm tắt", "Biểu đồ", "Chi tiết theo <tab>"; tab Xu hướng: tiêu đề biểu đồ; tab Ngân sách "Ngân sách so với thực chi"; Sổ: mỗi tiêu đề nhóm ngày; S24: mỗi tiêu đề nhóm; desktop landmark điều hướng / nội dung / ngăn bên. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.13–4.16: Home "Kỳ này" (dòng đầu Period card), "Ghi nhanh", "Mẫu giao dịch", "Giao dịch gần đây", "Số dư"; "Tóm tắt" của Báo cáo chỉ trong semantics của `summary-strip` (UX-DR428, UX-DR434, UX-DR436).
 UX-DR312: Ở bản tiếng Anh, chuỗi tiếng Việt hiện thay chỗ chưa dịch mang mã `vi` trong semantics; dữ liệu người dùng đọc bằng giọng của Ngôn ngữ giao diện (giới hạn chấp nhận). (EXPERIENCE §Accessibility Floor › Ngôn ngữ của từng phần)
 UX-DR313: Điều khiển bị tắt (Lưu, ⇄, ô chọn, Nhập offline, công tắc nhắc trên iPhone web) vẫn nhận tiêu điểm và đọc lý do làm gợi ý; mọi trường có nhãn hiện cố định, nhãn đọc trùng chữ hiện. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
 UX-DR314: Thứ tự tiêu điểm theo thứ tự đọc; S11: loại → số tiền → Danh mục → Tài khoản tiền → ngày → ghi chú → Tag/Ảnh → trường điều kiện → Lưu. Focus-ring hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
@@ -1552,19 +1552,19 @@ UX-DR360: **HV-8 Xu hướng** (FR-24): tab Xu hướng — mỗi Kỳ một nh�
 UX-DR361: **HV-9 Carry-over** (FR-54; vị trí A): S23 công tắc "Chuyển số dư sang Kỳ sau" (Chủ hộ, mặc định tắt); bật/tắt → hộp thoại nói các cách xem sổ sẽ tính lại; khi bật **chỉ** vào Sổ › Ngày (carry-over-row đầu Kỳ), Lịch, Tổng kết; **không** vào Báo cáo, Ngân sách, Sổ › Tuần/Tháng, "Tổng của kết quả", thẻ theo Tài khoản tiền S14, màn Tài khoản tiền (luôn Số dư luỹ kế); Period card Home và widget tổng không gồm `[ASSUMPTION — UX-Q18]`. (EXPERIENCE HV-9)
 UX-DR362: **HV-10 Ghi chú theo ngày** (FR-55): Chủ hộ, Người ghi; tạo từ ô ngày (Lịch, qua menu của ô) hoặc nút "Tạo" ở Notes `[Vuong xác nhận 08/12: điểm vào]`, sửa bằng cách chạm `day-note-card`; không tạo từ tiêu đề ngày (từ Story 4.12 chạm tiêu đề ngày là ghi Giao dịch, UX-DR426) `[Vuong xác nhận 08/12]`; S15: ngày, nội dung, màu tuỳ chọn (sáu màu `accentPalette` thành hàng ô tròn, mỗi ô có nhãn đọc tên màu, kèm "Không màu" `[Vuong xác nhận 08/12]`); một ngày nhiều ghi chú; ghi offline được, có pill `[Vuong xác nhận 08/12: pill]`; cả Hộ thấy; tìm kiếm Sổ tìm cả ghi chú này. (EXPERIENCE HV-10)
 UX-DR363: **HV-11 Ngân sách — xem** (FR-26; vị trí D): tab Ngân sách theo period-selector; thứ tự: dòng tóm tắt bằng chữ ("1 Danh mục vượt Ngân sách: Ăn uống, vượt 600.000 ₫") → hàng tổng Ngân sách (tổng đã chi / tổng hạn mức) → mỗi Danh mục có Ngân sách một budget-bar ("đã chi / hạn mức" + "Còn X"/"Vượt X") → Danh mục chưa có Ngân sách ghi "Chưa đặt", không thanh → chú thích "Không gồm Quỹ riêng của người khác" → "Xem dạng bảng"; mọi Thành viên xem theo quyền xem. Mockup `mockups/key-budget-mobile.html`. (EXPERIENCE HV-11)
-UX-DR364: **HV-11 Ngân sách — thực chi, đặt/sửa, Kỳ mới** (FR-26): thực chi = tổng Chi của Danh mục ở tab Báo cáo cùng khoảng; công tắc "Loại Giao dịch điều chỉnh" ở tab Báo cáo cũng áp cho tab Ngân sách, khi bật ghi "Đã loại Giao dịch điều chỉnh". Chủ hộ: "Sửa Ngân sách" (ẩn với người khác) → chọn Danh mục (danh sách, chạm một hàng `[ASSUMPTION]`) → màn con toàn phần (quay lại + "Ngân sách <Danh mục>", không bottom-nav): Danh mục, Kỳ, amount-input + bàn phím số (dòng kết quả trung tính), dòng "Sao từ Kỳ trước: X", nút "Lưu · X". Kỳ mới tự sao từ Kỳ trước, hiện "Sao từ Kỳ trước", sửa được. Sổ › Tổng kết hiện bản rút gọn; không có cảnh báo vượt (FR-29 là P2). (EXPERIENCE HV-11)
+UX-DR364: **HV-11 Ngân sách — thực chi, đặt/sửa, Kỳ mới** (FR-26): thực chi = tổng Chi của Danh mục ở tab Báo cáo cùng khoảng; công tắc "Loại Giao dịch điều chỉnh" ở tab Báo cáo cũng áp cho tab Ngân sách, khi bật ghi "Đã loại Giao dịch điều chỉnh". Chủ hộ: "Sửa Ngân sách" (ẩn với người khác) → chọn Danh mục (danh sách, chạm một hàng `[ASSUMPTION]`) → màn con toàn phần (quay lại + "Ngân sách <Danh mục>", không bottom-nav): Danh mục, Kỳ, amount-input + bàn phím số (dòng kết quả trung tính), dòng "Sao từ Kỳ trước: X", nút "Lưu · X". Kỳ mới tự sao từ Kỳ trước, hiện "Sao từ Kỳ trước", sửa được. Sổ › Tổng kết hiện bản rút gọn; không có cảnh báo vượt (FR-29 là P2). (EXPERIENCE HV-11) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.16: nút chữ "Sửa" cạnh period-selector thay "Sửa Ngân sách" đầu màn; "Loại Giao dịch điều chỉnh" trong menu ⋮ của Báo cáo (UX-DR437).
 UX-DR365: **HV-12 Ảnh** (FR-19): S11 chip "Ảnh" → chụp hoặc chọn nhiều; hàng photo-thumb, xoá từng ảnh trước khi lưu; S12: chạm ảnh → xem toàn màn có nút Trước / Sau, nhãn "Ảnh 2 trên 5" (vuốt cũng được), "Lưu về máy", "Đóng"; mọi Thành viên xem được. (EXPERIENCE HV-12)
 UX-DR366: **HV-13 Nhắc ghi sổ hằng ngày** (FR-56): Cài đặt › Nhắc ghi sổ: công tắc (mặc định tắt) + giờ, theo Người dùng và thiết bị, chỉ Chủ hộ, Người ghi; chạm thông báo → S11 (qua S6 nếu khoá bật); nội dung không có số tiền, tên Tài khoản tiền/Quỹ. Android: thông báo cục bộ, chạy cả khi mất mạng, xin quyền khi bật. Web: xin quyền trình duyệt, chú thích "Có thể trễ hoặc không tới; cần mạng lúc đến giờ"; iPhone chưa thêm vào màn hình chính: công tắc tắt, lý do đọc được (iOS 16.4+). (EXPERIENCE HV-13)
 UX-DR367: **HV-14 Widget ghi nhanh (S38)** (FR-22): nút Chi, Thu, Chuyển khoản nội bộ; tuỳ chọn hàng Mẫu (tối đa 4 `[ASSUMPTION]`); kích thước 4×1 (chỉ nút), 4×2 (có Mẫu) `[ASSUMPTION]`; nút → S11 đúng tab; Mẫu → S11 điền sẵn, Lưu bật nếu Mẫu có số tiền, không lưu thẳng từ widget `[ASSUMPTION — UX-Q10]`; khoá app bật → nút ghi mở form sau khi mở khoá; Người xem, Người ghi tạm khoá: không có nút ghi (chỉ tên app + "Chỉ xem"). (EXPERIENCE HV-14)
 UX-DR368: **HV-14 Widget tổng (S39)** (FR-22): Thu, Chi, Còn lại của Kỳ hiện tại theo quy tắc tổng FR-25 (gồm ngoại lệ FR-50) và quyền xem FR-13, dòng Kỳ, không gồm Carry-over `[ASSUMPTION — UX-Q18]`; kích thước 2×1, 4×1 `[ASSUMPTION]`; chạm → Home; khoá app bật → không hiện số, "Mở khoá để xem". Chung hai widget: độ trong suốt ở Cài đặt › Hiển thị; nhãn đọc từng nút ("Ghi Chi"); không hiện Quỹ riêng của người khác; không có trên web (mục độ trong suốt ẩn trên web). Kiểu widget thứ ba của MM: UX-Q10. (EXPERIENCE HV-14)
-UX-DR369: **HV-15 S24 Tài khoản tiền** (FR-7, FR-10; vị trí C, G): màn con của tab Hộ; net-worth-chart ở đầu; nhóm thu gọn/mở theo Người dùng; mỗi tài khoản tên, dòng loại, Số dư (âm có `−` + màu Chi, kể cả tổng nhóm); tắt "Tính vào tổng" → tag "Không tính vào tổng", không cộng vào tổng; bật Chuyển khoản tính như Chi → tag "Tính như Chi"; thẻ ghi nợ không có Số dư riêng, dòng phụ "Trừ vào <tài khoản liên kết>" `[ASSUMPTION]`; Chủ hộ: "Sắp xếp", tạo/đổi tên nhóm; cuối màn: nhóm "Đã ẩn (N)" (mặc định thu gọn) rồi lối vào S28. (EXPERIENCE HV-15)
+UX-DR369: **HV-15 S24 Tài khoản tiền** (FR-7, FR-10; vị trí C, G): màn con của tab Hộ; net-worth-chart ở đầu; nhóm thu gọn/mở theo Người dùng; mỗi tài khoản tên, dòng loại, Số dư (âm có `−` + màu Chi, kể cả tổng nhóm); tắt "Tính vào tổng" → tag "Không tính vào tổng", không cộng vào tổng; bật Chuyển khoản tính như Chi → tag "Tính như Chi"; thẻ ghi nợ không có Số dư riêng, dòng phụ "Trừ vào <tài khoản liên kết>" `[ASSUMPTION]`; Chủ hộ: "Sắp xếp", tạo/đổi tên nhóm; cuối màn: nhóm "Đã ẩn (N)" (mặc định thu gọn) rồi lối vào S28. (EXPERIENCE HV-15) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: gốc của tab Tài khoản; nút tạo/sắp xếp trên thanh trên; tài sản ròng thu gọn (UX-DR440, UX-DR442).
 UX-DR370: **HV-15 S25 form Tài khoản tiền và xoá** (FR-7, FR-9, FR-10, FR-50): chọn loại trước, form đổi theo loại: thẻ tín dụng (Tài khoản thanh toán, ngày chốt sao kê, ngày thanh toán); thẻ ghi nợ (tài khoản liên kết); tiết kiệm/bảo hiểm/đầu tư/khoản vay (Chuyển khoản tính như Chi); Quỹ (Chung/Riêng). Trường chung: tên, tiền tệ, số dư ban đầu, nhóm, Tính vào tổng, Ẩn. Xoá: hộp thoại nêu số Giao dịch bị ảnh hưởng + danh sách Tài khoản tiền có Chuyển khoản với nó; sau xoá khôi phục được ở S28. (EXPERIENCE HV-15)
 UX-DR371: **HV-15 S26 chi tiết và quyền** (FR-7): bộ chuyển Ngày / Tháng / Năm: Giao dịch, tổng vào, tổng ra, Số dư cuối mỗi khoảng; thẻ tín dụng → S27. Người ghi, Người xem: xem S24/S26, không có nút tạo/sửa (trừ Quỹ riêng của mình). (EXPERIENCE HV-15)
 UX-DR372: **HV-15 S27 chi tiết thẻ tín dụng** (FR-9, FR-53): màn con (quay lại + tên thẻ; bottom-nav giữ tab cha); thứ tự: **Dư nợ** (mọi Chi chưa trả gồm phần Trả góp chưa đến hạn, có dòng giải thích) → **Số phải trả** của Chu kỳ sao kê đã chốt (giải thích: chu kỳ, phần Chi + phần Trả góp đến hạn, hạn trả) → nút chính "Trả <Số phải trả> từ <Tài khoản thanh toán>" + dòng "Mở Chuyển khoản … Sửa được số tiền trước khi lưu." → khối **Thẻ** chỉ đọc (sửa ở S25) → **Trả góp đang chạy** (nút "Gắn Trả góp"; mỗi khoản: tên, Danh mục · ngày mua · n phần × số tiền, "đã trả x/n · Còn lại X trên Y", "Sửa", "Tất toán sớm") → **Giao dịch gần đây** của thẻ. Dư nợ và Số phải trả không dấu, chữ trung tính; Số dư thẻ ở S24 vẫn là số âm. Mockup `mockups/key-credit-card-mobile.html`. (EXPERIENCE HV-15)
 UX-DR373: **HV-16 Tự hoàn thành ghi chú** (FR-16): gõ ≥ 1 ký tự `[ASSUMPTION]` → tối đa 5 gợi ý từ ghi chú đã dùng (không gồm Quỹ riêng của người khác); chạm hoặc Enter → điền; số gợi ý được đọc ("3 gợi ý"); Cài đặt › "Xoá gợi ý ghi chú" → hộp thoại → chỉ áp cho người đó. (EXPERIENCE HV-16)
 UX-DR374: **HV-17 Chuyển khoản vào Quỹ riêng của người khác** (FR-13): S11 tab Chuyển khoản, bộ chọn Đích có nhóm "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng; không có ở Nguồn; tiền vào Quỹ nhận mặc định; sau lưu dòng "Techcombank → Quỹ riêng của Lan"; ⇄ tắt; chủ Quỹ thấy tên Quỹ thật; quyền sửa/xoá theo §11. (EXPERIENCE HV-17)
 UX-DR375: **HV-18 Điều chỉnh số dư** (FR-8, FR-10): S26 › "Điều chỉnh số dư" (chỉ Chủ hộ; cũng dùng cập nhật giá trị bất động sản, đầu tư); amount-input nhập số dư thực tế, hiện trước "Chênh lệch: +/− X" và Số dư mới; xác nhận tạo một Giao dịch điều chỉnh ngày hôm nay `[ASSUMPTION ngày]`, dòng có tag "Điều chỉnh". (EXPERIENCE HV-18)
-UX-DR376: **HV-18 Công tắc loại Giao dịch điều chỉnh** (FR-8): tab Báo cáo có công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi" ngay dưới thẻ tóm tắt, mặc định tắt; phạm vi `[ASSUMPTION]`: tóm tắt, breakdown, tab Xu hướng và thực chi tab Ngân sách; không đổi Sổ, Home, widget; khi bật chú thích thêm "Đã loại Giao dịch điều chỉnh"; theo phiên xem `[ASSUMPTION]`. (EXPERIENCE HV-18)
+UX-DR376: **HV-18 Công tắc loại Giao dịch điều chỉnh** (FR-8): tab Báo cáo có công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi" ngay dưới thẻ tóm tắt, mặc định tắt; phạm vi `[ASSUMPTION]`: tóm tắt, breakdown, tab Xu hướng và thực chi tab Ngân sách; không đổi Sổ, Home, widget; khi bật chú thích thêm "Đã loại Giao dịch điều chỉnh"; theo phiên xem `[ASSUMPTION]`. (EXPERIENCE HV-18) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.16: là mục có dấu check trong menu ⋮ của Báo cáo, không còn công tắc dưới thẻ tóm tắt; khi bật `scope-note` thêm dòng (UX-DR437, UX-DR429).
 UX-DR377: **HV-19 Tạo Quỹ riêng** (FR-13, FR-5): S29 › "Tạo Quỹ" → S25 loại = Quỹ; Chủ hộ chọn Chung hoặc Riêng, Người ghi chỉ Riêng; form: tên, tiền tệ, số dư ban đầu, nhóm (mặc định "Quỹ"), công tắc "Quỹ nhận mặc định" (bật sẵn nếu là Quỹ riêng đầu tiên), dòng giải thích quyền riêng tư `[ASSUMPTION câu chữ]`; sau tạo hiện ở S29, S24, bộ chọn S11 chỉ của chủ Quỹ, với private-fund-badge biến thể chủ Quỹ; nạp tiền = Chuyển khoản vào Quỹ; lưu trữ từ S25, bỏ lưu trữ ở nhóm "Đã lưu trữ" của S29. (EXPERIENCE HV-19)
 UX-DR378: **HV-20 Khai lại sau khi nhập** (FR-30, FR-7, FR-9, FR-13, FR-16): màn kết thúc S35 liệt kê việc cần khai lại, mỗi mục liên kết tới đúng màn: cài đặt thẻ (S25), Tính vào tổng (S25), Chuyển khoản tính như Chi (S25), Trả góp đang chạy (HV-1 › Gắn), Giao dịch định kỳ (S32), Ngân sách (S18), Ghi chú theo ngày (Sổ), ảnh, Mẫu (S31); tự đánh dấu mục đã làm khi màn đích được lưu `[ASSUMPTION]`; xem lại sau này: UX-Q7. (EXPERIENCE HV-20)
 UX-DR379: **HV-21 Đổi Vai trò, xoá Thành viên, chuyển quyền Chủ hộ** (FR-6): S22 (Chủ hộ): hộp thoại nêu hậu quả; Giao dịch của người bị xoá giữ tên Người tạo; "Chuyển quyền Chủ hộ" → xác nhận; Vai trò mới của Chủ hộ cũ là Người ghi `[ASSUMPTION]`. (EXPERIENCE HV-21)
@@ -1602,7 +1602,7 @@ UX-DR401: **UJ-2 Lan ghi tiền đi chợ dưới hầm không có sóng** (web 
 UX-DR402: **UJ-2 ngoại lệ**: Minh và Lan cùng sửa khi cả hai offline → bản sửa muộn hơn được giữ; người kia thấy "Bản sửa của bạn không được giữ", S12 › Lịch sử sửa có cả hai phiên bản; app tự khoá khi đang gõ → mở khoá xong form còn nguyên. (EXPERIENCE §Key Flows › UJ-2)
 UX-DR403: **UJ-3 Minh đối chiếu cuối kỳ trên laptop** — chuỗi: (1) Book (S14), chip Tài khoản tiền = Techcombank, Kỳ 05/11 – 04/12 → (2) thẻ tóm tắt Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra · Số dư cuối + bảng theo ngày → (3) so từng dòng với sao kê bằng ↑/↓, thấy thiếu khoản 2 triệu sang MoMo ngày 27/11 → (4) "Chuyển khoản" → ngăn form: Nguồn Techcombank, Đích MoMo, 2.000.000 ₫, mở Phí 3.300 ₫ (Danh mục "Phí"), đặt ngày 27/11 → Lưu → (5) hàng mới đúng thứ tự ngày, nhận tiêu điểm, có pill tới khi đồng bộ, hiện "Phí −3.300 ₫", thẻ tóm tắt tính lại (phí vào Chi Techcombank) → (6) Money accounts → S27: Dư nợ, Số phải trả của chu kỳ đã chốt gồm phần Trả góp "đã trả 3/6" → (7) "Trả 2.500.000 ₫ từ Techcombank" → S11 tab Chuyển khoản, Nguồn = Tài khoản thanh toán, Đích = thẻ, số tiền = Số phải trả, sửa được → Lưu → (8) Chuyển khoản 5.000.000 ₫ Techcombank → "Quỹ chi tiêu nhà" → (9) S16: breakdown Danh mục có dòng mang tên tài khoản bảo hiểm (Tính như Chi) và dòng "Phí", breakdown Quỹ (Thu · Chi · Nạp vào · Rút ra), rồi S18 → (10) Số dư khớp ngân hàng, ví, sao kê thẻ; tổng Chi không đếm trùng → (11) S19 → CSV, Kỳ này → lưu file; ngày 5 Kỳ mới tự bắt đầu. Mockup: `key-book-desktop.html`, `key-record-form-transfer-mobile.html`, `key-credit-card-mobile.html`, `key-period-report-mobile.html`, `key-budget-mobile.html`. (EXPERIENCE §Key Flows › UJ-3)
 UX-DR404: **UJ-3 ngoại lệ**: Số dư vẫn lệch mà không tìm ra dòng thiếu → Chủ hộ dùng Điều chỉnh số dư (HV-18); đang offline → vẫn ghi được, dòng mới có pill. (EXPERIENCE §Key Flows › UJ-3)
-UX-DR405: **UJ-5 Lan không quên tiền học của Bin** (Người ghi, điện thoại) — chuỗi: (1) Hộ › Giao dịch định kỳ (S32) → "Tạo" → tab Chi 3.000.000 ₫, "Giáo dục › Học phí", Techcombank, ghi chú "Học phí Bin", lặp mỗi 1 tháng vào ngày 10, cách hiện "vào đúng ngày" → Lưu → (2) không có nhắc ngày 9 ở P1 (FR-28 là P2) → (3) tháng 5 mở S32 › Lần lặp sắp tới → dòng tháng 6 → (4) chạm → "Bỏ qua lần này" → hộp thoại "Chỉ bỏ lần 10/06; chuỗi giữ nguyên" → xác nhận → (5) báo cáo tháng 6 không có học phí; lần tháng 7 vẫn trong danh sách sắp tới và tự xuất hiện trong sổ. (EXPERIENCE §Key Flows › UJ-5)
+UX-DR405: **UJ-5 Lan không quên tiền học của Bin** (Người ghi, điện thoại) — chuỗi: (1) Hộ › Giao dịch định kỳ (S32) → "Tạo" → tab Chi 3.000.000 ₫, "Giáo dục › Học phí", Techcombank, ghi chú "Học phí Bin", lặp mỗi 1 tháng vào ngày 10, cách hiện "vào đúng ngày" → Lưu → (2) không có nhắc ngày 9 ở P1 (FR-28 là P2) → (3) tháng 5 mở S32 › Lần lặp sắp tới → dòng tháng 6 → (4) chạm → "Bỏ qua lần này" → hộp thoại "Chỉ bỏ lần 10/06; chuỗi giữ nguyên" → xác nhận → (5) báo cáo tháng 6 không có học phí; lần tháng 7 vẫn trong danh sách sắp tới và tự xuất hiện trong sổ. (EXPERIENCE §Key Flows › UJ-5) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: bước (1) đi ⚙ › Giao dịch định kỳ.
 UX-DR406: **UJ-5 ngoại lệ**: đổi số tiền chỉ một lần → "Sửa lần này", chuỗi không đổi; bỏ qua cũng làm được từ dòng "Sắp tới" trong Sổ khi cách hiện là "từ đầu Kỳ" `[ASSUMPTION]`. UJ-4 và UJ-6 là P3, không thuộc spine. (EXPERIENCE §Key Flows › UJ-5)
 UX-DR407: **category-icon.** Icon Danh mục Phosphor duotone trong vòng tròn 40px `surface-container-high`, glyph 22, nét chính `on-surface-variant`, lớp phụ `primary` 0.20 [ASSUMPTION]; chưa có icon hoặc khoá lạ → chữ cái đầu; Chuyển khoản → `swap_horiz` trên `surface-container-highest`. (DESIGN §Components "Nền chung")
 UX-DR408: **category-icon-picker.** Hàng "Icon" trong form Danh mục (S30) mở sheet lưới 6/8 cột icon tuyển sẵn chia nhóm, ô 48, ô chọn viền `primary` + `check`, ô "Không icon", ô tìm (vi, en), nhãn trình đọc màn hình cho từng ô. (DESIGN §Components)
@@ -1625,6 +1625,23 @@ UX-DR424: **Nút đầu trang Book (desktop)** — `book-header-actions` (S14, e
 UX-DR425: **Tiêu đề ngày kiểu Money Manager** — `day-group-header` (Sổ › Ngày, danh sách ngày dưới Lịch, S26, S27): một hàng cao ≥ 48, padding `space-sm space-md`; trái: số ngày `headline-lg` (`on-surface`, hôm nay `primary`), chip thứ viết tắt `label-sm` bo `rounded.sm` (vi CN, T2…T7; en Sun, Mon…Sat) — Chủ nhật `error-container` / `on-error-container`, Thứ Bảy `primary-fixed` / `on-primary-fixed-variant` (theo chủ đề màu), ngày thường `surface-container-highest` / `on-surface-variant` —, tháng.năm `body-sm` `on-surface-variant` ("11.2026"), "Hôm nay" `label-md` `primary` khi là hôm nay; phải: Thu rồi Chi `label-md` tabular-nums có dấu cả khi 0, màu theo cặp Người dùng chọn (`income-text`, `expense-text`), căn phải và thẳng cột số tiền của `transaction-row`; biến thể S26/S27: Tiền vào / Tiền ra + "Số dư cuối ngày" `body-sm`; ở hẹp / chữ lớn cụm tổng xuống dòng, không cắt; không token màu hay typography mới; ngoài phạm vi: gom hàng của ngày vào một thẻ. (DESIGN `day-group-header`; EXPERIENCE §Component Patterns; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
 UX-DR426: **Chạm tiêu đề ngày để ghi** — với Thành viên được ghi, chạm cả tiêu đề ngày hoặc Enter/Space mở S11 (expanded: `record-form-panel`) tab Chi, `occurred_on` = ngày đó, `occurred_at` = ngày đó + giờ phút hiện tại (chỉ để sắp xếp); icon `add_circle` 20 `primary` cuối cụm trái `[Vuong xác nhận 08/12: vị trí]`; hover/nhấn nền `surface-container-low`, tiêu điểm `focus-ring`; tiêu đề vẫn là heading và thêm vai trò nút, hành động "Ghi giao dịch ngày 28/11/2026"; đóng form → tiêu điểm về tiêu đề; Người xem, Người ghi tạm khoá: chỉ heading, không icon, không chạm; không mở S15 Ghi chú theo ngày; S14 (`book-table`) không có tiêu đề ngày nên không có lối này. Theo Money Manager (FR-25). (EXPERIENCE §Component Patterns, §S11, §Accessibility Floor; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
 UX-DR427: **Điền sẵn Tài khoản tiền ở S26/S27** — mọi lối ghi trong chi tiết Tài khoản tiền (S26, gồm Quỹ; S27 thẻ tín dụng): [+] (compact/medium), "+ Ghi giao dịch" trên sidebar (expanded, UX-DR423), tiêu đề ngày (UX-DR426) mở S11 với Tài khoản tiền đó: Chi/Thu là Tài khoản tiền của Giao dịch, Chuyển khoản là Nguồn (Đích trống); tiêu đề ngày điền thêm ngày; Tài khoản tiền đã ẩn / Quỹ đã lưu trữ: không điền, form mở với mặc định, không thông báo `[Vuong xác nhận 08/12]`; Sổ đang lọc theo Tài khoản tiền không điền `[Vuong xác nhận 08/12]`; mở có điền sẵn không mở bản nháp đang giữ, như Mẫu `[Vuong xác nhận 08/12]`; `openRecordForm` thêm `date`, `accountId`, route trong app thêm query `date`, `account`; lối vào từ ngoài app (AD-28) không đổi. Theo Money Manager (FR-7, FR-11). (EXPERIENCE §S11 › Điền sẵn theo ngữ cảnh, HV-15; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
+UX-DR428: **summary-strip** (Story 4.13, 4.14, 4.16, 4.18) — một hàng Thu · Chi · Còn lại thay thẻ tổng to ở Sổ (mọi cách xem trừ Notes), "Tổng của kết quả", Báo cáo › tab Báo cáo, S26/S27 (Tiền vào · Tiền ra · Số dư cuối), S14 (trên bảng): nền `surface-container-low`, `rounded.md`, minHeight 56, nhãn `label-md` `on-surface-variant`, số `currency-body` `income-text` / `expense-text` / `on-surface`; không lặp dải ngày; Còn lại gồm Carry-over chỉ ở Ngày, Lịch, Tổng kết (HV-9); kết quả lọc thêm "N Giao dịch khớp"; ≥ 130% xếp dọc; đọc một nhóm "Thu kỳ này …, Chi kỳ này …, Còn lại …" rồi câu phạm vi đầy đủ. FR-24, FR-25, FR-7. (DESIGN `summary-strip`; EXPERIENCE §Component Patterns; Sprint Change Proposal 08/12/2026, bố cục gọn)
+UX-DR429: **scope-note** (Story 4.13; Vuong chốt 08/12/2026) — mọi chú thích phạm vi FR-13/FR-24/FR-50 (Home, Sổ, Báo cáo, Xu hướng, Ngân sách, "Tổng của kết quả", S14) là một dòng `body-sm` "Không gồm Chuyển khoản, Quỹ riêng người khác" (Ngân sách: "Không gồm Quỹ riêng người khác") + nút ⓘ 20 (vùng chạm 48, đọc "Giải thích con số"); nhãn đọc của dòng là câu đầy đủ; ⓘ mở sheet/hộp thoại "Con số này gồm gì" (câu đầy đủ + "Phí chuyển khoản tính là Chi." + "Đã loại Giao dịch điều chỉnh." khi bật); luôn hiện; widget S39 giữ câu HV-14. FR-13, FR-24, FR-50. (DESIGN `scope-note`; EXPERIENCE §Component Patterns)
+UX-DR430: **day-group và transaction-row gọn** (Story 4.13, theo Money Manager) — Sổ › Ngày (cả dưới Lịch và kết quả lọc), S26, S27: mỗi ngày một khối `surface-container-lowest` `rounded.md` bóng `level-1-row`: tiêu đề ngày (UX-DR425/426) → Ghi chú theo ngày → hàng cách nhau đường `outline-variant` thụt 64; khối cách nhau `space-sm`; Home › Giao dịch gần đây một khối không tiêu đề; hàng hai tầng minHeight 56, icon 36; Carry-over ngoài khối; khối và đường không đọc. FR-25. (DESIGN `day-group`, `transaction-row`)
+UX-DR431: **Kỳ gọn** (Story 4.13) — period-selector bỏ dòng chú thích dưới khoảng ("Kỳ bắt đầu ngày N" vào sheet "Khoảng báo cáo"); Period card ở Home thành biến thể gọn: dòng đầu "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" là heading, Còn lại, ô Thu/Chi không icon, `scope-note`, cao ≤ ~180 ở 360 × 800. FR-23, FR-24. (DESIGN `period-selector`, `summary-card`)
+UX-DR432: **Đầu Sổ ghim trên điện thoại** (Story 4.14) — `book-toolbar` ba hàng: view-switcher; khoảng + 🔍 + Bộ lọc (huy hiệu số khi đang lọc); `summary-strip`; ghim khi cuộn, không ghim khi cao hơn 40% cửa sổ `[ASSUMPTION]`; 🔍 mở ô tìm một hàng; Bộ lọc mở sheet sáu trường theo thứ tự FR-25; chỉ chip của trường đang lọc; ở 360 × 800 đầu Sổ ≤ 180, ngày đầu ≤ y 260. FR-25. (DESIGN `book-toolbar`; EXPERIENCE §Component Patterns)
+UX-DR433: **Đầu Book trên máy tính** (Story 4.14) — một hàng khoảng · ô tìm 320 · "Bộ lọc (n)" (popover) · `book-header-actions`; chip đang lọc hàng dưới; dải tổng / thẻ theo Tài khoản tiền **trên** hàng tiêu đề bảng (dính); không còn dải ở chân bảng; ở 1280 × 800 hàng tiêu đề bảng ≤ y 220, thấy ≥ 10 hàng. FR-25. (DESIGN `book-toolbar`, `book-table`)
+UX-DR434: **Home theo việc hay làm** (Story 4.15) — thứ tự Period card gọn → (banner AI) → Ghi nhanh → Mẫu → Giao dịch gần đây → Số dư; Số dư mỗi nhóm một hàng mặc định thu gọn (trạng thái riêng với S24 `[ASSUMPTION]`), chạm mở tại chỗ, tổng, "Xem Tài khoản tiền"; heading phần `label-lg`; ≥ 3 hàng Giao dịch gần đây trên màn đầu ở 360 × 800. FR-7, FR-16. (EXPERIENCE §IA › Home)
+UX-DR435: **page-layout desktop** (Story 4.15) — expanded: nội dung tối đa 1200, màn một cột giữ cột đọc 680; Home hai cột 7 : 5 khi nội dung ≥ 960 `[ASSUMPTION]` (trái: Period card, Ghi nhanh, Mẫu, Giao dịch gần đây; phải: Số dư, nhóm mặc định mở `[ASSUMPTION]`); đọc hết cột trái rồi cột phải. (DESIGN `page-layout`, §Layout)
+UX-DR436: **Báo cáo số liệu lên trước** (Story 4.16) — S16: tabs → period-selector → `summary-strip` (+ `scope-note`) → segmented-tabs → biểu đồ (đỉnh ≤ y 320 ở 360 × 800) → danh sách; không thẻ tóm tắt to; tab Danh mục chọn Chi/Thu bằng ô của dải (mặc định Chi, vạch chọn 3px `primary`, đọc "Chi, đã chọn"), không còn bộ chuyển riêng. FR-24. (DESIGN `summary-strip`, `segmented-tabs`)
+UX-DR437: **Nút quản lý lên thanh trên** (Story 4.16, 4.18) — Báo cáo: menu ⋮ "Xuất" + mục check "Loại Giao dịch điều chỉnh khỏi Thu/Chi"; Ngân sách: nút chữ "Sửa" (Chủ hộ) cuối hàng period-selector, dòng đầu ≤ y 260; S24 "+" và ⋮ (Tạo nhóm, Sắp xếp); S26/S27 "Sửa" và ⋮ "Điều chỉnh số dư"; S29 "+"; S21 `person_add` "Tạo Lời mời"; theo Vai trò như nút cũ; trạng thái trống vẫn có hành động. FR-4, FR-5, FR-7, FR-8, FR-13, FR-26. (EXPERIENCE §IA › Đầu màn dành cho số liệu)
+UX-DR438: **S12 hành động trên thanh trên** (Story 4.17; Vuong chốt 08/12/2026) — chạm hàng vẫn mở S12; thanh trên Sửa (`edit`) · Sao chép (`content_copy`, khi có Story 11.1) · Xoá (`delete`), đọc "Sửa/Sao chép/Xoá Giao dịch"; bỏ nút ở chân màn và dòng "Người sửa cuối" (vẫn có trong Lịch sử sửa); quyền như cũ. Hành vi Money Manager (chạm hàng mở thẳng form sửa?) còn phải kiểm trên máy. FR-14, FR-15, FR-51. (EXPERIENCE §Danh mục bề mặt, §Accessibility)
+UX-DR439: **S11 gọn** (Story 4.17; Vuong chốt 08/12/2026) — thứ tự số tiền → Danh mục → Tài khoản tiền → Ghi chú → Ngày giờ → điều kiện (Chuyển khoản: số tiền → Nguồn → ⇄ → Đích → Ghi chú → Ngày giờ → Phí); bảng Danh mục tự mở khi gõ xong số tiền ("Xong" của bàn phím số, hoặc Enter/Tab với bàn phím vật lý) cho mọi người, không có cài đặt, chỉ tab Chi/Thu khi Danh mục trống và số hợp lệ khác 0, một lần mỗi form, không bao giờ khi `MediaQuery.accessibleNavigation` (web không biết: giới hạn đã biết `[ASSUMPTION]`); picker Danh mục cao ≥ 60%, có ô tìm khi > 12 Danh mục. FR-12, FR-14, FR-16. (EXPERIENCE §S11 › Tự mở Danh mục; DESIGN `picker-sheet`)
+UX-DR440: **S24/S26 gọn** (Story 4.18) — S24: hàng tài sản ròng thu gọn có chevron, chạm mở biểu đồ (< 3 Kỳ không biểu đồ), nhóm đầu ≤ y 220; S26/S27: Số dư → Ngày/Tháng/Năm → period-selector → `summary-strip` Tiền vào · Tiền ra · Số dư cuối → khối ngày (khối đầu ≤ y 330). FR-7, FR-8, FR-10. (DESIGN `net-worth-chart`; EXPERIENCE HV-15)
+UX-DR441: **settings-row** (Story 4.18) — S34 và S23 (và hub S20, Story 4.19): hàng "tên / giá trị hiện tại" minHeight 56, `body-lg` + `body-md` `on-surface-variant`, chevron; heading nhóm `label-lg` `primary`; chạm mở sheet/hộp thoại chọn một, áp ngay, tiêu điểm về hàng; công tắc giữ ở cuối, chạm cả hàng; đọc "Ngôn ngữ, Tiếng Việt, nút". (DESIGN `settings-row`)
+UX-DR442: **Tab Tài khoản** (Story 4.19; Vuong chốt 08/12/2026, theo Money Manager) — bottom-nav Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon `account_balance_wallet`); tab mở S24 với `segmented-tabs` Tài khoản tiền · Quỹ (Quỹ = S29); chi tiết mở trong tab; mọi Vai trò thấy. Đóng phần nhãn thanh dưới của UX-Q5. FR-7, FR-13. (EXPERIENCE §IA › Khung điều hướng)
+UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA)
+UX-DR444: **Route sau khi đổi điều hướng** (Story 4.19) — `AppDestination.accounts` `/accounts` (đoạn Quỹ `/accounts/funds`, chi tiết `/accounts/<id>`) thay `household`; hub `/household` là route toàn màn ngoài shell, màn con giữ path `/household/<x>`; chuyển tiếp `/household/accounts[/<id>]` → `/accounts[/<id>]`, `/household/funds` → `/accounts/funds`; AD-28 (`/transaction/new/<kind>`), widget, thông báo, lối tắt không đổi; cổng `redirect` áp như cũ. AD-28. (Spine không đổi)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1835,7 +1852,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-4 | Epic 2 | Mời Thành viên bằng link/mã |
 | FR-5 | Epic 2 | Phân quyền theo Vai trò ở giao diện và máy chủ |
 | FR-6 | Epic 2 | Vòng đời Thành viên |
-| FR-7 | Epic 3, Epic 4 (điền sẵn ở chi tiết Tài khoản tiền) | Tài khoản tiền, nhóm, Tính vào tổng; Story 4.12 điền sẵn Tài khoản tiền khi ghi từ S26/S27 |
+| FR-7 | Epic 3, Epic 4 (điền sẵn ở chi tiết Tài khoản tiền; tab Tài khoản) | Tài khoản tiền, nhóm, Tính vào tổng; Story 4.12 điền sẵn Tài khoản tiền khi ghi từ S26/S27; Story 4.18, 4.19 bố cục S24/S26 và tab Tài khoản |
 | FR-8 | Epic 3 | Điều chỉnh số dư (D-1 áp ở Epic 6 cho Quỹ riêng) |
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
@@ -1853,7 +1870,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6), lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web (Story 12.6–12.8, thêm 07/12/2026) / độ trong suốt widget |
 | FR-23 | Epic 4 | Kỳ tuỳ chỉnh |
 | FR-24 | Epic 4 (1/2), Epic 10 (2/2) | Báo cáo cơ bản / xu hướng nhiều khoảng |
-| FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc, tiêu đề ngày chạm để ghi (Story 4.12) / màu Thu/Chi, màn mở đầu |
+| FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc, tiêu đề ngày chạm để ghi (Story 4.12), khối ngày, dải tổng, đầu Sổ ghim (Story 4.13, 4.14) / màu Thu/Chi, màn mở đầu |
 | FR-26 | Epic 10 | Ngân sách cơ bản |
 | FR-27 | — | P3, ngoài phạm vi lần này |
 | FR-28 | — | P2, ngoài phạm vi lần này |
@@ -1926,7 +1943,7 @@ Mở đầu bằng lõi ghi: domain tiền/Kỳ, hình dạng Giao dịch, `Ledg
 
 ### Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
 Sổ theo Tuần/Tháng/Lịch/Tổng kết, tìm kiếm và lọc, Kỳ tuỳ chỉnh, báo cáo theo Danh mục và Quỹ. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager — trên một **Hộ thử** (P6).
-**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc, tiêu đề ngày), FR-12 (icon Danh mục), FR-7 và FR-14 (điền sẵn khi ghi, Story 4.12)
+**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc, tiêu đề ngày), FR-12 (icon Danh mục), FR-7 và FR-14 (điền sẵn khi ghi, Story 4.12); bố cục gọn và điều hướng mới từ rà soát UX 08/12/2026 (Story 4.13–4.19, làm trước Epic 11; chỉ đổi cách bày của FR-5, FR-7, FR-8, FR-10, FR-13, FR-14, FR-15, FR-24, FR-25, FR-26)
 
 **Cổng phát hành**
 
@@ -3045,8 +3062,9 @@ So that danh sách Danh mục gọn mà báo cáo, Ngân sách và Số dư vẫ
 
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
-**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc; tiêu đề ngày, Story 4.12), FR-12 (icon Danh mục), FR-7 và FR-14 (ghi từ tiêu đề ngày, điền sẵn Tài khoản tiền ở S26/S27, Story 4.12) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026); UX-DR74, UX-DR194, UX-DR315, UX-DR421–UX-DR424 (nút ghi ở Home và desktop, Sprint Change Proposal 08/12/2026); UX-DR49, UX-DR205, UX-DR425–UX-DR427 (tiêu đề ngày chạm để ghi, điền sẵn Tài khoản tiền, Sprint Change Proposal 08/12/2026)
+**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc; tiêu đề ngày, Story 4.12), FR-12 (icon Danh mục), FR-7 và FR-14 (ghi từ tiêu đề ngày, điền sẵn Tài khoản tiền ở S26/S27, Story 4.12); cách bày của FR-5, FR-7, FR-8, FR-10, FR-13, FR-14, FR-15, FR-24, FR-25, FR-26 (bố cục gọn, Story 4.13–4.19) · **NFR:** NFR-11 (báo cáo; cỡ chữ 200% ở mọi màn đổi bố cục) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026); UX-DR74, UX-DR194, UX-DR315, UX-DR421–UX-DR424 (nút ghi ở Home và desktop, Sprint Change Proposal 08/12/2026); UX-DR49, UX-DR205, UX-DR425–UX-DR427 (tiêu đề ngày chạm để ghi, điền sẵn Tài khoản tiền, Sprint Change Proposal 08/12/2026); UX-DR428–UX-DR444 và các UX-DR sửa theo chúng: UX-DR41, UX-DR44, UX-DR46, UX-DR48, UX-DR73, UX-DR81, UX-DR120, UX-DR121, UX-DR123, UX-DR124, UX-DR126–UX-DR129, UX-DR138, UX-DR163, UX-DR168, UX-DR173, UX-DR176, UX-DR182, UX-DR244, UX-DR311, UX-DR364, UX-DR369, UX-DR376 (bố cục gọn, Sprint Change Proposal 08/12/2026, bố cục gọn); component `day-group`, `summary-strip`, `scope-note`, `book-toolbar`, `settings-row`, `page-layout`
+**Story đã xong bị bố cục gọn thay một phần** (không mở lại; Story 4.13–4.19 sửa code của chúng, chi tiết trong proposal): 1.4 (thanh dưới 5 tab), 1.7 và 1.11 (bố cục Cài đặt), 2.x (hub Hộ, nút Tạo Lời mời), 3.4, 3.5 (nút tạo ở S24, S29), 3.8 (thứ tự trường S11), 3.10–3.12 (nút ở chân S12, "Người sửa cuối"), 3.13 (nút ở S26), 4.1, 4.2 (chú thích dưới period-selector), 4.4 (thẻ Tổng kết), 4.5 (ô tìm và chip dưới khoảng), 4.6, 4.7 (thẻ tóm tắt, bộ chuyển Chi · Thu, công tắc điều chỉnh), 7.6 (biểu đồ tài sản ròng ở đầu S24), 10.1, 10.2 (nút "Sửa Ngân sách"); chữ của AC cũ trong các story đó (ví dụ "tab Hộ", "Hộ › …", "Money accounts") đọc theo đường mới của Story 4.19.
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3406,6 +3424,321 @@ So that tôi liếc sổ nhanh và ghi bù một khoản của ngày cũ hay c�
 **Given** `integration_test/app_test.dart` trên Firebase Emulator
 **When** chạy luồng Sổ và Tài khoản tiền
 **Then** có bước: Sổ › Ngày chạm tiêu đề của một ngày cũ → S11 tab Chi với ngày đó → Lưu → Giao dịch nằm dưới ngày đó; mở S26 của một Tài khoản tiền, chạm [+] → S11 đã chọn Tài khoản tiền đó, đổi sang Chuyển khoản thì nó là Nguồn; chạm tiêu đề ngày ở S26 → có cả ngày và Tài khoản tiền; với Người xem tiêu đề không mở form; `takeScreenshot` ở Sổ › Ngày (tiêu đề mới) và S11 đã điền sẵn; các bước cũ tìm `DayGroupHeader` (`header.day`) vẫn chạy
+
+**Thứ tự làm Story 4.13–4.19 (bố cục gọn, Sprint Change Proposal 08/12/2026).** Bảy story dưới đây đến từ rà soát UX 08/12/2026 (`ux-reviews/ux-review-2026-12-08.md`, Vuong duyệt) và [sprint-change-proposal-2026-12-08-lean-ux.md](sprint-change-proposal-2026-12-08-lean-ux.md). Làm ngay sau Story 4.12, trước Epic 11, theo đúng thứ tự số: 4.13 dựng `day-group`, `summary-strip`, `scope-note` mà 4.14–4.18 dùng lại; 4.19 đổi điều hướng sau cùng để các story trước không phải chụp golden hai lần. Story chỉ đổi cách bày; không đổi quy tắc tính, quyền hay dữ liệu: `ledgerVisibility`, `balanceContribution`, các hàm tổng của `domain/` và Rules giữ nguyên. Không token màu, chữ, khoảng cách, bo góc hay bóng mới (`design_tokens_test.dart` vẫn 42 + 42 màu, 13 typography, 13 spacing, 6 rounded, 7 + 7 elevation). Mockup HTML cũ không vẽ lại; DESIGN.md và EXPERIENCE.md thắng.
+
+### Story 4.13: Danh sách Giao dịch gom theo ngày và thẻ tổng gọn
+
+As a Chủ hộ hoặc Người ghi,
+I want danh sách Giao dịch gom thành khối theo ngày với mỗi Giao dịch một hàng gọn, và thẻ tổng chỉ cao một hàng,
+So that một màn điện thoại cho tôi thấy gấp đôi số Giao dịch như Money Manager mà vẫn đọc rõ con số.
+
+**Acceptance Criteria:**
+
+**Given** cách xem Ngày của Sổ (S13, cả danh sách ngày dưới Lịch và danh sách kết quả tìm/lọc), S26, S27 ở mọi cỡ cửa sổ
+**When** hiển thị các Giao dịch của một ngày
+**Then** chúng nằm trong một khối `day-group`: nền `surface-container-lowest`, bo `rounded.md`, bóng `level-1-row`, tiêu đề ngày của Story 4.12 ở đầu khối (vẫn chạm để ghi với Thành viên được ghi), rồi `day-note-card` khi có (Story 11.3), rồi các hàng cách nhau bằng đường 1px `outline-variant` thụt trái 64; các khối cách nhau `space-sm`; Carry-over (Story 4.4) nằm ngoài khối, trên khối ngày đầu (UX-DR430, UX-DR425, FR-25)
+**And** Home › "Giao dịch gần đây" là một khối `day-group` không có tiêu đề ngày, giờ ở tầng 2 thay bằng ngày ngắn khi không phải hôm nay (UX-DR430)
+**And** khối và đường kẻ là trang trí (không đọc, không nhận tiêu điểm); mỗi hàng vẫn đọc thành một câu như Story 3.10 (UX-DR311)
+
+**Given** một `transaction-row` trong khối
+**When** dựng hàng
+**Then** hàng không còn nền, bo góc hay bóng riêng; padding `space-sm-md space-md`, minHeight 56, icon Danh mục 36 trong vòng tròn `surface-container-high`; tầng 1: tên Danh mục (Chuyển khoản: "Nguồn → Đích") `label-lg` · ghi chú `body-md` `on-surface-variant` cắt một dòng · tag/pill · số tiền `currency-body` đậm 600 căn phải; tầng 2: "Tài khoản tiền • Người tạo • giờ" `body-sm` `on-surface-variant` (UX-DR430, UX-DR48)
+**And** ở cỡ chữ 130% trở lên, ghi chú xuống tầng riêng và được xuống dòng, số tiền không bị cắt; ở 200% hàng cao lên theo chữ, không tràn (NFR-11)
+**And** các biến thể giữ nguyên ý: Chuyển khoản (icon `swap_horiz`, số tiền `transfer`), Giao dịch điều chỉnh, Giao dịch chờ đồng bộ (`pending-pill`), bị từ chối (vạch `error` 4px bên trái của hàng, trong khối), Quỹ riêng của người khác (Story 6.x), tag "Không tính vào tổng"; key và finder cũ của hàng giữ nguyên (UX-DR48, UX-DR430)
+
+**Given** Sổ ở cách xem Ngày, Lịch, Tuần, Tháng hoặc Tổng kết (không có ở Notes)
+**When** hiển thị tổng của khoảng đang xem
+**Then** là một `summary-strip` một hàng: nền `surface-container-low`, bo `rounded.md`, minHeight 56, ba ô Thu · Chi · Còn lại (nhãn `label-md` `on-surface-variant`, số `currency-body` `income-text` / `expense-text` / `on-surface`), không lặp lại dải ngày đã có ở period-selector; ở Ngày, Lịch, Tổng kết, Còn lại gồm Carry-over khi bật (HV-9); Tuần, Tháng thì không (UX-DR428, FR-25)
+**And** thẻ tổng to cũ của Sổ (Story 4.1, 4.4) không còn; Tổng kết vẫn có phần chi tiết của Story 4.4 dưới dải (UX-DR428)
+**And** khi đang tìm hoặc lọc, dải là "Tổng của kết quả": Thu · Chi · Còn lại của kết quả (không Carry-over) và dòng "N Giao dịch khớp" `body-sm`; "Chọn tất cả kết quả" (Story 11.2) sẽ đặt cạnh dòng này (UX-DR428, FR-25)
+**And** ở cỡ chữ ≥ 130% ba ô xếp dọc thành ba hàng "nhãn · số", không cắt số (UX-DR428, NFR-11)
+**And** trình đọc màn hình đọc dải thành một nhóm: "Thu kỳ này 12.500.000 đồng, Chi kỳ này 8.240.000 đồng, Còn lại 4.260.000 đồng", rồi câu phạm vi đầy đủ (UX-DR428, UX-DR311)
+
+**Given** mọi thẻ hay dải tổng mà FR-13, FR-24, FR-50 buộc ghi phạm vi: Period card ở Home, dải của Sổ, "Tổng của kết quả", dải của Báo cáo (Story 4.16), Xu hướng, Ngân sách, thẻ tóm tắt S14
+**When** hiển thị chú thích phạm vi
+**Then** là một `scope-note`: một dòng `body-sm` `on-surface-variant` "Không gồm Chuyển khoản, Quỹ riêng người khác" (en "Excludes transfers, others' private funds"; Ngân sách: "Không gồm Quỹ riêng người khác" / "Excludes others' private funds") và nút ⓘ `info` 20 với vùng chạm 48, nhãn đọc "Giải thích con số" (UX-DR429, FR-13, FR-24, FR-50)
+**And** nhãn đọc của dòng là câu đầy đủ: "Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi. Không gồm Quỹ riêng của người khác." (dùng lại các chuỗi ARB `homePeriodScope…` hiện có); dòng luôn hiện, không phụ thuộc Hộ có Quỹ riêng hay không (UX-DR429, FR-13)
+**And** chạm ⓘ mở `bottom-sheet` (expanded: hộp thoại) "Con số này gồm gì" với các câu đầy đủ đó + "Phí chuyển khoản tính là Chi."; khi "Loại Giao dịch điều chỉnh" đang bật (Story 4.16) có thêm dòng "Đã loại Giao dịch điều chỉnh."; đóng trả tiêu điểm về ⓘ (UX-DR429, UX-DR376)
+**And** widget tổng (S39, Epic 12) không dùng thành phần này; giữ câu của HV-14 (UX-DR429)
+
+**Given** Home
+**When** hiển thị Period card
+**Then** biến thể gọn: dòng đầu "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" `label-lg` là heading "Kỳ này" của Home; Còn lại `currency-display`; hai ô Thu, Chi không có icon; `scope-note` ở chân; thẻ cao không quá khoảng 180 ở 360 × 800, cỡ chữ 100% (UX-DR431, UX-DR73, UX-DR124)
+**And** heading "Kỳ này" vẫn nhảy tới được bằng trình đọc màn hình; nhãn Kỳ tĩnh, không có period-selector như trước (UX-DR311)
+
+**Given** `period-selector` ở Sổ, Báo cáo, S14, S26
+**When** hiển thị
+**Then** không còn dòng chú thích "Kỳ bắt đầu ngày 5" dưới khoảng; dòng đó chuyển vào sheet "Khoảng báo cáo" làm dòng phụ của hàng "Tháng (Kỳ)" (UX-DR431, UX-DR81, FR-23)
+
+**Given** chế độ sáng và tối, và từng chủ đề màu miễn phí (deepBlue, bigStone, money, indigoM3, sakura)
+**When** dựng khối ngày, hàng, dải và `scope-note`
+**Then** màu lấy từ `ColorScheme` của chủ đề; đường kẻ `outline-variant` thấy được trên `surface-container-lowest`; `contrast_test` có cặp nhãn dải trên `surface-container-low`, chữ `scope-note` trên nền màn và icon ⓘ (≥ 3:1), đạt ≥ 4.5:1 cho chữ ở mọi chủ đề, sáng lẫn tối; không mã hex (`color_literal_scan_test` vẫn qua) (DESIGN §Chủ đề màu)
+
+**Given** test thiết kế đọc frontmatter DESIGN.md (`test/support/design_md.dart`)
+**When** chạy
+**Then** có test so hằng số của `transaction-row` (minHeight 56, padding, leadingIconSize 36, tiers 2), `day-group`, `summary-strip`, `scope-note` và `summary-card` biến thể Home với frontmatter; hằng số cũ (minHeight 64, icon 40, bóng hàng) bị bỏ cùng test dùng chúng; `design_tokens_test.dart` vẫn qua không sửa; cập nhật `transaction_row_test.dart`, `book_summary_test.dart`, `book_screen_test.dart`, `home_body_test.dart`, `account_detail_screen_test.dart`, `book_period_selector_test.dart`; `layout_stress_test` có ca cho hàng, khối và dải ở 100%, 130%, 200% (UX-DR428–UX-DR431)
+
+**Given** golden test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic: `book_day_compact`, `book_day_compact_dark`, golden Sổ sakura của Story 4.12, `account_detail_compact`, `account_detail_expanded`, `credit_card_detail_compact`, `home_templates_compact`, `home_offline_compact`, golden Home tối của Story 4.11, `shell_compact`, `shell_expanded`, `budget_tab_compact`; thêm `book_day_compact_200` (cỡ chữ 200%) và `book_calendar_compact`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng Sổ
+**Then** có bước: Sổ › Ngày thấy các khối ngày và dải Thu · Chi · Còn lại; chạm ⓘ mở "Con số này gồm gì" rồi đóng; tìm một từ khoá thì dải thành "Tổng của kết quả" có "N Giao dịch khớp"; `takeScreenshot` ở Sổ › Ngày và Home; các bước cũ tìm hàng theo key vẫn chạy
+
+### Story 4.14: Đầu Sổ ghim gọn trên điện thoại và máy tính
+
+As a Chủ hộ hoặc Người ghi,
+I want đầu Sổ chỉ gồm vài hàng thấp và luôn ở trên khi tôi cuộn, còn bộ lọc gom vào một nút,
+So that tôi thấy Giao dịch ngay trên màn đầu mà vẫn đổi khoảng, tìm và lọc được bất kỳ lúc nào.
+
+**Acceptance Criteria:**
+
+**Given** Sổ (S13) ở compact/medium, mọi cách xem trừ Notes
+**When** hiển thị đầu Sổ
+**Then** là `book-toolbar` ba hàng: hàng 1 `view-switcher`; hàng 2 `period-selector` + nút 🔍 (`search`, nhãn đọc "Tìm Giao dịch") + nút Bộ lọc (`filter_list`, nhãn đọc "Bộ lọc", khi đang lọc có huy hiệu số `label-sm` `on-primary` trên `primary` và đọc "Bộ lọc, đang lọc 2 điều kiện"); hàng 3 `summary-strip` (Story 4.13); dưới nó chỉ có chip của trường đang lọc (UX-DR432, FR-25)
+**And** ở 360 × 800, cỡ chữ 100%, không lọc: đầu Sổ cao không quá 180 và tiêu đề ngày đầu tiên bắt đầu không thấp hơn y = 260 (UX-DR432)
+**And** khi cuộn danh sách, đầu Sổ ghim ở trên (nền `surface`); nếu đầu Sổ cao hơn 40% chiều cao cửa sổ (chữ lớn, màn ngang) thì nó cuộn theo nội dung, không ghim `[ASSUMPTION]`; phần tử nhận tiêu điểm luôn được cuộn ra khỏi vùng ghim (UX-DR432, UX-DR249)
+
+**Given** nút 🔍
+**When** chạm
+**Then** ô tìm mở thành một hàng dưới hàng 2 và nhận tiêu điểm; ✕ trong ô xoá chữ; nút "Đóng tìm" hoặc Back đóng ô và bỏ từ khoá; tìm vẫn gồm ghi chú Giao dịch (và Ghi chú theo ngày khi có Story 11.3); ô tìm đang có chữ thì vẫn mở khi đổi cách xem (UX-DR432, FR-25)
+
+**Given** nút Bộ lọc
+**When** chạm
+**Then** mở `bottom-sheet` "Bộ lọc" có sáu hàng theo thứ tự FR-25: Loại · Danh mục · Tài khoản tiền · Quỹ · Người tạo · Tag, mỗi hàng "tên · giá trị đang chọn" mở đúng menu chọn của trường như chip cũ (Story 4.5); chân sheet "Xoá bộ lọc" và "Xong"; điều kiện áp ngay khi chọn, kết quả AND như cũ (UX-DR432, FR-25)
+**And** sau khi đóng, mỗi trường đang lọc có một `filter-chip-active` dưới đầu Sổ với ✕ "Xoá bộ lọc <trường>"; trường chưa lọc không có chip; Sổ mở từ chỗ khác với bộ lọc sẵn (ví dụ từ Báo cáo) hiện đúng chip và huy hiệu (UX-DR432, UX-DR247)
+
+**Given** Book (S14) ở expanded
+**When** hiển thị đầu trang
+**Then** một hàng: `period-selector` · ô tìm (rộng 320, luôn hiện) · nút "Bộ lọc (n)" (`button-secondary`, mở popover cùng sáu trường) · `book-header-actions` của Story 4.11 ở cuối; chip đang lọc ở hàng dưới (chỉ khi có); rồi `summary-strip` hoặc thẻ tóm tắt theo Tài khoản tiền (Story 4.6) **trên** hàng tiêu đề bảng; không còn dải "Tổng của kết quả" ở chân bảng (UX-DR433, UX-DR244)
+**And** hàng tiêu đề của `book-table` dính ở trên khi cuộn; ở 1280 × 800, cỡ chữ 100%, không lọc: hàng tiêu đề bảng không thấp hơn y = 220 và thấy ít nhất 10 hàng (UX-DR433)
+**And** thứ tự Tab: link bỏ qua → `book-header-actions` → khoảng → ô tìm → "Bộ lọc (n)" → chip đang lọc (mỗi chip rồi ✕ của nó) → dải tổng / thẻ theo Tài khoản tiền → thanh chọn nhiều (khi có) → bảng; popover Bộ lọc: ↑/↓ giữa trường, Enter mở menu, Esc đóng lớp trong cùng và trả tiêu điểm về chỗ đã mở (UX-DR244, UX-DR247)
+
+**Given** chế độ sáng và tối, các chủ đề màu miễn phí, cỡ chữ 100%, 130%, 200%
+**When** dựng đầu Sổ
+**Then** màu theo `ColorScheme`; huy hiệu `on-primary` trên `primary` đạt ≥ 4.5:1 ở mọi chủ đề; ở 200% hàng 2 xuống dòng (khoảng một dòng, hai nút một dòng), không cắt; `layout_stress_test` có ca cho đầu Sổ compact và hàng đầu S14 (NFR-11, DESIGN §Chủ đề màu)
+
+**Given** test
+**When** chạy
+**Then** có test so hằng số `book-toolbar` với frontmatter DESIGN.md; cập nhật `book_filter_test.dart`, `book_search_test.dart` (hoặc tên tương đương), `book_screen_test.dart`, `book_table_test.dart`; widget test cho huy hiệu số, sheet Bộ lọc, đóng tìm bằng Back, và việc không ghim khi đầu Sổ quá cao; golden Windows trong story, Linux ở QA: `book_day_compact`, `book_table_expanded`, thêm `book_filter_active_compact` và `book_table_filtered_expanded`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng lọc và tìm
+**Then** có bước: chạm Bộ lọc → chọn Danh mục → Xong → chip Danh mục và huy hiệu "1" hiện, danh sách lọc đúng; chạm 🔍 → gõ từ khoá → kết quả; Back đóng tìm; trên expanded "Bộ lọc (1)" mở popover; `takeScreenshot` ở đầu Sổ đang lọc (compact) và Book expanded; các bước lọc cũ của Story 4.5 đổi sang đi qua sheet
+
+### Story 4.15: Home sắp theo việc hay làm
+
+As a Chủ hộ hoặc Người ghi,
+I want Home đặt Giao dịch gần đây lên trên và thu gọn Số dư, trên máy tính chia hai cột,
+So that mở app là thấy ngay mình vừa ghi gì và ghi tiếp được, không phải cuộn qua danh sách tài khoản.
+
+**Acceptance Criteria:**
+
+**Given** Home ở compact/medium
+**When** hiển thị
+**Then** thứ tự: dải offline / dòng "N Giao dịch chờ đồng bộ" → Period card gọn (Story 4.13) → banner "Đề xuất từ AI" khi có (Epic 14) → heading "Ghi nhanh" + ba nút của Story 4.11 → "Mẫu giao dịch" → "Giao dịch gần đây" (5 hàng trong một khối `day-group`, "Xem tất cả trong Sổ") → "Số dư"; heading phần là `label-lg` `on-surface-variant` (chữ giữ như Story 4.11), các phần cách nhau `space-md` (UX-DR434, UX-DR124)
+**And** ở 360 × 800, cỡ chữ 100%, Hộ có Mẫu: thấy ít nhất 3 hàng của "Giao dịch gần đây" trên màn đầu không cuộn (UX-DR434)
+**And** Người xem không có "Ghi nhanh" (như cũ); thứ tự còn lại giữ (FR-5)
+
+**Given** phần "Số dư" ở Home
+**When** hiển thị
+**Then** mỗi nhóm Tài khoản tiền một hàng `account-group-header` (tên nhóm + tổng nhóm, âm có `−` và chữ Chi), mặc định thu gọn; chạm mở nhóm ngay tại chỗ (các `account-card` của nhóm), đọc "đã mở"/"đã thu gọn"; cuối phần: tổng và link "Xem Tài khoản tiền" (→ S24; từ Story 4.19 là tab Tài khoản); nhóm "Đã ẩn" không hiện ở Home; quy tắc tổng, "Tính vào tổng" và Quỹ riêng giữ như Story 3.4 (UX-DR434, FR-7, FR-13)
+**And** trạng thái thu gọn ở Home lưu theo Người dùng nhưng riêng với S24 `[ASSUMPTION]` (dùng `collapsed_groups_repository` với khoá phạm vi `home`) (UX-DR434, FR-7)
+
+**Given** Home ở expanded
+**When** bề rộng vùng nội dung ≥ 960 `[ASSUMPTION]`
+**Then** hai cột tỉ lệ 7 : 5 cách nhau `space-lg`, nội dung tối đa 1200 căn giữa: cột trái Period card, Ghi nhanh, Mẫu, Giao dịch gần đây; cột phải Số dư với các nhóm mặc định mở `[ASSUMPTION]`; dưới 960 về một cột như compact (giới hạn 680) (UX-DR435)
+**And** thứ tự đọc và Tab: hết cột trái rồi cột phải (UX-DR244)
+**And** các màn một cột khác ở expanded giữ cột đọc 680; Book (S14) và Báo cáo dùng tối đa 1200 (UX-DR435)
+
+**Given** cỡ chữ 130% và 200%
+**When** dựng Home
+**Then** không cắt, không tràn; ở expanded với 200% nếu cột phải hẹp hơn 320 thì về một cột; `layout_stress_test` có ca cho Home compact và hai cột (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** có test so hằng số `page-layout` (1200, 680, 7fr 5fr, 960) với frontmatter DESIGN.md; hằng số bề rộng trong `window_class` (hoặc nơi đang giữ 680) đọc cùng chỗ; cập nhật `home_body_test.dart` (thứ tự phần, nhóm thu gọn), test số dư Home; golden Windows trong story, Linux ở QA: `home_templates_compact`, `home_offline_compact`, Home tối của Story 4.11, `shell_expanded`; thêm `home_expanded`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng Home
+**Then** có bước: sau khi ghi một Giao dịch, nó là hàng đầu của "Giao dịch gần đây"; chạm một nhóm ở "Số dư" mở nhóm; "Xem Tài khoản tiền" mở S24; `takeScreenshot` ở Home compact và Home expanded hai cột
+
+### Story 4.16: Báo cáo và Ngân sách: số liệu lên trước
+
+As a Chủ hộ,
+I want tab Báo cáo và Ngân sách đặt biểu đồ và con số lên đầu, nút cài đặt gom vào menu,
+So that mở Báo cáo là thấy ngay tiền đi đâu, không phải cuộn qua thẻ to và công tắc.
+
+**Acceptance Criteria:**
+
+**Given** Báo cáo › tab Báo cáo (S16) ở mọi cỡ cửa sổ
+**When** hiển thị
+**Then** thứ tự: `primary-tabs` → `period-selector` → `summary-strip` Thu · Chi · Còn lại + `scope-note` (Story 4.13) → `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo → biểu đồ → danh sách chi tiết; không còn thẻ tóm tắt to và heading chữ "Tóm tắt" (heading "Tóm tắt" vẫn có trong semantics của dải) (UX-DR436, UX-DR311, FR-24)
+**And** ở 360 × 800, cỡ chữ 100%: đỉnh biểu đồ không thấp hơn y = 320 (UX-DR436)
+
+**Given** tab Danh mục của S16
+**When** chọn xem Chi hay Thu
+**Then** ô Chi và ô Thu của `summary-strip` là hai nút chọn loại (một trong hai luôn được chọn, mặc định Chi; ô được chọn có vạch dưới 3px `primary`, đọc "Chi, đã chọn"); Còn lại không chọn được; bộ chuyển Chi · Thu riêng cũ (Story 4.6) không còn; ở tab Tài khoản tiền, Quỹ, Người tạo hai ô chỉ là số (UX-DR436, FR-24)
+**And** key của bộ chuyển cũ chuyển sang hai ô để test cũ tìm được (đổi tên trong test nếu cần, ghi rõ trong spec)
+
+**Given** thanh trên của Báo cáo (cả ba tab)
+**When** hiển thị
+**Then** có menu ⋮ (nhãn đọc "Tuỳ chọn báo cáo") gồm "Xuất" (thay nút Xuất riêng hiện có) và mục có dấu check "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (đọc "đã bật"/"đã tắt"); công tắc cũ dưới thẻ tóm tắt (Story 4.7) không còn; phạm vi và cách lưu giữ như Story 4.7: áp cho tóm tắt, breakdown, Xu hướng và thực chi Ngân sách, theo phiên xem `[ASSUMPTION]`; khi bật, `scope-note` có thêm dòng "Đã loại Giao dịch điều chỉnh" (UX-DR437, UX-DR376, FR-8, FR-24)
+**And** Người xem có "Xuất" nếu Story 5.1 cho phép như hiện nay; mục loại Giao dịch điều chỉnh có với mọi Vai trò như công tắc cũ (FR-5)
+
+**Given** Báo cáo › tab Ngân sách (S18), Chủ hộ
+**When** hiển thị
+**Then** nút chữ "Sửa" (`button-text`, nhãn đọc "Sửa Ngân sách") ở cuối hàng `period-selector`, thay nút lớn "Sửa Ngân sách" đầu màn của Story 10.1; chạm mở đúng luồng chọn Danh mục như cũ; Người ghi, Người xem không có nút (không để khoảng trống); thanh tổng Ngân sách và `scope-note` "Không gồm Quỹ riêng người khác" ngay dưới; ở 360 × 800 dòng Ngân sách đầu tiên không thấp hơn y = 260 (UX-DR437, FR-26)
+**And** trạng thái trống ("Chưa đặt Ngân sách") vẫn có nút đặt Ngân sách trong `empty-state` cho Chủ hộ (FR-26)
+
+**Given** tab Xu hướng (S17)
+**When** hiển thị
+**Then** dùng `scope-note` thay câu phạm vi dài; còn lại không đổi (UX-DR429)
+
+**Given** chế độ sáng và tối, các chủ đề màu miễn phí, cỡ chữ 100%, 130%, 200%
+**When** dựng
+**Then** vạch chọn `primary` thấy được trên `surface-container-low` (≥ 3:1) ở mọi chủ đề, sáng lẫn tối, có `contrast_test`; ở ≥ 130% dải xếp dọc, ô Chi/Thu vẫn chọn được; `layout_stress_test` có ca cho S16 và S18 (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** cập nhật `reports_screen_test.dart` (thứ tự, ô chọn loại), test công tắc điều chỉnh (chuyển sang menu ⋮), `budget_tab_test.dart` (nút "Sửa"), test Xuất; key cũ cho test ở bước QA giữ được nếu có thể (`budget-limit` của E2E Epic 10 giữ); golden Windows trong story, Linux ở QA: golden S16 hiện có, `budget_tab_compact`, thêm `reports_category_compact_dark`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng Báo cáo và Ngân sách
+**Then** có bước: mở Báo cáo, chạm ô Thu → danh sách Danh mục Thu; mở ⋮ bật "Loại Giao dịch điều chỉnh" → dải đổi số và `scope-note` có dòng "Đã loại…"; tab Ngân sách Chủ hộ chạm "Sửa"; với Người xem không có "Sửa"; `takeScreenshot` ở S16 và S18; các bước Epic 10 đổi sang nút "Sửa"
+
+### Story 4.17: Chi tiết và form Giao dịch gọn
+
+As a Chủ hộ hoặc Người ghi,
+I want chi tiết Giao dịch có Sửa, Sao chép, Xoá ngay trên thanh trên, và form ghi tự mở bảng Danh mục khi tôi gõ xong số tiền,
+So that sửa hay ghi một khoản ít chạm hơn, giống Money Manager.
+
+**Acceptance Criteria:**
+
+**Given** S12 Chi tiết Giao dịch mà người xem được sửa
+**When** hiển thị
+**Then** thanh trên: quay lại → tiêu đề → nút icon Sửa (`edit`, đọc "Sửa Giao dịch") → Sao chép (`content_copy`, đọc "Sao chép Giao dịch"; chỉ khi đã có Story 11.1, trước đó không có ô) → Xoá (`delete`, đọc "Xoá Giao dịch"); các nút Sửa/Xoá lớn ở chân màn (Story 3.10–3.12) không còn; Xoá vẫn hỏi `confirm-dialog` và vẫn là xoá mềm như cũ; chạm hàng ở danh sách vẫn mở S12 (Vuong chốt 08/12/2026) (UX-DR438, FR-14, FR-15, FR-51)
+**And** dòng "Người sửa cuối" bị bỏ khỏi S12; người sửa và lúc sửa vẫn xem được trong Lịch sử sửa (Story 3.11) (UX-DR438, FR-15)
+**And** quyền như cũ: Người xem, Người ghi tạm khoá, Giao dịch không được sửa (Quỹ riêng của người khác, Giao dịch bị từ chối đã khoá…) không có nút tương ứng, không để khoảng trống; Vai trò đổi khi đang mở thì nút đổi theo ngay (FR-5, FR-13)
+**And** ở expanded (S12 trong ngăn bên/hộp thoại) cùng ba nút ở thanh đầu của ngăn; thứ tự đọc như trên (UX-DR438)
+
+**Given** S11 ở tab Chi hoặc Thu
+**When** hiển thị các trường
+**Then** thứ tự: số tiền → Danh mục → Tài khoản tiền → Ghi chú (+ chip Tag, Ảnh) → Ngày giờ → trường điều kiện; tab Chuyển khoản: số tiền → Nguồn → ⇄ → Đích → Ghi chú → Ngày giờ → Phí → (Tỷ giá, Số tiền đích); thứ tự Tab và thứ tự đọc theo cùng thứ tự (UX-DR439, FR-14)
+
+**Given** S11 tab Chi hoặc Thu, Danh mục còn trống, mở mới (không từ Mẫu, Sao chép, sửa, hay điền sẵn có Danh mục)
+**When** người dùng gõ xong số tiền: chạm "Xong" trên thanh của bàn phím số (thay nút "Ẩn bàn phím số" ở S11; vẫn ẩn bàn phím), hoặc nhấn Enter hay Tab trong ô số tiền bằng bàn phím vật lý (cả `record-form-panel`), và số tiền hợp lệ, khác 0
+**Then** `picker-sheet` Danh mục tự mở, một lần cho mỗi lần mở form; chọn xong sheet đóng và tiêu điểm tới trường bắt buộc còn trống kế tiếp, không còn thì tới Lưu; đóng sheet không chọn thì tiêu điểm về ô Danh mục và không tự mở lại (UX-DR439, FR-14, FR-16)
+**And** không tự mở khi: Danh mục đã có, tab Chuyển khoản, số tiền trống/lỗi/bằng 0, người dùng tự chạm một trường khác trước khi gõ xong, hoặc `MediaQuery.accessibleNavigation` là true (TalkBack, Switch Access; VoiceOver khi có app iOS) (UX-DR439)
+**And** trên web không biết trình đọc màn hình có bật hay không: sheet tự mở vẫn là hộp thoại giữ tiêu điểm, tiêu đề được đọc, "Đóng" trả tiêu điểm về ô Danh mục (giới hạn đã biết, ghi trong spec) `[ASSUMPTION]` (UX-DR439)
+**And** không có cài đặt bật/tắt (Vuong chốt 08/12/2026) (UX-DR439)
+
+**Given** `picker-sheet` biến thể Danh mục ở compact/medium
+**When** mở (tự mở hay chạm)
+**Then** cao ban đầu ≥ 60% chiều cao màn, kéo lên toàn màn được; có ô tìm ở đầu khi loại đó có hơn 12 Danh mục (tìm theo tên cha và con, không phân biệt dấu); lưới cha → danh sách con như cũ (UX-DR439, FR-12)
+
+**Given** chế độ sáng và tối, các chủ đề màu miễn phí, cỡ chữ 100%, 130%, 200%
+**When** dựng S12 và S11
+**Then** ba nút thanh trên không bị đẩy ra ngoài ở 200% (tiêu đề cắt bằng dấu …, nút giữ); màu theo `ColorScheme`; `layout_stress_test` có ca cho thanh trên S12 (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** cập nhật `transaction_detail_screen_test.dart` (nút thanh trên, không còn "Người sửa cuối"), `record_form_screen_test.dart` (thứ tự trường, Tab), thêm widget test tự mở: mở khi gõ xong, không mở khi có Danh mục, Chuyển khoản, số 0, `accessibleNavigation` true, chạm trường khác; một lần mỗi form; test picker cao ≥ 60% và ô tìm > 12; golden Windows trong story, Linux ở QA: golden S12 và S11 hiện có (`transaction_detail_compact`, `record_form_compact` hoặc tên tương đương), thêm `category_picker_compact`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng ghi và sửa
+**Then** có bước: [+] → gõ số tiền → "Xong" → bảng Danh mục tự mở → chọn → Lưu; mở S12 → Sửa trên thanh trên → đổi ghi chú → Lưu; S12 → Xoá → xác nhận → Giao dịch vào Thùng rác; `takeScreenshot` ở bảng Danh mục tự mở và S12; các bước cũ chạm nút Sửa/Xoá ở chân S12 đổi sang thanh trên. Phần còn phải kiểm trên máy Money Manager (chạm hàng có mở thẳng form sửa không) ghi trong proposal, không chặn story
+
+### Story 4.18: Tài khoản tiền, Quỹ, Thành viên và Cài đặt gọn
+
+As a Thành viên của Hộ,
+I want màn Tài khoản tiền, Quỹ, Thành viên và Cài đặt đưa số dư và nội dung lên trước, nút tạo/sửa lên thanh trên, Cài đặt là danh sách "tên · giá trị",
+So that tôi thấy ngay tiền đang ở đâu và đổi một cài đặt chỉ bằng hai chạm.
+
+**Acceptance Criteria:**
+
+**Given** S24 Tài khoản tiền
+**When** hiển thị
+**Then** đầu màn là `net-worth-chart` thu thành một hàng tóm tắt "Tài sản ròng X · tăng/giảm Y so với Kỳ trước" có chevron; chạm hoặc Enter/Space mở biểu đồ ngay tại chỗ (đọc "đã mở"/"đã thu gọn"), giữ trong phiên `[ASSUMPTION]`; ít hơn 3 Kỳ dữ liệu thì chỉ có hàng tóm tắt, không chevron, nhãn đọc thêm "cần ít nhất 3 Kỳ để có biểu đồ" `[ASSUMPTION]` (UX-DR440, UX-DR129, FR-7, FR-10)
+**And** ba nút lớn đầu màn (Tạo Tài khoản tiền, Tạo nhóm, Sắp xếp) chuyển lên thanh trên: "+" (`add`, đọc "Tạo Tài khoản tiền") và ⋮ (Tạo nhóm, Sắp xếp), chỉ Chủ hộ; Người ghi, Người xem không có (UX-DR440, FR-5, FR-7)
+**And** ở 360 × 800, cỡ chữ 100%: tiêu đề nhóm đầu tiên không thấp hơn y = 220; nhóm "Đã ẩn (N)" và lối vào Tài khoản tiền đã xoá (G) vẫn ở cuối màn (UX-DR440)
+
+**Given** S26 Chi tiết Tài khoản tiền (gồm Quỹ) và S27 Chi tiết thẻ tín dụng
+**When** hiển thị
+**Then** thanh trên: "Sửa" (`edit`, mở S25) và ⋮ "Điều chỉnh số dư" (Story 3.13; S27 thêm mục của Story 7.x nếu có), chỉ Vai trò được làm (Chủ hộ; chủ Quỹ riêng với Quỹ của mình, D-1); nội dung: Số dư → bộ chuyển Ngày / Tháng / Năm → `period-selector` → `summary-strip` Tiền vào · Tiền ra · Số dư cuối → khối ngày (Story 4.13); nút lớn cũ không còn; ở 360 × 800 khối ngày đầu không thấp hơn y = 330 (UX-DR440, FR-7, FR-8)
+**And** nút ghi (cả lối điền sẵn của Story 4.12) không đổi
+
+**Given** S29 Quỹ và S21 Thành viên & Lời mời
+**When** hiển thị
+**Then** S29: "+" trên thanh trên (đọc "Tạo Quỹ"; Chủ hộ chọn Chung/Riêng, Người ghi tạo Riêng như cũ); S21: nút `person_add` "Tạo Lời mời" trên thanh trên (Chủ hộ); nút lớn đầu màn cũ không còn; trạng thái trống ("Chưa có Quỹ", chưa có Lời mời) vẫn có nút trong `empty-state` (UX-DR437, FR-4, FR-13)
+
+**Given** S34 Cài đặt
+**When** hiển thị
+**Then** mỗi cài đặt là một `settings-row`: minHeight 56, tên `body-lg`, giá trị hiện tại `body-md` `on-surface-variant` ở dòng dưới (hoặc căn phải khi vừa), chevron `chevron_right`; nhóm có heading `label-lg` `primary` theo thứ tự của UX-DR173; chạm hàng chọn-một (Ngôn ngữ, Giao diện, Chủ đề màu, Cỡ chữ, thời gian hỏi lại PIN…) mở `bottom-sheet` (expanded: hộp thoại) radio + check, chọn là áp ngay, sheet đóng, tiêu điểm về hàng; hàng công tắc giữ công tắc ở cuối, chạm cả hàng bật/tắt; hàng mở màn con giữ chevron (UX-DR441, UX-DR173)
+**And** đọc thành một câu "Ngôn ngữ, Tiếng Việt, nút"; xác nhận cũ cho cài đặt làm tính lại báo cáo giữ nguyên (UX-DR441)
+**And** S23 Cài đặt Hộ dùng cùng `settings-row` (UX-DR441)
+
+**Given** chế độ sáng và tối, các chủ đề màu miễn phí, cỡ chữ 100%, 130%, 200%
+**When** dựng
+**Then** heading nhóm `primary` trên nền màn ≥ 4.5:1 ở mọi chủ đề, có `contrast_test`; ở 200% giá trị xuống dòng dưới tên, không cắt; "+" và ⋮ trên thanh trên không bị đẩy ra ngoài; `layout_stress_test` có ca cho S24, S26, S34 (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** test so hằng số `settings-row`, `net-worth-chart` (collapsedByDefault, minPeriodsForChart 3) với frontmatter DESIGN.md; cập nhật `money_accounts_screen_test.dart`, `account_detail_screen_test.dart`, `funds_screen_test.dart`, `members_screen_test.dart`, `settings_screen_test.dart`, `household_settings_screen_test.dart`; golden Windows trong story, Linux ở QA: `money_accounts_compact`, `funds_compact`, `account_detail_compact`, `account_detail_expanded`, `credit_card_detail_compact`, `settings_compact`, `members_compact`; thêm `money_accounts_chart_open_compact`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng Tài khoản tiền và Cài đặt
+**Then** có bước: S24 chạm hàng tài sản ròng mở biểu đồ; Chủ hộ "+" tạo Tài khoản tiền; S26 "Sửa" mở S25; ⋮ "Điều chỉnh số dư"; Cài đặt chạm "Ngôn ngữ" → chọn English → giao diện đổi ngay → đổi lại; với Người xem không có "+"; `takeScreenshot` ở S24 và S34; các bước cũ chạm nút lớn đổi sang thanh trên
+
+### Story 4.19: Tab Tài khoản ở thanh dưới và nút Hộ và Cài đặt
+
+As a Thành viên của Hộ,
+I want tab thứ năm là Tài khoản như Money Manager, còn việc quản lý Hộ và Cài đặt nằm sau nút ⚙ trên thanh trên,
+So that số dư các tài khoản chỉ cách một chạm, và các màn ít dùng không chiếm chỗ trên thanh dưới.
+
+**Acceptance Criteria:**
+
+**Given** compact/medium
+**When** hiển thị `bottom-nav`
+**Then** 5 ô **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản** (en Home · Book · [+] · Reports · Accounts), icon ô Tài khoản `account_balance_wallet` (chọn: `fill: 1`); Người xem 4 ô, không có [+]; tab Hộ không còn (UX-DR442, UX-DR120, UX-DR44, UX-DR182)
+**And** tab Tài khoản mở S24 với `segmented-tabs` **Tài khoản tiền · Quỹ** ở đầu (Quỹ là nội dung S29); mọi Vai trò thấy tab (Người xem chỉ đọc); chi tiết Tài khoản tiền, chi tiết thẻ, Tài khoản tiền đã xoá mở trong tab này, bottom-nav giữ Tài khoản đang chọn (UX-DR442, UX-DR126, FR-7, FR-13)
+
+**Given** màn gốc của mọi tab (Trang chủ, Sổ, Báo cáo, Tài khoản) ở compact/medium
+**When** hiển thị `top-app-bar`
+**Then** cuối thanh có nút icon ⚙ (`settings`, nhãn đọc "Hộ và Cài đặt"), sau các hành động của màn; chạm mở hub **Hộ và Cài đặt** (S20) toàn màn: quay lại + tiêu đề, **không** bottom-nav, không [+] `[ASSUMPTION]`; hub là danh sách `settings-row` theo thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt, chỉ hiện mục đã có màn như Story 2.x (UX-DR443, UX-DR121, UX-DR41)
+**And** các màn con của hub (S21–S23, S30–S35, S41 khi có) cũng không có bottom-nav; quay lại từ hub về đúng tab và vị trí cuộn trước đó (UX-DR443, UX-DR126)
+**And** ⚙ có ở mọi Vai trò (Người xem vẫn tới Cài đặt, Thành viên, Thùng rác ở chế độ của mình); mục không dùng được với Vai trò đó ẩn như hiện nay (FR-5)
+**And** ở cỡ chữ lớn ⚙ không bị đẩy ra ngoài; chip Vai trò xuống dòng như cũ (UX-DR41, NFR-11)
+
+**Given** expanded
+**When** hiển thị `sidebar-nav`
+**Then** sau nút "+ Ghi giao dịch" là các mục **Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt** (thay Home · Book · Reports · Money accounts · Funds · Categories · Household & members · Settings); "Hộ và Cài đặt" mở hub S20 trong vùng nội dung và được đánh dấu đang chọn (`aria-current`) khi đang ở hub hay màn con của nó; Mẫu, Định kỳ, Thùng rác không còn nằm dưới Cài đặt (vị trí L đổi) (UX-DR443, UX-DR123, UX-DR138, UX-DR46)
+**And** thanh trên expanded không có ⚙ (đã có mục sidebar) (UX-DR443)
+
+**Given** router
+**When** đổi điều hướng
+**Then** `AppDestination` thay `household` bằng `accounts` (path `/accounts`, đoạn Quỹ `/accounts/funds`, chi tiết `/accounts/<id>`); hub S20 ở `/household` thành route toàn màn ngoài `StatefulShellRoute`, các màn con giữ path `/household/members`, `/household/household-settings`, `/household/categories`, `/household/templates`, `/household/recurring`, `/household/trash`, `/household/settings`… (UX-DR444)
+**And** đường cũ chuyển tiếp: `/household/accounts` → `/accounts`, `/household/accounts/<id>` → `/accounts/<id>`, `/household/funds` → `/accounts/funds`; `/home/account/<id>` giữ; link đã lưu, lịch sử trình duyệt và thông báo cũ vẫn tới đúng màn; có unit test cho từng chuyển tiếp (UX-DR444)
+**And** danh sách cho phép lối vào từ ngoài app (AD-28: `/transaction/new/<kind>`), widget, thông báo nhắc và lối tắt của Epic 12 không đổi; cổng `redirect` (đăng nhập, đồng ý, Hộ, Vai trò, khoá app) áp cho route mới như mọi route (AD-28, FR-5)
+**And** S37 Xoá tài khoản vẫn ≤ 3 chạm từ Home: ⚙ › Cài đặt › Xoá tài khoản (HV-21, CR-10)
+
+**Given** trình đọc màn hình và bàn phím
+**When** điều hướng
+**Then** ô Tài khoản đọc "Tài khoản, tab 5 trên 5" (Người xem: 4 trên 4), đang chọn đọc "đã chọn"; ⚙ đọc "Hộ và Cài đặt, nút"; ở expanded thứ tự Tab trong sidebar: household-switcher → "+ Ghi giao dịch" → năm mục (UX-DR182, UX-DR244)
+
+**Given** chế độ sáng và tối, các chủ đề màu miễn phí, cỡ chữ 100%, 130%, 200%
+**When** dựng thanh dưới, ⚙ và hub
+**Then** màu theo `ColorScheme`; nhãn "Tài khoản" ở 130% không cắt (co tối đa 1.3× như `bottom-nav`), ở 200% bottom-nav giữ quy tắc của UX-DR44; `layout_stress_test` có ca cho bottom-nav mới và hub (NFR-11)
+
+**Given** test
+**When** chạy
+**Then** cập nhật `router_test.dart` (đích, chuyển tiếp, cổng), `shell_test.dart` / `app_shell_test.dart`, `household_hub_screen_test.dart`, `shell_design_md_test.dart` (bottom-nav, sidebar, `hubButtonIcon`), test của mọi màn trong hub mở từ ⚙; golden Windows trong story, Linux ở QA: `shell_compact`, `shell_expanded`, `home_*`, `book_*`, `money_accounts_compact`, `funds_compact`, `settings_compact`, `members_compact`, `categories_compact`, `templates_compact`, `recurring_compact`, `trash_compact`; thêm `hub_compact`, `hub_expanded`
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy toàn bộ
+**Then** có helper `openHub(tester)` (chạm ⚙ trên compact, mục sidebar trên expanded) thay mọi bước chạm tab Hộ; có bước: chạm tab Tài khoản → S24 → đoạn Quỹ → S29; ⚙ → hub → Danh mục → quay lại → hub → quay lại về đúng tab; mở `/household/accounts` thì tới tab Tài khoản; `takeScreenshot` ở thanh dưới mới, hub compact và sidebar expanded; mọi luồng cũ (Thành viên, Danh mục, Mẫu, Định kỳ, Thùng rác, Cài đặt, Nhập, Xoá tài khoản) vẫn qua sau khi đổi đường đi
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 
@@ -4182,7 +4515,8 @@ So that dọn sổ sau khi nhập hay sửa nhầm hàng loạt không tốn c�
 **Given** Sổ (mobile) hoặc S14 (desktop)
 **When** nhấn giữ một dòng, chọn "Chọn" trong menu ⋮, hoặc dùng hành động "Chọn nhiều" cho trình đọc màn hình (expanded: cột ô chọn luôn hiện)
 **Then** vào chế độ chọn; `batch-action-bar` "Đã chọn N" + Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá (compact thay chỗ bottom-nav, hai hàng); thoát bằng ✕, Back hoặc Esc (FR-52, UX-DR198, UX-DR237, UX-DR239)
-**And** khi đang tìm/lọc, "Chọn tất cả kết quả" chọn cả dòng chưa cuộn tới (UX-DR238)
+**And** trên compact/medium ô chọn hiện ở đầu mỗi hàng gọn trong khối `day-group` (thay icon Danh mục, giữ minHeight 56), hàng được chọn nền `surface-container` (`transaction-row.selectedBackground`); tiêu đề ngày không chọn được và không mở form ghi khi đang ở chế độ chọn (Story 4.13, 4.12; UX-DR430)
+**And** khi đang tìm/lọc, "Chọn tất cả kết quả" nằm cạnh dòng "N Giao dịch khớp" của `summary-strip` (compact) hoặc dải trên bảng (expanded) và chọn cả dòng chưa cuộn tới (UX-DR238, UX-DR428, UX-DR433)
 
 **Given** lựa chọn có Chuyển khoản vào/ra Quỹ riêng của người khác
 **When** hiển thị
@@ -4211,7 +4545,7 @@ So that nhìn lại sổ cả nhà hiểu vì sao hôm đó chi khác thường.
 
 **Given** Sổ
 **When** xem Ngày, Lịch hoặc cách xem Notes (thêm vào `view-switcher`)
-**Then** Ngày hiện `day-note-card` ngay dưới tiêu đề nhóm ngày; Lịch có biểu tượng ghi chú trong ô; Notes liệt kê mọi Ghi chú theo ngày, mới nhất trước, chạm mở S15 (FR-55, UX-DR358, UX-DR359)
+**Then** Ngày hiện `day-note-card` ngay dưới tiêu đề nhóm ngày, bên trong khối `day-group` (Story 4.13), cách hàng đầu bằng cùng đường kẻ; Lịch có biểu tượng ghi chú trong ô; Notes liệt kê mọi Ghi chú theo ngày, mới nhất trước, chạm mở S15 (FR-55, UX-DR358, UX-DR359)
 
 **Given** tìm kiếm ở Sổ (Story 4.5)
 **When** gõ từ khoá
@@ -4258,15 +4592,15 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 **Given** bản web expanded
 **When** dùng Tab
-**Then** Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → các mục; thứ tự trong Book: nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới, đã có từ Story 4.11) → khoảng → ô tìm → chip lọc → thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều → bảng (UX-DR244)
+**Then** Tab đầu tiên là link "Bỏ qua tới bảng Giao dịch"; trong sidebar: household-switcher → "+ Ghi giao dịch" → Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt (Story 4.19); thứ tự trong Book (đầu trang của Story 4.14): nút đầu trang (Xuất · Chuyển khoản · Giao dịch mới, đã có từ Story 4.11) → khoảng → ô tìm → "Bộ lọc (n)" → chip đang lọc → dải tổng / thẻ tóm tắt theo Tài khoản tiền → thanh chọn nhiều → bảng; Story 4.14 đã làm thứ tự trong đầu trang, story này kiểm lại toàn trang và thêm link bỏ qua (UX-DR244, UX-DR433)
 
 **Given** `book-table`
 **When** điều hướng
 **Then** một điểm Tab vào bảng; ↑/↓ giữa hàng, Home/End, PageUp/PageDown; tiêu điểm theo cả hàng, hàng đọc thành một câu; Space bật/tắt ô chọn; Enter mở S12 ở ngăn bên; Esc bỏ chọn tất cả; Shift+Tab tới `batch-action-bar` khi có hàng được chọn (UX-DR245, UX-DR246)
 
-**Given** chip lọc
+**Given** "Bộ lọc (n)" và chip đang lọc
 **When** dùng bàn phím
-**Then** Enter/Space mở menu, ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng và trả tiêu điểm về chip; ✕ là nút riêng "Xoá bộ lọc <trường>" (UX-DR247)
+**Then** popover Bộ lọc: ↑/↓ giữa sáu trường, Enter mở menu của trường; trong menu ↑/↓ di chuyển, Space chọn/bỏ, Esc đóng lớp trong cùng và trả tiêu điểm về chỗ đã mở; chip: Enter/Space mở menu của trường; ✕ là nút riêng "Xoá bộ lọc <trường>" (UX-DR247, UX-DR433)
 
 **Given** `record-form-panel`
 **When** nhập
@@ -4274,11 +4608,11 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 **Given** tiêu điểm không ở ô nhập
 **When** gõ `N` hoặc `/`
-**Then** `N` mở Giao dịch mới, `/` tới ô tìm; danh sách phím tắt ở menu người dùng › Phím tắt; phần tử nhận tiêu điểm luôn cuộn ra khỏi vùng dính (UX-DR249)
+**Then** `N` mở Giao dịch mới, `/` tới ô tìm (trên compact có bàn phím vật lý: mở ô tìm của Story 4.14); danh sách phím tắt ở menu người dùng › Phím tắt; phần tử nhận tiêu điểm luôn cuộn ra khỏi vùng dính (UX-DR249)
 
 ## Epic 12: Nhắc ghi sổ, widget và khoá app
 
-Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone.
+Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone. Từ Story 4.19 Cài đặt mở từ nút ⚙ "Hộ và Cài đặt" (desktop: mục sidebar cùng tên), nên "Cài đặt › …" trong các story dưới là ⚙ › Cài đặt › …; các mục mới (Bảo mật, Nhắc ghi sổ, Ghi nhanh) là `settings-row` (Story 4.18); lối vào ngoài app không đổi.
 
 **FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget, thông báo, ô Cài đặt nhanh không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21, AD-28 (lối vào ghi nhanh) · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ, Ghi nhanh), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397, UX-DR416–UX-DR420; component `pin-pad`, `widget`, `toggle-switch`
 **UX-DR bổ sung (rà độ phủ):** UX-DR179
@@ -4507,7 +4841,7 @@ So that tôi bắt đầu ghi ngay từ biểu tượng app, trên Android lẫn
 
 ## Epic 13: Tinh chỉnh theo thói quen
 
-Những tinh chỉnh nhỏ cho giống Money Manager mà gia đình đang quen: chọn màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget, xoá gợi ý ghi chú. P1 chỉ phát hành khi đủ cả tầng này (Q14).
+Những tinh chỉnh nhỏ cho giống Money Manager mà gia đình đang quen: chọn màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget, xoá gợi ý ghi chú. P1 chỉ phát hành khi đủ cả tầng này (Q14). Các mục Cài đặt mới dùng `settings-row` (Story 4.18): chọn màu Thu/Chi và màn mở đầu là hàng "tên / giá trị" mở sheet chọn; màu Thu/Chi áp cả cho `summary-strip` và tổng trên tiêu đề ngày (Story 4.13).
 
 **FRs:** FR-16 (đặt lại gợi ý ghi chú), FR-22 (độ trong suốt widget), FR-25 (màu Thu/Chi, màn mở đầu) · **Kiến trúc:** AD-3 (`users/{uid}`) · **UX-DR:** UX-DR4, UX-DR173 (Hiển thị, Xoá gợi ý ghi chú), UX-DR188, UX-DR320, UX-DR359, UX-DR368
 **UX-DR bổ sung (rà độ phủ):** UX-DR135 (I)

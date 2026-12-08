@@ -262,23 +262,28 @@ components:
     offsetY: -20px
     shadow: '{elevation.level-2}'
   transaction-row:
-    background: '{colors.surface-container-lowest}'
-    radius: '{rounded.md}'
-    padding: '{spacing.space-md}'
-    gap: '{spacing.space-sm}'
-    shadow: '{elevation.level-1-row}'
-    minHeight: 64px
-    leadingIconSize: 40px
+    # Leaner rows since the UX review of 08/12/2026 (Story 4.13, UX-DR430): a row sits inside a
+    # day-group block, two tiers (category · note / meta), no own background, radius or shadow;
+    # rows are separated by the block's divider.
+    background: transparent                    # the day-group block gives the surface
+    radius: '0'                                # the block is rounded, not the row
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    gap: '{spacing.space-sm-md}'
+    shadow: '{elevation.level-0}'
+    minHeight: 56px
+    tiers: 2                                   # 1: category + ' · ' + note (one line at 100%); 2: meta
+    leadingIconSize: 36px
     leadingIconBackground: '{colors.surface-container-high}'
     leadingIconColor: '{colors.on-surface-variant}'
     titleTypography: '{typography.label-lg}'
     titleColor: '{colors.on-surface}'
     noteTypography: '{typography.body-md}'
     noteColor: '{colors.on-surface-variant}'
+    noteMaxLines: 1                            # 100%; from 130% the note moves to its own line, up to 2 lines (all lines at 200%)
     metaTypography: '{typography.body-sm}'
     metaColor: '{colors.on-surface-variant}'
-    amountTypography: '{typography.headline-sm}'
-    amountWeight: '700'
+    amountTypography: '{typography.currency-body}'
+    amountWeight: '600'
     amountIncome: '{colors.income-text}'
     amountExpense: '{colors.expense-text}'
     amountTransfer: '{colors.transfer}'
@@ -291,6 +296,18 @@ components:
     errorAccentWidth: 4px
     selectedBackground: '{colors.surface-container}'
     numerals: tabular-nums
+  day-group:
+    # One block per day (Money Manager daily view; Story 4.13, UX-DR430): day-group-header on top,
+    # then the day's notes (Story 11.3) and transaction-rows separated by hairlines. Home › Giao dịch
+    # gần đây is one block without a header. No new token.
+    background: '{colors.surface-container-lowest}'
+    radius: '{rounded.md}'
+    shadow: '{elevation.level-1-row}'          # light only; none in dark (level-1-row-dark)
+    padding: '0'
+    gap: '{spacing.space-sm}'                  # between two blocks
+    divider: '{colors.outline-variant}'        # 1px hairline between rows, decorative
+    dividerInsetStart: 64px                    # space-md + leading icon 36 + space-sm-md: the line starts under the text, not under the icon
+    headerDivider: none                        # the header sits on the block without a line under it
   day-group-header:
     # Money Manager daily-view heading (Sprint Change Proposal 08/12/2026, day heading; Story 4.12).
     # No new colour or typography tokens: every value below is an existing token. The primary dot
@@ -469,6 +486,8 @@ components:
     categoryIconBackground: '{colors.surface-container-high}'
     categoryIconGlyphSize: 22px
     categoryIconSet: phosphor-duotone
+    categoryInitialHeight: 60%                 # compact/medium: the category sheet opens at ≥ 60% of the window height, drag to full (Story 4.17)
+    searchThreshold: 12                        # a search text-field on top when the list of that kind has more than 12 categories
     privateDestinationIcon: lock
   collapsible-field:
     headerMinHeight: 48px
@@ -518,9 +537,28 @@ components:
     stepButtonSize: 40px
     stepButtonRadius: '{rounded.DEFAULT}'
     stepButtonColor: '{colors.on-surface-variant}'
-    captionTypography: '{typography.label-md}'
+    captionTypography: '{typography.label-md}'   # since Story 4.13: "Kỳ bắt đầu ngày N" only inside the "Khoảng báo cáo" sheet, never under the range
     captionColor: '{colors.on-surface-variant}'
     minTouchTarget: '{spacing.min-touch-target}'
+  book-toolbar:
+    # Pinned Book header (Story 4.14, UX-DR432, UX-DR433). Compact/medium: row 1 view-switcher, row 2
+    # period-selector + search icon + filter icon (count badge), row 3 summary-strip; active filter
+    # chips only when a filter is on. Expanded (S14): one row ‹ range › · search field · "Bộ lọc (n)"
+    # · book-header-actions.
+    background: '{colors.surface}'
+    pinned: true                               # stays on top while the list scrolls; scrolls away when taller than 40% of the window [ASSUMPTION]
+    rowGap: '{spacing.space-sm}'
+    padding: '{spacing.space-sm} {spacing.margin}'
+    iconButtonSize: 48px
+    searchIcon: search
+    filterIcon: filter_list
+    filterBadgeBackground: '{colors.primary}'
+    filterBadgeForeground: '{colors.on-primary}'
+    filterBadgeTypography: '{typography.label-sm}'
+    filterBadgeRadius: '{rounded.full}'
+    searchFieldWidthExpanded: 320px
+    filterButtonExpanded: '{components.button-secondary}'
+    divider: '{colors.outline-variant}'        # hairline under the pinned header once the list scrolls under it
   view-switcher:
     background: '{colors.surface-container}'
     selectedBackground: '{colors.primary}'
@@ -566,6 +604,44 @@ components:
     tileCaptionTypography: '{typography.body-sm}'
     tileCaptionColor: '{colors.on-surface-variant}'
     closingDivider: '{colors.outline-variant}'  # hairline before the large Số dư cuối on S14 (decorative)
+    homeTileIcon: none                          # Home variant since Story 4.13: Thu/Chi tiles have no round tinted icon
+    homeEyebrowIsHeading: true                  # "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" is the section heading; no separate "Kỳ này" title above
+    scope: '{components.scope-note}'
+  summary-strip:
+    # Lean totals band (Story 4.13, UX-DR428): one row of three cells Thu · Chi · Còn lại. Replaces the
+    # period card in the Book (every view but Notes), the report summary (Story 4.16), "Tổng của kết
+    # quả" and the S26 totals (Tiền vào · Tiền ra · Số dư cuối, Story 4.18). It never repeats the date
+    # range: the period-selector above already shows it. The review's 'title-md' maps to currency-body.
+    background: '{colors.surface-container-low}'
+    radius: '{rounded.md}'
+    padding: '{spacing.space-sm} {spacing.space-md}'
+    minHeight: 56px
+    shadow: '{elevation.level-0}'
+    columns: 3
+    labelTypography: '{typography.label-md}'
+    labelColor: '{colors.on-surface-variant}'
+    figureTypography: '{typography.currency-body}'
+    figureIncome: '{colors.income-text}'        # '+', the user's chosen pair (Story 13.1)
+    figureExpense: '{colors.expense-text}'      # '−'
+    figureRemaining: '{colors.on-surface}'
+    figureNegative: '{colors.expense-text}'     # every negative total carries '−'
+    selectableIndicator: '{colors.primary}'     # Reports › Danh mục: the selected Thu/Chi cell, 3px bar under it + bold label (shape, not colour alone)
+    selectableIndicatorHeight: 3px
+    selectedLabelWeight: '700'
+    stackAt: 130%                               # text scale from which the cells stack (one label: value line each)
+    scope: '{components.scope-note}'
+    numerals: tabular-nums
+  scope-note:
+    # One-line scope caption + ⓘ on every total that FR-13 / FR-24 name (Story 4.13, UX-DR429).
+    # The full sentence is the semantics label and the content of the ⓘ sheet.
+    typography: '{typography.body-sm}'
+    color: '{colors.on-surface-variant}'
+    maxLines: 1                                 # at 100%; wraps at larger text, never cut
+    infoIcon: info
+    infoIconSize: 20px
+    infoIconColor: '{colors.on-surface-variant}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    sheet: '{components.bottom-sheet}'          # expanded: a confirm-dialog-like dialog with one "Đóng"
   quick-record-button:
     # Home 'Ghi nhanh' since 2026-12-08 (sprint-change-proposal-2026-12-08-record-buttons.md): one primary
     # button '+ Ghi khoản chi' and two secondary buttons '+ Thu', '⇄ Chuyển khoản', each sized to its label.
@@ -627,7 +703,37 @@ components:
     totalNegativeColor: '{colors.expense-text}' # every negative total carries '−' (user decision 2026-11-25)
     chevronIcon: expand_more
     minHeight: 48px
+    homeDefault: collapsed                      # Home › Số dư since Story 4.15: one row per group "Ngân hàng · 1.500.000 ₫", tap to open in place [ASSUMPTION]
     numerals: tabular-nums
+  settings-row:
+    # Settings as a list (Story 4.18, UX-DR441; Money Manager style): one row "name / current value",
+    # tap opens a choice sheet (compact, medium) or dialog (expanded). Also the rows of the
+    # "Hộ và Cài đặt" hub (Story 4.19). Switches stay inline at the end of their row.
+    minHeight: 56px
+    padding: '{spacing.space-sm} {spacing.space-md}'
+    leadingIconSize: 24px
+    leadingIconColor: '{colors.on-surface-variant}'
+    titleTypography: '{typography.body-lg}'
+    titleColor: '{colors.on-surface}'
+    valueTypography: '{typography.body-md}'
+    valueColor: '{colors.on-surface-variant}'
+    trailingIcon: chevron_right                 # rows that open a sheet or a screen; none on switch rows
+    groupHeaderTypography: '{typography.label-lg}'
+    groupHeaderColor: '{colors.primary}'
+    groupGap: '{spacing.space-md}'
+    divider: none
+    hoverBackground: '{colors.surface-container-low}'
+    focus: '{components.focus-ring}'
+  page-layout:
+    # Shared content widths (Story 4.15, UX-DR435). Layout constants, not spacing tokens.
+    expandedMaxWidth: 1200px                    # every expanded screen; the Book table (S14) uses the full width
+    readingMaxWidth: 680px                      # single-column screens (Settings, the hub, forms, Reports) keep this column, start-aligned
+    homeColumns: '7fr 5fr'                      # expanded Home from 960px of content: left the period, record, templates, recent; right the balances
+    homeTwoColumnsFrom: 960px                   # content width [ASSUMPTION]
+    columnGap: '{spacing.space-lg}'
+    sectionGap: '{spacing.space-md}'            # between Home sections (was space-lg)
+    sectionHeadingTypography: '{typography.label-lg}'   # Home section headings (was headline-sm); the review's 'title-sm' maps here
+    sectionHeadingColor: '{colors.on-surface}'
   segmented-tabs:
     background: '{colors.surface-container}'
     radius: '{rounded.md}'
@@ -692,7 +798,13 @@ components:
     backdropBlur: 24px
     minHeight: 64px
     shadow: '{elevation.bar-top}'
+    actionIconSize: 24px                        # screen actions at the end (Story 4.16–4.19): icon buttons, 48 touch target
+    actionColor: '{colors.on-surface-variant}'
+    actionTouchTarget: '{spacing.min-touch-target}'
+    hubButtonIcon: settings                     # ⚙ "Hộ và Cài đặt", last action of every tab root (Story 4.19, UX-DR443)
+    hubButtonColor: '{colors.on-surface-variant}'
   bottom-nav:
+    # Items since Story 4.19 (UX-DR442): Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon account_balance_wallet).
     background: '{colors.surface}'
     backgroundOpacity: 0.9
     backdropBlur: 24px
@@ -711,6 +823,7 @@ components:
     inactiveColor: '{colors.on-surface-variant}'
     shadow: '{elevation.bar-bottom}'
   sidebar-nav:
+    # Items since Story 4.19: Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt (icon settings).
     width: 288px
     background: '{colors.surface-container-lowest}'
     shadow: '{elevation.bar-top}'
@@ -770,6 +883,8 @@ components:
     feeColor: '{colors.expense-text}'
     justAddedTypography: '{typography.label-md}'
     justAddedColor: '{colors.primary}'          # 'Vừa thêm' under the date; no row tint
+    headerSticky: true                          # Story 4.14: the column header row stays visible while rows scroll
+    resultsStripPosition: top                   # Story 4.14: the totals / "Tổng của kết quả" strip sits above the header row, no footer strip
     resultsStripBackground: '{colors.surface-container-low}'
     resultsStripTypography: '{typography.label-lg}'
     resultsStripDivider: '{colors.outline-variant}'
@@ -911,6 +1026,11 @@ components:
     pointSize: 6px
     pointsPer: Period
     yAxisLabels: none                           # values live in the legend and 'Xem dạng bảng'
+    collapsedByDefault: true                    # S24 since Story 4.18 (UX-DR440): a one-line summary row, tap to open the chart [ASSUMPTION]
+    summaryRowTypography: '{typography.label-lg}'
+    summaryRowFigureTypography: '{typography.currency-body}'
+    summaryRowMinHeight: 56px
+    minPeriodsForChart: 3                       # fewer Periods: the summary row only, no chevron, no chart
   budget-bar:
     track: '{colors.surface-container}'
     fill: '{colors.primary}'
@@ -1107,10 +1227,12 @@ Một họ chữ cho mọi vai trò: **Plus Jakarta Sans** (400/600/700) — hì
 | Vai trò | Token | Dùng ở |
 |---|---|---|
 | Display | `{typography.display-lg}`, `display-lg-mobile` | Biểu thức trong ô số tiền (mobile); số lớn trên desktop |
-| Headline | `{typography.headline-lg}` / `headline-md` / `headline-sm` | Tiêu đề màn hình, số ngày của `day-group-header` / kết quả ô số tiền, phím phép tính / số tiền trong hàng Giao dịch, nhãn nút Lưu, tiêu đề hộp thoại |
+| Headline | `{typography.headline-lg}` / `headline-md` / `headline-sm` | Tiêu đề màn hình, số ngày của `day-group-header` / kết quả ô số tiền, phím phép tính / nhãn nút Lưu, tiêu đề hộp thoại |
 | Body | `{typography.body-lg}` / `body-md` / `body-sm` | Giá trị ô nhập / ghi chú Giao dịch, nội dung hộp thoại / meta, chú thích phạm vi trên thẻ tóm tắt |
-| Label | `{typography.label-lg}` / `label-md` / `label-sm` | Tiêu đề hàng, mục nav desktop, nút / nhãn bottom-nav, chip, tiêu đề cột bảng, tổng ngày, eyebrow / **chỉ** pill, tag trên hàng và chip thứ của `day-group-header` |
-| Currency | `{typography.currency-display}` / `currency-body` | Còn lại của Kỳ trên Home / Số dư Tài khoản tiền |
+| Label | `{typography.label-lg}` / `label-md` / `label-sm` | Tiêu đề hàng, mục nav desktop, tiêu đề phần ở Home (từ Story 4.15, thay `headline-sm`), tiêu đề nhóm của `settings-row` / nút / nhãn bottom-nav, chip, tiêu đề cột bảng, tổng ngày, eyebrow, nhãn ô của `summary-strip` / **chỉ** pill, tag trên hàng, chip thứ của `day-group-header` và số đếm trên nút Bộ lọc |
+| Currency | `{typography.currency-display}` / `currency-body` | Còn lại của Kỳ trên Home / Số dư Tài khoản tiền, số trong `summary-strip`, số tiền của `transaction-row` (từ Story 4.13) |
+
+Bản rà soát UX 08/12/2026 gọi `title-md` / `title-sm`; hệ này **không có** hai token đó và không thêm: `title-md` (số của dải tổng) dùng `{typography.currency-body}`, `title-sm` (tiêu đề phần) dùng `{typography.label-lg}`. Vẫn 13 token typography.
 
 **Số tiền.**
 - Mọi số tiền dùng chữ số bằng chiều rộng (`FontFeature.tabularFigures()`), để cột số trong sổ, bảng desktop và báo cáo thẳng hàng.
@@ -1123,7 +1245,7 @@ Một họ chữ cho mọi vai trò: **Plus Jakarta Sans** (400/600/700) — hì
 - Eyebrow không viết hoa toàn bộ ở tiếng Việt (viết hoa đầu câu); tiếng Anh cũng theo kiểu câu cho thống nhất.
 - Chuỗi kiểm tra bắt buộc ở 100% và 200%: "Ở Ễ Ậ Ỗ Ữ Ỷ", "CHUYỂN KHOẢN NỘI BỘ", "Điều chỉnh số dư", "Quỹ riêng của Lan".
 
-**Co giãn chữ.** Bố cục chịu được cỡ chữ hệ thống tới 200% ở luồng ghi Giao dịch và báo cáo (NFR-11) và chữ dài hơn bản tiếng Việt ~40%: thanh và hàng dùng `minHeight`, không `height`; cho phép xuống dòng; không cắt số tiền. Ngoại lệ có chủ đích: nhãn `{components.bottom-nav}` co tối đa 1.3× và chữ trên `{components.keypad-key}` co tối đa 1.5× — nhãn đầy đủ luôn có trong semantics. `{typography.label-sm}` 11px chỉ dùng cho pill và tag trên hàng; nhãn bottom-nav, chip, tiêu đề cột bảng dùng `{typography.label-md}` 12px.
+**Co giãn chữ.** Bố cục chịu được cỡ chữ hệ thống tới 200% ở luồng ghi Giao dịch và báo cáo (NFR-11) và chữ dài hơn bản tiếng Việt ~40%: thanh và hàng dùng `minHeight`, không `height`; cho phép xuống dòng; không cắt số tiền. Ngoại lệ có chủ đích: nhãn `{components.bottom-nav}` co tối đa 1.3× và chữ trên `{components.keypad-key}` co tối đa 1.5× — nhãn đầy đủ luôn có trong semantics. `{typography.label-sm}` 11px chỉ dùng cho pill, tag trên hàng, chip thứ và huy hiệu số trên nút Bộ lọc; nhãn bottom-nav, chip, tiêu đề cột bảng dùng `{typography.label-md}` 12px.
 
 ## Layout & Spacing
 
@@ -1135,7 +1257,7 @@ Mốc theo **lớp kích thước cửa sổ của Material 3** (đơn vị dp /
 |---|---|---|---|---|
 | Compact | < 600 | `{components.top-app-bar}` + `{components.bottom-nav}`, một cột | `{spacing.margin}` 16 | Mock dựng ở 390. Hành động chính (Lưu, bàn phím số, [+]) trong ~40% dưới màn để dùng một tay. `{components.account-card}` một cột. |
 | Medium | 600–839 | Khung mobile; nội dung giới hạn 680 ở giữa | `{spacing.margin-tablet}` 24 | Máy gập, máy tính bảng nhỏ, cửa sổ trình duyệt hẹp. `{components.account-card}` hai cột. |
-| Expanded | ≥ 840 | `{components.sidebar-nav}` 288 cố định bên trái | `{spacing.margin-desktop}` 32 | Book là `{components.book-table}` hết chiều rộng còn lại, cột số tiền dính phải khi cuộn ngang; thẻ tóm tắt theo Tài khoản tiền xếp hàng ngang trên bảng; `{components.account-card}` ba cột; form ghi là `{components.record-form-panel}`. |
+| Expanded | ≥ 840 | `{components.sidebar-nav}` 288 cố định bên trái | `{spacing.margin-desktop}` 32 | Nội dung tối đa 1200 (`{components.page-layout}`, Story 4.15); màn một cột giữ cột đọc 680 căn đầu; Home hai cột khi nội dung ≥ 960. Book là `{components.book-table}` hết chiều rộng còn lại, cột số tiền dính phải khi cuộn ngang; thẻ tóm tắt theo Tài khoản tiền xếp hàng ngang trên bảng; `{components.account-card}` ba cột; form ghi là `{components.record-form-panel}`. |
 
 Cả dọc và ngang đều được hỗ trợ; lớp tính theo bề rộng hiện tại.
 
@@ -1147,7 +1269,7 @@ Phân tầng bằng tông bề mặt trước, bóng đổ sau. Ở chế độ 
 |---|---|---|
 | 0 — Nền | `{colors.surface}` | `{elevation.level-0}` |
 | 1 — Thẻ nghỉ | `summary-card`, `account-card`, `template-chip`, `chart-frame`, `book-table` | `{elevation.level-1}` |
-| 1 — Hàng | `transaction-row` | `{elevation.level-1-row}` |
+| 1 — Khối ngày | `day-group` (từ Story 4.13; hàng `transaction-row` bên trong không có bóng riêng) | `{elevation.level-1-row}` |
 | Thanh | `top-app-bar`, `sidebar-nav` / `bottom-nav` | `{elevation.bar-top}` (hai thanh đầu) / `{elevation.bar-bottom}` |
 | 2 — Nổi | `fab-record`, nút Lưu, `bottom-sheet`, `snackbar`, `note-suggestion`, `batch-action-bar` | `{elevation.level-2}` |
 | 3 — Hộp thoại | `confirm-dialog`, `record-form-panel` | `{elevation.level-3}` |
@@ -1187,17 +1309,17 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **skeleton** — khối `{colors.surface-container}` theo đúng bố cục thật; nhịp mờ dừng sau 5 giây; tĩnh khi giảm chuyển động.
 
 **Khung điều hướng** — [key-home-mobile](mockups/key-home-mobile.html) (compact), [key-book-desktop](mockups/key-book-desktop.html) (expanded)
-- **top-app-bar** — màn cấp 1: `{components.household-switcher}` + `{components.role-chip}`. Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (hoặc ✕ ở S11) + tiêu đề `{typography.headline-sm}`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, chip Vai trò xuống dòng dưới switcher thay vì bị cắt.
+- **top-app-bar** — màn cấp 1: `{components.household-switcher}` + `{components.role-chip}`, rồi (căn cuối) các hành động của màn là nút icon 48 (`actionColor`; Báo cáo ⋮; Tài khoản + và ⋮; 🔍 và Bộ lọc của Sổ nằm trong `book-toolbar`, không ở đây), cuối cùng là nút ⚙ "Hộ và Cài đặt" (`hubButtonIcon`; Story 4.19). Màn con có hành động quản lý (S12 Sửa · Sao chép · Xoá, S24 + và ⋮, S26 Sửa và ⋮, S29 +, S21 Tạo Lời mời) đặt chúng ở cuối thanh, không thành nút lớn trong nội dung (Story 4.16–4.18). Màn con (Tài khoản tiền, chi tiết thẻ, sửa Ngân sách, S11): nút quay lại (hoặc ✕ ở S11) + tiêu đề `{typography.headline-sm}`, không có switcher. Không có chuông thông báo. Ở cỡ chữ lớn, chip Vai trò xuống dòng dưới switcher thay vì bị cắt.
 - **household-switcher** — capsule một cái duy nhất mỗi màn; tên Hộ là dữ liệu người dùng.
 - **role-chip** — chỉ đọc, không tương tác: "Chủ hộ" / "Người ghi" / "Người xem".
-- **bottom-nav** — 5 khe Home · Book · [+] · Reports · Household (nhãn tiếng Anh như trong mock; nhãn tiếng Việt Trang chủ · Sổ · [+] · Báo cáo · Hộ theo EXPERIENCE `[ASSUMPTION — UX-Q5]`); với Người xem 4 khe (không có [+]), các khe giãn đều. Mục đang chọn: chỉ báo hình viên thuốc `{colors.primary}` phía sau biểu tượng tô đặc `{colors.on-primary}` + nhãn đậm — không chỉ đổi màu.
+- **bottom-nav** — 5 khe **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản** (*Home · Book · [+] · Reports · Accounts*; từ Story 4.19, Vuong chốt 08/12/2026 theo Money Manager; mock cũ còn khe Household); với Người xem 4 khe (không có [+]), các khe giãn đều. Mục đang chọn: chỉ báo hình viên thuốc `{colors.primary}` phía sau biểu tượng tô đặc `{colors.on-primary}` + nhãn đậm — không chỉ đổi màu.
 - **fab-record** — nút [+] tròn ở **giữa** bottom-nav, nhô lên 20px. Không đặt góc phải dưới.
-- **sidebar-nav** (expanded) — tên app, household-switcher + chip Vai trò ở đầu, ngay dưới là `sidebar-record-button`, rồi các mục điều hướng; mục đang chọn nền `{colors.primary-container}` + biểu tượng tô đặc; chân sidebar: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `{colors.surface-container-high}` + tên + Vai trò).
+- **sidebar-nav** (expanded) — tên app, household-switcher + chip Vai trò ở đầu, ngay dưới là `sidebar-record-button`, rồi các mục điều hướng (từ Story 4.19: Trang chủ · Sổ · Báo cáo · Tài khoản · Hộ và Cài đặt, khớp thanh dưới và nút ⚙); mục đang chọn nền `{colors.primary-container}` + biểu tượng tô đặc; chân sidebar: "N thay đổi chờ đồng bộ" (kiểu pending-pill, ẩn khi 0) và người dùng (chữ cái đầu trong vòng tròn `{colors.surface-container-high}` + tên + Vai trò).
 - **sidebar-record-button** (expanded; Sprint Change Proposal 08/12/2026) — nút "+ Ghi giao dịch" cố định trong `sidebar-nav`, dưới household-switcher và trên mục Home, hiện ở mọi màn (vai trò như [+] của bottom-nav, kiểu nút Soạn thư của Gmail). Nền `{colors.primary}`, chữ và icon `add` `{colors.on-primary}` theo chủ đề màu đang chọn, sáng lẫn tối; cao 56, bo `{rounded.lg}`, rộng theo nhãn (không kéo hết bề rộng sidebar), không bóng. Mở `record-form-panel` ở tab Chi. Ẩn với Người xem và Người ghi tạm khoá (như [+]); khi ẩn không để lại khoảng trống. Tiêu điểm chỉ là `focus-ring`. Mockup [key-book-desktop](mockups/key-book-desktop.html) đã vẽ nút này và hai nút đầu trang Book theo `book-header-actions` (cập nhật 08/12/2026).
 - **offline-banner** — dải đầu nội dung, dưới top-app-bar: `cloud_off` + "Offline · sẽ đồng bộ khi có mạng", nền trung tính (không amber). Biến thể `warning` (nền `{colors.error-container}`) chỉ cho cảnh báo Giao dịch chưa đồng bộ lâu trên Safari iPhone.
 
 **Sổ và hàng** — [key-book-mobile](mockups/key-book-mobile.html), [key-book-desktop](mockups/key-book-desktop.html)
-- **transaction-row** — trái: icon Danh mục trong vòng tròn 40px. Giữa: dòng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") hoặc với Chuyển khoản "Techcombank → MoMo", kèm tag/pill; dòng 2 ghi chú (cắt một dòng ở 100%, xuống dòng ở cỡ chữ lớn); dòng 3 meta "Tài khoản tiền • Người tạo • giờ" `{colors.on-surface-variant}` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền, không bao giờ bị cắt. Biến thể:
+- **transaction-row** (gọn từ Story 4.13, theo mật độ Daily của Money Manager) — nằm trong một khối `day-group`, không có nền, bo hay bóng riêng; các hàng cách nhau bằng đường mảnh của khối. Trái: icon Danh mục trong vòng tròn 36px. Giữa, **hai tầng**: tầng 1 Danh mục hai cấp ("Ăn uống › Đi chợ") hoặc với Chuyển khoản "Techcombank → MoMo", rồi " · " + ghi chú `noteTypography` cắt một dòng ở 100% (từ 130% ghi chú xuống dòng riêng, tối đa 2 dòng; 200% hiện hết), kèm tag/pill (xuống tầng 2 khi không vừa); tầng 2 meta "Tài khoản tiền • Người tạo • giờ" `{colors.on-surface-variant}` (ngoài hôm nay, giờ thay bằng ngày). Phải: số tiền `{typography.currency-body}`, không bao giờ bị cắt. Cao tối thiểu 56, padding `{spacing.space-sm-md}` `{spacing.space-md}`. Biến thể:
   - *Chuyển khoản* — icon `swap_horiz` trên `{colors.surface-container-highest}`, `{components.transfer-tag}` "Chuyển khoản nội bộ", số tiền trung tính không dấu; meta bỏ Tài khoản tiền (đã có ở dòng 1): "Người tạo • giờ". Có phí thì thêm dòng phụ "Phí −3.300 ₫" `feeTypography` / `feeColor` ngay dưới số tiền; không có dòng Chi "Phí" riêng (đóng UX-Q25).
   - *Tính như Chi* — như Chuyển khoản + `{components.row-tag}` "Tính như Chi".
   - *Hoàn tiền (Chi âm)* — số tiền "+25.000 ₫" `amountRefund` + `{components.row-tag}` "Hoàn"; Danh mục vẫn là Danh mục Chi gốc.
@@ -1206,7 +1328,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Sắp tới* (Giao dịch định kỳ có ngày tương lai) — row-tag "Sắp tới"; giữ màu số tiền.
   - *Có ảnh* — biểu tượng `photo` 16px cạnh meta.
   - *Quỹ riêng* — với người khác, phía Quỹ riêng ghi "Quỹ riêng của Lan" (`othersLabel`, không bao giờ tên Quỹ), ví dụ "Techcombank → Quỹ riêng của Lan".
-  - *Bị máy chủ từ chối* — gờ trái 4px `{colors.error}` + `{components.field-error}` dưới meta nêu lý do.
+  - *Bị máy chủ từ chối* — gờ trái 4px `{colors.error}` ở mép trái của hàng bên trong khối + `{components.field-error}` dưới meta nêu lý do.
   - *Bản sửa không được giữ* — dòng thông báo `body-sm` dưới meta, biểu tượng `history`, chữ `{colors.on-surface-variant}`.
   - *Đang chọn* — `selectedBackground` + `{components.checkbox}` đã tích ở đầu hàng. Hàng không chọn được (Chuyển khoản có Quỹ riêng của người khác) giữ ô chọn tắt (độ mờ 0.38) + dòng lý do `body-sm` dưới meta.
 - **day-group-header** (sửa theo Sprint Change Proposal 08/12/2026, tiêu đề ngày; Story 4.12; theo cách xem Ngày của Money Manager) — một hàng, cao tối thiểu 48:
@@ -1216,7 +1338,8 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Biến thể chi tiết Tài khoản tiền* (S26, S27) — cùng cụm trái và cách chạm; bên phải là Tiền vào / Tiền ra của Tài khoản tiền đó; dòng "Số dư cuối ngày: X" `closingBalanceTypography` dưới tiêu đề (âm: `{colors.expense-text}`).
   - *Hẹp, cỡ chữ lớn* — cụm tổng xuống dòng dưới cụm trái và vẫn căn phải; số ngày, chip và tháng.năm không bị cắt; chip giãn theo chữ.
   - Là tiêu đề (heading); với Thành viên được ghi cũng là nút (EXPERIENCE §Component Patterns, §Accessibility Floor).
-  - Ngoài phạm vi (để sau): gom các hàng của một ngày vào một thẻ có đường chia như Money Manager; hàng vẫn là thẻ `transaction-row` riêng.
+  - Từ Story 4.13 tiêu đề này là đầu của khối `day-group` (phần "để sau" của Story 4.12 nay được làm).
+- **day-group** (Story 4.13; Sprint Change Proposal 08/12/2026, bố cục gọn) — mỗi ngày một khối nền `{colors.surface-container-lowest}` bo `{rounded.md}`, bóng `{elevation.level-1-row}` (tối: không bóng): `day-group-header` ở đầu, rồi Ghi chú theo ngày (`day-note-card`, Story 11.3), rồi các `transaction-row` cách nhau bằng đường mảnh 1px `{colors.outline-variant}` thụt vào 64 (bắt đầu dưới chữ, không dưới icon). Khối cách nhau `{spacing.space-sm}`. Dòng Carry-over nằm ngoài, trên khối đầu. Dùng ở Sổ › Ngày (cả danh sách ngày dưới Lịch, kết quả tìm/lọc), S26, S27; Home › Giao dịch gần đây là **một** khối không tiêu đề ngày. Bảng S14 không dùng khối (ngày là một cột).
 - **carry-over-row** — dòng đầu Kỳ "Chuyển từ Kỳ trước", nền `{colors.surface-container-low}` (khác thẻ trắng của Giao dịch), biểu tượng `east`, số có dấu theo chiều. Không có bóng, không chạm được.
 - **day-note-card** — Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: biểu tượng ghi chú + nội dung; màu Người dùng chọn chỉ là gờ trái 4px trang trí, không mang nghĩa. `[ASSUMPTION]` tạm thời: chọn từ sáu màu `accentPalette` (đạt ≥ 3:1 trên nền thẻ `{colors.surface-container-low}`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault`.
 - **pending-pill** — "Pending sync" / "Chờ đồng bộ" + biểu tượng `sync` (tĩnh, không quay). Cùng kiểu cho dòng đếm "N Giao dịch chờ đồng bộ" trên Home (dòng đầu nội dung, ngay dưới `offline-banner`, không tương tác) và chân sidebar.
@@ -1228,7 +1351,8 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Bố cục* — chú thích bảng ("Giao dịch · Tài khoản tiền: Techcombank · 05/11 – 04/12/2026 · mới nhất trước"); hàng tiêu đề nền `headerBackground`, tiêu đề cột là tiêu đề bảng thật; cột chọn (`{components.checkbox}`) · Ngày · Loại · Danh mục · Tài khoản tiền · Ghi chú · Người tạo · Số tiền; hàng cách nhau bằng đường mảnh `rowDivider`.
   - *Chuyển khoản* — Loại "Chuyển khoản nội bộ", Danh mục "—", cột Tài khoản tiền ghi "Techcombank → MoMo"; phí là dòng phụ `feeTypography` / `feeColor` trong ô Số tiền.
   - *Trạng thái* — `{components.pending-pill}` nằm dưới chữ Loại. Hàng vừa lưu có nhãn "Vừa thêm" (`justAddedTypography` / `justAddedColor`) dưới ngày và giữ `rowFocus`, không tô nền. Tiêu điểm theo **cả hàng** (`rowFocus`), không theo ô. Hàng đang chọn: `rowSelectedBackground` + ô đã tích.
-  - *Chân bảng* — dải "Tổng của kết quả" (`resultsStripBackground`, đường mảnh phía trên): "N Giao dịch khớp" + Thu · Chi · Còn lại + "Chọn tất cả kết quả" + chú thích phạm vi.
+  - *Dải tổng* (từ Story 4.14 nằm **trên** hàng tiêu đề cột, `resultsStripPosition: top`; không còn dải ở chân bảng) — `summary-strip` Thu · Chi · Còn lại của khoảng đang xem; khi tìm/lọc là "Tổng của kết quả": "N Giao dịch khớp" + Thu · Chi · Còn lại + "Chọn tất cả kết quả" + `scope-note`. Lọc đúng một Tài khoản tiền: thẻ tóm tắt theo Tài khoản tiền thay chỗ dải này. Hàng tiêu đề cột dính khi cuộn (`headerSticky`).
+- **book-toolbar** (Story 4.14) — đầu Sổ **ghim** khi cuộn. Compact/medium: hàng 1 `view-switcher`; hàng 2 `period-selector` (không chú thích) + nút icon `search` + nút icon `filter_list` có huy hiệu số điều kiện (`filterBadge*`, nền `{colors.primary}` chữ `{colors.on-primary}`); khi đang tìm: một hàng ô tìm (`text-field`) ngay dưới hàng 2; khi đang lọc: một hàng `filter-chip-active` (chỉ chip đang lọc, mỗi chip có ✕); hàng 3 `summary-strip` (ẩn ở Notes). Cao khoảng 170 ở 360×800, 100%; khi cao hơn 40% chiều cao cửa sổ (chữ lớn, màn ngang) thì cuộn theo nội dung thay vì ghim `[ASSUMPTION]`. Expanded (S14): một hàng ‹ khoảng › · ô tìm 320 luôn hiện · "Bộ lọc (n)" (`button-secondary`, icon `filter_list`, mở popover các trường lọc) · `book-header-actions` căn phải; chip đang lọc ở hàng dưới khi có. Đường mảnh `divider` dưới đầu ghim khi danh sách cuộn dưới nó.
   - Không có ô "khớp", nút "Mark all matched" hay nhãn "matches statement".
 - **batch-action-bar** — điện thoại: thay chỗ bottom-nav (không có [+] khi đang chọn), **hai hàng** (`compactRows`): hàng 1 ✕ + "Đã chọn N", hàng 2 Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá chia đều, mỗi hành động biểu tượng + nhãn. Expanded: một hàng, dính trên đầu bảng.
 
@@ -1241,7 +1365,8 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Danh mục* — lưới 4 cột ô cha (icon 40 + tên); ô đang chọn có huy hiệu `check` + tên đậm; chạm cha có con → danh sách con kèm hàng "Chỉ <cha>"; khi Danh mục con tắt chỉ có cấp cha. Ở cỡ chữ lớn, lưới thành danh sách.
   - *Tài khoản tiền* — danh sách theo nhóm (`groupHeaderTypography`), mỗi hàng tên + Số dư (`rowSecondary`; Số dư âm có `−` và `{colors.expense-text}`), mục đang chọn có `check`. Quỹ nằm cùng danh sách trong nhóm của nó. Ở Đích, Tài khoản tiền đang là Nguồn vẫn hiện nhưng tắt.
   - *Đích Quỹ riêng của người khác* (chỉ ở Đích của Chuyển khoản) — nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên một hàng: khoá + "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư". Không có Số dư.
-  - Có ô tìm (`text-field`) khi danh sách dài hơn một màn `[ASSUMPTION]`.
+  - Có ô tìm (`text-field`) khi danh sách dài hơn một màn `[ASSUMPTION]`; với Danh mục: khi loại đó có hơn 12 Danh mục (`searchThreshold`), tìm theo tên cả hai cấp, không phân biệt dấu (Story 4.17).
+  - *Cao* (Story 4.17) — sheet Danh mục mở ở ≥ 60% chiều cao cửa sổ (`categoryInitialHeight`), kéo lên được toàn màn; không còn sheet thấp che nửa form.
 - **category-icon-picker** — trong form tạo/sửa Danh mục (S30): hàng "Icon" hiện icon hiện tại; chạm mở sheet lưới 6 cột (điện thoại) / 8 cột (rộng) các icon tuyển sẵn, chia nhóm (Ăn uống, Đi lại, Nhà cửa, Mua sắm, Sức khoẻ, Giáo dục, Giải trí, Gia đình, Thu nhập, Khác); ô 48×48, ô đang chọn viền 2px `{colors.primary}` + huy hiệu `check`; có ô "Không icon" (chữ cái đầu). Có ô tìm theo tên icon (vi, en). Mỗi ô có nhãn cho trình đọc màn hình (tên icon theo ngôn ngữ app).
 - **proposal-card** — thẻ `surface-container-low`, bo 12, padding 16: dòng đầu là nhãn hành động (`Thêm` / `Sửa` / `Xoá`, chip nhỏ; Xoá dùng `{colors.expense-text}`) + "từ <tên ứng dụng AI> · <giờ>"; thân như `transaction-row` (Sửa: mỗi trường đổi một dòng "trước → sau", trước gạch ngang `{colors.on-surface-variant}`); chân: `button-text` "Bỏ" và `button-primary` "Xác nhận". Trường AI tự suy ra (không có trong yêu cầu) có chấm `{colors.primary}` (như FR-37). Cảnh báo "đã đổi sau đề xuất": dải `{colors.error-container}` trên thân.
 - **proposal-banner** — dải trên Home dưới Period card: icon `smart_toy`, "N đề xuất từ AI đang chờ", chevron; ẩn khi N = 0.
@@ -1256,22 +1381,26 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **book-header-actions** (expanded, S14; Sprint Change Proposal 08/12/2026) — đầu trang Book, căn phải, theo thứ tự đọc: Xuất (menu ⋮ hiện có) · "Chuyển khoản" (`button-secondary`, icon `swap_horiz`) · "+ Giao dịch mới" (nền `{colors.primary}`, chữ `{colors.on-primary}`, icon `add`, không bóng). "Chuyển khoản" mở `record-form-panel` tab Chuyển khoản, "Giao dịch mới" mở tab Chi. Ẩn hai nút ghi với Người xem và Người ghi tạm khoá; Xuất vẫn còn. Compact/medium không có hai nút này (đã có [+]).
 
 **Home, tài khoản, báo cáo** — [key-home-mobile](mockups/key-home-mobile.html), [key-money-accounts-mobile](mockups/key-money-accounts-mobile.html), [key-credit-card-mobile](mockups/key-credit-card-mobile.html), [key-period-report-mobile](mockups/key-period-report-mobile.html), [key-budget-mobile](mockups/key-budget-mobile.html)
-- **summary-card** — Home: eyebrow "Kỳ này" + khoảng Kỳ + "Ngày N/M"; nhãn "Còn lại kỳ này", con số `{typography.currency-display}` `{colors.primary}` (âm: `figureNegativeColor` + `−`), chú thích phạm vi `{typography.body-sm}` ("Không gồm Chuyển khoản nội bộ, trừ Chuyển khoản tính như Chi" và "Không gồm Quỹ riêng của người khác"); hai ô Thu/Chi có icon tròn tint và số có dấu. Cùng khung cho "Tổng của kết quả" ở Sổ mobile, tóm tắt ở Báo cáo, và các biến thể:
+- **summary-card** — Home (gọn từ Story 4.13): eyebrow "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" là tiêu đề của phần (không còn tiêu đề "Kỳ này" riêng phía trên); nhãn "Còn lại", con số `{typography.currency-display}` `{colors.primary}` (âm: `figureNegativeColor` + `−`); hai ô Thu/Chi **không** icon tròn (nhãn + số có dấu); một dòng phạm vi `{components.scope-note}`. Cao khoảng 170 ở 360 dp, 100%. Sổ, Báo cáo và "Tổng của kết quả" không dùng thẻ này nữa mà dùng `summary-strip`. Các biến thể còn lại:
   - *Thẻ theo Tài khoản tiền (S14)* — eyebrow "<Tài khoản tiền> · Kỳ này" + dòng công thức `captionTypography` ("Số dư cuối = Số dư đầu + Thu − Chi + Chuyển khoản vào − Chuyển khoản ra. Phí chuyển khoản tính là Chi."); **năm ô** `tileBackground` Số dư đầu · Thu · Chi · Chuyển khoản vào · Chuyển khoản ra, mỗi ô có dòng phụ `tileCaptionTypography` (ngày, hoặc số Giao dịch: "11 Giao dịch + 1 phí chuyển khoản"); bên phải, sau đường mảnh `closingDivider`, **Số dư cuối** lớn `figureTypography` (`figureColor`; âm `figureNegativeColor`). Thu/Chi có dấu và màu Thu/Chi; Chuyển khoản vào/ra trung tính không dấu.
   - *Chi tiết thẻ tín dụng (S27)* — Dư nợ và Số phải trả là số tiền nợ, không phải Số dư: không dấu, `figureNeutralColor`; mỗi số có một dòng giải thích `captionTypography` (Số phải trả: Chu kỳ sao kê đã chốt + hạn trả). Ngay dưới là `button-primary` rộng hết "Trả 2.500.000 ₫ từ Techcombank" + dòng phụ "Mở Chuyển khoản Techcombank → VIB Card. Sửa được số tiền trước khi lưu."
   - Không có thanh tỉ lệ chia, "ai nợ ai", thanh % Ngân sách trên Home, hay badge "sức khoẻ tài chính".
 - **quick-record-button** — Home › "Ghi nhanh" (từ 08/12/2026, Sprint Change Proposal 08/12/2026): **một nút chính** "+ Ghi khoản chi" (Chi là việc làm nhiều nhất; nền `{colors.primary}`, chữ `{colors.on-primary}`) và **hai nút phụ** "+ Thu", "⇄ Chuyển khoản" kiểu `button-secondary`. Nhãn là động từ hoặc có dấu cộng để đọc ra là "thêm", không phải bộ lọc. Mỗi nút rộng theo nhãn, căn trái, không kéo giãn theo bề rộng màn (trên desktop không thành thanh tab); một hàng nếu vừa, không vừa thì nút chính ở dòng 1, hai nút phụ ở dòng 2 `[Vuong xác nhận 08/12]`; cỡ chữ lớn thì nhãn xuống dòng trong nút, không cắt. Không có khung chung, không gradient, không mũi tên ↑/↓ (dễ đọc thành sắp xếp). Màu theo chủ đề màu đang chọn (Story 1.11), sáng lẫn tối; không dùng `{colors.income}` / `{colors.expense}` cho nền, viền, chữ hay icon: icon theo màu chữ của nút. Tiêu điểm bàn phím chỉ là `focus-ring`, không đổi nền (nền xám + viền đậm trông như "đang chọn"). Chỉ hiện với Thành viên được ghi (FR-5). Mockup [key-home-mobile](mockups/key-home-mobile.html) đã vẽ theo kiểu này (cập nhật 08/12/2026).
 - **template-chip** — hàng Mẫu cuộn ngang; icon tròn `{colors.primary-fixed}`; tiêu đề = tên Mẫu; dòng phụ `subtitleTypography` = "số tiền · Tài khoản tiền" khi Mẫu có số tiền, chỉ "Tài khoản tiền" khi không ("Đi chợ / Quỹ chi tiêu nhà", "Ăn sáng & cà phê / 45.000 ₫ · Tiền mặt").
 - **account-card** — dòng tên `nameTypography` + dòng loại `typeTypography` (Tài khoản ngân hàng, Ví điện tử, Thẻ tín dụng, Thẻ ghi nợ, Tiết kiệm, Bảo hiểm, Quỹ chung…); Số dư căn phải. Số dư âm (thẻ tín dụng, khoản vay) có `−` và `balanceNegativeColor`. Tag (`{components.row-tag}`) cạnh dòng loại: "Không tính vào tổng" khi tắt Tính vào tổng; "Tính như Chi" khi bật Chuyển khoản tính như Chi (FR-50). Quỹ riêng của chính mình: tên Quỹ + badge "Quỹ riêng" thay dòng loại (`{components.private-fund-badge}` biến thể chủ Quỹ). Thẻ ghi nợ không có Số dư riêng: dòng loại "Thẻ ghi nợ · Trừ vào <tài khoản liên kết>", không có số `[ASSUMPTION]`.
-- **account-group-header** — tên nhóm + tổng nhóm + chevron; tổng âm có `−` và `totalNegativeColor` (mọi tổng âm, như Số dư âm); cả hàng là nút thu gọn/mở, cao tối thiểu 48. Nhóm "Đã ẩn (N)" dùng cùng thành phần, mặc định thu gọn, nằm cuối danh sách, trên lối vào "Tài khoản tiền đã xoá".
+- **account-group-header** — tên nhóm + tổng nhóm + chevron (Home › Số dư từ Story 4.15: mặc định thu gọn, mỗi nhóm một hàng); tổng âm có `−` và `totalNegativeColor` (mọi tổng âm, như Số dư âm); cả hàng là nút thu gọn/mở, cao tối thiểu 48. Nhóm "Đã ẩn (N)" dùng cùng thành phần, mặc định thu gọn, nằm cuối danh sách, trên lối vào "Tài khoản tiền đã xoá".
 - **primary-tabs** — ba tab trên cùng của Báo cáo: **Báo cáo · Xu hướng · Ngân sách** (UX-Q4), ngay dưới thanh trên. Tab đang chọn: vạch chỉ báo `indicator` 3px dưới nhãn + chữ đậm `activeForeground` (hình dạng + độ đậm, không chỉ màu); đường mảnh `divider` dưới cả hàng. Không có mock riêng; giá trị thị giác là `[ASSUMPTION]`.
-- **segmented-tabs** — tab breakdown trong tab Báo cáo (Danh mục · Tài khoản tiền · Quỹ · Người tạo, đúng thứ tự này); đoạn chọn nền `{colors.primary}` + chữ đậm. Tab Danh mục có thêm bộ chuyển hai đoạn **Chi · Thu** (kiểu `view-switcher`, mặc định Chi) trên biểu đồ.
+- **segmented-tabs** — tab breakdown trong tab Báo cáo (Danh mục · Tài khoản tiền · Quỹ · Người tạo, đúng thứ tự này); đoạn chọn nền `{colors.primary}` + chữ đậm. Tab Danh mục chọn **Chi · Thu** bằng cách chạm ô Chi hoặc Thu của `summary-strip` ngay trên (Story 4.16; mặc định Chi; ô đang chọn có vạch 3px `{colors.primary}` + nhãn đậm), không còn bộ chuyển hai đoạn riêng.
 - **view-switcher** — bộ chuyển cách xem Book (Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes); đoạn chọn nền `{colors.primary}` + chữ đậm, đoạn không chọn không nền, chữ thường; cuộn ngang trên compact.
-- **period-selector** — `‹ khoảng ›` với nút 40 (vùng chạm 48), icon lịch, chú thích "Kỳ bắt đầu ngày 5". Chạm nhãn mở `bottom-sheet` "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại. Home không có thành phần này, chỉ có nhãn Kỳ tĩnh trong Period card.
+- **period-selector** — `‹ khoảng ›` với nút 40 (vùng chạm 48), icon lịch; từ Story 4.13 **không** có dòng chú thích dưới khoảng. Chạm nhãn mở `bottom-sheet` "Khoảng báo cáo": Tuần · Tháng (Kỳ) · Năm · Tuỳ chọn; hàng đang chọn có `check` và dòng phụ khoảng hiện tại; hàng Tháng (Kỳ) có dòng phụ "Kỳ bắt đầu ngày 5". Home không có thành phần này, chỉ có nhãn Kỳ tĩnh trong Period card.
 - **filter-chip** / **filter-chip-active** — chưa chọn: "Danh mục: Tất cả" + `expand_more`. Đang lọc: nền `{colors.primary-container}` + dấu `check` đầu chip + nút ✕ riêng ở cuối (vùng chạm 48 riêng, không chồng vùng chạm của chip). Hàng chip của Sổ: Tài khoản tiền · Danh mục · Người tạo · Tag · Loại · Khoảng thời gian ("Khoảng thời gian: Cả Kỳ"); cuộn ngang trên compact.
 - **chart-frame** — khung chung cho mọi biểu đồ (phân bổ Danh mục, xu hướng nhiều khoảng, Ngân sách, tài sản ròng): tiêu đề, **một dòng tóm tắt bằng chữ** ("Chi lớn nhất: Ăn uống 7.600.000 ₫, 38%"), biểu đồ, chú giải (dấu hình + tên + giá trị + %), nút "Xem dạng bảng". Phân bổ Danh mục là **một thanh xếp chồng ngang 100%** + danh sách chú giải (`categoryShape`), không dùng biểu đồ tròn. Xu hướng: mỗi Kỳ một nhóm cột Thu (`incomeSeries`) / Chi (`expenseSeries`) + đường Còn lại có điểm (`lineColor`); nhãn trục ghi đủ số tiền, không viết tắt "10M". Màu Danh mục (`{colors.chart-1}` … `{colors.chart-8}`, `repeatPattern` từ Danh mục thứ 9), màu đường `{colors.chart-line}` và khe 2px giữa phân đoạn: xem Colors › Bảng màu biểu đồ. Danh sách "Chi tiết theo Danh mục" dưới biểu đồ: mỗi Danh mục cha một hàng (dấu màu + tên + "N Danh mục con" + số tiền + %), chevron mở/gập.
-- **net-worth-chart** — đầu màn Tài khoản tiền (S24) trong `chart-frame`: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ 05/10 – 04/11/2026"); đường tài sản ròng `{colors.primary}` 2px, một điểm mỗi Kỳ; đường tổng tài sản / tổng nợ dùng `{colors.chart-line}`, phân biệt bằng kiểu nét (liền / gạch) chứ không bằng màu; **không có nhãn trục tung** — giá trị nằm ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác."
+- **net-worth-chart** — đầu màn Tài khoản tiền (S24). Từ Story 4.18 mặc định thu thành **một hàng tóm tắt** "Tài sản ròng 25.940.000 ₫ · tăng 2.540.000 ₫ so với Kỳ trước" + `expand_more` (cao tối thiểu 56); chạm mở biểu đồ ngay tại chỗ; dữ liệu ít hơn 3 Kỳ: chỉ hàng tóm tắt, không chevron, không biểu đồ. Khi mở, trong `chart-frame`: dòng tóm tắt ("Tài sản ròng 25.940.000 ₫ ngày 25/11/2026, tăng 2.540.000 ₫ so với Kỳ 05/10 – 04/11/2026"); đường tài sản ròng `{colors.primary}` 2px, một điểm mỗi Kỳ; đường tổng tài sản / tổng nợ dùng `{colors.chart-line}`, phân biệt bằng kiểu nét (liền / gạch) chứ không bằng màu; **không có nhãn trục tung** — giá trị nằm ở chú giải (Tài sản ròng · Tổng tài sản · Tổng nợ) và "Xem dạng bảng"; chú thích phạm vi "Chỉ gồm Tài khoản tiền bật Tính vào tổng. Không gồm Quỹ riêng của người khác."
 - **budget-bar** — thanh Ngân sách so với thực chi: chiều dài đầy = `max(đã chi, hạn mức)` (`scale`); phần trong hạn mức `{colors.primary}`, phần vượt `{colors.expense}` cách phần trong hạn mức khe 2px (`overGap`) kèm chữ "Vượt 600.000 ₫" `overLabelColor` có biểu tượng; chưa vượt: chữ "Còn 200.000 ₫". Mỗi hàng: tên Danh mục + "đã chi / hạn mức". Chỉ ở Báo cáo › Ngân sách và Book › Tổng kết, không ở Home. Hàng tổng Ngân sách ở đầu danh sách; Danh mục chưa có Ngân sách xếp dưới, ghi "Chưa đặt", không có thanh.
+- **summary-strip** (Story 4.13; Sprint Change Proposal 08/12/2026, bố cục gọn) — một hàng ba ô **Thu · Chi · Còn lại**: nhãn `label-md` `{colors.on-surface-variant}`, số `{typography.currency-body}` có dấu (Thu `+` `{colors.income-text}`, Chi `−` `{colors.expense-text}`, Còn lại `{colors.on-surface}`, âm `−` `{colors.expense-text}`); nền `{colors.surface-container-low}`, bo `{rounded.md}`, không bóng, cao tối thiểu 56; không lặp dải ngày (period-selector ngay trên đã có). Một dòng `scope-note` dưới. Từ 130% cỡ chữ ba ô xếp dọc, mỗi ô một dòng "nhãn: số". Biến thể: *kết quả tìm/lọc* (thêm "N Giao dịch khớp"); *S26* (Tiền vào · Tiền ra · Số dư cuối, Story 4.18); *chọn được* ở Báo cáo › Danh mục (ô Thu/Chi là nút chọn, đang chọn có vạch `selectableIndicator` + nhãn đậm; Còn lại không chọn được). Không dùng trên Home (Home giữ số Còn lại to của `summary-card`).
+- **scope-note** (Story 4.13) — chú thích phạm vi một dòng `body-sm` `{colors.on-surface-variant}` + nút ⓘ (`info` 20, vùng chạm 48): "Không gồm Chuyển khoản, Quỹ riêng người khác" (Ngân sách: "Không gồm Quỹ riêng người khác"); ⓘ mở `bottom-sheet` (expanded: hộp thoại) "Con số này gồm gì" với câu đầy đủ. Không bao giờ bị cắt: chữ lớn thì xuống dòng. Khi loại Giao dịch điều chỉnh: thêm dòng thứ hai "Đã loại Giao dịch điều chỉnh".
+- **settings-row** (Story 4.18) — Cài đặt và hub "Hộ và Cài đặt" là danh sách hàng: icon 24 (tuỳ chọn) + tên `body-lg` + giá trị hiện tại `body-md` `{colors.on-surface-variant}` ở dòng dưới + `chevron_right`; chạm mở sheet chọn (compact, medium) hoặc hộp thoại (expanded) có hàng radio + `check`, đổi ngay. Hàng công tắc giữ `toggle-switch` ở cuối hàng, không chevron. Tiêu đề nhóm `label-lg` `{colors.primary}`. Không đường kẻ giữa hàng.
+- **page-layout** (Story 4.15) — bề rộng nội dung chung trên expanded: tối đa 1200; màn một cột (Cài đặt, hub, form, Báo cáo) giữ cột đọc 680 căn đầu; Home hai cột 7:5 khi nội dung ≥ 960 (trái: thẻ Kỳ, nút ghi, Mẫu, Giao dịch gần đây; phải: Số dư); bảng Sổ (S14) hết bề rộng. Tiêu đề phần ở Home `{typography.label-lg}` `{colors.on-surface}`, khoảng cách giữa phần `{spacing.space-md}`.
 - **widget** (Android) — nền `{colors.surface-container-lowest}` với độ trong suốt Người dùng chọn; nút theo kiểu quick-record-button mới: Chi là nút chính `{colors.primary}` / `{colors.on-primary}`, Thu và Chuyển khoản là nút phụ có viền `{colors.outline}`, chữ `{colors.primary}`; màu lấy từ chủ đề màu đang chọn mà app ghi vào kho widget, không màu Thu/Chi `[Vuong xác nhận 08/12]`; ở 4×1 nhãn có thể rút gọn "Chi" / "Thu" / "Chuyển khoản" nếu không đủ chỗ `[Vuong xác nhận 08/12]`; khi khoá app bật, vùng số hiện "Mở khoá để xem".
 - **Lối tắt ghi nhanh ngoài app** (Android: thông báo ghi nhanh S44, ô Cài đặt nhanh S45, lối tắt biểu tượng app S46; `shortcuts` của bản web) — hệ thống vẽ khung, app chỉ chọn icon và chữ. Icon nhỏ của thông báo và icon ô Cài đặt nhanh: glyph Material Symbols Rounded đơn sắc (trắng trên nền trong suốt, theo quy định của Android), dùng `edit_square` `[ASSUMPTION]`. Nút của thông báo: chỉ chữ ("Chi", "Thu", "Chuyển khoản"). Icon lối tắt biểu tượng app: glyph Rounded của loại (`remove` Chi, `add` Thu, `swap_horiz` Chuyển khoản) màu `{colors.on-primary-container}` trên vòng tròn `{colors.primary-container}`, cùng kiểu adaptive icon; bản web dùng PNG 96×96 cùng hình `[ASSUMPTION]`. Không màu Thu/Chi trên các bề mặt này vì hệ thống có thể đổi màu. Các bề mặt này **không** theo `quick-record-button`: hệ thống vẽ nút, app không đặt màu nền hay viền.
 
@@ -1296,6 +1425,9 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 | Một household-switcher trên top-app-bar; nút [+] giữa bottom-nav | Chuông thông báo trên header; switcher lặp; FAB góc phải |
 | Nút ghi là nút thật: một nút chính `{colors.primary}` + nút phụ có viền, rộng theo nhãn, nhãn động từ hoặc có dấu cộng; desktop có "+ Ghi giao dịch" trên sidebar | Nút ghi trông như bộ lọc hay segmented control (ô bằng nhau trong một khung chung, nhãn danh từ, mũi tên ↑/↓, nền xám khi có tiêu điểm); tô nút ghi bằng màu Thu/Chi; desktop không có lối ghi ở mọi màn |
 | Tiêu đề ngày kiểu Money Manager: số ngày lớn, chip thứ (Chủ nhật `error-container`, Thứ Bảy `primary-fixed`, ngày thường trung tính), tháng.năm nhỏ, tổng ngày thẳng cột số tiền; chạm để ghi ngày đó | Mã hex hay token màu mới cho chip thứ; chỉ dùng màu để báo Chủ nhật/Thứ Bảy/Hôm nay (chip có chữ, "Hôm nay" có chữ); tô chip bằng `income`/`expense` (đổi theo màu Thu/Chi Người dùng chọn) |
+| Danh sách Giao dịch gom khối theo ngày, hàng hai tầng cách nhau bằng đường mảnh; tổng là `summary-strip` một hàng; chú thích phạm vi một dòng + ⓘ (câu đầy đủ trong nhãn đọc) | Mỗi Giao dịch một thẻ có bóng; thẻ Kỳ to lặp dải ngày của bộ chọn ngay trên; hai–ba dòng chú thích xám trên mỗi thẻ |
+| Nút quản lý (tạo, sửa, sắp xếp, xoá) là icon trên thanh trên hoặc trong ⋮; đầu màn dành cho số liệu | Nút quản lý to chiếm đầu màn ("Tạo Tài khoản tiền", "Sửa Ngân sách") hay công tắc ít dùng đứng trên biểu đồ |
+| Token sẵn có cho mọi thành phần gọn (`currency-body`, `label-lg`, `surface-container-low`, `outline-variant`) | Thêm token `title-md` / `title-sm` hay màu mới cho bố cục gọn |
 | Thẻ và hàng `{rounded.md}`, chip/pill `{rounded.full}` | Góc vuông; bo thẻ 20–24px |
 | `minHeight` và chữ xuống dòng ở cỡ chữ 200%, vùng chạm 48dp | `height` cố định cắt số tiền, nhãn hay dấu tiếng Việt; vùng chạm dưới 48dp trên điện thoại (dưới 24px trên desktop) |
 | Bóng là token `elevation` có cặp `-dark` | Giá trị `rgba` / hex viết thẳng trong thành phần; bóng sáng giữ nguyên ở chế độ tối |
