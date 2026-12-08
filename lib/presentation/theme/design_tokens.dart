@@ -398,3 +398,22 @@ const Map<String, List<BoxShadow>> darkElevationTokens = {
     ),
   ],
 };
+
+/// Sizes of the record buttons (DESIGN `quick-record-button`,
+/// `button-secondary`, `book-header-actions`, `sidebar-record-button`).
+abstract final class RecordButtonTokens {
+  /// Minimum height of a quick record or Book header button.
+  static const double minHeight = 48;
+
+  /// Size of the icon of a quick record or Book header button.
+  static const double iconSize = 20;
+
+  /// Border width of a secondary button.
+  static const double secondaryBorderWidth = 1;
+
+  /// Height of the sidebar record button.
+  static const double sidebarHeight = 56;
+
+  /// Size of the icon of the sidebar record button.
+  static const double sidebarIconSize = 24;
+}

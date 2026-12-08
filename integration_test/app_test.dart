@@ -1121,6 +1121,19 @@ void main() {
     expect(find.byType(AppSidebarNav), findsOneWidget);
     expect(find.byType(AppBottomNav), findsNothing);
     expect(find.byType(AppTopBar), findsNothing);
+    // "+ Ghi giao dịch" at the top of the sidebar opens the record panel;
+    // closing it without saving gives the focus back to the button.
+    final sidebarRecord = find.byKey(const ValueKey('sidebar-record'));
+    expect(sidebarRecord, findsOneWidget);
+    await tester.tap(sidebarRecord);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('record-form-panel-close')),
+      findsOneWidget,
+    );
+    await takeScreenshot(binding, tester, '10a-sidebar-record');
+    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+    await tester.pumpAndSettle();
     final funds = AppDestination.funds.label(l10n);
     await tester.tap(
       find.descendant(

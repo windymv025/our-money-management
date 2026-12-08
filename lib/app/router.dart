@@ -622,7 +622,10 @@ List<RouteBase> appRoutes() => [
                   _ => null,
                 },
                 actions: switch (tab) {
-                  AppDestination.book => const [BookMoreMenu()],
+                  AppDestination.book => const [
+                    BookMoreMenu(),
+                    BookHeaderActions(),
+                  ],
                   AppDestination.reports => const [ReportsExportButton()],
                   _ => null,
                 },

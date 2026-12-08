@@ -2353,6 +2353,34 @@
   "@homeQuickRecordHeading": {
     "description": "Heading of the quick record buttons on Home."
   },
+  "quickRecordExpense": "Ghi khoản chi",
+  "@quickRecordExpense": {
+    "description": "Visible name of the primary quick record button on Home (the plus is its icon)."
+  },
+  "quickRecordIncome": "Thu",
+  "@quickRecordIncome": {
+    "description": "Visible name of the secondary income quick record button on Home (the plus is its icon)."
+  },
+  "quickRecordExpenseSemantics": "Ghi khoản chi",
+  "@quickRecordExpenseSemantics": {
+    "description": "Screen reader name of the expense quick record button."
+  },
+  "quickRecordIncomeSemantics": "Ghi khoản thu",
+  "@quickRecordIncomeSemantics": {
+    "description": "Screen reader name of the income quick record button."
+  },
+  "quickRecordTransferSemantics": "Ghi Chuyển khoản",
+  "@quickRecordTransferSemantics": {
+    "description": "Screen reader name of the transfer quick record button."
+  },
+  "sidebarRecordTransaction": "Ghi giao dịch",
+  "@sidebarRecordTransaction": {
+    "description": "Label of the record button at the top of the expanded sidebar (the plus is its icon)."
+  },
+  "bookNewTransaction": "Giao dịch mới",
+  "@bookNewTransaction": {
+    "description": "Label of the primary button in the header of the expanded Book (the plus is its icon)."
+  },
   "recordKindTransfer": "Chuyển khoản",
   "@recordKindTransfer": {
     "description": "Name of the transfer kind: the third tab of the record form, the quick record button on Home and the kind in the saved snackbar."

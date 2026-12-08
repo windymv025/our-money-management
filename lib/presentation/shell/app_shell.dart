@@ -47,12 +47,14 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final FocusNode _recordFocus = FocusNode(debugLabel: 'FabRecord');
+  final FocusNode _sidebarRecordFocus = FocusNode(debugLabel: 'SidebarRecord');
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;
 
   @override
   void dispose() {
     _recordFocus.dispose();
+    _sidebarRecordFocus.dispose();
     super.dispose();
   }
 
@@ -88,6 +90,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       SyncIssueAnnouncer(child: _layout(context));
 
   Widget _layout(BuildContext context) {
+    // Record buttons only once the household is shown and the user may
+    // record transactions (FR-5): never while it loads or cannot be read, so
+    // a viewer never sees them flash by.
+    final canRecord = ref.watch(
+      currentHouseholdProvider.select(
+        (state) =>
+            shownHouseholdOf(state)
+                ?.can(HouseholdPermission.recordTransactions) ??
+            false,
+      ),
+    );
     if (windowClassOf(context) == WindowClass.expanded) {
       final location = GoRouterState.of(context).uri.path;
       final account = ref.watch(
@@ -122,6 +135,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                           : roleLabel(l10n, household.role),
                     ),
               onSignOut: () => unawaited(showSignOutDialog(context)),
+              onRecord: canRecord
+                  ? () => unawaited(
+                      openRecordForm(
+                        context,
+                        kind: TransactionKind.expense,
+                        returnFocus: _sidebarRecordFocus,
+                      ),
+                    )
+                  : null,
+              recordFocusNode: _sidebarRecordFocus,
             ),
             // The sidebar already keeps clear of the left system inset.
             Expanded(
@@ -139,17 +162,6 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       );
     }
-    // [+] only once the household is shown and the user may record
-    // transactions (FR-5): never while it loads or cannot be read, so a
-    // viewer never sees it flash by.
-    final canRecord = ref.watch(
-      currentHouseholdProvider.select(
-        (state) =>
-            shownHouseholdOf(state)
-                ?.can(HouseholdPermission.recordTransactions) ??
-            false,
-      ),
-    );
     return Scaffold(
       extendBody: true,
       body: navigationShell,

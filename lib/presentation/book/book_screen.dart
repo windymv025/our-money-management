@@ -27,6 +27,7 @@ import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/record_button.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
@@ -73,6 +74,84 @@ class BookMoreMenu extends ConsumerWidget {
 }
 
 enum _BookMenuAction { export }
+
+/// DESIGN `book-header-actions`: the "Chuyển khoản" (secondary) and "+ Giao
+/// dịch mới" (primary) buttons after the ⋮ menu in the header of the
+/// expanded Book. They open S11 ([openRecordForm]) on the transfer and the
+/// expense tab and get the focus back when it closes. Nothing on compact and
+/// medium windows (the plus button is there) and for a member who may not
+/// record transactions (viewer, locked editor).
+class BookHeaderActions extends ConsumerStatefulWidget {
+  /// Creates the buttons.
+  const new({super.key});
+
+  @override
+  ConsumerState<BookHeaderActions> createState() => _BookHeaderActionsState();
+}
+
+class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
+  final FocusNode _transfer = FocusNode(debugLabel: 'book-transfer');
+  final FocusNode _newTransaction = FocusNode(debugLabel: 'book-new');
+
+  @override
+  void dispose() {
+    _transfer.dispose();
+    _newTransaction.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canRecord = ref.watch(
+      currentHouseholdProvider.select(
+        (state) =>
+            shownHouseholdOf(state)
+                ?.can(HouseholdPermission.recordTransactions) ??
+            false,
+      ),
+    );
+    if (!canRecord || windowClassOf(context) != WindowClass.expanded) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: AppSpacing.spaceSm),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RecordButton(
+            key: const ValueKey('book-transfer'),
+            label: l10n.recordKindTransfer,
+            icon: Symbols.swap_horiz_rounded,
+            style: RecordButtonStyle.secondary,
+            focusNode: _transfer,
+            onPressed: () => unawaited(
+              openRecordForm(
+                context,
+                kind: TransactionKind.transfer,
+                returnFocus: _transfer,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.spaceSm),
+          RecordButton(
+            key: const ValueKey('book-new-transaction'),
+            label: l10n.bookNewTransaction,
+            icon: Symbols.add_rounded,
+            focusNode: _newTransaction,
+            onPressed: () => unawaited(
+              openRecordForm(
+                context,
+                kind: TransactionKind.expense,
+                returnFocus: _newTransaction,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The book of the current household (FR-25), for the range and the view
 /// chosen in this session ([bookViewProvider], by default the day list of
