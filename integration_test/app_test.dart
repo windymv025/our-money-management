@@ -10169,11 +10169,15 @@ Future<void> _budgets(
   await takeScreenshot(binding, tester, '28b-budget-form');
   await _tap(tester, find.byKey(const ValueKey('budget-form-save')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('budget-tab')));
+  // The limit shows as the end of "spent / limit" in the row's bar.
+  final limitText = formatMoney(const Money(5000000, 'VND'), language);
   await _pumpUntilFound(
     tester,
-    find.descendant(
-      of: row,
-      matching: find.text(formatMoney(const Money(5000000, 'VND'), language)),
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          widget.key == ValueKey('budget-bar-$categoryId-amounts') &&
+          (widget.data ?? '').endsWith(limitText),
     ),
   );
   await takeScreenshot(binding, tester, '28c-budget-saved');
