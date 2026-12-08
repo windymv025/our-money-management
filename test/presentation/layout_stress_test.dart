@@ -30,6 +30,7 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -1242,7 +1243,21 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.tap(find.byKey(const ValueKey('book-filter-done')));
           await tester.pumpAndSettle();
+          // The filter sheet: a row for each field, every one whole.
+          await tester.tap(find.byKey(const ValueKey('book-filter-button')));
+          await tester.pumpAndSettle();
+          expect(find.byType(BookFilterListSheet), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          final sheetDone = find.byKey(
+            const ValueKey('book-filter-sheet-done'),
+          );
+          await tester.ensureVisible(sheetDone);
+          await tester.pumpAndSettle();
+          await tester.tap(sheetDone);
+          await tester.pumpAndSettle();
           // No match: the card at 0 and the empty state, below the header.
+          await tester.tap(find.byKey(const ValueKey('book-search-button')));
+          await tester.pumpAndSettle();
           await tester.enterText(
             find.byKey(const ValueKey('book-search')),
             'không có ghi chú nào như thế này',
@@ -1772,6 +1787,59 @@ void main() {
               );
             },
           );
+        }
+      }
+    }
+  });
+
+  group('Pinned book header (Story 4.14)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final brightness in Brightness.values) {
+        for (final width in [320.0, 360.0, 600.0, 1280.0]) {
+          for (final scale in [1.0, 1.3, 2.0]) {
+            testWidgets('$locale, ${brightness.name}, ${width.toInt()} wide, '
+                '${(scale * 100).round()}% text: the range, 🔍 and "Bộ lọc" '
+                'with its badge, the search row and the chips hold', (
+              tester,
+            ) async {
+              await pumpBook(
+                tester,
+                size: Size(width, 800),
+                locale: locale,
+                textScale: scale,
+                brightness: brightness,
+              );
+              expect(tester.takeException(), isNull);
+              final compact = width < expandedMinWidth;
+              if (compact) {
+                await tester.tap(
+                  find.byKey(const ValueKey('book-search-button')),
+                );
+                await tester.pumpAndSettle();
+              }
+              ProviderScope.containerOf(tester.element(find.byType(BookBody)))
+                  .read(bookFilterProvider.notifier)
+                ..setCategories({bookFoodId})
+                ..setKinds({TransactionKind.expense, TransactionKind.income})
+                ..setCreators({'uid-lan', 'test-uid'});
+              await tester.pumpAndSettle();
+
+              expect(tester.takeException(), isNull);
+              final button = find.byKey(const ValueKey('book-filter-button'));
+              expect(button, findsOneWidget);
+              expect(tester.getRect(button).right, lessThanOrEqualTo(width));
+              expect(
+                find.byKey(const ValueKey('book-filter-badge')),
+                compact ? findsOneWidget : findsNothing,
+              );
+              // Every chip is built; the row scrolls, nothing is cut.
+              expect(find.byType(BookFilterChips), findsOneWidget);
+              expect(
+                tester.getRect(find.byType(BookToolbar)).right,
+                lessThanOrEqualTo(width),
+              );
+            });
+          }
         }
       }
     }

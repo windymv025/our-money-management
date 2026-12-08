@@ -468,6 +468,24 @@ abstract final class SummaryStripTokens {
   static const double selectableIndicatorHeight = 3;
 }
 
+/// Sizes of the pinned header of the book (DESIGN `book-toolbar`).
+abstract final class BookToolbarTokens {
+  /// Size of the search and filter buttons (`iconButtonSize`).
+  static const double iconButtonSize = 48;
+
+  /// Width of the search field on an expanded window
+  /// (`searchFieldWidthExpanded`).
+  static const double searchFieldWidthExpanded = 320;
+
+  /// The share of the window height above which the header scrolls with the
+  /// list instead of staying pinned.
+  static const double maxPinnedShare = 0.4;
+
+  /// Height of the hairline under the pinned header once the list scrolls
+  /// under it.
+  static const double dividerHeight = 1;
+}
+
 /// Sizes of the scope note (DESIGN `scope-note`).
 abstract final class ScopeNoteTokens {
   /// Size of the `info` icon.

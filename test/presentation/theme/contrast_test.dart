@@ -204,4 +204,23 @@ void main() {
       }
     }
   });
+
+  // Story 4.14: the count badge of the filter button, `on-primary` on
+  // `primary`, in every theme, light and dark.
+  for (final theme in colorThemes) {
+    for (final brightness in Brightness.values) {
+      test('${theme.name} ${brightness.name}: the filter badge contrast', () {
+        final base = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        final colors = base.withColorScheme(
+          colorSchemeFor(theme.scheme, brightness),
+        );
+        expect(
+          contrastRatio(colors.onPrimary, colors.primary),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
+  }
 }

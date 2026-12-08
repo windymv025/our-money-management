@@ -45,7 +45,7 @@ Future<void> _pumpSummary(
   final segment = find.byKey(const ValueKey('book-view-summary'));
   await tester.ensureVisible(segment);
   await tester.pumpAndSettle();
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+  await tester.drag(bookScrollable, const Offset(0, 5000));
   await tester.pumpAndSettle();
   await tester.tap(segment);
   await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart' show SemanticsNode;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/router.dart';
@@ -6,7 +7,6 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
-import 'package:our_money/domain/reports/book_filter.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -135,9 +135,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// The chip of book filter [field].
-Finder _chip(BookFilterField field) =>
-    find.byKey(ValueKey('book-filter-${field.name}'));
+/// Opens the filter sheet or popover and taps its row [row].
+Future<void> _openFilterRow(WidgetTester tester, String row) async {
+  await _tap(tester, find.byKey(const ValueKey('book-filter-button')));
+  await _tap(tester, find.byKey(ValueKey('book-filter-row-$row')));
+}
 
 /// Every option of the open filter sheet, by its key name.
 List<String> _filterOptions(WidgetTester tester) => [
@@ -263,6 +265,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpMinh(tester, location: '/book', size: tallCompactSize);
 
+      await _tap(tester, find.byKey(const ValueKey('book-search-button')));
       await tester.enterText(
         find.byKey(const ValueKey('book-search')),
         privateIncomeNote,
@@ -274,7 +277,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('book-search-clear')));
       await tester.pumpAndSettle();
 
-      await _tap(tester, _chip(BookFilterField.accounts));
+      await _openFilterRow(tester, 'accounts');
       final options = _filterOptions(tester);
       expect(options, contains(bookBankId));
       expect(options, isNot(contains(secretFundId)));
@@ -292,6 +295,13 @@ void main() {
         }
       }
       _expectSealed(tester, 'filter Tài khoản tiền');
+      // The "Quỹ" row has none of her private funds either.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(const ValueKey('book-filter-row-funds')));
+      expect(_filterOptions(tester), isNot(contains(secretFundId)));
+      expect(_filterOptions(tester), isNot(contains('type-fund')));
+      _expectSealed(tester, 'filter Quỹ');
       semantics.dispose();
     });
 
@@ -306,7 +316,7 @@ void main() {
       expect(find.text(vi.scopeNoteLine), findsOneWidget);
       _expectSealed(tester, 'S14');
 
-      await _tap(tester, _chip(BookFilterField.accounts));
+      await _openFilterRow(tester, 'accounts');
       expect(_filterOptions(tester), isNot(contains(secretFundId)));
       await _tap(
         tester,
@@ -314,9 +324,9 @@ void main() {
       );
       await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
 
-      final strip = find.byKey(const ValueKey('book-table-results'));
-      expect(strip, findsOneWidget);
-      expect(_inside(strip, find.text(vi.scopeNoteLine)), findsOneWidget);
+      // Filtered on one account: its card, with the note under it.
+      expect(find.byKey(const ValueKey('book-account-card')), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
       expect(find.text(fromLan()), findsOneWidget);
       _expectSealed(tester, 'S14 filtered');

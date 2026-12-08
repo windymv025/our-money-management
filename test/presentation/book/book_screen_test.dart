@@ -129,11 +129,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_inSummaryStrip(find.text(vi.scopeNoteLine)), findsOne);
-    expect(
-      _inSummaryStrip(find.byKey(const ValueKey('scope-note-info'))),
-      findsOneWidget,
-    );
+    // The scope note leaves the pinned strip: it opens the list.
+    expect(_inSummaryStrip(find.text(vi.scopeNoteLine)), findsNothing);
+    expect(find.text(vi.scopeNoteLine), findsOne);
+    expect(find.byKey(const ValueKey('scope-note-info')), findsOneWidget);
 
     expect(find.byType(DayGroupHeader), findsOneWidget);
     expect(_inHeader(find.text('24')), findsOneWidget);

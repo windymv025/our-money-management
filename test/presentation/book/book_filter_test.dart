@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,7 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
@@ -28,6 +31,8 @@ import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/shell_harness.dart';
 
+const Set<String> _goldenPlatforms = {'linux', 'windows'};
+
 /// The chip of [field].
 Finder _chip(BookFilterField field) =>
     find.byKey(ValueKey('book-filter-${field.name}'));
@@ -37,6 +42,40 @@ Finder _clear(BookFilterField field) =>
     find.byKey(ValueKey('book-filter-${field.name}-clear'));
 
 final Finder _search = find.byKey(const ValueKey('book-search'));
+
+final Finder _searchButton = find.byKey(const ValueKey('book-search-button'));
+
+final Finder _filterButton = find.byKey(const ValueKey('book-filter-button'));
+
+/// The row of the filter sheet or popover for [row].
+Finder _row(BookFilterRow row) =>
+    find.byKey(ValueKey('book-filter-row-${row.name}'));
+
+/// Taps 🔍 on a compact window when the search field is not open yet.
+Future<void> _openSearch(WidgetTester tester) async {
+  if (_search.evaluate().isNotEmpty) return;
+  await tester.tap(_searchButton);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the filter sheet (compact) or popover (expanded) and taps [row],
+/// which opens the menu of its field.
+Future<void> _openRow(WidgetTester tester, BookFilterRow row) async {
+  await tester.tap(_filterButton);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(_row(row));
+  await tester.pumpAndSettle();
+  await tester.tap(_row(row));
+  await tester.pumpAndSettle();
+}
+
+/// Closes the filter sheet when it is still open (compact).
+Future<void> _closeSheet(WidgetTester tester) async {
+  final done = find.byKey(const ValueKey('book-filter-sheet-done'));
+  if (done.evaluate().isEmpty) return;
+  await tester.tap(done);
+  await tester.pumpAndSettle();
+}
 
 final Finder _results = find.byKey(const ValueKey('book-results'));
 
@@ -53,8 +92,14 @@ BookFilterNotifier _filter(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(BookBody)))
         .read(bookFilterProvider.notifier);
 
+/// The search and filters of the book as they are now.
+BookFilter _filterState(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(BookBody)))
+        .read(bookFilterProvider);
+
 /// Types [text] in the search field and lets the frames settle.
 Future<void> _type(WidgetTester tester, String text) async {
+  await _openSearch(tester);
   await tester.enterText(_search, text);
   await tester.pumpAndSettle();
 }
@@ -69,15 +114,25 @@ Future<void> _reveal(WidgetTester tester, BookFilterField field) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the chip of [field], taps the options [keyNames], then "Xong".
+/// The row of the filter sheet that sets [field].
+BookFilterRow _rowOf(BookFilterField field) => switch (field) {
+  BookFilterField.kinds => BookFilterRow.kinds,
+  BookFilterField.categories => BookFilterRow.categories,
+  BookFilterField.accounts => BookFilterRow.accounts,
+  BookFilterField.creators => BookFilterRow.creators,
+  BookFilterField.tags => BookFilterRow.tags,
+  BookFilterField.days => BookFilterRow.days,
+};
+
+/// Opens the filter button, the row of [field], taps the options
+/// [keyNames], then "Xong" of the menu and of the sheet.
 Future<void> _choose(
   WidgetTester tester,
   BookFilterField field,
-  List<String> keyNames,
-) async {
-  await _reveal(tester, field);
-  await tester.tap(_chip(field));
-  await tester.pumpAndSettle();
+  List<String> keyNames, {
+  BookFilterRow? row,
+}) async {
+  await _openRow(tester, row ?? _rowOf(field));
   for (final name in keyNames) {
     final option = find.byKey(ValueKey('book-filter-option-$name'));
     await tester.ensureVisible(option);
@@ -87,6 +142,7 @@ Future<void> _choose(
   }
   await tester.tap(find.byKey(const ValueKey('book-filter-done')));
   await tester.pumpAndSettle();
+  await _closeSheet(tester);
 }
 
 /// The rows built in the day list.
@@ -104,34 +160,62 @@ void main() {
     en = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  testWidgets('Ngày: the search field with its label, then the six chips in '
-      'order, each "<name>: Tất cả" with no ✕; no Quỹ riêng chip', (
+  testWidgets(
+    'Ngày: no search field and no chip until used; the buttons 🔍 and '
+    '"Bộ lọc" read by name; the strip is the Period one',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBook(tester);
+
+      expect(_search, findsNothing);
+      expect(find.byType(BookFilterChips), findsNothing);
+      expect(find.byKey(const ValueKey('book-filter-badge')), findsNothing);
+      expect(find.bySemanticsLabel(vi.bookSearchOpen), findsOneWidget);
+      expect(find.bySemanticsLabel(vi.bookFilterButton), findsOneWidget);
+      expect(_results, findsNothing);
+      expect(find.byType(SummaryStrip), findsOneWidget);
+
+      await tester.tap(_searchButton);
+      await tester.pumpAndSettle();
+      expect(_search, findsOneWidget);
+      expect(find.text(vi.bookSearchLabel), findsOneWidget);
+      // The field is focused and has "Đóng tìm" after it.
+      expect(hasFocusIn(_search), isTrue);
+      expect(find.byKey(const ValueKey('book-search-close')), findsOneWidget);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('a chip for each condition that is on, in order, each with its '
+      '✕; the badge counts them, not the search words; no Quỹ riêng chip', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await pumpBook(tester);
+    _filter(tester)
+      ..setQuery('cho')
+      ..setAccounts({bookBankId}, const {})
+      ..setCategories({bookFoodId})
+      ..setCreators({'uid-lan'})
+      ..setKinds({TransactionKind.expense})
+      ..setDays(DayRange(CalendarDay(2026, 11, 10), CalendarDay(2026, 11, 28)));
+    await tester.pumpAndSettle();
 
-    expect(_search, findsOneWidget);
-    expect(find.text(vi.bookSearchLabel), findsOneWidget);
-    final labels = [
-      'Tài khoản tiền: Tất cả',
-      'Danh mục: Tất cả',
-      'Người tạo: Mọi người',
-      'Tag: Tất cả',
-      'Loại: Tất cả',
-      'Khoảng thời gian: Cả Kỳ',
-    ];
     var left = double.negativeInfinity;
-    for (final (index, field) in BookFilterField.values.indexed) {
-      expect(
-        find.descendant(of: _chip(field), matching: find.text(labels[index])),
-        findsOneWidget,
-        reason: field.name,
-      );
-      expect(_clear(field), findsNothing, reason: field.name);
+    for (final field in [
+      BookFilterField.accounts,
+      BookFilterField.categories,
+      BookFilterField.creators,
+      BookFilterField.kinds,
+      BookFilterField.days,
+    ]) {
+      expect(_clear(field), findsOneWidget, reason: field.name);
       final x = tester.getTopLeft(_chip(field)).dx;
       expect(x, greaterThan(left), reason: field.name);
       left = x;
     }
+    // No chip for the tags, which keep everything.
+    expect(_chip(BookFilterField.tags), findsNothing);
     expect(find.byType(BookFilterChips), findsOneWidget);
     expect(
       find.descendant(
@@ -145,9 +229,19 @@ void main() {
       tester.getSize(_chip(BookFilterField.categories)).height,
       greaterThanOrEqualTo(48),
     );
-    // Not filtered: the Period card as before.
-    expect(_results, findsNothing);
-    expect(find.byType(SummaryStrip), findsOneWidget);
+    // Five conditions, the words of the search not counted.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-filter-badge')),
+        matching: find.text('5'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Bộ lọc, đang lọc 5 điều kiện'),
+      findsOneWidget,
+    );
+    semantics.dispose();
   });
 
   testWidgets('typing " cho " keeps the note "Chợ": "1 Giao dịch khớp" with '
@@ -228,27 +322,29 @@ void main() {
     expect(tester.widget<SummaryStrip>(_results).matchCount, 1);
   });
 
-  testWidgets('the sheet keeps its choices until "Xong"; Escape closes it, '
+  testWidgets('the menu keeps its choices until "Xong"; Escape closes it, '
       'changes nothing and gives the focus back to the chip', (tester) async {
     await pumpBook(tester);
+    _filter(tester).setKinds({TransactionKind.income});
+    await tester.pumpAndSettle();
     final chip = _chip(BookFilterField.kinds);
-    await _reveal(tester, BookFilterField.kinds);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     final income = find.byKey(const ValueKey('book-filter-option-kind-income'));
-    expect(income, findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('book-filter-option-kind-expense')),
-      findsOneWidget,
+    final expense = find.byKey(
+      const ValueKey('book-filter-option-kind-expense'),
     );
+    expect(income, findsOneWidget);
+    expect(expense, findsOneWidget);
     expect(
       find.byKey(const ValueKey('book-filter-option-kind-transfer')),
       findsOneWidget,
     );
     final semantics = tester.ensureSemantics();
-    await tester.tap(income);
-    await tester.pumpAndSettle();
     expect(tester.getSemantics(income), isSemantics(isSelected: true));
+    await tester.tap(expense);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(expense), isSemantics(isSelected: true));
     semantics.dispose();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -256,11 +352,145 @@ void main() {
 
     expect(find.byType(BookFilterSheet), findsNothing);
     expect(
-      find.descendant(of: chip, matching: find.text('Loại: Tất cả')),
+      find.descendant(of: chip, matching: find.text('Loại: Thu')),
       findsOneWidget,
     );
-    expect(_results, findsNothing);
     expect(hasFocusIn(chip), isTrue);
+  });
+
+  testWidgets(
+    'the filter button opens the sheet "Bộ lọc": seven rows in the '
+    'order of FR-25, each "name · what it keeps"; a choice applies at once, '
+    '"Xoá bộ lọc" clears the conditions but not the words, "Xong" closes it',
+    (tester) async {
+      await pumpBook(tester, size: tallCompactSize);
+      await _type(tester, 'cho');
+
+      await tester.tap(_filterButton);
+      await tester.pumpAndSettle();
+
+      final rows = [
+        (BookFilterRow.kinds, 'Loại'),
+        (BookFilterRow.categories, 'Danh mục'),
+        (BookFilterRow.accounts, 'Tài khoản tiền'),
+        (BookFilterRow.funds, 'Quỹ'),
+        (BookFilterRow.creators, 'Người tạo'),
+        (BookFilterRow.tags, 'Tag'),
+        (BookFilterRow.days, 'Khoảng thời gian'),
+      ];
+      var top = double.negativeInfinity;
+      for (final (row, name) in rows) {
+        expect(
+          find.descendant(of: _row(row), matching: find.text(name)),
+          findsOneWidget,
+          reason: name,
+        );
+        final y = tester.getTopLeft(_row(row)).dy;
+        expect(y, greaterThan(top), reason: name);
+        top = y;
+      }
+      expect(
+        find.descendant(
+          of: _row(BookFilterRow.kinds),
+          matching: find.text('Tất cả'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _row(BookFilterRow.creators),
+          matching: find.text('Mọi người'),
+        ),
+        findsOneWidget,
+      );
+
+      // "Loại": the menu opens over the sheet; the choice applies at once.
+      await tester.tap(_row(BookFilterRow.kinds));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('book-filter-option-kind-expense')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('book-filter-done')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: _row(BookFilterRow.kinds),
+          matching: find.text('Chi'),
+        ),
+        findsOneWidget,
+      );
+      expect(_results, findsOneWidget);
+      expect(_filterState(tester).kinds, {TransactionKind.expense});
+
+      await tester.tap(find.byKey(const ValueKey('book-filter-sheet-clear')));
+      await tester.pumpAndSettle();
+      expect(_filterState(tester).kinds, isEmpty);
+      expect(_filterState(tester).query, 'cho');
+
+      await tester.tap(find.byKey(const ValueKey('book-filter-sheet-done')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookFilterListSheet), findsNothing);
+      expect(hasFocusIn(_filterButton), isTrue);
+    },
+  );
+
+  testWidgets('"Quỹ" and "Tài khoản tiền" are two views of one condition: a '
+      'choice in one keeps what the other holds, one chip says all of it', (
+    tester,
+  ) async {
+    await pumpBook(
+      tester,
+      size: tallCompactSize,
+      ledger: TestLedger(
+        bookLedger(
+          [bookExpense, bookIncome, bookTransfer, bookFee],
+          [account('acc-fund', name: 'Quỹ chung', type: AccountType.fund)],
+        ),
+      ),
+    );
+    await _choose(tester, BookFilterField.accounts, [bookBankId]);
+    expect(_filterState(tester).accountIds, {bookBankId});
+
+    await _choose(tester, BookFilterField.accounts, [
+      'type-fund',
+    ], row: BookFilterRow.funds);
+
+    final filter = _filterState(tester);
+    expect(filter.accountIds, {bookBankId});
+    expect(filter.accountTypes, {AccountType.fund});
+    expect(find.text('Tài khoản tiền: Mọi Quỹ +1'), findsOneWidget);
+    // The badge counts the one condition once.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('book-filter-badge')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('"Đóng tìm" and Back close the search field and drop its words', (
+    tester,
+  ) async {
+    await pumpBook(tester);
+    await _type(tester, 'cho');
+    expect(_results, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('book-search-close')));
+    await tester.pumpAndSettle();
+    expect(_search, findsNothing);
+    expect(_filterState(tester).query, '');
+    expect(_results, findsNothing);
+    expect(hasFocusIn(_searchButton), isTrue);
+
+    // Back closes it too, before it leaves the book.
+    await _type(tester, 'cho');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_search, findsNothing);
+    expect(_filterState(tester).query, '');
+    expect(find.byType(BookBody), findsOneWidget);
   });
 
   testWidgets('each active chip has its own ✕, read "Xoá bộ lọc <name>", '
@@ -296,13 +526,8 @@ void main() {
     await tester.tap(_clear(BookFilterField.categories));
     await tester.pumpAndSettle();
     expect(_clear(BookFilterField.categories), findsNothing);
-    expect(
-      find.descendant(
-        of: _chip(BookFilterField.categories),
-        matching: find.text('Danh mục: Tất cả'),
-      ),
-      findsOneWidget,
-    );
+    // A field that keeps everything has no chip.
+    expect(_chip(BookFilterField.categories), findsNothing);
     expect(_clear(BookFilterField.kinds), findsOneWidget);
     semantics.dispose();
   });
@@ -350,7 +575,7 @@ void main() {
 
     expect(find.byType(BookEmptyPeriod), findsNothing);
     expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
-    expect(find.byKey(const ValueKey('book-table-results')), findsOneWidget);
+    expect(_results, findsOneWidget);
   });
 
   testWidgets('another view is not filtered and has no search; back on '
@@ -417,6 +642,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_searchText(tester), '');
+    expect(_filterState(tester), BookFilter());
     expect(_clear(BookFilterField.kinds), findsNothing);
     expect(_results, findsNothing);
   });
@@ -424,6 +650,7 @@ void main() {
   testWidgets('"N Giao dịch khớp" is announced once the results stay the '
       'same for a while, and never without a filter', (tester) async {
     await pumpBook(tester);
+    await _openSearch(tester);
     tester.takeAnnouncements();
 
     await tester.enterText(_search, 'c');
@@ -460,13 +687,12 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('book-period-next')));
     await tester.pumpAndSettle();
-    expect(find.text('Khoảng thời gian: Cả Kỳ'), findsOneWidget);
+    // The days are not in this period: no chip, no ✕.
+    expect(_chip(BookFilterField.days), findsNothing);
     expect(_clear(BookFilterField.days), findsNothing);
 
-    // The sheet: "Cả Kỳ" checked and "Chọn ngày…".
-    await _reveal(tester, BookFilterField.days);
-    await tester.tap(_chip(BookFilterField.days));
-    await tester.pumpAndSettle();
+    // The menu: "Cả Kỳ" checked and "Chọn ngày…".
+    await _openRow(tester, BookFilterRow.days);
     expect(find.byKey(const ValueKey('book-filter-whole')), findsOneWidget);
     expect(find.byKey(const ValueKey('book-filter-pick-days')), findsOneWidget);
   });
@@ -482,15 +708,15 @@ void main() {
   });
 
   group('S14', () {
-    testWidgets('filtered: the strip "Tổng của kết quả" at the foot of the '
-        'table, the fee of the transfer an expense row of its own; no Period '
-        'card when the chip is not one account', (tester) async {
+    testWidgets('filtered: the strip "Tổng của kết quả" above the table, none '
+        'at its foot, the fee of the transfer an expense row of its own; no '
+        'Period card when the chip is not one account', (tester) async {
       await pumpBook(tester, size: tallExpandedSize);
       _filter(tester)
           .setKinds({TransactionKind.expense, TransactionKind.income});
       await tester.pumpAndSettle();
 
-      final strip = find.byKey(const ValueKey('book-table-results'));
+      final strip = find.byKey(const ValueKey('book-results'));
       expect(strip, findsOneWidget);
       expect(
         find.descendant(of: strip, matching: find.text('3 Giao dịch khớp')),
@@ -517,11 +743,19 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The scope note beside it.
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
+      // Above the heading row of the table; nothing under the rows.
       expect(
-        find.descendant(of: strip, matching: find.text(vi.scopeNoteLine)),
-        findsOneWidget,
+        tester.getBottomLeft(strip).dy,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('book-table-heading')))
+              .dy,
+        ),
       );
-      expect(find.byType(SummaryStrip), findsNothing);
+      expect(find.byKey(const ValueKey('book-table-results')), findsNothing);
+      expect(find.byType(SummaryStrip), findsOneWidget);
       expect(find.byKey(const ValueKey('book-account-card')), findsNothing);
       expect(find.text('Techcombank → MoMo'), findsNothing);
     });
@@ -617,13 +851,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The table and its strip: the transfer (with its fee) and the
-      // income.
-      final strip = find.byKey(const ValueKey('book-table-results'));
-      expect(
-        find.descendant(of: strip, matching: find.text('2 Giao dịch khớp')),
-        findsOneWidget,
-      );
+      // The table: the transfer (with its fee) and the income.
       expect(find.text('Techcombank → MoMo'), findsOneWidget);
       expect(find.text('Ăn uống › Đi chợ'), findsNothing);
       semantics.dispose();
@@ -678,7 +906,7 @@ void main() {
       await _type(tester, 'xyz');
 
       expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
-      final strip = find.byKey(const ValueKey('book-table-results'));
+      final strip = _results;
       expect(
         find.descendant(of: strip, matching: find.text('0 Giao dịch khớp')),
         findsOneWidget,
@@ -708,6 +936,7 @@ void main() {
     final row = find.byKey(const ValueKey('book-filter-chips'));
     expect(row, findsOneWidget);
     for (final field in BookFilterField.values) {
+      if (field == BookFilterField.tags) continue;
       await _reveal(tester, field);
       expect(tester.takeException(), isNull, reason: field.name);
     }
@@ -724,13 +953,29 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpBook(tester, locale: const Locale('en'));
 
-    expect(find.text('Money account: All'), findsOneWidget);
-    expect(find.text('Created by: Everyone'), findsOneWidget);
-    expect(find.text('Date range: Whole Period'), findsOneWidget);
-    expect(find.text(en.bookSearchLabel), findsOneWidget);
+    expect(find.bySemanticsLabel(en.bookSearchOpen), findsOneWidget);
+    expect(find.bySemanticsLabel('Filters'), findsOneWidget);
+    await tester.tap(_filterButton);
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Type',
+      'Category',
+      'Money account',
+      'Fund',
+      'Created by',
+      'Tag',
+      'Date range',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Everyone'), findsOneWidget);
+    expect(find.text('Whole Period'), findsOneWidget);
+    await _closeSheet(tester);
+
     _filter(tester).setCategories({bookFoodId});
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Clear Category filter'), findsOneWidget);
+    expect(find.bySemanticsLabel('Filters, 1 condition on'), findsOneWidget);
     await _type(tester, 'cho');
     expect(find.text('1 transaction matches'), findsOneWidget);
     semantics.dispose();
@@ -752,7 +997,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(bookFilterProvider), BookFilter());
-    expect(_searchText(tester), '');
     expect(_results, findsNothing);
   });
 
@@ -787,7 +1031,7 @@ void main() {
       BookFilter(),
     );
     expect(_searchText(tester), '');
-    expect(find.byKey(const ValueKey('book-table-results')), findsNothing);
+    expect(_results, findsNothing);
   });
 
   group('S14 account card', () {
@@ -843,13 +1087,10 @@ void main() {
 
       expect(card, findsOneWidget);
       expect(tiles(tester), before);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('book-table-results')),
-          matching: find.text('1 Giao dịch khớp'),
-        ),
-        findsOneWidget,
-      );
+      // The card stands in for the strip.
+      expect(_results, findsNothing);
+      expect(find.text('Techcombank → MoMo'), findsNothing);
+      expect(find.text('Lương'), findsOneWidget);
     });
 
     testWidgets('one account and some days: the title and the caption say '
@@ -869,22 +1110,34 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The table caption is read, not shown.
+      final semantics = tester.ensureSemantics();
       expect(
-        find.text('Giao dịch · 20/11/2026 – 24/11/2026 · mới nhất trước'),
-        findsOneWidget,
+        tester.getSemantics(find.byKey(const ValueKey('book-table-caption'))),
+        isSemantics(
+          label: 'Giao dịch · 20/11/2026 – 24/11/2026 · mới nhất trước',
+        ),
       );
+      semantics.dispose();
     });
   });
 
   testWidgets('"Khoảng thời gian": days picked in the date range picker, a '
       'cancelled picker keeps them, "Cả Kỳ" clears them', (tester) async {
     await pumpBook(tester, size: tallCompactSize);
-    final chipText = find.descendant(
-      of: _chip(BookFilterField.days),
-      matching: find.byType(Text),
-    );
-    String chip() => tester.widget<Text>(chipText).data!;
+    String chip() => tester
+        .widget<Text>(
+          find.descendant(
+            of: _chip(BookFilterField.days),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
     Future<void> openSheet() async {
+      if (_chip(BookFilterField.days).evaluate().isEmpty) {
+        await _openRow(tester, BookFilterRow.days);
+        return;
+      }
       await _reveal(tester, BookFilterField.days);
       await tester.tap(_chip(BookFilterField.days));
       await tester.pumpAndSettle();
@@ -916,6 +1169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(chip(), 'Khoảng thời gian: 10/11 – 24/11/2026');
     expect(_clear(BookFilterField.days), findsOneWidget);
+    await _closeSheet(tester);
 
     // The picker again, cancelled: the same days.
     await openSheet();
@@ -928,11 +1182,11 @@ void main() {
     expect(picker, findsNothing);
     expect(chip(), 'Khoảng thời gian: 10/11 – 24/11/2026');
 
-    // "Cả Kỳ": the days are gone.
+    // "Cả Kỳ": the days are gone, and so is the chip.
     await openSheet();
     await tester.tap(find.byKey(const ValueKey('book-filter-whole')));
     await tester.pumpAndSettle();
-    expect(chip(), 'Khoảng thời gian: Cả Kỳ');
+    expect(_chip(BookFilterField.days), findsNothing);
     expect(_clear(BookFilterField.days), findsNothing);
     expect(
       ProviderScope.containerOf(tester.element(find.byType(BookBody)))
@@ -941,4 +1195,36 @@ void main() {
       isNull,
     );
   });
+
+  testWidgets('S13 filtered compact golden: the pinned header with the search '
+      'open, the badge and the chips', (tester) async {
+    await pumpBook(tester, size: tallCompactSize);
+    _filter(tester)
+      ..setQuery('cho')
+      ..setCategories({bookFoodId})
+      ..setKinds({TransactionKind.expense});
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_filter_active_compact.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('S14 filtered golden: "Bộ lọc (2)", the chips, the strip over '
+      'the table', (tester) async {
+    await pumpBook(tester, size: expandedSize);
+    _filter(tester)
+      ..setQuery('cho')
+      ..setCategories({bookFoodId})
+      ..setKinds({TransactionKind.expense});
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_table_filtered_expanded.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
 }

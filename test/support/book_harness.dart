@@ -238,6 +238,14 @@ Finder bookRow(String id) => find.byKey(ValueKey('book-row-$id'));
 /// The row of transaction [id] in Home's recent transactions.
 Finder homeRecentRow(String id) => find.byKey(ValueKey('home-recent-$id'));
 
+/// The vertical scrollable of the book (the day list, the weeks, the table):
+/// not the sideways ones of the pinned header (the view switcher, the chips).
+Finder get bookScrollable => find
+    .byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+    )
+    .first;
+
 /// Scrolls the book list until [finder] is built and visible.
 Future<void> scrollBookTo(WidgetTester tester, Finder finder) =>
     tester.scrollUntilVisible(

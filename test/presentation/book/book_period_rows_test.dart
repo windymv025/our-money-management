@@ -114,7 +114,7 @@ Future<void> _switchTo(WidgetTester tester, String view) async {
   final segment = find.byKey(ValueKey('book-view-$view'));
   await tester.ensureVisible(segment);
   await tester.pumpAndSettle();
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+  await tester.drag(bookScrollable, const Offset(0, 5000));
   await tester.pumpAndSettle();
   await tester.tap(segment);
   await tester.pumpAndSettle();
@@ -124,7 +124,7 @@ Future<void> _switchTo(WidgetTester tester, String view) async {
 /// scrolling through the whole view.
 Future<List<String>> _rowsInOrder(WidgetTester tester) async {
   final seen = <String, double>{};
-  final scrollable = find.byType(Scrollable).first;
+  final scrollable = bookScrollable;
   void collect() {
     for (final element
         in find
@@ -163,11 +163,7 @@ Future<List<String>> _rowsInOrder(WidgetTester tester) async {
 
 /// Taps [finder] once it is in the middle of the view (clear of the bars).
 Future<void> _tapInView(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(
-    finder,
-    150,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.scrollUntilVisible(finder, 150, scrollable: bookScrollable);
   await tester.pumpAndSettle();
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
   await tester.pumpAndSettle();
@@ -241,7 +237,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 5),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(_inRow(_row(11, 5), find.text('05/11/2026 – 08/11/2026')), findsOne);
     expect(_inRow(_row(11, 5), find.text('0$_nbsp₫')), findsNWidgets(3));
@@ -258,7 +254,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 5),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(_inRow(_row(11, 5), find.text('05/11/2026 – 07/11/2026')), findsOne);
     expect(_inRow(_row(11, 8), find.text('08/11/2026 – 14/11/2026')), findsOne);
@@ -449,7 +445,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 16),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 16)),
@@ -469,7 +465,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 30),
       -150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 30)).label,
@@ -497,7 +493,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 16),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 16)).label,
@@ -511,7 +507,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 30),
       -150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 30)).label,
@@ -535,11 +531,7 @@ void main() {
       await _pumpView(tester, textScale: scale);
 
       final week = _row(11, 23);
-      await tester.scrollUntilVisible(
-        week,
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.scrollUntilVisible(week, 150, scrollable: bookScrollable);
       expect(tester.takeException(), isNull);
       // One line each: "Thu +5.000.000 ₫" above "Chi −405.300 ₫".
       final income = _inRow(week, find.textContaining('+5.000.000$_nbsp₫'));
@@ -656,7 +648,7 @@ void main() {
     await tester.scrollUntilVisible(
       _row(11, 7),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: bookScrollable,
     );
     expect(
       tester.getSemantics(_row(11, 7)).label,

@@ -93,11 +93,16 @@ void main() {
     expect(_table, findsOneWidget);
     expect(find.byType(TransactionRow), findsNothing);
     expect(find.byType(SummaryStrip), findsOneWidget);
+    // The caption is read, not shown.
     expect(
-      _inTable(
-        find.text('Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước'),
+      find.text('Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước'),
+      findsNothing,
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('book-table-caption'))),
+      isSemantics(
+        label: 'Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước',
       ),
-      findsOneWidget,
     );
     for (final heading in [
       vi.bookColumnDate,

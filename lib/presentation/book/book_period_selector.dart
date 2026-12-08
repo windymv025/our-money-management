@@ -60,11 +60,15 @@ String _day(CalendarDay day, AppLanguage language) =>
 /// except on an expanded window, which has no switcher: there it opens the
 /// sheet, whose choice goes back to "Ngày".
 class BookPeriodSelector extends ConsumerWidget {
-  /// Creates the selector of [view].
-  const new({super.key, required this.view});
+  /// Creates the selector of [view]; [dense] is for the pinned header.
+  const new({super.key, required this.view, this.dense = false});
 
   /// The book shown.
   final BookView view;
+
+  /// Whether it leaves out its outer padding and the calendar icon, so it
+  /// fits a row of the pinned header (`book-toolbar`) beside two buttons.
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ReportRangeSelector(
@@ -79,6 +83,7 @@ class BookPeriodSelector extends ConsumerWidget {
         view.mode == BookViewMode.month &&
         windowClassOf(context) != WindowClass.expanded,
     keyPrefix: 'book',
+    dense: dense,
     onStep: (step) =>
         ref.read(bookSelectionProvider.notifier).step(step, shown: view),
     onKind: (kind) =>
@@ -119,7 +124,11 @@ class ReportRangeSelector extends ConsumerWidget {
     required this.onKind,
     required this.onCustom,
     this.byYear = false,
+    this.dense = false,
   });
+
+  /// Whether the selector has no outer padding and no calendar icon.
+  final bool dense;
 
   /// The days shown.
   final DayRange range;
@@ -168,12 +177,14 @@ class ReportRangeSelector extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Symbols.calendar_today_rounded,
-                size: 18,
-                color: colors.primary,
-              ),
-              const SizedBox(width: AppSpacing.spaceXs),
+              if (!dense) ...[
+                Icon(
+                  Symbols.calendar_today_rounded,
+                  size: 18,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: AppSpacing.spaceXs),
+              ],
               Flexible(
                 child: Text(
                   rangeText,
@@ -196,7 +207,7 @@ class ReportRangeSelector extends ConsumerWidget {
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.spaceXs),
+        padding: EdgeInsets.all(dense ? 0 : AppSpacing.spaceXs),
         child: Row(
           children: [
             IconButton(

@@ -4158,6 +4158,56 @@
   "@bookFilterClearAll": {
     "description": "Button of the empty state of the book that clears the search and every filter."
   },
+  "bookSearchOpen": "Tìm Giao dịch",
+  "@bookSearchOpen": {
+    "description": "Tooltip and screen reader label of the search button of the pinned book header (compact windows); opens the search field."
+  },
+  "bookSearchClose": "Đóng tìm",
+  "@bookSearchClose": {
+    "description": "Tooltip and screen reader label of the button that closes the search field of the book and drops its words."
+  },
+  "bookFilterButton": "Bộ lọc",
+  "@bookFilterButton": {
+    "description": "Tooltip and label of the filter button of the book header; also the title of the filter sheet."
+  },
+  "bookFilterButtonActive": "Bộ lọc, đang lọc {count} điều kiện",
+  "@bookFilterButtonActive": {
+    "description": "Screen reader label of the filter button while count filter conditions are on (the search words are not counted).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterButtonCount": "Bộ lọc ({count})",
+  "@bookFilterButtonCount": {
+    "description": "Label of the filter button of the expanded book header while count filter conditions are on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "bookFilterFieldFunds": "Quỹ",
+  "@bookFilterFieldFunds": {
+    "description": "Row of the filter sheet of the book for the funds (a view of the account condition)."
+  },
+  "bookFilterRowLabel": "{field}, {value}",
+  "@bookFilterRowLabel": {
+    "description": "Screen reader label of a row of the filter sheet: the field and what it keeps.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Danh mục"
+      },
+      "value": {
+        "type": "String",
+        "example": "Tất cả"
+      }
+    }
+  },
   "bookAccountCardTitle": "{account} · {range}",
   "@bookAccountCardTitle": {
     "description": "Title of the account card of the book table when it is filtered on one account; account is its name, range the days (\"05/11/2026 – 04/12/2026\").",

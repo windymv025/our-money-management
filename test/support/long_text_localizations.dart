@@ -621,6 +621,18 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.bookFilterMatchCount(count));
 
   @override
+  String bookFilterButtonActive(int count) =>
+      lengthened(_base.bookFilterButtonActive(count));
+
+  @override
+  String bookFilterButtonCount(int count) =>
+      lengthened(_base.bookFilterButtonCount(count));
+
+  @override
+  String bookFilterRowLabel(String field, String value) =>
+      lengthened(_base.bookFilterRowLabel(field, value));
+
+  @override
   String bookAccountCardTitle(String account, String range) =>
       lengthened(_base.bookAccountCardTitle(account, range));
 

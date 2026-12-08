@@ -6288,17 +6288,18 @@ Future<void> _bookSummary(
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
 
-/// Story 4.5: the book tab, "Ngày" of the period of today. A word of a
-/// note of the period typed in "Tìm theo ghi chú" leaves the rows that
-/// match, under "N Giao dịch khớp" (N as [bookDays] counts them with the
-/// same [BookFilter]); "Loại" › "Chi" › "Xong" narrows them to the
-/// expenses. ✕ on both gives the whole book; a word no note holds shows
-/// "Không có Giao dịch khớp." and "Xoá bộ lọc" clears it; a search is gone
-/// after Home and back from the bottom bar. Then an expanded window (S14)
-/// filtered on the account of an expense of the period: the account card
-/// closes at [accountBalanceAt] the end of the period, and the strip at the
-/// foot of the table says how many rows match. Ends on the hub, the book
-/// back to its default and the window to its size.
+/// Stories 4.5 and 4.14: the book tab, "Ngày" of the period of today. 🔍
+/// opens "Tìm theo ghi chú"; a word of a note of the period typed in it
+/// leaves the rows that match, under "N Giao dịch khớp" (N as [bookDays]
+/// counts them with the same [BookFilter]); Back closes the search and drops
+/// the word. "Bộ lọc" › "Loại" › "Chi" › "Xong" narrows the rows to the
+/// expenses: the chip "Loại: Chi" and the badge "1" show. ✕ on both gives
+/// the whole book; a word no note holds shows "Không có Giao dịch khớp." and
+/// "Xoá bộ lọc" clears it; the filters are gone after Home and back from
+/// the bottom bar. Then an expanded window (S14) filtered on the account of
+/// an expense of the period through the popover "Bộ lọc (n)": the account
+/// card closes at [accountBalanceAt] the end of the period. Ends on the hub,
+/// the book back to its default and the window to its size.
 Future<void> _bookFilter(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -6313,6 +6314,8 @@ Future<void> _bookFilter(
   final period = periodRangeOf(today, startDay: _periodStartDay);
   final rangeText = find.byKey(const ValueKey('book-period-range'));
   final search = find.byKey(const ValueKey('book-search'));
+  final searchButton = find.byKey(const ValueKey('book-search-button'));
+  final filterButton = find.byKey(const ValueKey('book-filter-button'));
   final results = find.byKey(const ValueKey('book-results'));
   LedgerSnapshot snapshot() =>
       container.read(ledgerStoreProvider)!.current.snapshot;
@@ -6331,10 +6334,12 @@ Future<void> _bookFilter(
   // 1. The book at its top, on "Ngày" (the steps before reset it).
   router.go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
-  for (var i = 0; i < 10 && rangeText.evaluate().isEmpty; i++) {
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
-    await tester.pumpAndSettle();
-  }
+  // The header is pinned: the range, 🔍 and "Bộ lọc" are always there.
+  await _pumpUntilFound(tester, rangeText);
+  await _pumpUntilFound(tester, searchButton);
+  expect(search, findsNothing);
+  // 🔍 opens the field, focused.
+  await _tap(tester, searchButton);
   await _pumpUntilFound(tester, search);
   final days = bookDays(
     snapshot(),
@@ -6374,13 +6379,43 @@ Future<void> _bookFilter(
     findsOneWidget,
   );
 
-  // 3. "Loại" › "Chi" › "Xong": the expenses that match the word.
-  await _tap(tester, find.byKey(const ValueKey('book-filter-kinds')));
+  // 2b. Back closes the search and drops the word; 🔍 opens it again.
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  expect(search, findsNothing);
+  expect(container.read(bookFilterProvider).query, isEmpty);
+  expect(results, findsNothing);
+  await _tap(tester, searchButton);
+  await _pumpUntilFound(tester, search);
+  await _enterText(tester, search, word);
+  await _pumpUntilFound(tester, results);
+
+  // 3. "Bộ lọc" › "Loại" › "Chi" › "Xong" › "Xong": the expenses that match
+  // the word, the chip "Loại: Chi" and the badge "1".
+  await _tap(tester, filterButton);
+  await _tap(tester, find.byKey(const ValueKey('book-filter-row-kinds')));
   await _tap(
     tester,
     find.byKey(const ValueKey('book-filter-option-kind-expense')),
   );
   await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  await _tap(tester, find.byKey(const ValueKey('book-filter-sheet-done')));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('book-filter-kinds')),
+      matching: find.text(
+        '${l10n.bookFilterFieldKinds}: ${l10n.bookKindExpense}',
+      ),
+    ),
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('book-filter-badge')),
+      matching: find.text('1'),
+    ),
+    findsOneWidget,
+  );
   final byWordAndKind = matches(
     BookFilter(query: word, kinds: const {TransactionKind.expense}),
   );
@@ -6452,9 +6487,9 @@ Future<void> _bookFilter(
   await _pumpUntilFound(tester, find.byType(HomeBody));
   expect(container.read(bookFilterProvider).isActive, isFalse);
   await goTab(AppDestination.book);
-  await _pumpUntilFound(tester, search);
+  await _pumpUntilFound(tester, filterButton);
   expect(results, findsNothing);
-  expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+  expect(container.read(bookFilterProvider).query, isEmpty);
 
   // 7. S14 filtered on the account of an expense of the period.
   final accountId = entries
@@ -6480,9 +6515,13 @@ Future<void> _bookFilter(
   tester.view.physicalSize = const Size(1280, 800) * ratio;
   await tester.pumpAndSettle();
   await _pumpUntilFound(tester, find.byType(BookTable));
-  await _tap(tester, find.byKey(const ValueKey('book-filter-accounts')));
+  // "Bộ lọc" opens a popover with a row for each field.
+  await _tap(tester, filterButton);
+  await takeScreenshot(binding, tester, '30g0-book-filter-popover');
+  await _tap(tester, find.byKey(const ValueKey('book-filter-row-accounts')));
   await _tap(tester, find.byKey(ValueKey('book-filter-option-$accountId')));
   await _tap(tester, find.byKey(const ValueKey('book-filter-done')));
+  await _pumpUntilFound(tester, find.text(l10n.bookFilterButtonCount(1)));
   final card = find.byKey(const ValueKey('book-account-card'));
   await _pumpUntilFound(tester, card);
   final closing = accountBalanceAt(snapshot(), account, day: period.last)!;
@@ -6499,36 +6538,9 @@ Future<void> _bookFilter(
     ),
     findsOneWidget,
   );
-  final byAccount = matches(BookFilter(accountIds: {accountId}));
-  final strip = find.byKey(const ValueKey('book-table-results'));
-  await tester.scrollUntilVisible(
-    strip,
-    300,
-    scrollable: find
-        .descendant(
-          of: find.byKey(const ValueKey('book-table')),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
-  await tester.pumpAndSettle();
-  expect(
-    find.descendant(
-      of: strip,
-      matching: find.text(l10n.bookFilterMatchCount(byAccount)),
-    ),
-    findsOneWidget,
-  );
-  await tester.scrollUntilVisible(
-    card,
-    -300,
-    scrollable: find
-        .descendant(
-          of: find.byKey(const ValueKey('book-table')),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  // The card stands in for the strip: the rows of the account are the
+  // table's.
+  expect(matches(BookFilter(accountIds: {accountId})), greaterThan(0));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '30g-book-filter-account');
 

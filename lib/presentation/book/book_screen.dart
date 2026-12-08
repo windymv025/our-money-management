@@ -21,7 +21,7 @@ import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
-import 'package:our_money/presentation/book/book_view_switcher.dart';
+import 'package:our_money/presentation/book/book_toolbar.dart';
 import 'package:our_money/presentation/book/carry_over_row.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
@@ -29,6 +29,7 @@ import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/record_button.dart';
+import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
@@ -158,10 +159,11 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
 /// chosen in this session ([bookViewProvider], by default the day list of
 /// the current period).
 ///
-/// On compact and medium windows it is S13: at the top the
-/// [BookViewSwitcher] (Ngày · Lịch · Tuần · Tháng · Tổng kết) and the
-/// [BookPeriodSelector], then the [SummaryStrip] of the range (its totals
-/// are those of the days), then the view:
+/// On compact and medium windows it is S13: at the top the pinned
+/// [BookToolbar] (Story 4.14: the `BookViewSwitcher`, the
+/// [BookPeriodSelector] with the search and filter buttons, the
+/// [SummaryStrip] of the range, whose totals are those of the days), then
+/// the view under it:
 ///
 /// - "Ngày": for each day a [DayGroup] block with its [DayGroupHeader] and
 ///   the [TransactionRow]s of the day, the blocks built lazily as they
@@ -176,20 +178,20 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
 ///   range, adding up to the expense of the card.
 ///
 /// On expanded windows it is S14, the [BookTable] of the range with the
-/// selector above it, and no switcher (the year when the session is on
-/// "Tháng").
+/// [BookToolbar] above it (the selector, the search field and "Bộ lọc (n)"
+/// in one row), and no switcher (the year when the session is on "Tháng").
 ///
-/// The day list and S14 have the search field and the filter chips
-/// ([BookFilterBar], Story 4.5) under the selector. While the book is
-/// searched or filtered ([BookView.results]):
+/// The day list and S14 can be searched and filtered (Story 4.5, the
+/// search field and the filter chips of the [BookToolbar]). While the book
+/// is searched or filtered ([BookView.results]):
 ///
 /// - "Ngày": only the rows of the results, under the strip "Tổng của kết
 ///   quả" ("N Giao dịch khớp", Thu, Chi, Còn lại of the results); no
 ///   result: that strip at 0 and "Không có Giao dịch khớp." with "Xoá bộ
 ///   lọc" ([BookNoMatch]).
 /// - S14: the [BookAccountCard] instead of the strip when the book is
-///   filtered on exactly one account (no card otherwise), and the table of
-///   the results with its strip "Tổng của kết quả".
+///   filtered on exactly one account (the strip "Tổng của kết quả"
+///   otherwise), above the table of the results.
 /// - The other views are not filtered and have no search or chips; the
 ///   filters stay for when the day list shows again.
 ///
@@ -260,45 +262,61 @@ class BookBody extends ConsumerWidget {
             currency: view.currency,
             language: language,
           );
-    final Widget? card;
+    // On compact and medium windows the strip sits in the pinned toolbar
+    // without its scope note, which goes to the top of the list; S14 keeps
+    // the note with the strip.
+    Widget? summary;
     if (results == null) {
-      card = SummaryStrip(
+      summary = SummaryStrip(
         income: view.income,
         expense: view.expense,
         currency: view.currency,
         language: language,
         carryOver: carryOver,
         inPeriod: view.kind == ReportRangeKind.period,
-      );
-    } else if (!expanded) {
-      card = SummaryStrip(
-        key: const ValueKey('book-results'),
-        income: view.resultIncome,
-        expense: view.resultExpense,
-        currency: view.currency,
-        language: language,
-        matchCount: view.resultCount,
+        showScope: false,
       );
     } else {
-      card = _accountCard(ref, view, language);
+      final card = expanded ? _accountCard(ref, view, language) : null;
+      summary =
+          (card == null
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [card, const ScopeNote()],
+                )) ??
+          SummaryStrip(
+            key: const ValueKey('book-results'),
+            income: view.resultIncome,
+            expense: view.resultExpense,
+            currency: view.currency,
+            language: language,
+            matchCount: view.resultCount,
+            showScope: false,
+          );
     }
-    final header = Column(
+    if (expanded && summary is SummaryStrip) {
+      // S14: the scope note beside the strip, to keep the table high.
+      summary = _StripWithScope(strip: summary);
+    }
+    final toolbar = BookToolbar(
+      key: const ValueKey('book-toolbar-content'),
+      view: view,
+      filterable: filterable,
+      summary: summary,
+    );
+    // What stays at the top of the list when the toolbar is pinned. The day
+    // list keeps its scope note at its foot, so the first day starts high
+    // (UX-DR432).
+    final noteAtFoot = view.mode == BookViewMode.day;
+    final listHeader = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!expanded) ...[
-          BookViewSwitcher(
-            selected: view.mode,
-            onSelected: ref.read(bookSelectionProvider.notifier).selectMode,
+        if (!noteAtFoot)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.spaceXs),
+            child: ScopeNote(),
           ),
-          const SizedBox(height: AppSpacing.spaceSmMd),
-        ],
-        BookPeriodSelector(view: view),
-        const SizedBox(height: AppSpacing.spaceSmMd),
-        if (filterable) ...[
-          BookFilterBar(key: const ValueKey('book-filter-bar'), view: view),
-          const SizedBox(height: AppSpacing.spaceSm),
-        ],
-        ?card,
         if (carryRow != null) ...[
           const SizedBox(height: AppSpacing.spaceSm),
           carryRow,
@@ -310,73 +328,95 @@ class BookBody extends ConsumerWidget {
         for (final day in shownDays)
           for (final entry in day.entries) entry.transaction.id,
       ];
-    Widget withHeader(Widget child) => SingleChildScrollView(
-      padding: scrollPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, child],
-      ),
-    );
-    Widget emptyRange() {
-      final empty = BookEmptyPeriod(
-        household: current,
-        inPeriod: view.kind == ReportRangeKind.period,
-      );
-      return withHeader(
-        rowFocus == null
-            ? empty
-            : Focus(focusNode: rowFocus.emptyFocus, child: empty),
-      );
-    }
-
     // Searched or filtered, a range without transactions has no match
     // either: the results card at 0 and "Không có Giao dịch khớp.".
     if (expanded) {
-      if (view.days.isEmpty && results == null) return emptyRange();
-      return BookTable(view: view, header: header, padding: padding);
+      if (view.days.isEmpty && results == null) {
+        return _emptyRange(current, view, rowFocus, toolbar, scrollPadding);
+      }
+      return BookTable(view: view, header: toolbar, padding: padding);
     }
-    return switch (view.mode) {
-      BookViewMode.day when view.days.isEmpty && results == null =>
-        emptyRange(),
-      BookViewMode.day => KeyedSubtree(
-        // A new range or a new day to start at: a new list, at its start.
-        key: ValueKey((view.range, view.focusDay)),
-        child: _BookDayList(
-          view: view,
-          days: shownDays,
-          header: header,
-          padding: scrollPadding,
-          language: language,
-          canRecord: current.can(HouseholdPermission.recordTransactions),
-          empty: shownDays.isEmpty
-              ? (rowFocus == null
-                    ? const BookNoMatch()
-                    : Focus(
-                        focusNode: rowFocus.emptyFocus,
-                        child: const BookNoMatch(),
-                      ))
-              : null,
+    return BookPinnedLayout(
+      toolbar: toolbar,
+      listHeader: listHeader,
+      padding: padding,
+      builder: (header, listPadding) => switch (view.mode) {
+        BookViewMode.day when view.days.isEmpty && results == null =>
+          _emptyRange(current, view, rowFocus, header, listPadding),
+        BookViewMode.day => KeyedSubtree(
+          // A new range or a new day to start at: a new list, at its start.
+          key: ValueKey((view.range, view.focusDay)),
+          child: _BookDayList(
+            view: view,
+            days: shownDays,
+            header: header,
+            padding: listPadding,
+            language: language,
+            canRecord: current.can(HouseholdPermission.recordTransactions),
+            footer: shownDays.isEmpty ? null : const ScopeNote(),
+            empty: shownDays.isEmpty
+                ? (rowFocus == null
+                      ? const BookNoMatch()
+                      : Focus(
+                          focusNode: rowFocus.emptyFocus,
+                          child: const BookNoMatch(),
+                        ))
+                : null,
+          ),
         ),
+        BookViewMode.calendar => BookCalendar(
+          view: view,
+          header: header,
+          padding: listPadding,
+        ),
+        BookViewMode.week || BookViewMode.month when view.days.isEmpty =>
+          _emptyRange(current, view, rowFocus, header, listPadding),
+        BookViewMode.week || BookViewMode.month => BookPeriodRows(
+          view: view,
+          header: header,
+          padding: listPadding,
+        ),
+        BookViewMode.summary when view.days.isEmpty => _emptyRange(
+          current,
+          view,
+          rowFocus,
+          header,
+          listPadding,
+        ),
+        BookViewMode.summary => BookSummary(
+          view: view,
+          header: header,
+          padding: listPadding,
+        ),
+      },
+    );
+  }
+
+  /// The empty state of a range without transactions under [header].
+  static Widget _emptyRange(
+    CurrentHousehold household,
+    BookView view,
+    RowFocusController? rowFocus,
+    Widget header,
+    EdgeInsets padding,
+  ) {
+    final empty = BookEmptyPeriod(
+      household: household,
+      inPeriod: view.kind == ReportRangeKind.period,
+    );
+    return SingleChildScrollView(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          if (rowFocus == null)
+            empty
+          else
+            Focus(focusNode: rowFocus.emptyFocus, child: empty),
+        ],
       ),
-      BookViewMode.calendar => BookCalendar(
-        view: view,
-        header: header,
-        padding: scrollPadding,
-      ),
-      BookViewMode.week ||
-      BookViewMode.month when view.days.isEmpty => emptyRange(),
-      BookViewMode.week || BookViewMode.month => BookPeriodRows(
-        view: view,
-        header: header,
-        padding: scrollPadding,
-      ),
-      BookViewMode.summary when view.days.isEmpty => emptyRange(),
-      BookViewMode.summary => BookSummary(
-        view: view,
-        header: header,
-        padding: scrollPadding,
-      ),
-    };
+    );
   }
 
   /// The account card of S14 while the book is filtered on exactly one
@@ -401,6 +441,43 @@ class BookBody extends ConsumerWidget {
   }
 }
 
+/// The strip of totals with its scope note beside it when the window is
+/// wide enough (S14), under it otherwise or at large text.
+class _StripWithScope extends StatelessWidget {
+  const new({required this.strip});
+
+  final SummaryStrip strip;
+
+  /// The narrowest width the strip and the note share a row in.
+  static const double _sideBySideWidth = 840;
+
+  /// The widest the strip gets when the note is beside it.
+  static const double _stripMaxWidth = 560;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final large = MediaQuery.textScalerOf(context).scale(10) / 10 >= 1.3;
+      if (constraints.maxWidth < _sideBySideWidth || large) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [strip, const ScopeNote()],
+        );
+      }
+      return Row(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _stripMaxWidth),
+            child: strip,
+          ),
+          const SizedBox(width: AppSpacing.spaceMd),
+          const Expanded(child: ScopeNote()),
+        ],
+      );
+    },
+  );
+}
+
 /// The day list of the book ("Ngày"): [header], then for each of [days]
 /// its [DayGroupHeader] and rows, built lazily; with no day, [empty]
 /// under [header].
@@ -417,12 +494,14 @@ class _BookDayList extends StatefulWidget {
     required this.padding,
     required this.language,
     required this.canRecord,
+    this.footer,
     this.empty,
   });
 
   final BookView view;
   final List<BookDay> days;
   final Widget? empty;
+  final Widget? footer;
   final Widget header;
   final EdgeInsets padding;
   final AppLanguage language;
@@ -498,11 +577,15 @@ class _BookDayListState extends State<_BookDayList> {
             sliver: SliverToBoxAdapter(child: widget.header),
           ),
           SliverPadding(
-            padding: padding.copyWith(top: 0),
+            padding: padding.copyWith(
+              top: 0,
+              bottom: widget.footer == null ? padding.bottom : 0,
+            ),
             sliver: items.isEmpty && empty != null
                 ? SliverToBoxAdapter(child: empty)
                 : _items(items),
           ),
+          ?_footer(padding),
         ],
       );
     }
@@ -523,10 +606,24 @@ class _BookDayListState extends State<_BookDayList> {
         ),
         SliverPadding(
           key: const ValueKey('book-list-anchor'),
-          padding: padding.copyWith(top: 0),
+          padding: padding.copyWith(
+            top: 0,
+            bottom: widget.footer == null ? padding.bottom : 0,
+          ),
           sliver: _items(items.sublist(split)),
         ),
+        ?_footer(padding),
       ],
+    );
+  }
+
+  /// The footer under the last day: the scope note of the totals.
+  Widget? _footer(EdgeInsets padding) {
+    final footer = widget.footer;
+    if (footer == null) return null;
+    return SliverPadding(
+      padding: padding.copyWith(top: 0),
+      sliver: SliverToBoxAdapter(child: footer),
     );
   }
 
