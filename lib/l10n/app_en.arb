@@ -500,6 +500,28 @@
   "bookDayHeading": "{weekday}, {day}",
   "bookDayToday": "{day} · Today",
   "bookDayTotalsSpoken": "Income {income}, expense {expense}",
+  "bookDayTodayLabel": "Today",
+  "@bookDayTodayLabel": {
+    "description": "The word after the month and year of today's day heading."
+  },
+  "bookDaySpokenToday": "{day}, today",
+  "@bookDaySpokenToday": {
+    "description": "What a screen reader says for the day heading of today: the full date followed by \"today\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayRecordAction": "Record a transaction on {date}",
+  "@bookDayRecordAction": {
+    "description": "The action of a day heading that records a transaction on that day; date is the day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "bookTransferTag": "Internal transfer",
   "bookTransferAsExpenseTag": "Counted as expense",
   "bookTransferAsExpenseSpoken": "counted as expense",

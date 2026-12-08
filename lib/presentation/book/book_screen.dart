@@ -350,6 +350,7 @@ class BookBody extends ConsumerWidget {
           header: header,
           padding: scrollPadding,
           language: language,
+          canRecord: current.can(HouseholdPermission.recordTransactions),
           empty: shownDays.isEmpty
               ? (rowFocus == null
                     ? const BookNoMatch()
@@ -418,6 +419,7 @@ class _BookDayList extends StatefulWidget {
     required this.header,
     required this.padding,
     required this.language,
+    required this.canRecord,
     this.empty,
   });
 
@@ -427,6 +429,9 @@ class _BookDayList extends StatefulWidget {
   final Widget header;
   final EdgeInsets padding;
   final AppLanguage language;
+
+  /// Whether the user may record: a day heading then opens S11 on its day.
+  final bool canRecord;
 
   @override
   State<_BookDayList> createState() => _BookDayListState();
@@ -553,6 +558,16 @@ class _BookDayListState extends State<_BookDayList> {
             expense: day.expense,
             currency: view.currency,
             language: widget.language,
+            onRecord: widget.canRecord
+                ? (focus) => unawaited(
+                    openRecordForm(
+                      context,
+                      kind: TransactionKind.expense,
+                      date: day.day,
+                      returnFocus: focus,
+                    ),
+                  )
+                : null,
           ),
         ),
         final BookEntry entry => Padding(

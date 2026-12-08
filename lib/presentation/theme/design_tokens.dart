@@ -417,3 +417,13 @@ abstract final class RecordButtonTokens {
   /// Size of the icon of the sidebar record button.
   static const double sidebarIconSize = 24;
 }
+
+/// Sizes of the day heading of the book and of the money account details
+/// (DESIGN `day-group-header`).
+abstract final class DayGroupHeaderTokens {
+  /// Minimum height of the heading (a touch target).
+  static const double minHeight = 48;
+
+  /// Size of the `add_circle` icon at the end of the left side.
+  static const double addIconSize = 20;
+}

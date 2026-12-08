@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -85,6 +86,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
+  /// The account whose details (S26, S27) are open, for the form to start
+  /// with (Story 4.12); `null` anywhere else, even on S12 below it.
+  String? _openAccountId(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
+    if (!AppRoutes.isAccountDetailPath(path)) return null;
+    return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
+  }
+
   @override
   Widget build(BuildContext context) =>
       SyncIssueAnnouncer(child: _layout(context));
@@ -140,6 +149,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       openRecordForm(
                         context,
                         kind: TransactionKind.expense,
+                        accountId: _openAccountId(context),
                         returnFocus: _sidebarRecordFocus,
                       ),
                     )
@@ -173,6 +183,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 openRecordForm(
                   context,
                   kind: TransactionKind.expense,
+                  accountId: _openAccountId(context),
                   returnFocus: _recordFocus,
                 ),
               )

@@ -2566,6 +2566,28 @@
       }
     }
   },
+  "bookDayTodayLabel": "Hôm nay",
+  "@bookDayTodayLabel": {
+    "description": "The word after the month and year of today's day heading."
+  },
+  "bookDaySpokenToday": "{day}, hôm nay",
+  "@bookDaySpokenToday": {
+    "description": "What a screen reader says for the day heading of today: the full date followed by \"today\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDayRecordAction": "Ghi giao dịch ngày {date}",
+  "@bookDayRecordAction": {
+    "description": "The action of a day heading that records a transaction on that day; date is the day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "bookTransferTag": "Chuyển khoản nội bộ",
   "@bookTransferTag": {
     "description": "Tag of a transfer row in the book, and the kind of a transfer in the book table and transaction details."
