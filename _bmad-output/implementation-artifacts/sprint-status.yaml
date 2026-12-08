@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-08-2026 10:23
+last_updated: 12-08-2026 12:00
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -197,6 +197,14 @@ development_status:
   15-5-tổng-kết-đối-chiếu-tiền-mừng-và-biểu-đồ-của-một-đám-tiệc: backlog
   15-6-nhập-và-xuất-excel-cho-đám-tiệc: backlog
   epic-15-retrospective: optional
+
+  epic-16: backlog
+  16-1-vàng-là-một-tiền-tệ-loại-vàng-mã-vàng-và-định-giá-trong-lõi: backlog
+  16-2-tài-khoản-vàng-tạo-xem-và-ghi-giao-dịch-bằng-vàng: backlog
+  16-3-hàm-lấy-giá-vàng-và-tỷ-giá-theo-lịch-ảnh-chụp-giá-dùng-chung: backlog
+  16-4-áp-dụng-giá-mới-cho-vàng-và-tỷ-giá-gợi-ý-áp-dụng-tự-áp-dụng: backlog
+  16-5-vàng-mừng-ở-đám-tiệc-vào-tài-khoản-vàng: backlog
+  epic-16-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-ci-github-chạy-lint-build-test-functions"
     epic: 2

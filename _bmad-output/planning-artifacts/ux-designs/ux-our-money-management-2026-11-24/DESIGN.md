@@ -1439,6 +1439,14 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **guest-row** — hàng danh sách Khách mời, cao tối thiểu 56: dòng 1 họ tên `{typography.body-lg}`; dòng 2 "Bạn chú rể · +2 người · Tiền mặt" `{typography.body-sm}` `{colors.on-surface-variant}`; bên phải Tiền mừng (không dấu, màu `{colors.on-surface}`; 0 ₫ hiện "—"); Có đến = Không: tên giữ màu, thêm `row-tag` "Không đến"; Chưa rõ: không tag. Ghi chú có thì icon `sticky_note_2` 16px cạnh dòng 2.
 - **Biểu đồ Đám tiệc** — dùng `chart-frame`: Chi theo Danh mục là donut theo thứ tự màu `chart-1`… như Báo cáo; Tiền mừng theo quan hệ là thanh ngang một màu `{colors.chart-line}`, nhãn quan hệ bên trái, số tiền và số người bên phải; Ngân sách so với thực chi theo khoản dự kiến là các `budget-bar` xếp dọc. Nhãn và chú giải chỉ dùng Thu, Chi, Tổng.
 
+**Vàng và giá thị trường (S51–S53)** — thêm 08/12/2026 (FR-65…FR-67, EXPERIENCE §Vàng và giá thị trường). Chỉ dùng token, bậc bề mặt và typography đã có; không thêm token màu hay chữ mới, không màu vàng kim hay amber. Chưa có mock `[ASSUMPTION]`.
+- **gold-account-row** — biến thể của `account-card` cho Tài khoản vàng: icon `toll` (Material Symbols Rounded) `[ASSUMPTION — UX-Q31]`; dòng loại ghi tên Loại vàng ("SJC miếng"); bên phải số lượng kèm đơn vị ("12,5 chỉ") kiểu Số dư, dưới là "≈ 106.500.000 ₫" `{typography.body-sm}` `{colors.on-surface-variant}`. Tổng nhóm "Vàng" (`account-group-header`) là tổng giá trị quy đổi theo Tiền chính.
+- **quantity-input** — biến thể của `amount-input` cho số lượng vàng: hậu tố đơn vị ("chỉ", "lượng", "g") `{typography.body-lg}` `{colors.on-surface-variant}` bên phải số; bàn phím số có dấu thập phân theo Ngôn ngữ giao diện, không có phím `000`; số chữ số lẻ theo đơn vị (chỉ 2, lượng 3, gram 2); dòng phụ "≈ 17.040.000 ₫" dưới ô.
+- **price-freshness** — một dòng `{typography.body-sm}` `{colors.on-surface-variant}`: "Giá quy đổi 8.520.000 ₫/chỉ · áp dụng 09:15 08/12 · Nguồn: SJC"; giá cũ hơn 24 giờ thêm `row-tag` "Có thể đã cũ" (không màu cảnh báo). Có chữ "Giá tham khảo" ở S52 và S51.
+- **price-update-banner** — dải `{colors.surface-container-low}` `{rounded.md}` như dải đối chiếu của `event-summary`: icon `update`, "Giá mới 8.600.000 ₫/chỉ · cập nhật 10:15 08/12" (hoặc "Có giá mới cho 3 mục"), nút `button-text` "Áp dụng" / "Xem" và "Để sau"; không chấm đỏ, không màu Thu/Chi.
+- **price-update-sheet** — `bottom-sheet` (expanded: hộp thoại 560) của S52: mỗi hàng `checkbox` + tên + "hiện hành → mới" + mức đổi bằng chữ ("+0,9%", `{colors.on-surface-variant}`, không xanh/đỏ) + nguồn, giờ; `button-primary` "Áp dụng N giá"; cuối sheet `toggle-switch` "Tự áp dụng giá thị trường" và dòng ghi công nguồn `{typography.body-sm}`.
+- **guest-row (bổ sung)** — Khách mời có quà hiện vật: icon `redeem` 16px + chữ quà ở dòng 2 (cắt một dòng); có vàng mừng (Epic 16): dòng 2 thêm "2 chỉ SJC miếng"; Tiền mừng bên phải giữ nguyên chỉ là tiền.
+
 ## Do's and Don'ts
 
 | Do | Don't |

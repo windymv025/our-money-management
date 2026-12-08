@@ -188,6 +188,14 @@ Sinh bằng `sprint_plan.py generate` của `bmad-sprint-planning`: thêm `epic-
 2. **Không "lời/lỗ"** (Q-EV-2): bỏ mọi chữ "lời/lỗ", "lãi/lỗ" khỏi chuỗi giao diện, component và AC. Tổng kết của một Đám tiệc hiện **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** có dấu: dương màu Thu (`income-text`), âm màu Chi (`expense-text`), 0 trung tính — đúng cặp màu người dùng chọn (Story 13.1). Biểu đồ, nhãn, câu đọc của trình đọc màn hình cũng chỉ dùng Thu, Chi, Tổng. Đối chiếu tổng theo danh sách Khách mời với số đã ghi sổ và nút "Ghi phần chênh vào sổ" giữ nguyên (không mâu thuẫn). Sửa: PRD UJ-7, §4.17, FR-61, FR-64, §12, §13; spine AD-29 (danh sách con số của `domain/events/`); EXPERIENCE UJ-7, §Đám tiệc; DESIGN `event-card`, `event-summary`, biểu đồ; epics.md FR-64, UX-DR427, Epic 15, Story 15.1, 15.5 (thêm AC quét ARB không có "lời/lỗ/lãi/profit/loss"; golden Tổng dương/âm/0).
 3. **Đám tiệc trong sổ**: xác nhận thiết kế sẵn có và ghi rõ — mọi khoản Thu, Chi của Đám tiệc là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, hiện trong Sổ và mọi Báo cáo như mọi Giao dịch. Trong Sổ, S12, S14 và Báo cáo dòng gọn như dòng thường (Danh mục, ghi chú nói chi cho việc gì) cộng **một** `event-chip` (icon, không emoji) tên Đám tiệc; mọi chi tiết (Khách mời, Ngân sách, phân bổ, biểu đồ) chỉ ở S48. Sửa: PRD §4.17, FR-62; EXPERIENCE §Đám tiệc; DESIGN `event-chip`; epics.md FR-62, UX-DR426, Epic 15, Story 15.3 (AC dòng gọn và AC tổng Sổ/Báo cáo).
 
-**Chưa trả lời, vẫn là `[ASSUMPTION]`** (§6): Tiền mừng vàng/hiện vật chỉ ghi chú; cả Hộ kể cả Người xem thấy Đám tiệc; Epic 15 chạy sau Epic 14; không thêm Danh mục "Tiền mừng" mặc định; lối vào trong hub Hộ (mở hub từ đâu cũng vậy — sau Story 4.16 là menu ⚙ trên thanh trên, tab thứ năm thành "Tài khoản") cộng mục sidebar desktop; xác nhận pháp lý.
+**Chưa trả lời, vẫn là `[ASSUMPTION]`** (§6): ~~Tiền mừng vàng/hiện vật chỉ ghi chú; cả Hộ kể cả Người xem thấy Đám tiệc; Epic 15 chạy sau Epic 14~~ (đã trả lời, §8); không thêm Danh mục "Tiền mừng" mặc định; lối vào trong hub Hộ (mở hub từ đâu cũng vậy — sau Story 4.16 là menu ⚙ trên thanh trên, tab thứ năm thành "Tài khoản") cộng mục sidebar desktop; xác nhận pháp lý.
 
 Không đổi tiêu đề story nào, nên không đổi key trong `sprint-status.yaml`.
+
+## 8. Quyết định thêm của Vuong 08/12/2026 (sau §7)
+
+1. **Tiền mừng vàng, hiện vật (Q-EV-4):** cho phép chỉ ghi chú, hoặc với vàng ghi vào một Tài khoản vàng gắn Đám tiệc; thêm Tài khoản vàng, giá quy đổi và cập nhật giá tự động. Epic 15 giữ phần chỉ ghi chú (trường `gift_in_kind`, ô "Quà hiện vật" ở S50, cột Excel, không vào tổng nào: Story 15.1, 15.4, 15.6); phần vàng là Epic 16 mới, Story 16.5. Chi tiết: `sprint-change-proposal-2026-12-08-gold-prices.md`.
+2. **Ai thấy Đám tiệc (Q-EV-3):** cả Hộ, kể cả Người xem. Bỏ `[ASSUMPTION]` ở PRD §12 và Epic 15.
+3. **Thứ tự:** Epic 15 chạy sau Epic 14 (Vuong xác nhận); Epic 16 sau Epic 15.
+
+Cùng lần sửa này: AC `integration_test` của Story 15.6 còn sót "Lời/Lỗ" đã đổi thành "Thu, Chi, Tổng" cho khớp §7.
