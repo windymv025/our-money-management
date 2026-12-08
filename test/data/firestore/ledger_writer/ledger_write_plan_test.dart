@@ -1054,6 +1054,69 @@ void main() {
     );
   });
 
+  group('day notes (Story 11.3)', () {
+    final saved = dayNote('N', color: 'chart-3');
+
+    test('a note goes to the shared book; create sets the whole document and '
+        'the creator, update merges, delete changes only deleted_at', () {
+      final created = _plan([LedgerOperation(DayNoteChange.create(saved))])
+          .single;
+      final write = created.writes.single;
+      expect(write.path, '$_book/day_notes/N');
+      expect(write.merge, isFalse);
+      expect(write.data['occurred_on'], '2026-12-05');
+      expect(write.data['text'], 'Sinh nhật mẹ');
+      expect(write.data['color'], 'chart-3');
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(created.lookups, 3);
+      // The writer stamps the note it hands back.
+      final stamped = (created.changes.single as DayNoteChange).after;
+      expect(stamped.createdBy, 'u1');
+      expect(stamped.editedAt, _nowMs);
+
+      final edited = dayNote('N', text: 'Đổi');
+      final update = _plan([
+        LedgerOperation(DayNoteChange.update(before: saved, after: edited)),
+      ]).single;
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data['text'], 'Đổi');
+      expect(update.writes.single.data.containsKey('color'), isTrue);
+      expect(update.writes.single.data['color'], isNull);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(DayNoteChange.delete(saved))])
+          .single;
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect((deleted.changes.single as DayNoteChange).after.deletedAt, _nowMs);
+    });
+
+    test('refuses a blank text, a bad colour or day, a restore and an update '
+        'that changes the ID', () {
+      for (final operations in [
+        [LedgerOperation(DayNoteChange.create(dayNote('N', text: ' ')))],
+        [LedgerOperation(DayNoteChange.create(dayNote('N', color: 'red')))],
+        [
+          LedgerOperation(
+            DayNoteChange.create(dayNote('N', occurredOn: '2026-13-01')),
+          ),
+        ],
+        [LedgerOperation(DayNoteChange(WriteOp.restore, after: saved))],
+        [
+          LedgerOperation(
+            DayNoteChange.update(before: saved, after: dayNote('M')),
+          ),
+        ],
+        [LedgerOperation(DayNoteChange(WriteOp.update, after: saved))],
+      ]) {
+        expect(_failureOf(operations), const InvalidDataFailure());
+      }
+    });
+  });
+
   group('installment plans (Story 7.3)', () {
     final plan = InstallmentPlan(
       id: 'P',

@@ -3,6 +3,7 @@ import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/ids.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -289,5 +290,24 @@ Budget budget(
   categoryId: categoryId,
   periodLabel: periodLabel,
   amount: amount ?? vnd(5000000),
+  deletedAt: deletedAt,
+);
+
+/// A day note [id] for the day [occurredOn] (`YYYY-MM-DD`).
+DayNote dayNote(
+  String id, {
+  String occurredOn = '2026-12-05',
+  String text = 'Sinh nhật mẹ',
+  String? color,
+  String createdBy = 'owner-uid',
+  DateTime? editedAt,
+  DateTime? deletedAt,
+}) => DayNote(
+  id: id,
+  occurredOn: occurredOn,
+  text: text,
+  color: color,
+  createdBy: createdBy,
+  editedAt: editedAt ?? fixedMoment,
   deletedAt: deletedAt,
 );

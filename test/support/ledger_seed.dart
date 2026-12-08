@@ -2,6 +2,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -14,6 +15,7 @@ import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -267,6 +269,21 @@ void seedBudget(
     budget,
     stamp: _stamp(budget.id),
     createdBy: 'owner-uid',
+    createdAt: seededAt,
+  ).toMap()..remove(LedgerFields.serverUpdatedAt),
+);
+
+/// Stores [note] in the shared book of [householdId] (Story 11.3).
+void seedDayNote(
+  MemoryLedgerServer server,
+  DayNote note, {
+  String householdId = testHouseholdId,
+}) => server.serverWrite(
+  _path(householdId, dayNotesCollection, note.id),
+  DayNoteDto.fromNote(
+    note,
+    stamp: _stamp(note.id),
+    createdBy: note.createdBy.isEmpty ? 'owner-uid' : note.createdBy,
     createdAt: seededAt,
   ).toMap()..remove(LedgerFields.serverUpdatedAt),
 );

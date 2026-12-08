@@ -1044,6 +1044,12 @@ void main() {
     await _budgets(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 11.3: Sổ › Notes: the owner creates a day note on S15 (a
+    // colour, a text); the card is in the list and the document
+    // `day_notes/{id}` is on the server; it ends on the hub.
+    await _dayNotes(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
     // dialog and off again; it ends on the hub.
     await _carryOver(tester, binding, l10n, householdId: householdId);
@@ -10399,6 +10405,69 @@ Future<void> _accountKinds(
   expect(cross['to_fx_to_main']!['stringValue'], '25000');
 
   container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 11.3: the owner opens the book's "Notes" view, taps "Tạo", writes a
+/// note on S15 with a colour and saves; the card shows in the list and the
+/// server has the document in the shared book. The book goes back to "Ngày".
+Future<void> _dayNotes(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final router = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  ).read(routerProvider);
+  const text = 'Sinh nhật mẹ, chi nhiều';
+
+  // 1. Sổ › Notes: nothing yet, and "Tạo" for the owner.
+  router.go(AppRoutes.book);
+  await _pumpUntilFound(tester, find.byType(BookBody));
+  await _tap(tester, find.byKey(const ValueKey('book-view-notes')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  expect(find.byKey(const ValueKey('book-notes-empty')), findsOneWidget);
+  await takeScreenshot(binding, tester, '29a-notes-empty');
+
+  // 2. "Tạo": S15 with the colours; a text and "Tím".
+  await _tap(tester, find.byKey(const ValueKey('book-notes-create')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('day-note-text')));
+  await _enterText(tester, find.byKey(const ValueKey('day-note-text')), text);
+  await _tap(tester, find.byKey(const ValueKey('day-note-color-chart-1')));
+  await takeScreenshot(binding, tester, '29b-day-note-form');
+
+  // 3. "Lưu": back in the list, with the card.
+  await _tap(tester, find.byKey(const ValueKey('day-note-save')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-notes')));
+  await _pumpUntilFound(tester, find.text(text));
+  await takeScreenshot(binding, tester, '29c-day-note-card');
+
+  // 4. The server has the note in the shared book.
+  final docs = await _readLedgerDocs(householdId, 'day_notes', 1);
+  final stored = docs.single;
+  expect(stored['text']?['stringValue'], text);
+  expect(stored['color']?['stringValue'], 'chart-1');
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // 5. A search for the words (no accents) lists the note; other words none.
+  await _tap(tester, find.byKey(const ValueKey('book-search-button')));
+  await _enterText(
+    tester,
+    find.byKey(const ValueKey('book-search')),
+    'sinh nhat',
+  );
+  expect(find.text(text), findsOneWidget);
+  await _enterText(tester, find.byKey(const ValueKey('book-search')), 'zzz');
+  expect(find.byKey(const ValueKey('book-notes-no-match')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('book-search-close')));
+
+  // The book shows "Ngày" again for the steps that follow.
+  await _tap(tester, find.byKey(const ValueKey('book-view-day')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('book-list')));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }
 

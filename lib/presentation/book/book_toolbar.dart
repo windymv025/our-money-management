@@ -137,7 +137,10 @@ class _BookToolbarState extends ConsumerState<BookToolbar> {
       );
     } else {
       final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
-      final selector = BookPeriodSelector(view: view, dense: true);
+      // The notes are not limited to a range: no selector in their view.
+      final selector = view.mode == BookViewMode.notes
+          ? const SizedBox.shrink()
+          : BookPeriodSelector(view: view, dense: true);
       final buttons = filterable
           ? Row(
               mainAxisSize: MainAxisSize.min,

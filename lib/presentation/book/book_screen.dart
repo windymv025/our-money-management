@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
+import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/permissions.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -15,6 +17,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_account_card.dart';
 import 'package:our_money/presentation/book/book_calendar.dart';
 import 'package:our_money/presentation/book/book_filter_bar.dart';
+import 'package:our_money/presentation/book/book_notes.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
@@ -26,6 +29,7 @@ import 'package:our_money/presentation/book/book_toolbar.dart';
 import 'package:our_money/presentation/book/carry_over_row.dart';
 import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/day_note_card.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -291,10 +295,18 @@ class BookBody extends ConsumerWidget {
     }
     final language = ref.watch(appLanguageProvider);
     final expanded = windowClassOf(context) == WindowClass.expanded;
-    // Only the day list and S14 are searched and filtered.
-    final filterable = expanded || view.mode == BookViewMode.day;
-    final results = filterable ? view.results : null;
+    // Only the day list, S14 and the Notes view are searched and filtered;
+    // the Notes view has no totals of transactions.
+    final notesView = !expanded && view.mode == BookViewMode.notes;
+    final filterable =
+        expanded ||
+        view.mode == BookViewMode.day ||
+        view.mode == BookViewMode.notes;
+    final results = filterable && !notesView ? view.results : null;
     final shownDays = results ?? view.days;
+    // The day list also shows the days that have a note and no transaction
+    // (Story 11.3).
+    final dayItems = _dayItems(shownDays, view.dayNotes);
     // Only "Ngày", "Lịch" and "Tổng kết" of a compact window carry the
     // remaining over: not S14 (the table), not a search or its results.
     final carryOver = expanded || results != null ? null : view.carryOver;
@@ -309,7 +321,9 @@ class BookBody extends ConsumerWidget {
     // without its scope note, which goes to the top of the list; S14 keeps
     // the note with the strip.
     Widget? summary;
-    if (results == null) {
+    if (notesView) {
+      summary = null;
+    } else if (results == null) {
       summary = SummaryStrip(
         income: view.income,
         expense: view.expense,
@@ -358,7 +372,7 @@ class BookBody extends ConsumerWidget {
     // What stays at the top of the list when the toolbar is pinned. The day
     // list keeps its scope note at its foot, so the first day starts high
     // (UX-DR432).
-    final noteAtFoot = view.mode == BookViewMode.day && shownDays.isNotEmpty;
+    final noteAtFoot = view.mode == BookViewMode.day && dayItems.isNotEmpty;
     final listHeader = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -391,14 +405,17 @@ class BookBody extends ConsumerWidget {
       listHeader: listHeader,
       padding: padding,
       builder: (header, listPadding) => switch (view.mode) {
-        BookViewMode.day when view.days.isEmpty && results == null =>
+        BookViewMode.day
+            when view.days.isEmpty &&
+                view.dayNotes.isEmpty &&
+                results == null =>
           _emptyRange(current, view, rowFocus, header, listPadding),
         BookViewMode.day => KeyedSubtree(
           // A new range or a new day to start at: a new list, at its start.
           key: ValueKey((view.range, view.focusDay)),
           child: _BookDayList(
             view: view,
-            days: shownDays,
+            days: dayItems,
             header: header,
             padding: listPadding,
             language: language,
@@ -406,8 +423,8 @@ class BookBody extends ConsumerWidget {
                 current.can(HouseholdPermission.recordTransactions) &&
                 !selecting,
             selectable: current.can(HouseholdPermission.recordTransactions),
-            footer: shownDays.isEmpty ? null : const ScopeNote(),
-            empty: shownDays.isEmpty
+            footer: dayItems.isEmpty ? null : const ScopeNote(),
+            empty: dayItems.isEmpty
                 ? (rowFocus == null
                       ? const BookNoMatch()
                       : Focus(
@@ -437,6 +454,11 @@ class BookBody extends ConsumerWidget {
           listPadding,
         ),
         BookViewMode.summary => BookSummary(
+          view: view,
+          header: header,
+          padding: listPadding,
+        ),
+        BookViewMode.notes => BookNotes(
           view: view,
           header: header,
           padding: listPadding,
@@ -553,7 +575,7 @@ class _BookDayList extends StatefulWidget {
   });
 
   final BookView view;
-  final List<BookDay> days;
+  final List<_DayItem> days;
   final Widget? empty;
   final Widget? footer;
   final Widget header;
@@ -611,7 +633,7 @@ class _BookDayListState extends State<_BookDayList> {
 
   /// The index in [days] (newest first) of the newest day on or before
   /// [focus]; −1 when there is none.
-  static int _anchorDayIndex(List<BookDay> days, CalendarDay focus) =>
+  static int _anchorDayIndex(List<_DayItem> days, CalendarDay focus) =>
       days.indexWhere((day) => !day.day.isAfter(focus));
 
   @override
@@ -621,7 +643,7 @@ class _BookDayListState extends State<_BookDayList> {
     final padding = widget.padding;
     // One block per day: a day's rows are built with its block, the days
     // lazily as they scroll into view.
-    final items = <BookDay>[...days];
+    final items = <_DayItem>[...days];
     final focus = view.focusDay;
     final anchorDay = focus == null ? -1 : _anchorDayIndex(days, focus);
     final empty = widget.empty;
@@ -686,7 +708,7 @@ class _BookDayListState extends State<_BookDayList> {
   }
 
   /// The blocks of [items] (a [DayGroup] each), built lazily.
-  Widget _items(List<BookDay> items) {
+  Widget _items(List<_DayItem> items) {
     final view = widget.view;
     // Where each keyed block is now, so a row keeps its element (and the
     // focus it gets back from S12) when days come or go above it.
@@ -706,8 +728,8 @@ class _BookDayListState extends State<_BookDayList> {
               key: ValueKey('book-day-${day.day.iso}'),
               day: day.day,
               today: view.today,
-              income: day.income,
-              expense: day.expense,
+              income: day.book?.income ?? 0,
+              expense: day.book?.expense ?? 0,
               currency: view.currency,
               language: widget.language,
               onRecord: widget.canRecord
@@ -722,7 +744,9 @@ class _BookDayListState extends State<_BookDayList> {
                   : null,
             ),
             rows: [
-              for (final entry in day.entries)
+              for (final note in day.notes)
+                DayNoteCard(note: note, editable: widget.canRecord),
+              for (final entry in day.book?.entries ?? const <BookEntry>[])
                 KeyedSubtree(
                   key: ValueKey('book-row-${entry.transaction.id}'),
                   child: TransactionRow(
@@ -738,7 +762,37 @@ class _BookDayListState extends State<_BookDayList> {
     );
   }
 
-  static Key _keyOf(BookDay day) => ValueKey('book-group-${day.day.iso}');
+  static Key _keyOf(_DayItem day) => ValueKey('book-group-${day.day.iso}');
+}
+
+/// One day block of the day list: the day, its transactions (`null` for a day
+/// with a note and no transaction) and its notes, oldest first.
+class _DayItem {
+  const new(this.day, this.book, this.notes);
+
+  final CalendarDay day;
+  final BookDay? book;
+  final List<DayNote> notes;
+}
+
+/// [days] with the days of [notes] that have no transaction, newest first;
+/// each day with its notes in the order they were written.
+List<_DayItem> _dayItems(List<BookDay> days, List<DayNote> notes) {
+  if (notes.isEmpty) {
+    return [for (final day in days) _DayItem(day.day, day, const [])];
+  }
+  final byDay = dayNotesByDay(notes);
+  final items = <String, _DayItem>{
+    for (final day in days)
+      day.day.iso: _DayItem(day.day, day, byDay[day.day.iso] ?? const []),
+  };
+  for (final MapEntry(:key, :value) in byDay.entries) {
+    final day = CalendarDay.tryParse(key);
+    if (day != null && !items.containsKey(key)) {
+      items[key] = _DayItem(day, null, value);
+    }
+  }
+  return items.values.toList()..sort((a, b) => b.day.iso.compareTo(a.day.iso));
 }
 
 /// "Kỳ này chưa có Giao dịch" under the strip of an empty period

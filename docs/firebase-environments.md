@@ -583,10 +583,11 @@ listener and timer. Screens and reports will read only this store.
 
 - **Channels:** delta listeners, `households/{hid}/accounts`,
   `/transactions`, `/account_groups`, `/categories`, `/history`,
-  `/templates`, `/recurring_rules` and `/budgets` (shared book; groups since
+  `/templates`, `/recurring_rules`, `/budgets` and `/day_notes` (shared book;
+  groups since
   Story 3.4, categories since Story 3.6, the edit history since Story 3.12,
   transaction templates since Story 3.14, recurring rules since Story 8.1,
-  budgets since Story 10.1),
+  budgets since Story 10.1, day notes since Story 11.3),
   and `households/{hid}/private/{membershipId}/` `accounts`,
   `transactions`, `transfer_sides`, `history`, `templates` and
   `recurring_rules` (the signed-in member's private zone). No `limit`. An edit history entry's

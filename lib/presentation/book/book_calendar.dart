@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/providers.dart';
+import 'package:our_money/app/router.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/money/money_format.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
@@ -11,13 +16,16 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
+import 'package:our_money/presentation/book/day_note_card.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/record/record_pickers.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
+import 'package:our_money/presentation/theme/motion.dart';
 
 /// Minimum height of a `calendar-cell` (DESIGN).
 const double calendarCellMinHeight = 56;
@@ -25,6 +33,9 @@ const double calendarCellMinHeight = 56;
 /// Width of the ring around today's cell (DESIGN `calendar-cell`
 /// `todayRingWidth`).
 const double calendarTodayRingWidth = 2;
+
+/// Size of the note icon of a `calendar-cell` with a day note (Story 11.3).
+const double calendarNoteIconSize = 12;
 
 /// Above this text scale a cell shows only its expense (UX-DR358).
 const double calendarExpenseOnlyTextScale = 1.3;
@@ -36,7 +47,7 @@ const double calendarListTextScale = 1.75;
 /// [totals] (`null` for a day without transactions that show): "Thứ Ba, 24
 /// tháng 11: Thu 5.000.000 đồng, Chi 392.000 đồng" (both amounts, even at
 /// 0), "Thứ Tư, 25 tháng 11, không có Giao dịch", with ", hôm nay" when it
-/// is [today].
+/// is [today]; with `hasNote` (Story 11.3) ", có ghi chú" too.
 String calendarDaySpoken(
   AppLocalizations l10n,
   AppLanguage language,
@@ -44,6 +55,7 @@ String calendarDaySpoken(
   required BookDay? totals,
   required CalendarDay today,
   required String currency,
+  bool hasNote = false,
 }) {
   final date = l10n.bookDayHeading(
     l10n.bookWeekday('${day.weekday}'),
@@ -58,7 +70,8 @@ String calendarDaySpoken(
             spokenMoney(l10n, language, Money(totals.expense, currency)),
           ),
         );
-  return day == today ? l10n.bookCalendarTodaySpoken(label) : label;
+  final spoken = hasNote ? l10n.dayNoteCalendarSpoken(label) : label;
+  return day == today ? l10n.bookCalendarTodaySpoken(spoken) : spoken;
 }
 
 /// The book's "Lịch" view (UX-DR207, UX-DR298, UX-DR307, UX-DR358): under
@@ -107,6 +120,14 @@ class BookCalendar extends ConsumerWidget {
     final byDay = {for (final day in view.days) day.day: day};
     void open(CalendarDay day) =>
         ref.read(bookSelectionProvider.notifier).openDay(day);
+    // The days with a day note show a note icon (Story 11.3), and a member
+    // who may record gets a menu with "Thêm ghi chú" on a long press.
+    final noteDays = <CalendarDay>{
+      for (final note in view.dayNotes) ?CalendarDay.tryParse(note.occurredOn),
+    };
+    void menu(CalendarDay day) =>
+        unawaited(_openDayMenu(context, language, day));
+    final onMenu = canWriteDayNotes(ref) ? menu : null;
     final asList = scale >= calendarListTextScale;
     // A new range: a new scroll view, at its top.
     return KeyedSubtree(
@@ -134,16 +155,20 @@ class BookCalendar extends ConsumerWidget {
                       week: weeks[index],
                       view: view,
                       byDay: byDay,
+                      noteDays: noteDays,
                       language: language,
                       onOpen: open,
+                      onMenu: onMenu,
                     )
                   : _GridWeek(
                       week: weeks[index],
                       view: view,
                       byDay: byDay,
+                      noteDays: noteDays,
                       language: language,
                       expenseOnly: scale > calendarExpenseOnlyTextScale,
                       onOpen: open,
+                      onMenu: onMenu,
                     ),
             ),
           ),
@@ -151,6 +176,35 @@ class BookCalendar extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The menu of a day of the calendar (a long press, Story 11.3): "Thêm ghi
+/// chú", which opens S15 on [day].
+Future<void> _openDayMenu(
+  BuildContext context,
+  AppLanguage language,
+  CalendarDay day,
+) async {
+  final l10n = AppLocalizations.of(context);
+  await showAppModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    constraints: pickerSheetConstraintsOf(context),
+    builder: (sheetContext) => PickerSheetFrame(
+      title: l10n.dayNoteDayMenuLabel(
+        formatDay(day.year, day.month, day.day, language),
+      ),
+      child: ListTile(
+        key: const ValueKey('book-calendar-add-note'),
+        leading: const Icon(Symbols.sticky_note_2_rounded),
+        title: Text(l10n.dayNoteAddToDay),
+        onTap: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(context.push<void>(AppRoutes.newDayNote(day)));
+        },
+      ),
+    ),
+  );
 }
 
 /// [minor] of [currency] with the sign of [tone] and no currency symbol:
@@ -204,17 +258,21 @@ class _GridWeek extends StatelessWidget {
     required this.week,
     required this.view,
     required this.byDay,
+    required this.noteDays,
     required this.language,
     required this.expenseOnly,
     required this.onOpen,
+    required this.onMenu,
   });
 
   final List<CalendarDay> week;
   final BookView view;
   final Map<CalendarDay, BookDay> byDay;
+  final Set<CalendarDay> noteDays;
   final AppLanguage language;
   final bool expenseOnly;
   final ValueChanged<CalendarDay> onOpen;
+  final ValueChanged<CalendarDay>? onMenu;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
@@ -229,11 +287,13 @@ class _GridWeek extends StatelessWidget {
                   ? _CalendarCell(
                       day: day,
                       totals: byDay[day],
+                      hasNote: noteDays.contains(day),
                       today: view.today,
                       currency: view.currency,
                       language: language,
                       expenseOnly: expenseOnly,
                       onOpen: onOpen,
+                      onMenu: onMenu,
                     )
                   : _OutsideCell(day: day),
             ),
@@ -273,20 +333,24 @@ class _CalendarCell extends StatelessWidget {
   const new({
     required this.day,
     required this.totals,
+    required this.hasNote,
     required this.today,
     required this.currency,
     required this.language,
     required this.expenseOnly,
     required this.onOpen,
+    required this.onMenu,
   });
 
   final CalendarDay day;
   final BookDay? totals;
+  final bool hasNote;
   final CalendarDay today;
   final String currency;
   final AppLanguage language;
   final bool expenseOnly;
   final ValueChanged<CalendarDay> onOpen;
+  final ValueChanged<CalendarDay>? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -306,9 +370,11 @@ class _CalendarCell extends StatelessWidget {
         totals: totals,
         today: today,
         currency: currency,
+        hasNote: hasNote,
       ),
       excludeSemantics: true,
       onTap: () => onOpen(day),
+      onLongPress: onMenu == null ? null : () => onMenu!(day),
       onTapHint: l10n.bookCalendarOpenDay(
         l10n.bookCalendarDate('${day.day}', '${day.month}'),
       ),
@@ -320,6 +386,7 @@ class _CalendarCell extends StatelessWidget {
           child: InkWell(
             borderRadius: radius,
             onTap: () => onOpen(day),
+            onLongPress: onMenu == null ? null : () => onMenu!(day),
             child: Container(
               constraints: const BoxConstraints(
                 minHeight: calendarCellMinHeight,
@@ -334,30 +401,45 @@ class _CalendarCell extends StatelessWidget {
                       ),
                     )
                   : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
                 children: [
-                  Text(
-                    '${day.day}',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.labelMd.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: day == today ? FontWeight.w800 : null,
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${day.day}',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.labelMd.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: day == today ? FontWeight.w800 : null,
+                        ),
+                      ),
+                      if (!expenseOnly)
+                        _Figure(
+                          minor: income,
+                          currency: currency,
+                          tone: AmountTone.income,
+                          language: language,
+                        ),
+                      _Figure(
+                        minor: expense,
+                        currency: currency,
+                        tone: AmountTone.expense,
+                        language: language,
+                      ),
+                    ],
                   ),
-                  if (!expenseOnly)
-                    _Figure(
-                      minor: income,
-                      currency: currency,
-                      tone: AmountTone.income,
-                      language: language,
+                  if (hasNote)
+                    PositionedDirectional(
+                      top: 0,
+                      end: 0,
+                      child: Icon(
+                        Symbols.sticky_note_2_rounded,
+                        key: ValueKey('book-calendar-note-${day.iso}'),
+                        size: calendarNoteIconSize,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  _Figure(
-                    minor: expense,
-                    currency: currency,
-                    tone: AmountTone.expense,
-                    language: language,
-                  ),
                 ],
               ),
             ),
@@ -418,15 +500,19 @@ class _ListWeek extends StatelessWidget {
     required this.week,
     required this.view,
     required this.byDay,
+    required this.noteDays,
     required this.language,
     required this.onOpen,
+    required this.onMenu,
   });
 
   final List<CalendarDay> week;
   final BookView view;
   final Map<CalendarDay, BookDay> byDay;
+  final Set<CalendarDay> noteDays;
   final AppLanguage language;
   final ValueChanged<CalendarDay> onOpen;
+  final ValueChanged<CalendarDay>? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -459,10 +545,12 @@ class _ListWeek extends StatelessWidget {
               child: _ListDay(
                 day: day,
                 totals: byDay[day],
+                hasNote: noteDays.contains(day),
                 today: view.today,
                 currency: view.currency,
                 language: language,
                 onOpen: onOpen,
+                onMenu: onMenu,
               ),
             ),
         ],
@@ -476,18 +564,22 @@ class _ListDay extends StatelessWidget {
   const new({
     required this.day,
     required this.totals,
+    required this.hasNote,
     required this.today,
     required this.currency,
     required this.language,
     required this.onOpen,
+    required this.onMenu,
   });
 
   final CalendarDay day;
   final BookDay? totals;
+  final bool hasNote;
   final CalendarDay today;
   final String currency;
   final AppLanguage language;
   final ValueChanged<CalendarDay> onOpen;
+  final ValueChanged<CalendarDay>? onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -525,9 +617,11 @@ class _ListDay extends StatelessWidget {
         totals: totals,
         today: today,
         currency: currency,
+        hasNote: hasNote,
       ),
       excludeSemantics: true,
       onTap: () => onOpen(day),
+      onLongPress: onMenu == null ? null : () => onMenu!(day),
       onTapHint: l10n.bookCalendarOpenDay(
         l10n.bookCalendarDate('${day.day}', '${day.month}'),
       ),
@@ -539,6 +633,7 @@ class _ListDay extends StatelessWidget {
           child: InkWell(
             borderRadius: radius,
             onTap: () => onOpen(day),
+            onLongPress: onMenu == null ? null : () => onMenu!(day),
             child: Container(
               constraints: const BoxConstraints(
                 minHeight: AppSpacing.minTouchTarget,
@@ -556,11 +651,26 @@ class _ListDay extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    dayHeadingText(l10n, language, day, today: today),
-                    style: AppTypography.labelLg.copyWith(
-                      color: colors.onSurface,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          dayHeadingText(l10n, language, day, today: today),
+                          style: AppTypography.labelLg.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (hasNote) ...[
+                        const SizedBox(width: AppSpacing.spaceXs),
+                        Icon(
+                          Symbols.sticky_note_2_rounded,
+                          key: ValueKey('book-calendar-note-${day.iso}'),
+                          size: calendarNoteIconSize,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ],
                   ),
                   Wrap(
                     spacing: AppSpacing.spaceSmMd,

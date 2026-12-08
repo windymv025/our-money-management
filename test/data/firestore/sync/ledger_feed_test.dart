@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -15,6 +16,7 @@ import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
 import 'package:our_money/domain/budgets/budget.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
@@ -1332,6 +1334,80 @@ void main() {
     test('the channel path is in the shared book', () {
       expect(channelPath(_scope, channel), 'households/h1/budgets');
       expect(channelCollection(channel), 'budgets');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('day notes (Story 11.3)', () {
+    const channel = LedgerChannel.sharedDayNotes;
+
+    RawLedgerDoc noteDoc(
+      String id, {
+      required int micros,
+      String text = 'Sinh nhật mẹ',
+      String? color = 'chart-3',
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        DayNoteDto.fromNote(
+          DayNote(
+            id: id,
+            occurredOn: '2026-12-05',
+            text: text,
+            color: color,
+            editedAt: _edited,
+          ),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads notes with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([noteDoc('N', micros: 100)]));
+      final note = feed.state.dayNotes['N']!;
+      expect(note.text, 'Sinh nhật mẹ');
+      expect(note.color, 'chart-3');
+      expect(note.occurredOn, '2026-12-05');
+      expect(note.createdBy, 'u1');
+      expect(feed.state.dayNoteStamps['N'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([
+          noteDoc('N', micros: 200, text: 'Đổi', color: null, writeId: 'w2'),
+        ]),
+      );
+      expect(feed.state.dayNotes['N']!.text, 'Đổi');
+      expect(feed.state.dayNotes['N']!.color, isNull);
+      expect(feed.state.dayNoteStamps['N'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable note is left out, reported with the collection only, '
+        'and removes a known one', () async {
+      feed
+        ..apply(channel, _server([noteDoc('N', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('N', {
+              'id': 'N',
+              'text': '   ',
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.dayNotes, isEmpty);
+      expect(feed.state.dayNoteStamps, isEmpty);
+      expect('${reporter.recorded.single.error}', 'LedgerReadError(day_notes)');
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/day_notes');
+      expect(channelCollection(channel), 'day_notes');
       expect(channel.isPrivate, isFalse);
     });
   });

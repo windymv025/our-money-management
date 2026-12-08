@@ -24,8 +24,8 @@ enum RedoItem {
   /// The budgets (the budget tab of the reports, Story 10.1).
   budgets(linked: true),
 
-  /// The notes of a day: no screen yet, shown as text.
-  dayNotes(linked: false),
+  /// The notes of a day (Story 11.3): opens the book at the Notes view.
+  dayNotes(linked: true),
 
   /// The photos of transactions: no screen yet, shown as text.
   photos(linked: false);
@@ -36,8 +36,8 @@ enum RedoItem {
   final bool linked;
 }
 
-/// How many recurring rules, templates, installment plans and budgets a
-/// household has, to tell what the owner added after an import.
+/// How many recurring rules, templates, installment plans, budgets and day
+/// notes a household has, to tell what the owner added after an import.
 final class RedoCounts {
   /// Creates counts.
   const new({
@@ -45,6 +45,7 @@ final class RedoCounts {
     this.templates = 0,
     this.installments = 0,
     this.budgets = 0,
+    this.dayNotes = 0,
   });
 
   /// Live recurring rules.
@@ -58,10 +59,13 @@ final class RedoCounts {
 
   /// Live budgets.
   final int budgets;
+
+  /// Live day notes.
+  final int dayNotes;
 }
 
-/// Counts the live (not deleted) rules, templates, plans and budgets of
-/// [snapshot].
+/// Counts the live (not deleted) rules, templates, plans, budgets and day
+/// notes of [snapshot].
 RedoCounts redoCountsOf(LedgerSnapshot snapshot) => RedoCounts(
   recurring: snapshot.recurringRules.where((r) => r.deletedAt == null).length,
   templates: snapshot.templates.where((t) => t.deletedAt == null).length,
@@ -69,13 +73,14 @@ RedoCounts redoCountsOf(LedgerSnapshot snapshot) => RedoCounts(
       .where((p) => p.deletedAt == null)
       .length,
   budgets: snapshot.budgets.where((b) => b.deletedAt == null).length,
+  dayNotes: snapshot.dayNotes.where((n) => n.deletedAt == null).length,
 );
 
 /// The items to redo, in the order shown.
 const List<RedoItem> redoItems = RedoItem.values;
 
 /// Whether [item] counts as done: the owner ticked it, or the household has
-/// more recurring rules, templates, installment plans or budgets now
+/// more recurring rules, templates, installment plans, budgets or day notes now
 /// ([current]) than when the import ended ([baseline]), which is what saving
 /// the target screen leaves behind.
 bool redoItemDone(
@@ -90,6 +95,7 @@ bool redoItemDone(
     RedoItem.templates => current.templates > baseline.templates,
     RedoItem.installments => current.installments > baseline.installments,
     RedoItem.budgets => current.budgets > baseline.budgets,
+    RedoItem.dayNotes => current.dayNotes > baseline.dayNotes,
     _ => false,
   };
 }

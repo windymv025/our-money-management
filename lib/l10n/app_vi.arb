@@ -6416,9 +6416,9 @@
   "@importRedoBudgets": {
     "description": "S35 item to redo, opens the budget tab of the reports."
   },
-  "importRedoDayNotes": "Ghi chú theo ngày (chưa có)",
+  "importRedoDayNotes": "Ghi chú theo ngày",
   "@importRedoDayNotes": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the book at the Notes view."
   },
   "importRedoPhotos": "Ảnh của giao dịch (chưa có)",
   "@importRedoPhotos": {
@@ -7287,5 +7287,133 @@
   "bookBulkReasonInvalid": "giá trị không dùng được",
   "@bookBulkReasonInvalid": {
     "description": "Reason a transaction is skipped."
+  },
+  "bookViewNotes": "Notes",
+  "@bookViewNotes": {
+    "description": "Segment of the book view-switcher: every day note of the household, newest first."
+  },
+  "dayNoteCreate": "Tạo",
+  "@dayNoteCreate": {
+    "description": "Button of the Notes view that opens the day note form."
+  },
+  "dayNoteAddToDay": "Thêm ghi chú",
+  "@dayNoteAddToDay": {
+    "description": "Item of the menu of a calendar day: opens the day note form on that day."
+  },
+  "dayNoteDayMenuLabel": "Ngày {day}",
+  "@dayNoteDayMenuLabel": {
+    "description": "Title of the menu of a calendar day.",
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "dayNoteFormTitleNew": "Ghi chú mới",
+  "@dayNoteFormTitleNew": {
+    "description": "Title of the day note form (S15) for a new note."
+  },
+  "dayNoteFormTitleEdit": "Sửa ghi chú",
+  "@dayNoteFormTitleEdit": {
+    "description": "Title of the day note form (S15) for an existing note."
+  },
+  "dayNoteDateLabel": "Ngày",
+  "@dayNoteDateLabel": {
+    "description": "Label of the day field of S15."
+  },
+  "dayNoteTextLabel": "Nội dung",
+  "@dayNoteTextLabel": {
+    "description": "Label of the text field of S15."
+  },
+  "dayNoteColorLabel": "Màu",
+  "@dayNoteColorLabel": {
+    "description": "Label of the colour row of S15."
+  },
+  "dayNoteColorNone": "Không màu",
+  "@dayNoteColorNone": {
+    "description": "The option of S15 for a note without a colour."
+  },
+  "dayNoteColorChart1": "Tím",
+  "@dayNoteColorChart1": {
+    "description": "Name of the first note colour."
+  },
+  "dayNoteColorChart3": "Xanh dương",
+  "@dayNoteColorChart3": {
+    "description": "Name of the second note colour."
+  },
+  "dayNoteColorChart5": "Xanh ngọc",
+  "@dayNoteColorChart5": {
+    "description": "Name of the third note colour."
+  },
+  "dayNoteColorChart6": "Chàm",
+  "@dayNoteColorChart6": {
+    "description": "Name of the fourth note colour."
+  },
+  "dayNoteColorChart7": "Tím hồng",
+  "@dayNoteColorChart7": {
+    "description": "Name of the fifth note colour."
+  },
+  "dayNoteColorChart8": "Hồng",
+  "@dayNoteColorChart8": {
+    "description": "Name of the sixth note colour."
+  },
+  "dayNoteTextRequired": "Nhập nội dung ghi chú",
+  "@dayNoteTextRequired": {
+    "description": "Error of the text field of S15 when it is blank."
+  },
+  "dayNoteTextTooLong": "Tối đa {max} ký tự",
+  "@dayNoteTextTooLong": {
+    "description": "Error of the text field of S15 when it is too long.",
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "dayNoteDeleteTitle": "Xoá ghi chú?",
+  "@dayNoteDeleteTitle": {
+    "description": "Title of the confirmation before a day note is deleted."
+  },
+  "dayNoteDeleteBody": "Ghi chú này sẽ bị xoá khỏi Sổ.",
+  "@dayNoteDeleteBody": {
+    "description": "Body of the confirmation before a day note is deleted."
+  },
+  "dayNoteGoneTitle": "Ghi chú này không còn",
+  "@dayNoteGoneTitle": {
+    "description": "Title of S15 when the note does not exist any more."
+  },
+  "dayNoteGoneBody": "Ghi chú đã bị xoá.",
+  "@dayNoteGoneBody": {
+    "description": "Body of S15 when the note does not exist any more."
+  },
+  "dayNoteCardSpoken": "Ghi chú: {text}",
+  "@dayNoteCardSpoken": {
+    "description": "What a screen reader says for a day note card.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "dayNoteCardEditHint": "Chạm để sửa ghi chú",
+  "@dayNoteCardEditHint": {
+    "description": "Hint of a day note card for a member who may edit it."
+  },
+  "dayNoteCalendarSpoken": "{label}, có ghi chú",
+  "@dayNoteCalendarSpoken": {
+    "description": "A calendar day read out, with a note on it.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "dayNoteCalendarIconLabel": "Có ghi chú",
+  "@dayNoteCalendarIconLabel": {
+    "description": "Label of the note icon in a calendar cell."
+  },
+  "dayNotesEmptyTitle": "Chưa có ghi chú",
+  "@dayNotesEmptyTitle": {
+    "description": "Title of the Notes view with no note."
+  },
+  "dayNotesEmptyBody": "Ghi lại lý do một ngày chi khác thường, ví dụ “Sinh nhật mẹ”.",
+  "@dayNotesEmptyBody": {
+    "description": "Body of the Notes view with no note."
+  },
+  "dayNotesNoMatch": "Không có ghi chú khớp.",
+  "@dayNotesNoMatch": {
+    "description": "The Notes view while searching with no match."
   }
 }

@@ -982,4 +982,64 @@ void main() {
       expect(LedgerChannel.sharedBudgets.isPrivate, isFalse);
     });
   });
+
+  group('day notes (Story 11.3)', () {
+    final saved = dayNote('N', color: 'chart-3');
+
+    test('an overlay shows at once and goes with its synced version', () async {
+      store.applyBatches([
+        _batch('w1', _t2, [DayNoteChange.create(saved)]),
+      ]);
+      expect(store.current.snapshot.dayNote('N'), saved);
+      source.emit(
+        LedgerSourceState(
+          dayNotes: {'N': saved},
+          dayNoteStamps: {'N': EntryStamp('w1', _t2)},
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.snapshot.dayNote('N'), saved);
+    });
+
+    test('an update shows over the synced note; a refused delete drops its '
+        'overlay', () async {
+      source.emit(
+        LedgerSourceState(
+          dayNotes: {'N': saved},
+          dayNoteStamps: {'N': EntryStamp('w0', _t1)},
+        ),
+      );
+      await pumpEventQueue();
+      final edited = dayNote('N', text: 'Đổi');
+      store.applyBatches([
+        _batch('w1', _t2, [DayNoteChange.update(before: saved, after: edited)]),
+      ]);
+      expect(store.current.snapshot.dayNote('N'), edited);
+      final refused = Completer<Result<void, Failure>>();
+      store.applyBatches([
+        _batch('w2', _t2.add(const Duration(seconds: 1)), [
+          DayNoteChange.delete(edited.withDeletedAt(_t2)),
+        ], confirmed: refused.future),
+      ]);
+      expect(store.current.snapshot.dayNote('N')!.deletedAt, _t2);
+      refused.complete(const Err(SyncRejectedFailure()));
+      await pumpEventQueue();
+      // The one overlay of the note is gone: the synced version shows.
+      expect(store.current.snapshot.dayNote('N'), saved);
+    });
+
+    test('loaded waits for the day notes channel too; it is shared', () async {
+      source.emit(
+        LedgerSourceState(
+          loadedChannels: {
+            for (final channel in LedgerChannel.values)
+              if (channel != LedgerChannel.sharedDayNotes) channel,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(store.current.loaded, isFalse);
+      expect(LedgerChannel.sharedDayNotes.isPrivate, isFalse);
+    });
+  });
 }

@@ -21,6 +21,7 @@ import 'package:our_money/domain/budgets/budget_use_cases.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
+import 'package:our_money/domain/day_notes/day_note_use_cases.dart';
 import 'package:our_money/domain/household/current_household.dart';
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/household/household_choice.dart';
@@ -1026,6 +1027,14 @@ TemplateUseCases? templateUseCases(Ref ref) {
 BudgetUseCases? budgetUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : BudgetUseCases(writer);
+}
+
+/// The day note use cases (Story 11.3) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+DayNoteUseCases? dayNoteUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : DayNoteUseCases(writer);
 }
 
 /// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:

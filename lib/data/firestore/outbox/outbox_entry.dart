@@ -478,6 +478,7 @@ final class OutboxEntry {
           RecurringRuleChange() => recurringRulesCollection,
           InstallmentPlanChange() => installmentPlansCollection,
           BudgetChange() => budgetsCollection,
+          DayNoteChange() => dayNotesCollection,
           // The zone document `private/{membershipId}` (Story 6.1).
           PrivateZoneChange() => privateCollection,
           // A pin or repin of a transfer side (Story 6.3): a create is on

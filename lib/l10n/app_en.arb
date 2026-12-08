@@ -1576,9 +1576,9 @@
   "@importRedoBudgets": {
     "description": "S35 item to redo, opens the budget tab of the reports."
   },
-  "importRedoDayNotes": "Notes of a day (not available yet)",
+  "importRedoDayNotes": "Notes of a day",
   "@importRedoDayNotes": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the book at the Notes view."
   },
   "importRedoPhotos": "Photos of transactions (not available yet)",
   "@importRedoPhotos": {
@@ -1958,5 +1958,133 @@
   "bookBulkReasonCurrency": "other currency",
   "bookBulkReasonZone": "cannot be moved",
   "bookBulkReasonUnchanged": "already has this value",
-  "bookBulkReasonInvalid": "value cannot be used"
+  "bookBulkReasonInvalid": "value cannot be used",
+  "bookViewNotes": "Notes",
+  "@bookViewNotes": {
+    "description": "Segment of the book view-switcher: every day note of the household, newest first."
+  },
+  "dayNoteCreate": "Create",
+  "@dayNoteCreate": {
+    "description": "Button of the Notes view that opens the day note form."
+  },
+  "dayNoteAddToDay": "Add note",
+  "@dayNoteAddToDay": {
+    "description": "Item of the menu of a calendar day: opens the day note form on that day."
+  },
+  "dayNoteDayMenuLabel": "Day {day}",
+  "@dayNoteDayMenuLabel": {
+    "description": "Title of the menu of a calendar day.",
+    "placeholders": {
+      "day": {"type": "String"}
+    }
+  },
+  "dayNoteFormTitleNew": "New note",
+  "@dayNoteFormTitleNew": {
+    "description": "Title of the day note form (S15) for a new note."
+  },
+  "dayNoteFormTitleEdit": "Edit note",
+  "@dayNoteFormTitleEdit": {
+    "description": "Title of the day note form (S15) for an existing note."
+  },
+  "dayNoteDateLabel": "Day",
+  "@dayNoteDateLabel": {
+    "description": "Label of the day field of S15."
+  },
+  "dayNoteTextLabel": "Note",
+  "@dayNoteTextLabel": {
+    "description": "Label of the text field of S15."
+  },
+  "dayNoteColorLabel": "Colour",
+  "@dayNoteColorLabel": {
+    "description": "Label of the colour row of S15."
+  },
+  "dayNoteColorNone": "No colour",
+  "@dayNoteColorNone": {
+    "description": "The option of S15 for a note without a colour."
+  },
+  "dayNoteColorChart1": "Violet",
+  "@dayNoteColorChart1": {
+    "description": "Name of the first note colour."
+  },
+  "dayNoteColorChart3": "Blue",
+  "@dayNoteColorChart3": {
+    "description": "Name of the second note colour."
+  },
+  "dayNoteColorChart5": "Cyan",
+  "@dayNoteColorChart5": {
+    "description": "Name of the third note colour."
+  },
+  "dayNoteColorChart6": "Indigo",
+  "@dayNoteColorChart6": {
+    "description": "Name of the fourth note colour."
+  },
+  "dayNoteColorChart7": "Magenta",
+  "@dayNoteColorChart7": {
+    "description": "Name of the fifth note colour."
+  },
+  "dayNoteColorChart8": "Pink",
+  "@dayNoteColorChart8": {
+    "description": "Name of the sixth note colour."
+  },
+  "dayNoteTextRequired": "Enter the note",
+  "@dayNoteTextRequired": {
+    "description": "Error of the text field of S15 when it is blank."
+  },
+  "dayNoteTextTooLong": "At most {max} characters",
+  "@dayNoteTextTooLong": {
+    "description": "Error of the text field of S15 when it is too long.",
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "dayNoteDeleteTitle": "Delete this note?",
+  "@dayNoteDeleteTitle": {
+    "description": "Title of the confirmation before a day note is deleted."
+  },
+  "dayNoteDeleteBody": "This note will be removed from the book.",
+  "@dayNoteDeleteBody": {
+    "description": "Body of the confirmation before a day note is deleted."
+  },
+  "dayNoteGoneTitle": "This note is gone",
+  "@dayNoteGoneTitle": {
+    "description": "Title of S15 when the note does not exist any more."
+  },
+  "dayNoteGoneBody": "The note was deleted.",
+  "@dayNoteGoneBody": {
+    "description": "Body of S15 when the note does not exist any more."
+  },
+  "dayNoteCardSpoken": "Note: {text}",
+  "@dayNoteCardSpoken": {
+    "description": "What a screen reader says for a day note card.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "dayNoteCardEditHint": "Tap to edit the note",
+  "@dayNoteCardEditHint": {
+    "description": "Hint of a day note card for a member who may edit it."
+  },
+  "dayNoteCalendarSpoken": "{label}, has a note",
+  "@dayNoteCalendarSpoken": {
+    "description": "A calendar day read out, with a note on it.",
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "dayNoteCalendarIconLabel": "Has a note",
+  "@dayNoteCalendarIconLabel": {
+    "description": "Label of the note icon in a calendar cell."
+  },
+  "dayNotesEmptyTitle": "No notes yet",
+  "@dayNotesEmptyTitle": {
+    "description": "Title of the Notes view with no note."
+  },
+  "dayNotesEmptyBody": "Note why a day was unusual, such as “Mum’s birthday”.",
+  "@dayNotesEmptyBody": {
+    "description": "Body of the Notes view with no note."
+  },
+  "dayNotesNoMatch": "No notes match.",
+  "@dayNotesNoMatch": {
+    "description": "The Notes view while searching with no match."
+  }
 }

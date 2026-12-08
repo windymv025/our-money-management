@@ -1099,6 +1099,57 @@ void ledgerWriterContract(
       expect(await h.serverDoc('budgets/${bad.id}'), isNull);
     });
 
+    define('writes a day note in the shared book: create, update, delete '
+        '(Story 11.3)', () async {
+      final h = await create();
+      final clock = _Clock(h);
+      final note = dayNote('note-1', color: 'chart-3');
+      final created = await _write(h, clock, [
+        LedgerOperation(DayNoteChange.create(note)),
+      ]);
+      var doc = await _doc(h, 'day_notes/${note.id}');
+      expect(doc['occurred_on'], '2026-12-05');
+      expect(doc['text'], 'Sinh nhật mẹ');
+      expect(doc['color'], 'chart-3');
+      expect(doc['created_by'], h.uid);
+      expect(doc['deleted_at'], isNull);
+      _expectStamped(doc, h, created.single, WriteOp.create);
+      // Shared book only.
+      expect(
+        await h.serverDoc('private/${h.membershipId}/day_notes/${note.id}'),
+        isNull,
+      );
+
+      final edited = dayNote('note-1', text: 'Đổi', occurredOn: '2026-12-06');
+      final updated = await _write(h, clock, [
+        LedgerOperation(DayNoteChange.update(before: note, after: edited)),
+      ]);
+      doc = await _doc(h, 'day_notes/${note.id}');
+      expect(doc['text'], 'Đổi');
+      expect(doc['occurred_on'], '2026-12-06');
+      expect(doc['color'], isNull);
+      expect(doc['created_by'], h.uid);
+      _expectStamped(doc, h, updated.single, WriteOp.update);
+
+      final deleted = await _write(h, clock, [
+        LedgerOperation(DayNoteChange.delete(edited)),
+      ]);
+      doc = await _doc(h, 'day_notes/${note.id}');
+      expect(doc['deleted_at'], deleted.single.editedAt);
+      expect(doc['text'], 'Đổi');
+      _expectStamped(doc, h, deleted.single, WriteOp.delete);
+    });
+
+    define('refuses a day note with a blank text (Story 11.3)', () async {
+      final h = await create();
+      final bad = dayNote('note-bad', text: '   ');
+      final result = await h.writer.write([
+        LedgerOperation(DayNoteChange.create(bad)),
+      ]);
+      expect(result.isErr, isTrue);
+      expect(await h.serverDoc('day_notes/${bad.id}'), isNull);
+    });
+
     define('splits many operations into batches that fit the rules', () async {
       final h = await create();
       final clock = _Clock(h);

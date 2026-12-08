@@ -227,6 +227,15 @@ void main() {
       },
     );
 
+    test('day notes: the shared-book document, no history entry '
+        '(Story 11.3)', () {
+      final saved = dayNote('N');
+      final batch = _plan([LedgerOperation(DayNoteChange.create(saved))]);
+      expect(OutboxEntry.marksOf(batch), [
+        const OutboxMark(op: WriteOp.create, path: 'households/h1/day_notes/N'),
+      ]);
+    });
+
     test('transfer sides (Story 6.3): a pin and a repin by the path of the '
         'side in the zone, no history entry; a JSON round trip keeps them', () {
       final stored = TransferSidePin(

@@ -6,6 +6,7 @@ import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/recurring/recurring_rule.dart';
@@ -529,6 +530,56 @@ final class BudgetChange extends LedgerChange {
 
   @override
   String toString() => 'BudgetChange(${op.wireName}, $id)';
+}
+
+/// A change to a day note (Story 11.3), always in the shared book. The writer
+/// writes create, update and delete (soft); it refuses a restore.
+final class DayNoteChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; the writer writes
+  /// create, update and delete and refuses any other [op] (restore).
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [note].
+  const new create(DayNote note)
+    : op = WriteOp.create,
+      after = note,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required DayNote this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [note] (as stored).
+  const new delete(DayNote note)
+    : op = WriteOp.delete,
+      after = note,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored note an update starts from; `null` for other operations.
+  final DayNote? before;
+
+  /// The note to write: the new one for create and update, the stored one
+  /// for delete.
+  final DayNote after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DayNoteChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'DayNoteChange(${op.wireName}, $id)';
 }
 
 /// A change to the writer's private zone document

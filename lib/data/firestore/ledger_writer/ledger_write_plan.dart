@@ -3,6 +3,7 @@ import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/day_note_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/ledger_fields.dart';
@@ -16,6 +17,7 @@ import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
+import 'package:our_money/domain/day_notes/day_note.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
 import 'package:our_money/domain/money/fx.dart';
@@ -343,6 +345,7 @@ final class LedgerWritePlanner {
       RecurringRuleChange() => _resolveRuleChange(change),
       InstallmentPlanChange() => _resolvePlanChange(change),
       BudgetChange() => _resolveBudgetChange(change),
+      DayNoteChange() => _resolveDayNoteChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
     };
@@ -598,6 +601,33 @@ final class LedgerWritePlanner {
       _ResolvedChange(
         change: change,
         key: '$budgetsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// A day note lives in the shared book only (Story 11.3): it must be valid
+  /// (a delete does not check, as the stored note is what goes). The app
+  /// creates, updates and soft-deletes notes; there is no restore. An update
+  /// never changes the ID. The rules read no other document.
+  Result<_ResolvedChange, Failure> _resolveDayNoteChange(DayNoteChange change) {
+    final after = change.after;
+    final before = change.before;
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null && before.id != after.id) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op != WriteOp.delete) {
+      if (validateDayNote(after) case Err(:final error)) return Err(error);
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$dayNotesCollection/${after.id}',
         documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: null, accountId: after.id),
       ),
@@ -1047,6 +1077,8 @@ final class LedgerWritePlanner {
             changes.add(_writeRule(change, resolved, stamp, writes));
           case final BudgetChange change:
             changes.add(_writeBudget(change, stamp, writes));
+          case final DayNoteChange change:
+            changes.add(_writeDayNote(change, stamp, writes));
           case final InstallmentPlanChange change:
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
@@ -1469,6 +1501,39 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return BudgetChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `day_notes` write of [change]: a create sets the whole document, an
+  /// update merges the whole DTO, and a delete changes only `deleted_at` and
+  /// the protocol fields. Day notes have no edit history.
+  DayNoteChange _writeDayNote(
+    DayNoteChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.stamped(
+      createdBy: change.op == WriteOp.create
+          ? uid
+          : (change.before?.createdBy ?? change.after.createdBy),
+      editedAt: editedAt,
+      deletedAt: change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, dayNotesCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => DayNoteDto.fromNote(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => DayNoteDto.fromNote(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return DayNoteChange(change.op, before: change.before, after: stamped);
   }
 
   /// The `installment_plans` write of [change]: as for a category, a create
