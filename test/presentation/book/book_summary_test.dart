@@ -1,13 +1,19 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/budgets/budget.dart';
+import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
+import 'package:our_money/domain/period/report_range.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
 import '../../support/book_harness.dart';
@@ -404,5 +410,172 @@ void main() {
       bookSummaryAccountKey(const AccountRef.privateFundOf('m')),
       const ValueKey('book-summary-account-pf-m'),
     );
+  });
+
+  group('the budget block (Story 10.2)', () {
+    final budgetBlock = find.byKey(const ValueKey('book-summary-budget'));
+
+    TestLedger withBudgets(List<Budget> budgets) => TestLedger(
+      LedgerSnapshot(
+        accounts: bookAccounts,
+        categories: bookCategories,
+        transactions: [bookExpense, bookIncome, bookTransfer, bookFee],
+        budgets: budgets,
+      ),
+    );
+
+    testWidgets('a period with a budget: the heading, the total row and a '
+        'bar per budgeted category; no warning and no "Chưa đặt"', (
+      tester,
+    ) async {
+      await _pumpSummary(
+        tester,
+        ledger: withBudgets([
+          budget(bookFoodId, '2026-11', amount: vnd(300000)),
+        ]),
+      );
+      await _scrollTo(tester, budgetBlock);
+      expect(
+        _inLine(budgetBlock, find.text(vi.budgetSummaryHeading)),
+        findsOneWidget,
+      );
+      expect(
+        _inLine(
+          budgetBlock,
+          find.text(vi.budgetSpentOfLimit('392.000$_nbsp₫', '300.000$_nbsp₫')),
+        ),
+        findsNWidgets(2),
+        reason: 'the total row and the bar of Ăn uống',
+      );
+      expect(
+        _inLine(budgetBlock, find.text(vi.budgetOver('92.000$_nbsp₫'))),
+        findsNWidgets(2),
+      );
+      expect(
+        find.byKey(const ValueKey('book-summary-budget-row-$bookFoodId')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey('book-summary-budget-row-$bookFeeCategoryId'),
+        ),
+        findsNothing,
+      );
+      expect(find.text(vi.budgetNotSet), findsNothing);
+      expect(
+        find.text(vi.budgetSummaryOverOne('Ăn uống', '92.000$_nbsp₫')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a period without a budget: no block', (tester) async {
+      await _pumpSummary(tester, ledger: withBudgets(const []));
+      expect(budgetBlock, findsNothing);
+      expect(find.text(vi.budgetSummaryHeading), findsNothing);
+    });
+
+    testWidgets('the previous period uses its own spend and a copied '
+        'limit', (tester) async {
+      await _pumpSummary(
+        tester,
+        ledger: TestLedger(
+          LedgerSnapshot(
+            accounts: bookAccounts,
+            categories: bookCategories,
+            transactions: [bookExpenseAt('tx-oct', _oct20, 9)],
+            budgets: [budget(bookFoodId, '2026-09', amount: vnd(50000))],
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('book-period-previous')));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, budgetBlock);
+      expect(
+        _inLine(
+          budgetBlock,
+          find.text(vi.budgetSpentOfLimit('10.000$_nbsp₫', '50.000$_nbsp₫')),
+        ),
+        findsNWidgets(2),
+      );
+    });
+
+    testWidgets('a range that is not a period (a year) hides the block while '
+        'budgets exist', (tester) async {
+      await _pumpSummary(
+        tester,
+        ledger: withBudgets([
+          budget(bookFoodId, '2026-11', amount: vnd(300000)),
+        ]),
+      );
+      expect(budgetBlock, findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(BookSummary)))
+          .read(bookSelectionProvider.notifier)
+          .selectKind(ReportRangeKind.year);
+      await tester.pumpAndSettle();
+      expect(find.byType(BookSummary), findsOneWidget);
+      expect(budgetBlock, findsNothing);
+    });
+
+    testWidgets('the block follows the Reports switch "Loại Giao dịch điều '
+        'chỉnh"', (tester) async {
+      await _pumpSummary(
+        tester,
+        ledger: TestLedger(
+          LedgerSnapshot(
+            accounts: bookAccounts,
+            categories: bookCategories,
+            transactions: [
+              bookExpense,
+              expense(
+                'tx-adj',
+                amount: vnd(100000),
+                categoryId: bookFoodId,
+                account: owned(bookWalletId),
+                occurredOn: bookToday,
+                origin: TransactionOrigin.adjustment,
+              ),
+            ],
+            budgets: [budget(bookFoodId, '2026-11', amount: vnd(500000))],
+          ),
+        ),
+      );
+      await _scrollTo(tester, budgetBlock);
+      expect(
+        _inLine(
+          budgetBlock,
+          find.text(vi.budgetSpentOfLimit('492.000$_nbsp₫', '500.000$_nbsp₫')),
+        ),
+        findsNWidgets(2),
+      );
+      ProviderScope.containerOf(tester.element(find.byType(BookSummary)))
+          .read(reportsSelectionProvider.notifier)
+          .setExcludeAdjustments(true);
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, budgetBlock);
+      expect(
+        _inLine(
+          budgetBlock,
+          find.text(vi.budgetSpentOfLimit('392.000$_nbsp₫', '500.000$_nbsp₫')),
+        ),
+        findsNWidgets(2),
+      );
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('${(scale * 100).round()}% text: the block does not '
+          'overflow', (tester) async {
+        await _pumpSummary(
+          tester,
+          ledger: withBudgets([
+            budget(bookFoodId, '2026-11', amount: vnd(300000)),
+          ]),
+          textScale: scale,
+        );
+        await _scrollTo(tester, budgetBlock);
+        expect(budgetBlock, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

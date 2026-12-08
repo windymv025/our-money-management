@@ -213,6 +213,20 @@ void main() {
       );
     });
 
+    test(
+      'budgets: the shared-book document, no history entry (Story 10.1)',
+      () {
+        final saved = budget('food', '2026-12');
+        final batch = _plan([LedgerOperation(BudgetChange.create(saved))]);
+        expect(OutboxEntry.marksOf(batch), [
+          OutboxMark(
+            op: WriteOp.create,
+            path: 'households/h1/budgets/${saved.id}',
+          ),
+        ]);
+      },
+    );
+
     test('transfer sides (Story 6.3): a pin and a repin by the path of the '
         'side in the zone, no history entry; a JSON round trip keeps them', () {
       final stored = TransferSidePin(

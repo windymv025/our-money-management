@@ -17,6 +17,7 @@ import 'package:our_money/domain/accounts/account_use_cases.dart';
 import 'package:our_money/domain/accounts/collapsed_groups_repository.dart';
 import 'package:our_money/domain/auth/account_repository.dart';
 import 'package:our_money/domain/auth/auth_user.dart';
+import 'package:our_money/domain/budgets/budget_use_cases.dart';
 import 'package:our_money/domain/categories/category_use_cases.dart';
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/consent/consent_repository.dart';
@@ -1004,6 +1005,14 @@ TransactionUseCases? transactionUseCases(Ref ref) {
 TemplateUseCases? templateUseCases(Ref ref) {
   final writer = ref.watch(ledgerWriterProvider);
   return writer == null ? null : TemplateUseCases(writer);
+}
+
+/// The budget use cases (Story 10.1) on the [ledgerWriterProvider]: `null`
+/// while there is no writer.
+@Riverpod(keepAlive: true)
+BudgetUseCases? budgetUseCases(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  return writer == null ? null : BudgetUseCases(writer);
 }
 
 /// The recurring rule use cases (Story 8.1) on the [ledgerWriterProvider]:

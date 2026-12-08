@@ -373,6 +373,7 @@ void main() {
         'recurring_rules',
         'recurring_rules',
         'installment_plans',
+        'budgets',
         'private',
       ]),
     );

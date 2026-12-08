@@ -8,6 +8,8 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/budgets/budget_bar.dart';
+import 'package:our_money/presentation/budgets/budget_providers.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -67,10 +69,12 @@ class BookSummary extends ConsumerWidget {
     final colors = context.appColors;
     final language = ref.watch(appLanguageProvider);
     final rows = ref.watch(bookAccountExpensesProvider);
+    final budgets = ref.watch(bookBudgetProgressProvider);
+    final snapshot = ref.watch(bookSnapshotProvider);
     final labels = BookLabels(
       l10n: l10n,
       language: language,
-      snapshot: ref.watch(bookSnapshotProvider),
+      snapshot: snapshot,
       memberNames: null,
       fundOwnerNames: ref.watch(fundOwnerNamesProvider).value,
     );
@@ -172,6 +176,59 @@ class BookSummary extends ConsumerWidget {
                 ),
               ),
             ),
+            if (budgets != null) ...[
+              const SizedBox(height: AppSpacing.spaceMd),
+              DecoratedBox(
+                key: const ValueKey('book-summary-budget'),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLowest,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppRadius.md),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceMd,
+                    vertical: AppSpacing.spaceSmMd,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        container: true,
+                        header: true,
+                        child: Text(
+                          l10n.budgetSummaryHeading,
+                          style: AppTypography.headlineSm.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.spaceSm),
+                      BudgetTotalBar(
+                        key: const ValueKey('book-summary-budget-total-bar'),
+                        keyPrefix: 'book-summary-budget-total',
+                        progress: budgets,
+                        currency: view.currency,
+                        language: language,
+                      ),
+                      for (final line in budgets.lines)
+                        BudgetBar(
+                          key: ValueKey(
+                            'book-summary-budget-row-${line.categoryId}',
+                          ),
+                          keyPrefix: 'book-summary-budget-${line.categoryId}',
+                          name: snapshot.category(line.categoryId)?.name ?? '',
+                          limit: line.limit,
+                          spent: line.spent,
+                          currency: view.currency,
+                          language: language,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

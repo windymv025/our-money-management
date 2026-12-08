@@ -14,6 +14,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show bookSnapshotProvider, fundOwnerNamesProvider, memberNamesProvider;
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/budgets/budget_tab.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart'
     show categoryKindLabel;
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -25,6 +26,8 @@ import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/fund_flow_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/share_list.dart';
+import 'package:our_money/presentation/reports/trend_providers.dart';
+import 'package:our_money/presentation/reports/trend_tab.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -79,7 +82,7 @@ String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
 /// scroll view, from the top:
 ///
 /// - the `primary-tabs` Báo cáo · Xu hướng · Ngân sách, "Báo cáo" selected;
-///   the other two dimmed, not tappable (Epic 10);
+///   the other two switch the content (Epic 10);
 /// - its own [ReportRangeSelector] (apart from the book's range);
 /// - "Tóm tắt" and the [PeriodCard] of the range: Thu, Chi, Còn lại ("Còn
 ///   lại trong Kỳ" for a period) and its two scope lines, and a third one,
@@ -124,6 +127,9 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
   final GlobalKey<CategoryBreakdownListState> _list = GlobalKey();
   final GlobalKey<ShareListState> _shares = GlobalKey();
 
+  void _selectPrimary(ReportsPrimaryTab tab) =>
+      ref.read(reportsPrimaryProvider.notifier).select(tab);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -159,6 +165,35 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       );
     }
     if (!view.loaded) return scroll(const [BookSkeleton()]);
+    final primary = ref.watch(reportsPrimaryProvider);
+    if (primary == ReportsPrimaryTab.trend) {
+      return scroll([
+        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        const SizedBox(height: AppSpacing.spaceLg),
+        TrendTab(
+          adjustments: _AdjustmentsSwitch(
+            value: view.excludeAdjustments,
+            onChanged: ref
+                .read(reportsSelectionProvider.notifier)
+                .setExcludeAdjustments,
+          ),
+        ),
+      ]);
+    }
+    if (primary == ReportsPrimaryTab.budget) {
+      return scroll([
+        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        const SizedBox(height: AppSpacing.spaceLg),
+        BudgetTab(
+          adjustments: _AdjustmentsSwitch(
+            value: view.excludeAdjustments,
+            onChanged: ref
+                .read(reportsSelectionProvider.notifier)
+                .setExcludeAdjustments,
+          ),
+        ),
+      ]);
+    }
     final language = ref.watch(appLanguageProvider);
     final selection = ref.read(reportsSelectionProvider.notifier);
     final snapshot = ref.watch(bookSnapshotProvider);
@@ -243,6 +278,10 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
             heading: heading,
             emptyText: emptyText,
             resetKey: (view.range, view.categoryKind),
+            onTrend: (id) {
+              ref.read(reportsTrendCategoryProvider.notifier).select(id);
+              _selectPrimary(ReportsPrimaryTab.trend);
+            },
           ),
         ];
       case ReportsTab.account:
@@ -283,7 +322,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         ];
     }
     return scroll([
-      const _PrimaryTabs(),
+      _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
       const SizedBox(height: AppSpacing.spaceMd),
       ReportRangeSelector(
         range: view.range,
@@ -409,22 +448,24 @@ class _Heading extends StatelessWidget {
 }
 
 /// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in
-/// a row at least 48 tall, a thin `outline-variant` line under it. "Báo
-/// cáo" is selected: bold, a [primaryTabIndicatorHeight] `primary` bar
-/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other two
-/// are dimmed and not tappable until Epic 10, read "Xu hướng, tab 2 trên
-/// 3, chưa dùng được".
+/// a row at least 48 tall, a thin `outline-variant` line under it. The
+/// [selected] tab is bold, with a [primaryTabIndicatorHeight] `primary` bar
+/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other tabs can
+/// be tapped to switch ([onSelect]), read "Xu hướng, tab 2 trên 3".
 class _PrimaryTabs extends StatelessWidget {
-  const new();
+  const new({required this.selected, required this.onSelect});
+
+  final ReportsPrimaryTab selected;
+  final ValueChanged<ReportsPrimaryTab> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final tabs = [
-      ('report', l10n.reportsTabReport),
-      ('trend', l10n.reportsTabTrend),
-      ('budget', l10n.reportsTabBudget),
+      ('report', l10n.reportsTabReport, ReportsPrimaryTab.report),
+      ('trend', l10n.reportsTabTrend, ReportsPrimaryTab.trend),
+      ('budget', l10n.reportsTabBudget, ReportsPrimaryTab.budget),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -434,19 +475,20 @@ class _PrimaryTabs extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (index, (id, name)) in tabs.indexed)
+            for (final (index, (id, name, tab)) in tabs.indexed)
               Expanded(
                 child: _PrimaryTab(
                   key: ValueKey('reports-tab-$id'),
                   name: name,
-                  selected: index == 0,
-                  spoken: index == 0
+                  selected: tab == selected,
+                  onTap: tab == selected ? null : () => onSelect(tab),
+                  spoken: tab == selected
                       ? l10n.reportsTabSelectedSpoken(
                           name,
                           index + 1,
                           tabs.length,
                         )
-                      : l10n.reportsTabUnavailableSpoken(
+                      : l10n.reportsTabAvailableSpoken(
                           name,
                           index + 1,
                           tabs.length,
@@ -465,11 +507,15 @@ class _PrimaryTab extends StatelessWidget {
     super.key,
     required this.name,
     required this.selected,
+    required this.onTap,
     required this.spoken,
   });
 
   final String name;
   final bool selected;
+
+  /// Switches to the tab; `null` for the selected tab.
+  final VoidCallback? onTap;
   final String spoken;
 
   @override
@@ -487,9 +533,10 @@ class _PrimaryTab extends StatelessWidget {
       container: true,
       selected: selected,
       label: spoken,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: selected ? 1 : 0.5,
+      child: InkWell(
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: AppSpacing.minTouchTarget,
