@@ -6524,5 +6524,132 @@
   "budgetCategoryGoneBody": "Chọn một Danh mục Chi khác trong tab Ngân sách.",
   "@budgetCategoryGoneBody": {
     "description": "Body shown when the category of the budget form is gone."
+  },
+  "budgetSummaryHeading": "Ngân sách so với thực chi",
+  "@budgetSummaryHeading": {
+    "description": "Heading of the budget block in Book > Summary."
+  },
+  "budgetSummaryNone": "Chưa đặt Ngân sách cho Kỳ này",
+  "@budgetSummaryNone": {
+    "description": "Summary line of the budget tab when no category has a budget."
+  },
+  "budgetSummaryAllWithin": "Không có Danh mục nào vượt Ngân sách",
+  "@budgetSummaryAllWithin": {
+    "description": "Summary line when no category is over its budget."
+  },
+  "budgetSummaryOverOne": "1 Danh mục vượt Ngân sách: {name}, vượt {amount}",
+  "@budgetSummaryOverOne": {
+    "description": "Summary line with exactly one category over budget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetSummaryOverMany": "{count} Danh mục vượt Ngân sách: {names}, tổng vượt {amount}",
+  "@budgetSummaryOverMany": {
+    "description": "Summary line with several categories over budget; names is a comma separated list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetTotalLabel": "Tổng",
+  "@budgetTotalLabel": {
+    "description": "Label of the total row of the budget tab."
+  },
+  "budgetSpentOfLimit": "{spent} / {limit}",
+  "@budgetSpentOfLimit": {
+    "description": "Spent and limit of a budget bar.",
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLeft": "Còn {amount}",
+  "@budgetLeft": {
+    "description": "Text under a budget bar that is within its limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOver": "Vượt {amount}",
+  "@budgetOver": {
+    "description": "Text under a budget bar that is over its limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetBarSpoken": "{name}: đã chi {spent} trên hạn mức {limit}. {status}",
+  "@budgetBarSpoken": {
+    "description": "Screen reader label of a budget bar; status is the left or over text.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetPrivateNote": "Không gồm Quỹ riêng của người khác",
+  "@budgetPrivateNote": {
+    "description": "Note under the budget bars."
+  },
+  "budgetViewTable": "Xem dạng bảng",
+  "@budgetViewTable": {
+    "description": "Button that shows the budget as a table."
+  },
+  "budgetViewBars": "Xem dạng thanh",
+  "@budgetViewBars": {
+    "description": "Button that shows the budget as bars."
+  },
+  "budgetTableCategory": "Danh mục",
+  "@budgetTableCategory": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableLimit": "Hạn mức",
+  "@budgetTableLimit": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableSpent": "Đã chi",
+  "@budgetTableSpent": {
+    "description": "Column header of the budget table."
+  },
+  "budgetTableRemaining": "Còn/Vượt",
+  "@budgetTableRemaining": {
+    "description": "Column header of the budget table."
+  },
+  "budgetPeriodPrevious": "Kỳ trước",
+  "@budgetPeriodPrevious": {
+    "description": "Tooltip of the button to the budget period before."
+  },
+  "budgetPeriodNext": "Kỳ sau",
+  "@budgetPeriodNext": {
+    "description": "Tooltip of the button to the budget period after."
   }
 }

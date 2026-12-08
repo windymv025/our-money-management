@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:our_money/app/app.dart' show fallbackLocale;
 import 'package:our_money/data/memory/memory_ledger_writer.dart';
@@ -9,7 +10,9 @@ import 'package:our_money/domain/household/create_household.dart'
     show defaultPeriodStartDay;
 import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/domain/money/money_format.dart';
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
+import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/amount/amount_keypad.dart';
 import 'package:our_money/presentation/common/write_access_gate.dart';
@@ -39,7 +42,14 @@ const ValueKey<String> _copied = ValueKey('budget-form-copied');
 String _money(int minor, {AppLanguage language = AppLanguage.vi}) =>
     formatMoney(vnd(minor), language);
 
+String _text(WidgetTester tester, String key) =>
+    tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+
 Finder _row(String id) => find.byKey(ValueKey('budget-row-$id'));
+
+/// The "spent / limit" text of a row with nothing spent.
+Finder _limit(int limit, {int spent = 0}) =>
+    find.text(_vi.budgetSpentOfLimit(_money(spent), _money(limit)));
 
 MemoryLedgerServer _seeded() {
   final server = MemoryLedgerServer();
@@ -157,21 +167,18 @@ void main() {
 
       // Ăn uống has its own limit; Đi lại copies September's.
       expect(
-        find.descendant(of: _row(foodId), matching: find.text(_money(5000000))),
+        find.descendant(of: _row(foodId), matching: _limit(5000000)),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: _row(foodId),
-          matching: find.byKey(const ValueKey('budget-row-copied')),
+          matching: find.byKey(const ValueKey('budget-bar-$foodId-copied')),
         ),
         findsNothing,
       );
       expect(
-        find.descendant(
-          of: _row(travelId),
-          matching: find.text(_money(3000000)),
-        ),
+        find.descendant(of: _row(travelId), matching: _limit(3000000)),
         findsOneWidget,
       );
       expect(
@@ -208,10 +215,10 @@ void main() {
         '28/10/2026 – 27/11/2026',
       );
       expect(
-        find.descendant(of: _row(foodId), matching: find.text(_money(4000000))),
+        find.descendant(of: _row(foodId), matching: _limit(4000000)),
         findsOneWidget,
       );
-      expect(find.text(_money(9000000)), findsNothing);
+      expect(_limit(9000000), findsNothing);
       await tapShown(tester, _row(foodId));
       expect(find.text('Kỳ 10/2026'), findsOneWidget);
       expect(find.text(_money(4000000)), findsNothing);
@@ -268,10 +275,7 @@ void main() {
         await _openTab(tester, server, role: role);
         expect(find.byKey(_tab), findsOneWidget, reason: '$role');
         expect(
-          find.descendant(
-            of: _row(foodId),
-            matching: find.text(_money(5000000)),
-          ),
+          find.descendant(of: _row(foodId), matching: _limit(5000000)),
           findsOneWidget,
         );
         expect(find.byKey(_edit), findsNothing, reason: '$role');
@@ -329,10 +333,7 @@ void main() {
       // Back on the tab, the limit shows at once.
       expect(find.byKey(_tab), findsOneWidget);
       expect(
-        find.descendant(
-          of: _row(travelId),
-          matching: find.text(_money(5000000)),
-        ),
+        find.descendant(of: _row(travelId), matching: _limit(5000000)),
         findsOneWidget,
       );
     });
@@ -379,6 +380,270 @@ void main() {
         );
         await tapShown(tester, find.byKey(_amount));
         expect(tester.takeException(), isNull, reason: '$locale form');
+      }
+    });
+  });
+
+  group('against the real spend (Story 10.2)', () {
+    void spend(
+      MemoryLedgerServer server,
+      String id,
+      int minor, {
+      String categoryId = foodId,
+      CalendarDay? on,
+      TransactionOrigin origin = TransactionOrigin.normal,
+    }) => seedTransaction(
+      server,
+      expense(
+        id,
+        amount: vnd(minor),
+        categoryId: categoryId,
+        account: owned(walletId),
+        occurredOn: on ?? CalendarDay(2026, 11, 10),
+        origin: origin,
+      ),
+    );
+
+    testWidgets('over: the summary, the total, the bar says "Vượt" and the '
+        'order of the tab is as designed', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      // A subcategory counts for its parent.
+      spend(server, 'a', 1000000);
+      spend(server, 'b', 600000, categoryId: marketId);
+      await _openTab(tester, server);
+
+      expect(
+        _text(tester, 'budget-summary'),
+        '1 Danh mục vượt Ngân sách: Ăn uống, vượt ${_money(600000)}',
+      );
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(1600000), _money(1000000)),
+      );
+      expect(
+        _text(tester, 'budget-bar-$foodId-status'),
+        _vi.budgetOver(_money(600000)),
+      );
+      // The icon comes with "Vượt": not colour alone.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('budget-bar-$foodId')),
+          matching: find.byIcon(Symbols.error_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        _text(tester, 'budget-total-amounts'),
+        _vi.budgetSpentOfLimit(_money(1600000), _money(1000000)),
+      );
+      expect(
+        _text(tester, 'budget-total-status'),
+        _vi.budgetOver(_money(600000)),
+      );
+      // Đi lại has no budget: "Chưa đặt", no bar.
+      expect(
+        find.descendant(
+          of: _row(travelId),
+          matching: find.text(_vi.budgetNotSet),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('budget-bar-$travelId-bar')),
+        findsNothing,
+      );
+
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      final order = [
+        top(find.byKey(const ValueKey('budget-summary'))),
+        top(find.byKey(const ValueKey('budget-total'))),
+        top(find.byKey(const ValueKey('budget-bar-$foodId'))),
+        top(_row(travelId)),
+        top(find.byKey(const ValueKey('budget-private-note'))),
+        top(find.byKey(const ValueKey('budget-view-toggle'))),
+      ];
+      expect(order, [...order]..sort());
+      expect(find.text(_vi.budgetPrivateNote), findsOneWidget);
+      expect(find.text(_vi.budgetViewTable), findsOneWidget);
+    });
+
+    testWidgets('left, exactly on the limit, and no one over', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      seedBudget(server, budget(travelId, _label, amount: vnd(500000)));
+      spend(server, 'a', 800000);
+      spend(server, 'b', 500000, categoryId: travelId);
+      await _openTab(tester, server);
+      expect(_text(tester, 'budget-summary'), _vi.budgetSummaryAllWithin);
+      expect(
+        _text(tester, 'budget-bar-$foodId-status'),
+        _vi.budgetLeft(_money(200000)),
+      );
+      expect(
+        _text(tester, 'budget-bar-$travelId-status'),
+        _vi.budgetLeft(_money(0)),
+      );
+      expect(
+        _text(tester, 'budget-total-status'),
+        _vi.budgetLeft(_money(200000)),
+      );
+      expect(find.byIcon(Symbols.error_rounded), findsNothing);
+    });
+
+    testWidgets('several over: the count, the names and the total', (
+      tester,
+    ) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      seedBudget(server, budget(travelId, _label, amount: vnd(500000)));
+      spend(server, 'a', 1200000);
+      spend(server, 'b', 700000, categoryId: travelId);
+      await _openTab(tester, server);
+      expect(
+        _text(tester, 'budget-summary'),
+        _vi.budgetSummaryOverMany(2, 'Ăn uống, Đi lại', _money(400000)),
+      );
+    });
+
+    testWidgets('no budget in the period: "Chưa đặt Ngân sách cho Kỳ này" '
+        'and no total', (tester) async {
+      await _openTab(tester, _seeded());
+      expect(_text(tester, 'budget-summary'), _vi.budgetSummaryNone);
+      expect(find.byKey(const ValueKey('budget-total')), findsNothing);
+      expect(find.byKey(const ValueKey('budget-view-toggle')), findsNothing);
+    });
+
+    testWidgets('a refund subtracts: the spend is negative', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      spend(server, 'a', -200000);
+      await _openTab(tester, server);
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(-200000), _money(1000000)),
+      );
+      expect(
+        _text(tester, 'budget-bar-$foodId-status'),
+        _vi.budgetLeft(_money(1200000)),
+      );
+    });
+
+    testWidgets('the reports switch "Loại Giao dịch điều chỉnh" applies and '
+        'the tab says so', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      spend(server, 'a', 300000);
+      spend(server, 'adj', 400000, origin: TransactionOrigin.adjustment);
+      await _openTab(tester, server);
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(700000), _money(1000000)),
+      );
+      expect(
+        find.byKey(const ValueKey('budget-adjustments-note')),
+        findsNothing,
+      );
+      await tapShown(tester, find.byKey(const ValueKey('reports-adjustments')));
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(300000), _money(1000000)),
+      );
+      expect(
+        _text(tester, 'budget-adjustments-note'),
+        _vi.reportsAdjustmentsExcluded,
+      );
+    });
+
+    testWidgets('‹ shows the period before: its days, its spend and its '
+        'copied limit; › comes back', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, '2026-09', amount: vnd(800000)));
+      seedBudget(server, budget(foodId, _label, amount: vnd(2000000)));
+      spend(server, 'now', 100000);
+      spend(server, 'old', 900000, on: CalendarDay(2026, 10, 12));
+      await _openTab(tester, server);
+      expect(_text(tester, 'budget-period'), 'Kỳ 11/2026');
+
+      await tapShown(
+        tester,
+        find.byKey(const ValueKey('budget-period-previous')),
+      );
+      expect(_text(tester, 'budget-period'), 'Kỳ 10/2026');
+      expect(_text(tester, 'budget-period-range'), '01/10/2026 – 31/10/2026');
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(900000), _money(800000)),
+      );
+      expect(
+        find.byKey(const ValueKey('budget-bar-$foodId-copied')),
+        findsOneWidget,
+      );
+      expect(
+        _text(tester, 'budget-bar-$foodId-status'),
+        _vi.budgetOver(_money(100000)),
+      );
+      // Editing opens the form of the period shown.
+      await tapShown(tester, _row(foodId));
+      expect(find.text('Kỳ 10/2026'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      await tapShown(tester, find.byKey(const ValueKey('budget-period-next')));
+      expect(_text(tester, 'budget-period'), 'Kỳ 11/2026');
+      expect(
+        _text(tester, 'budget-bar-$foodId-amounts'),
+        _vi.budgetSpentOfLimit(_money(100000), _money(2000000)),
+      );
+    });
+
+    testWidgets('"Xem dạng bảng" shows Danh mục · Hạn mức · Đã chi · '
+        'Còn/Vượt and "Xem dạng thanh" goes back', (tester) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      spend(server, 'a', 1250000);
+      await _openTab(tester, server);
+      await tapShown(tester, find.byKey(const ValueKey('budget-view-toggle')));
+      expect(find.byKey(const ValueKey('budget-table')), findsOneWidget);
+      expect(find.byKey(const ValueKey('budget-bar-$foodId')), findsNothing);
+      for (final header in [
+        _vi.budgetTableCategory,
+        _vi.budgetTableLimit,
+        _vi.budgetTableSpent,
+        _vi.budgetTableRemaining,
+      ]) {
+        expect(find.text(header), findsOneWidget);
+      }
+      expect(_text(tester, 'budget-table-$foodId-name'), 'Ăn uống');
+      expect(
+        _text(tester, 'budget-table-$foodId-status'),
+        _vi.budgetOver(_money(250000)),
+      );
+      expect(
+        _text(tester, 'budget-table-total-status'),
+        _vi.budgetOver(_money(250000)),
+      );
+      expect(find.text(_vi.budgetViewBars), findsOneWidget);
+      await tapShown(tester, find.byKey(const ValueKey('budget-view-toggle')));
+      expect(find.byKey(const ValueKey('budget-table')), findsNothing);
+      expect(find.byKey(const ValueKey('budget-bar-$foodId')), findsOneWidget);
+    });
+
+    testWidgets('200% text, vi and en: bars and table do not overflow', (
+      tester,
+    ) async {
+      final server = _seeded();
+      seedBudget(server, budget(foodId, _label, amount: vnd(1000000)));
+      seedBudget(server, budget(travelId, _label, amount: vnd(500000)));
+      spend(server, 'a', 1600000);
+      for (final locale in const [Locale('vi'), Locale('en')]) {
+        await _openTab(tester, server, textScale: 2, locale: locale);
+        expect(tester.takeException(), isNull, reason: '$locale bars');
+        await tapShown(
+          tester,
+          find.byKey(const ValueKey('budget-view-toggle')),
+        );
+        expect(tester.takeException(), isNull, reason: '$locale table');
       }
     });
   });

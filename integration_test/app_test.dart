@@ -10186,6 +10186,14 @@ Future<void> _budgets(
   expect(stored['currency']?['stringValue'], 'VND');
   expect(stored['write_op']?['stringValue'], 'create');
 
+  // 5. Story 10.2: the limit has a bar against the real spend, with its
+  // "Còn X" or "Vượt X" text.
+  final bar = find.byKey(ValueKey('budget-bar-$categoryId'));
+  await _pumpUntilFound(tester, bar);
+  expect(find.byKey(ValueKey('budget-bar-$categoryId-status')), findsOneWidget);
+  expect(find.byKey(const ValueKey('budget-summary')), findsOneWidget);
+  await takeScreenshot(binding, tester, '28d-budget-bar');
+
   // The reports open on "Báo cáo" again for the steps that follow.
   await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));

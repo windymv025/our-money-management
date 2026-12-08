@@ -628,6 +628,28 @@ class LongTextLocalizations implements AppLocalizations {
   String budgetSave(String amount) => lengthened(_base.budgetSave(amount));
 
   @override
+  String budgetSummaryOverOne(String name, String amount) =>
+      lengthened(_base.budgetSummaryOverOne(name, amount));
+
+  @override
+  String budgetSummaryOverMany(int count, String names, String amount) =>
+      lengthened(_base.budgetSummaryOverMany(count, names, amount));
+
+  @override
+  String budgetLeft(String amount) => lengthened(_base.budgetLeft(amount));
+
+  @override
+  String budgetOver(String amount) => lengthened(_base.budgetOver(amount));
+
+  @override
+  String budgetBarSpoken(
+    String name,
+    String spent,
+    String limit,
+    String status,
+  ) => lengthened(_base.budgetBarSpoken(name, spent, limit, status));
+
+  @override
   String reportsDetailHeading(String tab) =>
       lengthened(_base.reportsDetailHeading(tab));
 

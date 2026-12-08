@@ -168,7 +168,14 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       return scroll([
         _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
         const SizedBox(height: AppSpacing.spaceLg),
-        const BudgetTab(),
+        BudgetTab(
+          adjustments: _AdjustmentsSwitch(
+            value: view.excludeAdjustments,
+            onChanged: ref
+                .read(reportsSelectionProvider.notifier)
+                .setExcludeAdjustments,
+          ),
+        ),
       ]);
     }
     final language = ref.watch(appLanguageProvider);
