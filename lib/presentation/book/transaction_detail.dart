@@ -515,7 +515,8 @@ class _TransactionDetailViewState extends ConsumerState<TransactionDetailView> {
               ),
             ),
           ],
-          if (canChange || repinTo.isNotEmpty) ...[
+          if ((canChange && canAttachInstallment(snapshot, transaction.id)) ||
+              (transaction is Transfer && repinTo.isNotEmpty)) ...[
             const SizedBox(height: AppSpacing.spaceLg),
             Wrap(
               spacing: AppSpacing.spaceSm,
