@@ -6144,9 +6144,9 @@
   "@importRedoTemplates": {
     "description": "S35 item to redo, opens S31."
   },
-  "importRedoBudgets": "Ngân sách (chưa có)",
+  "importRedoBudgets": "Ngân sách",
   "@importRedoBudgets": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the budget tab of the reports."
   },
   "importRedoDayNotes": "Ghi chú theo ngày (chưa có)",
   "@importRedoDayNotes": {
@@ -6418,5 +6418,111 @@
   "importUndone": "Đã hoàn tác lần nhập.",
   "@importUndone": {
     "description": "S35 message after an undo with nothing left to propose."
+  },
+  "reportsTabAvailableSpoken": "{name}, tab {index} trên {count}",
+  "@reportsTabAvailableSpoken": {
+    "description": "What a screen reader says for a top tab of Reports that can be opened but is not selected.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ngân sách"
+      },
+      "index": {
+        "type": "int",
+        "example": "3"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "budgetPeriodName": "Kỳ {label}",
+  "@budgetPeriodName": {
+    "description": "Name of the budget period, label is month/year such as 12/2026.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "12/2026"
+      }
+    }
+  },
+  "budgetEdit": "Sửa Ngân sách",
+  "@budgetEdit": {
+    "description": "Owner button on the budget tab that starts setting a category limit."
+  },
+  "budgetListHeading": "Hạn mức theo Danh mục",
+  "@budgetListHeading": {
+    "description": "Heading of the list of category limits on the budget tab."
+  },
+  "budgetNotSet": "Chưa đặt",
+  "@budgetNotSet": {
+    "description": "Shown for an expense category that has no limit."
+  },
+  "budgetCopiedLabel": "Sao từ Kỳ trước",
+  "@budgetCopiedLabel": {
+    "description": "Label of a limit that comes from an earlier period because this period has none of its own."
+  },
+  "budgetNoCategories": "Chưa có Danh mục Chi để đặt Ngân sách.",
+  "@budgetNoCategories": {
+    "description": "Empty state of the budget tab."
+  },
+  "budgetFormTitle": "Ngân sách {category}",
+  "@budgetFormTitle": {
+    "description": "Title of the budget form.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "budgetFormCategoryLabel": "Danh mục",
+  "@budgetFormCategoryLabel": {
+    "description": "Label of the category row of the budget form."
+  },
+  "budgetFormPeriodLabel": "Kỳ",
+  "@budgetFormPeriodLabel": {
+    "description": "Label of the period row of the budget form."
+  },
+  "budgetFormAmountLabel": "Hạn mức",
+  "@budgetFormAmountLabel": {
+    "description": "Label of the amount field of the budget form."
+  },
+  "budgetCopiedFrom": "Sao từ Kỳ trước: {amount}",
+  "@budgetCopiedFrom": {
+    "description": "Line of the budget form that offers the limit of the previous period.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5.000.000 ₫"
+      }
+    }
+  },
+  "budgetCopiedFill": "Bấm để điền vào ô hạn mức",
+  "@budgetCopiedFill": {
+    "description": "Hint of the copied limit line."
+  },
+  "budgetSave": "Lưu · {amount}",
+  "@budgetSave": {
+    "description": "Save button of the budget form, with the limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5.000.000 ₫"
+      }
+    }
+  },
+  "budgetAmountRequired": "Nhập hạn mức lớn hơn 0",
+  "@budgetAmountRequired": {
+    "description": "Why Save is off on the budget form: the amount is empty or not above 0."
+  },
+  "budgetCategoryGoneTitle": "Danh mục này không còn",
+  "@budgetCategoryGoneTitle": {
+    "description": "Title shown when the category of the budget form is gone."
+  },
+  "budgetCategoryGoneBody": "Chọn một Danh mục Chi khác trong tab Ngân sách.",
+  "@budgetCategoryGoneBody": {
+    "description": "Body shown when the category of the budget form is gone."
   }
 }

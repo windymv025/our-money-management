@@ -1510,9 +1510,9 @@
   "@importRedoTemplates": {
     "description": "S35 item to redo, opens S31."
   },
-  "importRedoBudgets": "Budgets (not available yet)",
+  "importRedoBudgets": "Budgets",
   "@importRedoBudgets": {
-    "description": "S35 item to redo for a feature that is not built yet; plain text."
+    "description": "S35 item to redo, opens the budget tab of the reports."
   },
   "importRedoDayNotes": "Notes of a day (not available yet)",
   "@importRedoDayNotes": {
@@ -1784,5 +1784,22 @@
   "importUndone": "The import was undone.",
   "@importUndone": {
     "description": "S35 message after an undo with nothing left to propose."
-  }
+  },
+  "reportsTabAvailableSpoken": "{name}, tab {index} of {count}",
+  "budgetPeriodName": "Period {label}",
+  "budgetEdit": "Edit budgets",
+  "budgetListHeading": "Limits by category",
+  "budgetNotSet": "Not set",
+  "budgetCopiedLabel": "Copied from the previous period",
+  "budgetNoCategories": "There is no expense category to set a budget for yet.",
+  "budgetFormTitle": "{category} budget",
+  "budgetFormCategoryLabel": "Category",
+  "budgetFormPeriodLabel": "Period",
+  "budgetFormAmountLabel": "Limit",
+  "budgetCopiedFrom": "Copied from the previous period: {amount}",
+  "budgetCopiedFill": "Tap to fill in the limit",
+  "budgetSave": "Save · {amount}",
+  "budgetAmountRequired": "Enter a limit above 0",
+  "budgetCategoryGoneTitle": "This category no longer exists",
+  "budgetCategoryGoneBody": "Choose another expense category in the Budget tab."
 }

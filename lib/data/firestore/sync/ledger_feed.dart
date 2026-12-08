@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
@@ -18,6 +19,7 @@ import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/result.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
@@ -45,6 +47,7 @@ String channelCollection(LedgerChannel channel) => switch (channel) {
   LedgerChannel.sharedRecurringRules ||
   LedgerChannel.privateRecurringRules => recurringRulesCollection,
   LedgerChannel.sharedInstallmentPlans => installmentPlansCollection,
+  LedgerChannel.sharedBudgets => budgetsCollection,
   LedgerChannel.sharedHistory ||
   LedgerChannel.privateHistory => historyCollection,
   LedgerChannel.privateZone => privateCollection,
@@ -195,6 +198,8 @@ final class LedgerFeed {
   final Map<String, TransactionTemplate> _privateTemplates = {};
   final Map<String, InstallmentPlan> _plans = {};
   final Map<String, EntryStamp> _planStamps = {};
+  final Map<String, Budget> _budgets = {};
+  final Map<String, EntryStamp> _budgetStamps = {};
   final Map<String, EntryStamp> _privateTemplateStamps = {};
   final Map<String, RecurringRule> _rules = {};
   final Map<String, EntryStamp> _ruleStamps = {};
@@ -545,6 +550,18 @@ final class LedgerFeed {
           _forget(channel, id);
           _report(channel, id);
         }
+      case LedgerChannel.sharedBudgets:
+        final dto = sameId ? BudgetDto.fromMap(data) : null;
+        if (dto case Ok(value: final budget)) {
+          _budgets[id] = budget.toBudget();
+          _budgetStamps[id] = EntryStamp(
+            budget.stamp.writeId,
+            budget.stamp.editedAt,
+          );
+        } else {
+          _forget(channel, id);
+          _report(channel, id);
+        }
       case LedgerChannel.privateZone:
         // Only the zone document of the signed-in membership.
         final dto = sameId && id == scope.membershipId
@@ -605,6 +622,9 @@ final class LedgerFeed {
       case LedgerChannel.sharedInstallmentPlans:
         _plans.remove(id);
         _planStamps.remove(id);
+      case LedgerChannel.sharedBudgets:
+        _budgets.remove(id);
+        _budgetStamps.remove(id);
       case LedgerChannel.privateZone:
         _zone = null;
         _zoneStamp = null;
@@ -739,6 +759,8 @@ final class LedgerFeed {
       recurringRuleStamps: {..._ruleStamps, ..._privateRuleStamps},
       installmentPlans: _plans,
       installmentPlanStamps: _planStamps,
+      budgets: _budgets,
+      budgetStamps: _budgetStamps,
       privateZone: _zone,
       privateZoneStamp: _zoneStamp,
       transferSides: {

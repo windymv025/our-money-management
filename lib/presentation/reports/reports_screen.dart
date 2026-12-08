@@ -14,6 +14,7 @@ import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart'
     show bookSnapshotProvider, fundOwnerNamesProvider, memberNamesProvider;
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/budgets/budget_tab.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart'
     show categoryKindLabel;
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -124,6 +125,9 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
   final GlobalKey<CategoryBreakdownListState> _list = GlobalKey();
   final GlobalKey<ShareListState> _shares = GlobalKey();
 
+  void _selectPrimary(ReportsPrimaryTab tab) =>
+      ref.read(reportsPrimaryProvider.notifier).select(tab);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -159,6 +163,14 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       );
     }
     if (!view.loaded) return scroll(const [BookSkeleton()]);
+    final primary = ref.watch(reportsPrimaryProvider);
+    if (primary == ReportsPrimaryTab.budget) {
+      return scroll([
+        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        const SizedBox(height: AppSpacing.spaceLg),
+        const BudgetTab(),
+      ]);
+    }
     final language = ref.watch(appLanguageProvider);
     final selection = ref.read(reportsSelectionProvider.notifier);
     final snapshot = ref.watch(bookSnapshotProvider);
@@ -283,7 +295,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         ];
     }
     return scroll([
-      const _PrimaryTabs(),
+      _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
       const SizedBox(height: AppSpacing.spaceMd),
       ReportRangeSelector(
         range: view.range,
@@ -409,22 +421,26 @@ class _Heading extends StatelessWidget {
 }
 
 /// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in
-/// a row at least 48 tall, a thin `outline-variant` line under it. "Báo
-/// cáo" is selected: bold, a [primaryTabIndicatorHeight] `primary` bar
-/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other two
-/// are dimmed and not tappable until Epic 10, read "Xu hướng, tab 2 trên
-/// 3, chưa dùng được".
+/// a row at least 48 tall, a thin `outline-variant` line under it. The
+/// [selected] tab is bold, with a [primaryTabIndicatorHeight] `primary` bar
+/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". "Báo cáo" and
+/// "Ngân sách" can be tapped to switch ([onSelect]); "Xu hướng" is dimmed and
+/// not tappable until Story 10.3, read "Xu hướng, tab 2 trên 3, chưa dùng
+/// được".
 class _PrimaryTabs extends StatelessWidget {
-  const new();
+  const new({required this.selected, required this.onSelect});
+
+  final ReportsPrimaryTab selected;
+  final ValueChanged<ReportsPrimaryTab> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final tabs = [
-      ('report', l10n.reportsTabReport),
-      ('trend', l10n.reportsTabTrend),
-      ('budget', l10n.reportsTabBudget),
+      ('report', l10n.reportsTabReport, ReportsPrimaryTab.report),
+      ('trend', l10n.reportsTabTrend, ReportsPrimaryTab.trend),
+      ('budget', l10n.reportsTabBudget, ReportsPrimaryTab.budget),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -434,19 +450,29 @@ class _PrimaryTabs extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (index, (id, name)) in tabs.indexed)
+            for (final (index, (id, name, tab)) in tabs.indexed)
               Expanded(
                 child: _PrimaryTab(
                   key: ValueKey('reports-tab-$id'),
                   name: name,
-                  selected: index == 0,
-                  spoken: index == 0
+                  selected: tab == selected,
+                  available: tab != ReportsPrimaryTab.trend,
+                  onTap: tab == ReportsPrimaryTab.trend || tab == selected
+                      ? null
+                      : () => onSelect(tab),
+                  spoken: tab == selected
                       ? l10n.reportsTabSelectedSpoken(
                           name,
                           index + 1,
                           tabs.length,
                         )
-                      : l10n.reportsTabUnavailableSpoken(
+                      : tab == ReportsPrimaryTab.trend
+                      ? l10n.reportsTabUnavailableSpoken(
+                          name,
+                          index + 1,
+                          tabs.length,
+                        )
+                      : l10n.reportsTabAvailableSpoken(
                           name,
                           index + 1,
                           tabs.length,
@@ -465,11 +491,20 @@ class _PrimaryTab extends StatelessWidget {
     super.key,
     required this.name,
     required this.selected,
+    required this.available,
+    required this.onTap,
     required this.spoken,
   });
 
   final String name;
   final bool selected;
+
+  /// Whether the tab can be used at all; one that cannot is dimmed.
+  final bool available;
+
+  /// Switches to the tab; `null` for the selected tab and one that cannot be
+  /// used.
+  final VoidCallback? onTap;
   final String spoken;
 
   @override
@@ -487,52 +522,56 @@ class _PrimaryTab extends StatelessWidget {
       container: true,
       selected: selected,
       label: spoken,
+      onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
-        opacity: selected ? 1 : 0.5,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.minTouchTarget,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.spaceXs,
-                  vertical: AppSpacing.spaceSmMd,
-                ),
-                child: selected
-                    ? IntrinsicWidth(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            text,
-                            const SizedBox(height: AppSpacing.spaceXs),
-                            DecoratedBox(
-                              key: const ValueKey('reports-tab-indicator'),
-                              decoration: BoxDecoration(
-                                color: colors.primary,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(AppRadius.full),
+        opacity: available ? 1 : 0.5,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.spaceXs,
+                    vertical: AppSpacing.spaceSmMd,
+                  ),
+                  child: selected
+                      ? IntrinsicWidth(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              text,
+                              const SizedBox(height: AppSpacing.spaceXs),
+                              DecoratedBox(
+                                key: const ValueKey('reports-tab-indicator'),
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(AppRadius.full),
+                                  ),
+                                ),
+                                child: const SizedBox(
+                                  height: primaryTabIndicatorHeight,
                                 ),
                               ),
-                              child: const SizedBox(
-                                height: primaryTabIndicatorHeight,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.only(
+                            bottom:
+                                AppSpacing.spaceXs + primaryTabIndicatorHeight,
+                          ),
+                          child: text,
                         ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.only(
-                          bottom:
-                              AppSpacing.spaceXs + primaryTabIndicatorHeight,
-                        ),
-                        child: text,
-                      ),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

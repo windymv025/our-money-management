@@ -609,6 +609,25 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.reportsTabUnavailableSpoken(name, index, count));
 
   @override
+  String reportsTabAvailableSpoken(String name, int index, int count) =>
+      lengthened(_base.reportsTabAvailableSpoken(name, index, count));
+
+  @override
+  String budgetPeriodName(String label) =>
+      lengthened(_base.budgetPeriodName(label));
+
+  @override
+  String budgetFormTitle(String category) =>
+      lengthened(_base.budgetFormTitle(category));
+
+  @override
+  String budgetCopiedFrom(String amount) =>
+      lengthened(_base.budgetCopiedFrom(amount));
+
+  @override
+  String budgetSave(String amount) => lengthened(_base.budgetSave(amount));
+
+  @override
   String reportsDetailHeading(String tab) =>
       lengthened(_base.reportsDetailHeading(tab));
 

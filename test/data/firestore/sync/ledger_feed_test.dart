@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
@@ -13,10 +14,12 @@ import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/data/firestore/sync/ledger_feed.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/installments/installment_plan.dart';
 import 'package:our_money/domain/ledger/ledger_backend.dart';
 import 'package:our_money/domain/ledger/ledger_store.dart';
 import 'package:our_money/domain/ledger/ledger_writer.dart';
+import 'package:our_money/domain/money/money.dart';
 import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/account_ref.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
@@ -1258,6 +1261,77 @@ void main() {
     test('the channel path is in the shared book', () {
       expect(channelPath(_scope, channel), 'households/h1/installment_plans');
       expect(channelCollection(channel), 'installment_plans');
+      expect(channel.isPrivate, isFalse);
+    });
+  });
+
+  group('budgets (Story 10.1)', () {
+    const channel = LedgerChannel.sharedBudgets;
+    const budget = Budget(
+      id: 'B',
+      categoryId: 'food',
+      periodLabel: '2026-12',
+      amount: Money(5000000, 'VND'),
+    );
+
+    RawLedgerDoc budgetDoc(
+      String id, {
+      required int micros,
+      int amount = 5000000,
+      String writeId = 'w1',
+    }) => RawLedgerDoc(
+      id,
+      _withoutPlaceholder(
+        BudgetDto.fromBudget(
+          Budget(
+            id: id,
+            categoryId: 'food',
+            periodLabel: '2026-12',
+            amount: Money(amount, 'VND'),
+          ),
+          stamp: _stamp(writeId, micros),
+          createdBy: 'u1',
+          createdAt: _edited,
+        ).toMap(),
+      ),
+      serverMicros: micros,
+    );
+
+    test('reads budgets with their stamps; a later version replaces one', () {
+      feed.apply(channel, _server([budgetDoc('B', micros: 100)]));
+      expect(feed.state.budgets['B'], budget);
+      expect(feed.state.budgetStamps['B'], EntryStamp('w1', _edited));
+      feed.apply(
+        channel,
+        _server([budgetDoc('B', micros: 200, amount: 6000000, writeId: 'w2')]),
+      );
+      expect(feed.state.budgets['B']!.amount, const Money(6000000, 'VND'));
+      expect(feed.state.budgetStamps['B'], EntryStamp('w2', _edited));
+      expect(feed.mark(channel), 200);
+    });
+
+    test('an unreadable budget is left out, reported with the collection '
+        'only, and removes a known one', () async {
+      feed
+        ..apply(channel, _server([budgetDoc('B', micros: 100)]))
+        ..apply(
+          channel,
+          _server([
+            const RawLedgerDoc('B', {
+              'id': 'B',
+              'amount': 0,
+            }, serverMicros: 200),
+          ]),
+        );
+      await pumpEventQueue();
+      expect(feed.state.budgets, isEmpty);
+      expect(feed.state.budgetStamps, isEmpty);
+      expect('${reporter.recorded.single.error}', 'LedgerReadError(budgets)');
+    });
+
+    test('the channel path is in the shared book', () {
+      expect(channelPath(_scope, channel), 'households/h1/budgets');
+      expect(channelCollection(channel), 'budgets');
       expect(channel.isPrivate, isFalse);
     });
   });

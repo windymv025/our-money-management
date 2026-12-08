@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'package:our_money/domain/import_export/redo_checklist.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/import_export/import_controller.dart';
+import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 import 'package:our_money/presentation/theme/app_typography.dart';
 import 'package:our_money/presentation/theme/design_tokens.dart';
@@ -24,8 +27,8 @@ String redoItemLabel(AppLocalizations l10n, RedoItem item) => switch (item) {
 };
 
 /// The screen that [item] opens: the money accounts (S25, S27), the
-/// recurring transactions (S32) or the templates (S31); `null` for a feature
-/// that has no screen yet.
+/// recurring transactions (S32), the templates (S31) or the reports (the
+/// budget tab opens there); `null` for a feature that has no screen yet.
 String? redoItemRoute(RedoItem item) => switch (item) {
   RedoItem.cardSettings ||
   RedoItem.includeInTotal ||
@@ -33,7 +36,8 @@ String? redoItemRoute(RedoItem item) => switch (item) {
   RedoItem.installments => AppRoutes.moneyAccounts,
   RedoItem.recurring => AppRoutes.recurring,
   RedoItem.templates => AppRoutes.templates,
-  RedoItem.budgets || RedoItem.dayNotes || RedoItem.photos => null,
+  RedoItem.budgets => AppRoutes.reports,
+  RedoItem.dayNotes || RedoItem.photos => null,
 };
 
 /// The list of what a Money Manager import could not bring, on the end
@@ -69,6 +73,7 @@ class RedoChecklistView extends ConsumerWidget {
         for (final item in redoItems)
           _item(
             context,
+            ref,
             l10n,
             controller,
             item,
@@ -85,6 +90,7 @@ class RedoChecklistView extends ConsumerWidget {
 
   Widget _item(
     BuildContext context,
+    WidgetRef ref,
     AppLocalizations l10n,
     ImportController controller,
     RedoItem item, {
@@ -102,7 +108,17 @@ class RedoChecklistView extends ConsumerWidget {
           ? null
           : TextButton(
               key: ValueKey('import-redo-open-${item.name}'),
-              onPressed: () => context.push(route),
+              onPressed: () {
+                if (item == RedoItem.budgets) {
+                  // The reports open on their budget tab.
+                  ref
+                      .read(reportsPrimaryProvider.notifier)
+                      .select(ReportsPrimaryTab.budget);
+                  context.go(route);
+                } else {
+                  unawaited(context.push<void>(route));
+                }
+              },
               child: Text(l10n.importRedoOpen),
             ),
     );

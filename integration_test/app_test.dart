@@ -991,6 +991,12 @@ void main() {
     await _recurringGeneration(tester, binding, l10n, householdId: householdId);
     _expectHub(tester, l10n);
 
+    // Story 10.1: Báo cáo › Ngân sách: the owner sets the limit of an
+    // expense category for this period; the document `budgets/{id}` is on the
+    // server and the tab shows the limit; it ends on the hub.
+    await _budgets(tester, binding, l10n, householdId: householdId);
+    _expectHub(tester, l10n);
+
     // Story 8.4: S23's "Chuyển số dư sang Kỳ sau" turns on after its
     // dialog and off again; it ends on the hub.
     await _carryOver(tester, binding, l10n, householdId: householdId);
@@ -10078,5 +10084,113 @@ Future<void> _accountKinds(
   expect(cross['to_fx_to_main']!['stringValue'], '25000');
 
   container.read(routerProvider).go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HubLinkRow));
+}
+
+/// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
+/// sách", picks an expense category, types a limit and saves; the tab shows
+/// it, and the server has `budgets/{budgetId(category, period label)}`.
+Future<void> _budgets(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n, {
+  required String householdId,
+}) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final store = container.read(ledgerStoreProvider)!;
+  final language = container.read(appLanguageProvider);
+  final today = CalendarDay.localDateOf(container.read(appClockProvider)());
+  final label = periodLabelOf(periodOf(today, startDay: _periodStartDay));
+  final categoryId = store.current.snapshot.categories
+      .singleWhere(
+        (category) =>
+            category.name == _viExpenseCategories[0] &&
+            category.kind == CategoryKind.expense &&
+            category.deletedAt == null,
+      )
+      .id;
+  final id = budgetId(categoryId, label);
+
+  // 1. Báo cáo › Ngân sách: no limit yet, and "Sửa Ngân sách" for the owner.
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(AppBottomNav),
+      matching: find.text(AppDestination.reports.label(l10n)),
+    ),
+  );
+  await _pumpUntilFound(tester, find.byType(ReportsBody));
+  await _tap(tester, find.byKey(const ValueKey('reports-tab-budget')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('budget-tab')));
+  final row = find.byKey(ValueKey('budget-row-$categoryId'));
+  await _pumpUntilFound(tester, row);
+  expect(
+    find.descendant(of: row, matching: find.text(l10n.budgetNotSet)),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '28a-budget-tab');
+
+  // 2. "Sửa Ngân sách": the category, then the form with the period.
+  await _tap(tester, find.byKey(const ValueKey('budget-edit')));
+  final categories = find.byType(CategoryPickerSheet);
+  await _pumpUntilFound(tester, categories);
+  await _tap(
+    tester,
+    find.descendant(
+      of: categories,
+      matching: find.text(_viExpenseCategories[0]),
+    ),
+  );
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('budget-form-amount')),
+  );
+  expect(router.state.uri.path, AppRoutes.editBudget(categoryId, label));
+  expect(
+    find.text(l10n.budgetFormTitle(_viExpenseCategories[0])),
+    findsOneWidget,
+  );
+
+  // 3. A limit of 5.000.000, then "Lưu · 5.000.000 ₫".
+  await _tap(tester, find.byKey(const ValueKey('budget-form-amount')));
+  for (final key in [
+    AmountKey.ofDigit(5),
+    AmountKey.tripleZero,
+    AmountKey.tripleZero,
+  ]) {
+    await _tap(tester, find.byKey(ValueKey('keypad-key-${key.name}')));
+  }
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await takeScreenshot(binding, tester, '28b-budget-form');
+  await _tap(tester, find.byKey(const ValueKey('budget-form-save')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('budget-tab')));
+  await _pumpUntilFound(
+    tester,
+    find.descendant(
+      of: row,
+      matching: find.text(formatMoney(const Money(5000000, 'VND'), language)),
+    ),
+  );
+  await takeScreenshot(binding, tester, '28c-budget-saved');
+
+  // 4. The server has the budget in the shared book under the ID of the pair.
+  final docs = await _readLedgerDocs(householdId, 'budgets', 1);
+  final stored = docs.singleWhere((doc) => doc['id']?['stringValue'] == id);
+  expect(stored['category_id']?['stringValue'], categoryId);
+  expect(stored['period_label']?['stringValue'], label);
+  expect(stored['amount']?['integerValue'], '5000000');
+  expect(stored['currency']?['stringValue'], 'VND');
+  expect(stored['write_op']?['stringValue'], 'create');
+
+  // The reports open on "Báo cáo" again for the steps that follow.
+  await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
+
+  // Back to the hub.
+  router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HubLinkRow));
 }

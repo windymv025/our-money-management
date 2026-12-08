@@ -5,6 +5,8 @@ import 'package:our_money/domain/period/period.dart';
 DateTime _day(int year, int month, int day) => DateTime.utc(year, month, day);
 
 void main() {
+  periodLabelTests();
+
   group('currentPeriod', () {
     test('periods from day 1 are calendar months', () {
       final period = currentPeriod(
@@ -209,4 +211,45 @@ extension on Period {
   /// The same period with [dayNumber] as today.
   Period copyWithDay(int dayNumber) =>
       Period(start: start, end: end, dayNumber: dayNumber, dayCount: dayCount);
+}
+
+void periodLabelTests() {
+  group('periodLabelOf', () {
+    test('is YYYY-MM of the month that holds the first day', () {
+      expect(
+        periodLabelOf(currentPeriod(startDay: 1, today: DateTime(2026, 12, 8))),
+        '2026-12',
+      );
+      // A period from day 5 that holds 3 December began on 5 November.
+      expect(
+        periodLabelOf(currentPeriod(startDay: 5, today: DateTime(2026, 12, 3))),
+        '2026-11',
+      );
+      expect(
+        periodLabelOf(currentPeriod(startDay: 5, today: DateTime(2026, 12, 5))),
+        '2026-12',
+      );
+      expect(
+        periodLabelOf(currentPeriod(startDay: 28, today: DateTime(2027, 1, 2))),
+        '2026-12',
+      );
+    });
+
+    test('pads the month to two digits', () {
+      expect(
+        periodLabelOf(currentPeriod(startDay: 1, today: DateTime(2026, 3, 9))),
+        '2026-03',
+      );
+    });
+  });
+
+  group('isPeriodLabel', () {
+    test('is true for YYYY-MM only', () {
+      expect(isPeriodLabel('2026-12'), isTrue);
+      expect(isPeriodLabel('2026-00'), isFalse);
+      expect(isPeriodLabel('2026-13'), isFalse);
+      expect(isPeriodLabel('2026-1'), isFalse);
+      expect(isPeriodLabel('2026-12-01'), isFalse);
+    });
+  });
 }

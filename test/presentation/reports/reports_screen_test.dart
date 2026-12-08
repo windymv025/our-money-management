@@ -162,19 +162,23 @@ void main() {
       tester.getSemantics(find.byKey(const ValueKey('reports-tab-report'))),
       isSemantics(label: 'Báo cáo, tab 1 trên 3, đã chọn', isSelected: true),
     );
-    for (final (id, name, index) in [
-      ('trend', 'Xu hướng', 2),
-      ('budget', 'Ngân sách', 3),
-    ]) {
-      expect(
-        tester.getSemantics(find.byKey(ValueKey('reports-tab-$id'))),
-        isSemantics(
-          label: '$name, tab $index trên 3, chưa dùng được',
-          isSelected: false,
-          hasTapAction: false,
-        ),
-      );
-    }
+    // Story 10.1: "Ngân sách" can be tapped, "Xu hướng" is still dimmed.
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('reports-tab-trend'))),
+      isSemantics(
+        label: 'Xu hướng, tab 2 trên 3, chưa dùng được',
+        isSelected: false,
+        hasTapAction: false,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('reports-tab-budget'))),
+      isSemantics(
+        label: 'Ngân sách, tab 3 trên 3',
+        isSelected: false,
+        hasTapAction: true,
+      ),
+    );
     expect(
       tester.getSize(find.byKey(const ValueKey('reports-tab-report'))).height,
       greaterThanOrEqualTo(48),
@@ -498,6 +502,36 @@ void main() {
     households.emit([testHousehold(periodStartDay: 5)]);
     await tester.pumpAndSettle();
     expect(_range(tester), '23/11/2026 – 29/11/2026');
+  });
+
+  testWidgets('"Ngân sách" opens the budget tab, "Báo cáo" brings the reports '
+      'back with the range the user chose; "Xu hướng" does nothing', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _tap(tester, _previous);
+    final range = _range(tester);
+
+    await _tap(tester, find.byKey(const ValueKey('reports-tab-budget')));
+    expect(find.byKey(const ValueKey('budget-tab')), findsOneWidget);
+    expect(_summary, findsNothing);
+    expect(_breakdownTabs, findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('reports-tab-budget')),
+        matching: find.byKey(const ValueKey('reports-tab-indicator')),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('reports-tab-trend')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('budget-tab')), findsOneWidget);
+
+    await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));
+    expect(find.byKey(const ValueKey('budget-tab')), findsNothing);
+    expect(_range(tester), range);
+    expect(_summary, findsOneWidget);
   });
 
   testWidgets('in English: "Ăn uống, 1 subcategory, Expense 392,000 dong, '

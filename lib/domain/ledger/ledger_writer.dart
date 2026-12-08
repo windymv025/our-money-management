@@ -2,6 +2,7 @@ import 'package:meta/meta.dart';
 import 'package:our_money/domain/accounts/account.dart';
 import 'package:our_money/domain/accounts/account_group.dart';
 import 'package:our_money/domain/accounts/private_zone.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -477,6 +478,57 @@ final class InstallmentPlanChange extends LedgerChange {
 
   @override
   String toString() => 'InstallmentPlanChange(${op.wireName}, $id)';
+}
+
+/// A change to a budget (Story 10.1), always in the shared book. The owner
+/// sets a budget: a create the first time, an update after. The writer also
+/// writes a delete (soft); it refuses a restore.
+final class BudgetChange extends LedgerChange {
+  /// A change of any [op]. Prefer the named constructors; the writer writes
+  /// create, update and delete and refuses any other [op] (restore).
+  const new(this.op, {required this.after, this.before});
+
+  /// Creates [budget].
+  const new create(Budget budget)
+    : op = WriteOp.create,
+      after = budget,
+      before = null;
+
+  /// Changes [before] (as stored) into [after]; both have the same ID.
+  const new update({required Budget this.before, required this.after})
+    : op = WriteOp.update;
+
+  /// Soft-deletes [budget] (as stored).
+  const new delete(Budget budget)
+    : op = WriteOp.delete,
+      after = budget,
+      before = null;
+
+  @override
+  final WriteOp op;
+
+  /// The stored budget an update starts from; `null` for other operations.
+  final Budget? before;
+
+  /// The budget to write: the new one for create and update, the stored one
+  /// for delete.
+  final Budget after;
+
+  @override
+  String get id => after.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BudgetChange &&
+      other.op == op &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(op, before, after);
+
+  @override
+  String toString() => 'BudgetChange(${op.wireName}, $id)';
 }
 
 /// A change to the writer's private zone document
