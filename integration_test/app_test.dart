@@ -1141,6 +1141,27 @@ void main() {
     await takeScreenshot(binding, tester, '10a-sidebar-record');
     await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
     await tester.pumpAndSettle();
+    // Story 4.11: on Sổ, the app bar carries "Chuyển khoản" and the filled
+    // "Giao dịch mới" button; the second opens the record panel.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(AppDestination.book.label(l10n)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book-transfer')), findsOneWidget);
+    final bookNew = find.byKey(const ValueKey('book-new-transaction'));
+    expect(bookNew, findsOneWidget);
+    await takeScreenshot(binding, tester, '10b-book-record-buttons');
+    await tester.tap(bookNew);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('record-form-panel-close')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+    await tester.pumpAndSettle();
     final funds = AppDestination.funds.label(l10n);
     await tester.tap(
       find.descendant(
@@ -5778,7 +5799,7 @@ Future<void> _dayHeadingRecord(
       .singleWhere(
         (account) => account.name == 'Ví E2E' && account.deletedAt == null,
       );
-  Uri location() => router.routerDelegate.currentConfiguration.uri;
+  Uri location() => router.state.uri;
   Finder field(String key) => find.byKey(ValueKey(key));
 
   // 1. Sổ › Ngày.
