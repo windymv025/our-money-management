@@ -67,7 +67,8 @@ Budget? ownBudget(
 /// second document. [InvalidDataFailure], with nothing written, when:
 ///
 /// - the period label is not `YYYY-MM`, or the amount is zero or less;
-/// - the category does not exist, is deleted, or is not an expense category.
+/// - the category does not exist, is deleted, is a subcategory, or is not an
+///   expense category.
 ///
 /// Nothing is written when the amount did not change.
 final class SetBudget {
@@ -87,6 +88,7 @@ final class SetBudget {
     final category = snapshot.category(categoryId);
     if (category == null ||
         category.deletedAt != null ||
+        category.parentId != null ||
         category.kind != CategoryKind.expense) {
       return const Err(InvalidDataFailure());
     }

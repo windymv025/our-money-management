@@ -67,7 +67,9 @@ List<Period> trendPeriods({
   var period = periodOf(anchor, startDay: startDay);
   final periods = <Period>[period];
   while (periods.length < count) {
-    final before = period.start.subtract(const Duration(days: 1));
+    final start = period.start;
+    // Calendar arithmetic: a day is not always 24 hours.
+    final before = DateTime.utc(start.year, start.month, start.day - 1);
     period = periodOf(
       CalendarDay(before.year, before.month, before.day),
       startDay: startDay,

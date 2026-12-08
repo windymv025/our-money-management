@@ -98,7 +98,8 @@ final class BudgetDto {
       },
       extra: reader.extra(BudgetFields.all),
     );
-    final valid = reader.ok && stamp.isOk && isPeriodLabel(periodLabel);
+    final valid =
+        reader.ok && stamp.isOk && isPeriodLabel(periodLabel) && dto.amount > 0;
     return valid ? Ok(dto) : const Err(InvalidDataFailure());
   }
 

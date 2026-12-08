@@ -80,6 +80,8 @@ void main() {
       {...map, 'amount': '5'},
       {...map, 'amount': null},
       {...map, 'amount': 1.5},
+      {...map, 'amount': 0},
+      {...map, 'amount': -100},
       {...map, 'currency': null},
       {...map, 'category_id': null},
       {...map, 'category_id': 3},

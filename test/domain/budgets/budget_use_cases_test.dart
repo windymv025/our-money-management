@@ -45,6 +45,7 @@ final class _Env {
     for (final c in [
       category('food', name: 'Chợ'),
       category('fuel', name: 'Xăng'),
+      category('market', name: 'Đi chợ', parentId: 'food'),
       category('salary', name: 'Lương', kind: CategoryKind.income),
       category('gone', name: 'Cũ', deletedAt: fixedMoment),
     ]) {
@@ -170,6 +171,12 @@ void main() {
         final result = await env.set('food', label, 1000);
         expect(result.isErr, isTrue, reason: label);
       }
+      expect(env.budgetPaths, isEmpty);
+    });
+
+    test('refuses a subcategory', () async {
+      final result = await env.set('market', '2026-12', 1000);
+      expect(result.isErr, isTrue);
       expect(env.budgetPaths, isEmpty);
     });
 

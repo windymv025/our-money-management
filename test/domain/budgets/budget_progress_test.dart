@@ -60,6 +60,14 @@ Transaction _spend(String id, int minor, {String categoryId = 'food'}) =>
 
 void main() {
   group('budgetProgress', () {
+    test('a limit in another currency counts as not set', () {
+      final progress = _progress(
+        _ledger([], [budget('travel', _label, amount: usd(100))]),
+      );
+      expect(progress.lines, isEmpty);
+      expect(progress.unset, contains('travel'));
+    });
+
     test('over: the limit is 1.000.000 and 1.600.000 was spent', () {
       final progress = _progress(
         _ledger(

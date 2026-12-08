@@ -163,7 +163,9 @@ BudgetProgress budgetProgress(
   for (final node in categoryTree(snapshot, CategoryKind.expense).active) {
     final id = node.parent.id;
     final limit = effectiveBudget(snapshot, id, periodLabel);
-    if (limit == null) {
+    // A limit in another currency cannot be compared with the main-currency
+    // spend, so it counts as not set.
+    if (limit == null || limit.amount.currency != mainCurrency) {
       unset.add(id);
       continue;
     }
