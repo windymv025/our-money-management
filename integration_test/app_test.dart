@@ -106,6 +106,7 @@ import 'package:our_money/presentation/book/book_providers.dart'
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
@@ -119,6 +120,7 @@ import 'package:our_money/presentation/common/category_icon.dart'
 import 'package:our_money/presentation/common/confirm_dialog.dart';
 import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
@@ -537,7 +539,10 @@ void main() {
       ),
     );
     expect(find.byType(HomeScreenHintSheet), findsNothing);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     await _expectNewHome(tester, l10n);
     await takeScreenshot(binding, tester, '03-home');
 
@@ -572,7 +577,10 @@ void main() {
 
     // Lowered again: back on Home, where the user was.
     remoteConfig.setMinAppVersion('0.0.0');
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     expect(find.byType(UpdateRequiredScreen), findsNothing);
     expect(find.byType(AppShell), findsOneWidget);
 
@@ -655,7 +663,10 @@ void main() {
     await tester.enterText(_field(l10n.authEmailLabel), email);
     await tester.enterText(_field(l10n.authPasswordLabel), password);
     await _tap(tester, find.text(l10n.authSignIn).last);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     expect(find.byType(ConsentScreen), findsNothing);
     expect(find.byType(CreateHouseholdScreen), findsNothing);
     expect(FirebaseAuth.instance.currentUser?.email, email);
@@ -671,7 +682,10 @@ void main() {
     await _pumpUntil(tester, () => !reporter.isCollectionEnabled);
     await takeScreenshot(binding, tester, '06-reconsent');
     await _agree(tester, l10n, viaCommand: viaCommand, uid: uid, version: 2);
-    await _pumpUntilFound(tester, find.text(l10n.homePeriodHeading));
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    );
     await _pumpUntil(tester, () => reporter.isCollectionEnabled);
     // Nor after consenting again.
     expect(find.byType(HomeScreenHintSheet), findsNothing);
@@ -704,8 +718,11 @@ void main() {
           .first,
     );
     expect(pageMaterial.color, expectedColors.surface);
-    for (final text in [_householdName, l10n.homePeriodHeading]) {
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+    for (final finder in [
+      find.text(_householdName),
+      find.byKey(const ValueKey('period-card-eyebrow')),
+    ]) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
       expect(paragraph.text.style!.fontFamily, appFontFamily);
     }
 
@@ -1902,7 +1919,7 @@ Future<void> _expectNewHome(WidgetTester tester, AppLocalizations l10n) async {
     ),
     findsOneWidget,
   );
-  expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
   final container = ProviderScope.containerOf(
     tester.element(find.byType(PeriodCard)),
   );
@@ -1913,21 +1930,17 @@ Future<void> _expectNewHome(WidgetTester tester, AppLocalizations l10n) async {
   );
   String day(DateTime date) =>
       formatDay(date.year, date.month, date.day, language);
+  // The first line of the card: "Kỳ này · range · Ngày x/y".
   final card = find.byType(PeriodCard);
   expect(
     find.descendant(
       of: card,
       matching: find.text(
-        l10n.homePeriodRange(day(period.start), day(period.end)),
-      ),
-    ),
-    findsOneWidget,
-  );
-  expect(
-    find.descendant(
-      of: card,
-      matching: find.text(
-        l10n.homePeriodDay(period.dayNumber, period.dayCount),
+        l10n.homePeriodEyebrow(
+          l10n.homePeriodRange(day(period.start), day(period.end)),
+          period.dayNumber,
+          period.dayCount,
+        ),
       ),
     ),
     findsOneWidget,
@@ -3719,13 +3732,13 @@ Future<void> _funds(
   await Future<void>.delayed(const Duration(seconds: 2));
   container.read(routerProvider).go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
   expect(find.textContaining(_lanPrivateFundName), findsNothing);
   container.read(routerProvider).go(AppRoutes.book);
   await _pumpUntilFound(tester, find.byType(BookBody));
   await _pumpUntilFound(tester, lanRowTitle);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   expect(find.textContaining(_lanPrivateNote), findsNothing);
   expect(find.textContaining(_lanPrivateFundName), findsNothing);
   final ownerLedger = container.read(ledgerStoreProvider)!.current.snapshot;
@@ -4714,7 +4727,15 @@ Future<void> _book(
   await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
   await _pumpUntilFound(tester, find.byType(BookBody));
   await _pumpUntilFound(tester, find.byType(DayGroupHeader));
-  expect(find.byType(PeriodCard), findsOneWidget);
+  expect(find.byType(SummaryStrip), findsOneWidget);
+  // Story 4.13: one block per day, the strip Thu · Chi · Còn lại over them,
+  // and the info button of the scope note.
+  expect(find.byType(DayGroup), findsWidgets);
+  await takeScreenshot(binding, tester, '13a-book-day-blocks');
+  await _tap(tester, find.byKey(const ValueKey('scope-note-info')));
+  await _pumpUntilFound(tester, find.text(l10n.scopeNoteSheetTitle));
+  await _tap(tester, find.text(l10n.commonClose));
+  expect(find.text(l10n.scopeNoteSheetTitle), findsNothing);
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
   // Story 4.12: the number of the day, the month.year and "Hôm nay".
@@ -4747,15 +4768,15 @@ Future<void> _book(
     ),
     findsOneWidget,
   );
-  // The Period card (everything so far is today's): the fee is in the
-  // expense, the transfer is not, as its caption says.
-  final periodCard = find.byType(PeriodCard);
-  expect(tester.widget<PeriodCard>(periodCard).expense, 395300);
-  expect(tester.widget<PeriodCard>(periodCard).income, day.income);
+  // The strip (everything so far is today's): the fee is in the expense,
+  // the transfer is not, as its scope note says.
+  final periodCard = find.byType(SummaryStrip);
+  expect(tester.widget<SummaryStrip>(periodCard).expense, 395300);
+  expect(tester.widget<SummaryStrip>(periodCard).income, day.income);
   for (final text in [
     signed(395300, AmountTone.expense),
     signed(day.income, AmountTone.income),
-    l10n.homePeriodScopeTransfers,
+    l10n.scopeNoteLine,
   ]) {
     expect(
       find.descendant(of: periodCard, matching: find.text(text)),
@@ -5695,18 +5716,13 @@ Future<void> _periodSettings(
     find.descendant(
       of: find.byType(PeriodCard),
       matching: find.text(
-        l10n.homePeriodRange(day(period.start), day(period.end)),
+        l10n.homePeriodEyebrow(
+          l10n.homePeriodRange(day(period.start), day(period.end)),
+          period.dayNumber,
+          period.dayCount,
+        ),
       ),
     ),
-  );
-  expect(
-    find.descendant(
-      of: find.byType(PeriodCard),
-      matching: find.text(
-        l10n.homePeriodDay(period.dayNumber, period.dayCount),
-      ),
-    ),
-    findsOneWidget,
   );
   await takeScreenshot(binding, tester, '29d-home-period-from-25');
 
@@ -5978,9 +5994,9 @@ Future<void> _bookRangeAndCalendar(
   container.invalidate(bookSelectionProvider);
   await tester.pumpAndSettle();
   expect(shown(), rangeOf(period));
-  String caption() => tester
-      .widget<Text>(find.byKey(const ValueKey('book-period-caption')))
-      .data!;
+  // Since Story 4.13 there is no line under the range.
+  void expectNoCaption() =>
+      expect(find.byKey(const ValueKey('book-period-caption')), findsNothing);
 
   // 6. "Tuần": the week of today, from Monday; › the week after.
   await _tap(tester, find.byKey(const ValueKey('book-period-label')));
@@ -5994,7 +6010,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(week.dayCount, DateTime.daysPerWeek);
   expect(shown(), rangeOf(week));
-  expect(caption(), l10n.bookRangeWeek);
+  expectNoCaption();
   await _tap(tester, find.byKey(const ValueKey('book-period-next')));
   final nextWeek = DayRange(week.first.addDays(7), week.last.addDays(7));
   expect(shown(), rangeOf(nextWeek));
@@ -6021,7 +6037,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(picker, findsNothing);
   expect(shown(), rangeOf(nextWeek));
-  expect(caption(), l10n.bookRangeWeek);
+  expectNoCaption();
   await openPicker();
   await _tap(
     tester,
@@ -6034,7 +6050,7 @@ Future<void> _bookRangeAndCalendar(
   );
   expect(picker, findsNothing);
   expect(shown(), rangeOf(nextWeek));
-  expect(caption(), l10n.bookRangeCustom);
+  expectNoCaption();
   expect(container.read(bookSelectionProvider).kind, ReportRangeKind.custom);
   await _tap(tester, find.byKey(const ValueKey('book-period-next')));
   expect(
@@ -6156,10 +6172,7 @@ Future<void> _bookWeeksAndMonths(
   await _pumpUntilFound(tester, months);
   final year = yearOf(today, startDay: _periodStartDay);
   expect(shown(), rangeOf(yearRange(year, startDay: _periodStartDay)));
-  expect(
-    tester.widget<Text>(find.byKey(const ValueKey('book-period-caption'))).data,
-    l10n.bookRangeCaptionYear('$year'),
-  );
+  expect(find.byKey(const ValueKey('book-period-caption')), findsNothing);
   expect(
     find.byKey(ValueKey('book-period-row-${period.first.iso}')),
     findsOneWidget,
@@ -6223,10 +6236,9 @@ Future<void> _bookSummary(
   await _tap(tester, find.byKey(const ValueKey('book-view-summary')));
   await _pumpUntilFound(tester, summary);
   expect(shown(), rangeOf(period));
-  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   final cardExpense = tester
-      .widget<PeriodCard>(find.byType(PeriodCard))
+      .widget<SummaryStrip>(find.byType(SummaryStrip))
       .expense;
 
   // 2. A line per account with an expense, its whole amount; they add up
@@ -6344,11 +6356,16 @@ Future<void> _bookFilter(
         ),
       );
 
-  // 2. The word: "N Giao dịch khớp" on the results card.
+  // 2. The word: the strip turns into "Tổng của kết quả" with "N Giao dịch
+  // khớp" (Story 4.13).
   await _enterText(tester, search, word);
   final byWord = matches(BookFilter(query: word));
   expect(byWord, greaterThan(0));
   await _pumpUntilFound(tester, results);
+  expect(
+    find.descendant(of: results, matching: find.text(l10n.bookResultsTitle)),
+    findsOneWidget,
+  );
   expect(
     find.descendant(
       of: results,
@@ -6606,8 +6623,7 @@ Future<void> _reports(
     tester.widget<Text>(rangeText).data,
     l10n.homePeriodRange(day(period.first), day(period.last)),
   );
-  expect(find.text(l10n.homePeriodScopeTransfers), findsOneWidget);
-  expect(find.text(l10n.homePeriodScopePrivateFunds), findsOneWidget);
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
   final totals = incomeExpenseTotals(
     snapshot,
     from: period.first,

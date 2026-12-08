@@ -17,6 +17,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/confirm_dialog.dart';
@@ -113,16 +114,19 @@ class SyncReviewBody extends ConsumerWidget {
               children: [
                 if (overwritten.isNotEmpty) ...[
                   _Heading(l10n.syncReviewOverwrittenHeading),
-                  for (final entry in overwritten) ...[
-                    const SizedBox(height: AppSpacing.spaceSm),
-                    TransactionRow(
-                      key: ValueKey(
-                        'sync-review-overwritten-${entry.transaction.id}',
-                      ),
-                      entry: entry,
-                      moment: TransactionRowMoment.dayAndTime,
-                    ),
-                  ],
+                  const SizedBox(height: AppSpacing.spaceSm),
+                  DayGroup(
+                    rows: [
+                      for (final entry in overwritten)
+                        TransactionRow(
+                          key: ValueKey(
+                            'sync-review-overwritten-${entry.transaction.id}',
+                          ),
+                          entry: entry,
+                          moment: TransactionRowMoment.dayAndTime,
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: AppSpacing.spaceLg),
                 ],
                 if (review.rejected.isNotEmpty) ...[

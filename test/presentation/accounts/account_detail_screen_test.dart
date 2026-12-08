@@ -19,6 +19,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -268,6 +269,33 @@ void main() {
     expect(_row('thu'), findsOneWidget);
     // The card's expense counts on Techcombank, not on "Ví".
     expect(_row('card-chi'), findsNothing);
+  });
+
+  testWidgets('S26 and S27 share the day block: one block per day with its '
+      'heading and its rows (Story 4.13)', (tester) async {
+    await _pump(tester);
+
+    expect(find.byType(DayGroup), findsWidgets);
+    final today = find.descendant(
+      of: _day(bookToday),
+      matching: find.byType(DayGroup),
+    );
+    expect(today, findsOneWidget);
+    expect(find.descendant(of: today, matching: _row('ck')), findsOneWidget);
+    // The heading is the top of its block, its rows are under it.
+    expect(
+      find.descendant(of: today, matching: find.byType(DayGroupHeader)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(_row('ck')).dy,
+      greaterThan(tester.getTopLeft(find.byType(DayGroupHeader).first).dy),
+    );
+    // The rows have no card of their own: the block is the card.
+    expect(
+      find.descendant(of: _row('ck'), matching: find.byType(DayGroup)),
+      findsNothing,
+    );
   });
 
   testWidgets('a private fund of the user has the badge in place of its type '

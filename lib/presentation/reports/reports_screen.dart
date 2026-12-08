@@ -327,12 +327,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       ReportRangeSelector(
         range: view.range,
         kind: view.kind,
-        caption: reportRangeCaption(
-          l10n,
-          view.kind,
-          view.range,
-          view.periodStartDay,
-        ),
+        periodStartDay: view.periodStartDay,
         today: view.today,
         keyPrefix: 'reports',
         onStep: (step) => selection.step(step, shown: view),
@@ -349,9 +344,10 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         language: language,
         income: view.income,
         expense: view.expense,
+        home: false,
         showDayOfPeriod: view.showsDayOfPeriod,
         remainingInPeriod: view.kind == ReportRangeKind.period,
-        note: view.excludeAdjustments ? l10n.reportsAdjustmentsExcluded : null,
+        adjustmentsExcluded: view.excludeAdjustments,
       ),
       const SizedBox(height: AppSpacing.spaceSm),
       _AdjustmentsSwitch(

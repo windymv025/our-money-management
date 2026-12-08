@@ -30,11 +30,14 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -46,8 +49,10 @@ import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
+import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
 import 'package:our_money/presentation/templates/template_form_screen.dart';
+import 'package:our_money/presentation/theme/design_tokens.dart';
 import 'package:our_money/presentation/update/update_required_screen.dart';
 
 import '../support/auth_harness.dart';
@@ -1702,6 +1707,69 @@ void main() {
               expect(rects[0].top, lessThanOrEqualTo(rects[2].top));
               // Never stretched to the width of the window.
               expect(rects[0].width, lessThan(width * 0.8));
+            },
+          );
+        }
+      }
+    }
+  });
+  group('Lean rows, day blocks and totals strip (Story 4.13)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 360.0, 600.0, 1000.0]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'the book rows, the blocks and the strip hold; Home too',
+            (tester) async {
+              await pumpBook(
+                tester,
+                size: Size(width, 1000),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              final strip = find.byType(SummaryStrip);
+              expect(strip, findsOneWidget);
+              expect(tester.getRect(strip).right, lessThanOrEqualTo(width));
+              final blocks = find.byType(DayGroup);
+              // The expanded window has the table, not the day blocks.
+              if (width < expandedMinWidth) expect(blocks, findsWidgets);
+              for (final block in blocks.evaluate()) {
+                final rect = tester.getRect(
+                  find.byElementPredicate((e) => e == block),
+                );
+                expect(rect.left, greaterThanOrEqualTo(0));
+                expect(rect.right, lessThanOrEqualTo(width));
+              }
+              for (final row in find.byType(TransactionRow).evaluate()) {
+                final rect = tester.getRect(
+                  find.byElementPredicate((e) => e == row),
+                );
+                expect(rect.right, lessThanOrEqualTo(width));
+                expect(
+                  rect.height,
+                  greaterThanOrEqualTo(TransactionRowTokens.minHeight),
+                );
+              }
+            },
+          );
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'Home holds: the Period card, the block of recent rows',
+            (tester) async {
+              await pumpBook(
+                tester,
+                location: '/home',
+                size: Size(width, 1000),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.byType(PeriodCard), findsOneWidget);
+              expect(
+                tester.getRect(find.byType(PeriodCard)).right,
+                lessThanOrEqualTo(width),
+              );
             },
           );
         }

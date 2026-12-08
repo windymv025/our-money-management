@@ -16,6 +16,7 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -99,7 +100,8 @@ class SyncReviewRow extends StatelessWidget {
 Widget homeBody(BuildContext context, EdgeInsets padding) =>
     HomeBody(padding: padding);
 
-/// Home of the current household: "Kỳ này" with the [PeriodCard], "Ghi
+/// Home of the current household: the [PeriodCard] (its first line "Kỳ này
+/// · …" is its heading), "Ghi
 /// nhanh" (the [QuickRecordPanel], only for a member who may record
 /// transactions), "Số dư", then "Giao dịch gần đây" (the five newest
 /// rows of the book). Above them, the sync status: a
@@ -201,8 +203,6 @@ class HomeBody extends ConsumerWidget {
             SyncReviewRow(count: toReview),
             const SizedBox(height: AppSpacing.spaceSm),
           ],
-          _SectionHeading(l10n.homePeriodHeading),
-          const SizedBox(height: AppSpacing.spaceSm),
           PeriodCard(
             period: period,
             currency: current.mainCurrency,
@@ -289,17 +289,15 @@ class _RecentTransactionsList extends ConsumerWidget {
         ),
       );
     } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, entry) in entries.indexed) ...[
-            if (index > 0) const SizedBox(height: AppSpacing.spaceSm),
+      // One block without a day heading (the rows are of several days).
+      content = DayGroup(
+        rows: [
+          for (final entry in entries)
             TransactionRow(
               key: ValueKey('home-recent-${entry.transaction.id}'),
               entry: entry,
               moment: TransactionRowMoment.dayAndTime,
             ),
-          ],
         ],
       );
     }

@@ -22,6 +22,7 @@ import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
+import 'package:our_money/presentation/common/scope_note.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/sync/sync_row_notice.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
@@ -492,9 +493,6 @@ class BookResultsStrip extends StatelessWidget {
     final income = view.resultIncome;
     final expense = view.resultExpense;
     final label = AppTypography.labelLg.copyWith(color: colors.onSurface);
-    final caption = AppTypography.bodySm.copyWith(
-      color: colors.onSurfaceVariant,
-    );
     final separator = ExcludeSemantics(
       child: Text('·', style: label.copyWith(color: colors.onSurfaceVariant)),
     );
@@ -560,9 +558,7 @@ class BookResultsStrip extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.spaceXs),
-              Text(l10n.homePeriodScopeTransfers, style: caption),
-              Text(l10n.homePeriodScopePrivateFunds, style: caption),
+              const ScopeNote(),
             ],
           ),
         ),

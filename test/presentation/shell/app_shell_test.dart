@@ -14,6 +14,7 @@ import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
@@ -848,10 +849,10 @@ void main() {
                 continue;
               }
               if (destination == AppDestination.book) {
-                // The book since Story 3.10: no ledger here, so the Period
-                // card at 0 and the empty period.
+                // The book since Story 3.10: no ledger here, so the totals
+                // strip at 0 and the empty period.
                 expect(find.byType(BookBody), findsOneWidget);
-                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.byType(SummaryStrip), findsOneWidget);
                 expect(find.text(l10n.bookEmptyPeriodTitle), findsOneWidget);
                 continue;
               }
@@ -866,7 +867,10 @@ void main() {
               if (destination == AppDestination.home) {
                 // Home of the household since Story 2.1.
                 expect(find.byType(HomeBody), findsOneWidget);
-                expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+                expect(
+                  find.byKey(const ValueKey('period-card-eyebrow')),
+                  findsOneWidget,
+                );
                 continue;
               }
               if (destination == AppDestination.household) {

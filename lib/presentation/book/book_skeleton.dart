@@ -16,23 +16,24 @@ const Duration skeletonPulsePeriod = Duration(milliseconds: 1600);
 /// The lowest opacity of a pulsing skeleton block.
 const double skeletonPulseMinOpacity = 0.5;
 
-/// Height of the skeleton block standing in for the Period card.
-const double skeletonPeriodCardHeight = 196;
+/// Height of the skeleton block standing in for the totals strip (DESIGN
+/// `summary-strip` `minHeight`).
+const double skeletonPeriodCardHeight = SummaryStripTokens.minHeight;
 
 /// Height of the skeleton bar standing in for a day heading.
 const double skeletonDayHeaderHeight = 20;
 
 /// Height of the skeleton block standing in for a transaction row (DESIGN
 /// `transaction-row` `minHeight`).
-const double skeletonRowHeight = 64;
+const double skeletonRowHeight = TransactionRowTokens.minHeight;
 
 /// The first-load skeleton of the book (DESIGN `skeleton`, UX-DR256):
 /// `surface-container` blocks with `rounded.DEFAULT` corners laid out as
 /// the real content, never a progress ring.
 ///
-/// [BookSkeleton.new] stands in for S13 and S14: the Period card, a day
-/// heading, then four rows. [BookSkeleton.rows] stands in for [rowCount]
-/// rows only (Home "Giao dịch gần đây"). The blocks pulse for
+/// [BookSkeleton.new] stands in for S13 and S14: the totals strip, a day
+/// heading, then four rows. [BookSkeleton.rows] stands in for [rowCount] rows
+/// only (Home "Giao dịch gần đây"). The blocks pulse for
 /// [skeletonPulseFor], then stay still; they never move under reduced
 /// motion ([reduceMotionOf]). Screen readers read one label, "Đang tải
 /// Sổ".
@@ -46,7 +47,7 @@ class BookSkeleton extends StatefulWidget {
   /// How many row blocks there are.
   final int rowCount;
 
-  /// Whether the Period card and the day heading come first.
+  /// Whether the totals strip and the day heading come first.
   final bool withHeader;
 
   @override
@@ -129,7 +130,7 @@ class _BookSkeletonState extends State<BookSkeleton>
               const SizedBox(height: AppSpacing.spaceSmMd),
             ],
             for (var i = 0; i < widget.rowCount; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.spaceSm),
+              if (i > 0) const SizedBox(height: AppSpacing.spaceXs),
               block(skeletonRowHeight),
             ],
           ],

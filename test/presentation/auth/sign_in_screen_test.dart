@@ -22,12 +22,11 @@ import '../../support/fake_household_repository.dart';
 /// Expects Home of the user's household inside the navigation frame of
 /// Story 1.4.
 Future<void> _expectHome(WidgetTester tester) async {
-  final l10n = await vi();
   expect(pathOf(tester), AppRoutes.home);
   expect(find.byType(AppShell), findsOneWidget);
   final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
   expect(page.destination, AppDestination.home);
-  expect(find.text(l10n.homePeriodHeading), findsOneWidget);
+  expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
   expect(find.text(testHouseholdName), findsOneWidget);
 }
 

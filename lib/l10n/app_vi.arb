@@ -816,6 +816,117 @@
   "@homePeriodScopePrivateFunds": {
     "description": "Home Period card: note that other members' private funds are not counted. Always shown."
   },
+  "scopeNoteLine": "Không gồm Chuyển khoản, Quỹ riêng người khác",
+  "@scopeNoteLine": {
+    "description": "Scope note under a total: one short line (Story 4.13)."
+  },
+  "scopeNoteLinePrivateFunds": "Không gồm Quỹ riêng người khác",
+  "@scopeNoteLinePrivateFunds": {
+    "description": "Scope note of the budgets: one short line."
+  },
+  "scopeNoteInfoLabel": "Giải thích con số",
+  "@scopeNoteInfoLabel": {
+    "description": "Screen reader label of the info button of a scope note."
+  },
+  "scopeNoteSheetTitle": "Con số này gồm gì",
+  "@scopeNoteSheetTitle": {
+    "description": "Title of the sheet or dialog opened by the info button of a scope note."
+  },
+  "scopeNoteFees": "Phí chuyển khoản tính là Chi.",
+  "@scopeNoteFees": {
+    "description": "Sheet of the scope note: the fee rule."
+  },
+  "scopeNoteAdjustmentsExcluded": "Đã loại Giao dịch điều chỉnh.",
+  "@scopeNoteAdjustmentsExcluded": {
+    "description": "Sheet of the scope note: shown while adjustment transactions are left out of the reports."
+  },
+  "scopeNoteSentence": "{transfers}. {privateFunds}.",
+  "@scopeNoteSentence": {
+    "description": "Full scope sentence read by screen readers and shown in the sheet.",
+    "placeholders": {
+      "transfers": {
+        "type": "String",
+        "example": "Không gồm Chuyển khoản nội bộ"
+      },
+      "privateFunds": {
+        "type": "String",
+        "example": "Không gồm Quỹ riêng của người khác"
+      }
+    }
+  },
+  "summaryStripSpokenPeriod": "Thu kỳ này {income}, Chi kỳ này {expense}, Còn lại {remaining}",
+  "@summaryStripSpokenPeriod": {
+    "description": "Screen reader sentence of the totals strip of a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripSpoken": "Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripSpoken": {
+    "description": "Screen reader sentence of the totals strip of a range that is not a period.",
+    "placeholders": {
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "summaryStripResultsSpoken": "Tổng của kết quả, {count} Giao dịch khớp. Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@summaryStripResultsSpoken": {
+    "description": "Screen reader sentence of the totals strip of the search or filter results.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "income": {
+        "type": "String",
+        "example": "12.500.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "8.240.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "4.260.000 đồng"
+      }
+    }
+  },
+  "homePeriodEyebrow": "Kỳ này · {range} · Ngày {day}/{count}",
+  "@homePeriodEyebrow": {
+    "description": "Home Period card: first line, also the heading of the card.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "05/11/2026 – 04/12/2026"
+      },
+      "day": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeBalancesHeading": "Số dư",
   "@homeBalancesHeading": {
     "description": "Home: heading of the balances of the money accounts."

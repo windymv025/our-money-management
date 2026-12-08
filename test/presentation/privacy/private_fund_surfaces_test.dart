@@ -11,6 +11,7 @@ import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
@@ -109,9 +110,19 @@ void _expectSealed(WidgetTester tester, String where, {String? typed}) {
   }
 }
 
-/// The only Period card on screen.
-PeriodCard _periodCard(WidgetTester tester) =>
-    tester.widgetList<PeriodCard>(find.byType(PeriodCard)).single;
+/// The income and expense of the only Period card (Home, reports) or totals
+/// strip (the book) on screen.
+({int income, int expense}) _periodCard(WidgetTester tester) {
+  final cards = tester.widgetList<PeriodCard>(find.byType(PeriodCard));
+  if (cards.isNotEmpty) {
+    final card = cards.single;
+    return (income: card.income, expense: card.expense);
+  }
+  final strip = tester
+      .widgetList<SummaryStrip>(find.byType(SummaryStrip))
+      .single;
+  return (income: strip.income, expense: strip.expense);
+}
 
 Finder _inside(Finder parent, Finder matching) =>
     find.descendant(of: parent, matching: matching);
@@ -194,7 +205,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       expect(find.text(sharedTemplateName), findsOneWidget);
       expect(find.text(_money(bankBalance)), findsWidgets);
       for (final (id, title) in [
@@ -224,7 +235,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       for (final (id, title) in [
         (household.transferInId, toLan()),
         (household.transferOutId, fromLan()),
@@ -292,7 +303,7 @@ void main() {
       expect(find.byKey(const ValueKey('book-table')), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
       expect(find.text(fromLan()), findsOneWidget);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       _expectSealed(tester, 'S14');
 
       await _tap(tester, _chip(BookFilterField.accounts));
@@ -305,10 +316,7 @@ void main() {
 
       final strip = find.byKey(const ValueKey('book-table-results'));
       expect(strip, findsOneWidget);
-      expect(
-        _inside(strip, find.text(vi.homePeriodScopePrivateFunds)),
-        findsOneWidget,
-      );
+      expect(_inside(strip, find.text(vi.scopeNoteLine)), findsOneWidget);
       expect(find.text(toLan()), findsOneWidget);
       expect(find.text(fromLan()), findsOneWidget);
       _expectSealed(tester, 'S14 filtered');
@@ -443,7 +451,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       for (final tab in ReportsTab.values) {
         await _tap(
           tester,
@@ -483,13 +491,13 @@ void main() {
       var card = _periodCard(tester);
       expect(card.income, sharedIncome + privateIncome);
       expect(card.expense, sharedExpense + privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
 
       await pumpLan(tester, location: '/book', size: tallCompactSize);
       card = _periodCard(tester);
       expect(card.income, sharedIncome + privateIncome);
       expect(card.expense, sharedExpense + privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
       for (final id in [
         household.privateIncomeId,
         household.privateExpenseId,
@@ -535,7 +543,7 @@ void main() {
       final card = _periodCard(tester);
       expect(card.income - sharedIncome, privateIncome);
       expect(card.expense - sharedExpense, privateExpense);
-      expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+      expect(find.text(vi.scopeNoteLine), findsOneWidget);
     });
   });
 
@@ -575,7 +583,7 @@ void main() {
       ),
     );
 
-    expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+    expect(find.text(vi.scopeNoteLine), findsOneWidget);
     expect(find.byType(PrivateFundBadge), findsNothing);
   });
 }

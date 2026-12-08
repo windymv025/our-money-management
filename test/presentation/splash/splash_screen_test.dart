@@ -64,7 +64,7 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     final page = tester.widget<DestinationPage>(find.byType(DestinationPage));
     expect(page.destination, AppDestination.home);
-    expect(find.text('Kỳ này'), findsOneWidget);
+    expect(find.byKey(const ValueKey('period-card-eyebrow')), findsOneWidget);
     expect(find.text('Nhà Minh'), findsOneWidget);
   });
 

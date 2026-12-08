@@ -18,7 +18,7 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/common/money_speech.dart';
 import 'package:our_money/presentation/common/money_text.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/shell/app_bottom_nav.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
@@ -147,7 +147,7 @@ void main() {
     );
     // Not filtered: the Period card as before.
     expect(_results, findsNothing);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
   });
 
   testWidgets('typing " cho " keeps the note "Chợ": "1 Giao dịch khớp" with '
@@ -161,7 +161,7 @@ void main() {
       find.descendant(of: _results, matching: find.text('1 Giao dịch khớp')),
       findsOneWidget,
     );
-    final card = tester.widget<PeriodCard>(_results);
+    final card = tester.widget<SummaryStrip>(_results);
     expect(card.matchCount, 1);
     expect(card.income, 0);
     expect(card.expense, 392000);
@@ -208,7 +208,7 @@ void main() {
     expect(_anyRow('tx-ck'), findsOneWidget);
     expect(_anyRow('tx-thu'), findsOneWidget);
     expect(_anyRow('tx-chi'), findsNothing);
-    final card = tester.widget<PeriodCard>(_results);
+    final card = tester.widget<SummaryStrip>(_results);
     expect(card.matchCount, 2);
     expect(card.income, 5000000);
     expect(card.expense, 3300);
@@ -225,7 +225,7 @@ void main() {
     );
     expect(_anyRow('tx-thu'), findsOneWidget);
     expect(_anyRow('tx-ck'), findsNothing);
-    expect(tester.widget<PeriodCard>(_results).matchCount, 1);
+    expect(tester.widget<SummaryStrip>(_results).matchCount, 1);
   });
 
   testWidgets('the sheet keeps its choices until "Xong"; Escape closes it, '
@@ -316,7 +316,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
     expect(find.text(vi.bookNoMatchTitle), findsOneWidget);
-    final card = tester.widget<PeriodCard>(_results);
+    final card = tester.widget<SummaryStrip>(_results);
     expect(card.matchCount, 0);
     expect(card.income, 0);
     expect(card.expense, 0);
@@ -344,7 +344,7 @@ void main() {
 
     expect(find.byType(BookEmptyPeriod), findsNothing);
     expect(find.byKey(const ValueKey('book-no-match')), findsOneWidget);
-    expect(tester.widget<PeriodCard>(_results).matchCount, 0);
+    expect(tester.widget<SummaryStrip>(_results).matchCount, 0);
 
     await resizeView(tester, expandedSize);
 
@@ -365,7 +365,10 @@ void main() {
     expect(find.byType(BookFilterChips), findsNothing);
     expect(_results, findsNothing);
     // The calendar's card is the range's, not the results'.
-    expect(tester.widget<PeriodCard>(find.byType(PeriodCard)).income, 5000000);
+    expect(
+      tester.widget<SummaryStrip>(find.byType(SummaryStrip)).income,
+      5000000,
+    );
 
     await tester.tap(find.byKey(const ValueKey('book-view-day')));
     await tester.pumpAndSettle();
@@ -475,7 +478,7 @@ void main() {
     expect(find.text('Người tạo: Lan'), findsOneWidget);
     expect(_anyRow('tx-chi'), findsOneWidget);
     expect(_anyRow('tx-thu'), findsNothing);
-    expect(tester.widget<PeriodCard>(_results).matchCount, 1);
+    expect(tester.widget<SummaryStrip>(_results).matchCount, 1);
   });
 
   group('S14', () {
@@ -515,13 +518,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: strip,
-          matching: find.text(vi.homePeriodScopeTransfers),
-        ),
+        find.descendant(of: strip, matching: find.text(vi.scopeNoteLine)),
         findsOneWidget,
       );
-      expect(find.byType(PeriodCard), findsNothing);
+      expect(find.byType(SummaryStrip), findsNothing);
       expect(find.byKey(const ValueKey('book-account-card')), findsNothing);
       expect(find.text('Techcombank → MoMo'), findsNothing);
     });
@@ -553,7 +553,7 @@ void main() {
 
       final card = find.byKey(const ValueKey('book-account-card'));
       expect(card, findsOneWidget);
-      expect(find.byType(PeriodCard), findsNothing);
+      expect(find.byType(SummaryStrip), findsNothing);
       expect(
         find.descendant(
           of: card,

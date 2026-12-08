@@ -115,6 +115,70 @@ void main() {
     }
   }
 
+  // Story 4.13: the pairs of the totals strip, the scope note and the hairline
+  // of the day block, in every theme, light and dark.
+  for (final theme in colorThemes) {
+    for (final brightness in Brightness.values) {
+      test('${theme.name} ${brightness.name}: strip, scope note and day '
+          'block contrast', () {
+        final base = brightness == Brightness.light
+            ? AppColors.light
+            : AppColors.dark;
+        final colors = base.withColorScheme(
+          colorSchemeFor(theme.scheme, brightness),
+        );
+        for (final (name, foreground, background, minimum) in [
+          (
+            'strip label',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLow,
+            4.5,
+          ),
+          ('strip Thu', colors.incomeText, colors.surfaceContainerLow, 4.5),
+          (
+            'strip Chi and a negative Còn lại',
+            colors.expenseText,
+            colors.surfaceContainerLow,
+            4.5,
+          ),
+          ('strip Còn lại', colors.onSurface, colors.surfaceContainerLow, 4.5),
+          ('scope note text', colors.onSurfaceVariant, colors.surface, 4.5),
+          (
+            'scope note text on a card',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          ('info icon', colors.onSurfaceVariant, colors.surface, 3.0),
+          (
+            'row meta on the day block',
+            colors.onSurfaceVariant,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          (
+            'row amount on the day block',
+            colors.expenseText,
+            colors.surfaceContainerLowest,
+            4.5,
+          ),
+          (
+            'the hairline is seen on the day block',
+            colors.outlineVariant,
+            colors.surfaceContainerLowest,
+            1.1,
+          ),
+        ]) {
+          expect(
+            contrastRatio(foreground, background),
+            greaterThanOrEqualTo(minimum),
+            reason: '$name in ${theme.name} ${brightness.name}',
+          );
+        }
+      });
+    }
+  }
+
   test('the meaning tokens do not change with the theme', () {
     for (final theme in colorThemes) {
       final colors = AppColors.light.withColorScheme(

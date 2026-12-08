@@ -61,10 +61,6 @@ String _range(WidgetTester tester) => tester
     .data!;
 
 /// The line under the range.
-String _caption(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey('reports-period-caption')))
-    .data!;
-
 /// The reports of a household with periods from day 5 (the matrix period
 /// 05/11–04/12/2026) and [ledger] (by default the matrix day).
 Future<
@@ -144,6 +140,9 @@ Transaction _expenseOf(String id, int amount, String categoryId) => expense(
   createdBy: 'test-uid',
 );
 
+/// Since Story 4.13 there is no line under the range of the selector.
+final Finder _noCaption = find.byKey(const ValueKey('reports-period-caption'));
+
 void main() {
   late AppLocalizations vi;
 
@@ -191,14 +190,13 @@ void main() {
     );
 
     expect(_range(tester), '05/11/2026 – 04/12/2026');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 5');
+    expect(_noCaption, findsNothing);
     final card = tester.widget<PeriodCard>(_summary);
     expect(card.income, 5000000);
     expect(card.expense, 395300);
     expect(card.showDayOfPeriod, isTrue);
     expect(card.remainingInPeriod, isTrue);
-    expect(find.text(vi.homePeriodScopeTransfers), findsOneWidget);
-    expect(find.text(vi.homePeriodScopePrivateFunds), findsOneWidget);
+    expect(find.text(vi.scopeNoteLine), findsOneWidget);
 
     for (final heading in [
       vi.reportsSummaryHeading,
@@ -479,7 +477,7 @@ void main() {
     await _tap(tester, _label);
     await _tap(tester, find.byKey(const ValueKey('reports-range-period')));
     expect(_range(tester), '05/01/2025 – 04/02/2025');
-    expect(_caption(tester), 'Kỳ bắt đầu ngày 5');
+    expect(_noCaption, findsNothing);
   });
 
   testWidgets("Tuần follows the household's first day of the week, and "
@@ -745,7 +743,7 @@ void main() {
     expect(find.byKey(const ValueKey('reports-range-period')), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('reports-range-year')));
     expect(_range(tester), '05/01/2026 – 04/01/2027');
-    expect(_caption(tester), 'Năm 2026');
+    expect(_noCaption, findsNothing);
     expect(tester.widget<PeriodCard>(_summary).expense, 395300);
     expect(tester.widget<PeriodCard>(_summary).remainingInPeriod, isFalse);
 

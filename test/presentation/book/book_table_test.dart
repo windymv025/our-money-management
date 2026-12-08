@@ -17,7 +17,7 @@ import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/money_text.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/sync/pending_sync_pill.dart';
 import 'package:our_money/presentation/theme/focus_ring.dart';
 
@@ -92,7 +92,7 @@ void main() {
 
     expect(_table, findsOneWidget);
     expect(find.byType(TransactionRow), findsNothing);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(
       _inTable(
         find.text('Giao dịch · 01/11/2026 – 30/11/2026 · mới nhất trước'),

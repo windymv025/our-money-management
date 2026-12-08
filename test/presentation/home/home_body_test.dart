@@ -24,6 +24,8 @@ import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
+import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/home/home_body.dart';
@@ -108,10 +110,10 @@ void main() {
         find.ancestor(of: line, matching: find.byType(PendingSyncPill)),
         findsOneWidget,
       );
-      // Above the first section, "Kỳ này".
+      // Above the first section, the Period card.
       expect(
         tester.getBottomLeft(find.byType(PendingSyncPill)).dy,
-        lessThan(tester.getTopLeft(find.text(vi.homePeriodHeading)).dy),
+        lessThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
       );
       expect(find.bySemanticsLabel(vi.homePendingSyncCount(2)), findsOneWidget);
 
@@ -214,13 +216,14 @@ void main() {
       await _pumpHome(tester);
 
       expect(find.byType(HomeBody), findsOneWidget);
-      expect(find.text(vi.homePeriodHeading), findsOneWidget);
-      // Periods from day 1; today is 24 Nov 2026 (testNow).
+      // Periods from day 1; today is 24 Nov 2026 (testNow). The first line
+      // of the card is the heading "Kỳ này".
       expect(
-        _inPeriodCard(find.text('01/11/2026 – 30/11/2026')),
+        _inPeriodCard(
+          find.text('Kỳ này · 01/11/2026 – 30/11/2026 · Ngày 24/30'),
+        ),
         findsOneWidget,
       );
-      expect(_inPeriodCard(find.text('Ngày 24/30')), findsOneWidget);
       expect(_inPeriodCard(find.text(vi.homePeriodRemaining)), findsOneWidget);
       expect(_inPeriodCard(find.text(vi.homePeriodIncome)), findsOneWidget);
       expect(_inPeriodCard(find.text(vi.homePeriodExpense)), findsOneWidget);
@@ -228,12 +231,9 @@ void main() {
         _inPeriodCard(find.text(_zero('VND', AppLanguage.vi))),
         findsNWidgets(3),
       );
+      expect(_inPeriodCard(find.text(vi.scopeNoteLine)), findsOneWidget);
       expect(
-        _inPeriodCard(find.text(vi.homePeriodScopeTransfers)),
-        findsOneWidget,
-      );
-      expect(
-        _inPeriodCard(find.text(vi.homePeriodScopePrivateFunds)),
+        _inPeriodCard(find.byKey(const ValueKey('scope-note-info'))),
         findsOneWidget,
       );
     });
@@ -247,10 +247,11 @@ void main() {
       );
 
       expect(
-        _inPeriodCard(find.text('05/11/2026 – 04/12/2026')),
+        _inPeriodCard(
+          find.text('Kỳ này · 05/11/2026 – 04/12/2026 · Ngày 20/30'),
+        ),
         findsOneWidget,
       );
-      expect(_inPeriodCard(find.text('Ngày 20/30')), findsOneWidget);
       expect(
         _inPeriodCard(find.text(_zero('USD', AppLanguage.vi))),
         findsNWidgets(3),
@@ -264,7 +265,9 @@ void main() {
       );
       await pumpShell(tester, households: households);
       expect(
-        _inPeriodCard(find.text('05/11/2026 – 04/12/2026')),
+        _inPeriodCard(
+          find.text('Kỳ này · 05/11/2026 – 04/12/2026 · Ngày 20/30'),
+        ),
         findsOneWidget,
       );
 
@@ -272,11 +275,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        _inPeriodCard(find.text('25/10/2026 – 24/11/2026')),
+        _inPeriodCard(
+          find.text('Kỳ này · 25/10/2026 – 24/11/2026 · Ngày 31/31'),
+        ),
         findsOneWidget,
       );
-      expect(_inPeriodCard(find.text('Ngày 31/31')), findsOneWidget);
-      expect(_inPeriodCard(find.text('05/11/2026 – 04/12/2026')), findsNothing);
+      expect(find.textContaining('05/11/2026'), findsNothing);
     });
 
     testWidgets('in English', (tester) async {
@@ -286,18 +290,86 @@ void main() {
         locale: const Locale('en'),
       );
 
-      expect(find.text(en.homePeriodHeading), findsOneWidget);
       expect(
-        _inPeriodCard(find.text('Nov 5, 2026 – Dec 4, 2026')),
+        _inPeriodCard(
+          find.text('This Period · Nov 5, 2026 – Dec 4, 2026 · Day 20 of 30'),
+        ),
         findsOneWidget,
       );
-      expect(_inPeriodCard(find.text('Day 20 of 30')), findsOneWidget);
       expect(
         _inPeriodCard(find.text(_zero('VND', AppLanguage.en))),
         findsNWidgets(3),
       );
       expect(find.text(en.emptyMoneyAccountsTitle), findsOneWidget);
       expect(find.text(en.homeCreateMoneyAccount), findsOneWidget);
+    });
+
+    testWidgets('the lean card: about 180 tall at 360 × 800, its first line '
+        'the heading "Kỳ này", the tiles without an icon (Story 4.13)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpHome(tester);
+
+      expect(
+        tester.getSize(find.byType(PeriodCard)).height,
+        lessThanOrEqualTo(190),
+      );
+      final eyebrow = find.byKey(const ValueKey('period-card-eyebrow'));
+      expect(
+        tester.getSemantics(eyebrow),
+        isSemantics(
+          isHeader: true,
+          label: 'Kỳ này · 01/11/2026 – 30/11/2026 · Ngày 24/30',
+        ),
+      );
+      // No separate title above the card, no round icon in the tiles.
+      expect(
+        tester.getTopLeft(find.byType(PeriodCard)).dy,
+        lessThan(tester.getTopLeft(eyebrow).dy),
+      );
+      expect(
+        _inPeriodCard(find.byIcon(Symbols.arrow_downward_rounded)),
+        findsNothing,
+      );
+      expect(
+        _inPeriodCard(find.byIcon(Symbols.arrow_upward_rounded)),
+        findsNothing,
+      );
+      expect(
+        _inPeriodCard(find.byIcon(Symbols.calendar_today_rounded)),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the info button of the card opens "Con số này gồm gì" and '
+        'the focus returns to it', (tester) async {
+      await _pumpHome(tester);
+
+      final info = _inPeriodCard(find.byKey(const ValueKey('scope-note-info')));
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(find.text(vi.scopeNoteSheetTitle), findsOneWidget);
+      expect(find.text(vi.scopeNoteFees), findsOneWidget);
+      await tester.tap(find.text(vi.commonClose));
+      await tester.pumpAndSettle();
+      expect(find.text(vi.scopeNoteSheetTitle), findsNothing);
+      expect(tester.widget<IconButton>(info).focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('the lean card holds at 200% text and 320 wide, vi and en', (
+      tester,
+    ) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pumpHome(
+          tester,
+          size: const Size(320, 800),
+          locale: locale,
+          textScale: 2,
+        );
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('the remaining figure is primary, in currency-display', (
@@ -669,10 +741,7 @@ void main() {
         _inPeriodCard(find.text(formatMoney(vnd(9629700), AppLanguage.vi))),
         findsOneWidget,
       );
-      expect(
-        _inPeriodCard(find.text(vi.homePeriodScopeTransfers)),
-        findsOneWidget,
-      );
+      expect(_inPeriodCard(find.text(vi.scopeNoteLine)), findsOneWidget);
     });
 
     testWidgets('a transfer alone leaves both at 0', (tester) async {
@@ -1331,18 +1400,28 @@ void main() {
         'tx-thu',
         'yesterday',
       ]);
+      // One block without a day heading, the rows apart by hairlines.
+      expect(find.byType(DayGroup), findsOneWidget);
+      expect(find.byType(DayGroupHeader), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DayGroup),
+          matching: find.byKey(const ValueKey('day-group-divider')),
+        ),
+        findsNWidgets(4),
+      );
       expect(homeRecentRow('tx-ck-fee'), findsNothing);
       expect(
         find.descendant(
           of: homeRecentRow('now'),
-          matching: find.text('Ví • Minh • Hôm nay, 10:15'),
+          matching: find.text('Ví • Minh • 10:15'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: homeRecentRow('yesterday'),
-          matching: find.textContaining('Hôm qua, 12:00'),
+          matching: find.textContaining('23/11'),
         ),
         findsOneWidget,
       );
@@ -1507,7 +1586,7 @@ void main() {
       // Above the first section.
       expect(
         tester.getBottomLeft(row).dy,
-        lessThan(tester.getTopLeft(find.text(vi.homePeriodHeading)).dy),
+        lessThan(tester.getTopLeft(find.byType(PeriodCard)).dy),
       );
 
       await tester.tap(row);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +13,7 @@ import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/shell/app_top_bar.dart';
 import 'package:our_money/presentation/theme/app_theme.dart';
 
@@ -93,7 +95,7 @@ void main() {
     await _pumpCalendar(tester);
 
     expect(find.byKey(const ValueKey('book-calendar')), findsOneWidget);
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
     // Every day of the period has its cell; 02–04/11 and 05–06/12 none.
     for (
@@ -301,10 +303,10 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('book-period-range'))).data,
       '05/11/2026 – 04/12/2026',
     );
-    expect(find.byType(PeriodCard), findsOneWidget);
+    expect(find.byType(SummaryStrip), findsOneWidget);
     expect(find.byKey(ValueKey('book-day-${bookToday.iso}')), findsOneWidget);
     expect(
-      _top(tester, find.byType(PeriodCard)),
+      _top(tester, find.byType(SummaryStrip)),
       lessThan(_top(tester, find.byKey(ValueKey('book-day-${bookToday.iso}')))),
     );
     semantics.dispose();
@@ -312,7 +314,8 @@ void main() {
 
   testWidgets('an empty day opens at the older day nearest to it; a day '
       'before every group, at the end of the list', (tester) async {
-    await _pumpCalendar(tester);
+    // A short window: the lean rows leave nothing to scroll in a tall one.
+    await _pumpCalendar(tester, size: const Size(360, 520));
 
     await _tapInView(tester, _cell(CalendarDay(2026, 11, 15)));
 
@@ -339,7 +342,7 @@ void main() {
     final bottom = tester.getBottomLeft(lastRow).dy;
     expect(bottom, lessThanOrEqualTo(800));
     // Scrolled down: the Period card is out of view.
-    expect(find.byType(PeriodCard).hitTestable(), findsNothing);
+    expect(find.byType(SummaryStrip).hitTestable(), findsNothing);
   });
 
   testWidgets('a new view from the switcher, "Ngày" again or a new range '
@@ -365,7 +368,7 @@ void main() {
     expect(container.read(bookSelectionProvider).focusDay, isNull);
     await tester.tap(find.byKey(const ValueKey('book-view-day')));
     await tester.pumpAndSettle();
-    expect(find.byType(PeriodCard).hitTestable(), findsOneWidget);
+    expect(find.byType(SummaryStrip).hitTestable(), findsOneWidget);
 
     // "Ngày" again, on the day list opened at a day.
     await tester.tap(find.byKey(const ValueKey('book-view-calendar')));
@@ -409,7 +412,7 @@ void main() {
         summary ? findsOneWidget : findsNothing,
         reason: name,
       );
-      expect(find.byType(PeriodCard), findsOneWidget);
+      expect(find.byType(SummaryStrip), findsOneWidget);
       expect(find.byType(BookPeriodSelector), findsOneWidget);
     }
   });
@@ -514,4 +517,15 @@ void main() {
     expect(find.byType(BookViewSwitcher), findsNothing);
     expect(find.byType(BookPeriodSelector), findsOneWidget);
   });
+  testWidgets('S13 "Lịch" compact light golden: the strip over the grid', (
+    tester,
+  ) async {
+    await _pumpCalendar(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/book_calendar_compact.png',
+      ),
+    );
+  }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
 }

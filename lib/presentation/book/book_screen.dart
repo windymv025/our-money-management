@@ -23,12 +23,13 @@ import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
 import 'package:our_money/presentation/book/book_view_switcher.dart';
 import 'package:our_money/presentation/book/carry_over_row.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/record_button.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/record/open_record_form.dart';
@@ -159,11 +160,12 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
 ///
 /// On compact and medium windows it is S13: at the top the
 /// [BookViewSwitcher] (Ngày · Lịch · Tuần · Tháng · Tổng kết) and the
-/// [BookPeriodSelector], then the [PeriodCard] of the range (its totals
+/// [BookPeriodSelector], then the [SummaryStrip] of the range (its totals
 /// are those of the days), then the view:
 ///
-/// - "Ngày": for each day a [DayGroupHeader] and the [TransactionRow]s of
-///   the day, built lazily as they scroll into view. Opened from a day of
+/// - "Ngày": for each day a [DayGroup] block with its [DayGroupHeader] and
+///   the [TransactionRow]s of the day, the blocks built lazily as they
+///   scroll into view. Opened from a day of
 ///   the calendar, it starts at that day's group (or the older one nearest
 ///   to it), the newer days and the card above it.
 /// - "Lịch": the [BookCalendar].
@@ -181,11 +183,11 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
 /// ([BookFilterBar], Story 4.5) under the selector. While the book is
 /// searched or filtered ([BookView.results]):
 ///
-/// - "Ngày": only the rows of the results, under the card "Tổng của kết
+/// - "Ngày": only the rows of the results, under the strip "Tổng của kết
 ///   quả" ("N Giao dịch khớp", Thu, Chi, Còn lại of the results); no
-///   result: that card at 0 and "Không có Giao dịch khớp." with "Xoá bộ
+///   result: that strip at 0 and "Không có Giao dịch khớp." with "Xoá bộ
 ///   lọc" ([BookNoMatch]).
-/// - S14: the [BookAccountCard] instead of the Period card when the book is
+/// - S14: the [BookAccountCard] instead of the strip when the book is
 ///   filtered on exactly one account (no card otherwise), and the table of
 ///   the results with its strip "Tổng của kết quả".
 /// - The other views are not filtered and have no search or chips; the
@@ -193,7 +195,7 @@ class _BookHeaderActionsState extends ConsumerState<BookHeaderActions> {
 ///
 /// - While the household or the ledger has its first load: the
 ///   [BookSkeleton], never a progress ring.
-/// - A range without transactions: the Period card at 0 and "Kỳ này chưa
+/// - A range without transactions: the strip at 0 and "Kỳ này chưa
 ///   có Giao dịch" ("Khoảng này…" for a range that is not a period), with
 ///   "Ghi Giao dịch" (S11) for a member who may record transactions.
 /// - No household, or one that cannot be read: the book's own empty state.
@@ -260,26 +262,21 @@ class BookBody extends ConsumerWidget {
           );
     final Widget? card;
     if (results == null) {
-      card = PeriodCard(
-        period: view.period,
-        currency: view.currency,
-        language: language,
+      card = SummaryStrip(
         income: view.income,
         expense: view.expense,
-        showDayOfPeriod: view.showsDayOfPeriod,
-        remainingInPeriod: view.kind == ReportRangeKind.period,
-        carryOver: carryOver,
-      );
-    } else if (!expanded) {
-      card = PeriodCard(
-        key: const ValueKey('book-results'),
-        period: view.period,
         currency: view.currency,
         language: language,
+        carryOver: carryOver,
+        inPeriod: view.kind == ReportRangeKind.period,
+      );
+    } else if (!expanded) {
+      card = SummaryStrip(
+        key: const ValueKey('book-results'),
         income: view.resultIncome,
         expense: view.resultExpense,
-        showDayOfPeriod: false,
-        remainingInPeriod: false,
+        currency: view.currency,
+        language: language,
         matchCount: view.resultCount,
       );
     } else {
@@ -485,9 +482,9 @@ class _BookDayListState extends State<_BookDayList> {
     final view = widget.view;
     final days = widget.days;
     final padding = widget.padding;
-    final items = <Object>[
-      for (final day in days) ...[day, ...day.entries],
-    ];
+    // One block per day: a day's rows are built with its block, the days
+    // lazily as they scroll into view.
+    final items = <BookDay>[...days];
     final focus = view.focusDay;
     final anchorDay = focus == null ? -1 : _anchorDayIndex(days, focus);
     final empty = widget.empty;
@@ -509,7 +506,7 @@ class _BookDayListState extends State<_BookDayList> {
         ],
       );
     }
-    final split = items.indexOf(days[anchorDay]);
+    final split = anchorDay;
     return CustomScrollView(
       key: const ValueKey('book-list'),
       controller: _controller,
@@ -533,64 +530,62 @@ class _BookDayListState extends State<_BookDayList> {
     );
   }
 
-  /// The day headings and rows of [items], built lazily.
-  Widget _items(List<Object> items) {
+  /// The blocks of [items] (a [DayGroup] each), built lazily.
+  Widget _items(List<BookDay> items) {
     final view = widget.view;
-    // Where each keyed item is now, so a row keeps its element (and the
-    // focus it gets back from S12) when rows come or go above it.
+    // Where each keyed block is now, so a row keeps its element (and the
+    // focus it gets back from S12) when days come or go above it.
     final indexByKey = <Key, int>{
-      for (final (index, item) in items.indexed) _keyOf(item, index): index,
+      for (final (index, day) in items.indexed) _keyOf(day): index,
     };
     return SliverList.builder(
       itemCount: items.length,
       findChildIndexCallback: (key) => indexByKey[key],
-      itemBuilder: (context, index) => switch (items[index]) {
-        final BookDay day => Padding(
-          key: _keyOf(day, index),
-          padding: const EdgeInsets.only(
-            top: AppSpacing.spaceLg,
-            bottom: AppSpacing.spaceSm,
+      itemBuilder: (context, index) {
+        final day = items[index];
+        return Padding(
+          key: _keyOf(day),
+          padding: const EdgeInsets.only(top: DayGroup.dayGroupGap),
+          child: DayGroup(
+            header: DayGroupHeader(
+              key: ValueKey('book-day-${day.day.iso}'),
+              day: day.day,
+              today: view.today,
+              income: day.income,
+              expense: day.expense,
+              currency: view.currency,
+              language: widget.language,
+              onRecord: widget.canRecord
+                  ? (focus) => unawaited(
+                      openRecordForm(
+                        context,
+                        kind: TransactionKind.expense,
+                        date: day.day,
+                        returnFocus: focus,
+                      ),
+                    )
+                  : null,
+            ),
+            rows: [
+              for (final entry in day.entries)
+                KeyedSubtree(
+                  key: ValueKey('book-row-${entry.transaction.id}'),
+                  child: TransactionRow(
+                    entry: entry,
+                    moment: TransactionRowMoment.time,
+                  ),
+                ),
+            ],
           ),
-          child: DayGroupHeader(
-            day: day.day,
-            today: view.today,
-            income: day.income,
-            expense: day.expense,
-            currency: view.currency,
-            language: widget.language,
-            onRecord: widget.canRecord
-                ? (focus) => unawaited(
-                    openRecordForm(
-                      context,
-                      kind: TransactionKind.expense,
-                      date: day.day,
-                      returnFocus: focus,
-                    ),
-                  )
-                : null,
-          ),
-        ),
-        final BookEntry entry => Padding(
-          key: _keyOf(entry, index),
-          padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-          child: TransactionRow(
-            entry: entry,
-            moment: TransactionRowMoment.time,
-          ),
-        ),
-        _ => const SizedBox.shrink(),
+        );
       },
     );
   }
 
-  static Key _keyOf(Object item, int index) => switch (item) {
-    final BookDay day => ValueKey('book-day-${day.day.iso}'),
-    final BookEntry entry => ValueKey('book-row-${entry.transaction.id}'),
-    _ => ValueKey(index),
-  };
+  static Key _keyOf(BookDay day) => ValueKey('book-group-${day.day.iso}');
 }
 
-/// "Kỳ này chưa có Giao dịch" under the Period card of an empty period
+/// "Kỳ này chưa có Giao dịch" under the strip of an empty period
 /// ("Khoảng này chưa có Giao dịch" unless [inPeriod]), with "Ghi Giao
 /// dịch" (S11, an expense) for a member of [household] who may record
 /// transactions.

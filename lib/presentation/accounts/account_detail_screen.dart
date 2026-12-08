@@ -17,7 +17,6 @@ import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/period/day_format.dart';
 import 'package:our_money/domain/reports/account_detail.dart';
 import 'package:our_money/domain/reports/balances.dart';
-import 'package:our_money/domain/reports/book_days.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
@@ -26,6 +25,7 @@ import 'package:our_money/presentation/accounts/account_type_labels.dart';
 import 'package:our_money/presentation/accounts/private_fund_badge.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
+import 'package:our_money/presentation/book/day_group.dart';
 import 'package:our_money/presentation/book/day_group_header.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -259,9 +259,8 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
             ),
           ),
         );
-        items = [
-          for (final day in view.days) ...[day, ...day.entries],
-        ];
+        // One block per day, with its rows.
+        items = [...view.days];
         RowFocusGroup.maybeOf(context)?.order = [
           for (final day in view.days)
             for (final entry in day.entries) entry.transaction.id,
@@ -372,38 +371,41 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
                 return switch (item) {
                   final AccountDay day => Padding(
                     key: _keyOf(item),
-                    padding: const EdgeInsets.only(
-                      top: AppSpacing.spaceLg,
-                      bottom: AppSpacing.spaceSm,
-                    ),
-                    child: DayGroupHeader(
-                      day: day.day,
-                      today: today,
-                      income: day.totals.inflow,
-                      expense: day.totals.outflow,
-                      closingBalance: day.totals.closingBalance,
-                      currency: account.currency,
-                      language: language,
-                      account: true,
-                      onRecord: canRecord
-                          ? (focus) => unawaited(
-                              openRecordForm(
-                                context,
-                                kind: TransactionKind.expense,
-                                date: day.day,
-                                accountId: account.id,
-                                returnFocus: focus,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  final BookEntry entry => Padding(
-                    key: _keyOf(item),
-                    padding: const EdgeInsets.only(bottom: AppSpacing.spaceSm),
-                    child: TransactionRow(
-                      entry: entry,
-                      moment: TransactionRowMoment.time,
+                    padding: const EdgeInsets.only(top: DayGroup.dayGroupGap),
+                    child: DayGroup(
+                      header: DayGroupHeader(
+                        day: day.day,
+                        today: today,
+                        income: day.totals.inflow,
+                        expense: day.totals.outflow,
+                        closingBalance: day.totals.closingBalance,
+                        currency: account.currency,
+                        language: language,
+                        account: true,
+                        onRecord: canRecord
+                            ? (focus) => unawaited(
+                                openRecordForm(
+                                  context,
+                                  kind: TransactionKind.expense,
+                                  date: day.day,
+                                  accountId: account.id,
+                                  returnFocus: focus,
+                                ),
+                              )
+                            : null,
+                      ),
+                      rows: [
+                        for (final entry in day.entries)
+                          KeyedSubtree(
+                            key: ValueKey(
+                              'account-detail-tx-${entry.transaction.id}',
+                            ),
+                            child: TransactionRow(
+                              entry: entry,
+                              moment: TransactionRowMoment.time,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   final _RangeItem range => Padding(
@@ -423,9 +425,6 @@ class _AccountDetailBodyState extends ConsumerState<AccountDetailBody> {
 
   static Key _keyOf(Object item) => switch (item) {
     final AccountDay day => ValueKey('account-detail-day-${day.day.iso}'),
-    final BookEntry entry => ValueKey(
-      'account-detail-tx-${entry.transaction.id}',
-    ),
     final _RangeItem range => ValueKey(
       'account-detail-row-${range.row.range.first.iso}',
     ),

@@ -9,6 +9,7 @@ import 'package:our_money/domain/household/members_repository.dart';
 import 'package:our_money/domain/transactions/balance_adjustment.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
@@ -684,20 +685,15 @@ void main() {
       );
       expect(container.read(reportsSelectionProvider).excludeAdjustments, true);
       expect(tester.widget<PeriodCard>(_summary).income, 5000000);
-      expect(
-        tester.widget<PeriodCard>(_summary).note,
-        vi.reportsAdjustmentsExcluded,
-      );
+      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
       expect(
         _inside(_summary, find.text(vi.reportsAdjustmentsExcluded)),
         findsOne,
       );
-      // After the two scope lines.
+      // After the scope line.
       expect(
         tester.getTopLeft(_note).dy,
-        greaterThan(
-          tester.getTopLeft(find.text(vi.homePeriodScopePrivateFunds)).dy,
-        ),
+        greaterThan(tester.getTopLeft(find.text(vi.scopeNoteLine)).dy),
       );
       await _tap(tester, _tab(ReportsTab.account));
       await _tap(tester, _income);
@@ -713,7 +709,7 @@ void main() {
       router.go('/book');
       await tester.pumpAndSettle();
       expect(
-        tester.widget<PeriodCard>(find.byType(PeriodCard)).income,
+        tester.widget<SummaryStrip>(find.byType(SummaryStrip)).income,
         5050000,
       );
       router.go('/home');
@@ -805,12 +801,12 @@ void main() {
 
       expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
       expect(_fund(_houseId), findsOneWidget);
-      expect(tester.widget<PeriodCard>(_summary).note, isNotNull);
+      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
 
       // Another range keeps the switch on.
       await _tap(tester, find.byKey(const ValueKey('reports-period-next')));
       expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
-      expect(tester.widget<PeriodCard>(_summary).note, isNotNull);
+      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
       await _tap(tester, find.byKey(const ValueKey('reports-period-previous')));
       expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
 
