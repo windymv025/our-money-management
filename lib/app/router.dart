@@ -25,6 +25,7 @@ import 'package:our_money/presentation/auth/sign_in_screen.dart';
 import 'package:our_money/presentation/auth/sign_out_controller.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/book/transaction_detail.dart';
+import 'package:our_money/presentation/budgets/budget_form_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
@@ -355,6 +356,23 @@ abstract final class AppRoutes {
   static String editRecurring(String id) =>
       '/recurring/edit/${Uri.encodeComponent(id)}';
 
+  /// Path parameter of the category ID under [editBudgetPath].
+  static const String budgetCategoryParameter = 'categoryId';
+
+  /// Path parameter of the period label under [editBudgetPath].
+  static const String budgetPeriodParameter = 'periodLabel';
+
+  /// The route of the budget form (Story 10.1): a root route, outside the
+  /// shell.
+  static const String editBudgetPath =
+      '/budgets/edit/:$budgetCategoryParameter/:$budgetPeriodParameter';
+
+  /// The location of the budget form of category [categoryId] for the period
+  /// labelled [periodLabel]: `/budgets/edit/<category>/<label>`.
+  static String editBudget(String categoryId, String periodLabel) =>
+      '/budgets/edit/${Uri.encodeComponent(categoryId)}'
+      '/${Uri.encodeComponent(periodLabel)}';
+
   /// The trash (S33), under the household.
   static final String trash = AppDestination.trash.path;
 
@@ -405,7 +423,8 @@ abstract final class AppRoutes {
 /// Household & members (S21, with S22 at `/household/members/<uid>`) and
 /// Settings (S34), Money accounts (S24), Funds (S29), Categories (S30),
 /// Household settings (S23), the templates (S31), the recurring
-/// transactions (S32) and the trash (S33) have their screens; any other
+/// transactions (S32) and the trash (S33) have their screens; the budget
+/// form (Story 10.1) is a root route at [AppRoutes.editBudget]; any other
 /// destination shows its empty state until its feature exists.
 /// S25 (the money account form, funds included) is a root route, outside
 /// the shell, at
@@ -530,6 +549,13 @@ List<RouteBase> appRoutes() => [
     path: AppRoutes.editRecurringPath,
     builder: (_, state) => RecurringFormScreen(
       ruleId: state.pathParameters[AppRoutes.recurringIdParameter],
+    ),
+  ),
+  GoRoute(
+    path: AppRoutes.editBudgetPath,
+    builder: (_, state) => BudgetFormScreen(
+      categoryId: state.pathParameters[AppRoutes.budgetCategoryParameter]!,
+      periodLabel: state.pathParameters[AppRoutes.budgetPeriodParameter]!,
     ),
   ),
   GoRoute(

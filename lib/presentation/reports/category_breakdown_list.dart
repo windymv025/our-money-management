@@ -71,6 +71,7 @@ class CategoryBreakdownList extends StatefulWidget {
     required this.emptyText,
     this.iconKeyOf,
     this.resetKey,
+    this.onTrend,
   });
 
   /// The rows shown.
@@ -97,6 +98,11 @@ class CategoryBreakdownList extends StatefulWidget {
 
   /// Every row collapses when it changes.
   final Object? resetKey;
+
+  /// Opens the trend of a top-level category (Story 10.3): "Xem xu hướng"
+  /// under its row (under its lines while it is open, and always for a row
+  /// without lines), none under a row of an account. `null`: no button.
+  final void Function(String categoryId)? onTrend;
 
   @override
   State<CategoryBreakdownList> createState() => CategoryBreakdownListState();
@@ -223,6 +229,36 @@ class CategoryBreakdownListState extends State<CategoryBreakdownList> {
                           language: widget.language,
                           stacked: stacked,
                         ),
+                    if (widget.onTrend case final onTrend?
+                        when !row.isAccount &&
+                            (row.children.isEmpty ||
+                                _open.contains(row.categoryId)))
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: AppSpacing.spaceSm + subcategoryIndent,
+                          ),
+                          child: Semantics(
+                            container: true,
+                            button: true,
+                            label: AppLocalizations.of(context)
+                                .trendViewCategorySpoken(
+                                  widget.nameOf(row.categoryId),
+                                ),
+                            excludeSemantics: true,
+                            onTap: () => onTrend(row.categoryId),
+                            child: TextButton.icon(
+                              key: ValueKey('reports-trend-${row.categoryId}'),
+                              onPressed: () => onTrend(row.categoryId),
+                              icon: const Icon(Symbols.trending_up_rounded),
+                              label: Text(
+                                AppLocalizations.of(context).trendViewCategory,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ],
               ),

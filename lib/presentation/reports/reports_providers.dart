@@ -34,6 +34,36 @@ enum ReportsTab {
   creator,
 }
 
+/// The top tabs of the reports (DESIGN `primary-tabs`), in order.
+enum ReportsPrimaryTab {
+  /// "Báo cáo": the breakdowns.
+  report,
+
+  /// "Xu hướng": Thu, Chi and Còn lại over 6 periods (Story 10.3).
+  trend,
+
+  /// "Ngân sách" (Story 10.1).
+  budget,
+}
+
+/// The top tab of the reports in this session: "Báo cáo" by default. Back to
+/// it when another household opens. Kept while the app runs, never stored;
+/// the story "after an import" sets it to the budget tab to open it.
+@Riverpod(keepAlive: true)
+class ReportsPrimary extends _$ReportsPrimary {
+  @override
+  ReportsPrimaryTab build() {
+    ref.watch(
+      currentHouseholdProvider.select((household) => household.value?.id),
+    );
+    return ReportsPrimaryTab.report;
+  }
+
+  /// Shows [tab].
+  // ignore: use_setters_to_change_properties
+  void select(ReportsPrimaryTab tab) => state = tab;
+}
+
 /// What the user chose to see in the reports during this session: the
 /// [kind] of range and a day it holds ([anchor], today when `null`), or the
 /// [custom] range, the breakdown [tab], whether it shows the expense or

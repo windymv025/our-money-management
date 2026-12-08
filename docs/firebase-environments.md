@@ -583,9 +583,10 @@ listener and timer. Screens and reports will read only this store.
 
 - **Channels:** delta listeners, `households/{hid}/accounts`,
   `/transactions`, `/account_groups`, `/categories`, `/history`,
-  `/templates` and `/recurring_rules` (shared book; groups since Story 3.4,
-  categories since Story 3.6, the edit history since Story 3.12,
-  transaction templates since Story 3.14, recurring rules since Story 8.1),
+  `/templates`, `/recurring_rules` and `/budgets` (shared book; groups since
+  Story 3.4, categories since Story 3.6, the edit history since Story 3.12,
+  transaction templates since Story 3.14, recurring rules since Story 8.1,
+  budgets since Story 10.1),
   and `households/{hid}/private/{membershipId}/` `accounts`,
   `transactions`, `transfer_sides`, `history`, `templates` and
   `recurring_rules` (the signed-in member's private zone). No `limit`. An edit history entry's
@@ -973,6 +974,48 @@ lists them, the form is a root route (`/recurring/new`,
   (`permission-denied`, which the sync ignores), so those channels never load
   and the ledger stays on its first load. `dev` gets it with the pipeline
   (`local_ci.sh deploy-dev`); `prod` only on purpose (Ask Vuong).
+
+## Budgets (Story 10.1)
+
+Binding decisions: spine AD-3, AD-6, AD-12, AD-20; Epic 10 technical
+decisions. A budget (Ngân sách) is the spending limit of one expense
+category for one period. Story 10.1 only sets and shows the limits; the
+comparison with the real spend and the trends are Stories 10.2 and 10.3.
+Budgets are written only through `LedgerWriter` (a `BudgetChange`, in the
+outbox, shown at once by the optimistic layer), read through one sync channel
+(`sharedBudgets`) and never queried by a screen. They are not in the JSON
+export or import. The "Ngân sách" tab of the reports lists them; the form is
+a root route (`/budgets/edit/<category id>/<period label>`).
+
+- **Collection:** `households/{hid}/budgets/{id}` (shared book only; no
+  private zone). The ID is a UUID v5 of the category ID and the period label
+  (`budgetId`), so two devices that set the same pair write one document.
+- **Fields:** `id`, `category_id` (an expense category), `period_label`
+  (`YYYY-MM` of the month that holds the first day of the period), `amount`
+  (an int above 0 in minor units) and `currency` (the household's main
+  currency), `deleted_at`, `created_by`, `created_at` and the write protocol
+  fields. The DTO keeps fields it does not know. Changing the period start
+  day moves the period boundaries but not the labels, so saved limits stay.
+- **Never stored:** the limit a period without a budget of its own shows. It
+  is the limit of the nearest earlier label (`effectiveBudget`), computed on
+  read and marked "Sao từ Kỳ trước"; what is left or overspent never carries
+  over. A budget of a deleted category stays and is ignored by the screens.
+- **Who writes:** the owner only (`isHouseholdOwner(hid)`), as for
+  categories; every active member reads. Delete is soft (`deleted_at`); a real
+  delete is refused.
+- **Rules:** create `isHouseholdOwner(hid) && stampedWrite() &&
+  validCreate(id, ['create']) && validBudgetContent()`; update
+  `isHouseholdOwner(hid) && stampedWrite() && validChange(false) &&
+  validBudgetContent()`. `validBudgetContent` checks the category ID, the
+  `YYYY-MM` label, the amount (int above 0) and the currency. No other
+  document is read, so a budget costs the 3 base lookups. Tests:
+  `test/rules/ledger.test.ts` (the role table and `budgets (Story 10.1)`).
+- **Deploy:** the `firestore:rules` deploy with the `budgets` rule must reach a
+  project before (or with) an app build that has the `sharedBudgets`
+  channel: without the rule the listener is refused (`permission-denied`,
+  which the sync ignores), so that channel never loads and the ledger stays
+  on its first load. `dev` gets it with the pipeline (`local_ci.sh
+  deploy-dev`); `prod` only on purpose (Ask Vuong).
 
 ## Recurring occurrences (Story 8.2)
 
