@@ -69,7 +69,7 @@ Mốc cửa sổ theo lớp kích thước Material 3 (cùng số với DESIGN.m
 - `{components.top-app-bar}`: `{components.household-switcher}` (*Nhà Minh ▾*) + `{components.role-chip}`; căn cuối là hành động của màn (icon) và cuối cùng nút **⚙ "Hộ và Cài đặt"** trên mọi màn gốc của tab (Story 4.19). Một switcher duy nhất.
 - `{components.bottom-nav}`: **Trang chủ · Sổ · [+] · Báo cáo · Tài khoản** (*Home · Book · [+] · Reports · Accounts*; Vuong chốt 08/12/2026, theo Money Manager; đóng phần nhãn thanh dưới của UX-Q5). Nút giữa là `{components.fab-record}`. Người xem: 4 ô, không có [+].
 - Tab **Tài khoản** là S24, trên cùng có `{components.segmented-tabs}` **Tài khoản tiền · Quỹ** (Quỹ = nội dung S29). Mọi Vai trò thấy tab này (Người xem chỉ đọc).
-- Nút **⚙** mở hub **Hộ và Cài đặt** (S20), thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. Hub và các màn con của nó không thuộc tab nào: màn toàn phần có quay lại + tiêu đề, **không** bottom-nav, không [+] `[ASSUMPTION]`. Trong spine này "⚙ › X" là đường tới X qua nút đó. Chọn ⚙ thay ảnh đại diện vì hub chủ yếu là việc của Hộ, không phải của riêng người dùng, và Money Manager cũng dùng biểu tượng bánh răng; chip Vai trò giữ nguyên cạnh switcher. (Trước Story 4.19: tab thứ năm là **Hộ**, hub gồm cả Tài khoản tiền và Quỹ.)
+- Nút **⚙** mở hub **Hộ và Cài đặt** (S20), thứ tự: Thành viên & Lời mời · Cài đặt Hộ · Đám tiệc · Danh mục · Mẫu giao dịch · Giao dịch định kỳ · Thùng rác · Cài đặt. Hub và các màn con của nó không thuộc tab nào: màn toàn phần có quay lại + tiêu đề, **không** bottom-nav, không [+] `[ASSUMPTION]`. Trong spine này "⚙ › X" là đường tới X qua nút đó. Chọn ⚙ thay ảnh đại diện vì hub chủ yếu là việc của Hộ, không phải của riêng người dùng, và Money Manager cũng dùng biểu tượng bánh răng; chip Vai trò giữ nguyên cạnh switcher. (Trước Story 4.19: tab thứ năm là **Hộ**, hub gồm cả Tài khoản tiền và Quỹ.)
 - Modal chồng tối đa một lớp `[ASSUMPTION]`.
 
 **Expanded (web máy tính):**
@@ -157,6 +157,10 @@ Gộp từ 108 dòng khả năng P1 của [ia-closure-v2.md](.working/ia-closure
 | S45 | Ô Cài đặt nhanh "Ghi Chi" | bảng Cài đặt nhanh Android | — | FR-22 | HV-23 |
 | S46 | Lối tắt biểu tượng app: Ghi Chi, Ghi Thu, Chuyển khoản (Android); Ghi Chi, Ghi Thu (bản web đã cài, Android Chrome) | nhấn giữ biểu tượng app; ghim ra màn hình chính | — | FR-21, FR-22 | HV-23 |
 | S47 | Thông báo chung từ OurMoney (đẩy): tin mới, ưu đãi; chạm mở một màn trong danh sách cho phép | thông báo hệ thống, kênh "Thông báo chung"; bật/tắt ở Cài đặt › Thông báo | thông báo trình duyệt (Web Push, mức cố gắng) | FR-61 | §Thông báo chung từ OurMoney |
+| S47 | Đám tiệc: danh sách Sắp tới / Đã qua, tạo, Tra cứu Khách mời, tải file mẫu, Đám tiệc đã xoá | Hộ › Đám tiệc | Events | FR-61, FR-63, FR-64 | §Đám tiệc |
+| S48 | Chi tiết Đám tiệc: Tổng quan (tổng kết, đối chiếu Tiền mừng, biểu đồ) · Chi phí · Khách mời; nhập, xuất Excel | từ S47, nhãn Đám tiệc trên dòng Giao dịch | như mobile, hai cột | FR-61…FR-64 | §Đám tiệc, UJ-7 |
+| S49 | Form Đám tiệc (loại, tên, ngày, địa điểm, dịch vụ, Ngân sách, khoản dự kiến, ghi chú; đã xong; xoá) | từ S47, S48 | hộp thoại | FR-61 | §Đám tiệc |
+| S50 | Form Khách mời, Thêm nhanh | từ S48 tab Khách mời | hộp thoại | FR-63 | §Đám tiệc |
 
 **Nội dung S34 Cài đặt** (một danh sách `{components.settings-row}` từ Story 4.18: mỗi mục một hàng "tên / giá trị hiện tại", chạm mở sheet chọn (expanded: hộp thoại), đổi ngay; công tắc giữ ở cuối hàng; nhóm theo thứ tự): Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại — FR-2) · Ngôn ngữ (FR-43) · Hiển thị: sáng/tối, chủ đề màu, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget (Android) — FR-25, FR-22 · Nhắc ghi sổ (FR-56) · Ghi nhanh (chỉ app Android; Chủ hộ, Người ghi): công tắc "Thông báo ghi nhanh", "Thêm ô vào Cài đặt nhanh" — FR-22, HV-23 · Thông báo (mọi Vai trò; app Android và bản web; Story 12.9): công tắc "Thông báo từ OurMoney" — FR-61, §Thông báo chung từ OurMoney · Xoá gợi ý ghi chú (FR-16) · Dữ liệu: Nhập, Xuất Excel, Xuất JSON (FR-30, FR-31, FR-57) · **Kết nối AI** (S41, FR-58) · Giới thiệu & pháp lý: chính sách bảo mật, rút lại đồng ý (CR-1, CR-2) · **Tài khoản**: email đăng nhập, Đăng xuất (FR-1), Xoá tài khoản (FR-31). Từ Story 4.19 desktop không thêm Templates, Recurring, Trash ở đây nữa (đã có trong hub, L).
 
@@ -246,7 +250,7 @@ Hành vi. Đặc tả hình ảnh ở `DESIGN.md` › Components. Mọi thành p
 | Hàng Mẫu (`{components.template-chip}`) | Home | Cuộn ngang (có nút ‹ › trên expanded). Mỗi chip: tên Mẫu + dòng phụ "số tiền · Tài khoản tiền" (bỏ số tiền khi Mẫu không có). Chạm Mẫu → S11 đã điền sẵn, tiêu điểm ở ô số tiền. Mẫu có sẵn số tiền → Lưu bật ngay. *Sửa* → S31. Ẩn với Người xem. Mẫu dùng Quỹ riêng chỉ hiện cho chủ Quỹ (FR-13). |
 | `{components.amount-input}` + `{components.keypad-key}` | S11, Điều chỉnh số dư, Ngân sách, tỷ giá | §Interaction › Ô số tiền; §S11. |
 | `{components.book-toolbar}` | Sổ, S14 | (Story 4.14.) Đầu Sổ ghim khi cuộn: compact/medium hàng 1 bộ chuyển cách xem, hàng 2 khoảng + 🔍 (đọc "Tìm Giao dịch") + Bộ lọc (đọc "Bộ lọc" / "Bộ lọc, đang lọc 2 điều kiện"), hàng 3 `summary-strip`. 🔍 mở ô tìm thành một hàng dưới hàng 2, nhận tiêu điểm; ✕ trong ô xoá chữ; "Đóng tìm" hoặc Back đóng ô và bỏ từ khoá. Bộ lọc mở sheet "Bộ lọc" liệt kê sáu trường theo thứ tự dưới đây (mỗi hàng "tên · giá trị" mở đúng menu chọn của trường) + "Xoá bộ lọc", "Xong". Chip chỉ hiện cho trường đang lọc, mỗi chip có ✕. Cao hơn 40% cửa sổ (chữ lớn, màn ngang) thì không ghim `[ASSUMPTION]`. Expanded: một hàng khoảng · ô tìm · "Bộ lọc (n)" (mở popover cùng sáu trường) · nút đầu trang (Story 4.11). |
-| `{components.filter-chip}` / `{components.filter-chip-active}` | Sổ, S14 | Từ Story 4.14 chỉ chip đang lọc hiện trên màn; các trường chưa lọc nằm trong sheet / popover Bộ lọc. Trường lọc, đúng thứ tự: Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ"), Danh mục, Người tạo, Tag, Loại, Khoảng thời gian (mặc định "Cả Kỳ") (FR-25). Không có chip Quỹ. Chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng. AND giữa các chip. |
+| `{components.filter-chip}` / `{components.filter-chip-active}` | Sổ, S14 | Từ Story 4.14 chỉ chip đang lọc hiện trên màn; các trường chưa lọc nằm trong sheet / popover Bộ lọc. Trường lọc, đúng thứ tự: Tài khoản tiền (chọn nhiều, hoặc theo loại, ví dụ "Mọi Quỹ"), Danh mục, Người tạo, Tag, Đám tiệc (FR-62), Loại, Khoảng thời gian (mặc định "Cả Kỳ") (FR-25). Không có chip Quỹ. Chip là nút mở menu chọn nhiều; chip đang lọc có nút ✕ riêng. AND giữa các chip. |
 | "Tổng của kết quả" | Sổ (`{components.summary-strip}` trong đầu ghim), S14 (dải trên hàng tiêu đề của `{components.book-table}`, Story 4.14) | Khi có tìm/lọc: "N Giao dịch khớp" + Thu, Chi, Còn lại của kết quả (không gồm Carry-over) + "Chọn tất cả kết quả" (FR-52) + chú thích phạm vi. Thông báo "N Giao dịch khớp" sau khi bộ lọc ổn định. |
 | `{components.batch-action-bar}` | Sổ, S14 | Hiện khi ≥ 1 dòng được chọn: "Đã chọn N" + Đổi ngày · Ghi chú · Tài khoản tiền · Danh mục · Tag · Xoá. Compact: thay chỗ bottom-nav, hai hàng (✕ + "Đã chọn N" / sáu hành động). Thông báo "Đã chọn N" khi số đổi. HV-7. |
 | `{components.checkbox}` | Chế độ chọn nhiều, cột chọn S14 | Ô chọn bị tắt (Chuyển khoản vào/ra Quỹ riêng của người khác, FR-52) vẫn nhận tiêu điểm và đọc lý do; lý do cũng hiện dưới meta của dòng: "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Lan" (*Can't batch edit a transfer with Lan's private fund*). |
@@ -280,7 +284,7 @@ Mở từ [+], nút ghi nhanh, hàng Mẫu, tiêu đề ngày (Sổ › Ngày, S
 | Tài khoản tiền | `{components.picker-sheet}` theo nhóm, mỗi hàng tên + Số dư; Quỹ trong nhóm của nó; không có trường Quỹ. Đã ẩn / đã lưu trữ / đã xoá không có (FR-7, FR-13). Chỉ ở **Đích** của Chuyển khoản: nhóm cuối "Quỹ riêng của Thành viên khác", mỗi Thành viên có Quỹ riêng một hàng "Quỹ riêng của Lan", dòng phụ "Ẩn tên Quỹ và Số dư" (HV-17). Ở Đích, Tài khoản tiền đang là Nguồn vẫn có trong danh sách nhưng tắt, đọc lý do "Đang là Nguồn" `[ASSUMPTION câu chữ]`. Picker đóng bằng nút "Đóng", scrim hoặc Back. |
 | Ngày giờ | `{components.date-time-field}`: mặc định bây giờ; mở từ tiêu đề ngày: ngày đó (`occurred_on`) + giờ phút hiện tại (chỉ để sắp xếp); ‹ › lùi/tiến một ngày; chạm giá trị mở bộ chọn của hệ thống. |
 | Ghi chú | `{components.text-field}` nhiều dòng + `{components.note-suggestion}` (HV-16). ↑/↓ chọn gợi ý, Enter điền, Esc đóng danh sách. |
-| Tag, Ảnh | `{components.input-chip}` thu gọn cạnh nhau, một chạm để mở; không tính vào 3 thao tác. Ảnh: `{components.photo-thumb}` (HV-12). |
+| Tag, Ảnh, Đám tiệc | `{components.input-chip}` thu gọn cạnh nhau, một chạm để mở; không tính vào 3 thao tác. Ảnh: `{components.photo-thumb}` (HV-12). Đám tiệc chỉ ở tab Thu, Chi; picker và hành vi ở §Đám tiệc (FR-62). |
 | Trường điều kiện | `{components.collapsible-field}` mặc định thu gọn, có dòng tóm tắt: **Trả góp** (khi Tài khoản tiền là thẻ tín dụng, HV-1); **Tỷ giá** (khi Tài khoản tiền dùng Tiền tệ phụ, HV-4); **Phí** (tab Chuyển khoản: ô "Số tiền phí" là ô số tiền thường, không mở bàn phím số riêng của form; ô "Danh mục phí" mặc định "Phí" theo FR-14, đổi được tại đây; dòng chú thích "Ghi là khoản Chi của <Nguồn>"; dòng tóm tắt khi thu gọn "Phí 3.300 ₫ · Phí"); **Số tiền đích** (Chuyển khoản khác tiền tệ, HV-4). Mở trường không đổi tiêu điểm khỏi trường đang gõ. |
 | ⇄ | `{components.swap-button}`: §Interaction › Đổi chiều. |
 | Lưu | Nhãn ghi số tiền đã hiểu "Lưu · 392.000 ₫". Thanh Lưu dính đáy trong tầm ngón cái; khi bàn phím số đang mở, thanh nằm ngay trên bàn phím. Sau Lưu: form đóng, `{components.snackbar}` + thông báo (§Accessibility Floor › Tiêu điểm), dòng mới có pill nếu offline. |
@@ -524,6 +528,20 @@ Lan, Người ghi, điện thoại.
 
 Ngoại lệ: Lan muốn đổi số tiền chỉ một lần → "Sửa lần này" (FR-17), chuỗi không đổi. Bỏ qua cũng làm được từ dòng "Sắp tới" trong Sổ khi cách hiện là "từ đầu Kỳ" `[ASSUMPTION]`.
 
+### UJ-7. Minh và Lan lo đám cưới em gái Lan.
+
+Minh (Chủ hộ, laptop), Lan (Người ghi, iPhone web). Thêm 08/12/2026.
+
+1. Minh: Hộ › Đám tiệc (S47) → "Tạo Đám tiệc" (S49): loại Cưới, tên "Cưới Hà", 20/03/2027, nhà hàng Hoa Sen, Ngân sách 250.000.000 ₫, ba khoản dự kiến → Lưu.
+2. Lan trả cọc nhà hàng: S11 tab Chi, 30.000.000 ₫, Danh mục "Hiếu hỉ › Nhà hàng" `[ASSUMPTION: tên Danh mục minh hoạ]`, chip Đám tiệc → "Cưới Hà" → Lưu. Dòng trong Sổ có nhãn "Cưới Hà".
+3. Minh: S48 › ⋮ › "Tải file mẫu" → điền 180 Khách mời trong Excel → ⋮ › "Nhập từ Excel" → xem trước báo 2 dòng lỗi (thiếu họ tên) → sửa file, chọn lại → "Nhập 180 Khách mời" → xong.
+4. Tối đám cưới: Lan mở S48 › Khách mời › "Thêm Khách mời" → Thêm nhanh: gõ tên, Tiền mừng, chạm quan hệ, "Lưu và thêm tiếp" cho từng phong bì; khách đã có trong danh sách thì chạm hàng, sửa Tiền mừng, Có đến.
+5. Sáng hôm sau: Tổng quan báo chênh giữa danh sách và sổ → "Ghi phần chênh vào sổ" → hai khoản Thu "Tiền mừng": tiền mặt vào Tiền mặt, chuyển khoản vào Techcombank.
+6. **Cao trào:** Tổng quan: Đã chi 236.000.000 ₫ (còn 14.000.000 ₫ so với Ngân sách), Tiền mừng 268.000.000 ₫, **Lời 32.000.000 ₫**; biểu đồ Chi theo Danh mục và Tiền mừng theo quan hệ.
+7. Minh: Báo cáo tháng 3 › "Đám tiệc: Không tính Đám tiệc" để xem chi tiêu thường ngày; S48 › ⋮ › "Xuất Excel" gửi bố mẹ.
+
+Ngoại lệ: mất mạng ở bước 3 → nút Nhập tắt "Cần mạng để nhập file"; bước 4 vẫn chạy offline (dòng chờ đồng bộ). Sáu tháng sau bạn của Hà mời cưới → Lan dùng Tra cứu Khách mời ở S47.
+
 ## Quyền riêng tư Quỹ riêng trên mọi bề mặt
 
 Mô hình hiện hành (FR-13) **thay** mọi quyết định cũ về che tên Quỹ trên dòng Thu/Chi. Chủ Quỹ thấy Quỹ riêng như mọi Tài khoản tiền: Số dư của nó vào tổng nhóm, tổng Số dư và tài sản ròng của **chính người đó**, và Thu/Chi bên trong vào Period card, tổng Sổ, Báo cáo, Ngân sách của chính người đó. Chỉ Quỹ riêng của **người khác** bị loại; chú thích "Không gồm Quỹ riêng của người khác" vẫn luôn hiện. "Người khác" gồm **cả Chủ hộ**.
@@ -553,6 +571,7 @@ Mô hình hiện hành (FR-13) **thay** mọi quyết định cũ về che tên 
 | Nhắc, thông báo, widget | — | Tên Quỹ, số tiền |
 | Quỹ riêng lưu trữ ẩn danh (chủ đã rời Hộ / xoá tài khoản) | Như mọi Quỹ riêng của người khác; không còn trong bộ chọn Đích | Không ai, kể cả Chủ hộ |
 | Kết nối AI (MCP) của người khác | Chuyển khoản tới/từ Quỹ riêng của Lan: "Quỹ riêng của Lan" | Tên Quỹ, Số dư, Thu/Chi bên trong; đề xuất của Lan |
+| Đám tiệc (S47, S48, xuất Excel Đám tiệc) | Đám tiệc, Khách mời, khoản Chi/Thu gắn Đám tiệc ở sổ chung; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện trên tổng kết | Khoản Chi/Thu gắn Đám tiệc trong Quỹ riêng của người khác (không dòng, không cộng vào tổng) |
 
 ## Kết nối AI
 
@@ -578,6 +597,37 @@ Story 12.9, FR-61, AD-29; quyết định của chủ sản phẩm, 08/12/2026. 
 | Nội dung | Chữ thường (không HTML, không Markdown, không link); tiêu đề ≤ 60, nội dung ≤ 160, nhãn CTA ≤ 24 ký tự; quá dài hoặc sai → không hiện banner (không hiện nửa vời). Tiếng Anh chưa có → dùng tiếng Việt. Xuống dòng ở cỡ chữ 200% và màn 360, không cắt. |
 | Trình đọc màn hình | Banner là một vùng, đọc "Thông báo từ OurMoney. <tiêu đề>. <nội dung>"; CTA là nút theo nhãn; ✕ đọc "Ẩn thông báo". Không phải live region (không ngắt lời khi banner hiện) `[ASSUMPTION]`. Sau ✕, tiêu điểm sang phần kế tiếp ("Ghi nhanh"). Vùng chạm ✕ và CTA ≥ 48. |
 | Thống kê | Chỉ khi đã đồng ý (CR-1); chỉ mang mã thông báo: banner hiện, bị đóng, CTA được chạm, thông báo đẩy được mở. |
+## Đám tiệc
+
+Thêm 08/12/2026 (FR-61…FR-64, [sprint-change-proposal-2026-12-08-party-book.md](../../sprint-change-proposal-2026-12-08-party-book.md)). Không theo Money Manager (MM không có tính năng này). Không thêm tab thứ năm: lối vào là một mục trong hub Hộ (desktop: một mục sidebar), cộng nhãn Đám tiệc trên dòng Giao dịch và ô Đám tiệc ở S11.
+
+**Lối vào.** Hộ › Đám tiệc (S47); desktop: sidebar "Events" giữa Funds và Categories `[ASSUMPTION]`. Từ dòng Giao dịch có `{components.event-chip}` (Sổ, S12, S14) chạm nhãn → S48. Không có thẻ Đám tiệc trên Home (giữ Home gọn) `[ASSUMPTION]`.
+
+**S47 Danh sách Đám tiệc.** Thanh trên: tiêu đề "Đám tiệc" + nút tìm (Tra cứu Khách mời). Hai nhóm: **Sắp tới** (ngày gần nhất trước) và **Đã qua / Đã xong** (mới nhất trước). Mỗi hàng `{components.event-card}`. Nút chính "Tạo Đám tiệc" (Chủ hộ, Người ghi; Người xem không có). Menu ⋮: "Tải file Excel mẫu", "Đám tiệc đã xoá". Trống: `{components.empty-state}` "Chưa có Đám tiệc nào." + "Ghi chi phí và Tiền mừng của đám cưới, thôi nôi, tân gia… ở một chỗ." + "Tạo Đám tiệc".
+
+**Tra cứu Khách mời** (trong S47): ô tìm theo tên; mỗi kết quả "Nguyễn Văn An · Bạn chú rể — mừng 500.000 ₫ ở Cưới Hà (20/03/2027)"; chạm mở S48 tab Khách mời đã lọc tên đó. Chỉ tìm Khách mời của Đám tiệc chưa xoá.
+
+**S49 Form Đám tiệc** (màn sửa toàn phần, ẩn bottom-nav; expanded: hộp thoại 560): Loại (chip gợi ý + "Loại khác…" gõ tên) → Tên (gợi ý "<Loại> <tên người>" khi để trống `[ASSUMPTION]`) → Ngày tổ chức (một ngày; "Thêm ngày kết thúc" cho đám nhiều ngày) → Địa điểm → Dịch vụ nhận tiệc và liên hệ (nhiều dòng) → Ngân sách dự kiến (`{components.amount-input}` không bàn phím số riêng, theo Tiền chính) → Khoản dự kiến (danh sách thu gọn: tên, Danh mục, số tiền; "Thêm khoản") → Ghi chú. Lưu offline được. Sửa: cuối form có "Đánh dấu đã xong" / "Mở lại" và "Xoá Đám tiệc" (`{components.confirm-dialog}`: "Xoá Đám tiệc Cưới Hà? 12 Giao dịch đã gắn vẫn ở lại Sổ. Khôi phục được trong 30 ngày.").
+
+**S48 Chi tiết Đám tiệc** (màn con, giữ bottom-nav tab Hộ). Thanh trên: quay lại + tên Đám tiệc + menu ⋮ (Sửa, Nhập từ Excel, Xuất Excel, Tải file mẫu). Đầu màn: loại, ngày, trạng thái, địa điểm (một dòng, chạm mở đủ thông tin). `{components.primary-tabs}` **Tổng quan · Chi phí · Khách mời** `[ASSUMPTION]`:
+- **Tổng quan:** `{components.event-summary}` (Ngân sách, Đã chi, Còn lại hoặc Vượt, Tiền mừng đã ghi sổ, Lời/Lỗ, số Khách mời, số người dự); dòng đối chiếu Tiền mừng khi danh sách Khách mời lệch sổ: "Danh sách Khách mời: 268.000.000 ₫ · Đã ghi sổ: 250.000.000 ₫ · Chênh 18.000.000 ₫" + "Ghi phần chênh vào sổ" (mở S11 tab Thu với Đám tiệc đã chọn, số tiền chênh, Danh mục Thu đã dùng lần trước cho Tiền mừng của Đám tiệc này — lần đầu để trống; Chủ hộ có thêm "Tạo Danh mục Tiền mừng" trong picker khi Hộ chưa có `[ASSUMPTION]`; có hình thức nhận thì hỏi "Tiền mặt 12.000.000 ₫ · Chuyển khoản 6.000.000 ₫" để ghi hai khoản). Rồi ba `{components.chart-frame}`: Chi theo Danh mục (donut, bảng màu biểu đồ), Ngân sách so với thực chi theo khoản dự kiến (`{components.budget-bar}`, chỉ khi có khoản dự kiến), Tiền mừng theo quan hệ (thanh ngang, nhãn "Bạn chú rể · 42 người · 31.500.000 ₫"). Mỗi biểu đồ có dòng tóm tắt bằng chữ và bảng số liệu đọc được bằng trình đọc màn hình.
+- **Chi phí:** danh sách Giao dịch gắn Đám tiệc (cùng `{components.transaction-row}` của Sổ, nhóm theo ngày, gồm cả Thu), tổng Thu/Chi trên đầu; khoản dự kiến chưa có Giao dịch hiện thành hàng mờ "Dự kiến · 120.000.000 ₫" với nút "Ghi vào sổ". Nút "Ghi khoản chi" mở S11 tab Chi với Đám tiệc đã chọn.
+- **Khách mời:** dải tóm tắt (N Khách mời · M người dự · tổng Tiền mừng); ô tìm; `{components.filter-chip}` Quan hệ, Có đến; sắp xếp (Tên · Tiền mừng · Quan hệ · Mới thêm); danh sách `{components.guest-row}` (cuộn ảo hoá, 1.000 hàng vẫn mượt). Nút "Thêm Khách mời" mở S50. Chạm hàng mở S50 để sửa; nhấn giữ hàng (hoặc menu ⋮ trên hàng ở expanded): Xoá, có Hoàn tác 5 giây.
+- Expanded: ba tab thành hai cột (Tổng quan bên trái; Chi phí và Khách mời là tab bên phải); danh sách Khách mời là bảng (Họ tên, Quan hệ, Tiền mừng, Đi cùng, Có đến, Hình thức, Ghi chú) sắp xếp theo tiêu đề cột.
+
+**S50 Form Khách mời** (bottom-sheet; expanded: hộp thoại): Họ tên (gợi ý từ Khách mời các Đám tiệc trước, kèm "đã mừng 500.000 ₫ ở Cưới Hà") → Quan hệ (chip gợi ý theo loại Đám tiệc + quan hệ đã dùng + "Khác…") → Tiền mừng (ô số tiền, phím `000`) → Số người đi cùng (− 0 +) → Có đến (Có · Không · Chưa rõ, mặc định Chưa rõ trước ngày tổ chức, Có từ ngày tổ chức `[ASSUMPTION]`) → Hình thức nhận (Tiền mặt · Chuyển khoản · bỏ trống) → Ghi chú. **Thêm nhanh:** nút chính "Lưu và thêm tiếp" giữ sheet mở, xoá các ô, giữ quan hệ vừa chọn, đặt tiêu điểm vào Họ tên, đọc "Đã thêm <tên>"; nút phụ "Lưu". Trùng tên trong cùng Đám tiệc → dòng cảnh báo "Đã có Nguyễn Văn An trong danh sách" nhưng vẫn lưu được (hai người trùng tên là chuyện thường).
+
+**Nhập Excel vào Đám tiệc** (từ menu ⋮ của S48 và của S47 khi chọn Đám tiệc đích; cùng bố cục, trạng thái và lỗi của S35, §State › Nhập): "Tải file mẫu" → chọn file → xem trước hai phần **Khách mời** và **Chi phí**: số dòng hợp lệ, từng dòng lỗi kèm lý do (thiếu họ tên, Tiền mừng không đọc được, Số người đi cùng âm, ngày sai, Tài khoản tiền không có hoặc không được dùng), quan hệ mới sẽ thêm, Danh mục và Tài khoản tiền chưa khớp (ánh xạ như S35), số dòng trùng sẽ bỏ qua → "Nhập N Khách mời và M khoản Chi" → tiến độ → kết thúc: số đã nhập + "Hoàn tác lần nhập này". Cần mạng (nút tắt kèm "Cần mạng để nhập file"). Chỉ Chủ hộ và Người ghi.
+
+**Xuất Excel Đám tiệc** (menu ⋮ S48, mọi Vai trò): file `<tên Đám tiệc>.xlsx` gồm sheet Tổng kết, Khách mời, Chi phí (cùng cột với file mẫu, nhập lại được); chỉ chứa Giao dịch người xuất thấy (FR-13). Tạo trên máy, chạy offline.
+
+**S11 và Sổ.** S11 thêm `{components.input-chip}` "Đám tiệc" cạnh Tag, Ảnh (tab Thu, Chi; không có ở tab Chuyển khoản) → picker danh sách Đám tiệc chưa xoá: Sắp tới trước, rồi 5 Đám tiệc gần nhất, có ô tìm; chip khi có giá trị: "Đám tiệc · Cưới Hà". Sổ và S14: chip lọc **Đám tiệc** sau Tag (chọn nhiều). S16: bộ lọc Đám tiệc ở thanh dưới `{components.period-selector}`: "Đám tiệc: Tất cả" / một Đám tiệc / "Không tính Đám tiệc"; khi lọc khác Tất cả, chú thích phạm vi ghi rõ ("Không gồm 18 Giao dịch của Đám tiệc").
+
+**Quyền.** Chủ hộ, Người ghi: tạo, sửa, xoá Đám tiệc và Khách mời, nhập file. Người ghi tạm khoá, Người xem: chỉ xem, xuất; không có nút tạo/sửa/xoá (ẩn, không mờ, như §State).
+
+**Riêng tư.** Khoản Chi gắn Đám tiệc trả từ Quỹ riêng của Lan: Lan thấy trong S48 và tổng; người khác không thấy dòng đó và tổng không gồm nó; S48 luôn có chú thích "Không gồm Quỹ riêng của người khác". Danh sách Khách mời cả Hộ thấy.
+
+**Offline.** Tạo, sửa Đám tiệc, Khách mời, Thêm nhanh: ghi vào outbox như mọi lần ghi, dòng có `{components.pending-pill}`. Nhập file cần mạng. Tải file mẫu, xuất chạy offline.
 
 ## Đăng nhập và tài khoản
 
@@ -832,6 +882,8 @@ Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến 
 25. ~~**UX-Q25 — Phí chuyển khoản trong Sổ.**~~ Đã đóng (mockup được duyệt 25/11/2026: Home, Sổ mobile, bảng S14): một dòng Chuyển khoản có dòng phụ "Phí −3.300 ₫" dưới số tiền, không có dòng Chi "Phí" riêng; phí vẫn vào tổng Chi ngày, thẻ theo Tài khoản tiền và Danh mục "Phí" ở Báo cáo.
 26. ~~**UX-Q26 — Bảng màu biểu đồ** (= DESIGN O-3).~~ Đã đóng (người dùng, 25/11/2026): V1 "Rực rỡ, không cam" — `{colors.chart-1}`..`{colors.chart-8}` theo thứ tự Danh mục, `{colors.chart-line}`, có cặp `-dark`; không amber. Chi tiết và giới hạn ở DESIGN.md › Colors › Bảng màu biểu đồ.
 27. **UX-Q27 — `primary-container` trùng `primary`** (= DESIGN O-4).
+28. **UX-Q28 — Lối vào Đám tiệc:** mục trong hub Hộ + mục sidebar desktop (tạm) hay đặt trong Báo cáo như tab thứ tư? Không thêm tab bottom-nav.
+29. **UX-Q29 — Đám tiệc trên Home:** có thẻ "Đám tiệc sắp tới" khi còn ≤ 30 ngày không (tạm: không, giữ Home gọn).
 
 ## Sổ giả định
 
@@ -867,6 +919,7 @@ Trạng thái mỗi câu; owner, thời điểm xem lại và có chặn kiến 
 | Menu ⋮ của Sổ mobile chỉ có "Chọn" và "Xuất" (không có lối tắt Notes) | §Interaction › Chọn nhiều | Vương | khi làm màn đó (story Sổ) | Không |
 | Nhãn "Vừa thêm" trên S14 mất khi rời Book hoặc tải lại | §Interaction › Bàn phím trên desktop | Vương | khi làm màn đó (story S14) | Không |
 | Hình thị giác của `primary-tabs` (Báo cáo) chưa có mock | DESIGN primary-tabs | Vương | khi làm màn đó (story Báo cáo) | Không |
+| Đám tiệc: lối vào hub Hộ + sidebar "Events" (UX-Q28); không thẻ trên Home (UX-Q29); ba tab Tổng quan · Chi phí · Khách mời; Có đến mặc định theo ngày tổ chức; tên gợi ý khi để trống | §Đám tiệc | Vương | khi làm màn đó (Epic 15) | Không |
 | UX-Q5, UX-Q7, UX-Q8, UX-Q13, UX-Q24, UX-Q27 | Câu hỏi mở | Vương | khi làm màn đó | Không |
 | Vai trò `[ASSUMPTION]` của chế độ tối, màu inverse; `primary-fixed-dark` `#9CF2E8` trông chói trên nền tối (icon chip Mẫu) — kiểm tra | DESIGN frontmatter | Vương | khi làm màn đó (màn tối đầu tiên) | Không |
 | Bộ cặp màu Thu/Chi tự chọn | DESIGN Colors, Accessibility Floor | Vương | khi làm màn đó (S34) | Không |

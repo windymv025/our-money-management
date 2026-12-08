@@ -14,7 +14,7 @@ PRD này dành cho chủ sản phẩm (anh Vương) và các bước tiếp theo
 
 Cách đọc:
 - Thuật ngữ ở §3 được dùng đúng nguyên văn trong toàn bộ tài liệu.
-- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-57. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
+- Tính năng nằm ở §4; yêu cầu chức năng được đánh số toàn cục từ FR-1 tới FR-64. Mã `F01…F27` trong ngoặc là mã gốc trong tài liệu kỹ thuật. FR-47…FR-57 được thêm sau nên nằm trong nhóm tính năng liên quan (ví dụ §4.2, §4.3, §4.5, §4.7, §4.9), không theo thứ tự số.
 - FR không ghi giai đoạn thuộc P1. FR ghi `— P2` hoặc `— P3` ra mắt ở giai đoạn đó. Nhãn giai đoạn ở tiêu đề mục §4.x (ví dụ "§4.10 … — P2") áp cho mọi FR trong mục. Ý nào trong một FR chỉ áp dụng từ giai đoạn sau thì được ghi tại chỗ, ví dụ "(áp dụng từ P3)". Nhãn `— Miễn phí` (FR-11, FR-26) là nhãn giá — có ở mọi Gói — không phải nhãn giai đoạn. Danh sách đầy đủ theo giai đoạn ở §9.
 - Chỗ suy ra mà chưa được xác nhận gắn `[ASSUMPTION]` và được liệt kê lại ở §13. Chỗ chủ sản phẩm cố ý đổi so với tài liệu kỹ thuật được ghi tại chỗ (ví dụ FR-11, FR-13, §4.13).
 - Đầu vào: tài liệu kỹ thuật tổng quan (24/11/2026), bản trích xuất [extract-tong-quan-ky-thuat.md](extract-tong-quan-ky-thuat.md), nghiên cứu thị trường [research-landscape.md](research-landscape.md), so sánh tính năng với Money Manager [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md) (25/11/2026).
@@ -59,6 +59,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Xã hội / gia đình:** vợ chồng cùng nhìn một con số, không phải hỏi nhau "khoản này anh ghi chưa?"; cho con xem để học quản lý tiền mà không sợ con sửa sổ.
 - **Cảm xúc:** yên tâm rằng sổ đúng; không bị quảng cáo làm phiền lúc đang ghi.
 - **Chuyển đổi:** bỏ app cũ mà không mất lịch sử giao dịch nhiều năm.
+- **Gia đình / xã hội:** lo một đám cưới, thôi nôi hay đám tang mà vẫn biết đã chi bao nhiêu, ai mừng bao nhiêu, cuối cùng lời hay lỗ, và tra lại được khi đi đáp lễ (§4.17).
 
 ### 2.2 Không phải người dùng (v1)
 
@@ -114,6 +115,13 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
   - **Kết thúc:** dòng nhỏ dưới ô nhắn báo "Hộ còn 47/50 lượt hôm nay".
   - **Ngoại lệ:** hết lượt trong ngày → Trợ lý AI báo hết lượt, mở sẵn form ghi tay, và giới thiệu Gói cao hơn. Mất mạng → Trợ lý AI báo cần mạng và mở form ghi tay.
 
+- **UJ-7. Minh và Lan lo đám cưới em gái Lan.** *(Thêm 08/12/2026, §4.17.)*
+  - **Bối cảnh:** ba tháng trước đám cưới, nhà dự chi 250 triệu; tiền đặt cọc nhà hàng, may áo dài, thuê xe đi từ nhiều Tài khoản tiền.
+  - **Diễn biến:** Minh tạo Đám tiệc "Cưới Hà" (loại Cưới, ngày 20/03/2027, nhà hàng Hoa Sen, Ngân sách 250.000.000 ₫, khoản dự kiến: nhà hàng, trang trí, áo cưới) → mỗi lần chi, Lan chọn Đám tiệc "Cưới Hà" ở form Giao dịch → tải file Excel mẫu, điền 180 Khách mời từ danh sách mời, nhập vào Đám tiệc → tối đám cưới, hai vợ chồng bóc phong bì, dùng Thêm nhanh ghi Tiền mừng từng người → sáng hôm sau ghi hai khoản Thu "Tiền mừng": tiền mặt vào Tiền mặt, tiền khách chuyển vào Techcombank.
+  - **Cao trào:** màn Đám tiệc hiện đã chi 236 triệu (dưới Ngân sách 14 triệu), Tiền mừng 268 triệu, lời 32 triệu; biểu đồ Chi theo Danh mục và Tiền mừng theo quan hệ.
+  - **Kết thúc:** Báo cáo tháng 3 lọc "Không tính Đám tiệc" để xem chi tiêu thường ngày; Minh xuất Đám tiệc ra Excel gửi bố mẹ.
+  - **Ngoại lệ:** tổng Tiền mừng theo danh sách lệch tiền đã ghi sổ → màn Đám tiệc báo số chênh và cho "Ghi phần chênh vào sổ"; sáu tháng sau bạn của Hà mời cưới → Lan tra cứu Khách mời để biết bạn đó đã mừng bao nhiêu.
+
 ## 3. Thuật ngữ
 
 - **Người dùng** — một người có tài khoản đăng nhập OurMoney. Có thể thuộc nhiều Hộ. `[ASSUMPTION]`
@@ -148,6 +156,9 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Mẫu giao dịch** — Giao dịch điền sẵn để ghi nhanh.
 - **Ghi chú theo ngày** — ghi chú gắn với một ngày trong sổ, không phải Giao dịch, không có số tiền (FR-55). Khác với ô ghi chú của một Giao dịch.
 - **Tag** — nhãn tự do gắn vào Giao dịch để tìm và lọc (FR-14, FR-25).
+- **Đám tiệc** — một dịp Hộ tổ chức (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…), có Ngân sách dự kiến, Khách mời và các Giao dịch Thu/Chi gắn với nó (FR-61). Không phải Giao dịch, không phải Ngân sách theo Kỳ (FR-26).
+- **Khách mời** — một người (hoặc một gia đình) được ghi trong danh sách của một Đám tiệc, kèm quan hệ, Tiền mừng, số người đi cùng (FR-63). Không phải Thành viên, không phải Giao dịch.
+- **Tiền mừng** — tiền Khách mời mừng (hoặc phúng viếng) Hộ ở một Đám tiệc. Ghi theo từng Khách mời trong danh sách; vào sổ bằng khoản Thu gắn Đám tiệc (FR-63).
 - **Kỳ** — khoảng thời gian báo cáo của Hộ, bắt đầu từ ngày do Hộ chọn (mặc định ngày 1). Tuần trong báo cáo bắt đầu từ ngày đầu tuần do Hộ chọn (FR-23).
 - **Chuyển số dư sang Kỳ sau (Carry-over)** — cài đặt của Hộ: số Còn lại cuối Kỳ hiện thành dòng đầu Kỳ kế tiếp trên các cách xem sổ (FR-54). Miễn phí, P1.
 - **Ngân sách** — hạn mức chi theo Danh mục trong một Kỳ (FR-26).
@@ -764,6 +775,52 @@ AI tạo được đề xuất: thêm Giao dịch (Thu, Chi, Chuyển khoản), 
 - Log, analytics, `audit_log` của MCP không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ (NFR chung).
 - Giới hạn tần suất mỗi kết nối (mặc định 60 lần gọi mỗi phút), chỉnh từ xa được (FR-36). `[ASSUMPTION]`
 
+### 4.17 Đám tiệc
+
+**Mô tả:** Gia đình ghi lại từng Đám tiệc mình tổ chức (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, các khoản Chi, địa điểm và dịch vụ nhận tiệc, danh sách Khách mời và Tiền mừng; sau đám xem lại thu chi bằng biểu đồ và biết **lời hay lỗ**. Khoản Chi và khoản Thu tiền mừng của Đám tiệc là Giao dịch thật trong sổ, nên Số dư, Sổ và Báo cáo luôn đúng; danh sách Khách mời là dữ liệu riêng của Đám tiệc, không phải Giao dịch. Nhập được Khách mời và Chi phí từ file Excel theo mẫu tải trong app. Yêu cầu của chủ sản phẩm, 08/12/2026 ([sprint-change-proposal-2026-12-08-party-book.md](../../sprint-change-proposal-2026-12-08-party-book.md)). **Money Manager không có tính năng này, nên quy tắc Money Manager không áp dụng** (§0). Realizes UJ-7.
+
+#### FR-61: Đám tiệc
+Chủ hộ và Người ghi tạo, sửa, xoá được Đám tiệc; mọi Thành viên xem được.
+- Mỗi Đám tiệc có: loại, tên, ngày tổ chức (một ngày, hoặc từ ngày – đến ngày), địa điểm (nhà hàng, nhà riêng…), dịch vụ nhận tiệc và người liên hệ (ô ghi chú tự do), Ngân sách dự kiến (một số tiền theo Tiền chính), các khoản dự kiến (tuỳ chọn: tên, Danh mục, số tiền), trạng thái, ghi chú.
+- Loại gợi ý sẵn: Cưới, Đám hỏi, Sinh nhật, Đầy tháng/Thôi nôi, Tân gia, Tang lễ, Khác; người dùng gõ được loại mới, loại đã dùng trong Hộ hiện lại làm gợi ý. `[ASSUMPTION]`
+- Trạng thái: **Sắp tới** (ngày tổ chức chưa qua), **Đã qua** (ngày đã qua nhưng chưa chốt), **Đã xong** (người dùng bấm "Đánh dấu đã xong"; vẫn sửa được). `[ASSUMPTION]`
+- Danh sách Đám tiệc (S47) sắp xếp sắp tới trước, rồi mới nhất trước; mỗi Đám tiệc hiện loại, tên, ngày, trạng thái, đã chi, đã nhận, lời/lỗ.
+- Xoá là xoá mềm, khôi phục được trong 30 ngày (như FR-14). Xoá Đám tiệc không xoá Giao dịch đã gắn: chúng ở lại sổ, nhãn Đám tiệc trên dòng ghi "(đã xoá)"; Khách mời ẩn theo Đám tiệc và trở lại khi khôi phục. `[ASSUMPTION]`
+- Ghi được khi mất mạng như mọi Giao dịch (FR-20).
+- Đám tiệc thuộc sổ chung của Hộ; chưa có Đám tiệc riêng tư trong P1. `[ASSUMPTION]`
+
+#### FR-62: Chi phí và Thu của Đám tiệc
+Một khoản Thu hoặc Chi được gắn với một Đám tiệc.
+- Ở form Giao dịch (S11) có ô "Đám tiệc" (tuỳ chọn) cho Thu và Chi; Chuyển khoản nội bộ không gắn được Đám tiệc (phí chuyển khoản cũng không). `[ASSUMPTION]`
+- Ghi khoản Chi từ màn Đám tiệc (S48) mở S11 với Đám tiệc đã chọn sẵn. Khoản dự kiến chưa trả được "Ghi vào sổ" thành khoản Chi đã điền sẵn tên, Danh mục, số tiền.
+- Khoản Chi gắn Đám tiệc là khoản Chi bình thường: vào Số dư, Sổ, Báo cáo, Ngân sách theo Danh mục như mọi khoản Chi; nguồn tiền có thể là Quỹ riêng (khi đó người khác không thấy khoản đó, FR-13).
+- Dòng Giao dịch gắn Đám tiệc có nhãn tên Đám tiệc ở Sổ, chi tiết Giao dịch, bảng S14; chạm nhãn mở S48.
+- Tìm kiếm và lọc (FR-25) có điều kiện "Đám tiệc" (một hay nhiều Đám tiệc). Báo cáo theo khoảng (FR-24) có bộ lọc Đám tiệc: **Tất cả**, **chỉ một Đám tiệc**, hoặc **Không tính Đám tiệc** (để chi tiêu thường ngày không bị một đám cưới làm lệch). `[ASSUMPTION]`
+- File xuất Excel/CSV của sổ (FR-31) có thêm cột "Đám tiệc" (tên) ở cuối; file JSON có Đám tiệc, Khách mời và `event_id` trên Giao dịch.
+
+#### FR-63: Khách mời và Tiền mừng
+Chủ hộ và Người ghi ghi được danh sách Khách mời của một Đám tiệc; mọi Thành viên xem được.
+- Mỗi Khách mời có: họ tên, quan hệ, Tiền mừng (số tiền theo Tiền chính, có thể 0), số người đi cùng (không tính chính người đó), có đến hay không (Có / Không / Chưa rõ), hình thức nhận (Tiền mặt / Chuyển khoản, tuỳ chọn), ghi chú (ví dụ quà hiện vật, vàng).
+- Quan hệ gợi ý sẵn: Họ hàng, Bạn chung, Bạn cô dâu, Bạn chú rể, Đồng nghiệp, Hàng xóm, Đối tác, Khác; người dùng gõ được quan hệ mới, quan hệ đã dùng trong Hộ hiện lại làm gợi ý. Gợi ý theo loại Đám tiệc (Bạn cô dâu/Bạn chú rể chỉ gợi ý ở Cưới, Đám hỏi). `[ASSUMPTION]`
+- **Thêm nhanh** cho tối bóc phong bì: nhập họ tên, Tiền mừng, chọn quan hệ, "Lưu và thêm tiếp" không rời màn; họ tên gợi ý từ Khách mời các Đám tiệc trước.
+- Danh sách Khách mời tìm được theo tên, quan hệ, ghi chú; sắp xếp theo tên, Tiền mừng, quan hệ, mới thêm; lọc theo quan hệ, có đến. Chạy mượt với 1.000 Khách mời mỗi Đám tiệc. `[ASSUMPTION]`
+- **Tiền mừng vào sổ.** Mỗi Khách mời **không** là một Giao dịch. Tiền mừng vào sổ bằng một hoặc vài khoản Thu gắn Đám tiệc, mỗi khoản theo Tài khoản tiền nhận tiền (ví dụ phong bì tiền mặt → Tiền mặt, khách chuyển khoản → Techcombank), vào Danh mục Thu người dùng chọn; app nhớ Danh mục đã dùng cho Tiền mừng của Đám tiệc đó. Bộ Danh mục mặc định không đổi (theo Money Manager, FR-44); Chủ hộ tạo được Danh mục Thu "Tiền mừng" ngay từ picker khi Hộ chưa có. `[ASSUMPTION]` S48 so **tổng Tiền mừng theo danh sách Khách mời** với **Tiền mừng đã ghi sổ** (Thu gắn Đám tiệc); khi lệch, nút "Ghi phần chênh vào sổ" mở S11 điền sẵn số chênh (theo hình thức nhận nếu có). `[ASSUMPTION]`
+- **Tra cứu Khách mời** qua mọi Đám tiệc của Hộ (ở S47): gõ tên để thấy người đó đã mừng bao nhiêu ở Đám tiệc nào, để đáp lễ.
+- Không thu số điện thoại, địa chỉ hay ngày sinh của Khách mời trong P1. `[ASSUMPTION]`
+
+#### FR-64: Tổng kết, biểu đồ và file Excel của Đám tiệc
+Mọi Thành viên xem được tổng kết của một Đám tiệc; Chủ hộ và Người ghi nhập được, mọi Thành viên xuất được.
+- **Tổng kết** (S48): Ngân sách dự kiến, Đã chi, Còn lại so với Ngân sách (hoặc Vượt), Tiền mừng đã ghi sổ, Tiền mừng theo danh sách Khách mời, **Lời/Lỗ = Thu gắn Đám tiệc − Chi gắn Đám tiệc** (theo quy tắc tổng của FR-24 và Tiền chính của FR-11), số Khách mời, số người dự (Khách mời có đến cộng người đi cùng). Mọi con số được tính, không lưu (như FR-7).
+- **Biểu đồ:** Chi theo Danh mục; Ngân sách so với thực chi theo khoản dự kiến (khi có); Tiền mừng theo quan hệ (tổng và số Khách mời mỗi quan hệ). Mỗi biểu đồ có dòng tóm tắt bằng chữ (NFR-11).
+- Tổng kết theo quyền xem (FR-13): người khác không thấy khoản Chi gắn Đám tiệc trả từ Quỹ riêng của người khác; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện.
+- **File Excel mẫu** tải trong app: sheet Hướng dẫn, sheet Khách mời (Họ tên, Quan hệ, Tiền mừng, Số người đi cùng, Có đến, Hình thức nhận, Ghi chú), sheet Chi phí (Ngày, Nội dung, Danh mục, Danh mục con, Số tiền, Tài khoản tiền, Ghi chú); ô Quan hệ, Có đến, Hình thức nhận, Danh mục, Tài khoản tiền có danh sách chọn lấy từ Hộ lúc tải; tên cột theo Ngôn ngữ giao diện (FR-43), có nhận diện phiên bản mẫu.
+- **Nhập** file mẫu vào một Đám tiệc: xem trước số dòng hợp lệ, từng dòng lỗi kèm lý do, quan hệ mới sẽ thêm, Danh mục/Tài khoản tiền chưa khớp (chọn ánh xạ); không ghi gì tới khi xác nhận; nhập lại cùng file không tạo trùng; hoàn tác được cả một lần nhập — cùng cách làm của FR-57. Dòng Chi phí thành khoản Chi gắn Đám tiệc; cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được dùng (FR-13). Cần mạng.
+- **Xuất** một Đám tiệc ra Excel cùng bộ sheet và cột với file mẫu (nhập lại được), kèm sheet Tổng kết; theo quyền xem (FR-13).
+
+#### NFR riêng của Đám tiệc
+- S48 hiện tổng kết và biểu đồ trong ≤ 1 giây với 1.000 Khách mời và 200 khoản Chi trên máy Android tầm trung. `[ASSUMPTION]`
+- Analytics, log, báo cáo lỗi, `audit_log` không chứa tên Đám tiệc, địa điểm, tên Khách mời, quan hệ hay Tiền mừng (như NFR chung về số tiền và tên).
+
 ## 5. Mô hình kiếm tiền
 
 Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) chỉ áp dụng từ P3 (§9).
@@ -828,6 +885,8 @@ Mọi khác biệt Gói trong bảng (giới hạn, quảng cáo, Lượt AI) ch
 
 Kết nối AI bên ngoài (FR-58): dữ liệu sổ trong phạm vi của Thành viên đi tới nhà cung cấp AI do chính người đó chọn và chịu điều khoản của nhà cung cấp đó. OurMoney yêu cầu đồng ý riêng trước khi tạo kết nối, chính sách bảo mật (CR-2) có đoạn riêng về MCP, và Thành viên thu hồi kết nối bất cứ lúc nào.
 
+Đám tiệc (§4.17): danh sách Khách mời là dữ liệu cá nhân của **người ngoài Hộ** (họ tên, quan hệ, Tiền mừng) do Hộ tự nhập cho việc riêng của gia đình. OurMoney chỉ lưu những trường ở FR-63 (không số điện thoại, địa chỉ, ngày sinh), không dùng chúng vào việc gì khác, không đưa vào Analytics, log hay báo cáo lỗi; chúng có trong file xuất (CR-3) và bị xoá cùng Đám tiệc (sau 30 ngày trong Thùng rác) hoặc cùng Hộ (FR-31). Chính sách bảo mật (CR-2) thêm một đoạn về dữ liệu Khách mời. `[ASSUMPTION: việc hộ gia đình tự ghi danh sách khách cho mục đích cá nhân không phát sinh nghĩa vụ xin đồng ý của từng Khách mời — cần người có chuyên môn pháp lý xác nhận cùng CR-6…CR-9]`
+
 `[NOTE FOR PM]` Cần người có chuyên môn pháp lý xác nhận CR-6…CR-9 (thời điểm bắt buộc, có được miễn trừ cho cá nhân/khởi nghiệp không, ngưỡng tuổi trẻ em — Q12, vùng đặt dữ liệu — Q13) trước khi mở beta công khai. Mức phạt có thể tới 5% doanh thu.
 
 ## 8. Ngoài mục tiêu (Non-Goals)
@@ -847,7 +906,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 ### 9.1 P1 — Bản cho gia đình
 
 - **Nền tảng:** Android + web (PWA). Một người lớn trong gia đình tác giả dùng iPhone và ghi sổ qua bản web trên trình duyệt điện thoại trong P1–P2, với mọi tính năng ngang bằng ở dưới trừ widget; nhắc ghi sổ chỉ ở mức cố gắng (FR-21, FR-56). App iOS từ P3 để hoãn phí Apple 99 USD/năm (quyết định của chủ sản phẩm).
-- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026), FR-61 (thông báo chung từ OurMoney, Epic 12 — quyết định của chủ sản phẩm, 08/12/2026; phần flash sale dùng được từ P3 khi có Gói trả phí); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
+- **Tính năng:** FR-1…FR-17, FR-19, FR-20, FR-21 (gồm ghi nhanh trên trình duyệt điện thoại), FR-22 (Android), FR-23…FR-26, FR-30, FR-31, FR-36, FR-43…FR-45 (khung đa ngôn ngữ đủ từ đầu; tiếng Việt hoàn chỉnh, tiếng Anh có thể chưa đủ) `[ASSUMPTION: khung đa ngôn ngữ từ P1]`, FR-50…FR-57, FR-58…FR-60 (kết nối AI qua MCP, Epic 14 cuối P1 sau Epic 13; giai đoạn 2 OAuth cắt được nếu cần — quyết định của chủ sản phẩm, 06/12/2026), FR-61 (thông báo chung từ OurMoney, Epic 12 — quyết định của chủ sản phẩm, 08/12/2026; phần flash sale dùng được từ P3 khi có Gói trả phí), FR-61…FR-64 (Đám tiệc, Epic 15 sau Epic 14; yêu cầu của chủ sản phẩm 08/12/2026 `[ASSUMPTION: thuộc P1]`); CR-1, CR-2 (bản tối thiểu), CR-3, CR-10. Chưa áp giới hạn Gói, chưa có quảng cáo. `[ASSUMPTION: không áp giới hạn Gói ở P1]` Ngoại lệ có chủ đích: chủ đề màu trả phí (FR-25) đã hiện khoá từ P1, chưa mở được cho đến P3 (quyết định của chủ sản phẩm, 05/12/2026).
 - **Ngang bằng Money Manager:** P1 gồm mọi tính năng Money Manager mà gia đình tác giả đang dùng — thẻ tín dụng, thẻ ghi nợ, Trả góp, tiết kiệm/đầu tư/bảo hiểm/khoản vay/thấu chi/bất động sản và Chuyển khoản tính như Chi, nhóm và Tính vào tổng của Tài khoản tiền, phí chuyển khoản, số tiền âm, sao chép và sửa hàng loạt, các cách xem sổ, Ghi chú theo ngày, Carry-over, xu hướng nhiều khoảng, Ngân sách, ảnh hoá đơn, đa tiền tệ (kể cả Chuyển khoản khác tiền tệ), nhắc ghi sổ, nhập/xuất Excel, widget Android — vì SM-1 đòi cả nhà bỏ hẳn Money Manager (quyết định của chủ sản phẩm, 25/11/2026; đối chiếu ở [gap-money-manager.md](../../ux-designs/ux-our-money-management-2026-11-24/.working/gap-money-manager.md)). Một số tính năng nhỏ (màu Thu/Chi, màn mở đầu, độ trong suốt widget, đặt lại gợi ý ghi chú) cũng vào P1, theo quyết định riêng của chủ sản phẩm đưa nốt các tính năng Money Manager còn lại vào P1. Thứ tự làm bên trong P1 đã chốt theo năm tầng, không cắt phạm vi (Q14).
 - **Phát hành một lần:** P1 phát hành cho gia đình một lần, khi đủ phạm vi ở trên — ngoại lệ có chủ đích với nguyên tắc 1 (§1.1); rủi ro ra chậm đã được chấp nhận (§11).
 - **Quỹ:** Quỹ là Tài khoản tiền loại Quỹ ngay từ P1 (FR-13); mô hình Quỹ cũ (nhãn gắn trên Giao dịch) không còn dùng.
@@ -875,6 +934,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 - **Đọc thông báo biến động số dư trên Android** (F10) để gợi ý Giao dịch, kèm hàng chờ xác nhận — quyết định của chủ sản phẩm: không còn là điểm khác biệt (Money Lover, MISA đã có), rủi ro chính sách Google Play và không làm được trên iOS. Khi làm: hàng chờ cho phép chọn Tài khoản tiền (kể cả Quỹ) và Danh mục ngay lúc xác nhận; mẫu nhận diện thông báo của từng ngân hàng chỉnh từ xa được (FR-36), không cần phát hành app.
 - **Đồng bộ ngân hàng qua Casso/SePay** (F13), dự kiến thuộc Gói trả phí như tài liệu kỹ thuật vì có phí dịch vụ. `[ASSUMPTION: đi cùng F10 vì cùng nhóm nhập tự động]`
+- **Sổ đi đám** (Q-EV-1): ghi Tiền mừng nhà mình đã mừng ở đám của người khác, để đáp lễ cho cân. Bản P1 chỉ có tra cứu Khách mời (FR-63); khoản Chi đi đám vẫn ghi như khoản Chi thường. `[ASSUMPTION]`
 - Nguyên tắc giữ lại cho backlog: mọi Giao dịch đến từ nguồn tự động phải vào hàng chờ để Người dùng xác nhận, không ghi thẳng vào sổ.
 
 ## 10. Chỉ số thành công
@@ -954,6 +1014,10 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
 - **Q-MCP-1.** Từ P3, kết nối AI qua MCP (§4.16) có gắn với Gói trả phí không (ví dụ chỉ Premium)? Bản P1 không giới hạn theo Gói.
 - **Q-MCP-2.** Có cần công cụ MCP đọc Số dư/tổng theo Kỳ tính ở máy chủ không? Bản đầu không có (spine AD-11, AD-26).
+- **Q-EV-1.** Sổ đi đám (Tiền mừng nhà mình mừng người khác, để đáp lễ): làm ngay sau Epic 15 hay để backlog? Đề xuất: backlog; mô hình dữ liệu Đám tiệc mở rộng được (thêm trường, không đổi gì đã có).
+- **Q-EV-2.** Lời/Lỗ tính theo Tiền mừng **đã ghi sổ** (mặc định, khớp Số dư và Báo cáo) hay theo **danh sách Khách mời**? Hiện hiện cả hai, Lời/Lỗ theo sổ.
+- **Q-EV-3.** Có cần Đám tiệc riêng tư (chỉ người tạo thấy) hay ẩn danh sách Khách mời với Người xem không? Bản P1: cả Hộ thấy.
+- **Q-EV-4.** Tiền mừng bằng vàng, hiện vật: chỉ ghi chú (mặc định) hay có ô "giá trị ước tính" tính vào Lời/Lỗ?
 
 ## 13. Danh sách giả định
 
@@ -1032,6 +1096,14 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-45 — Cách hiểu dấu phân cách trong ô số tiền, kể cả dấu thập phân của tiền tệ có phần lẻ.
 - FR-46 — Trợ lý AI song ngữ ngay khi ra mắt.
 - CR-2 — Bản tiếng Việt của văn bản pháp lý có giá trị khi khác nhau.
+
+**Đám tiệc**
+- FR-61 — Danh sách loại gợi ý và loại tự thêm suy ra từ dữ liệu; trạng thái Sắp tới/Đã qua/Đã xong; xoá Đám tiệc không xoá Giao dịch đã gắn; Đám tiệc thuộc sổ chung, chưa có Đám tiệc riêng tư (Q-EV-3).
+- FR-62 — Chuyển khoản không gắn Đám tiệc; bộ lọc Báo cáo có "Không tính Đám tiệc".
+- FR-63 — Quan hệ gợi ý theo loại Đám tiệc; 1.000 Khách mời mỗi Đám tiệc; Tiền mừng vào sổ bằng vài khoản Thu theo Tài khoản tiền, không mỗi Khách mời một Giao dịch; không thu số điện thoại, địa chỉ, ngày sinh.
+- FR-64 — Lời/Lỗ theo Thu/Chi gắn Đám tiệc (Q-EV-2); NFR ≤ 1 giây.
+- §7 — Hộ tự ghi danh sách Khách mời không cần đồng ý của từng Khách mời (cần xác nhận pháp lý).
+- §9.1 — Đám tiệc thuộc P1, làm sau Epic 14; §9.4 — Sổ đi đám ở backlog (Q-EV-1).
 
 **NFR, pháp lý**
 - NFR-2, NFR-5, NFR-9, NFR-10, NFR-11 — các ngưỡng định lượng.

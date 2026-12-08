@@ -8,7 +8,7 @@ scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hostin
 status: final
 created: '2026-11-25'
 updated: '2026-12-08'
-binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]
+binds: [FR-1..FR-64, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -167,6 +167,7 @@ flowchart LR
   - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, không phải `kind`. Giá trị `origin`: `normal`, `adjustment`, `fee`, `recurring`, `copy`, `import`, `ai` (Giao dịch thêm từ đề xuất của AI, AD-26; dùng chung cho Trợ lý AI P3).
   - Chuyển khoản không có `category_id`. Không Giao dịch nào có trường Quỹ.
   - Tag là mảng chuỗi trên Giao dịch; danh sách Tag là phép suy ra.
+  - `event_id` (Đám tiệc, AD-29) là liên kết tuỳ chọn trên Thu/Chi, không phải `kind` hay `origin`; Đám tiệc và Khách mời không là bản ghi đi kèm.
   - Bản ghi đi kèm mang ID của bản ghi chính:
     - khoản Chi phí (`fee_of`);
     - ảnh (`attachments`, AD-19);
@@ -264,7 +265,7 @@ flowchart LR
 - **Prevents:** dữ liệu kín tới máy người khác qua file, thông báo, báo lỗi hay sao lưu đám mây của Android; dữ liệu Hộ còn trên máy sau khi bị xoá khỏi Hộ.
 - **Rule:**
   - File xuất và nhập (Excel, CSV, JSON, PDF), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
-  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ.
+  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-29).
   - Android:
     - `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app;
     - `FLAG_SECURE` khi bật khoá app.
@@ -389,7 +390,7 @@ flowchart LR
 
 ### AD-25 — Nhập file và thao tác hàng loạt
 
-- **Binds:** FR-30, FR-52, FR-57
+- **Binds:** FR-30, FR-52, FR-57, FR-64
 - **Prevents:** nhập lại tạo trùng; nhập dở không biết dừng ở đâu; vượt giới hạn batch; hàng đợi ghi khổng lồ offline.
 - **Rule:**
   - Nhập file và sửa hàng loạt trên 100 Giao dịch đều **cần mạng**.
@@ -459,11 +460,31 @@ flowchart LR
   - Dữ liệu đi ra: nội dung giống nhau cho mọi người nhận, không có dữ liệu sổ (AD-15). Analytics (sau đồng ý, AD-17): `announcement_banner_shown`, `announcement_banner_dismissed`, `announcement_cta_tapped`, `announcement_push_opened`, chỉ một tham số `announcement_id`.
   - Test: unit test cho danh sách cho phép, đọc và kiểm khoá Remote Config, quyết định hiện banner (đồng hồ giả), dịch vụ topic qua messaging giả; Command trên Emulator với messaging Admin giả. Không test nào gọi FCM, Remote Config hay RevenueCat thật.
 
+### AD-29 — Đám tiệc, Khách mời và liên kết Giao dịch
+
+- **Binds:** FR-61, FR-62, FR-63, FR-64; FR-13, FR-24, FR-25, FR-31
+- **Prevents:** mỗi Khách mời thành một Giao dịch làm Sổ và Báo cáo ngập hàng trăm dòng; tổng Đám tiệc lưu cứng lệch khỏi Giao dịch; Đám tiệc thành một "loại" Giao dịch mới; xoá Đám tiệc phải ghi lại hàng trăm Giao dịch hay Khách mời; tên khách, Tiền mừng lọt ra Analytics hay log; người khác thấy khoản Chi gắn Đám tiệc trả từ Quỹ riêng.
+- **Rule:**
+  - Hai collection sổ mới ở **sổ chung**, ghi qua `LedgerWriter` (AD-20) với đủ trường AD-12, xoá mềm, ghi được offline, đồng bộ theo AD-21:
+    - `households/{hid}/events/{id}` (UUID v7): `event_type` (khoá cố định `wedding | engagement | birthday | first_month | housewarming | funeral | other`), `event_type_label` (chuỗi ≤ 40, chỉ khi người dùng gõ loại mới, đi với `other`), `name` (≤ 80), `starts_on`, `ends_on?` (`YYYY-MM-DD`, AD-9), `venue` (≤ 200), `vendor_notes` (≤ 1000), `notes` (≤ 1000), `budget_amount?` + `currency` (số nguyên đơn vị nhỏ, AD-10; tiền tệ là Tiền chính lúc tạo), `budget_items` (mảng ≤ 50 phần tử `{id, label ≤ 80, category_id?, amount}`), `status` (`planned | done`). Không dùng tên trường `kind` (bất biến theo AD-12 và dành cho Giao dịch).
+    - `households/{hid}/event_guests/{id}` (UUID v7; UUID v5 khi nhập file, AD-7): `event_id`, `name` (≤ 100), `relation` (≤ 40), `gift_amount` (số nguyên ≥ 0) + `currency` (Tiền chính), `companions` (0–99), `attendance` (`yes | no | unknown`), `gift_via?` (`cash | transfer`), `note` (≤ 500), `import_batch_id?`. Collection phẳng theo Hộ (như `installment_plans`), không phải sub-collection của Đám tiệc, để một listener delta phủ cả Hộ.
+  - **Liên kết Giao dịch:** trường tuỳ chọn `event_id` trên Thu/Chi ở **cả hai vùng** (AD-3); thêm trường theo AD-12, không đổi `kind` hay `origin` (AD-8). Chuyển khoản và phí (`fee_of`) không có `event_id`. Mẫu, quy tắc định kỳ, đề xuất AI chưa mang `event_id` ở P1.
+  - **Không bản ghi đi kèm, không ghi lan:** Khách mời và Giao dịch gắn Đám tiệc **không** là bản ghi đi kèm của Đám tiệc (AD-8). Xoá, khôi phục Đám tiệc là một batch một document; Khách mời của Đám tiệc đã xoá bị ẩn khi đọc; Giao dịch giữ nguyên `event_id` và hiện nhãn "<tên> (đã xoá)", như cách AD-27 giải Danh mục đã xoá. Không tác vụ nào ghi lại Giao dịch hay Khách mời vì Đám tiệc đổi.
+  - **Danh sách gợi ý là phép suy ra:** loại tự thêm và quan hệ tự thêm suy ra từ `events.event_type_label` và `event_guests.relation` của Hộ cộng danh sách cố định trong app (như Tag, AD-8). Không có collection danh sách riêng.
+  - **Tiền mừng vào sổ:** mỗi Khách mời không sinh Giao dịch. Tiền mừng vào Số dư bằng Thu thường có `event_id` (thường vài khoản, mỗi Tài khoản tiền một khoản). Mọi con số của Đám tiệc (đã chi, Tiền mừng đã ghi sổ, tổng theo danh sách Khách mời, chênh lệch, Lời/Lỗ, số người dự, Ngân sách so với thực chi theo `budget_items.category_id`, phân bổ theo Danh mục và quan hệ) là **hàm thuần trong `domain/events/`** nhận entity từ `LedgerStore`, đi qua `ledgerVisibility` / `balanceContribution` (AD-11) và hàm quy đổi của `domain/money/` (AD-10). Không lưu tổng nào.
+  - **Riêng tư:** Giao dịch có `event_id` trong vùng riêng chỉ chủ vùng thấy (AD-3); tổng của Đám tiệc với người khác không gồm nó và luôn kèm chú thích "Không gồm Quỹ riêng của người khác". Đám tiệc và Khách mời luôn ở sổ chung; chưa có Đám tiệc riêng tư ở P1.
+  - **Rules** (có test cho từng điều kiện, AD-6):
+    - `events`, `event_guests`: đọc như sổ chung; tạo, sửa, xoá, khôi phục bởi Thành viên được ghi (Chủ hộ, Người ghi không tạm khoá); kiểm kiểu và độ dài từng trường, enum, số tiền là số nguyên, `budget_items` ≤ 50, cùng giao thức AD-12.
+    - `event_guests.event_id` và `transactions.event_id` là chuỗi ≤ 36 hoặc null; Rules **không** tra Đám tiệc còn sống (không tốn lần `get`; ghi offline vào Đám tiệc vừa bị xoá vẫn lên máy chủ và được giải như trên). `event_id` khác null chỉ khi `kind ∈ {income, expense}` và không có `fee_of`.
+  - **Nhập, xuất:** nhập Khách mời và Chi phí từ Excel dùng bộ máy của AD-25 (cần mạng, UUID v5 `(hid, "event:" + event_id + ":guests|costs", dấu vân tay dòng)`, chỉ-cho-tạo, `import_batch_id`, hoàn tác), đọc `.xlsx` trên máy (AD-15); dòng Chi phí là Chi qua `LedgerWriter`. File mẫu và file xuất một Đám tiệc dựng trên máy bằng bộ ghi `.xlsx` sẵn có (thêm danh sách chọn `dataValidation` và sheet danh sách ẩn), chỉ từ dữ liệu người đó đọc được. JSON xuất đầy đủ (FR-31) có `events`, `event_guests` và `event_id`.
+  - **Dữ liệu đi ra:** Analytics, log, báo cáo lỗi, `audit_log`, thông báo không chứa `name`, `venue`, `vendor_notes`, `notes` của Đám tiệc, cũng không chứa tên, quan hệ, ghi chú, Tiền mừng của Khách mời (AD-15).
+  - **Máy chủ:** không có Command mới. `deleteHousehold` đã `recursiveDelete` cả cây Hộ nên xoá luôn hai collection mới (thêm assert vào test sẵn có). MCP (AD-26) chưa đọc Đám tiệc ở P1; `list_transactions` trả `event_id` như mọi trường khác.
+
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `events`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
 | Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
 | Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
 | Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
@@ -556,7 +577,7 @@ households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả
 households/{hid}/account_groups/{id}
 households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null; replaced_by khi đã xoá (AD-27)
 households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành
-households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id})
+households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id}); Thu/Chi ở cả hai vùng có thể mang event_id (AD-29)
 households/{hid}/attachments/{id}
 households/{hid}/history/{id}
 households/{hid}/recurring_rules/{id}
@@ -564,6 +585,8 @@ households/{hid}/installment_plans/{id}
 households/{hid}/templates/{id}
 households/{hid}/budgets/{id}               ID = UUID v5 (category_id, nhãn Kỳ)
 households/{hid}/day_notes/{id}
+households/{hid}/events/{id}                Đám tiệc (AD-29)
+households/{hid}/event_guests/{id}          Khách mời của Đám tiệc, có event_id (AD-29)
 households/{hid}/private/{membership_id}    default_receiving_fund_id
 households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
 households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26)
@@ -593,6 +616,9 @@ erDiagram
   CATEGORY ||--o{ BUDGET : "theo Kỳ"
   HOUSEHOLD ||--o{ DAY_NOTE : "có"
   USER ||--o{ CONSENT : "đồng ý"
+  HOUSEHOLD ||--o{ EVENT : "Đám tiệc"
+  EVENT ||--o{ EVENT_GUEST : "Khách mời (event_id)"
+  EVENT ||--o{ TRANSACTION : "Thu/Chi gắn (event_id)"
 ```
 
 ### Cây mã nguồn khởi đầu
@@ -640,6 +666,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Thông báo chung: topic FCM, banner Home, route ưu đãi (FR-61) | `announcements`; `firebase_messaging`, `services/feature_flags`, `web/` service worker, Command `setAnnouncementTopic` | AD-29, AD-5, AD-15, AD-17, AD-18 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
+| Đám tiệc, Khách mời, Tiền mừng, tổng kết, nhập/xuất Excel của Đám tiệc (FR-61..FR-64) | `events`; `LedgerWriter`; `domain/events/` (hàm thuần); `import_export` | AD-2, AD-3, AD-11, AD-15, AD-20, AD-25, AD-29 |
 | Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 

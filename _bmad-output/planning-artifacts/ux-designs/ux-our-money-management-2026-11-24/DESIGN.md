@@ -1432,6 +1432,13 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 **Khoá app (S6)**
 - **pin-pad** — tiêu đề, hàng chấm số đã nhập (chấm đặc / chấm viền, không hiện chữ số), lưới phím tròn 64, nút sinh trắc khi có, "Quên PIN?" dạng `button-text`.
 
+**Đám tiệc (S47–S50)** — thêm 08/12/2026 (FR-61…FR-64, EXPERIENCE §Đám tiệc). Chỉ dùng token, bậc bề mặt, bảng màu biểu đồ và typography đã có; không thêm token màu hay chữ mới. Chưa có mock `[ASSUMPTION]`.
+- **event-card** — hàng của S47, thẻ trắng `{rounded.md}` như `account-card`: icon loại Đám tiệc (Material Symbols Rounded: Cưới `favorite`, Đám hỏi `diamond`, Sinh nhật `cake`, Đầy tháng/Thôi nôi `child_care`, Tân gia `home`, Tang lễ `local_florist`, Khác và loại tự thêm `celebration`) trong vòng tròn 40 `{colors.surface-container-high}`; dòng 1 tên `{typography.label-lg}`; dòng 2 "Cưới · 20/03/2027 · Nhà hàng Hoa Sen" `{typography.body-sm}` `{colors.on-surface-variant}`; bên phải Lời/Lỗ có dấu (`+32.000.000 ₫` theo màu Thu, `−` theo màu Chi; chưa có Giao dịch thì "—"), dưới là `row-tag` trạng thái "Sắp tới" / "Đã qua" / "Đã xong". Không thanh tiến độ màu trên hàng.
+- **event-chip** — `row-tag` có icon `celebration` 14px + tên Đám tiệc (cắt một dòng, tối đa 24 ký tự hiện), trên `transaction-row` (cạnh tag khác), hàng `book-table` và S12; chạm được (vùng chạm 48) mở S48; Đám tiệc đã xoá: chữ "(đã xoá)", không chạm được. Không màu thương hiệu, không amber.
+- **event-summary** — thẻ đầu tab Tổng quan, kiểu `summary-card`: nhãn "Lời/Lỗ" + con số `{typography.currency-display}` (dương màu Thu, âm `figureNegativeColor` của `summary-card` + `−`), rồi lưới hai cột nhãn/giá trị: Ngân sách · Đã chi · Còn lại (hoặc "Vượt" màu Chi) · Tiền mừng đã ghi sổ · Khách mời · Người dự; `budget-bar` Ngân sách so với Đã chi dưới lưới; chú thích phạm vi `{typography.body-sm}` "Không gồm Quỹ riêng của người khác". Dòng đối chiếu Tiền mừng (khi lệch) là dải `{colors.surface-container-low}` với nút `button-text` "Ghi phần chênh vào sổ". Ở cỡ chữ lớn lưới thành một cột.
+- **guest-row** — hàng danh sách Khách mời, cao tối thiểu 56: dòng 1 họ tên `{typography.body-lg}`; dòng 2 "Bạn chú rể · +2 người · Tiền mặt" `{typography.body-sm}` `{colors.on-surface-variant}`; bên phải Tiền mừng (không dấu, màu `{colors.on-surface}`; 0 ₫ hiện "—"); Có đến = Không: tên giữ màu, thêm `row-tag` "Không đến"; Chưa rõ: không tag. Ghi chú có thì icon `sticky_note_2` 16px cạnh dòng 2.
+- **Biểu đồ Đám tiệc** — dùng `chart-frame`: Chi theo Danh mục là donut theo thứ tự màu `chart-1`… như Báo cáo; Tiền mừng theo quan hệ là thanh ngang một màu `{colors.chart-line}`, nhãn quan hệ bên trái, số tiền và số người bên phải; Ngân sách so với thực chi theo khoản dự kiến là các `budget-bar` xếp dọc.
+
 ## Do's and Don'ts
 
 | Do | Don't |
