@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-26-2026 22:42
-last_updated: 12-08-2026 18:24
+last_updated: 12-08-2026 19:12
 project: our-money-management
 project_key: NOKEY
 tracking_system: file-system
@@ -97,7 +97,7 @@ development_status:
   4-12-tiêu-đề-ngày-chạm-để-ghi-và-điền-sẵn-tài-khoản-tiền: done
   4-13-danh-sách-giao-dịch-gom-theo-ngày-và-thẻ-tổng-gọn: done
   4-14-đầu-sổ-ghim-gọn-trên-điện-thoại-và-máy-tính: done
-  4-15-home-sắp-theo-việc-hay-làm: backlog
+  4-15-home-sắp-theo-việc-hay-làm: done
   4-16-báo-cáo-và-ngân-sách-số-liệu-lên-trước: backlog
   4-17-chi-tiết-và-form-giao-dịch-gọn: backlog
   4-18-tài-khoản-tiền-quỹ-thành-viên-và-cài-đặt-gọn: backlog
