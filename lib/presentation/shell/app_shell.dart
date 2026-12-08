@@ -91,7 +91,11 @@ class _AppShellState extends ConsumerState<AppShell> {
   String? _openAccountId(BuildContext context) {
     final path = GoRouterState.of(context).uri.path;
     if (!AppRoutes.isAccountDetailPath(path)) return null;
-    return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
+    try {
+      return Uri.decodeComponent(path.substring(path.lastIndexOf('/') + 1));
+    } on FormatException {
+      return null;
+    }
   }
 
   @override

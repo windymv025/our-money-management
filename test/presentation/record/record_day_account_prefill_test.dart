@@ -182,7 +182,12 @@ void main() {
         note: 'nháp cũ',
       ),
     );
-    await _open(tester, date: CalendarDay(2026, 11, 23), account: bankId);
+    await _open(
+      tester,
+      date: CalendarDay(2026, 11, 23),
+      account: bankId,
+      drafts: drafts,
+    );
 
     expect(find.byKey(recordRestored), findsNothing);
     expect(find.text('nháp cũ'), findsNothing);
