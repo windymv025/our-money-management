@@ -18,7 +18,6 @@ import 'package:our_money/domain/transactions/transfer_use_cases.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
-import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/auth/create_account_screen.dart';
@@ -38,6 +37,7 @@ import 'package:our_money/presentation/categories/category_form_screen.dart';
 import 'package:our_money/presentation/categories/delete_category_screen.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
 import 'package:our_money/presentation/household/create_household_screen.dart';
@@ -49,6 +49,7 @@ import 'package:our_money/presentation/recurring/recurring_form_screen.dart';
 import 'package:our_money/presentation/reports/reports_screen.dart';
 import 'package:our_money/presentation/settings/settings_screen.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
+import 'package:our_money/presentation/shell/app_sidebar_nav.dart';
 import 'package:our_money/presentation/shell/destination_page.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/splash/splash_screen.dart';
@@ -345,7 +346,13 @@ void main() {
           );
           final ledger = MemoryLedgerBackend(server);
           await pumpAt(tester, location: '/home', ledger: ledger);
-          expect(find.byType(AccountSections), findsOneWidget);
+          expect(find.byType(HomeBalances), findsOneWidget);
+          // A group opens on a tap, with its cards at this size.
+          final group = find.text('Ngân hàng Việt Nam');
+          await tester.ensureVisible(group);
+          await tester.tap(group);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
           routerOf(tester).go('/household/accounts');
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
@@ -1785,6 +1792,47 @@ void main() {
                 tester.getRect(find.byType(PeriodCard)).right,
                 lessThanOrEqualTo(width),
               );
+            },
+          );
+        }
+      }
+    }
+  });
+
+  group('Home order and two columns (Story 4.15)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final width in [320.0, 360.0, 600.0, 900.0, 1280.0, 1600.0]) {
+        for (final scale in [1.0, 1.3, 2.0]) {
+          testWidgets(
+            '$locale, ${width.toInt()} wide, ${(scale * 100).round()}% text: '
+            'Home holds in one column or two, nothing cut or overflowing',
+            (tester) async {
+              await pumpBook(
+                tester,
+                location: '/home',
+                size: Size(width, 900),
+                locale: locale,
+                textScale: scale,
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.byType(PeriodCard), findsOneWidget);
+              final right = find.byKey(const ValueKey('home-right-column'));
+              // Two columns only on an expanded window, from 960 of content.
+              expect(
+                right.evaluate().isNotEmpty,
+                width >= expandedMinWidth &&
+                    width - sidebarNavWidth >= homeTwoColumnsFromWidth,
+              );
+              if (right.evaluate().isNotEmpty) {
+                expect(
+                  tester.getSize(right).width,
+                  greaterThanOrEqualTo(homeRightColumnMinWidth),
+                );
+              }
+              for (final card in find.byType(PeriodCard).evaluate()) {
+                final rect = tester.getRect(find.byWidget(card.widget));
+                expect(rect.right, lessThanOrEqualTo(width));
+              }
             },
           );
         }

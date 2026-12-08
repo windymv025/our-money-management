@@ -124,7 +124,7 @@ class _HomeTemplatesState extends ConsumerState<HomeTemplates> {
           header: true,
           child: Text(
             l10n.navTemplates,
-            style: AppTypography.headlineSm.copyWith(color: colors.onSurface),
+            style: AppTypography.labelLg.copyWith(color: colors.onSurface),
           ),
         ),
         TextButton(
@@ -183,10 +183,7 @@ class _HomeTemplatesState extends ConsumerState<HomeTemplates> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         heading,
-        if (content != null) ...[
-          const SizedBox(height: AppSpacing.spaceSm),
-          content,
-        ],
+        if (content != null) ...[content],
       ],
     );
   }

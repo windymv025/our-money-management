@@ -2627,6 +2627,10 @@
   "@homeRecentHeading": {
     "description": "Heading of the recent transactions block on Home."
   },
+  "homeSeeMoneyAccounts": "Xem Tài khoản tiền",
+  "@homeSeeMoneyAccounts": {
+    "description": "Home, link under the balances that opens the money accounts screen"
+  },
   "homeRecentSeeAll": "Xem tất cả trong Sổ",
   "@homeRecentSeeAll": {
     "description": "Button next to the recent transactions heading on Home that opens the book tab."

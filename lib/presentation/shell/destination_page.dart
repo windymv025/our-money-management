@@ -84,27 +84,40 @@ class DestinationPage extends ConsumerWidget {
             children: [
               const OfflineBanner(),
               Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: windowClass.margin),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.spaceLg),
-                        child: _withActions(
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              title ?? destination.label(l10n),
-                              style: AppTypography.headlineSm.copyWith(
-                                color: context.appColors.onSurface,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth:
+                          expandedMaxContentWidth + 2 * windowClass.margin,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: windowClass.margin,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.spaceLg,
+                            ),
+                            child: _withActions(
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title ?? destination.label(l10n),
+                                  style: AppTypography.headlineSm.copyWith(
+                                    color: context.appColors.onSurface,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          Expanded(child: content(context, EdgeInsets.zero)),
+                        ],
                       ),
-                      Expanded(child: content(context, EdgeInsets.zero)),
-                    ],
+                    ),
                   ),
                 ),
               ),

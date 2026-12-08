@@ -252,7 +252,8 @@ void main() {
       const Offset(-200, 0),
     );
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(note).dx, noteX);
+    // Nothing scrolled (a rounding error of the shared widths aside).
+    expect(tester.getTopLeft(note).dx, closeTo(noteX, 0.001));
   });
 
   group('the keyboard', () {

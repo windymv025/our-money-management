@@ -87,7 +87,6 @@ import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/account_card.dart';
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
 import 'package:our_money/presentation/accounts/account_form_screen.dart';
-import 'package:our_money/presentation/accounts/account_sections.dart';
 import 'package:our_money/presentation/accounts/balance_adjustment_screen.dart';
 import 'package:our_money/presentation/accounts/deleted_accounts_screen.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
@@ -122,6 +121,7 @@ import 'package:our_money/presentation/common/money_text.dart';
 import 'package:our_money/presentation/common/reorder_row.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/consent/consent_screen.dart';
+import 'package:our_money/presentation/home/home_balances.dart';
 import 'package:our_money/presentation/home/home_body.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/home_screen_hint/home_screen_hint_sheet.dart';
@@ -3081,17 +3081,38 @@ Future<void> _moneyAccounts(
     isFalse,
   );
 
-  // 4. Home's "Số dư".
+  // 4. Home's "Số dư" (Story 4.15): a row per group, collapsed; a tap
+  // opens it in place; "Xem Tài khoản tiền" opens S24.
   container.read(routerProvider).go(AppRoutes.home);
-  await _pumpUntilFound(tester, find.byType(AccountSections));
+  await _pumpUntilFound(tester, find.byType(HomeBalances));
   await Scrollable.ensureVisible(
     tester.element(find.text(l10n.moneyAccountsTotal)),
     alignment: 0.2,
   );
   await tester.pumpAndSettle();
-  expect(find.text(l10n.accountGroupDefaultBank), findsOneWidget);
-  expect(find.text(money(1250000)), findsOneWidget);
+  final homeGroup = find.text(l10n.accountGroupDefaultBank);
+  expect(homeGroup, findsOneWidget);
+  expect(find.text(money(1250000)), findsWidgets);
+  final homeBank = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .firstWhere(
+        (account) => account.deletedAt == null && account.name == 'Techcombank',
+      );
+  final homeBankCard = find.byKey(ValueKey('account-card-${homeBank.id}'));
+  expect(homeBankCard, findsNothing);
+  await _tap(tester, homeGroup);
+  await _pumpUntilFound(tester, homeBankCard);
   await takeScreenshot(binding, tester, '17c-home-balances');
+  final seeAccounts = find.byKey(const ValueKey('home-see-accounts'));
+  await tester.ensureVisible(seeAccounts);
+  await tester.pumpAndSettle();
+  await _tap(tester, seeAccounts);
+  await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
+  container.read(routerProvider).go(AppRoutes.home);
+  await _pumpUntilFound(tester, find.byType(HomeBody));
 
   // 5. The server.
   final groups = await _readLedgerDocs(householdId, 'account_groups', 2);
@@ -4899,7 +4920,36 @@ Future<void> _book(
     find.byKey(ValueKey('home-recent-${transferFeeId(transfer.id)}')),
     findsNothing,
   );
+  // Story 4.15: the newest row comes first, "Số dư" comes after the rows;
+  // on an expanded window Home has two columns, the balances on the right.
+  expect(
+    tester.getTopLeft(find.text(l10n.homeBalancesHeading)).dy,
+    greaterThan(
+      tester
+          .getBottomLeft(find.byKey(ValueKey('home-recent-${expected.last}')))
+          .dy,
+    ),
+  );
   await takeScreenshot(binding, tester, '22c-home-recent');
+  final homeRatio = tester.view.devicePixelRatio;
+  final homeSize = tester.view.physicalSize;
+  tester.view.physicalSize = const Size(1280, 800) * homeRatio;
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('home-right-column')), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('home-right-column')),
+      matching: find.byType(HomeBalances),
+    ),
+    findsOneWidget,
+  );
+  await takeScreenshot(binding, tester, '22c2-home-expanded');
+  tester.view.physicalSize = homeSize;
+  await tester.pumpAndSettle();
+  await _pumpUntilFound(
+    tester,
+    find.byKey(const ValueKey('home-recent-see-all')),
+  );
   await _tap(tester, find.byKey(const ValueKey('home-recent-see-all')));
   await _pumpUntilFound(tester, find.byType(BookBody));
 
@@ -9450,6 +9500,14 @@ Future<void> _accountDetailAndAdjust(
   router.go(AppRoutes.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
   final homeCard = find.byKey(ValueKey('account-card-${wallet.id}'));
+  // Home's groups start collapsed: open the wallet's group.
+  final walletGroup = find.byKey(
+    ValueKey('account-group-header-${wallet.groupId}'),
+  );
+  await _pumpUntilFound(tester, walletGroup);
+  await tester.ensureVisible(walletGroup);
+  await tester.pumpAndSettle();
+  await _tap(tester, walletGroup);
   await _pumpUntilFound(tester, homeCard);
   await _tap(tester, homeCard);
   await _pumpUntilFound(tester, find.byType(AccountDetailBody));
