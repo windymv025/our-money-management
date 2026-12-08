@@ -3,8 +3,22 @@
 - **Ngày:** 08/12/2026
 - **Người yêu cầu:** Vuong (chủ sản phẩm)
 - **Chế độ duyệt:** Batch, không tương tác (bmad-correct-course)
-- **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml trên nhánh `docs/party-book`; các `[ASSUMPTION]` ở §6 chờ Vuong duyệt; AGENTS.md chưa sửa (§4.4, Vuong sửa tay)
-- **Phân loại:** Moderate (thêm FR-65…FR-67, AD-30, Epic 16 với 5 story; sửa FR-7, FR-10, FR-11, FR-63, §8 của PRD; sửa AD-5, AD-6, AD-10, AD-11, AD-15, AD-29; sửa nhỏ Epic 15)
+- **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml trên nhánh `docs/party-book`, gộp lên stack kế hoạch trên nhánh `docs/party-gold`; các `[ASSUMPTION]` ở §6 chờ Vuong duyệt; AGENTS.md đã sửa theo §4.4 khi gộp 08/12/2026
+- **Phân loại:** Moderate (thêm FR-66…FR-68, AD-31, Epic 16 với 5 story; sửa FR-7, FR-10, FR-11, FR-64, §8 của PRD; sửa AD-5, AD-6, AD-10, AD-11, AD-15, AD-30; sửa nhỏ Epic 15)
+
+### Đánh số lại khi gộp 08/12/2026
+
+Gộp lên stack PR #70–#72 (Story 4.11–4.19, 12.9) cùng Epic 15 (đã đánh số lại, xem proposal Đám tiệc).
+
+| Cũ | Mới |
+|---|---|
+| FR-65…FR-67 | FR-66…FR-68 |
+| AD-30 | AD-31 |
+| S51…S53 | S52…S54 |
+| UX-DR429…UX-DR436 | UX-DR458…UX-DR465 |
+| (Epic 15) FR-61…FR-64, AD-29 | FR-62…FR-65, AD-30 |
+
+Số trong tài liệu này đã là số mới. Không đổi: UJ-7, UX-Q28–UX-Q31, Q-EV-1…4, Q-GOLD-1…4. Cùng lúc: lối vào Đám tiệc theo Story 4.19 (⚙ › Đám tiệc trong hub "Hộ và Cài đặt"; desktop qua mục sidebar "Hộ và Cài đặt"), Tài khoản vàng nằm ở tab Tài khoản, trường lọc Đám tiệc nằm trong sheet / popover Bộ lọc (Story 4.14), Chi phí của Đám tiệc dùng khối ngày của Story 4.13; AGENTS.md đã sửa theo §4.4 của hai proposal.
 
 ## 1. Tóm tắt vấn đề
 
@@ -41,13 +55,13 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 | 2.3 Epic tương lai | [!] | Epic 15 (chưa làm): 15.1, 15.4, 15.6 thêm "Quà hiện vật" chỉ ghi chú; sửa một chỗ sót "Lời/Lỗ" ở AC `integration_test` của 15.6. Epic 14 (MCP, chưa làm): Story 16.1 thêm `currency_label`, `unit` vào `list_accounts` và chặn `propose_*` với mã vàng. Story 7.8 (Tiền tệ phụ, đã xong): Epic 16 mở rộng `currencies` và Rules của nó, không mở lại AC cũ |
 | 2.4 Epic mới | [x] | Epic 16, 5 story |
 | 2.5 Thứ tự epic | [x] | Sau Epic 15 (lý do ở §3) |
-| 3.1 PRD | [!] | §0, §2.1, §3, FR-7, FR-10, FR-11, FR-63, FR-64, §4.18 mới (FR-65…FR-67 + NFR), §7, §8, §9.1, §12, §13 |
-| 3.2 Kiến trúc | [!] | AD-30 mới; AD-5, AD-6, AD-10, AD-11, AD-15, AD-29 sửa; `binds`, Stack, đường dẫn Firestore, ER, cây mã nguồn, Capability map, Deferred |
-| 3.3 UX | [!] | EXPERIENCE: S23, S25, S51–S53, HV-4, S50, §Vàng và giá thị trường mới, bảng riêng tư, UX-Q30/31, Sổ giả định; DESIGN: nhóm component "Vàng và giá thị trường" (văn xuôi, frontmatter không đổi) |
+| 3.1 PRD | [!] | §0, §2.1, §3, FR-7, FR-10, FR-11, FR-64, FR-65, §4.18 mới (FR-66…FR-68 + NFR), §7, §8, §9.1, §12, §13 |
+| 3.2 Kiến trúc | [!] | AD-31 mới; AD-5, AD-6, AD-10, AD-11, AD-15, AD-30 sửa; `binds`, Stack, đường dẫn Firestore, ER, cây mã nguồn, Capability map, Deferred |
+| 3.3 UX | [!] | EXPERIENCE: S23, S25, S52–S54, HV-4, S51, §Vàng và giá thị trường mới, bảng riêng tư, UX-Q30/31, Sổ giả định; DESIGN: nhóm component "Vàng và giá thị trường" (văn xuôi, frontmatter không đổi) |
 | 3.4 Tài liệu khác | [!] | AGENTS.md: quy tắc tiền và thuật ngữ (§4.4, Vuong sửa tay); chính sách bảo mật: một câu về nguồn giá |
 | 4.1 Điều chỉnh trực tiếp | [x] | Khả thi, chọn |
 | 4.2 Rollback | [N/A] | Không có gì cần hoàn tác |
-| 4.3 Xem lại MVP | [x] | P1 thêm FR-65…FR-67 `[ASSUMPTION: thuộc P1]`; không bỏ gì |
+| 4.3 Xem lại MVP | [x] | P1 thêm FR-66…FR-68 `[ASSUMPTION: thuộc P1]`; không bỏ gì |
 
 ### Epic
 
@@ -57,15 +71,15 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 
 ### Tài liệu
 
-- **PRD:** §0 FR tới FR-67; §2.1 một việc cần làm; §3 bốn thuật ngữ (Loại vàng, Tài khoản vàng, Giá quy đổi, Giá thị trường) + "vàng" trong Tài khoản tiền; FR-7 thêm loại vàng; FR-10 định giá vàng; FR-11 bỏ `[ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]`, thêm gạch đầu dòng Vàng và số chữ số; FR-63 quà hiện vật / vàng; FR-64 cột Excel; §4.18 mới; §7 nguồn giá và điều khoản; §8 ngoại lệ có chủ đích cho vàng; §9.1 FR-65…FR-67 và "Vuong xác nhận" thứ tự Epic 15; §12 đóng Q-EV-3, Q-EV-4, mở Q-GOLD-1…4; §13 nhóm "Vàng và giá thị trường".
+- **PRD:** §0 FR tới FR-68; §2.1 một việc cần làm; §3 bốn thuật ngữ (Loại vàng, Tài khoản vàng, Giá quy đổi, Giá thị trường) + "vàng" trong Tài khoản tiền; FR-7 thêm loại vàng; FR-10 định giá vàng; FR-11 bỏ `[ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]`, thêm gạch đầu dòng Vàng và số chữ số; FR-64 quà hiện vật / vàng; FR-65 cột Excel; §4.18 mới; §7 nguồn giá và điều khoản; §8 ngoại lệ có chủ đích cho vàng; §9.1 FR-66…FR-68 và "Vuong xác nhận" thứ tự Epic 15; §12 đóng Q-EV-3, Q-EV-4, mở Q-GOLD-1…4; §13 nhóm "Vàng và giá thị trường".
 - **Spine:** như checklist 3.2.
 - **EXPERIENCE.md, DESIGN.md:** như checklist 3.3.
-- **epics.md:** FR-65…FR-67 (inventory, coverage map), FR-7/FR-11/FR-63 inventory, quy tắc tiền trong yêu cầu kỹ thuật, Capability map, Deferred, UX-DR429…UX-DR436, Epic List, Epic 15 (quyết định + AC), Epic 16 chi tiết.
+- **epics.md:** FR-66…FR-68 (inventory, coverage map), FR-7/FR-11/FR-64 inventory, quy tắc tiền trong yêu cầu kỹ thuật, Capability map, Deferred, UX-DR458…UX-DR465, Epic List, Epic 15 (quyết định + AC), Epic 16 chi tiết.
 - **sprint-status.yaml:** `epic-16: backlog`, 5 story `backlog`, `epic-16-retrospective: optional`, sinh bằng `sprint_plan.py generate` của `bmad-sprint-planning` (138 mục cũ giữ nguyên trạng thái).
 
 ### Kỹ thuật
 
-- **Dart:** `domain/money/` thêm đọc mã vàng, `minorDigitsOf` cho đơn vị vàng, đổi đơn vị, `marketRateToMain`, `effectiveRate`; định giá Tài khoản vàng trong hàm tài sản ròng; entity `GoldType`, `MarketSnapshot`; `data/firestore/` thêm `MarketPricesRepository` (một listener) và mở rộng repository tiền tệ của Story 7.8; màn S51–S53, `quantity-input`, sheet Cập nhật giá; ARB `vi`/`en`.
+- **Dart:** `domain/money/` thêm đọc mã vàng, `minorDigitsOf` cho đơn vị vàng, đổi đơn vị, `marketRateToMain`, `effectiveRate`; định giá Tài khoản vàng trong hàm tài sản ròng; entity `GoldType`, `MarketSnapshot`; `data/firestore/` thêm `MarketPricesRepository` (một listener) và mở rộng repository tiền tệ của Story 7.8; màn S52–S54, `quantity-input`, sheet Cập nhật giá; ARB `vi`/`en`.
 - **Firestore:** `currencies/{code}` nhận Loại vàng (thêm trường); `accounts.type` thêm `gold`; `settings/currency.auto_apply_market_prices`; `event_guests.gift_in_kind` (Epic 15), `gift_gold_amount`, `gift_gold_currency` (Epic 16); document gốc `market_prices/latest`. Chỉ thêm trường (AD-12).
 - **Rules + `test/rules/`:** `isCurrency` nhận mã vàng; Rules Loại vàng; `market_prices` chỉ đọc; trường mới của `settings/currency`, `event_guests`; Quỹ riêng không mang mã vàng.
 - **Functions:** `src/market-prices/` (scheduled `refreshMarketPrices`, adapter mỗi nguồn), có thể thêm `fast-xml-parser`; test với file mẫu và `fetch` giả trên Emulator; Secret Manager cho khoá nguồn (nếu có); cảnh báo Cloud Monitoring. MCP: `list_accounts` thêm hai trường.
@@ -86,7 +100,7 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 
 ## 3. Hướng đi đề xuất
 
-**Điều chỉnh trực tiếp:** thêm FR-65…FR-67, AD-30, Epic 16; Epic 15 thêm một trường ghi chú. Không rollback, không bỏ phạm vi.
+**Điều chỉnh trực tiếp:** thêm FR-66…FR-68, AD-31, Epic 16; Epic 15 thêm một trường ghi chú. Không rollback, không bỏ phạm vi.
 
 - **Thứ tự: Epic 16 sau Epic 15** (Vuong chỉ chốt 15 sau 14). Lý do:
   - Epic 15 đã đủ quyết định và AC; xen Epic 16 vào trước sẽ trì hoãn một tính năng Vuong yêu cầu trước, và đổi phạm vi Epic 15 lần thứ ba.
@@ -98,7 +112,7 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
   - **Nguồn giá:** phần lớn nguồn vàng VN không có API công khai hay điều khoản cho phép dùng lại; định dạng trang đổi bất kỳ lúc nào. Giảm: adapter riêng + kiểm hợp lý + giữ giá cũ + cảnh báo; luôn còn nhập tay; chỉ bật trên `prod` sau khi kiểm điều khoản (Q-GOLD-1).
   - **Giá sai lan ra cả Hộ:** chỉ là gợi ý mặc định; tự áp dụng là lựa chọn của Chủ hộ; giá bất thường chờ lần chạy sau; Giao dịch cũ không đổi.
   - **Mã không phải ISO:** chỗ nào giả định 3 chữ cái sẽ vỡ; Story 16.1 có test Rules, định dạng, nhập/xuất, MCP.
-  - **Định giá khác FR-11:** có chủ đích (vàng theo giá hiện hành, ngoại tệ theo tỷ giá đã lưu); ghi rõ ở FR-66 và AD-30.
+  - **Định giá khác FR-11:** có chủ đích (vàng theo giá hiện hành, ngoại tệ theo tỷ giá đã lưu); ghi rõ ở FR-67 và AD-31.
 - **Ảnh hưởng tiến độ:** thêm một epic sau Epic 15; không đổi mốc epic khác.
 
 ## 4. Đề xuất sửa chi tiết (đã áp dụng)
@@ -107,30 +121,30 @@ Văn bản đầy đủ ở tài liệu đích; dưới đây là các chỗ s�
 
 ### 4.1 PRD — `prds/prd-our-money-management-2026-11-24/prd.md`
 
-- **§4.18 Vàng và giá thị trường (mới):** FR-65 Tài khoản vàng · FR-66 Giá quy đổi và giá trị của vàng · FR-67 Cập nhật giá vàng và tỷ giá tự động · NFR riêng.
+- **§4.18 Vàng và giá thị trường (mới):** FR-66 Tài khoản vàng · FR-67 Giá quy đổi và giá trị của vàng · FR-68 Cập nhật giá vàng và tỷ giá tự động · NFR riêng.
 - **FR-11:**
   ```
   OLD: - Chủ hộ cập nhật được tất cả tỷ giá hiện hành cùng lúc, lấy tự động từ một nguồn công khai hoặc nhập tay; cập nhật áp cho Giao dịch mới, không đổi Giao dịch cũ. `[ASSUMPTION: nguồn tỷ giá do kiến trúc chọn]`
-  NEW: - Chủ hộ cập nhật được tất cả tỷ giá hiện hành cùng lúc, nhập tay hoặc áp dụng giá thị trường lấy tự động (FR-67; nguồn và cách áp dụng ở spine AD-30); cập nhật áp cho Giao dịch mới, không đổi Giao dịch cũ.
+  NEW: - Chủ hộ cập nhật được tất cả tỷ giá hiện hành cùng lúc, nhập tay hoặc áp dụng giá thị trường lấy tự động (FR-68; nguồn và cách áp dụng ở spine AD-31); cập nhật áp cho Giao dịch mới, không đổi Giao dịch cũ.
   ```
   thêm gạch đầu dòng **Vàng** (mọi quy tắc FR-11 áp cho vàng, trừ định giá Số dư) và số chữ số vàng (chỉ 2, lượng 3, gram 2).
-- **FR-63:**
+- **FR-64:**
   ```
   OLD: …, hình thức nhận (Tiền mặt / Chuyển khoản, tuỳ chọn), ghi chú (ví dụ quà hiện vật, vàng).
   NEW: …, hình thức nhận (Tiền mặt / Chuyển khoản, tuỳ chọn), quà hiện vật (tuỳ chọn, xem dưới), ghi chú.
        - Mừng bằng hiện vật hoặc vàng (Vuong, 08/12/2026): Quà hiện vật — chỉ ghi chú, không vào Thu, Tổng hay tổng Tiền mừng (Epic 15);
          Vàng — số lượng và Loại vàng, vào sổ bằng Thu gắn Đám tiệc trên Tài khoản vàng, đối chiếu theo số lượng (Epic 16).
   ```
-- **FR-7:** thêm "vàng (FR-65)" vào danh sách loại. **FR-10:** "Riêng Tài khoản vàng (FR-65) tính theo giá trị quy đổi hiện hành (FR-66)."
-- **FR-64:** sheet Khách mời thêm cột "Quà hiện vật" (Epic 15), "Vàng (số lượng)", "Loại vàng" (Epic 16).
+- **FR-7:** thêm "vàng (FR-66)" vào danh sách loại. **FR-10:** "Riêng Tài khoản vàng (FR-66) tính theo giá trị quy đổi hiện hành (FR-67)."
+- **FR-65:** sheet Khách mời thêm cột "Quà hiện vật" (Epic 15), "Vàng (số lượng)", "Loại vàng" (Epic 16).
 - **§8:** thêm "Ngoại lệ có chủ đích (chủ sản phẩm, 08/12/2026): vàng (§4.18) có giá quy đổi và giá thị trường lấy tự động để biết giá trị; vẫn không tính lãi/lỗ, không biểu đồ giá, không cảnh báo giá."
 - **§7:** đoạn về nguồn giá và điều khoản (§5 bên dưới).
-- **§9.1:** `FR-61…FR-64 (Đám tiệc, Epic 15 sau Epic 14; …)` → `FR-61…FR-64 (Đám tiệc, Epic 15 sau Epic 14 — Vuong xác nhận 08/12; …), FR-65…FR-67 (vàng và giá thị trường, Epic 16 sau Epic 15; … [ASSUMPTION: thuộc P1])`.
-- **§12:** Q-EV-3, Q-EV-4 đã giải; thêm Q-GOLD-1…Q-GOLD-4. **§13:** nhóm "Vàng và giá thị trường"; FR-11, FR-61, FR-63, §9.1 cập nhật.
+- **§9.1:** `FR-62…FR-65 (Đám tiệc, Epic 15 sau Epic 14; …)` → `FR-62…FR-65 (Đám tiệc, Epic 15 sau Epic 14 — Vuong xác nhận 08/12; …), FR-66…FR-68 (vàng và giá thị trường, Epic 16 sau Epic 15; … [ASSUMPTION: thuộc P1])`.
+- **§12:** Q-EV-3, Q-EV-4 đã giải; thêm Q-GOLD-1…Q-GOLD-4. **§13:** nhóm "Vàng và giá thị trường"; FR-11, FR-62, FR-64, §9.1 cập nhật.
 
 ### 4.2 Kiến trúc — `ARCHITECTURE-SPINE.md`
 
-- **AD-30 (mới) — Vàng là tiền tệ hàng hoá; giá vàng và tỷ giá lấy tự động chỉ là gợi ý:**
+- **AD-31 (mới) — Vàng là tiền tệ hàng hoá; giá vàng và tỷ giá lấy tự động chỉ là gợi ý:**
   - Loại vàng = `currencies/{code}`, `code = XAU-<CHI|LUONG|GRAM>-<UUID v7>`, trường `kind: gold`, `label`, `unit`, `price_key?`, `fx_to_main`, `rate_source?`, `rate_source_at?`; chỉ Chủ hộ ghi; mã, `kind`, `unit` bất biến; không xoá.
   - Số lượng vàng là `Money(minor, code)`; mọi bộ máy đa tiền tệ dùng lại; đổi đơn vị chỉ để hiển thị, chỉ trong `domain/money/`.
   - Tài khoản vàng: `accounts.type = gold`, chỉ sổ chung ở P1.
@@ -144,31 +158,31 @@ Văn bản đầy đủ ở tài liệu đích; dưới đây là các chỗ s�
 - **AD-10:**
   ```
   OLD: - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã ISO 4217. Số chữ số thập phân là thuộc tính của tiền tệ.
-  NEW: - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã tiền tệ: mã ISO 4217, hoặc mã vàng `XAU-<CHI|LUONG|GRAM>-<UUID v7>` của một Loại vàng (AD-30). Số chữ số thập phân là thuộc tính của tiền tệ, suy ra từ mã chỉ trong `domain/money/`: VND 0, mã ISO khác 2; vàng theo đơn vị (CHI 2, LUONG 3, GRAM 2).
+  NEW: - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã tiền tệ: mã ISO 4217, hoặc mã vàng `XAU-<CHI|LUONG|GRAM>-<UUID v7>` của một Loại vàng (AD-31). Số chữ số thập phân là thuộc tính của tiền tệ, suy ra từ mã chỉ trong `domain/money/`: VND 0, mã ISO khác 2; vàng theo đơn vị (CHI 2, LUONG 3, GRAM 2).
 
   OLD: - Tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác chủ động của Chủ hộ. Tỷ giá lấy tự động, nếu có, chỉ là gợi ý.
-  NEW: - Tỷ giá hiện hành của Hộ (`currencies/{code}.fx_to_main`, kể cả giá quy đổi của Loại vàng) chỉ đổi bằng thao tác chủ động của Chủ hộ. Giá vàng và tỷ giá lấy tự động (AD-30) chỉ là gợi ý, trừ khi Chủ hộ đã bật "Tự áp dụng giá thị trường": khi đó tỷ giá hiện hành hiệu lực dùng để điền sẵn và định giá là kết quả của hàm thuần `effectiveRate` trong `domain/money/`, không ghi gì. Giao dịch đã lưu không bao giờ đổi tỷ giá.
+  NEW: - Tỷ giá hiện hành của Hộ (`currencies/{code}.fx_to_main`, kể cả giá quy đổi của Loại vàng) chỉ đổi bằng thao tác chủ động của Chủ hộ. Giá vàng và tỷ giá lấy tự động (AD-31) chỉ là gợi ý, trừ khi Chủ hộ đã bật "Tự áp dụng giá thị trường": khi đó tỷ giá hiện hành hiệu lực dùng để điền sẵn và định giá là kết quả của hàm thuần `effectiveRate` trong `domain/money/`, không ghi gì. Giao dịch đã lưu không bao giờ đổi tỷ giá.
   ```
-- **AD-5:** thêm `refreshMarketPrices` vào danh sách P1 (chạy theo lịch). **AD-6:** `market_prices/*` vào danh sách chỉ máy chủ ghi. **AD-11:** gạch đầu dòng định giá Tài khoản vàng. **AD-15:** app không tự gọi nguồn giá; hàm lấy giá không đọc dữ liệu Hộ, không gửi dữ liệu người dùng. **AD-29:** `gift_in_kind?` (chỉ ghi chú) và `gift_gold_amount?` + `gift_gold_currency?` (Epic 16).
-- Frontmatter `binds: [FR-1..FR-67, …]`; tên tính năng `market_prices`; Stack thêm `fast-xml-parser` (ghim ở Story 16.3); đường dẫn `market_prices/latest`, `currencies` (Loại vàng), `settings/currency`; ER (CURRENCY, MARKET_PRICES); cây `functions/src/market-prices/`; Capability map; Deferred "Nguồn tỷ giá" đã chốt.
+- **AD-5:** thêm `refreshMarketPrices` vào danh sách P1 (chạy theo lịch). **AD-6:** `market_prices/*` vào danh sách chỉ máy chủ ghi. **AD-11:** gạch đầu dòng định giá Tài khoản vàng. **AD-15:** app không tự gọi nguồn giá; hàm lấy giá không đọc dữ liệu Hộ, không gửi dữ liệu người dùng. **AD-30:** `gift_in_kind?` (chỉ ghi chú) và `gift_gold_amount?` + `gift_gold_currency?` (Epic 16).
+- Frontmatter `binds: [FR-1..FR-68, …]`; tên tính năng `market_prices`; Stack thêm `fast-xml-parser` (ghim ở Story 16.3); đường dẫn `market_prices/latest`, `currencies` (Loại vàng), `settings/currency`; ER (CURRENCY, MARKET_PRICES); cây `functions/src/market-prices/`; Capability map; Deferred "Nguồn tỷ giá" đã chốt.
 
 ### 4.3 UX — `EXPERIENCE.md`, `DESIGN.md`
 
-- **Bề mặt mới:** S51 Chi tiết Tài khoản vàng (biến thể S26), S52 Sheet Cập nhật giá, S53 Form Loại vàng. S23 "Tiền tệ phụ" → **"Tiền tệ và vàng"**; S25 thêm loại Vàng; quyết định vị trí A thêm Loại vàng và Cập nhật giá.
-- **§Vàng và giá thị trường (mới):** hàng vàng ở S24/Home, tạo Tài khoản vàng, S53, S51, S11 với vàng (`quantity-input`, "Giá quy đổi", Mua/Bán vàng, "Dùng giá thị trường"), S52, dải giá mới trên S24 (chỉ Chủ hộ, bỏ qua được), S23, độ tươi và offline, quà hiện vật và vàng mừng ở Đám tiệc, quyền, trình đọc màn hình.
-- **HV-4:** dòng Cài đặt và Thu/Chi nói tới giá thị trường và S52.
-- **S50:** `… → Hình thức nhận → Ghi chú` → `… → Hình thức nhận → Quà hiện vật (chỉ ghi chú; từ Epic 16 thêm "Mừng vàng") → Ghi chú`.
+- **Bề mặt mới:** S52 Chi tiết Tài khoản vàng (biến thể S26), S53 Sheet Cập nhật giá, S54 Form Loại vàng. S23 "Tiền tệ phụ" → **"Tiền tệ và vàng"**; S25 thêm loại Vàng; quyết định vị trí A thêm Loại vàng và Cập nhật giá.
+- **§Vàng và giá thị trường (mới):** hàng vàng ở S24/Home, tạo Tài khoản vàng, S54, S52, S11 với vàng (`quantity-input`, "Giá quy đổi", Mua/Bán vàng, "Dùng giá thị trường"), S53, dải giá mới trên S24 (chỉ Chủ hộ, bỏ qua được), S23, độ tươi và offline, quà hiện vật và vàng mừng ở Đám tiệc, quyền, trình đọc màn hình.
+- **HV-4:** dòng Cài đặt và Thu/Chi nói tới giá thị trường và S53.
+- **S51:** `… → Hình thức nhận → Ghi chú` → `… → Hình thức nhận → Quà hiện vật (chỉ ghi chú; từ Epic 16 thêm "Mừng vàng") → Ghi chú`.
 - **Riêng tư:** thêm dòng Tài khoản vàng, Loại vàng, giá thị trường.
 - **UX-Q30** (dải giá mới trên S24), **UX-Q31** (icon `toll`); dòng Sổ giả định.
-- **DESIGN §Components:** nhóm "Vàng và giá thị trường (S51–S53)": `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, bổ sung `guest-row` (icon `redeem`, vàng mừng). **Frontmatter không đổi** (không token màu, chữ mới; không màu vàng kim).
+- **DESIGN §Components:** nhóm "Vàng và giá thị trường (S52–S54)": `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, bổ sung `guest-row` (icon `redeem`, vàng mừng). **Frontmatter không đổi** (không token màu, chữ mới; không màu vàng kim).
 
-### 4.4 AGENTS.md — đề xuất, Vuong sửa tay (không sửa trong thay đổi này)
+### 4.4 AGENTS.md — đề xuất, Vuong sửa tay (không sửa trong thay đổi này) — đã áp khi gộp 08/12/2026
 
 ```
 Section: Conventions that differ from defaults — dòng tiền
 
 OLD: - Money is a signed integer in the currency's minor unit plus an ISO 4217 code, never `double`; FX rates are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` function.
-NEW: - Money is a signed integer in the currency's minor unit plus a currency code, never `double`. The code is an ISO 4217 code or a gold code `XAU-<CHI|LUONG|GRAM>-<uuid v7>` (spine AD-30); minor digits come from the code, only in `domain/money/` (gold: CHI 2, LUONG 3, GRAM 2). FX rates and gold prices are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` functions. Market prices (`market_prices/latest`) are suggestions; only the owner's action (Apply, or the auto-apply setting read through `effectiveRate`) changes a household's current rate, and stored transactions never change.
+NEW: - Money is a signed integer in the currency's minor unit plus a currency code, never `double`. The code is an ISO 4217 code or a gold code `XAU-<CHI|LUONG|GRAM>-<uuid v7>` (spine AD-31); minor digits come from the code, only in `domain/money/` (gold: CHI 2, LUONG 3, GRAM 2). FX rates and gold prices are decimal strings (`fx_to_main`, `to_fx_to_main`) converted only by the `domain/money/` functions. Market prices (`market_prices/latest`) are suggestions; only the owner's action (Apply, or the auto-apply setting read through `effectiveRate`) changes a household's current rate, and stored transactions never change.
 ```
 
 ```
@@ -178,23 +192,23 @@ OLD: … Định kỳ = recurring, Trả góp = installment.
 NEW: … Định kỳ = recurring, Trả góp = installment, Tài khoản vàng = gold account, Loại vàng = gold type, Giá quy đổi = conversion price, Giá thị trường = market price.
 ```
 
-Và trong "Where things are": thêm `functions/src/market-prices/` và `lib/domain/money/` vào danh sách "Before editing …", đọc kèm AD-10 và AD-30 `[ASSUMPTION]`. Cùng lúc áp đề xuất AGENTS.md của Epic 15 (sprint-change-proposal-2026-12-08-party-book.md §4.4) nếu chưa áp.
+Và trong "Where things are": thêm `functions/src/market-prices/` và `lib/domain/money/` vào danh sách "Before editing …", đọc kèm AD-10 và AD-31 `[ASSUMPTION]`. Cùng lúc áp đề xuất AGENTS.md của Epic 15 (sprint-change-proposal-2026-12-08-party-book.md §4.4) nếu chưa áp.
 
 ### 4.5 Epic 16 — `epics.md`
 
 | Story | Tiêu đề | Nội dung chính | Test |
 |---|---|---|---|
 | 16.1 | Vàng là một tiền tệ: Loại vàng, mã vàng và định giá trong lõi | đọc mã, `minorDigitsOf`, đổi đơn vị; Loại vàng trong `currencies`; `accounts.type gold`; định giá; `LedgerWriter` với mã vàng; nhập/xuất; MCP | unit, contract (memory + Emulator), Rules, Functions (MCP), round-trip |
-| 16.2 | Tài khoản vàng: tạo, xem và ghi Giao dịch bằng vàng | S25 loại Vàng, S53, `gold-account-row`, S51, S11 `quantity-input` + Giá quy đổi, Mua/Bán vàng, dòng Sổ, S23 Tiền tệ và vàng | widget, golden, `integration_test` |
+| 16.2 | Tài khoản vàng: tạo, xem và ghi Giao dịch bằng vàng | S25 loại Vàng, S54, `gold-account-row`, S52, S11 `quantity-input` + Giá quy đổi, Mua/Bán vàng, dòng Sổ, S23 Tiền tệ và vàng | widget, golden, `integration_test` |
 | 16.3 | Hàm lấy giá vàng và tỷ giá theo lịch, ảnh chụp giá dùng chung | chọn nguồn + điều khoản (Q-GOLD-1), `refreshMarketPrices`, adapter + `parse` thuần, kiểm hợp lý, giữ giá cũ, công tắc, Monitoring, Rules `market_prices`, `MarketPricesRepository` | Functions (file mẫu, `fetch` giả, Emulator), Rules, contract |
-| 16.4 | Áp dụng giá mới cho vàng và tỷ giá: gợi ý, Áp dụng, Tự áp dụng | `marketRateToMain`, `effectiveRate`, dải giá mới, S52, ghi `currencies`, `auto_apply_market_prices`, "Dùng giá thị trường", độ tươi | unit, Rules, golden, `integration_test` (ảnh chụp ghi sẵn trên Emulator) |
-| 16.5 | Vàng mừng ở Đám tiệc vào Tài khoản vàng | `gift_gold_*`, S50 "Mừng vàng", `eventTotals` theo số lượng, đối chiếu + "Ghi phần vàng chênh vào sổ", Excel cột vàng | unit, Rules, round-trip, `integration_test` |
+| 16.4 | Áp dụng giá mới cho vàng và tỷ giá: gợi ý, Áp dụng, Tự áp dụng | `marketRateToMain`, `effectiveRate`, dải giá mới, S53, ghi `currencies`, `auto_apply_market_prices`, "Dùng giá thị trường", độ tươi | unit, Rules, golden, `integration_test` (ảnh chụp ghi sẵn trên Emulator) |
+| 16.5 | Vàng mừng ở Đám tiệc vào Tài khoản vàng | `gift_gold_*`, S51 "Mừng vàng", `eventTotals` theo số lượng, đối chiếu + "Ghi phần vàng chênh vào sổ", Excel cột vàng | unit, Rules, round-trip, `integration_test` |
 
 ### 4.6 Epic 15 — `epics.md` (sửa nhỏ)
 
-- Đầu epic: thêm quyết định (4) cả Hộ kể cả Người xem thấy, (5) chạy sau Epic 14, (6) quà hiện vật chỉ ghi chú, vàng vào Tài khoản vàng ở Story 16.5; UX-DR435.
+- Đầu epic: thêm quyết định (4) cả Hộ kể cả Người xem thấy, (5) chạy sau Epic 14, (6) quà hiện vật chỉ ghi chú, vàng vào Tài khoản vàng ở Story 16.5; UX-DR464.
 - **15.1:** `EventGuest` thêm `giftInKind?` (≤ 200); Rules từ chối `gift_in_kind` sai kiểu hay quá 200; unit test quà không vào tổng.
-- **15.4:** S50 thêm ô Quà hiện vật; AC mới: chú thích "Chỉ ghi chú, không tính vào Tiền mừng", `guest-row` icon `redeem`, không vào tổng nào, Tra cứu Khách mời hiện quà.
+- **15.4:** S51 thêm ô Quà hiện vật; AC mới: chú thích "Chỉ ghi chú, không tính vào Tiền mừng", `guest-row` icon `redeem`, không vào tổng nào, Tra cứu Khách mời hiện quà.
 - **15.6:** sheet Khách mời thêm cột "Quà hiện vật".
   ```
   OLD: … → Tổng quan có Lời/Lỗ và biểu đồ → …
@@ -216,7 +230,7 @@ Kiểm sơ bộ ngày 08/12/2026 qua tìm kiếm web; **chưa gọi thử endpoi
 | PNJ, DOJI, Bảo Tín Minh Châu | Vàng miếng, nhẫn, trang sức | Bảng giá web; một số endpoint JSON/XML không công bố (BTMC có API cần khoá) | Không công bố điều khoản dùng lại; endpoint không chính thức có thể đổi hay chặn | Dự phòng; chỉ dùng khi có phép bằng văn bản |
 | VNAppMob (vapi.vnappmob.com) | Giá vàng SJC, DOJI, PNJ; tỷ giá Vietcombank (bên thứ ba gom lại) | API JSON, cần khoá tự xin, hết hạn sau 15 ngày | Dịch vụ cộng đồng, không cam kết; dữ liệu là của nơi bán | Chỉ để thử trên `dev`; không dùng trên `prod` |
 | Vietcombank | Tỷ giá mua tiền mặt, mua chuyển khoản, bán | Bảng tỷ giá công khai (trang XML `pXML.aspx` trên portal, theo bên thứ ba) | Giá bán lẻ của ngân hàng, không phải tỷ giá trung tâm; không thấy điều khoản API | Nguồn chính cho tỷ giá (mua chuyển khoản), kiểm điều khoản |
-| ExchangeRate-API, bản Open Access (open.er-api.com) | Tỷ giá trung bình hằng ngày, nhiều tiền tệ | JSON, không cần khoá, giới hạn tần suất | Bắt buộc ghi công ("Rates By Exchange Rate API" kèm link); cập nhật một lần mỗi ngày; theo bên thứ ba thì không được phân phối lại dữ liệu | Dự phòng cho tỷ giá; ghi công ở S52; cần đọc điều khoản về việc lưu và hiển thị cho người dùng |
+| ExchangeRate-API, bản Open Access (open.er-api.com) | Tỷ giá trung bình hằng ngày, nhiều tiền tệ | JSON, không cần khoá, giới hạn tần suất | Bắt buộc ghi công ("Rates By Exchange Rate API" kèm link); cập nhật một lần mỗi ngày; theo bên thứ ba thì không được phân phối lại dữ liệu | Dự phòng cho tỷ giá; ghi công ở S53; cần đọc điều khoản về việc lưu và hiển thị cho người dùng |
 | Ngân hàng Nhà nước (tỷ giá trung tâm) | USD trung tâm | Trang web | Dữ liệu công khai của cơ quan nhà nước | Tham khảo; không phải giá giao dịch |
 
 **Ghi chú pháp lý, điều khoản** (không phải ý kiến pháp lý):
@@ -231,10 +245,10 @@ Nguồn tra cứu: [VNAppMob Gold Price API](https://vapi-vnappmob.readthedocs.i
 ## 6. Bàn giao
 
 - **Phạm vi:** Moderate — thêm một epic, đổi một quy tắc nền (tiền) có kiểm soát; không cần replan.
-- **Vuong:** duyệt §7; sửa tay AGENTS.md theo §4.4; trả lời Q-GOLD-1 trước Story 16.3 (chọn nguồn, xin phép); quyết thứ tự nếu muốn vàng trước Đám tiệc.
-- **Dev loop (`run_epic.sh 16`, có thể `--batch`):** sau Epic 15. Trước khi sửa `lib/domain/money/`, `firestore.rules`, `lib/data/firestore/`, `functions/` đọc AD-3…AD-6, AD-10, AD-12, AD-20…AD-22, AD-29, AD-30. Deploy `refreshMarketPrices` lên `dev` được phép sẵn; bật trên `prod` là "Ask Vuong".
-- **Tiêu chí xong:** một Hộ có Tài khoản vàng theo chỉ, mua/bán/nhận vàng đúng số lượng và giá trị; đổi giá không đổi báo cáo cũ; ảnh chụp giá trên Emulator tới S51/S52 và Áp dụng, Tự áp dụng chạy đúng; mọi test Functions chạy không cần mạng; Rules có test cho mọi điều kiện của AD-30; UJ-7 có vàng chạy đầu cuối (16.5).
-- **Đánh số khi gộp nhánh:** nhánh khác cũng thêm UX-DR421+ (và có thể S51+, FR-65+, AD-30). Số trong nhánh này (FR-65…FR-67, AD-30, S51–S53, UX-DR429…UX-DR436, UX-Q30/31, Epic 16) sẽ được đánh lại khi gộp; người gộp sửa số ở cả PRD, spine, EXPERIENCE, DESIGN, epics.md, rồi chạy lại `bmad-sprint-planning`.
+- **Vuong:** duyệt §7; AGENTS.md đã sửa theo §4.4 khi gộp; trả lời Q-GOLD-1 trước Story 16.3 (chọn nguồn, xin phép); quyết thứ tự nếu muốn vàng trước Đám tiệc.
+- **Dev loop (`run_epic.sh 16`, có thể `--batch`):** sau Epic 15. Trước khi sửa `lib/domain/money/`, `firestore.rules`, `lib/data/firestore/`, `functions/` đọc AD-3…AD-6, AD-10, AD-12, AD-20…AD-22, AD-30, AD-31. Deploy `refreshMarketPrices` lên `dev` được phép sẵn; bật trên `prod` là "Ask Vuong".
+- **Tiêu chí xong:** một Hộ có Tài khoản vàng theo chỉ, mua/bán/nhận vàng đúng số lượng và giá trị; đổi giá không đổi báo cáo cũ; ảnh chụp giá trên Emulator tới S52/S53 và Áp dụng, Tự áp dụng chạy đúng; mọi test Functions chạy không cần mạng; Rules có test cho mọi điều kiện của AD-31; UJ-7 có vàng chạy đầu cuối (16.5).
+- **Đánh số khi gộp nhánh:** đã làm ngày 08/12/2026, xem "Đánh số lại khi gộp 08/12/2026" ở đầu tài liệu.
 
 ## 7. Giả định và câu hỏi cho Vuong
 

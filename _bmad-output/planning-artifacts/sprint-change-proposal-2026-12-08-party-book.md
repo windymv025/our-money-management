@@ -4,7 +4,20 @@
 - **Người yêu cầu:** Vuong (chủ sản phẩm)
 - **Chế độ duyệt:** Batch, không tương tác (bmad-correct-course)
 - **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml; Vuong đã quyết hai điểm ngày 08/12/2026 (§7, đã áp dụng); các `[ASSUMPTION]` còn lại ở §6 vẫn chờ Vuong duyệt
-- **Phân loại:** Moderate (thêm FR-61…FR-64, UJ-7, AD-29, Epic 15 với 6 story; sửa nhỏ AD-8, AD-15, AD-25; không đổi phạm vi epic nào khác)
+- **Phân loại:** Moderate (thêm FR-62…FR-65, UJ-7, AD-30, Epic 15 với 6 story; sửa nhỏ AD-8, AD-15, AD-25; không đổi phạm vi epic nào khác)
+
+### Đánh số lại khi gộp 08/12/2026
+
+Gộp lên stack PR #70–#72 (Story 4.11–4.19, 12.9), vốn đã dùng FR-61, AD-29, S47 và UX-DR421–UX-DR449 cho việc khác.
+
+| Cũ | Mới |
+|---|---|
+| FR-61…FR-64 | FR-62…FR-65 |
+| AD-29 | AD-30 |
+| S47…S50 | S48…S51 |
+| UX-DR421…UX-DR428 | UX-DR450…UX-DR457 |
+
+Số trong tài liệu này đã là số mới. Không đổi: UJ-7, UX-Q28–UX-Q31, Q-EV-1…4, Q-GOLD-1…4. Cùng lúc: lối vào Đám tiệc theo Story 4.19 (⚙ › Đám tiệc trong hub "Hộ và Cài đặt"; desktop qua mục sidebar "Hộ và Cài đặt"), Tài khoản vàng nằm ở tab Tài khoản, trường lọc Đám tiệc nằm trong sheet / popover Bộ lọc (Story 4.14), Chi phí của Đám tiệc dùng khối ngày của Story 4.13; AGENTS.md đã sửa theo §4.4 của hai proposal.
 
 ## 1. Tóm tắt vấn đề
 
@@ -38,13 +51,13 @@ Không phải lỗi kỹ thuật; là tính năng mới. **Money Manager không 
 | 2.3 Epic tương lai | [!] | Story 4.5 (lọc), 4.6/4.7 (Báo cáo), 5.1/5.2 (xuất), 9.1/9.4 (nhập, hoàn tác) đã xong: Epic 15 mở rộng chúng, không sửa lại AC cũ. Epic 11 (sao chép, sửa hàng loạt) chưa làm: sao chép giữ `event_id`; sửa hàng loạt chưa có trường Đám tiệc `[ASSUMPTION]` |
 | 2.4 Epic mới | [x] | Epic 15 "Đám tiệc — chi phí, Khách mời và Tiền mừng", 6 story |
 | 2.5 Thứ tự epic | [x] | Sau Epic 14 (theo hướng dẫn của Vuong); chỉ dựa vào Epic 3, 4, 5, 6, 9 đã xong |
-| 3.1 PRD | [!] | §0, §2.1, §2.3 (UJ-7), §3, §4.17 mới (FR-61…FR-64), §7, §9.1, §9.4, §12, §13 |
-| 3.2 Kiến trúc | [!] | AD-29 mới; AD-8, AD-15, AD-25 sửa nhỏ; `binds`, đường dẫn Firestore, ER, tên tính năng `events`, Capability map |
-| 3.3 UX | [!] | EXPERIENCE: IA, S47–S50, §Đám tiệc, UJ-7, bảng riêng tư, S11, bộ lọc, UX-Q28/29; DESIGN: component `event-card`, `event-chip`, `event-summary`, `guest-row` (chỉ phần văn xuôi, không đụng frontmatter) |
+| 3.1 PRD | [!] | §0, §2.1, §2.3 (UJ-7), §3, §4.17 mới (FR-62…FR-65), §7, §9.1, §9.4, §12, §13 |
+| 3.2 Kiến trúc | [!] | AD-30 mới; AD-8, AD-15, AD-25 sửa nhỏ; `binds`, đường dẫn Firestore, ER, tên tính năng `events`, Capability map |
+| 3.3 UX | [!] | EXPERIENCE: IA, S48–S51, §Đám tiệc, UJ-7, bảng riêng tư, S11, bộ lọc, UX-Q28/29; DESIGN: component `event-card`, `event-chip`, `event-summary`, `guest-row` (chỉ phần văn xuôi, không đụng frontmatter) |
 | 3.4 Tài liệu khác | [!] | AGENTS.md: thêm thuật ngữ (§5, Vuong sửa tay); chính sách bảo mật (CR-2): một đoạn về dữ liệu Khách mời |
 | 4.1 Điều chỉnh trực tiếp | [x] | Khả thi, chọn |
 | 4.2 Rollback | [N/A] | Không có gì cần hoàn tác |
-| 4.3 Xem lại MVP | [x] | P1 thêm FR-61…FR-64 `[ASSUMPTION: thuộc P1]`; không bỏ gì |
+| 4.3 Xem lại MVP | [x] | P1 thêm FR-62…FR-65 `[ASSUMPTION: thuộc P1]`; không bỏ gì |
 
 ### Epic
 
@@ -54,11 +67,11 @@ Không phải lỗi kỹ thuật; là tính năng mới. **Money Manager không 
 
 ### Tài liệu
 
-- **PRD:** §0 đánh số FR tới FR-64; §2.1 một việc cần làm mới; §2.3 UJ-7; §3 ba thuật ngữ; §4.17 Đám tiệc (FR-61…FR-64 + NFR riêng); §7 đoạn dữ liệu Khách mời; §9.1 thêm FR-61…FR-64; §9.4 Sổ đi đám; §12 Q-EV-1…Q-EV-4; §13 giả định.
-- **Spine:** AD-29 mới; AD-8 câu về `event_id`; AD-15 thêm tên Đám tiệc, dữ liệu Khách mời vào danh sách không đi ra; AD-25 binds FR-64; frontmatter `binds: FR-1..FR-64`, `updated`; đường dẫn `events`, `event_guests`; ER; tên tính năng `events`; Capability map.
-- **EXPERIENCE.md:** hub Hộ và sidebar; S47–S50; mục §Đám tiệc; UJ-7; dòng bảng riêng tư; S11 chip Đám tiệc; chip lọc Đám tiệc; UX-Q28, UX-Q29; Sổ giả định.
-- **DESIGN.md:** nhóm component "Đám tiệc (S47–S50)" trong §Components.
-- **epics.md:** FR-61…FR-64 vào Requirements Inventory và FR Coverage Map; UX-DR421…UX-DR428; Capability map; Epic List; Epic 15 chi tiết.
+- **PRD:** §0 đánh số FR tới FR-65; §2.1 một việc cần làm mới; §2.3 UJ-7; §3 ba thuật ngữ; §4.17 Đám tiệc (FR-62…FR-65 + NFR riêng); §7 đoạn dữ liệu Khách mời; §9.1 thêm FR-62…FR-65; §9.4 Sổ đi đám; §12 Q-EV-1…Q-EV-4; §13 giả định.
+- **Spine:** AD-30 mới; AD-8 câu về `event_id`; AD-15 thêm tên Đám tiệc, dữ liệu Khách mời vào danh sách không đi ra; AD-25 binds FR-65; frontmatter `binds: FR-1..FR-65`, `updated`; đường dẫn `events`, `event_guests`; ER; tên tính năng `events`; Capability map.
+- **EXPERIENCE.md:** hub Hộ và sidebar; S48–S51; mục §Đám tiệc; UJ-7; dòng bảng riêng tư; S11 chip Đám tiệc; chip lọc Đám tiệc; UX-Q28, UX-Q29; Sổ giả định.
+- **DESIGN.md:** nhóm component "Đám tiệc (S48–S51)" trong §Components.
+- **epics.md:** FR-62…FR-65 vào Requirements Inventory và FR Coverage Map; UX-DR450…UX-DR457; Capability map; Epic List; Epic 15 chi tiết.
 - **sprint-status.yaml:** `epic-15`, 6 story `backlog`, `epic-15-retrospective: optional`, sinh bằng script của `bmad-sprint-planning` (giữ nguyên mọi trạng thái cũ).
 
 ### Kỹ thuật
@@ -72,7 +85,7 @@ Không phải lỗi kỹ thuật; là tính năng mới. **Money Manager không 
 
 ## 3. Hướng đi đề xuất
 
-**Điều chỉnh trực tiếp (Direct Adjustment):** thêm FR, AD-29, Epic 15; không rollback, không bỏ phạm vi.
+**Điều chỉnh trực tiếp (Direct Adjustment):** thêm FR, AD-30, Epic 15; không rollback, không bỏ phạm vi.
 
 - **Lý do:** tính năng đứng trên các lớp đã có. Gắn Giao dịch bằng `event_id` giữ mọi bất biến của sổ (Số dư, Báo cáo, Quỹ riêng, Lịch sử sửa) mà không thêm loại Giao dịch; Khách mời là dữ liệu riêng nên Sổ không bị ngập hàng trăm dòng Tiền mừng.
 - **Công sức:** vừa. Phần tốn nhất: 15.1 (Rules, sync, contract test), 15.5 (biểu đồ, golden) và 15.6 (mẫu Excel có danh sách chọn, nhập hai sheet).
@@ -89,18 +102,18 @@ Văn bản đầy đủ nằm ở tài liệu đích; dưới đây là các quy
 
 ### 4.1 PRD — `prds/prd-our-money-management-2026-11-24/prd.md`
 
-- **§4.17 Đám tiệc (mới):** FR-61 Đám tiệc · FR-62 Chi phí và Thu của Đám tiệc · FR-63 Khách mời và Tiền mừng · FR-64 Tổng kết, biểu đồ và file Excel của Đám tiệc · NFR riêng (≤ 1 giây với 1.000 Khách mời và 200 khoản Chi; không tên/Tiền mừng trong Analytics, log).
+- **§4.17 Đám tiệc (mới):** FR-62 Đám tiệc · FR-63 Chi phí và Thu của Đám tiệc · FR-64 Khách mời và Tiền mừng · FR-65 Tổng kết, biểu đồ và file Excel của Đám tiệc · NFR riêng (≤ 1 giây với 1.000 Khách mời và 200 khoản Chi; không tên/Tiền mừng trong Analytics, log).
 - **§2.3 UJ-7** "Minh và Lan lo đám cưới em gái Lan" (tạo Đám tiệc → gắn khoản Chi → nhập Khách mời từ Excel → Thêm nhanh tối đám cưới → ghi Tiền mừng vào sổ → Thu, Chi, Tổng và biểu đồ → Báo cáo "Không tính Đám tiệc" → xuất Excel).
 - **§3:** thêm **Đám tiệc**, **Khách mời**, **Tiền mừng**.
-- **§0:** `FR-1 tới FR-57` → `FR-1 tới FR-64`.
-- **§7:** đoạn mới về dữ liệu Khách mời (người ngoài Hộ; chỉ các trường của FR-63; không vào Analytics, log; có trong file xuất; xoá cùng Đám tiệc hoặc Hộ; chính sách bảo mật thêm một đoạn) `[ASSUMPTION: không cần đồng ý của từng Khách mời — cần xác nhận pháp lý]`.
-- **§9.1:** `… FR-58…FR-60 (…)` → `… FR-58…FR-60 (…), FR-61…FR-64 (Đám tiệc, Epic 15 sau Epic 14; …) [ASSUMPTION: thuộc P1]`.
+- **§0:** `FR-1 tới FR-57` → `FR-1 tới FR-65`.
+- **§7:** đoạn mới về dữ liệu Khách mời (người ngoài Hộ; chỉ các trường của FR-64; không vào Analytics, log; có trong file xuất; xoá cùng Đám tiệc hoặc Hộ; chính sách bảo mật thêm một đoạn) `[ASSUMPTION: không cần đồng ý của từng Khách mời — cần xác nhận pháp lý]`.
+- **§9.1:** `… FR-58…FR-60 (…)` → `… FR-58…FR-60 (…), FR-62…FR-65 (Đám tiệc, Epic 15 sau Epic 14; …) [ASSUMPTION: thuộc P1]`.
 - **§9.4:** thêm "Sổ đi đám" (Q-EV-1).
 - **§12:** Q-EV-1…Q-EV-4. **§13:** nhóm giả định "Đám tiệc".
 
 ### 4.2 Kiến trúc — `ARCHITECTURE-SPINE.md`
 
-- **AD-29 (mới) — Đám tiệc, Khách mời và liên kết Giao dịch:**
+- **AD-30 (mới) — Đám tiệc, Khách mời và liên kết Giao dịch:**
   - `events` và `event_guests` là collection sổ ở **sổ chung**, ghi qua `LedgerWriter`, đủ trường AD-12, xoá mềm, offline, đồng bộ AD-21. Trường loại là `event_type` (không dùng `kind`, vốn bất biến và dành cho Giao dịch).
   - `event_guests` là collection phẳng theo Hộ (như `installment_plans`), có `event_id`.
   - `event_id` tuỳ chọn trên Thu/Chi ở cả hai vùng; Chuyển khoản và phí không có; Mẫu, định kỳ, đề xuất AI chưa mang ở P1.
@@ -110,23 +123,23 @@ Văn bản đầy đủ nằm ở tài liệu đích; dưới đây là các quy
   - Rules: kiểm Vai trò, kiểu, độ dài, enum; `event_id` không tra tồn tại (không tốn `get`); chỉ trên `income`/`expense`, không trên `fee_of`.
   - Nhập/xuất theo AD-25, AD-15; UUID v5 `(hid, "event:" + event_id + ":guests|costs", dấu vân tay dòng)`.
   - Không Command mới; `deleteHousehold` phủ sẵn.
-- **AD-8:** thêm `- \`event_id\` (Đám tiệc, AD-29) là liên kết tuỳ chọn trên Thu/Chi, không phải \`kind\` hay \`origin\`; Đám tiệc và Khách mời không là bản ghi đi kèm.`
-- **AD-15:** `… tên Tài khoản tiền, Danh mục hay Quỹ.` → `… tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-29).`
-- **AD-25:** `Binds: FR-30, FR-52, FR-57` → `Binds: FR-30, FR-52, FR-57, FR-64`.
-- Frontmatter `binds: [FR-1..FR-64, …]`, `updated: '2026-12-08'`; Consistency Conventions thêm tên tính năng `events`; đường dẫn Firestore, ER, Capability map.
+- **AD-8:** thêm `- \`event_id\` (Đám tiệc, AD-30) là liên kết tuỳ chọn trên Thu/Chi, không phải \`kind\` hay \`origin\`; Đám tiệc và Khách mời không là bản ghi đi kèm.`
+- **AD-15:** `… tên Tài khoản tiền, Danh mục hay Quỹ.` → `… tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-30).`
+- **AD-25:** `Binds: FR-30, FR-52, FR-57` → `Binds: FR-30, FR-52, FR-57, FR-65`.
+- Frontmatter `binds: [FR-1..FR-65, …]`, `updated: '2026-12-08'`; Consistency Conventions thêm tên tính năng `events`; đường dẫn Firestore, ER, Capability map.
 
 Lý do: giữ AD-2/AD-11 (không tổng lưu cứng), AD-3/AD-4 (Quỹ riêng), AD-8 (không `kind` mới), AD-12 (chỉ thêm trường), AD-20 (một cổng ghi).
 
 ### 4.3 UX — `EXPERIENCE.md`, `DESIGN.md`
 
-- **Lối vào:** hub Hộ `… Tài khoản tiền · Quỹ · Danh mục …` → `… Tài khoản tiền · Quỹ · Đám tiệc · Danh mục …` (mục nằm trong hub Hộ, mở hub từ đâu cũng vậy: sau Story 4.16 ở nhánh khác là menu ⚙ trên thanh trên); sidebar `… Funds · Categories …` → `… Funds · Events · Categories …` `[ASSUMPTION — UX-Q28]`. Không thẻ trên Home `[ASSUMPTION — UX-Q29]`.
-- **Bề mặt mới:** S47 Danh sách Đám tiệc (+ Tra cứu Khách mời), S48 Chi tiết Đám tiệc (Tổng quan · Chi phí · Khách mời), S49 Form Đám tiệc, S50 Form Khách mời + Thêm nhanh.
+- **Lối vào:** hub Hộ `… Tài khoản tiền · Quỹ · Danh mục …` → `… Tài khoản tiền · Quỹ · Đám tiệc · Danh mục …` (mục nằm trong hub Hộ, mở hub từ đâu cũng vậy: sau Story 4.19 là nút ⚙ trên thanh trên); sidebar `… Funds · Categories …` → `… Funds · Events · Categories …` `[ASSUMPTION — UX-Q28]`. **[Gộp 08/12/2026]** Trên nền Story 4.19: hub "Hộ và Cài đặt" `Thành viên & Lời mời · Cài đặt Hộ · Đám tiệc · Danh mục …`; desktop không có mục sidebar riêng, vào qua mục "Hộ và Cài đặt". Không thẻ trên Home `[ASSUMPTION — UX-Q29]`.
+- **Bề mặt mới:** S48 Danh sách Đám tiệc (+ Tra cứu Khách mời), S49 Chi tiết Đám tiệc (Tổng quan · Chi phí · Khách mời), S50 Form Đám tiệc, S51 Form Khách mời + Thêm nhanh.
 - **S11:** `Tag, Ảnh` → `Tag, Ảnh, Đám tiệc` (chip chỉ ở Thu, Chi).
 - **Lọc:** chip lọc Sổ/S14 `… Tag, Loại …` → `… Tag, Đám tiệc, Loại …`; S16 bộ lọc Tất cả / một Đám tiệc / Không tính Đám tiệc.
 - **Riêng tư:** dòng mới trong bảng "Quyền riêng tư Quỹ riêng trên mọi bề mặt".
-- **DESIGN §Components:** nhóm "Đám tiệc (S47–S50)": `event-card`, `event-chip`, `event-summary`, `guest-row`, cách dùng `chart-frame`/`budget-bar` cho biểu đồ Đám tiệc. Chỉ token có sẵn; frontmatter không đổi (test đọc frontmatter).
+- **DESIGN §Components:** nhóm "Đám tiệc (S48–S51)": `event-card`, `event-chip`, `event-summary`, `guest-row`, cách dùng `chart-frame`/`budget-bar` cho biểu đồ Đám tiệc. Chỉ token có sẵn; frontmatter không đổi (test đọc frontmatter).
 
-### 4.4 AGENTS.md — đề xuất, Vuong sửa tay (không sửa trong thay đổi này)
+### 4.4 AGENTS.md — đề xuất, Vuong sửa tay (không sửa trong thay đổi này) — đã áp khi gộp 08/12/2026
 
 ```
 Section: Conventions that differ from defaults — dòng "Terms:"
@@ -135,17 +148,17 @@ OLD: … Định kỳ = recurring, Trả góp = installment.
 NEW: … Định kỳ = recurring, Trả góp = installment, Đám tiệc = event, Khách mời = guest, Tiền mừng = gift money.
 ```
 
-Và thêm `lib/domain/events/` vào danh sách "Before editing … read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22" kèm AD-29 `[ASSUMPTION]`.
+Và thêm `lib/domain/events/` vào danh sách "Before editing … read spine AD-3 to AD-6, AD-12 and AD-20 to AD-22" kèm AD-30 `[ASSUMPTION]`.
 
 ### 4.5 Epic 15 — `epics.md`
 
 | Story | Tiêu đề | Nội dung chính | Test |
 |---|---|---|---|
 | 15.1 | Dữ liệu Đám tiệc, Khách mời và liên kết Giao dịch | entity, DTO, `LedgerWriter`, listener, Rules, `eventTotals`, gợi ý suy ra | unit, contract (memory + Emulator), Rules, assert `deleteHousehold` |
-| 15.2 | Tạo, sửa và xem danh sách Đám tiệc | S47, S49, khung S48, lối vào hub/sidebar, xoá/khôi phục, Đã xong | widget, golden, `integration_test` |
+| 15.2 | Tạo, sửa và xem danh sách Đám tiệc | S48, S50, khung S49, lối vào hub/sidebar, xoá/khôi phục, Đã xong | widget, golden, `integration_test` |
 | 15.3 | Gắn khoản Thu, Chi vào Đám tiệc | chip S11, `event-chip`, tab Chi phí, khoản dự kiến "Ghi vào sổ", lọc Sổ/S14/S16, cột xuất, JSON | unit, widget, `integration_test` |
-| 15.4 | Khách mời và Tiền mừng | S48 tab Khách mời, S50, Thêm nhanh, tìm/lọc/sắp xếp, Tra cứu Khách mời | unit, widget, `integration_test`, test lọc `ErrorReporter` |
-| 15.5 | Tổng kết, đối chiếu Tiền mừng và biểu đồ của một Đám tiệc | `event-summary` (Thu, Chi, Tổng = Thu − Chi), "Ghi phần chênh vào sổ", ba biểu đồ, Tổng trên S47, NFR ≤ 1 giây | unit (hiệu năng), golden sáng/tối/200%, `integration_test` |
+| 15.4 | Khách mời và Tiền mừng | S49 tab Khách mời, S51, Thêm nhanh, tìm/lọc/sắp xếp, Tra cứu Khách mời | unit, widget, `integration_test`, test lọc `ErrorReporter` |
+| 15.5 | Tổng kết, đối chiếu Tiền mừng và biểu đồ của một Đám tiệc | `event-summary` (Thu, Chi, Tổng = Thu − Chi), "Ghi phần chênh vào sổ", ba biểu đồ, Tổng trên S48, NFR ≤ 1 giây | unit (hiệu năng), golden sáng/tối/200%, `integration_test` |
 | 15.6 | Nhập và xuất Excel cho Đám tiệc | file mẫu có danh sách chọn, nhập hai sheet, chống trùng, hoàn tác, xuất, round-trip | unit (fixture `test/fixtures/events/`), `integration_test` UJ-7 |
 
 Mỗi story có AC Given/When/Then đầy đủ trong `epics.md`. Không story nào cần Functions test mới ngoài assert ở 15.1; Rules test chỉ ở 15.1 (story sau đổi Rules thì thêm test tương ứng).
@@ -157,9 +170,9 @@ Sinh bằng `sprint_plan.py generate` của `bmad-sprint-planning`: thêm `epic-
 ## 5. Bàn giao
 
 - **Phạm vi:** Moderate — backlog thêm một epic; không cần replan.
-- **Vuong:** duyệt §6; sửa tay AGENTS.md theo §4.4 nếu đồng ý; quyết thứ tự (mặc định sau Epic 14).
-- **Dev loop (`run_epic.sh 15`, có thể `--batch`):** làm 15.1 → 15.6 theo thứ tự; trước khi sửa `firestore.rules`, `lib/data/firestore/` đọc AD-3…AD-6, AD-12, AD-20…AD-22, AD-29.
-- **Tiêu chí xong:** UJ-7 chạy đầu cuối trên Emulator (web, và Android theo chính sách); Rules có test cho mọi điều kiện của AD-29; tổng của Đám tiệc khớp tay trên dữ liệu mẫu; không tên Khách mời hay Tiền mừng nào trong log/Analytics.
+- **Vuong:** duyệt §6; AGENTS.md đã sửa theo §4.4 khi gộp 08/12/2026; quyết thứ tự (mặc định sau Epic 14).
+- **Dev loop (`run_epic.sh 15`, có thể `--batch`):** làm 15.1 → 15.6 theo thứ tự; trước khi sửa `firestore.rules`, `lib/data/firestore/` đọc AD-3…AD-6, AD-12, AD-20…AD-22, AD-30.
+- **Tiêu chí xong:** UJ-7 chạy đầu cuối trên Emulator (web, và Android theo chính sách); Rules có test cho mọi điều kiện của AD-30; tổng của Đám tiệc khớp tay trên dữ liệu mẫu; không tên Khách mời hay Tiền mừng nào trong log/Analytics.
 
 ## 6. Giả định và câu hỏi cho Vuong
 
@@ -169,7 +182,7 @@ Sinh bằng `sprint_plan.py generate` của `bmad-sprint-planning`: thêm `epic-
 4. **Danh mục Thu "Tiền mừng"** không thêm vào bộ mặc định (bộ đó theo Money Manager); Chủ hộ tạo từ picker khi cần `[ASSUMPTION]`.
 5. **Q-EV-3:** Đám tiệc và danh sách Khách mời cả Hộ thấy (kể cả Người xem); chưa có Đám tiệc riêng tư `[ASSUMPTION]`.
 6. **Q-EV-4:** Tiền mừng bằng vàng/hiện vật chỉ ghi chú, không tính vào Thu hay Tổng `[ASSUMPTION]`.
-7. **UX-Q28/29:** mục Đám tiệc nằm trong hub Hộ, mở hub từ đâu cũng vậy (sau Story 4.16 là menu ⚙), cộng mục sidebar "Events" trên desktop; không thẻ trên Home `[ASSUMPTION]`.
+7. **UX-Q28/29:** mục Đám tiệc nằm trong hub Hộ, mở hub từ đâu cũng vậy (sau Story 4.19 là nút ⚙; desktop qua mục sidebar "Hộ và Cài đặt"), không thẻ trên Home `[ASSUMPTION]`.
 8. Thuộc **P1**, chạy sau Epic 14 `[ASSUMPTION]`.
 9. Báo cáo có bộ lọc **"Không tính Đám tiệc"**; chuyển khoản không gắn Đám tiệc.
 10. Loại gợi ý: Cưới, Đám hỏi, Sinh nhật, Đầy tháng/Thôi nôi, Tân gia, Tang lễ, Khác; quan hệ gợi ý: Họ hàng, Bạn chung, Bạn cô dâu, Bạn chú rể, Đồng nghiệp, Hàng xóm, Đối tác, Khác (+ tự thêm).
@@ -185,16 +198,16 @@ Sinh bằng `sprint_plan.py generate` của `bmad-sprint-planning`: thêm `epic-
 **Cách hiểu và chỗ đã sửa:**
 
 1. **Sổ đi đám** (Q-EV-1): duyệt đề xuất — Sổ đi đám ở backlog, không là story của Epic 15; Epic 15 giữ Tra cứu Khách mời để đáp lễ. Sửa: PRD §9.4, §12, §13.
-2. **Không "lời/lỗ"** (Q-EV-2): bỏ mọi chữ "lời/lỗ", "lãi/lỗ" khỏi chuỗi giao diện, component và AC. Tổng kết của một Đám tiệc hiện **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** có dấu: dương màu Thu (`income-text`), âm màu Chi (`expense-text`), 0 trung tính — đúng cặp màu người dùng chọn (Story 13.1). Biểu đồ, nhãn, câu đọc của trình đọc màn hình cũng chỉ dùng Thu, Chi, Tổng. Đối chiếu tổng theo danh sách Khách mời với số đã ghi sổ và nút "Ghi phần chênh vào sổ" giữ nguyên (không mâu thuẫn). Sửa: PRD UJ-7, §4.17, FR-61, FR-64, §12, §13; spine AD-29 (danh sách con số của `domain/events/`); EXPERIENCE UJ-7, §Đám tiệc; DESIGN `event-card`, `event-summary`, biểu đồ; epics.md FR-64, UX-DR427, Epic 15, Story 15.1, 15.5 (thêm AC quét ARB không có "lời/lỗ/lãi/profit/loss"; golden Tổng dương/âm/0).
-3. **Đám tiệc trong sổ**: xác nhận thiết kế sẵn có và ghi rõ — mọi khoản Thu, Chi của Đám tiệc là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, hiện trong Sổ và mọi Báo cáo như mọi Giao dịch. Trong Sổ, S12, S14 và Báo cáo dòng gọn như dòng thường (Danh mục, ghi chú nói chi cho việc gì) cộng **một** `event-chip` (icon, không emoji) tên Đám tiệc; mọi chi tiết (Khách mời, Ngân sách, phân bổ, biểu đồ) chỉ ở S48. Sửa: PRD §4.17, FR-62; EXPERIENCE §Đám tiệc; DESIGN `event-chip`; epics.md FR-62, UX-DR426, Epic 15, Story 15.3 (AC dòng gọn và AC tổng Sổ/Báo cáo).
+2. **Không "lời/lỗ"** (Q-EV-2): bỏ mọi chữ "lời/lỗ", "lãi/lỗ" khỏi chuỗi giao diện, component và AC. Tổng kết của một Đám tiệc hiện **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** có dấu: dương màu Thu (`income-text`), âm màu Chi (`expense-text`), 0 trung tính — đúng cặp màu người dùng chọn (Story 13.1). Biểu đồ, nhãn, câu đọc của trình đọc màn hình cũng chỉ dùng Thu, Chi, Tổng. Đối chiếu tổng theo danh sách Khách mời với số đã ghi sổ và nút "Ghi phần chênh vào sổ" giữ nguyên (không mâu thuẫn). Sửa: PRD UJ-7, §4.17, FR-62, FR-65, §12, §13; spine AD-30 (danh sách con số của `domain/events/`); EXPERIENCE UJ-7, §Đám tiệc; DESIGN `event-card`, `event-summary`, biểu đồ; epics.md FR-65, UX-DR456, Epic 15, Story 15.1, 15.5 (thêm AC quét ARB không có "lời/lỗ/lãi/profit/loss"; golden Tổng dương/âm/0).
+3. **Đám tiệc trong sổ**: xác nhận thiết kế sẵn có và ghi rõ — mọi khoản Thu, Chi của Đám tiệc là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, hiện trong Sổ và mọi Báo cáo như mọi Giao dịch. Trong Sổ, S12, S14 và Báo cáo dòng gọn như dòng thường (Danh mục, ghi chú nói chi cho việc gì) cộng **một** `event-chip` (icon, không emoji) tên Đám tiệc; mọi chi tiết (Khách mời, Ngân sách, phân bổ, biểu đồ) chỉ ở S49. Sửa: PRD §4.17, FR-63; EXPERIENCE §Đám tiệc; DESIGN `event-chip`; epics.md FR-63, UX-DR455, Epic 15, Story 15.3 (AC dòng gọn và AC tổng Sổ/Báo cáo).
 
-**Chưa trả lời, vẫn là `[ASSUMPTION]`** (§6): ~~Tiền mừng vàng/hiện vật chỉ ghi chú; cả Hộ kể cả Người xem thấy Đám tiệc; Epic 15 chạy sau Epic 14~~ (đã trả lời, §8); không thêm Danh mục "Tiền mừng" mặc định; lối vào trong hub Hộ (mở hub từ đâu cũng vậy — sau Story 4.16 là menu ⚙ trên thanh trên, tab thứ năm thành "Tài khoản") cộng mục sidebar desktop; xác nhận pháp lý.
+**Chưa trả lời, vẫn là `[ASSUMPTION]`** (§6): ~~Tiền mừng vàng/hiện vật chỉ ghi chú; cả Hộ kể cả Người xem thấy Đám tiệc; Epic 15 chạy sau Epic 14~~ (đã trả lời, §8); không thêm Danh mục "Tiền mừng" mặc định; lối vào trong hub Hộ (mở hub từ đâu cũng vậy — sau Story 4.19 là nút ⚙ trên thanh trên, tab thứ năm thành "Tài khoản"; desktop qua mục sidebar "Hộ và Cài đặt"); xác nhận pháp lý.
 
 Không đổi tiêu đề story nào, nên không đổi key trong `sprint-status.yaml`.
 
 ## 8. Quyết định thêm của Vuong 08/12/2026 (sau §7)
 
-1. **Tiền mừng vàng, hiện vật (Q-EV-4):** cho phép chỉ ghi chú, hoặc với vàng ghi vào một Tài khoản vàng gắn Đám tiệc; thêm Tài khoản vàng, giá quy đổi và cập nhật giá tự động. Epic 15 giữ phần chỉ ghi chú (trường `gift_in_kind`, ô "Quà hiện vật" ở S50, cột Excel, không vào tổng nào: Story 15.1, 15.4, 15.6); phần vàng là Epic 16 mới, Story 16.5. Chi tiết: `sprint-change-proposal-2026-12-08-gold-prices.md`.
+1. **Tiền mừng vàng, hiện vật (Q-EV-4):** cho phép chỉ ghi chú, hoặc với vàng ghi vào một Tài khoản vàng gắn Đám tiệc; thêm Tài khoản vàng, giá quy đổi và cập nhật giá tự động. Epic 15 giữ phần chỉ ghi chú (trường `gift_in_kind`, ô "Quà hiện vật" ở S51, cột Excel, không vào tổng nào: Story 15.1, 15.4, 15.6); phần vàng là Epic 16 mới, Story 16.5. Chi tiết: `sprint-change-proposal-2026-12-08-gold-prices.md`.
 2. **Ai thấy Đám tiệc (Q-EV-3):** cả Hộ, kể cả Người xem. Bỏ `[ASSUMPTION]` ở PRD §12 và Epic 15.
 3. **Thứ tự:** Epic 15 chạy sau Epic 14 (Vuong xác nhận); Epic 16 sau Epic 15.
 

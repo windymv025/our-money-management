@@ -8,7 +8,7 @@ scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hostin
 status: final
 created: '2026-11-25'
 updated: '2026-12-08'
-binds: [FR-1..FR-67, NFR-1..NFR-12, CR-1..CR-10]
+binds: [FR-1..FR-68, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -107,7 +107,7 @@ flowchart LR
 
 ### AD-5 — Command phía máy chủ cho thao tác vượt ranh giới tin cậy
 
-- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), FR-61 (web), FR-67, CR-1, CR-8, CR-10
+- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), FR-61 (web), FR-68, CR-1, CR-8, CR-10
 - **Prevents:** nghiệp vụ lọt vào Rules hoặc trigger; tự phong Chủ hộ; hai Chủ hộ khi hai máy offline cùng chuyển quyền; xoá cứng mà máy khác không bao giờ biết.
 - **Rule:**
   - Command là callable hoặc scheduled Cloud Function viết bằng **TypeScript**, tên động từ camelCase, **cần mạng**; giao diện báo "Cần mạng".
@@ -118,7 +118,7 @@ flowchart LR
     - `createMcpToken`, `revokeMcpToken`, `approveMcpAuthorization` (AD-26);
     - `sendDueReminders` (chạy theo lịch, Web Push);
     - `setAnnouncementTopic` (đăng ký/huỷ token Web Push của thiết bị vào topic thông báo chung, AD-29; thêm 08/12/2026).
-    - `refreshMarketPrices` (chạy theo lịch, lấy giá vàng và tỷ giá vào `market_prices/latest`; không đọc, không ghi dữ liệu Hộ; AD-30).
+    - `refreshMarketPrices` (chạy theo lịch, lấy giá vàng và tỷ giá vào `market_prices/latest`; không đọc, không ghi dữ liệu Hộ; AD-31).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
   - Ngoại lệ: endpoint MCP là HTTP function, không phải callable; nó không ghi sổ, chỉ ghi đề xuất, token, trạng thái OAuth (AD-26).
@@ -141,7 +141,7 @@ flowchart LR
     - `members`, trừ các trường công khai tự ghi ở AD-23; `memberships`;
     - `households/{hid}/server/plan` và mọi trường Gói, entitlement;
     - `audit_log`, `consents`, `config/app`, document job;
-    - `market_prices/*` (ảnh chụp giá vàng và tỷ giá, AD-30);
+    - `market_prices/*` (ảnh chụp giá vàng và tỷ giá, AD-31);
     - `mcp_tokens`, `mcp_oauth_clients`, `mcp_oauth_requests`, `mcp_oauth_codes`, `mcp_oauth_grants`; tạo đề xuất trong `private/{membership_id}/proposals` (chủ vùng riêng chỉ đổi `status`, `resolved_at`) (AD-26).
   - Cài đặt Hộ tách thành document nhỏ `settings/{period|display|currency|integrations}`, do Chủ hộ ghi.
   - Rules ngoài ra chỉ kiểm tra: chủ sở hữu (vùng riêng, `pf:`, `users/{uid}`), và các bất biến ở AD-4, AD-12, AD-13, AD-25, AD-27.
@@ -169,7 +169,7 @@ flowchart LR
   - Điều chỉnh, phí, định kỳ, sao chép, nhập, AI là trường `origin` hoặc liên kết, không phải `kind`. Giá trị `origin`: `normal`, `adjustment`, `fee`, `recurring`, `copy`, `import`, `ai` (Giao dịch thêm từ đề xuất của AI, AD-26; dùng chung cho Trợ lý AI P3).
   - Chuyển khoản không có `category_id`. Không Giao dịch nào có trường Quỹ.
   - Tag là mảng chuỗi trên Giao dịch; danh sách Tag là phép suy ra.
-  - `event_id` (Đám tiệc, AD-29) là liên kết tuỳ chọn trên Thu/Chi, không phải `kind` hay `origin`; Đám tiệc và Khách mời không là bản ghi đi kèm.
+  - `event_id` (Đám tiệc, AD-30) là liên kết tuỳ chọn trên Thu/Chi, không phải `kind` hay `origin`; Đám tiệc và Khách mời không là bản ghi đi kèm.
   - Bản ghi đi kèm mang ID của bản ghi chính:
     - khoản Chi phí (`fee_of`);
     - ảnh (`attachments`, AD-19);
@@ -194,24 +194,24 @@ flowchart LR
 
 ### AD-10 — Tiền và tỷ giá
 
-- **Binds:** FR-9, FR-11, FR-14, FR-24..FR-26, FR-45, FR-50, FR-53, FR-65..FR-67
+- **Binds:** FR-9, FR-11, FR-14, FR-24..FR-26, FR-45, FR-50, FR-53, FR-66..FR-68
 - **Prevents:** sai số do `double`; nhầm chiều tỷ giá; quy đổi sai 100 lần vì số chữ số thập phân.
 - **Rule:**
-  - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã tiền tệ: mã ISO 4217, hoặc **mã vàng** `XAU-<CHI|LUONG|GRAM>-<UUID v7>` của một Loại vàng (AD-30). Số chữ số thập phân là thuộc tính của tiền tệ, suy ra từ mã chỉ trong `domain/money/`: VND 0, mã ISO khác 2; vàng theo đơn vị (CHI 2, LUONG 3, GRAM 2).
+  - Số tiền là số nguyên có dấu theo đơn vị nhỏ nhất, kèm mã tiền tệ: mã ISO 4217, hoặc **mã vàng** `XAU-<CHI|LUONG|GRAM>-<UUID v7>` của một Loại vàng (AD-31). Số chữ số thập phân là thuộc tính của tiền tệ, suy ra từ mã chỉ trong `domain/money/`: VND 0, mã ISO khác 2; vàng theo đơn vị (CHI 2, LUONG 3, GRAM 2).
   - Tỷ giá là chuỗi thập phân, không bao giờ là `double`, và chỉ có hai trường tên cố định:
     - `fx_to_main`: số đơn vị lớn Tiền chính cho 1 đơn vị lớn của tiền tệ Giao dịch;
     - `to_fx_to_main`: dùng cho phía đích của Chuyển khoản khác tiền tệ, kèm `to_amount`.
   - Tỷ giá nguồn→đích chỉ suy ra để hiển thị.
   - Quy đổi **chỉ qua một hàm trong `domain/money/`**. Hàm này chỉnh số mũ theo số chữ số thập phân và làm tròn half-even, tự viết vì `Decimal.round` làm tròn nửa lên.
-  - Tỷ giá hiện hành của Hộ (`currencies/{code}.fx_to_main`, kể cả giá quy đổi của Loại vàng) chỉ đổi bằng thao tác chủ động của Chủ hộ. Giá vàng và tỷ giá lấy tự động (AD-30) chỉ là gợi ý, trừ khi Chủ hộ đã bật "Tự áp dụng giá thị trường": khi đó tỷ giá hiện hành **hiệu lực** dùng để điền sẵn và định giá là kết quả của hàm thuần `effectiveRate` trong `domain/money/`, không ghi gì. Giao dịch đã lưu không bao giờ đổi tỷ giá.
+  - Tỷ giá hiện hành của Hộ (`currencies/{code}.fx_to_main`, kể cả giá quy đổi của Loại vàng) chỉ đổi bằng thao tác chủ động của Chủ hộ. Giá vàng và tỷ giá lấy tự động (AD-31) chỉ là gợi ý, trừ khi Chủ hộ đã bật "Tự áp dụng giá thị trường": khi đó tỷ giá hiện hành **hiệu lực** dùng để điền sẵn và định giá là kết quả của hàm thuần `effectiveRate` trong `domain/money/`, không ghi gì. Giao dịch đã lưu không bao giờ đổi tỷ giá.
 
 ### AD-11 — Giá trị suy ra không bao giờ được lưu `[ADOPTED]`
 
-- **Binds:** FR-7, FR-9, FR-10, FR-23..FR-27, FR-50, FR-54, FR-66
+- **Binds:** FR-7, FR-9, FR-10, FR-23..FR-27, FR-50, FR-54, FR-67
 - **Prevents:** số dư lưu cứng lệch Giao dịch; bật/tắt cài đặt phải ghi lại sổ; ba màn dùng ba cách lọc khác nhau.
 - **Rule:**
   - Số dư, tổng, dư nợ, số phải trả, tài sản ròng, "chép Ngân sách Kỳ trước" luôn được tính.
-  - Giá trị quy đổi của Tài khoản vàng (FR-66) = Số dư theo đơn vị vàng × tỷ giá hiện hành hiệu lực lúc xem (AD-10, AD-30); không lưu, và đổi giá không ghi vào Giao dịch.
+  - Giá trị quy đổi của Tài khoản vàng (FR-67) = Số dư theo đơn vị vàng × tỷ giá hiện hành hiệu lực lúc xem (AD-10, AD-31); không lưu, và đổi giá không ghi vào Giao dịch.
   - Các cài đặt lúc tính báo cáo (FR-50, FR-54, Kỳ, ngày đầu tuần, Danh mục con, loại trừ Điều chỉnh) và việc xoá Tài khoản tiền **không bao giờ ghi vào Giao dịch**.
   - Việc Giao dịch có hiện hay không, và nó góp gì vào số dư, do **một** cặp hàm domain quyết định (`ledgerVisibility`, `balanceContribution`). Mọi tính năng dùng cặp hàm này.
 
@@ -268,7 +268,7 @@ flowchart LR
 - **Prevents:** dữ liệu kín tới máy người khác qua file, thông báo, báo lỗi hay sao lưu đám mây của Android; dữ liệu Hộ còn trên máy sau khi bị xoá khỏi Hộ.
 - **Rule:**
   - File xuất và nhập (Excel, CSV, JSON, PDF), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
-  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-29).
+  - Thông báo đẩy, Analytics, báo cáo lỗi, `audit_log` không chứa số tiền, ghi chú, tên Tài khoản tiền, Danh mục hay Quỹ, tên Đám tiệc hay dữ liệu Khách mời (AD-30).
   - Android:
     - `allowBackup=false` kèm `dataExtractionRules` loại trừ mọi dữ liệu app;
     - `FLAG_SECURE` khi bật khoá app.
@@ -278,7 +278,7 @@ flowchart LR
     - dọn kho widget, huỷ nhắc cục bộ, xoá token push của thiết bị, huỷ topic thông báo chung (AD-29);
     - không bao giờ âm thầm bỏ thay đổi chưa đồng bộ (FR-1).
   - Bản web có lựa chọn "Máy dùng chung" khi đăng nhập: dùng cache bộ nhớ, không ghi offline.
-  - App không tự gọi nguồn giá bên ngoài; hàm lấy giá (AD-30) chạy trên máy chủ, không đọc dữ liệu Hộ và không gửi dữ liệu người dùng nào tới nguồn giá.
+  - App không tự gọi nguồn giá bên ngoài; hàm lấy giá (AD-31) chạy trên máy chủ, không đọc dữ liệu Hộ và không gửi dữ liệu người dùng nào tới nguồn giá.
 
 ### AD-16 — Môi trường, vùng, sao lưu
 
@@ -394,7 +394,7 @@ flowchart LR
 
 ### AD-25 — Nhập file và thao tác hàng loạt
 
-- **Binds:** FR-30, FR-52, FR-57, FR-64
+- **Binds:** FR-30, FR-52, FR-57, FR-65
 - **Prevents:** nhập lại tạo trùng; nhập dở không biết dừng ở đâu; vượt giới hạn batch; hàng đợi ghi khổng lồ offline.
 - **Rule:**
   - Nhập file và sửa hàng loạt trên 100 Giao dịch đều **cần mạng**.
@@ -464,14 +464,14 @@ flowchart LR
   - Dữ liệu đi ra: nội dung giống nhau cho mọi người nhận, không có dữ liệu sổ (AD-15). Analytics (sau đồng ý, AD-17): `announcement_banner_shown`, `announcement_banner_dismissed`, `announcement_cta_tapped`, `announcement_push_opened`, chỉ một tham số `announcement_id`.
   - Test: unit test cho danh sách cho phép, đọc và kiểm khoá Remote Config, quyết định hiện banner (đồng hồ giả), dịch vụ topic qua messaging giả; Command trên Emulator với messaging Admin giả. Không test nào gọi FCM, Remote Config hay RevenueCat thật.
 
-### AD-29 — Đám tiệc, Khách mời và liên kết Giao dịch
+### AD-30 — Đám tiệc, Khách mời và liên kết Giao dịch
 
-- **Binds:** FR-61, FR-62, FR-63, FR-64; FR-13, FR-24, FR-25, FR-31, FR-65
+- **Binds:** FR-62, FR-63, FR-64, FR-65; FR-13, FR-24, FR-25, FR-31, FR-66
 - **Prevents:** mỗi Khách mời thành một Giao dịch làm Sổ và Báo cáo ngập hàng trăm dòng; tổng Đám tiệc lưu cứng lệch khỏi Giao dịch; Đám tiệc thành một "loại" Giao dịch mới; xoá Đám tiệc phải ghi lại hàng trăm Giao dịch hay Khách mời; tên khách, Tiền mừng lọt ra Analytics hay log; người khác thấy khoản Chi gắn Đám tiệc trả từ Quỹ riêng.
 - **Rule:**
   - Hai collection sổ mới ở **sổ chung**, ghi qua `LedgerWriter` (AD-20) với đủ trường AD-12, xoá mềm, ghi được offline, đồng bộ theo AD-21:
     - `households/{hid}/events/{id}` (UUID v7): `event_type` (khoá cố định `wedding | engagement | birthday | first_month | housewarming | funeral | other`), `event_type_label` (chuỗi ≤ 40, chỉ khi người dùng gõ loại mới, đi với `other`), `name` (≤ 80), `starts_on`, `ends_on?` (`YYYY-MM-DD`, AD-9), `venue` (≤ 200), `vendor_notes` (≤ 1000), `notes` (≤ 1000), `budget_amount?` + `currency` (số nguyên đơn vị nhỏ, AD-10; tiền tệ là Tiền chính lúc tạo), `budget_items` (mảng ≤ 50 phần tử `{id, label ≤ 80, category_id?, amount}`), `status` (`planned | done`). Không dùng tên trường `kind` (bất biến theo AD-12 và dành cho Giao dịch).
-    - `households/{hid}/event_guests/{id}` (UUID v7; UUID v5 khi nhập file, AD-7): `event_id`, `name` (≤ 100), `relation` (≤ 40), `gift_amount` (số nguyên ≥ 0) + `currency` (Tiền chính), `companions` (0–99), `attendance` (`yes | no | unknown`), `gift_via?` (`cash | transfer`), `gift_in_kind?` (≤ 200; quà hiện vật hay vàng **chỉ ghi chú**, không tính vào tổng nào), `note` (≤ 500), `import_batch_id?`; từ Epic 16 thêm `gift_gold_amount?` + `gift_gold_currency?` (vàng theo số lượng, AD-30). Collection phẳng theo Hộ (như `installment_plans`), không phải sub-collection của Đám tiệc, để một listener delta phủ cả Hộ.
+    - `households/{hid}/event_guests/{id}` (UUID v7; UUID v5 khi nhập file, AD-7): `event_id`, `name` (≤ 100), `relation` (≤ 40), `gift_amount` (số nguyên ≥ 0) + `currency` (Tiền chính), `companions` (0–99), `attendance` (`yes | no | unknown`), `gift_via?` (`cash | transfer`), `gift_in_kind?` (≤ 200; quà hiện vật hay vàng **chỉ ghi chú**, không tính vào tổng nào), `note` (≤ 500), `import_batch_id?`; từ Epic 16 thêm `gift_gold_amount?` + `gift_gold_currency?` (vàng theo số lượng, AD-31). Collection phẳng theo Hộ (như `installment_plans`), không phải sub-collection của Đám tiệc, để một listener delta phủ cả Hộ.
   - **Liên kết Giao dịch:** trường tuỳ chọn `event_id` trên Thu/Chi ở **cả hai vùng** (AD-3); thêm trường theo AD-12, không đổi `kind` hay `origin` (AD-8). Chuyển khoản và phí (`fee_of`) không có `event_id`. Mẫu, quy tắc định kỳ, đề xuất AI chưa mang `event_id` ở P1.
   - **Không bản ghi đi kèm, không ghi lan:** Khách mời và Giao dịch gắn Đám tiệc **không** là bản ghi đi kèm của Đám tiệc (AD-8). Xoá, khôi phục Đám tiệc là một batch một document; Khách mời của Đám tiệc đã xoá bị ẩn khi đọc; Giao dịch giữ nguyên `event_id` và hiện nhãn "<tên> (đã xoá)", như cách AD-27 giải Danh mục đã xoá. Không tác vụ nào ghi lại Giao dịch hay Khách mời vì Đám tiệc đổi.
   - **Danh sách gợi ý là phép suy ra:** loại tự thêm và quan hệ tự thêm suy ra từ `events.event_type_label` và `event_guests.relation` của Hộ cộng danh sách cố định trong app (như Tag, AD-8). Không có collection danh sách riêng.
@@ -484,9 +484,9 @@ flowchart LR
   - **Dữ liệu đi ra:** Analytics, log, báo cáo lỗi, `audit_log`, thông báo không chứa `name`, `venue`, `vendor_notes`, `notes` của Đám tiệc, cũng không chứa tên, quan hệ, ghi chú, Tiền mừng của Khách mời (AD-15).
   - **Máy chủ:** không có Command mới. `deleteHousehold` đã `recursiveDelete` cả cây Hộ nên xoá luôn hai collection mới (thêm assert vào test sẵn có). MCP (AD-26) chưa đọc Đám tiệc ở P1; `list_transactions` trả `event_id` như mọi trường khác.
 
-### AD-30 — Vàng là tiền tệ hàng hoá; giá vàng và tỷ giá lấy tự động chỉ là gợi ý
+### AD-31 — Vàng là tiền tệ hàng hoá; giá vàng và tỷ giá lấy tự động chỉ là gợi ý
 
-- **Binds:** FR-65, FR-66, FR-67; FR-7, FR-8, FR-10, FR-11, FR-14, FR-24, FR-31, FR-57, FR-63
+- **Binds:** FR-66, FR-67, FR-68; FR-7, FR-8, FR-10, FR-11, FR-14, FR-24, FR-31, FR-57, FR-64
 - **Prevents:** số lượng vàng lưu bằng `double` hay bằng một trường số lượng riêng mà Chuyển khoản, quy đổi, báo cáo, nhập/xuất không biết; mỗi màn tự đổi chỉ ↔ lượng ↔ gram; giá lấy từ mạng tự ghi đè tỷ giá của Hộ hay sửa Giao dịch cũ; app tự gọi trang giá bên ngoài (khoá API trong app, CORS trên web, lộ IP người dùng, mỗi máy một giá); nguồn giá hỏng hay trả số sai làm sai giá trị tài sản cả Hộ; giá cũ trông như giá mới.
 - **Rule:**
   - **Vàng là một tiền tệ hàng hoá.** Mỗi **Loại vàng** của Hộ (ví dụ "SJC miếng", "Nhẫn 9999") là một document `households/{hid}/currencies/{code}` cạnh Tiền tệ phụ, với **mã vàng** `code = XAU-<CHI|LUONG|GRAM>-<UUID v7>` (AD-7; tiền tố theo quy ước "X" cho hàng hoá của ISO 4217, nhưng không phải mã ISO). Trường: `kind: gold`, `label` (≤ 40), `unit` (`chi | luong | gram`, phải khớp mã), `price_key?` (khoá sản phẩm trong ảnh chụp giá; null = chỉ nhập tay), `fx_to_main` (Tiền chính cho **1 đơn vị**, chuỗi thập phân, AD-10), `rate_source?` (`manual | market`), `rate_source_at?` (giờ của giá thị trường đã áp). Mã, `kind`, `unit` bất biến; không xoá được (như Tiền tệ phụ, vì Giao dịch còn dùng). Chỉ Chủ hộ tạo, sửa.
@@ -503,7 +503,7 @@ flowchart LR
   - **Giao dịch cũ không bao giờ đổi:** áp giá, bật tự áp dụng hay giá mới chỉ đổi phần điền sẵn và giá trị quy đổi của Tài khoản vàng lúc xem; `fx_to_main` đã lưu giữ nguyên.
   - **Offline và độ tươi:** app nghe `market_prices/latest` bằng một listener (ngoài `LedgerStore`); mất mạng dùng bản trong cache. Mọi chỗ hiện giá thị trường ghi giờ cập nhật và nguồn; cũ hơn 24 giờ thêm "Giá có thể đã cũ"; cũ hơn 72 giờ không còn là tỷ giá hiện hành hiệu lực.
   - **Rules** (có test, AD-6): `currencies/{code}` nhận mã trong danh sách ISO hoặc mã vàng; Loại vàng chỉ Chủ hộ tạo, sửa, đúng các trường trên, `kind`, `unit` bất biến và khớp mã; `isCurrency` của Giao dịch, Mẫu, định kỳ, Trả góp, Tài khoản tiền nhận cả mã vàng (`^XAU-(CHI|LUONG|GRAM)-[0-9a-f-]{36}$`); `market_prices/*` đọc khi đã đăng nhập, client không ghi; `settings/currency` thêm `auto_apply_market_prices` (bool, Chủ hộ).
-  - **Đám tiệc (AD-29):** Khách mời mang `gift_in_kind?` (chuỗi ≤ 200, chỉ ghi chú, không tính vào tổng nào) và từ Epic 16 thêm `gift_gold_amount?` (số nguyên > 0) + `gift_gold_currency?` (mã vàng). Tiền mừng bằng vàng vào sổ bằng Thu gắn Đám tiệc trên Tài khoản vàng; `eventTotals` đối chiếu vàng theo **số lượng** cùng mã, không theo giá; Thu và Tổng của Đám tiệc gồm khoản Thu vàng quy theo `fx_to_main` đã lưu.
+  - **Đám tiệc (AD-30):** Khách mời mang `gift_in_kind?` (chuỗi ≤ 200, chỉ ghi chú, không tính vào tổng nào) và từ Epic 16 thêm `gift_gold_amount?` (số nguyên > 0) + `gift_gold_currency?` (mã vàng). Tiền mừng bằng vàng vào sổ bằng Thu gắn Đám tiệc trên Tài khoản vàng; `eventTotals` đối chiếu vàng theo **số lượng** cùng mã, không theo giá; Thu và Tổng của Đám tiệc gồm khoản Thu vàng quy theo `fx_to_main` đã lưu.
   - **Nhập, xuất, MCP:** file Excel/CSV ghi cột tiền tệ của dòng vàng là "<tên Loại vàng> (<đơn vị>)" và nhập lại khớp theo đúng chuỗi đó (không phân biệt hoa thường); JSON ghi mã vàng và danh sách Loại vàng. MCP (AD-26): `list_accounts` trả mã vàng kèm `currency_label`, `unit`; `propose_*` chưa nhận mã vàng ở P1.
   - **Test:** adapter nguồn test bằng file mẫu ghi lại trong `functions/test/fixtures/market-prices/` và `fetch` giả; handler chạy trên Firestore Emulator; **không test nào gọi nguồn thật**. `domain/money/` có unit test cho đổi đơn vị, Tiền chính khác VND, tỷ giá chéo, làm tròn half-even, `effectiveRate` theo thời điểm và độ tuổi của giá.
 
@@ -545,7 +545,7 @@ flowchart LR
 | Cloud Functions: Node.js / TypeScript | 24 / 6.0.3 |
 | firebase-functions / firebase-admin | 7.4.0 / 14.5.1 |
 | @modelcontextprotocol/sdk / zod (functions, thêm 06/12/2026: máy chủ MCP, AD-26) | 1.32.2 / theo peer của SDK (^3.25 hoặc ^4) |
-| fast-xml-parser (functions, thêm 08/12/2026: đọc feed XML giá vàng, tỷ giá, AD-30; HTTP dùng `fetch` có sẵn của Node 24) | ghim ở Story 16.3 `[ASSUMPTION]` |
+| fast-xml-parser (functions, thêm 08/12/2026: đọc feed XML giá vàng, tỷ giá, AD-31; HTTP dùng `fetch` có sẵn của Node 24) | ghim ở Story 16.3 `[ASSUMPTION]` |
 | firebase-tools / @firebase/rules-unit-testing | 15.37.0 / 6.0.0 |
 
 ## Structural Seed
@@ -588,7 +588,7 @@ flowchart LR
 
 ```text
 config/app                                  min_write_schema, market_prices_enabled (chỉ máy chủ ghi)
-market_prices/latest                        ảnh chụp giá vàng và tỷ giá (chỉ máy chủ ghi; người đã đăng nhập đọc; AD-30)
+market_prices/latest                        ảnh chụp giá vàng và tỷ giá (chỉ máy chủ ghi; người đã đăng nhập đọc; AD-31)
 consents/{id}                               bằng chứng đồng ý (chỉ máy chủ ghi)
 audit_log/{id}                              nhật ký Command (chỉ máy chủ ghi)
 mcp_tokens/{token_id}                       token MCP (chỉ máy chủ ghi; AD-26)
@@ -605,8 +605,8 @@ households/{hid}/invites/{id}
 households/{hid}/accounts/{id}              Tài khoản tiền chung, kể cả Quỹ chung
 households/{hid}/account_groups/{id}
 households/{hid}/categories/{id}            icon: khoá trong catalog icon Danh mục của app (string ≤ 40) hoặc null; replaced_by khi đã xoá (AD-27)
-households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành; Loại vàng (code = XAU-<CHI|LUONG|GRAM>-<uuid>, kind: gold; AD-30)
-households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id}); Thu/Chi ở cả hai vùng có thể mang event_id (AD-29)
+households/{hid}/currencies/{code}          Tiền tệ phụ + tỷ giá hiện hành; Loại vàng (code = XAU-<CHI|LUONG|GRAM>-<uuid>, kind: gold; AD-31)
+households/{hid}/transactions/{id}          Thu/Chi chung + Chuyển khoản có phía chung hoặc liên người (pf:{membership_id}); Thu/Chi ở cả hai vùng có thể mang event_id (AD-30)
 households/{hid}/attachments/{id}
 households/{hid}/history/{id}
 households/{hid}/recurring_rules/{id}
@@ -614,8 +614,8 @@ households/{hid}/installment_plans/{id}
 households/{hid}/templates/{id}
 households/{hid}/budgets/{id}               ID = UUID v5 (category_id, nhãn Kỳ)
 households/{hid}/day_notes/{id}
-households/{hid}/events/{id}                Đám tiệc (AD-29)
-households/{hid}/event_guests/{id}          Khách mời của Đám tiệc, có event_id (AD-29)
+households/{hid}/events/{id}                Đám tiệc (AD-30)
+households/{hid}/event_guests/{id}          Khách mời của Đám tiệc, có event_id (AD-30)
 households/{hid}/private/{membership_id}    default_receiving_fund_id
 households/{hid}/private/{membership_id}/{accounts|transactions|transfer_sides|attachments|history|recurring_rules|templates}/{id}
 households/{hid}/private/{membership_id}/proposals/{id}   đề xuất từ AI (máy chủ tạo; chủ vùng đổi trạng thái; AD-26)
@@ -671,7 +671,7 @@ web/              service worker (vỏ app + Web Push: nhắc, thông báo chung
 functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
                   leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders,
                   setAnnouncementTopic, createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26),
-                  src/market-prices/ (refreshMarketPrices; sources/ mỗi nguồn một adapter; AD-30)
+                  src/market-prices/ (refreshMarketPrices; sources/ mỗi nguồn một adapter; AD-31)
 firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 ```
 
@@ -699,8 +699,8 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Thông báo chung: topic FCM, banner Home, route ưu đãi (FR-61) | `announcements`; `firebase_messaging`, `services/feature_flags`, `web/` service worker, Command `setAnnouncementTopic` | AD-29, AD-5, AD-15, AD-17, AD-18 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
-| Đám tiệc, Khách mời, Tiền mừng, tổng kết, nhập/xuất Excel của Đám tiệc (FR-61..FR-64) | `events`; `LedgerWriter`; `domain/events/` (hàm thuần); `import_export` | AD-2, AD-3, AD-11, AD-15, AD-20, AD-25, AD-29 |
-| Tài khoản vàng, Loại vàng, giá quy đổi, giá thị trường tự động (FR-65..FR-67) | `accounts`, `market_prices`; `domain/money/` (`marketRateToMain`, `effectiveRate`, đổi đơn vị); `refreshMarketPrices` | AD-5, AD-6, AD-10, AD-11, AD-15, AD-30 |
+| Đám tiệc, Khách mời, Tiền mừng, tổng kết, nhập/xuất Excel của Đám tiệc (FR-62..FR-65) | `events`; `LedgerWriter`; `domain/events/` (hàm thuần); `import_export` | AD-2, AD-3, AD-11, AD-15, AD-20, AD-25, AD-30 |
+| Tài khoản vàng, Loại vàng, giá quy đổi, giá thị trường tự động (FR-66..FR-68) | `accounts`, `market_prices`; `domain/money/` (`marketRateToMain`, `effectiveRate`, đổi đơn vị); `refreshMarketPrices` | AD-5, AD-6, AD-10, AD-11, AD-15, AD-31 |
 | Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 
@@ -712,7 +712,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Trợ lý AI: nhà cung cấp, mô hình, đếm Lượt AI, lưu hội thoại | P3; đi qua Command (AD-5). Cần đo chi phí trên bộ hoá đơn VN thật |
 | Quảng cáo AdMob | P3; chỉ là adapter `AdsService`, chỉ bật sau đồng ý (AD-24) |
 | Thư viện Excel (`.xlsx` trên máy) | Package `excel` không cập nhật từ 8/2024. Chọn trong story FR-30/FR-31/FR-57; AD-15, AD-25 không đổi |
-| ~~Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động)~~ | Đã chốt 08/12/2026 ở AD-30: hàm máy chủ lấy giá vào ảnh chụp chung, Chủ hộ áp dụng. Nguồn cụ thể chọn ở Story 16.3 sau khi kiểm điều khoản (PRD Q-GOLD-1) |
+| ~~Nguồn tỷ giá (chỉ nhập tay hay có gợi ý tự động)~~ | Đã chốt 08/12/2026 ở AD-31: hàm máy chủ lấy giá vào ảnh chụp chung, Chủ hộ áp dụng. Nguồn cụ thể chọn ở Story 16.3 sau khi kiểm điều khoản (PRD Q-GOLD-1) |
 | Lưu Dòng tách (FR-18) | P2; giữ AD-8 (không thêm `kind`) |
 | App iOS, Sign in with Apple, widget iOS | P3 |
 | Đọc thông báo ngân hàng, Casso/SePay | Backlog; Giao dịch tự động vào hàng chờ, đi qua Command |
