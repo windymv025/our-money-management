@@ -748,7 +748,7 @@ void main() {
         // with "Ghi Giao dịch" for its owner.
         await _pumpUntilFound(tester, find.text(l10n.bookEmptyPeriodTitle));
         expect(find.byType(BookBody), findsOneWidget);
-        expect(find.byType(PeriodCard), findsOneWidget);
+        expect(find.byType(SummaryStrip), findsOneWidget);
         expect(find.byKey(const ValueKey('book-empty-record')), findsOneWidget);
       } else {
         // The reports since Story 4.6: a new household has no income or
@@ -1894,7 +1894,7 @@ bool _rowSwitchOn(WidgetTester tester, Finder row) => tester
 /// Opens the ⋮ menu of S26 or S27 and taps "Điều chỉnh số dư".
 Future<void> _tapAdjustBalance(WidgetTester tester) async {
   await _tap(tester, find.byKey(const ValueKey('account-detail-menu')));
-  await _tapAdjustBalance(tester);
+  await _tap(tester, find.byKey(const ValueKey('account-detail-adjust')));
 }
 
 /// Types [text] into the field [finder] finds, as [WidgetTester.enterText]
@@ -3130,7 +3130,7 @@ Future<void> _moneyAccounts(
     find.text(l10n.accountDebitCardLine('Techcombank')),
   );
   expect(find.text(l10n.accountGroupDefaultDebitCard), findsOneWidget);
-  expect(find.text(money(1250000)), findsNWidgets(3));
+  expect(find.text(money(1250000)), findsOneWidget);
 
   // 3b. "Thẻ TCB" hidden through S26 › "Sửa": S24 keeps it in "Đã ẩn (1)",
   // collapsed; opened, "Hiện lại" puts it back in its group.
@@ -4484,9 +4484,19 @@ Future<void> _recordTransactions(
   // itself (Story 4.17), "Ăn uống", "Ví E2E", then save.
   await typeOnKeypad('350k+42k');
   expect(categories, findsNothing);
+  // With a screen reader on (web keeps its semantics on) it stays closed
+  // and "Danh mục" opens it instead.
+  final screenReader = MediaQuery.accessibleNavigationOf(
+    tester.element(find.byType(RecordFormScreen)),
+  );
   await _tap(tester, find.byKey(const ValueKey('record-form-hide-keypad')));
-  await _pumpUntilFound(tester, categories);
   expect(find.byType(AmountKeypad), findsNothing);
+  if (screenReader) {
+    await tester.pumpAndSettle();
+    expect(categories, findsNothing);
+    await _tap(tester, find.byKey(const ValueKey('record-form-category')));
+  }
+  await _pumpUntilFound(tester, categories);
   await takeScreenshot(binding, tester, '20a2-category-opens-by-itself');
   await choose(categories, _viExpenseCategories[0]);
   await _tap(tester, find.byKey(const ValueKey('record-form-account')));
@@ -4854,10 +4864,14 @@ Future<void> _book(
   // and the info button of the scope note.
   expect(find.byType(DayGroup), findsWidgets);
   await takeScreenshot(binding, tester, '13a-book-day-blocks');
+  // In the day view the info button sits at the foot of the list.
+  await scrollTo(find.byKey(const ValueKey('scope-note-info')));
   await _tap(tester, find.byKey(const ValueKey('scope-note-info')));
   await _pumpUntilFound(tester, find.text(l10n.scopeNoteSheetTitle));
   await _tap(tester, find.text(l10n.commonClose));
   expect(find.text(l10n.scopeNoteSheetTitle), findsNothing);
+  await tester.drag(bookList.first, const Offset(0, 5000));
+  await tester.pumpAndSettle();
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
   // Story 4.12: the number of the day, the month.year and "Hôm nay".
@@ -4898,7 +4912,6 @@ Future<void> _book(
   for (final text in [
     signed(395300, AmountTone.expense),
     signed(day.income, AmountTone.income),
-    l10n.scopeNoteLine,
   ]) {
     expect(
       find.descendant(of: periodCard, matching: find.text(text)),
@@ -4906,6 +4919,11 @@ Future<void> _book(
       reason: text,
     );
   }
+  // The scope note is not in the strip: at the foot of the day list (4.13).
+  await scrollTo(find.text(l10n.scopeNoteLine));
+  expect(find.text(l10n.scopeNoteLine), findsOneWidget);
+  await tester.drag(bookList.first, const Offset(0, 5000));
+  await tester.pumpAndSettle();
   final ids = [for (final entry in day.entries) entry.transaction.id];
   expect(ids, containsAll([expense.id, income.id, transfer.id]));
   expect(ids, isNot(contains(transferFeeId(transfer.id))));
@@ -5088,7 +5106,13 @@ Future<void> _book(
   final tableFocus = Focus.of(
     tester.element(find.byKey(const ValueKey('book-table'))),
   );
-  for (var i = 0; i < 40 && !tableFocus.hasPrimaryFocus; i++) {
+  // Nothing has the focus yet after the resize (the "Xem tất cả" button it
+  // was on is gone): the first Tab starts at the top of the page.
+  if (FocusManager.instance.primaryFocus == FocusManager.instance.rootScope) {
+    FocusScope.of(tester.element(find.byType(BookBody))).nextFocus();
+    await tester.pumpAndSettle();
+  }
+  for (var i = 0; i < 100 && !tableFocus.hasPrimaryFocus; i++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
   }
@@ -6626,15 +6650,9 @@ Future<void> _bookFilter(
   await tester.pumpAndSettle();
   await _enterText(tester, search, word);
   await _pumpUntilFound(tester, results);
-  Future<void> goTab(AppDestination destination) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.text(destination.label(l10n)),
-      ),
-    );
-  }
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
 
   await goTab(AppDestination.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
@@ -6775,13 +6793,8 @@ Future<void> _reports(
 
   // 1. The reports tab: the period of today, the card with its scope lines
   // and the totals of the domain.
-  await tester.tap(
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(AppDestination.reports.label(l10n)),
-    ),
-  );
-  await tester.pumpAndSettle();
+  // The hub has no bottom bar: Reports opens by its address.
+  await _openTab(tester, l10n, AppDestination.reports);
   await _pumpUntilFound(tester, summary);
   expect(find.byType(ReportsBody), findsOneWidget);
   expect(
@@ -6967,15 +6980,9 @@ Future<void> _reports(
   String rangeOf(DayRange range) =>
       l10n.homePeriodRange(day(range.first), day(range.last));
   expect(tester.widget<Text>(rangeText).data, rangeOf(previous));
-  Future<void> goTab(AppDestination destination) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(AppBottomNav),
-        matching: find.text(destination.label(l10n)),
-      ),
-    );
-  }
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
 
   await goTab(AppDestination.home);
   await _pumpUntilFound(tester, find.byType(HomeBody));
@@ -7308,13 +7315,9 @@ Future<void> _export(
   final router = container.read(routerProvider);
   final sheet = find.byType(ExportSheet);
   final run = find.byKey(const ValueKey('export-run'));
-  Future<void> goTab(AppDestination destination) => _tap(
-    tester,
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(destination.label(l10n)),
-    ),
-  );
+  // The hub has no bottom bar: a tab opens by its address there.
+  Future<void> goTab(AppDestination destination) =>
+      _openTab(tester, l10n, destination);
   Future<List<ExportFile>> exported(int before) async {
     await _pumpUntil(tester, () => kept.shares.length > before);
     await _pumpUntil(tester, () => sheet.evaluate().isEmpty);
@@ -9590,8 +9593,9 @@ Future<void> _accountDetailAndAdjust(
   await _pumpUntilFound(tester, find.byType(HomeBody));
   final homeCard = find.byKey(ValueKey('account-card-${wallet.id}'));
   // Home's groups start collapsed: open the wallet's group.
+  final snapshot = container.read(ledgerStoreProvider)!.current.snapshot;
   final walletGroup = find.byKey(
-    ValueKey('account-group-header-${wallet.groupId}'),
+    ValueKey('account-group-header-${groupKeyOf(wallet, snapshot)}'),
   );
   await _pumpUntilFound(tester, walletGroup);
   await tester.ensureVisible(walletGroup);
@@ -10172,13 +10176,8 @@ Future<void> _accountKinds(
     tester.element(find.byType(OurMoneyApp)),
   );
   Future<void> openNewAccount(String typeLabel, String name) async {
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(HubLinkRow),
-        matching: find.text(l10n.navMoneyAccounts),
-      ),
-    );
+    // Story 4.19: the money accounts are the Tài khoản tab, not a hub row.
+    await _openTab(tester, l10n, AppDestination.accounts);
     await _pumpUntilFound(tester, find.byType(MoneyAccountsBody));
     await _tap(tester, find.byKey(const ValueKey('money-accounts-create')));
     await _pumpUntilFound(tester, find.byType(AccountFormScreen));
@@ -10415,13 +10414,8 @@ Future<void> _budgets(
   final id = budgetId(categoryId, label);
 
   // 1. Báo cáo › Ngân sách: no limit yet, and "Sửa Ngân sách" for the owner.
-  await _tap(
-    tester,
-    find.descendant(
-      of: find.byType(AppBottomNav),
-      matching: find.text(AppDestination.reports.label(l10n)),
-    ),
-  );
+  // The hub has no bottom bar: Reports opens by its address.
+  await _openTab(tester, l10n, AppDestination.reports);
   await _pumpUntilFound(tester, find.byType(ReportsBody));
   await _tap(tester, find.byKey(const ValueKey('reports-tab-budget')));
   await _pumpUntilFound(tester, find.byKey(const ValueKey('budget-tab')));
