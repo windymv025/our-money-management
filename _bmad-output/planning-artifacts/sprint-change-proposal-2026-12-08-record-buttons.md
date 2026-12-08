@@ -81,11 +81,11 @@
 
 **Văn bản**
 
-- §Components › Nền chung: `button-primary` "tối đa một nút chính mỗi màn" → "tối đa một nút chính trong vùng nội dung của mỗi màn; `sidebar-record-button` thuộc khung điều hướng nên không tính" `[ASSUMPTION]`. Thêm mục `button-secondary`.
+- §Components › Nền chung: `button-primary` "tối đa một nút chính mỗi màn" → "tối đa một nút chính trong vùng nội dung của mỗi màn; `sidebar-record-button` thuộc khung điều hướng nên không tính" `[Vuong xác nhận 08/12]`. Thêm mục `button-secondary`.
 - §Components › Khung điều hướng: `sidebar-nav` thêm nút ghi dưới household-switcher; thêm mục `sidebar-record-button`.
 - §Components › Form ghi: `record-form-panel` nêu rõ hộp thoại 560 khi mở từ màn không phải Book (kể cả từ sidebar); thêm mục `book-header-actions`.
 - §Components › Home: `quick-record-button` viết lại theo phương án B (cũ: "ba nút … trong khung gradient nhẹ …; icon theo màu loại, Chuyển khoản trung tính").
-- `widget`: cũ "nút theo kiểu quick-record-button" → mới: Chi nút chính, Thu và Chuyển khoản nút phụ, màu theo chủ đề app ghi vào kho widget, không màu Thu/Chi `[ASSUMPTION]`; 4×1 có thể rút nhãn `[ASSUMPTION]`.
+- `widget`: cũ "nút theo kiểu quick-record-button" → mới: Chi nút chính, Thu và Chuyển khoản nút phụ, màu theo chủ đề app ghi vào kho widget, không màu Thu/Chi `[Vuong xác nhận 08/12]`; 4×1 có thể rút nhãn `[Vuong xác nhận 08/12]`.
 - "Lối tắt ghi nhanh ngoài app" (S44, S45, S46): thêm câu "không theo `quick-record-button`: hệ thống vẽ nút, app không đặt màu".
 - §Shapes: `rounded.lg` thêm nút phụ và các nút ghi.
 - §Do's and Don'ts: thêm một hàng về nút ghi (nút thật, rộng theo nhãn; không dáng bộ lọc, không màu Thu/Chi, desktop luôn có lối ghi).
@@ -101,7 +101,7 @@
 - §Bàn phím trên desktop › Bố cục: thêm thứ tự Tab trong sidebar; nút đầu trang Book trỏ `book-header-actions`.
 - §Accessibility › Tiêu điểm › Sau Lưu S11: thêm "+ Ghi giao dịch" và "Chuyển khoản"; Book desktop luôn vào hàng vừa thêm (kể cả mở từ sidebar); đóng không lưu → về nút đã mở.
 - §State › Người xem: thêm các nút ghi desktop vào danh sách bị ẩn.
-- HV-14 (widget S38): thêm hàng "Nút" theo `quick-record-button` mới, màu theo chủ đề, không màu Thu/Chi `[ASSUMPTION]`.
+- HV-14 (widget S38): thêm hàng "Nút" theo `quick-record-button` mới, màu theo chủ đề, không màu Thu/Chi `[Vuong xác nhận 08/12]`.
 - HV-23 › S44: thêm "nút do hệ thống vẽ (chỉ chữ), không theo `quick-record-button`; app không đặt màu".
 - §Responsive › Expanded: thêm "có nút '+ Ghi giao dịch' thay [+]".
 
@@ -132,10 +132,12 @@ PRD, spine kiến trúc, mockup (DESIGN thắng mockup, đã ghi trong DESIGN).
   - Người xem, Người ghi tạm khoá không thấy nút ghi nào.
   - Golden cập nhật; test design-md mới qua; widget test, `layout_stress_test` và integration test qua.
 - **Rủi ro:** thấp.
-  - Ở 390px ba nút không vừa một hàng nên Home cao thêm khoảng một hàng nút (48 + 8). Đã chọn bố cục hai dòng có thứ tự rõ `[ASSUMPTION]`; nếu Vuong thấy chiếm chỗ, phương án dự phòng là rút nhãn nút chính còn "+ Chi" ở compact.
-  - Trên Book desktop có hai nút chính (sidebar và đầu trang) cùng mở tab Chi. Đây là trùng có chủ ý theo quyết định D; DESIGN coi nút sidebar thuộc khung `[ASSUMPTION]`.
+  - Ở 390px ba nút không vừa một hàng nên Home cao thêm khoảng một hàng nút (48 + 8). Đã chọn bố cục hai dòng có thứ tự rõ `[Vuong xác nhận 08/12]`; nếu Vuong thấy chiếm chỗ, phương án dự phòng là rút nhãn nút chính còn "+ Chi" ở compact.
+  - Trên Book desktop có hai nút chính (sidebar và đầu trang) cùng mở tab Chi. Đây là trùng có chủ ý theo quyết định D; DESIGN coi nút sidebar thuộc khung `[Vuong xác nhận 08/12]`.
 
-## 6. Danh sách giả định
+## 6. Danh sách giả định — Vuong đã xác nhận tất cả (08/12/2026)
+
+Vuong đồng ý toàn bộ 10 giả định dưới đây; trong các tài liệu, dấu `[ASSUMPTION]` của chúng đã đổi thành `[Vuong xác nhận 08/12]`.
 
 1. Compact: khi ba nút không vừa một hàng, nút chính ở dòng 1, hai nút phụ ở dòng 2 (không dàn tự do kiểu Wrap).
 2. Nhãn đọc: "Ghi khoản chi", "Ghi khoản thu", "Ghi Chuyển khoản" (chứa chữ hiện trên nút, đạt WCAG 2.5.3).
