@@ -49,6 +49,20 @@ void main() {
     expect(currentPath(router), '/accounts/a%20b');
   });
 
+  testWidgets(
+    '/household/accounts/<id>/transaction/<t> goes below the account',
+    (tester) async {
+      final router = await pumpShell(
+        tester,
+        location: '/household/accounts/a-1/transaction/t-1',
+      );
+
+      // No such transaction in the ledger: S12 sends the user back to S26.
+      expect(currentPath(router), '/accounts/a-1');
+      expect(shown(tester), AppDestination.accounts);
+    },
+  );
+
   testWidgets('/home/account/<id> stays under Home', (tester) async {
     final router = await pumpShell(tester, location: '/home/account/a-1');
 

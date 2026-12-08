@@ -650,6 +650,19 @@ List<RouteBase> appRoutes() => [
       AppDestination.accounts,
       state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
     ),
+    routes: [
+      // An old link to S12 below the account.
+      GoRoute(
+        path: AppRoutes.transactionDetailSegment,
+        redirect: (_, state) => AppRoutes.transactionDetailBelow(
+          AppRoutes.accountDetail(
+            AppDestination.accounts,
+            state.pathParameters[AppRoutes.moneyAccountIdParameter]!,
+          ),
+          state.pathParameters[AppRoutes.transactionIdParameter]!,
+        ),
+      ),
+    ],
   ),
   GoRoute(path: AppRoutes.legacyFunds, redirect: (_, _) => AppRoutes.funds),
   // The hub and its screens: full-screen, outside the tab branches, so the
