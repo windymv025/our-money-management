@@ -3,7 +3,7 @@
 - **Ngày:** 08/12/2026
 - **Người yêu cầu:** Vuong (chủ sản phẩm)
 - **Chế độ duyệt:** Batch, không tương tác (bmad-correct-course)
-- **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml trên nhánh `docs/party-book`, gộp lên stack kế hoạch trên nhánh `docs/party-gold`; các `[ASSUMPTION]` ở §6 chờ Vuong duyệt; AGENTS.md đã sửa theo §4.4 khi gộp 08/12/2026
+- **Trạng thái:** đã áp dụng vào PRD, spine, EXPERIENCE.md, DESIGN.md, epics.md, sprint-status.yaml trên nhánh `docs/party-book`, gộp lên stack kế hoạch trên nhánh `docs/party-gold`; Q-GOLD-1…4 và giả định 5–8 ở §7 đã quyết (Vuong xác nhận 08/12; Q-GOLD-4 đổi: có Quỹ riêng bằng vàng, xem §8), giả định 9–13 còn chờ; AGENTS.md đã sửa theo §4.4 khi gộp 08/12/2026
 - **Phân loại:** Moderate (thêm FR-66…FR-68, AD-31, Epic 16 với 5 story; sửa FR-7, FR-10, FR-11, FR-64, §8 của PRD; sửa AD-5, AD-6, AD-10, AD-11, AD-15, AD-30; sửa nhỏ Epic 15)
 
 ### Đánh số lại khi gộp 08/12/2026
@@ -32,7 +32,7 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 
 **Cách hiểu:**
 - Quà của Khách mời có hai cách: **chỉ ghi chú** (quà hiện vật, kể cả vàng, không vào tổng) hoặc, với vàng, **ghi vào Tài khoản vàng** (tính vào Số dư vàng và vào Thu, Tổng của Đám tiệc).
-- **Tài khoản vàng** là Tài khoản tiền loại Vàng giữ một số lượng vàng; **"tính là khoản riêng"** hiểu là một tài sản riêng, một dòng riêng trên màn Tài khoản tiền (không phải Quỹ riêng). Người dùng đặt **giá quy đổi** cho mỗi đơn vị và luôn thấy giá trị quy đổi.
+- **Tài khoản vàng** là Tài khoản tiền loại Vàng giữ một số lượng vàng; **"tính là khoản riêng"** hiểu là một tài sản riêng, một dòng riêng trên màn Tài khoản tiền (không phải Quỹ riêng). Riêng việc giữ vàng trong Quỹ riêng thì có, từ quyết định Q-GOLD-4 (§8). Người dùng đặt **giá quy đổi** cho mỗi đơn vị và luôn thấy giá trị quy đổi.
 - **"Đọc API từ nguồn khác"**: lấy giá vàng và tỷ giá tự động để cập nhật giá trong app, trong khuôn AD-10 (tỷ giá hiện hành chỉ đổi bằng thao tác của Chủ hộ; giá tự động là gợi ý).
 
 **Quyết định đề xuất (chi tiết ở §4):**
@@ -81,7 +81,7 @@ Không phải lỗi; là phạm vi mới. Money Manager không có Tài khoản 
 
 - **Dart:** `domain/money/` thêm đọc mã vàng, `minorDigitsOf` cho đơn vị vàng, đổi đơn vị, `marketRateToMain`, `effectiveRate`; định giá Tài khoản vàng trong hàm tài sản ròng; entity `GoldType`, `MarketSnapshot`; `data/firestore/` thêm `MarketPricesRepository` (một listener) và mở rộng repository tiền tệ của Story 7.8; màn S52–S54, `quantity-input`, sheet Cập nhật giá; ARB `vi`/`en`.
 - **Firestore:** `currencies/{code}` nhận Loại vàng (thêm trường); `accounts.type` thêm `gold`; `settings/currency.auto_apply_market_prices`; `event_guests.gift_in_kind` (Epic 15), `gift_gold_amount`, `gift_gold_currency` (Epic 16); document gốc `market_prices/latest`. Chỉ thêm trường (AD-12).
-- **Rules + `test/rules/`:** `isCurrency` nhận mã vàng; Rules Loại vàng; `market_prices` chỉ đọc; trường mới của `settings/currency`, `event_guests`; Quỹ riêng không mang mã vàng.
+- **Rules + `test/rules/`:** `isCurrency` nhận mã vàng; Rules Loại vàng; `market_prices` chỉ đọc; trường mới của `settings/currency`, `event_guests`; Quỹ riêng nhận mã vàng chỉ với `type: fund`, `type: gold` ở vùng riêng bị từ chối (Q-GOLD-4, §8).
 - **Functions:** `src/market-prices/` (scheduled `refreshMarketPrices`, adapter mỗi nguồn), có thể thêm `fast-xml-parser`; test với file mẫu và `fetch` giả trên Emulator; Secret Manager cho khoá nguồn (nếu có); cảnh báo Cloud Monitoring. MCP: `list_accounts` thêm hai trường.
 - **Chi phí:** 16 lần chạy mỗi ngày, vài request HTTP và một lần ghi Firestore mỗi lần; mỗi client thêm một listener một document. Không đáng kể.
 
@@ -147,7 +147,7 @@ Văn bản đầy đủ ở tài liệu đích; dưới đây là các chỗ s�
 - **AD-31 (mới) — Vàng là tiền tệ hàng hoá; giá vàng và tỷ giá lấy tự động chỉ là gợi ý:**
   - Loại vàng = `currencies/{code}`, `code = XAU-<CHI|LUONG|GRAM>-<UUID v7>`, trường `kind: gold`, `label`, `unit`, `price_key?`, `fx_to_main`, `rate_source?`, `rate_source_at?`; chỉ Chủ hộ ghi; mã, `kind`, `unit` bất biến; không xoá.
   - Số lượng vàng là `Money(minor, code)`; mọi bộ máy đa tiền tệ dùng lại; đổi đơn vị chỉ để hiển thị, chỉ trong `domain/money/`.
-  - Tài khoản vàng: `accounts.type = gold`, chỉ sổ chung ở P1.
+  - Tài khoản vàng: `accounts.type = gold`, chỉ sổ chung. Quỹ riêng bằng vàng: `type: fund` ở vùng riêng, `currency` là mã vàng (thêm sau quyết định Q-GOLD-4, §8).
   - Định giá: Số dư × tỷ giá hiện hành hiệu lực; báo cáo Thu/Chi theo `fx_to_main` đã lưu.
   - Ảnh chụp giá `market_prices/latest` (gốc, chỉ máy chủ ghi, người đã đăng nhập đọc); hình dạng `gold.{price_key}`, `fx.{ISO}`, `sources.{id}`; giá là chuỗi thập phân VND.
   - `refreshMarketPrices`: scheduled v2, `asia-southeast1`, mỗi 60 phút 07:00–22:00; adapter tải + `parse` thuần; khoá trong Secret Manager; nguồn lỗi giữ giá cũ; kiểm hợp lý (dương, `sell ≥ buy`, lệch > 15% vàng / 5% tỷ giá chờ lần chạy sau); công tắc `config/app.market_prices_enabled`; log có cấu trúc, cảnh báo Monitoring; không đọc dữ liệu Hộ, không `audit_log`.
@@ -199,7 +199,7 @@ Và trong "Where things are": thêm `functions/src/market-prices/` và `lib/doma
 | Story | Tiêu đề | Nội dung chính | Test |
 |---|---|---|---|
 | 16.1 | Vàng là một tiền tệ: Loại vàng, mã vàng và định giá trong lõi | đọc mã, `minorDigitsOf`, đổi đơn vị; Loại vàng trong `currencies`; `accounts.type gold`; định giá; `LedgerWriter` với mã vàng; nhập/xuất; MCP | unit, contract (memory + Emulator), Rules, Functions (MCP), round-trip |
-| 16.2 | Tài khoản vàng: tạo, xem và ghi Giao dịch bằng vàng | S25 loại Vàng, S54, `gold-account-row`, S52, S11 `quantity-input` + Giá quy đổi, Mua/Bán vàng, dòng Sổ, S23 Tiền tệ và vàng | widget, golden, `integration_test` |
+| 16.2 | Tài khoản vàng: tạo, xem và ghi Giao dịch bằng vàng | S25 loại Vàng, S54, `gold-account-row`, S52, S11 `quantity-input` + Giá quy đổi, Mua/Bán vàng, dòng Sổ, S23 Tiền tệ và vàng; Quỹ riêng bằng vàng (§8) | widget, golden, contract, Rules, `integration_test` |
 | 16.3 | Hàm lấy giá vàng và tỷ giá theo lịch, ảnh chụp giá dùng chung | chọn nguồn + điều khoản (Q-GOLD-1), `refreshMarketPrices`, adapter + `parse` thuần, kiểm hợp lý, giữ giá cũ, công tắc, Monitoring, Rules `market_prices`, `MarketPricesRepository` | Functions (file mẫu, `fetch` giả, Emulator), Rules, contract |
 | 16.4 | Áp dụng giá mới cho vàng và tỷ giá: gợi ý, Áp dụng, Tự áp dụng | `marketRateToMain`, `effectiveRate`, dải giá mới, S53, ghi `currencies`, `auto_apply_market_prices`, "Dùng giá thị trường", độ tươi | unit, Rules, golden, `integration_test` (ảnh chụp ghi sẵn trên Emulator) |
 | 16.5 | Vàng mừng ở Đám tiệc vào Tài khoản vàng | `gift_gold_*`, S51 "Mừng vàng", `eventTotals` theo số lượng, đối chiếu + "Ghi phần vàng chênh vào sổ", Excel cột vàng | unit, Rules, round-trip, `integration_test` |
@@ -245,23 +245,41 @@ Nguồn tra cứu: [VNAppMob Gold Price API](https://vapi-vnappmob.readthedocs.i
 ## 6. Bàn giao
 
 - **Phạm vi:** Moderate — thêm một epic, đổi một quy tắc nền (tiền) có kiểm soát; không cần replan.
-- **Vuong:** duyệt §7; AGENTS.md đã sửa theo §4.4 khi gộp; trả lời Q-GOLD-1 trước Story 16.3 (chọn nguồn, xin phép); quyết thứ tự nếu muốn vàng trước Đám tiệc.
+- **Vuong:** đã trả lời Q-GOLD-1…4 và duyệt giả định 5–8 (§7, §8); AGENTS.md đã sửa theo §4.4 khi gộp; còn: kiểm điều khoản hoặc xin phép từng nguồn trước khi bật trên `prod` (Story 16.3), duyệt giả định 9–13 và các giả định mới của Quỹ riêng bằng vàng (§8); quyết thứ tự nếu muốn vàng trước Đám tiệc.
 - **Dev loop (`run_epic.sh 16`, có thể `--batch`):** sau Epic 15. Trước khi sửa `lib/domain/money/`, `firestore.rules`, `lib/data/firestore/`, `functions/` đọc AD-3…AD-6, AD-10, AD-12, AD-20…AD-22, AD-30, AD-31. Deploy `refreshMarketPrices` lên `dev` được phép sẵn; bật trên `prod` là "Ask Vuong".
 - **Tiêu chí xong:** một Hộ có Tài khoản vàng theo chỉ, mua/bán/nhận vàng đúng số lượng và giá trị; đổi giá không đổi báo cáo cũ; ảnh chụp giá trên Emulator tới S52/S53 và Áp dụng, Tự áp dụng chạy đúng; mọi test Functions chạy không cần mạng; Rules có test cho mọi điều kiện của AD-31; UJ-7 có vàng chạy đầu cuối (16.5).
 - **Đánh số khi gộp nhánh:** đã làm ngày 08/12/2026, xem "Đánh số lại khi gộp 08/12/2026" ở đầu tài liệu.
 
 ## 7. Giả định và câu hỏi cho Vuong
 
-1. **Q-GOLD-1 — Nguồn giá:** đề xuất tỷ giá Vietcombank + ExchangeRate-API dự phòng; vàng từ bảng giá SJC + một nơi bán dự phòng, chỉ sau khi kiểm điều khoản/xin phép (§5). Đồng ý, hay chỉ dùng giá nhập tay cho tới khi có nguồn hợp lệ?
-2. **Q-GOLD-2 — Giá nào để định giá vàng:** giá **mua vào** của nơi bán (số tiền nhận được nếu bán; mặc định), giá bán ra, hay trung bình?
-3. **Q-GOLD-3 — Biểu đồ tài sản ròng:** định giá vàng ở mọi điểm theo giá hôm nay (mặc định) hay lưu lịch sử giá theo ngày?
-4. **Q-GOLD-4 — Quyền:** Tài khoản vàng chỉ ở sổ chung, Loại vàng chỉ Chủ hộ tạo (mặc định). Cần Quỹ riêng bằng vàng không?
-5. **"Tính là khoản riêng"** hiểu là một tài sản riêng (dòng riêng, nhóm "Vàng"), không phải Quỹ riêng `[ASSUMPTION]`.
-6. **Tự áp dụng giá thị trường** là cài đặt của Hộ, mặc định tắt; khi bật, giá nhập tay của Chủ hộ dùng tới khi có giá thị trường mới hơn `[ASSUMPTION]`.
-7. **Tần suất** mỗi giờ 07:00–22:00; giá > 24 giờ "có thể đã cũ", > 72 giờ không tự áp dụng; giá lệch > 15% (vàng) / 5% (tỷ giá) chờ lần chạy sau `[ASSUMPTION]`.
-8. **Đơn vị nhỏ:** chỉ 0,01 (1 ly), lượng 0,001, gram 0,01; đơn vị của Loại vàng không đổi sau khi tạo `[ASSUMPTION]`.
+1. ~~**Q-GOLD-1 — Nguồn giá:** đề xuất tỷ giá Vietcombank + ExchangeRate-API dự phòng; vàng từ bảng giá SJC + một nơi bán dự phòng, chỉ sau khi kiểm điều khoản/xin phép (§5). Đồng ý, hay chỉ dùng giá nhập tay cho tới khi có nguồn hợp lệ?~~ — **Đã quyết (Vuong xác nhận 08/12):** đồng ý như đề xuất: tỷ giá Vietcombank, ExchangeRate-API dự phòng; vàng từ bảng giá SJC + một nơi bán dự phòng, mỗi nguồn chỉ bật sau khi kiểm điều khoản sử dụng hoặc xin được phép; giá nhập tay luôn dùng được.
+2. ~~**Q-GOLD-2 — Giá nào để định giá vàng:** giá **mua vào** của nơi bán (số tiền nhận được nếu bán; mặc định), giá bán ra, hay trung bình?~~ — **Đã quyết (Vuong xác nhận 08/12):** giá **mua vào** của nơi bán.
+3. ~~**Q-GOLD-3 — Biểu đồ tài sản ròng:** định giá vàng ở mọi điểm theo giá hôm nay (mặc định) hay lưu lịch sử giá theo ngày?~~ — **Đã quyết (Vuong xác nhận 08/12):** giá hôm nay ở mọi điểm, không lưu lịch sử giá.
+4. ~~**Q-GOLD-4 — Quyền:** Tài khoản vàng chỉ ở sổ chung, Loại vàng chỉ Chủ hộ tạo (mặc định). Cần Quỹ riêng bằng vàng không?~~ — **Đã quyết (Vuong xác nhận 08/12):** **đổi so với đề xuất: có Quỹ riêng bằng vàng.** Loại vàng vẫn chỉ Chủ hộ tạo, sửa; Tài khoản vàng vẫn ở sổ chung. Chi tiết ở §8.
+5. ~~**"Tính là khoản riêng"** hiểu là một tài sản riêng (dòng riêng, nhóm "Vàng"), không phải Quỹ riêng `[ASSUMPTION]`.~~ — **Đã quyết (Vuong xác nhận 08/12):** như đề xuất (vàng riêng của một người thì dùng Quỹ riêng bằng vàng, §8).
+6. ~~**Tự áp dụng giá thị trường** là cài đặt của Hộ, mặc định tắt; khi bật, giá nhập tay của Chủ hộ dùng tới khi có giá thị trường mới hơn `[ASSUMPTION]`.~~ — **Đã quyết (Vuong xác nhận 08/12):** như đề xuất.
+7. ~~**Tần suất** mỗi giờ 07:00–22:00; giá > 24 giờ "có thể đã cũ", > 72 giờ không tự áp dụng; giá lệch > 15% (vàng) / 5% (tỷ giá) chờ lần chạy sau `[ASSUMPTION]`.~~ — **Đã quyết (Vuong xác nhận 08/12):** như đề xuất.
+8. ~~**Đơn vị nhỏ:** chỉ 0,01 (1 ly), lượng 0,001, gram 0,01; đơn vị của Loại vàng không đổi sau khi tạo `[ASSUMPTION]`.~~ — **Đã quyết (Vuong xác nhận 08/12):** như đề xuất.
+
+Còn là giả định, chờ Vuong: 9–13 dưới đây và các giả định mới của Quỹ riêng bằng vàng ở §8.
 9. **Tỷ giá:** giá mua chuyển khoản Vietcombank `[ASSUMPTION]`.
 10. **Không lãi/lỗ** khi bán vàng; Tài khoản vàng không bật Chuyển khoản tính như Chi `[ASSUMPTION]`.
 11. **Epic 16 sau Epic 15**, thuộc P1 `[ASSUMPTION: thuộc P1]`.
 12. **UX-Q30** dải giá mới trên S24 chỉ cho Chủ hộ, bỏ qua được; **UX-Q31** icon `toll` `[ASSUMPTION]`.
 13. Hộ có Tiền chính khác VND chỉ có gợi ý giá vàng khi có VND là Tiền tệ phụ `[ASSUMPTION]`.
+
+## 8. Quyết định của Vuong (08/12/2026) và cách áp
+
+Vuong trả lời §7 ngày 08/12/2026: Q-GOLD-1, Q-GOLD-2, Q-GOLD-3 và giả định 5–8 chấp nhận như đề xuất; **Q-GOLD-4 đổi**: cho phép Quỹ riêng bằng vàng. Loại vàng vẫn chỉ Chủ hộ tạo, sửa.
+
+**Quỹ riêng bằng vàng — cách hiểu đã áp vào tài liệu:**
+- Chủ hộ và Người ghi tạo Quỹ riêng (FR-13, HV-19) có tiền tệ là **một Loại vàng bất kỳ của Hộ**: `type: fund` ở `households/{hid}/private/{membership_id}/accounts`, `currency` là mã vàng. Số dư là số lượng vàng; Thu/Chi vàng, mua/bán vàng, điều chỉnh số dư như Tài khoản vàng.
+- **Định giá** dùng cùng giá quy đổi hiện hành hiệu lực của Loại vàng ở sổ chung (`currencies/{code}`, `effectiveRate`); chỉ đọc giá, không ghi gì ra sổ chung.
+- **Riêng tư không đổi:** chỉ chủ Quỹ thấy tên, số lượng, giá trị và Thu/Chi bên trong; Chủ hộ không có ngoại lệ; tổng tài sản, tài sản ròng, biểu đồ, Báo cáo, file xuất, MCP của người khác không gồm nó; Chuyển khoản vào/ra hiện "Quỹ riêng của <tên>". Chỉ `LedgerWriter` chọn vùng và đặt bí danh `pf:` (AD-3, AD-4, AD-20); Rules vùng riêng giữ nguyên, chỉ `isCurrency` của vùng riêng nhận thêm mã vàng.
+- **Giả định mới, chờ Vuong** `[ASSUMPTION]`: Quỹ riêng bằng vàng không làm Quỹ nhận mặc định (Chuyển khoản người khác gửi vào "Quỹ riêng của <tên>" luôn vào Quỹ bằng tiền; `private_receiving_currency` không bao giờ là mã vàng); `type: gold` ở vùng riêng bị từ chối; không có Quỹ chung bằng vàng (vàng ở sổ chung là Tài khoản vàng); Hộ chưa có Loại vàng thì form Quỹ riêng không có lựa chọn vàng và Người ghi thấy "Nhờ Chủ hộ thêm Loại vàng"; chi tiết Quỹ riêng bằng vàng dùng đầu màn S52 với `price-freshness` chỉ đọc.
+
+**Đã sửa theo quyết định:**
+- **PRD:** §3 (Tài khoản vàng), FR-10, FR-11, FR-13 (tiền tệ của Quỹ), FR-66 (Quyền, Quỹ riêng bằng vàng), FR-67 (giá mua vào, biểu đồ theo giá hôm nay, định giá Quỹ riêng bằng vàng), FR-68 (nguồn, bỏ `[ASSUMPTION]` ở tần suất, tự áp dụng, ngưỡng), §7 (nguồn đã chọn), §12 (đóng Q-GOLD-1…4), §13.
+- **Spine:** AD-3 (vùng riêng có Quỹ riêng bằng vàng), AD-11, AD-31 (Quỹ riêng bằng vàng, định giá, nguồn, Rules), Deferred.
+- **EXPERIENCE.md:** §Vàng và giá thị trường (Quỹ riêng bằng vàng, Quyền), HV-19 (form Quỹ riêng), bảng riêng tư, Sổ giả định. **DESIGN.md:** `gold-account-row` với `private-fund-badge` (văn xuôi; frontmatter không đổi).
+- **epics.md:** FR-66…FR-68 inventory, quy tắc tiền, UX-DR459, UX-DR463, Epic List, đầu Epic 16 (quyết định), Story 16.1 (Rules, định giá), **Story 16.2 (AC mới cho Quỹ riêng bằng vàng: tạo qua `LedgerWriter` vào vùng riêng, hiện với chủ Quỹ, ẩn với người khác kể cả Chủ hộ, Chuyển khoản qua bí danh `pf:`, test Rules vùng riêng, `integration_test`)**, Story 16.3, 16.4, 16.5. Không đổi tiêu đề story, nên `sprint-status.yaml` không đổi.

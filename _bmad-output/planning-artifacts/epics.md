@@ -120,7 +120,7 @@ FR-11 [P1] (F27, Miễn phí) Đa tiền tệ: Chủ hộ thêm Tiền tệ ph�
   - Tiền chính chọn lúc tạo Hộ (FR-3). [ASSUMPTION: không đổi được Tiền chính khi Hộ đã có Giao dịch]
   - Mỗi Tiền tệ phụ có một tỷ giá hiện hành trong cài đặt Hộ. Ghi Giao dịch bằng Tiền tệ phụ: điền sẵn tỷ giá hiện hành, người ghi sửa được cho riêng Giao dịch đó; Giao dịch giữ tỷ giá đã lưu, báo cáo quy đổi theo tỷ giá này. (Theo Money Manager — thay quy tắc cũ "tỷ giá của ngày Giao dịch".)
   - Chủ hộ cập nhật tất cả tỷ giá hiện hành cùng lúc, nhập tay hoặc áp giá thị trường lấy tự động (FR-68, AD-31); áp cho Giao dịch mới, không đổi Giao dịch cũ.
-  - Vàng (FR-66, FR-67): mỗi Loại vàng là một tiền tệ của Hộ (đơn vị chỉ 2 chữ số, lượng 3, gram 2); mọi quy tắc FR-11 áp cho vàng, trừ định giá Số dư Tài khoản vàng theo giá hiện hành.
+  - Vàng (FR-66, FR-67): mỗi Loại vàng là một tiền tệ của Hộ (đơn vị chỉ 2 chữ số, lượng 3, gram 2); mọi quy tắc FR-11 áp cho vàng, trừ định giá Số dư Tài khoản vàng và Quỹ riêng bằng vàng theo giá hiện hành.
   - Thu, Chi ghi bằng tiền tệ của Tài khoản tiền của nó. [ASSUMPTION: không ghi Thu/Chi bằng tiền tệ khác tiền tệ của Tài khoản tiền — kiểm tra trên máy đang dùng MM]
   - **Chuyển khoản nội bộ khác tiền tệ** (theo Money Manager): lưu số tiền nguồn (tiền tệ nguồn), tỷ giá, số tiền đích (tiền tệ đích). Tỷ giá điền sẵn từ tỷ giá hiện hành; sửa tỷ giá hoặc số tiền đích thì cái còn lại tự tính lại. Số dư mỗi bên đổi theo tiền tệ của nó. Phí (FR-14) tính theo tiền tệ nguồn.
   - **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản, tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính nó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. [ASSUMPTION: tỷ giá cho số dư ban đầu]
@@ -474,9 +474,9 @@ FR-64 [P1] Khách mời và Tiền mừng: danh sách Khách mời (họ tên, q
 FR-65 [P1] Tổng kết, biểu đồ và Excel của Đám tiệc: Thu, Chi, Tổng = Thu − Chi gắn Đám tiệc (có dấu, dương màu Thu, âm màu Chi; không gọi là lời/lỗ — Vuong xác nhận 08/12), Ngân sách, Còn lại/Vượt, Tiền mừng, số người dự; biểu đồ Chi theo Danh mục, Ngân sách theo khoản dự kiến, Tiền mừng theo quan hệ; file Excel mẫu (Khách mời, Chi phí), nhập có xem trước/dòng lỗi/chống trùng/hoàn tác, xuất một Đám tiệc.
   - Theo quyền xem (FR-13): khoản Chi gắn Đám tiệc trong Quỹ riêng của người khác không vào tổng của người xem.
   - NFR riêng: tổng kết và biểu đồ ≤ 1 giây với 1.000 Khách mời, 200 khoản Chi [ASSUMPTION]; Analytics, log, báo lỗi không mang tên Đám tiệc, dữ liệu Khách mời.
-FR-66 [P1] Tài khoản vàng: Chủ hộ tạo, sửa, ẩn, xoá, khôi phục Tài khoản tiền loại Vàng; Loại vàng (tên tự đặt, đơn vị chỉ / lượng (cây) / gram, giá quy đổi, nguồn giá) tạo ngay trong form, dùng chung cho nhiều Tài khoản vàng; Số dư là số lượng vàng kèm giá trị quy đổi; Thu/Chi vàng, mua/bán vàng bằng Chuyển khoản khác tiền tệ, điều chỉnh số dư; nhóm mặc định "Vàng", là một tài sản riêng, Tính vào tổng như mọi Tài khoản tiền. Chỉ sổ chung [ASSUMPTION — Q-GOLD-4]; không Chuyển khoản tính như Chi; không lãi/lỗ. (Thêm 08/12/2026; không theo Money Manager.)
-FR-67 [P1] Giá quy đổi và giá trị của vàng: mỗi Loại vàng có giá quy đổi hiện hành (Tiền chính cho 1 đơn vị) cạnh tỷ giá Tiền tệ phụ; giá trị Tài khoản vàng = số lượng × giá hiện hành lúc xem (khác có chủ đích với FR-11), dùng ở Tài khoản tiền, tổng tài sản, tài sản ròng; Giao dịch vàng lưu giá quy đổi riêng, báo cáo Thu/Chi, Ngân sách, Đám tiệc quy đổi theo giá đã lưu; đổi giá không đổi Giao dịch cũ.
-FR-68 [P1] Cập nhật giá vàng và tỷ giá tự động: hàm máy chủ lấy giá vàng và tỷ giá từ nguồn công khai mỗi giờ 07:00–22:00; giá là gợi ý kèm giờ và nguồn; Chủ hộ "Áp dụng" từng giá hoặc nhiều giá (sheet Cập nhật giá), hoặc bật "Tự áp dụng giá thị trường" (mặc định tắt); Thành viên khác dùng giá thị trường cho riêng một Giao dịch; giá > 24 giờ ghi "có thể đã cũ", > 72 giờ không tự áp dụng; offline dùng giá cuối; Giao dịch cũ không đổi.
+FR-66 [P1] Tài khoản vàng: Chủ hộ tạo, sửa, ẩn, xoá, khôi phục Tài khoản tiền loại Vàng; Loại vàng (tên tự đặt, đơn vị chỉ / lượng (cây) / gram, giá quy đổi, nguồn giá) tạo ngay trong form, dùng chung cho nhiều Tài khoản vàng; Số dư là số lượng vàng kèm giá trị quy đổi; Thu/Chi vàng, mua/bán vàng bằng Chuyển khoản khác tiền tệ, điều chỉnh số dư; nhóm mặc định "Vàng", là một tài sản riêng, Tính vào tổng như mọi Tài khoản tiền. Tài khoản vàng thuộc sổ chung, Loại vàng chỉ Chủ hộ tạo; Chủ hộ và Người ghi tạo được **Quỹ riêng bằng vàng** (Quỹ riêng có tiền tệ là một Loại vàng của Hộ, định giá theo giá của Loại vàng đó, riêng tư theo FR-13, Chủ hộ không ngoại lệ) (Vuong xác nhận 08/12, Q-GOLD-4); không Chuyển khoản tính như Chi; không lãi/lỗ. (Thêm 08/12/2026; không theo Money Manager.)
+FR-67 [P1] Giá quy đổi và giá trị của vàng: mỗi Loại vàng có giá quy đổi hiện hành (Tiền chính cho 1 đơn vị) cạnh tỷ giá Tiền tệ phụ; giá trị Tài khoản vàng và Quỹ riêng bằng vàng = số lượng × giá hiện hành lúc xem (khác có chủ đích với FR-11), dùng ở Tài khoản tiền, tổng tài sản, tài sản ròng; giá thị trường của vàng là giá mua vào, biểu đồ tài sản ròng theo giá hôm nay cho mọi điểm (Vuong xác nhận 08/12, Q-GOLD-2, Q-GOLD-3); Giao dịch vàng lưu giá quy đổi riêng, báo cáo Thu/Chi, Ngân sách, Đám tiệc quy đổi theo giá đã lưu; đổi giá không đổi Giao dịch cũ.
+FR-68 [P1] Cập nhật giá vàng và tỷ giá tự động: hàm máy chủ lấy giá vàng (SJC + một nơi bán dự phòng) và tỷ giá (Vietcombank + ExchangeRate-API dự phòng) từ nguồn công khai mỗi giờ 07:00–22:00, mỗi nguồn chỉ bật sau khi kiểm điều khoản hoặc xin được phép, nhập tay luôn dùng được (Vuong xác nhận 08/12, Q-GOLD-1); giá là gợi ý kèm giờ và nguồn; Chủ hộ "Áp dụng" từng giá hoặc nhiều giá (sheet Cập nhật giá), hoặc bật "Tự áp dụng giá thị trường" (mặc định tắt); Thành viên khác dùng giá thị trường cho riêng một Giao dịch; giá > 24 giờ ghi "có thể đã cũ", > 72 giờ không tự áp dụng; offline dùng giá cuối; Giao dịch cũ không đổi.
   - NFR riêng: giá mới tới app ≤ 2 giờ trong khung giờ cập nhật [ASSUMPTION]; không dữ liệu người dùng tới nguồn giá; test không gọi nguồn thật.
 
 ### NonFunctional Requirements
@@ -1678,11 +1678,11 @@ UX-DR455: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám ti
 UX-DR456: **event-card, event-chip, event-summary, guest-row, biểu đồ Đám tiệc** theo DESIGN §Components › Đám tiệc; không token màu hay chữ mới; tổng kết hiện Thu, Chi, Tổng = Thu − Chi (dương `income-text`, âm `expense-text`, 0 trung tính), không chữ "lời/lỗ". (DESIGN)
 UX-DR457: **Riêng tư Đám tiệc** — khoản Thu/Chi gắn Đám tiệc trong Quỹ riêng của người khác không có dòng, không vào tổng; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện trên tổng kết; Khách mời cả Hộ thấy, kể cả Người xem (Vuong xác nhận 08/12). FR-13, FR-64. (EXPERIENCE §Quyền riêng tư)
 UX-DR458: **S52 Chi tiết Tài khoản vàng** — biến thể S26: số lượng lớn, "≈ giá trị", quy đổi đơn vị, `price-freshness`, `price-update-banner` (Chủ hộ có "Áp dụng"), Ngày/Tháng/Năm theo số lượng; ⋮ Sửa, Điều chỉnh số dư, Mua vàng, Bán vàng. FR-66, FR-67, FR-68. (EXPERIENCE §Vàng)
-UX-DR459: **S25 loại Vàng và S54 Form Loại vàng** — S25 chọn Loại vàng (hoặc "Thêm Loại vàng…"), số lượng ban đầu bằng `quantity-input`, nhóm "Vàng", không trường tiền tệ, không "Chuyển khoản tính như Chi"; S54: tên, đơn vị (khoá sau khi lưu), nguồn giá hoặc "Chỉ nhập tay", giá quy đổi; S23 › Tiền tệ và vàng hai nhóm Tiền tệ phụ, Loại vàng. Chỉ Chủ hộ. FR-66, FR-67. (EXPERIENCE §Vàng)
+UX-DR459: **S25 loại Vàng và S54 Form Loại vàng** — S25 chọn Loại vàng (hoặc "Thêm Loại vàng…"), số lượng ban đầu bằng `quantity-input`, nhóm "Vàng", không trường tiền tệ, không "Chuyển khoản tính như Chi"; S54: tên, đơn vị (khoá sau khi lưu), nguồn giá hoặc "Chỉ nhập tay", giá quy đổi; S23 › Tiền tệ và vàng hai nhóm Tiền tệ phụ, Loại vàng. Chỉ Chủ hộ. Quỹ riêng bằng vàng (Vuong xác nhận 08/12): S25 loại Quỹ › Riêng có nhóm "Loại vàng" trong trường tiền tệ khi Hộ có Loại vàng, số dư ban đầu bằng `quantity-input`, không "Thêm Loại vàng…", không công tắc Quỹ nhận mặc định [ASSUMPTION]; Chủ hộ và Người ghi. FR-13, FR-66, FR-67. (EXPERIENCE §Vàng, HV-19)
 UX-DR460: **S53 Sheet Cập nhật giá** — hàng: tên, hiện hành → mới, mức đổi bằng chữ không màu, nguồn, giờ, ô chọn; "Áp dụng N giá" + snackbar "Giao dịch cũ không đổi"; công tắc "Tự áp dụng giá thị trường" (mặc định tắt) + ghi công nguồn; chỉ Chủ hộ. FR-11, FR-68. (EXPERIENCE §Vàng)
 UX-DR461: **Giá mới và độ tươi** — `price-update-banner` trên S52 và (chỉ Chủ hộ, bỏ qua được) trên S24 (tab Tài khoản, đoạn Tài khoản tiền, dưới hàng tài sản ròng); `price-freshness` mọi chỗ có giá; > 24 giờ `row-tag` "Có thể đã cũ"; > 72 giờ không Áp dụng, không tự áp dụng; chưa có ảnh chụp: không hiện gì; không thông báo đẩy, không chấm đỏ. FR-68. (EXPERIENCE §Vàng) [ASSUMPTION — UX-Q30]
 UX-DR462: **S11 với vàng và giá thị trường** — `quantity-input` (hậu tố đơn vị, không phím `000`), "≈ X ₫"; trường "Giá quy đổi" thay "Tỷ giá"; Mua/Bán vàng là Chuyển khoản khác tiền tệ với nhãn "Giá"; chip "Dùng giá thị trường" cho riêng Giao dịch (mọi Vai trò được ghi), cả với Tiền tệ phụ. FR-11, FR-66, FR-67, FR-68. (EXPERIENCE §Vàng, HV-4)
-UX-DR463: **gold-account-row, quantity-input, price-freshness, price-update-banner, price-update-sheet** theo DESIGN §Components › Vàng và giá thị trường; icon `toll` [ASSUMPTION — UX-Q31]; không token màu hay chữ mới, không màu vàng kim/amber. (DESIGN)
+UX-DR463: **gold-account-row, quantity-input, price-freshness, price-update-banner, price-update-sheet** theo DESIGN §Components › Vàng và giá thị trường; Quỹ riêng bằng vàng (chỉ chủ Quỹ thấy) dùng `gold-account-row` kèm `private-fund-badge`; icon `toll` [ASSUMPTION — UX-Q31]; không token màu hay chữ mới, không màu vàng kim/amber. (DESIGN)
 UX-DR464: **Quà hiện vật của Khách mời** (Epic 15) — S51 ô "Quà hiện vật" (≤ 200 ký tự, "Chỉ ghi chú, không tính vào Tiền mừng"); `guest-row` icon `redeem` + chữ quà; không vào tổng nào; cột "Quà hiện vật" trong Excel Đám tiệc. FR-64. (EXPERIENCE §Đám tiệc, §Vàng)
 UX-DR465: **Vàng mừng ở Đám tiệc** (Epic 16) — S51 "Mừng vàng" (Loại vàng + số lượng) khi Hộ có Loại vàng; dải tóm tắt "Vàng: 5 chỉ SJC miếng"; S49 đối chiếu vàng theo số lượng + "Ghi phần vàng chênh vào sổ" mở S11 Thu trên Tài khoản vàng. FR-64, FR-66. (EXPERIENCE §Vàng)
 
@@ -2050,7 +2050,7 @@ Gia đình ghi một đám cưới, thôi nôi, tân gia hay tang lễ: Ngân s�
 
 ### Epic 16: Vàng và giá thị trường — Tài khoản vàng, giá quy đổi, giá vàng và tỷ giá tự động
 Gia đình lập Tài khoản vàng theo chỉ, lượng hay gram, thấy số vàng đáng bao nhiêu tiền; mua, bán, nhận, mừng vàng ghi như mọi Giao dịch; app gợi ý giá vàng và tỷ giá lấy từ nguồn công khai, Chủ hộ áp dụng hoặc bật tự áp dụng; Giao dịch cũ không đổi; vàng mừng ở Đám tiệc vào Tài khoản vàng. Thêm 08/12/2026, chạy sau Epic 15 (chỉ Story 16.5 cần Epic 15); chỉ có ở OurMoney.
-**FRs covered:** FR-66, FR-67, FR-68 (và phần vàng của FR-64)
+**FRs covered:** FR-66, FR-67, FR-68 (và phần vàng của FR-64, Quỹ riêng bằng vàng theo FR-13)
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
 
@@ -5482,7 +5482,9 @@ Gia đình lập Tài khoản vàng giữ số vàng theo chỉ, lượng hay gr
 
 **Quyết định của Vuong (08/12/2026), nguyên văn:** "Cho phép chỉ ghi chú hoặc tính chung vào tài khoản loại vàng, cho phép người dùng lập tài khoản vàng và config giá trị quy đổi cho khoản vàng đó ra tiền, nó sẽ tính là khoản riêng và cho phép người dùng xem giá trị quy đổi của số vàng đó sang tiền. Cân nhắc cho đọc API từ nguồn khác để cập nhật lại giá vàng trong App cũng như giá quy đổi giữa các loại tiền tệ."
 
-**FRs:** FR-66, FR-67, FR-68 (và phần mở rộng của FR-7, FR-8, FR-10, FR-11, FR-31, FR-57, FR-64) · **NFR:** NFR riêng của vàng và giá thị trường (PRD §4.18), NFR-1, NFR-11 · **Kiến trúc:** AD-5, AD-6, AD-7, AD-10, AD-11, AD-12, AD-15, AD-20, AD-26, AD-30, AD-31 · **UX-DR:** UX-DR458–UX-DR463, UX-DR465; component `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, `account-card`, `amount-input`, `collapsible-field`, `toggle-switch`, `checkbox`, `row-tag`
+**Quyết định của Vuong cho Q-GOLD-1…4 (Vuong xác nhận 08/12):** (1) Nguồn giá: tỷ giá Vietcombank, ExchangeRate-API dự phòng; giá vàng SJC + một nơi bán dự phòng, mỗi nguồn chỉ bật sau khi kiểm điều khoản hoặc xin được phép; nhập tay luôn dùng được. (2) Định giá vàng theo giá mua vào. (3) Biểu đồ tài sản ròng định giá vàng theo giá hôm nay ở mọi điểm, không lưu lịch sử giá. (4) **Có Quỹ riêng bằng vàng** (đổi so với đề xuất "chỉ sổ chung"): Chủ hộ và Người ghi tạo Quỹ riêng bằng một Loại vàng bất kỳ của Hộ, định giá theo giá của Loại vàng đó, riêng tư theo FR-13 và AD-3 không đổi gì (Chủ hộ không ngoại lệ); Loại vàng vẫn chỉ Chủ hộ tạo, sửa (Story 16.1, 16.2). Cũng đã xác nhận: "khoản riêng" là một dòng tài sản riêng nhóm "Vàng"; Tự áp dụng mặc định tắt; mỗi giờ 07:00–22:00 với ngưỡng 24/72 giờ và 15%/5%; đơn vị nhỏ chỉ 0,01, lượng 0,001, gram 0,01, đơn vị không đổi sau khi tạo.
+
+**FRs:** FR-66, FR-67, FR-68 (và phần mở rộng của FR-7, FR-8, FR-10, FR-11, FR-13, FR-31, FR-57, FR-64) · **NFR:** NFR riêng của vàng và giá thị trường (PRD §4.18), NFR-1, NFR-11 · **Kiến trúc:** AD-5, AD-6, AD-7, AD-10, AD-11, AD-12, AD-15, AD-20, AD-26, AD-30, AD-31 · **UX-DR:** UX-DR458–UX-DR463, UX-DR465; component `gold-account-row`, `quantity-input`, `price-freshness`, `price-update-banner`, `price-update-sheet`, `account-card`, `amount-input`, `collapsible-field`, `toggle-switch`, `checkbox`, `row-tag`
 
 **Quy tắc chung của epic:** vàng là tiền tệ hàng hoá (mã `XAU-<CHI|LUONG|GRAM>-<UUID v7>`, AD-31), số lượng là `Money` số nguyên, không `double`, không trường số lượng riêng; mọi đổi đơn vị và quy đổi chỉ trong `domain/money/`; mọi lần ghi sổ đi qua `LedgerWriter`; tỷ giá hiện hành của Hộ chỉ đổi bằng thao tác của Chủ hộ (AD-10); app không gọi nguồn giá bên ngoài; test của Functions dùng file mẫu và `fetch` giả, không bao giờ gọi nguồn thật; Analytics, log, báo lỗi không mang số lượng vàng, giá trị hay tên Loại vàng; mỗi màn có bố cục compact và expanded; mỗi story có unit test, widget test, golden (Windows; Linux ở bước QA của epic) cho component mới, và bước `integration_test` với `takeScreenshot` ở các bước đáng xem.
 
@@ -5505,11 +5507,11 @@ So that mua, bán, nhận vàng và báo cáo dùng đúng bộ máy tiền củ
 
 **Given** `firestore.rules`
 **When** chạy `test/rules/` trên Emulator
-**Then** có test cho: Chủ hộ tạo, sửa Loại vàng đúng trường; Người ghi, Người xem, người ngoài Hộ bị từ chối; `unit` không khớp mã, đổi `kind`/`unit`, `label` quá 40, giá không phải chuỗi thập phân dương, trường lạ bị từ chối; xoá bị từ chối; `isCurrency` của `transactions` (hai vùng), `accounts`, `templates`, `recurring_rules`, `installment_plans` nhận mã vàng đúng dạng và từ chối mã vàng sai dạng; Tài khoản tiền ở vùng riêng mang mã vàng bị từ chối `[ASSUMPTION: chưa có Quỹ riêng bằng vàng — Q-GOLD-4]`; Tiền tệ phụ ISO cũ vẫn ghi được như Story 7.8 (AD-6, AD-31)
+**Then** có test cho: Chủ hộ tạo, sửa Loại vàng đúng trường; Người ghi, Người xem, người ngoài Hộ bị từ chối; `unit` không khớp mã, đổi `kind`/`unit`, `label` quá 40, giá không phải chuỗi thập phân dương, trường lạ bị từ chối; xoá bị từ chối; `isCurrency` của `transactions`, `accounts`, `templates`, `recurring_rules`, `installment_plans` ở cả hai vùng nhận mã vàng đúng dạng và từ chối mã vàng sai dạng; `accounts` ở vùng riêng nhận mã vàng chỉ với `type: fund` (Quỹ riêng bằng vàng, Vuong xác nhận 08/12, Q-GOLD-4), `type: gold` ở vùng riêng bị từ chối; Rules đọc, ghi vùng riêng không đổi (test chi tiết ở Story 16.2); Tiền tệ phụ ISO cũ vẫn ghi được như Story 7.8 (AD-6, AD-31)
 
-**Given** một Tài khoản tiền `type: gold` có `currency` là mã vàng
+**Given** một Tài khoản tiền có `currency` là mã vàng (Tài khoản vàng `type: gold` ở sổ chung, hoặc Quỹ riêng bằng vàng `type: fund` ở vùng riêng)
 **When** tính Số dư và giá trị
-**Then** Số dư là số lượng vàng tính từ Giao dịch như mọi Tài khoản tiền (FR-7); hàm thuần định giá trả giá trị quy đổi = Số dư × tỷ giá hiện hành của Loại vàng (ở story này là giá trong document; Story 16.4 thay bằng `effectiveRate`), dùng cho tổng nhóm, tổng tài sản, tài sản ròng và biểu đồ tài sản ròng; Tài khoản tiền bằng Tiền tệ phụ vẫn quy đổi theo tỷ giá đã lưu của từng Giao dịch (FR-10, FR-11, FR-67, AD-11, AD-31) [ASSUMPTION: biểu đồ dùng giá hiện hành cho mọi điểm — Q-GOLD-3]
+**Then** Số dư là số lượng vàng tính từ Giao dịch như mọi Tài khoản tiền (FR-7); hàm thuần định giá trả giá trị quy đổi = Số dư × tỷ giá hiện hành của Loại vàng (ở story này là giá trong document; Story 16.4 thay bằng `effectiveRate`), dùng cho tổng nhóm, tổng tài sản, tài sản ròng và biểu đồ tài sản ròng; biểu đồ tài sản ròng dùng giá hôm nay cho mọi điểm, không lưu lịch sử giá (Vuong xác nhận 08/12, Q-GOLD-3); Quỹ riêng bằng vàng chỉ vào tổng của chủ Quỹ theo `ledgerVisibility` như mọi Quỹ riêng; Tài khoản tiền bằng Tiền tệ phụ vẫn quy đổi theo tỷ giá đã lưu của từng Giao dịch (FR-10, FR-11, FR-13, FR-67, AD-11, AD-31)
 **And** unit test: đổi giá quy đổi làm đổi giá trị Tài khoản vàng nhưng không đổi tổng Thu/Chi của báo cáo hay Ngân sách; "Tính vào tổng" tắt thì không cộng; Tài khoản vàng đã ẩn, đã xoá xử lý như mọi Tài khoản tiền
 
 **Given** `LedgerWriter`
@@ -5535,7 +5537,7 @@ So that cả nhà biết vàng đang ở đâu, bao nhiêu và đáng bao nhiêu
 **Given** Chủ hộ ở S25 chọn loại **Vàng**
 **When** điền Tên, chọn Loại vàng (hoặc "Thêm Loại vàng…" mở S54: tên, đơn vị Chỉ · Lượng (cây) · Gram, nguồn giá thị trường hoặc "Chỉ nhập tay", giá quy đổi cho 1 đơn vị), Số lượng ban đầu bằng `quantity-input`, Nhóm (mặc định "Vàng"), Tính vào tổng, rồi Lưu
 **Then** Tài khoản vàng được ghi qua `LedgerWriter`, kể cả khi mất mạng; form không có trường tiền tệ, không có "Chuyển khoản tính như Chi"; S54 khoá đơn vị sau khi lưu kèm chú thích "Không đổi được đơn vị sau khi tạo" (FR-66, FR-67, UX-DR459, AD-31)
-**And** Người ghi, Người xem không thấy "Thêm Loại vàng" và không tạo được Tài khoản vàng (FR-5)
+**And** Người ghi, Người xem không thấy "Thêm Loại vàng" và không tạo được Tài khoản vàng (FR-5); Người ghi vẫn tạo được Quỹ riêng bằng vàng cho chính mình (xem dưới)
 
 **Given** tab Tài khoản (S24, đoạn Tài khoản tiền) và Home › Số dư (nhóm thu gọn mặc định, Story 4.15)
 **When** Hộ có Tài khoản vàng
@@ -5561,6 +5563,28 @@ So that cả nhà biết vàng đang ở đâu, bao nhiêu và đáng bao nhiêu
 **When** mở mục **Tiền tệ và vàng** (thay "Tiền tệ phụ")
 **Then** có hai nhóm "Tiền tệ phụ" và "Loại vàng", mỗi hàng tên và giá hiện hành; Chủ hộ có "Thêm tiền tệ", "Thêm Loại vàng"; chạm một Loại vàng mở S54 để sửa tên, nguồn, giá (FR-11, FR-67, UX-DR459)
 
+**Given** Chủ hộ hoặc Người ghi ở S25 loại Quỹ › Riêng (HV-19), Hộ đã có ít nhất một Loại vàng
+**When** chọn tiền tệ là một Loại vàng (nhóm "Loại vàng" dưới các tiền tệ), nhập số lượng ban đầu bằng `quantity-input`, rồi Lưu
+**Then** use case gọi `LedgerWriter`, và **chỉ `LedgerWriter`** chọn vùng: Quỹ được ghi vào `households/{hid}/private/{membership_id}/accounts` với `type: fund`, `currency` là mã vàng, kể cả khi mất mạng; màn hình không tự ghép đường dẫn, không có "Thêm Loại vàng…", không có công tắc "Quỹ nhận mặc định" `[ASSUMPTION: Quỹ riêng bằng vàng không làm Quỹ nhận mặc định]`; contract test trên `memory/` và Emulator kiểm vùng và các trường (FR-13, FR-66, AD-3, AD-4, AD-20, AD-31, UX-DR459) [Vuong xác nhận 08/12, Q-GOLD-4]
+**And** Hộ chưa có Loại vàng: trường tiền tệ không có nhóm "Loại vàng"; Người ghi thấy dòng phụ "Muốn giữ vàng riêng? Nhờ Chủ hộ thêm Loại vàng" `[ASSUMPTION câu chữ]`; Người xem, Người ghi tạm khoá không tạo được Quỹ nào (FR-5)
+
+**Given** chủ Quỹ riêng bằng vàng
+**When** xem S29, S24, Home › Số dư, bộ chọn S11, chi tiết Quỹ
+**Then** Quỹ là `gold-account-row` kèm `private-fund-badge` biến thể chủ Quỹ: tên, Loại vàng, số lượng "3 chỉ", "≈ 25.560.000 ₫" theo giá quy đổi hiện hành hiệu lực của Loại vàng; tổng nhóm, tổng tài sản, tài sản ròng và biểu đồ tài sản ròng **của chủ Quỹ** cộng giá trị đó; chi tiết Quỹ dùng đầu màn S52 với `price-freshness` chỉ đọc (không "Áp dụng", kể cả khi chủ Quỹ là Chủ hộ); ⋮ Sửa, Điều chỉnh số dư (số lượng), Mua vàng, Bán vàng; Thu/Chi vàng ở S11 như Tài khoản vàng (`quantity-input`, Giá quy đổi) ghi vào vùng riêng qua `LedgerWriter` (FR-13, FR-66, FR-67, UX-DR458, UX-DR462, UX-DR463)
+**And** Mua vàng từ một Tài khoản tiền ở sổ chung, hay chuyển vàng từ Tài khoản vàng cùng Loại vàng, vào Quỹ riêng bằng vàng của chính mình: `LedgerWriter` ghi Chuyển khoản ở sổ chung với Đích là bí danh `pf:{membership_id}` (không bao giờ ID thật của Quỹ) và `transfer_side` cùng batch ở vùng riêng, `to_amount`, `to_fx_to_main` nằm trong `transfer_side` khi khác tiền tệ; contract test kiểm document ở sổ chung chỉ mang bí danh `pf:`, không có ID, tên hay số lượng đích của Quỹ (AD-3, AD-4, AD-20)
+
+**Given** một Thành viên khác, kể cả Chủ hộ, trong Hộ có Quỹ riêng bằng vàng của Lan
+**When** xem S29, S24, Home, tổng tài sản, tài sản ròng, biểu đồ tài sản ròng, Báo cáo theo Quỹ, Sổ, tìm kiếm, file xuất, MCP `list_accounts`
+**Then** không có dòng, tên, Loại vàng, số lượng hay giá trị nào của Quỹ đó; tổng không gồm nó; Chuyển khoản vào/ra hiện "Quỹ riêng của Lan" như mọi Quỹ riêng; Chủ hộ đổi giá Loại vàng đó chỉ đổi giá trị trên máy của Lan; unit test hàm tài sản ròng với hai người xem (chủ Quỹ có, người khác không) và widget test S24 với Chủ hộ (FR-10, FR-13, FR-67, AD-3, AD-11)
+
+**Given** `firestore.rules`
+**When** chạy `test/rules/` trên Emulator
+**Then** có test: chủ vùng (`active`) tạo, sửa, đọc Quỹ `type: fund` mang mã vàng ở `private/{membership_id}/accounts` và Thu/Chi mã vàng trong vùng đó; Chủ hộ, Thành viên khác, membership đã kết thúc đọc hay ghi Quỹ đó bị từ chối (không ngoại lệ cho Chủ hộ); `type: gold` ở vùng riêng bị từ chối; mã vàng sai dạng bị từ chối; `members/{uid}.private_receiving_currency` là mã vàng bị từ chối; Chuyển khoản sổ chung tới Quỹ riêng bằng vàng chỉ nhận bí danh `pf:{…}` (AD-3, AD-4, AD-6, AD-31)
+
+**Given** `integration_test` trên Emulator (web; Android theo chính sách AGENTS.md)
+**When** chạy
+**Then** luồng: Chủ hộ có Loại vàng "SJC miếng" → Người ghi Lan tạo Quỹ riêng bằng vàng "Vàng của Lan" 3 chỉ → Lan thấy hàng và giá trị ở S24, tài sản ròng tăng → đăng nhập Chủ hộ: không có hàng đó, tài sản ròng không đổi; có `takeScreenshot` ở S25 chọn Loại vàng, S24 của Lan, S24 của Chủ hộ
+
 **Given** trình đọc màn hình, cỡ chữ 200%, 360 px
 **When** dùng S24, S25, S52, S54 và S11 với vàng
 **Then** số lượng đọc kèm đơn vị đủ chữ, không cắt chữ, vùng chạm ≥ 48 (NFR-11)
@@ -5577,9 +5601,9 @@ So that tôi không phải tự tra giá rồi gõ tay.
 
 **Acceptance Criteria:**
 
-**Given** việc chọn nguồn (Q-GOLD-1)
+**Given** bộ nguồn đã chốt (Q-GOLD-1)
 **When** bắt đầu story
-**Then** spec ghi nguồn đã chọn cho giá vàng (ví dụ bảng giá công khai của SJC, và một nơi bán thứ hai làm dự phòng) và tỷ giá (bảng tỷ giá công khai của Vietcombank, ExchangeRate-API bản miễn phí làm dự phòng), kết quả kiểm điều khoản sử dụng của từng nguồn, yêu cầu ghi công, và nguồn nào cần khoá API; nguồn chưa rõ điều khoản chỉ được bật trên `dev`; bật trên `prod` là việc "Ask Vuong" (PRD §7, AGENTS.md) [ASSUMPTION]
+**Then** spec ghi nguồn cho giá vàng (bảng giá công khai của SJC, và tên nơi bán thứ hai làm dự phòng) và tỷ giá (bảng tỷ giá công khai của Vietcombank, ExchangeRate-API bản miễn phí làm dự phòng), kết quả kiểm điều khoản sử dụng của từng nguồn, yêu cầu ghi công, và nguồn nào cần khoá API; nguồn chưa rõ điều khoản chỉ được bật trên `dev`; bật trên `prod` là việc "Ask Vuong" (PRD §7, AGENTS.md). Bộ nguồn đã chốt (Vuong xác nhận 08/12, Q-GOLD-1): tỷ giá Vietcombank + ExchangeRate-API dự phòng, giá vàng SJC + một nơi bán dự phòng; giá nhập tay luôn dùng được khi chưa có nguồn nào bật
 
 **Given** `functions/src/market-prices/`
 **When** dựng hàm
@@ -5588,7 +5612,7 @@ So that tôi không phải tự tra giá rồi gõ tay.
 
 **Given** kết quả của một lần chạy
 **When** một nguồn lỗi (HTTP lỗi, timeout, định dạng đổi), trả số không hợp lệ (không dương, `sell < buy`) hoặc giá lệch quá 15% (vàng) / 5% (tỷ giá) so với giá đã nhận
-**Then** nguồn lỗi giữ giá tốt gần nhất kèm `fetched_at` cũ và tăng `consecutive_failures`; số không hợp lệ bị bỏ; giá lệch nhiều chỉ được nhận ở lần chạy liền sau nếu cùng giá; nguồn khác không bị ảnh hưởng (FR-68, AD-31) [ASSUMPTION: ngưỡng lệch]
+**Then** nguồn lỗi giữ giá tốt gần nhất kèm `fetched_at` cũ và tăng `consecutive_failures`; số không hợp lệ bị bỏ; giá lệch nhiều chỉ được nhận ở lần chạy liền sau nếu cùng giá; nguồn khác không bị ảnh hưởng (FR-68, AD-31; ngưỡng lệch Vuong xác nhận 08/12)
 **And** `config/app.market_prices_enabled = false` → hàm thoát ngay, không ghi gì
 
 **Given** bộ test của `functions/`
@@ -5617,7 +5641,7 @@ So that giá trị vàng và tỷ giá khi ghi luôn sát giá thật mà Giao d
 
 **Given** `lib/domain/money/`
 **When** dùng `marketRateToMain` và `effectiveRate`
-**Then** `marketRateToMain` đổi giá thị trường thành `fx_to_main` của một mã: vàng đổi từ giá mua vào cho 1 chỉ sang đơn vị của Loại vàng; Tiền chính VND dùng thẳng; Tiền chính khác VND quy qua tỷ giá hiện hành của VND trong Hộ (không có VND → không gợi ý cho vàng); tỷ giá chéo suy từ hai giá VND; làm tròn half-even tới 10 chữ số; `effectiveRate(doc, quote, now)` trả giá của ảnh chụp khi tự áp dụng bật, giá còn hạn (≤ 72 giờ) và `fetched_at` muộn hơn lần đổi cuối của document, ngược lại trả giá của document (FR-67, FR-68, AD-10, AD-31) [ASSUMPTION: giá mua vào — Q-GOLD-2]
+**Then** `marketRateToMain` đổi giá thị trường thành `fx_to_main` của một mã: vàng đổi từ giá mua vào cho 1 chỉ sang đơn vị của Loại vàng; Tiền chính VND dùng thẳng; Tiền chính khác VND quy qua tỷ giá hiện hành của VND trong Hộ (không có VND → không gợi ý cho vàng); tỷ giá chéo suy từ hai giá VND; làm tròn half-even tới 10 chữ số; `effectiveRate(doc, quote, now)` trả giá của ảnh chụp khi tự áp dụng bật, giá còn hạn (≤ 72 giờ) và `fetched_at` muộn hơn lần đổi cuối của document, ngược lại trả giá của document (FR-67, FR-68, AD-10, AD-31; giá mua vào Vuong xác nhận 08/12, Q-GOLD-2)
 **And** unit test cho từng nhánh, kể cả Chủ hộ nhập tay sau khi có ảnh chụp (giá nhập tay thắng tới ảnh chụp mới hơn) và giá 23 giờ, 25 giờ, 73 giờ tuổi
 
 **Given** giá thị trường khác giá hiện hành của một Loại vàng hay Tiền tệ phụ
@@ -5631,7 +5655,7 @@ So that giá trị vàng và tỷ giá khi ghi luôn sát giá thật mà Giao d
 
 **Given** S53, công tắc "Tự áp dụng giá thị trường" (Chủ hộ)
 **When** bật
-**Then** app ghi `settings/currency.auto_apply_market_prices = true` (Rules: chỉ Chủ hộ, bool, có test); từ đó mọi chỗ điền sẵn tỷ giá hay giá quy đổi (S11 Thu/Chi, Chuyển khoản, số dư ban đầu) và định giá Tài khoản vàng dùng `effectiveRate`, không máy nào ghi `currencies`; S23 ghi "Tự áp dụng · giá 10:15 08/12"; dải giá mới không hiện; tắt thì về giá trong document (FR-68, AD-10, AD-31)
+**Then** app ghi `settings/currency.auto_apply_market_prices = true` (Rules: chỉ Chủ hộ, bool, có test); từ đó mọi chỗ điền sẵn tỷ giá hay giá quy đổi (S11 Thu/Chi, Chuyển khoản, số dư ban đầu) và định giá Tài khoản vàng, Quỹ riêng bằng vàng dùng `effectiveRate`, không máy nào ghi `currencies`; S23 ghi "Tự áp dụng · giá 10:15 08/12"; dải giá mới không hiện; tắt thì về giá trong document (FR-68, AD-10, AD-31)
 
 **Given** Người ghi ghi Thu/Chi bằng Tiền tệ phụ hoặc vàng khi giá thị trường khác giá hiện hành
 **When** mở trường Tỷ giá / Giá quy đổi ở S11
@@ -5667,11 +5691,11 @@ So that vàng cưới nằm đúng trong sổ, tính vào Thu và Tổng của �
 
 **Given** hàm `eventTotals` (Story 15.1)
 **When** Đám tiệc có vàng mừng trong danh sách và khoản Thu vàng gắn Đám tiệc
-**Then** trả thêm vàng theo danh sách và vàng đã ghi sổ **theo số lượng, theo từng mã vàng**, và số chênh; Thu và Tổng (Thu − Chi) gồm khoản Thu vàng quy theo `fx_to_main` đã lưu; tổng Tiền mừng bằng tiền không gồm vàng; unit test cho hai Loại vàng, chênh dương, chênh âm, Thu vàng trong Quỹ riêng không áp dụng (FR-64, FR-65, AD-11, AD-31)
+**Then** trả thêm vàng theo danh sách và vàng đã ghi sổ **theo số lượng, theo từng mã vàng**, và số chênh; Thu và Tổng (Thu − Chi) gồm khoản Thu vàng quy theo `fx_to_main` đã lưu; tổng Tiền mừng bằng tiền không gồm vàng; unit test cho hai Loại vàng, chênh dương, chênh âm, Thu vàng gắn Đám tiệc trong Quỹ riêng bằng vàng (tính với chủ Quỹ, không tính với người khác, chú thích "Không gồm Quỹ riêng của người khác") (FR-13, FR-64, FR-65, AD-11, AD-31)
 
 **Given** S49 Tổng quan khi vàng theo danh sách khác vàng đã ghi sổ
 **When** xem
-**Then** có dòng đối chiếu "Vàng theo danh sách: 5 chỉ · Đã ghi vào Tài khoản vàng: 3 chỉ · Chênh 2 chỉ" + "Ghi phần vàng chênh vào sổ" (Chủ hộ, Người ghi) → S11 tab Thu, Tài khoản tiền là Tài khoản vàng của Loại vàng đó (chọn khi có nhiều), số lượng chênh, Đám tiệc, Danh mục Thu đã dùng cho Tiền mừng của Đám tiệc, giá quy đổi hiện hành hiệu lực; không ghi gì khi chưa Lưu; Hộ chưa có Tài khoản vàng của Loại vàng đó → Chủ hộ có "Tạo Tài khoản vàng" (S25), Người ghi thấy "Nhờ Chủ hộ tạo Tài khoản vàng" (FR-64, FR-66, UX-DR465)
+**Then** có dòng đối chiếu "Vàng theo danh sách: 5 chỉ · Đã ghi vào Tài khoản vàng: 3 chỉ · Chênh 2 chỉ" + "Ghi phần vàng chênh vào sổ" (Chủ hộ, Người ghi) → S11 tab Thu, Tài khoản tiền là Tài khoản vàng của Loại vàng đó (chọn khi có nhiều; danh sách chọn có cả Quỹ riêng bằng vàng cùng Loại vàng của chính người ghi), số lượng chênh, Đám tiệc, Danh mục Thu đã dùng cho Tiền mừng của Đám tiệc, giá quy đổi hiện hành hiệu lực; không ghi gì khi chưa Lưu; Hộ chưa có Tài khoản vàng của Loại vàng đó → Chủ hộ có "Tạo Tài khoản vàng" (S25), Người ghi thấy "Nhờ Chủ hộ tạo Tài khoản vàng" (FR-64, FR-66, UX-DR465)
 
 **Given** file Excel của Đám tiệc (Story 15.6)
 **When** tải file mẫu, nhập, xuất

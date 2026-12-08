@@ -176,7 +176,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Tiền chính của Hộ** — đơn vị tiền tệ dùng để quy đổi báo cáo; mặc định VND.
 - **Tiền tệ phụ** — ngoại tệ Hộ dùng bên cạnh Tiền chính, có tỷ giá quy đổi về Tiền chính (FR-11). Mỗi tiền tệ có số chữ số thập phân của nó (VND: không có).
 - **Loại vàng** — một loại vàng Hộ giữ, Chủ hộ đặt tên (ví dụ "SJC miếng", "Nhẫn 9999"), có đơn vị (chỉ, lượng/cây, gram) và giá quy đổi; app dùng nó như một tiền tệ: số lượng vàng ghi như số tiền theo đơn vị của nó (FR-66, FR-67).
-- **Tài khoản vàng** — Tài khoản tiền loại Vàng: giữ một số lượng của một Loại vàng; hiện số lượng và giá trị quy đổi (FR-66).
+- **Tài khoản vàng** — Tài khoản tiền loại Vàng: giữ một số lượng của một Loại vàng; hiện số lượng và giá trị quy đổi (FR-66). Thuộc sổ chung; vàng riêng của một Thành viên là **Quỹ riêng bằng vàng** (FR-66, FR-13).
 - **Giá quy đổi** — số Tiền chính cho 1 đơn vị của một Loại vàng; là tỷ giá hiện hành của Loại vàng đó (FR-67).
 - **Giá thị trường** — giá vàng và tỷ giá app lấy tự động từ nguồn công khai; chỉ là gợi ý cho tới khi Chủ hộ áp dụng (FR-68).
 - **Ngôn ngữ giao diện** — ngôn ngữ app hiển thị cho một Người dùng (tiếng Việt hoặc tiếng Anh). Thuộc về Người dùng, không thuộc về Hộ.
@@ -282,7 +282,7 @@ Chủ hộ có thể khai báo cho thẻ tín dụng: Tài khoản tiền thanh 
 Chủ hộ có thể tạo Tài khoản tiền loại khoản vay, thấu chi, tiết kiệm, đầu tư, bảo hiểm, bất động sản, cho mượn/đi mượn; mọi Thành viên xem được biểu đồ xu hướng tài sản ròng theo thời gian. (Theo Money Manager.)
 - **Thấu chi:** tài khoản ngân hàng được phép âm; Số dư âm là nợ. **Bất động sản:** tài sản như nhà, đất, xe; giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh (FR-8). `[ASSUMPTION: hai loại này hành xử như nhóm Overdrafts và tài sản khác của Money Manager — kiểm tra trên máy đang dùng MM]`
 - Tài sản ròng = tổng Số dư mọi Tài khoản tiền đang "Tính vào tổng" (FR-7), trong đó khoản vay, khoản đi mượn, thấu chi đang âm và dư nợ thẻ tín dụng tính là số âm; biểu đồ có một điểm cho mỗi Kỳ, cùng đường tổng tài sản và tổng nợ. `[ASSUMPTION]`
-- Số dư bằng Tiền tệ phụ được quy đổi về Tiền chính theo quy tắc của FR-11 (tỷ giá đã lưu của từng Giao dịch). Riêng Tài khoản vàng (FR-66) tính theo giá trị quy đổi hiện hành (FR-67).
+- Số dư bằng Tiền tệ phụ được quy đổi về Tiền chính theo quy tắc của FR-11 (tỷ giá đã lưu của từng Giao dịch). Riêng Tài khoản vàng và Quỹ riêng bằng vàng (FR-66) tính theo giá trị quy đổi hiện hành (FR-67); Quỹ riêng bằng vàng chỉ vào tổng của chủ Quỹ (FR-13).
 - Tài sản ròng mỗi Thành viên thấy chỉ gồm Quỹ riêng của chính họ, không gồm Quỹ riêng của người khác (FR-13), nên có thể khác nhau giữa các Thành viên.
 - Tài khoản tiền loại đầu tư chỉ ghi số tiền bỏ vào, rút ra và giá trị do Chủ hộ cập nhật bằng Giao dịch điều chỉnh (FR-8); OurMoney không theo dõi giá thị trường hay danh mục đầu tư (§8).
 - Tài khoản tiền loại tiết kiệm, đầu tư, bảo hiểm, khoản vay có tuỳ chọn Chuyển khoản tính như Chi (FR-50).
@@ -304,7 +304,7 @@ Chủ hộ có thể thêm Tiền tệ phụ và tạo Tài khoản tiền bằn
 - Thu, Chi được ghi bằng tiền tệ của Tài khoản tiền của nó. `[ASSUMPTION: không ghi Thu/Chi bằng tiền tệ khác tiền tệ của Tài khoản tiền — kiểm tra trên máy đang dùng MM]`
 - **Chuyển khoản nội bộ khác tiền tệ** (theo Money Manager): khi Tài khoản tiền nguồn và đích khác tiền tệ, Chuyển khoản lưu số tiền nguồn theo tiền tệ nguồn, tỷ giá, và số tiền đích đã quy đổi theo tiền tệ đích. Tỷ giá điền sẵn từ tỷ giá hiện hành; người ghi sửa được tỷ giá hoặc số tiền đích, cái còn lại tự tính lại. Số dư mỗi bên đổi theo tiền tệ của nó. Phí (FR-14) tính theo tiền tệ của Tài khoản tiền nguồn.
 - **Tổng bằng Tiền chính** (theo Money Manager): báo cáo, Ngân sách, tổng Thu, Chi, Còn lại, tổng tài sản và tài sản ròng (FR-10, FR-24, FR-25, FR-26) quy đổi từng Giao dịch theo tỷ giá đã lưu của chính Giao dịch đó. Số dư ban đầu của Tài khoản tiền bằng Tiền tệ phụ quy đổi theo tỷ giá hiện hành lúc tạo Tài khoản tiền. `[ASSUMPTION: tỷ giá cho số dư ban đầu]`
-- **Vàng** (FR-66, FR-67): mỗi Loại vàng là một tiền tệ của Hộ, đơn vị chỉ, lượng hoặc gram; mọi quy tắc ở FR-11 (tỷ giá đã lưu trên Giao dịch, Chuyển khoản khác tiền tệ, tổng Thu/Chi bằng Tiền chính) áp cho vàng, trừ cách định giá Số dư của Tài khoản vàng (FR-67).
+- **Vàng** (FR-66, FR-67): mỗi Loại vàng là một tiền tệ của Hộ, đơn vị chỉ, lượng hoặc gram; mọi quy tắc ở FR-11 (tỷ giá đã lưu trên Giao dịch, Chuyển khoản khác tiền tệ, tổng Thu/Chi bằng Tiền chính) áp cho vàng, trừ cách định giá Số dư của Tài khoản vàng và Quỹ riêng bằng vàng (FR-67).
 - **Chữ số thập phân:** mỗi tiền tệ có số chữ số thập phân theo chuẩn của tiền tệ đó (VND: không có; USD, EUR: 2; vàng theo đơn vị: chỉ 2, lượng 3, gram 2). Ô nhập, máy tính trong ô số tiền (FR-16) và mọi chỗ hiển thị số tiền dùng đúng số chữ số này; cách gõ dấu thập phân ở FR-45. `[ASSUMPTION: theo chuẩn tiền tệ, Người dùng không tự chọn số chữ số như ở Money Manager]`
 
 ### 4.4 Quỹ và Danh mục
@@ -332,7 +332,7 @@ Chủ hộ có thể tạo, sửa, ẩn, xoá, sắp xếp Danh mục Thu/Chi ha
 #### FR-13: Quỹ chung và Quỹ riêng (F04)
 Quỹ là Tài khoản tiền loại Quỹ (§3): tiền để dành cho một mục đích, như quỹ nhóm MoMo của cả nhà. Chủ hộ có thể tạo, sửa, lưu trữ Quỹ chung; Chủ hộ và Người ghi có thể tạo, sửa, lưu trữ Quỹ riêng của mình (FR-5). Mô hình này thay mô hình "Quỹ là nhãn phân bổ gắn trên Giao dịch" của tài liệu kỹ thuật, theo quyết định của chủ sản phẩm (25/11/2026).
 - **Tiền vào, ra Quỹ:** nạp tiền = Chuyển khoản nội bộ từ Tài khoản tiền khác vào Quỹ; chi từ Quỹ = Chi có Tài khoản tiền là Quỹ đó; rút ra hay chuyển sang Quỹ khác = Chuyển khoản nội bộ ra khỏi Quỹ. Thu ghi thẳng vào Quỹ cũng được (ví dụ tiền mừng).
-- **Số dư Quỹ** tính như mọi Tài khoản tiền: số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (FR-7). Quỹ có mọi tính năng của Tài khoản tiền: tiền tệ (FR-11), nhóm, thứ tự, Tính vào tổng, ẩn, xoá và khôi phục, chi tiết theo ngày/tháng/năm (FR-7). `[ASSUMPTION: Quỹ mới mặc định thuộc nhóm "Quỹ"]`
+- **Số dư Quỹ** tính như mọi Tài khoản tiền: số dư ban đầu + Thu − Chi ± Chuyển khoản nội bộ (FR-7). Quỹ có mọi tính năng của Tài khoản tiền: tiền tệ (FR-11; Quỹ riêng có thể bằng một Loại vàng của Hộ — Quỹ riêng bằng vàng, FR-66), nhóm, thứ tự, Tính vào tổng, ẩn, xoá và khôi phục, chi tiết theo ngày/tháng/năm (FR-7). `[ASSUMPTION: Quỹ mới mặc định thuộc nhóm "Quỹ"]`
 - Giao dịch **không còn trường Quỹ**; Quỹ của một Giao dịch chính là Tài khoản tiền của nó. Báo cáo theo Quỹ là báo cáo theo các Tài khoản tiền loại Quỹ (FR-24); lọc theo Quỹ là lọc theo Tài khoản tiền (FR-25).
 - **Lưu trữ Quỹ** là ẩn Tài khoản tiền đó (FR-7): không ghi được Giao dịch mới vào, ra hay trong Quỹ; Giao dịch cũ và báo cáo lịch sử giữ nguyên; Chủ hộ (với Quỹ chung) hoặc chủ Quỹ (với Quỹ riêng) bỏ lưu trữ được. `[ASSUMPTION]`
 - (Áp dụng từ P3) Ở Gói Miễn phí, tạo Quỹ chung vượt giới hạn bị chặn và app giới thiệu Gói trả phí. Giới hạn chỉ đếm Tài khoản tiền loại Quỹ chung; các loại Tài khoản tiền khác và Quỹ riêng không giới hạn. Con số giới hạn chỉnh từ xa được, không cần phát hành app (FR-36, Q3). Quỹ chung đã lưu trữ không tính vào giới hạn. `[ASSUMPTION]`
@@ -839,26 +839,29 @@ Chủ hộ tạo, sửa, ẩn, xoá và khôi phục được Tài khoản vàng
 - **Loại vàng:** khi tạo, Chủ hộ chọn một Loại vàng đã có hoặc tạo Loại vàng mới ngay trong form: tên tự đặt (ví dụ "SJC miếng", "Nhẫn 9999", "Vàng 18K"), đơn vị (**chỉ**, **lượng (cây)** hoặc **gram**), giá quy đổi cho 1 đơn vị (FR-67), nguồn giá thị trường (chọn từ danh sách hoặc "Chỉ nhập tay", FR-68). Đơn vị không đổi được sau khi tạo Loại vàng. Loại vàng dùng chung được cho nhiều Tài khoản vàng (ví dụ "Vàng của mẹ", "Vàng cưới" cùng là "SJC miếng").
 - **Số dư là số lượng vàng** ("12,5 chỉ"), tính từ Giao dịch như mọi Tài khoản tiền (FR-7), luôn hiện kèm **giá trị quy đổi** ("≈ 106.500.000 ₫", FR-67). Số lượng ban đầu nhập theo đơn vị của Loại vàng.
 - **Giao dịch bằng vàng:** Thu vàng (ví dụ được mừng 2 chỉ), Chi vàng (ví dụ mừng người khác 1 chỉ), **mua vàng** là Chuyển khoản nội bộ từ một Tài khoản tiền sang Tài khoản vàng (số tiền trả, số lượng nhận, giá suy ra — cùng cách Chuyển khoản khác tiền tệ của FR-11), **bán vàng** là Chuyển khoản ngược lại; điều chỉnh số dư (FR-8) khi cân lại. Ô số lượng giữ phần lẻ theo đơn vị: chỉ 2 chữ số (1 ly = 0,01 chỉ), lượng 3, gram 2.
-- **Tính là khoản riêng** (Vuong, 08/12/2026): mỗi Tài khoản vàng là một dòng tài sản riêng trên màn Tài khoản tiền, trong nhóm mặc định "Vàng"; "Tính vào tổng" (FR-7) áp như mọi Tài khoản tiền.
-- Tài khoản vàng chỉ ở sổ chung; chưa có Quỹ riêng bằng vàng trong P1 `[ASSUMPTION — Q-GOLD-4]`. Không bật được Chuyển khoản tính như Chi (FR-50) `[ASSUMPTION]`.
+- **Tính là khoản riêng** (Vuong, 08/12/2026; cách hiểu Vuong xác nhận 08/12): mỗi Tài khoản vàng là một dòng tài sản riêng trên màn Tài khoản tiền, trong nhóm mặc định "Vàng"; "Tính vào tổng" (FR-7) áp như mọi Tài khoản tiền.
+- **Quyền** (Vuong xác nhận 08/12, Q-GOLD-4): Tài khoản vàng thuộc sổ chung, Chủ hộ quản lý; Loại vàng chỉ Chủ hộ tạo, sửa. Không bật được Chuyển khoản tính như Chi (FR-50) `[ASSUMPTION]`.
+- **Quỹ riêng bằng vàng** (Vuong xác nhận 08/12, Q-GOLD-4 — đổi so với đề xuất "chỉ sổ chung"): Chủ hộ và Người ghi tạo được Quỹ riêng (FR-13) có tiền tệ là một Loại vàng bất kỳ của Hộ. Số dư là số lượng vàng; Thu/Chi vàng, mua/bán vàng bằng Chuyển khoản khác tiền tệ, điều chỉnh số dư như Tài khoản vàng; giá trị quy đổi dùng cùng giá quy đổi hiện hành của Loại vàng đó (FR-67). Riêng tư theo đúng FR-13, không đổi gì: chỉ chủ Quỹ thấy tên, số lượng, giá trị quy đổi và Thu/Chi bên trong, Chủ hộ không có ngoại lệ; tổng tài sản, tài sản ròng, biểu đồ và mọi bề mặt của người khác không gồm nó. Chi tiết còn là giả định `[ASSUMPTION]`: Hộ chưa có Loại vàng thì form Quỹ riêng không có lựa chọn vàng (Người ghi nhờ Chủ hộ thêm Loại vàng); Quỹ riêng bằng vàng không làm Quỹ nhận mặc định được, nên Chuyển khoản người khác gửi vào "Quỹ riêng của <tên>" luôn vào một Quỹ bằng tiền; không có Quỹ chung bằng vàng (vàng ở sổ chung là Tài khoản vàng).
 - Không tính lãi/lỗ khi bán vàng, không theo dõi danh mục đầu tư (§8) `[ASSUMPTION]`.
 
 #### FR-67: Giá quy đổi và giá trị của vàng
 Mỗi Loại vàng có một **giá quy đổi hiện hành** (số Tiền chính cho 1 đơn vị) trong cài đặt Hộ, cạnh tỷ giá của Tiền tệ phụ (FR-11); Chủ hộ nhập tay hoặc áp giá thị trường (FR-68).
-- **Giá trị quy đổi** của một Tài khoản vàng = số lượng × giá quy đổi hiện hành, tính lúc xem, không lưu. Hiện ở màn Tài khoản tiền, chi tiết Tài khoản vàng, tổng tài sản và tài sản ròng (FR-10). **Khác có chủ đích với FR-11**, nơi Số dư bằng Tiền tệ phụ quy đổi theo tỷ giá đã lưu của từng Giao dịch: vàng định giá theo giá hiện hành để người dùng thấy vàng đang đáng bao nhiêu.
+- **Giá trị quy đổi** của một Tài khoản vàng hay Quỹ riêng bằng vàng = số lượng × giá quy đổi hiện hành, tính lúc xem, không lưu. Hiện ở màn Tài khoản tiền, chi tiết Tài khoản vàng (Quỹ riêng bằng vàng: chi tiết Quỹ, chỉ chủ Quỹ thấy), tổng tài sản và tài sản ròng (FR-10). **Khác có chủ đích với FR-11**, nơi Số dư bằng Tiền tệ phụ quy đổi theo tỷ giá đã lưu của từng Giao dịch: vàng định giá theo giá hiện hành để người dùng thấy vàng đang đáng bao nhiêu.
 - Ghi Thu/Chi/Chuyển khoản bằng vàng: giá quy đổi hiện hành được điền sẵn (ô "Giá quy đổi", thay cho "Tỷ giá"), người ghi sửa được cho riêng Giao dịch đó; Giao dịch giữ giá đã lưu. Báo cáo Thu/Chi, Ngân sách, tổng Đám tiệc quy đổi khoản vàng theo giá đã lưu đó (FR-11, FR-24). Đổi giá quy đổi không đổi Giao dịch cũ.
-- Biểu đồ tài sản ròng (FR-10) định giá vàng ở mọi điểm theo giá hiện hành `[ASSUMPTION — Q-GOLD-3]`.
+- Giá thị trường dùng để định giá vàng là giá **mua vào** của nơi bán, tức số tiền nhà mình nhận nếu bán (Vuong xác nhận 08/12, Q-GOLD-2).
+- Biểu đồ tài sản ròng (FR-10) định giá vàng ở mọi điểm theo giá hiện hành hôm nay; không lưu lịch sử giá (Vuong xác nhận 08/12, Q-GOLD-3).
 - Chi tiết Tài khoản vàng hiện số lượng quy ra các đơn vị khác (1 lượng = 10 chỉ = 37,5 g) và dòng giá: giá quy đổi, giờ đặt hoặc áp dụng, nguồn.
 
 #### FR-68: Cập nhật giá vàng và tỷ giá tự động
 Hệ thống lấy định kỳ giá vàng (theo loại: vàng miếng SJC, nhẫn 9999…) và tỷ giá của các tiền tệ app hỗ trợ từ nguồn công khai; giá lấy được là **gợi ý**, Chủ hộ quyết định áp dụng. App trên máy không tự gọi nguồn bên ngoài.
-- Tần suất: mỗi giờ trong khoảng 07:00–22:00 giờ Việt Nam `[ASSUMPTION]`.
+- **Nguồn** (Vuong xác nhận 08/12, Q-GOLD-1): tỷ giá từ bảng tỷ giá công khai của Vietcombank, ExchangeRate-API làm dự phòng; giá vàng từ bảng giá SJC và một nơi bán làm dự phòng. Mỗi nguồn chỉ bật sau khi đã kiểm điều khoản sử dụng hoặc xin được phép (§7); giá nhập tay luôn dùng được.
+- Tần suất: mỗi giờ trong khoảng 07:00–22:00 giờ Việt Nam (Vuong xác nhận 08/12).
 - **Gợi ý:** khi giá thị trường khác giá hiện hành của một Loại vàng hay một Tiền tệ phụ, app hiện "Giá mới: 1 chỉ SJC miếng = 8.520.000 ₫ · cập nhật lúc 09:15 08/12 · Nguồn: SJC" ở chi tiết Tài khoản vàng, ở cài đặt Tiền tệ và vàng, và (chỉ với Chủ hộ) một dải trên màn Tài khoản tiền. Chủ hộ chạm **"Áp dụng"** cho một giá, hoặc mở sheet **"Cập nhật giá"** để xem mọi giá hiện hành → giá mới và áp dụng các giá đã chọn một lần.
-- **Tự áp dụng:** cài đặt của Hộ "Tự áp dụng giá thị trường" (Chủ hộ bật, mặc định tắt): giá mới tự thành giá hiện hành khi có, không cần chạm; Chủ hộ nhập tay một giá thì giá nhập tay dùng tới khi có giá thị trường mới hơn `[ASSUMPTION]`.
+- **Tự áp dụng:** cài đặt của Hộ "Tự áp dụng giá thị trường" (Chủ hộ bật, mặc định tắt): giá mới tự thành giá hiện hành khi có, không cần chạm; Chủ hộ nhập tay một giá thì giá nhập tay dùng tới khi có giá thị trường mới hơn (Vuong xác nhận 08/12).
 - Áp giá chỉ đổi giá điền sẵn cho Giao dịch mới và giá trị quy đổi của Tài khoản vàng; **Giao dịch cũ không đổi**.
 - Thành viên khác Chủ hộ thấy giá thị trường và dùng được nó cho riêng một Giao dịch ("Dùng giá thị trường" ở ô Giá quy đổi/Tỷ giá của S11); không đổi được giá hiện hành của Hộ.
-- **Mất mạng và giá cũ:** app dùng giá lấy được lần cuối và luôn ghi giờ cập nhật; giá cũ hơn 24 giờ ghi "Giá có thể đã cũ"; giá cũ hơn 72 giờ không tự áp dụng `[ASSUMPTION]`.
-- **Nguồn lỗi:** giữ giá tốt gần nhất; giá bất thường (lệch quá nhiều so với lần trước) không được nhận ngay `[ASSUMPTION]`. Người dùng không nhận thông báo đẩy nào về giá.
+- **Mất mạng và giá cũ:** app dùng giá lấy được lần cuối và luôn ghi giờ cập nhật; giá cũ hơn 24 giờ ghi "Giá có thể đã cũ"; giá cũ hơn 72 giờ không tự áp dụng (Vuong xác nhận 08/12).
+- **Nguồn lỗi:** giữ giá tốt gần nhất; giá bất thường (lệch quá 15% với vàng, 5% với tỷ giá so với lần trước) chỉ được nhận khi lần chạy sau cho cùng giá (Vuong xác nhận 08/12). Người dùng không nhận thông báo đẩy nào về giá.
 - Loại vàng "Chỉ nhập tay" không có gợi ý. Hộ có Tiền chính khác VND chỉ có gợi ý giá vàng khi đã có VND là Tiền tệ phụ.
 - Ghi nguồn và ghi công bên cạnh giá theo điều khoản của từng nguồn (§7).
 
@@ -933,7 +936,7 @@ Kết nối AI bên ngoài (FR-58): dữ liệu sổ trong phạm vi của Thàn
 
 Đám tiệc (§4.17): danh sách Khách mời là dữ liệu cá nhân của **người ngoài Hộ** (họ tên, quan hệ, Tiền mừng) do Hộ tự nhập cho việc riêng của gia đình. OurMoney chỉ lưu những trường ở FR-64 (không số điện thoại, địa chỉ, ngày sinh), không dùng chúng vào việc gì khác, không đưa vào Analytics, log hay báo cáo lỗi; chúng có trong file xuất (CR-3) và bị xoá cùng Đám tiệc (sau 30 ngày trong Thùng rác) hoặc cùng Hộ (FR-31). Chính sách bảo mật (CR-2) thêm một đoạn về dữ liệu Khách mời. `[ASSUMPTION: việc hộ gia đình tự ghi danh sách khách cho mục đích cá nhân không phát sinh nghĩa vụ xin đồng ý của từng Khách mời — cần người có chuyên môn pháp lý xác nhận cùng CR-6…CR-9]`
 
-Giá thị trường (FR-68): hàm trên máy chủ đọc bảng giá công khai của nơi bán vàng và ngân hàng; không gửi dữ liệu người dùng nào tới nguồn giá. Nhiều nguồn (trang SJC, PNJ, DOJI, Bảo Tín Minh Châu, Vietcombank) không công bố API hay điều khoản cho phép dùng lại dữ liệu; trước khi bật trên `prod`, chủ sản phẩm kiểm điều khoản của từng nguồn đã chọn và xin phép bằng văn bản khi điều khoản không rõ; nguồn có điều khoản ghi công (ví dụ ExchangeRate-API) được ghi công cạnh giá. Giá chỉ để tham khảo, app ghi rõ "Giá tham khảo, không phải giá giao dịch". `[ASSUMPTION — Q-GOLD-1]`
+Giá thị trường (FR-68): hàm trên máy chủ đọc bảng giá công khai của nơi bán vàng và ngân hàng; không gửi dữ liệu người dùng nào tới nguồn giá. Nhiều nguồn (trang SJC, PNJ, DOJI, Bảo Tín Minh Châu, Vietcombank) không công bố API hay điều khoản cho phép dùng lại dữ liệu; trước khi bật trên `prod`, chủ sản phẩm kiểm điều khoản của từng nguồn đã chọn và xin phép bằng văn bản khi điều khoản không rõ; nguồn có điều khoản ghi công (ví dụ ExchangeRate-API) được ghi công cạnh giá. Giá chỉ để tham khảo, app ghi rõ "Giá tham khảo, không phải giá giao dịch". Nguồn đã chọn (Vuong xác nhận 08/12, Q-GOLD-1): tỷ giá Vietcombank, ExchangeRate-API dự phòng; giá vàng SJC và một nơi bán dự phòng; nguồn chưa kiểm xong điều khoản hay chưa có phép thì không bật trên `prod`; giá nhập tay luôn dùng được.
 
 `[NOTE FOR PM]` Cần người có chuyên môn pháp lý xác nhận CR-6…CR-9 (thời điểm bắt buộc, có được miễn trừ cho cá nhân/khởi nghiệp không, ngưỡng tuổi trẻ em — Q12, vùng đặt dữ liệu — Q13) trước khi mở beta công khai. Mức phạt có thể tới 5% doanh thu.
 
@@ -1066,10 +1069,10 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - ~~**Q-EV-2.**~~ Đã giải (08/12/2026, Vuong xác nhận): tổng kết hiện Thu, Chi và Tổng = Thu − Chi theo Giao dịch **đã ghi sổ** (khớp Số dư và Báo cáo), dương màu Thu, âm màu Chi; không gọi là lời/lỗ. Tổng theo danh sách Khách mời hiện riêng để đối chiếu.
 - ~~**Q-EV-3.**~~ Đã giải (08/12/2026, Vuong xác nhận): cả Hộ, kể cả Người xem, thấy Đám tiệc và danh sách Khách mời; không có Đám tiệc riêng tư.
 - ~~**Q-EV-4.**~~ Đã giải (08/12/2026, Vuong): quà hiện vật chỉ ghi chú; vàng ghi theo số lượng vào Tài khoản vàng, tính vào Thu và Tổng theo giá quy đổi lúc ghi (FR-64, FR-66, FR-67; Epic 16).
-- **Q-GOLD-1.** Nguồn giá vàng và tỷ giá nào được dùng, với điều khoản nào? Đề xuất: tỷ giá Vietcombank (bảng tỷ giá công khai) + ExchangeRate-API bản miễn phí làm dự phòng (cần ghi công); giá vàng từ bảng giá công khai của SJC (và một nơi bán thứ hai làm dự phòng). Cần kiểm điều khoản và xin phép trước khi bật trên `prod` (§7).
-- **Q-GOLD-2.** Định giá vàng theo giá **mua vào** của nơi bán (số tiền nhà mình nhận nếu bán — mặc định) hay giá **bán ra**, hay trung bình?
-- **Q-GOLD-3.** Biểu đồ tài sản ròng định giá vàng ở mọi điểm theo giá hiện hành (mặc định, đơn giản) hay lưu lịch sử giá mỗi ngày để định giá từng điểm theo giá của ngày đó?
-- **Q-GOLD-4.** Có cần Quỹ riêng bằng vàng, và Người ghi có được tạo Loại vàng không? Bản P1: Tài khoản vàng chỉ ở sổ chung, Loại vàng chỉ Chủ hộ tạo.
+- ~~**Q-GOLD-1.**~~ Đã giải (08/12/2026, Vuong xác nhận): tỷ giá Vietcombank (bảng tỷ giá công khai) + ExchangeRate-API bản miễn phí làm dự phòng (ghi công); giá vàng từ bảng giá SJC + một nơi bán dự phòng; mỗi nguồn chỉ bật sau khi kiểm điều khoản sử dụng hoặc xin được phép (§7); giá nhập tay luôn dùng được (FR-68).
+- ~~**Q-GOLD-2.**~~ Đã giải (08/12/2026, Vuong xác nhận): định giá vàng theo giá **mua vào** của nơi bán (FR-67).
+- ~~**Q-GOLD-3.**~~ Đã giải (08/12/2026, Vuong xác nhận): biểu đồ tài sản ròng định giá vàng ở mọi điểm theo giá hôm nay, không lưu lịch sử giá (FR-67).
+- ~~**Q-GOLD-4.**~~ Đã giải (08/12/2026, Vuong xác nhận, đổi so với đề xuất): **có Quỹ riêng bằng vàng** — Chủ hộ và Người ghi tạo Quỹ riêng bằng một Loại vàng của Hộ, định giá theo giá của Loại vàng đó, riêng tư theo FR-13 không ngoại lệ; Tài khoản vàng vẫn thuộc sổ chung; Loại vàng chỉ Chủ hộ tạo, sửa (FR-66).
 
 ## 13. Danh sách giả định
 
@@ -1158,10 +1161,9 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - §9.1 — Đám tiệc thuộc P1 (làm sau Epic 14 — Vuong xác nhận 08/12); §9.4 — Sổ đi đám ở backlog (Q-EV-1, Vuong xác nhận 08/12).
 
 **Vàng và giá thị trường**
-- FR-66 — Tài khoản vàng chỉ ở sổ chung, Loại vàng chỉ Chủ hộ tạo (Q-GOLD-4); không bật Chuyển khoản tính như Chi; không tính lãi/lỗ khi bán.
-- FR-67 — Định giá theo giá mua vào (Q-GOLD-2); biểu đồ tài sản ròng dùng giá hiện hành cho mọi điểm (Q-GOLD-3).
-- FR-68 — Cập nhật mỗi giờ 07:00–22:00; tự áp dụng là tuỳ chọn của Chủ hộ, mặc định tắt; giá nhập tay dùng tới khi có giá thị trường mới hơn; giá cũ hơn 72 giờ không tự áp dụng; giá bất thường chờ lần chạy sau; NFR ≤ 2 giờ.
-- §7 — Nguồn giá và điều khoản sử dụng (Q-GOLD-1); §9.1 — vàng thuộc P1, Epic 16 sau Epic 15.
+- FR-66 — Không bật Chuyển khoản tính như Chi; không tính lãi/lỗ khi bán. Quỹ riêng bằng vàng: chỉ chọn được khi Hộ đã có Loại vàng; không làm Quỹ nhận mặc định; không có Quỹ chung bằng vàng. (Đã xác nhận, không còn là giả định — Vuong 08/12: Tài khoản vàng ở sổ chung, có Quỹ riêng bằng vàng, Loại vàng chỉ Chủ hộ tạo (Q-GOLD-4); "khoản riêng" là một dòng tài sản riêng; đơn vị nhỏ và đơn vị không đổi sau khi tạo.)
+- FR-68 — Tỷ giá theo giá mua chuyển khoản của Vietcombank; NFR ≤ 2 giờ. (Đã xác nhận, Vuong 08/12: giá mua vào cho vàng (Q-GOLD-2), biểu đồ theo giá hôm nay (Q-GOLD-3), mỗi giờ 07:00–22:00, tự áp dụng mặc định tắt, ngưỡng 24/72 giờ và 15%/5%.)
+- §9.1 — vàng thuộc P1, Epic 16 sau Epic 15. (§7 nguồn giá đã xác nhận, Q-GOLD-1, Vuong 08/12.)
 
 **NFR, pháp lý**
 - NFR-2, NFR-5, NFR-9, NFR-10, NFR-11 — các ngưỡng định lượng.
