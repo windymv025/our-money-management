@@ -935,6 +935,30 @@ components:
     warningBackground: '{colors.error-container}'
     warningForeground: '{colors.on-error-container}'
     warningIcon: warning
+  announcement-banner:
+    # Announcement from OurMoney on Home (Story 12.9, FR-61, AD-29, UX-DR445). Text comes from Remote
+    # Config as plain text. Existing tokens only: no new colour or typography token.
+    background: '{colors.surface-container-low}'
+    border: '{colors.outline-variant}'
+    borderWidth: 1px
+    radius: '{rounded.md}'
+    padding: '{spacing.space-sm-md} {spacing.space-md}'
+    gap: '{spacing.space-sm}'
+    minHeight: 72px
+    shadow: '{elevation.level-0}'
+    icon: campaign
+    iconSize: 24px
+    iconColor: '{colors.primary}'
+    titleTypography: '{typography.label-lg}'
+    titleColor: '{colors.on-surface}'
+    bodyTypography: '{typography.body-md}'
+    bodyColor: '{colors.on-surface-variant}'
+    action: '{components.button-text}'          # optional CTA, start-aligned under the body
+    closeIcon: close
+    closeIconSize: 24px
+    closeIconColor: '{colors.on-surface-variant}'
+    minTouchTarget: '{spacing.min-touch-target}'
+    focus: '{components.focus-ring}'
   batch-action-bar:
     background: '{colors.surface-container-highest}'
     foreground: '{colors.on-surface}'
@@ -1370,6 +1394,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 - **category-icon-picker** — trong form tạo/sửa Danh mục (S30): hàng "Icon" hiện icon hiện tại; chạm mở sheet lưới 6 cột (điện thoại) / 8 cột (rộng) các icon tuyển sẵn, chia nhóm (Ăn uống, Đi lại, Nhà cửa, Mua sắm, Sức khoẻ, Giáo dục, Giải trí, Gia đình, Thu nhập, Khác); ô 48×48, ô đang chọn viền 2px `{colors.primary}` + huy hiệu `check`; có ô "Không icon" (chữ cái đầu). Có ô tìm theo tên icon (vi, en). Mỗi ô có nhãn cho trình đọc màn hình (tên icon theo ngôn ngữ app).
 - **proposal-card** — thẻ `surface-container-low`, bo 12, padding 16: dòng đầu là nhãn hành động (`Thêm` / `Sửa` / `Xoá`, chip nhỏ; Xoá dùng `{colors.expense-text}`) + "từ <tên ứng dụng AI> · <giờ>"; thân như `transaction-row` (Sửa: mỗi trường đổi một dòng "trước → sau", trước gạch ngang `{colors.on-surface-variant}`); chân: `button-text` "Bỏ" và `button-primary` "Xác nhận". Trường AI tự suy ra (không có trong yêu cầu) có chấm `{colors.primary}` (như FR-37). Cảnh báo "đã đổi sau đề xuất": dải `{colors.error-container}` trên thân.
 - **proposal-banner** — dải trên Home dưới Period card: icon `smart_toy`, "N đề xuất từ AI đang chờ", chevron; ẩn khi N = 0.
+- **announcement-banner** (Story 12.9, FR-61) — thông báo chung từ OurMoney ở Home, dưới Period card và `proposal-banner` (nếu có), trên "Ghi nhanh". Thẻ phẳng `{colors.surface-container-low}` viền 1px `{colors.outline-variant}`, bo `{rounded.md}`, không bóng: icon `campaign` `{colors.primary}` bên trái; tiêu đề `label-lg` `{colors.on-surface}`; nội dung `body-md` `{colors.on-surface-variant}`; nút CTA tuỳ chọn là `button-text` căn trái dưới nội dung; nút ✕ (`close`, vùng chạm 48) ở góc trên cuối. Chữ từ Remote Config hiện như chữ thường, xuống dòng ở cỡ chữ lớn, không cắt. Màu theo chủ đề màu đang chọn, sáng lẫn tối. Không amber, không `error-container`, không màu Thu/Chi, không ảnh hay nền tô đậm: banner là tin phụ, không phải cảnh báo. Một banner tại một thời điểm, chỉ ở Home.
 - **token-reveal** — sheet: ô mã font monospace, nền `surface-container-high`, nút Sao chép; dòng cảnh báo "Mã chỉ hiện một lần" `{colors.error}`; hai khối hướng dẫn thu gọn được.
 - **date-time-field** — "Hôm nay, 14:32"; nút ‹ › lùi/tiến một ngày; chạm giá trị mở bộ chọn ngày/giờ của hệ thống.
 - **text-field** cho Ghi chú, nhiều dòng (tối đa 3 dòng hiện), kèm **note-suggestion**: danh sách gợi ý nổi ngay dưới ô, tối đa 5 hàng, phần khớp in đậm.
@@ -1423,6 +1448,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 | Badge "Quỹ riêng của <Thành viên>" trung tính có khoá | Hiện tên Quỹ / Số dư Quỹ riêng của người khác; dùng màu cảnh báo cho riêng tư |
 | Ô số tiền theo đồng, có phím `000` | Hiểu số theo nghìn; chip +10k / +50k |
 | Một household-switcher trên top-app-bar; nút [+] giữa bottom-nav | Chuông thông báo trên header; switcher lặp; FAB góc phải |
+| Thông báo chung từ OurMoney là một `announcement-banner` phẳng, đóng được, dưới Period card, bằng token sẵn có | Banner quảng cáo tô đậm, ảnh, amber hay màu Thu/Chi; banner chặn thao tác, che nút ghi, hiện ở form ghi; hộp thư hay chuông thông báo trong app |
 | Nút ghi là nút thật: một nút chính `{colors.primary}` + nút phụ có viền, rộng theo nhãn, nhãn động từ hoặc có dấu cộng; desktop có "+ Ghi giao dịch" trên sidebar | Nút ghi trông như bộ lọc hay segmented control (ô bằng nhau trong một khung chung, nhãn danh từ, mũi tên ↑/↓, nền xám khi có tiêu điểm); tô nút ghi bằng màu Thu/Chi; desktop không có lối ghi ở mọi màn |
 | Tiêu đề ngày kiểu Money Manager: số ngày lớn, chip thứ (Chủ nhật `error-container`, Thứ Bảy `primary-fixed`, ngày thường trung tính), tháng.năm nhỏ, tổng ngày thẳng cột số tiền; chạm để ghi ngày đó | Mã hex hay token màu mới cho chip thứ; chỉ dùng màu để báo Chủ nhật/Thứ Bảy/Hôm nay (chip có chữ, "Hôm nay" có chữ); tô chip bằng `income`/`expense` (đổi theo màu Thu/Chi Người dùng chọn) |
 | Danh sách Giao dịch gom khối theo ngày, hàng hai tầng cách nhau bằng đường mảnh; tổng là `summary-strip` một hàng; chú thích phạm vi một dòng + ⓘ (câu đầy đủ trong nhãn đọc) | Mỗi Giao dịch một thẻ có bóng; thẻ Kỳ to lặp dải ngày của bộ chọn ngay trên; hai–ba dòng chú thích xám trên mỗi thẻ |

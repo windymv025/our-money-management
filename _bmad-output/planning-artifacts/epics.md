@@ -462,6 +462,13 @@ FR-60 [P1] AI đề xuất thêm/sửa/xoá Giao dịch; Thành viên xác nhậ
   - Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14).
   - File Excel xuất từ OurMoney (FR-31) dùng cùng bộ cột nên nhập lại được qua FR-57. [ASSUMPTION]
 
+FR-61 [P1] Thông báo chung từ OurMoney: chủ sản phẩm gửi tin tới mọi người dùng, không phát hành app, không dựng máy chủ cho mỗi lần gửi; để báo tin mới và chạy flash sale cho Gói trả phí (FR-33, từ P3). (Chủ sản phẩm 08/12/2026.)
+  - Thông báo đẩy tới mọi thiết bị đã đăng nhập (Android; web qua Web Push mức cố gắng), theo Ngôn ngữ giao diện; soạn và hẹn giờ trên Firebase; `dev` và `prod` tách riêng; Android có kênh riêng "Thông báo chung".
+  - Cài đặt "Thông báo từ OurMoney" theo thiết bị, mặc định bật [ASSUMPTION]; không tự xin quyền, quyền xin như FR-56 khi bật công tắc.
+  - Banner đóng được ở Home, cấu hình từ xa (FR-36): tiêu đề, nội dung, nút tuỳ chọn, bắt đầu/kết thúc, nhóm nhận (mọi người / Gói Miễn phí / Gói trả phí) [ASSUMPTION]; đóng thì không hiện lại trên máy đó; không chặn ghi; offline dùng cấu hình gần nhất.
+  - Chạm chỉ mở màn trong danh sách cho phép (Home, Sổ, Báo cáo, Tài khoản, màn Gói trả phí kèm ưu đãi); còn lại về Home; không mở web ngoài.
+  - Nội dung chữ thường, giới hạn độ dài, không có dữ liệu sổ của ai; giá Gói được phép. Mọi Vai trò nhận. Thống kê (sau đồng ý) chỉ mang mã thông báo.
+
 ### NonFunctional Requirements
 
 Xuyên suốt (§6) — áp từ P1 trừ khi ghi khác:
@@ -866,6 +873,7 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 
 - Firebase Auth là nguồn danh tính lâu dài (không buộc đăng nhập lại khi đổi backend). (AD-14)
 - Remote Config có `backend_provider` **theo Hộ** và `min_app_version`, đọc qua `FeatureFlags`. (AD-14, Conv)
+- Thông báo chung từ OurMoney (thêm 08/12/2026): topic FCM `announcements_vi` / `announcements_en` (Android đăng ký trên máy; web qua Command `setAnnouncementTopic`), banner Home từ khoá Remote Config `announcement_*` qua `FeatureFlags`, danh sách route cho phép riêng (`/home`, `/book`, `/reports`, `/accounts`, `/plan?offering=<id>`); không Command nào gửi tin. (AD-29)
 - Mọi adapter repository và `LedgerWriter` qua **cùng bộ contract test**, chạy trên `memory/` và Firestore Emulator. (AD-14)
 - Đổi backend theo quy trình 6 bước (Addendum §4): dựng backend + adapter + contract test → phát hành app có cả hai adapter, nâng `min_app_version` → nạp dữ liệu giữ UUID → ghi song song, đọc Firestore, đối soát → chuyển đọc theo nhóm Hộ 5% → 50% → 100% qua cờ `backend_provider`, lỗi thì về `firestore` → tắt ghi Firestore, giữ sao lưu. (AD-14, Addendum §4)
 - Không được: logic nghiệp vụ trong Rules hoặc trigger; document reference làm khoá; gọi Firestore SDK trong widget. (TQKT §11, AD-1, AD-5, AD-7)
@@ -926,11 +934,12 @@ Ngoài bảng: l10n dùng ARB/gen-l10n (`flutter_localizations` + `intl`) cho `v
 | Đồng ý, chính sách, quyền dữ liệu (CR-1..CR-10) | `consent`; `recordConsent`; website công khai (FR-48) | AD-24, AD-17, AD-16 |
 | Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
 | Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
+| Thông báo chung: topic FCM, banner Home, route ưu đãi (FR-61) | `announcements`; `firebase_messaging`, `services/feature_flags`, `web/` service worker, Command `setAnnouncementTopic` | AD-29, AD-5, AD-15, AD-17, AD-18 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Gói, quảng cáo, Trợ lý AI (FR-33..FR-35, FR-37..FR-42, P3) | Command + adapter `services/impl` | AD-5, AD-6, AD-24; chi tiết ở Deferred |
 
-Spine `binds: [FR-1..FR-60, NFR-1..NFR-12, CR-1..CR-10]`.
+Spine `binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]`.
 
 ---
 
@@ -1334,7 +1343,7 @@ UX-DR169: **S30 Danh mục** — Hộ › Danh mục / Categories: hai cấp; t�
 UX-DR170: **S31 Mẫu giao dịch + form Mẫu** — Hộ › Mẫu; *Sửa* trên hàng Mẫu ở Home; desktop Settings › Templates. Form như S11 nhưng số tiền tuỳ chọn; tab Chuyển khoản không có Danh mục. Chủ hộ, Người ghi tạo được. Người khác không chọn được "Quỹ riêng của <tên>" làm Đích `[ASSUMPTION — UX-Q21]`; Mẫu dùng Quỹ riêng chỉ chủ Quỹ thấy. FR-16; HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §Quyền riêng tư)
 UX-DR171: **S32 Giao dịch định kỳ** — Hộ › Giao dịch định kỳ / Settings › Recurring: danh sách, form, Lần lặp sắp tới, "Sửa lần này" / "Bỏ qua lần này". Chủ hộ, Người ghi tạo được. Người khác không chọn Quỹ riêng của người khác làm Đích `[ASSUMPTION — UX-Q21]`. FR-17; UJ-5. Phase P1 (nhắc trước ngày là FR-28, P2). Mockup: không. (EXPERIENCE §Danh mục bề mặt, UJ-5)
 UX-DR172: **S33 Thùng rác** — Hộ › Thùng rác / Settings › Trash: Giao dịch đã xoá giữ 30 ngày, mỗi dòng "Còn N ngày để khôi phục"; khôi phục từng dòng hoặc chọn nhiều `[ASSUMPTION]`. FR-14. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Bề mặt kiểu cài đặt, §State Patterns)
-UX-DR173: **S34 Cài đặt (theo Người dùng)** — Hộ › Cài đặt / Settings; một danh sách nhóm theo thứ tự: Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại) · Ngôn ngữ · Hiển thị (sáng/tối, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget — chỉ Android, ẩn trên web; "Cỡ chữ" 100–200%) · Nhắc ghi sổ · Xoá gợi ý ghi chú · Dữ liệu (Nhập, Xuất Excel, Xuất JSON) · Giới thiệu & pháp lý (chính sách bảo mật, rút lại đồng ý) · Tài khoản (email đăng nhập, Đăng xuất, Xoá tài khoản). Desktop thêm Templates, Recurring, Trash. Ngôn ngữ, sáng/tối, màu Thu/Chi áp ngay, không tải lại. FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt › Nội dung S34, §Bề mặt kiểu cài đặt, §Responsive & Platform) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: mở từ ⚙ › Cài đặt (desktop: Hộ và Cài đặt › Cài đặt); mỗi mục là `settings-row`; Mẫu, Định kỳ, Thùng rác không còn trong Cài đặt trên desktop (UX-DR441, UX-DR443).
+UX-DR173: **S34 Cài đặt (theo Người dùng)** — Hộ › Cài đặt / Settings; một danh sách nhóm theo thứ tự: Bảo mật (khoá PIN/sinh trắc, thời gian hỏi lại) · Ngôn ngữ · Hiển thị (sáng/tối, màu Thu/Chi, màn mở đầu của Sổ, độ trong suốt widget — chỉ Android, ẩn trên web; "Cỡ chữ" 100–200%) · Nhắc ghi sổ · Xoá gợi ý ghi chú · Dữ liệu (Nhập, Xuất Excel, Xuất JSON) · Giới thiệu & pháp lý (chính sách bảo mật, rút lại đồng ý) · Tài khoản (email đăng nhập, Đăng xuất, Xoá tài khoản). Desktop thêm Templates, Recurring, Trash. Ngôn ngữ, sáng/tối, màu Thu/Chi áp ngay, không tải lại. FR-1, FR-2, FR-16, FR-22, FR-25, FR-31, FR-43, FR-56, CR-1, CR-2. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt › Nội dung S34, §Bề mặt kiểu cài đặt, §Responsive & Platform) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.18, 4.19: mở từ ⚙ › Cài đặt (desktop: Hộ và Cài đặt › Cài đặt); mỗi mục là `settings-row`; Mẫu, Định kỳ, Thùng rác không còn trong Cài đặt trên desktop (UX-DR441, UX-DR443). **[Sửa 08/12/2026, thông báo chung]** Story 12.9 thêm nhóm "Thông báo" sau Ghi nhanh: công tắc "Thông báo từ OurMoney" (UX-DR446); thêm FR-61.
 UX-DR174: **S35 Trình nhập** — Cài đặt › Nhập / Settings › Import; nguồn Money Manager hoặc Excel theo mẫu: xem trước, ánh xạ, dòng lỗi, tiến độ, danh sách việc khai lại. Chỉ Chủ hộ thấy mục Nhập `[ASSUMPTION]`. Cần mạng (nút tắt kèm lý do khi offline). FR-30, FR-57; UJ-1, HV-2, HV-20. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-2, §State Patterns › Nhập file)
 UX-DR175: **S36 Hộp thoại đăng xuất** — Cài đặt › Tài khoản › Đăng xuất (mobile); Settings / menu người dùng cuối sidebar (desktop). Nêu số Giao dịch chưa đồng bộ; "Đồng bộ rồi đăng xuất" / "Huỷ"; không bao giờ âm thầm xoá thay đổi chưa đồng bộ. FR-1. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §State Patterns, §Đồng bộ & offline)
 UX-DR176: **S37 Luồng xoá tài khoản (hai bước)** — Cài đặt › Tài khoản › Xoá tài khoản, tối đa 3 chạm từ Home (Hộ › Cài đặt › Xoá tài khoản); desktop ở Settings. FR-31, CR-1, CR-10; HV-21. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-21) **[Sửa 08/12/2026, bố cục gọn]** Từ Story 4.19: 3 chạm là ⚙ › Cài đặt › Xoá tài khoản; desktop ở Hộ và Cài đặt › Cài đặt (UX-DR443).
@@ -1631,7 +1640,7 @@ UX-DR430: **day-group và transaction-row gọn** (Story 4.13, theo Money Manage
 UX-DR431: **Kỳ gọn** (Story 4.13) — period-selector bỏ dòng chú thích dưới khoảng ("Kỳ bắt đầu ngày N" vào sheet "Khoảng báo cáo"); Period card ở Home thành biến thể gọn: dòng đầu "Kỳ này · 05/11 – 04/12/2026 · Ngày 24/30" là heading, Còn lại, ô Thu/Chi không icon, `scope-note`, cao ≤ ~180 ở 360 × 800. FR-23, FR-24. (DESIGN `period-selector`, `summary-card`)
 UX-DR432: **Đầu Sổ ghim trên điện thoại** (Story 4.14) — `book-toolbar` ba hàng: view-switcher; khoảng + 🔍 + Bộ lọc (huy hiệu số khi đang lọc); `summary-strip`; ghim khi cuộn, không ghim khi cao hơn 40% cửa sổ `[ASSUMPTION]`; 🔍 mở ô tìm một hàng; Bộ lọc mở sheet sáu trường theo thứ tự FR-25; chỉ chip của trường đang lọc; ở 360 × 800 đầu Sổ ≤ 180, ngày đầu ≤ y 260. FR-25. (DESIGN `book-toolbar`; EXPERIENCE §Component Patterns)
 UX-DR433: **Đầu Book trên máy tính** (Story 4.14) — một hàng khoảng · ô tìm 320 · "Bộ lọc (n)" (popover) · `book-header-actions`; chip đang lọc hàng dưới; dải tổng / thẻ theo Tài khoản tiền **trên** hàng tiêu đề bảng (dính); không còn dải ở chân bảng; ở 1280 × 800 hàng tiêu đề bảng ≤ y 220, thấy ≥ 10 hàng. FR-25. (DESIGN `book-toolbar`, `book-table`)
-UX-DR434: **Home theo việc hay làm** (Story 4.15) — thứ tự Period card gọn → (banner AI) → Ghi nhanh → Mẫu → Giao dịch gần đây → Số dư; Số dư mỗi nhóm một hàng mặc định thu gọn (trạng thái riêng với S24 `[ASSUMPTION]`), chạm mở tại chỗ, tổng, "Xem Tài khoản tiền"; heading phần `label-lg`; ≥ 3 hàng Giao dịch gần đây trên màn đầu ở 360 × 800. FR-7, FR-16. (EXPERIENCE §IA › Home)
+UX-DR434: **Home theo việc hay làm** (Story 4.15) — thứ tự Period card gọn → (banner AI) → Ghi nhanh → Mẫu → Giao dịch gần đây → Số dư; Số dư mỗi nhóm một hàng mặc định thu gọn (trạng thái riêng với S24 `[ASSUMPTION]`), chạm mở tại chỗ, tổng, "Xem Tài khoản tiền"; heading phần `label-lg`; ≥ 3 hàng Giao dịch gần đây trên màn đầu ở 360 × 800. FR-7, FR-16. (EXPERIENCE §IA › Home) **[Sửa 08/12/2026, thông báo chung]** Story 12.9: banner thông báo chung nằm sau banner AI, trước Ghi nhanh (UX-DR448).
 UX-DR435: **page-layout desktop** (Story 4.15) — expanded: nội dung tối đa 1200, màn một cột giữ cột đọc 680; Home hai cột 7 : 5 khi nội dung ≥ 960 `[ASSUMPTION]` (trái: Period card, Ghi nhanh, Mẫu, Giao dịch gần đây; phải: Số dư, nhóm mặc định mở `[ASSUMPTION]`); đọc hết cột trái rồi cột phải. (DESIGN `page-layout`, §Layout)
 UX-DR436: **Báo cáo số liệu lên trước** (Story 4.16) — S16: tabs → period-selector → `summary-strip` (+ `scope-note`) → segmented-tabs → biểu đồ (đỉnh ≤ y 320 ở 360 × 800) → danh sách; không thẻ tóm tắt to; tab Danh mục chọn Chi/Thu bằng ô của dải (mặc định Chi, vạch chọn 3px `primary`, đọc "Chi, đã chọn"), không còn bộ chuyển riêng. FR-24. (DESIGN `summary-strip`, `segmented-tabs`)
 UX-DR437: **Nút quản lý lên thanh trên** (Story 4.16, 4.18) — Báo cáo: menu ⋮ "Xuất" + mục check "Loại Giao dịch điều chỉnh khỏi Thu/Chi"; Ngân sách: nút chữ "Sửa" (Chủ hộ) cuối hàng period-selector, dòng đầu ≤ y 260; S24 "+" và ⋮ (Tạo nhóm, Sắp xếp); S26/S27 "Sửa" và ⋮ "Điều chỉnh số dư"; S29 "+"; S21 `person_add` "Tạo Lời mời"; theo Vai trò như nút cũ; trạng thái trống vẫn có hành động. FR-4, FR-5, FR-7, FR-8, FR-13, FR-26. (EXPERIENCE §IA › Đầu màn dành cho số liệu)
@@ -1642,6 +1651,11 @@ UX-DR441: **settings-row** (Story 4.18) — S34 và S23 (và hub S20, Story 4.19
 UX-DR442: **Tab Tài khoản** (Story 4.19; Vuong chốt 08/12/2026, theo Money Manager) — bottom-nav Trang chủ · Sổ · [+] · Báo cáo · Tài khoản (icon `account_balance_wallet`); tab mở S24 với `segmented-tabs` Tài khoản tiền · Quỹ (Quỹ = S29); chi tiết mở trong tab; mọi Vai trò thấy. Đóng phần nhãn thanh dưới của UX-Q5. FR-7, FR-13. (EXPERIENCE §IA › Khung điều hướng)
 UX-DR443: **Nút ⚙ "Hộ và Cài đặt"** (Story 4.19) — compact/medium: nút icon `settings` cuối `top-app-bar` ở màn gốc mọi tab (chọn bánh răng thay ảnh đại diện vì hub chủ yếu là việc của Hộ, và Money Manager dùng bánh răng); mở hub S20 toàn màn không bottom-nav `[ASSUMPTION]`, thứ tự Thành viên & Lời mời · Cài đặt Hộ · Danh mục · Mẫu · Định kỳ · Thùng rác · Cài đặt (`settings-row`); expanded: mục sidebar "Hộ và Cài đặt", không có ⚙ trên thanh; S37 vẫn 3 chạm (⚙ › Cài đặt › Xoá tài khoản). FR-5, CR-10. (EXPERIENCE §IA)
 UX-DR444: **Route sau khi đổi điều hướng** (Story 4.19) — `AppDestination.accounts` `/accounts` (đoạn Quỹ `/accounts/funds`, chi tiết `/accounts/<id>`) thay `household`; hub `/household` là route toàn màn ngoài shell, màn con giữ path `/household/<x>`; chuyển tiếp `/household/accounts[/<id>]` → `/accounts[/<id>]`, `/household/funds` → `/accounts/funds`; AD-28 (`/transaction/new/<kind>`), widget, thông báo, lối tắt không đổi; cổng `redirect` áp như cũ. AD-28. (Spine không đổi)
+UX-DR445: **announcement-banner** (Story 12.9, FR-61) — thẻ phẳng `surface-container-low`, viền 1px `outline-variant`, bo `rounded.md`, padding `space-sm-md space-md`, minHeight 72, không bóng: icon `campaign` 24 `primary`; tiêu đề `label-lg` `on-surface`; nội dung `body-md` `on-surface-variant`; CTA tuỳ chọn `button-text` căn trái dưới nội dung; ✕ `close` 24 `on-surface-variant` vùng chạm 48 ở góc trên cuối; chữ thường, xuống dòng ở cỡ chữ lớn; theo chủ đề màu, sáng lẫn tối; không amber, không `error-container`, không màu Thu/Chi, không ảnh; không token mới. (DESIGN frontmatter `announcement-banner`, §Components, Do's and Don'ts)
+UX-DR446: **Cài đặt › Thông báo** (S34, Story 12.9) — nhóm "Thông báo" ngay sau Ghi nhanh (sau Nhắc ghi sổ khi Ghi nhanh ẩn) `[ASSUMPTION]`, một `settings-row` công tắc "Thông báo từ OurMoney" + dòng phụ "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn."; mọi Vai trò; Android và web; theo thiết bị, mặc định bật `[ASSUMPTION]`; chỉ tắt thông báo đẩy. Chưa có quyền: công tắc tắt + "Cần cho phép thông báo để nhận tin từ OurMoney", chạm bật → luồng quyền của HV-23; từ chối / bị tắt sau → như UX-DR279; Safari iPhone chưa thêm vào màn hình chính → lý do + cách thêm (UX-DR397). Không xin quyền lúc mở app. FR-61, FR-56. (EXPERIENCE §Thông báo chung từ OurMoney, Nội dung S34)
+UX-DR447: **S47 Thông báo chung (đẩy)** (FR-61) — Android kênh "Thông báo chung" (en "Announcements"), mức mặc định `[ASSUMPTION]`, riêng với nhắc và "Ghi nhanh"; web thông báo trình duyệt mức cố gắng; nội dung theo Ngôn ngữ giao diện (mỗi ngôn ngữ một topic); app đang mở vẫn hiện `[ASSUMPTION]`; chạm → Trang chủ, Sổ, Báo cáo, Tài khoản hoặc màn Gói trả phí kèm ưu đãi (P3), còn lại / chưa có → Trang chủ; cổng như UX-DR419 (S1, S3, S6); không mở trang web ngoài. (EXPERIENCE §Danh mục bề mặt S47, §Thông báo chung từ OurMoney)
+UX-DR448: **Vị trí banner ở Home** (Story 12.9) — sau Period card và banner đề xuất từ AI (nếu có), trước "Ghi nhanh" (thứ tự UX-DR434); expanded: cột trái cùng vị trí (UX-DR435); chỉ ở Home, một banner tại một thời điểm, không chặn thao tác. (EXPERIENCE §IA › Home, Component Patterns)
+UX-DR449: **Hành vi banner** (Story 12.9) — hiện khi thông báo hợp lệ, trong khoảng bắt đầu–kết thúc (giờ máy), Hộ thuộc nhóm nhận (mọi người · Gói Miễn phí · Gói trả phí), chưa bị ẩn trên máy; ✕ "Ẩn thông báo" ẩn mã đó trên máy (không đồng bộ `[ASSUMPTION]`), tiêu điểm sang "Ghi nhanh"; CTA không tự ẩn `[ASSUMPTION]`; hết hạn / bị gỡ → mất khi Home dựng lại; offline dùng cấu hình gần nhất; sai hoặc quá dài (60 / 160 / 24 ký tự) → không banner; tiếng Anh trống → tiếng Việt; trình đọc màn hình đọc một vùng "Thông báo từ OurMoney. <tiêu đề>. <nội dung>", không live region `[ASSUMPTION]`; thống kê chỉ mang mã thông báo. FR-61. (EXPERIENCE §Thông báo chung từ OurMoney)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1700,7 +1714,7 @@ Quy tắc mặc định của Sổ giả định: mọi `[ASSUMPTION]` không c�
 - Cổng sang P2: SM-1 đạt (cả hai người lớn chỉ ghi OurMoney 4 tuần liên tục, không mở MM; Số dư và dư nợ thẻ khớp ngân hàng cuối Kỳ).
 
 **FR theo giai đoạn:**
-- P1 (39): FR-1…FR-17, FR-19…FR-26, FR-30, FR-31, FR-36, FR-43, FR-44, FR-45, FR-50…FR-57 (FR-22 chỉ Android).
+- P1 (39): FR-1…FR-17, FR-19…FR-26, FR-30, FR-31, FR-36, FR-43, FR-44, FR-45, FR-50…FR-57 (FR-22 chỉ Android). Thêm sau: FR-58…FR-60 (06/12/2026), FR-61 (08/12/2026).
 - P2 (7): FR-18, FR-28, FR-29, FR-32, FR-47, FR-48, FR-49.
 - P3 (11): FR-27, FR-33, FR-34, FR-35, FR-37, FR-38, FR-39, FR-40, FR-41, FR-42, FR-46.
 - Phần muộn hơn bên trong FR P1: iOS của FR-1/FR-22/FR-31 (P3); "(từ P2)" ở FR-4 (đánh dấu trẻ em), FR-43 (tiếng Anh đủ); "(từ P3)" ở FR-4, FR-6, FR-13, FR-19 (giới hạn Gói). FR-48 (P2) có phần `app-ads.txt` từ P3.
@@ -1906,12 +1920,13 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-58 | Epic 14 | Kết nối AI qua MCP |
 | FR-59 | Epic 14 | AI đọc sổ qua MCP |
 | FR-60 | Epic 14 | AI đề xuất, Thành viên xác nhận |
+| FR-61 | Epic 12 | Thông báo chung từ OurMoney: đẩy qua topic FCM, banner Home qua Remote Config, route ưu đãi cho flash sale (Story 12.9, thêm 08/12/2026) |
 
 **CR ở P1:** CR-1 → Epic 1 (đồng ý, bằng chứng) và Epic 5 (rút lại); CR-2 (bản tối thiểu) → Epic 5; CR-3 → Epic 5, phần Quỹ riêng ở Epic 6; CR-10 → Epic 5.
 
 **UJ ở P1:** UJ-1 → Epic 2 + Epic 9; UJ-2 → Epic 3, đủ hết các bước (PIN trên web) khi xong Epic 12; UJ-3 → Epic 4 + Epic 7; UJ-5 → Epic 8.
 
-Kiểm tra: 39 FR P1 đều có epic; 18 FR P2/P3 ghi rõ ngoài phạm vi.
+Kiểm tra: 43 FR P1 đều có epic (39 ban đầu, FR-58…FR-60 thêm 06/12/2026, FR-61 thêm 08/12/2026); 18 FR P2/P3 ghi rõ ngoài phạm vi.
 
 ## Epic List
 
@@ -1980,8 +1995,8 @@ Sao chép Giao dịch, sửa hàng loạt, Ghi chú theo ngày, ảnh hoá đơn
 **FRs covered:** FR-19, FR-51, FR-52, FR-55
 
 ### Epic 12: Nhắc ghi sổ, widget và khoá app
-Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, lối tắt ghi nhanh (thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web; thêm 07/12/2026), khoá PIN/vân tay (PIN trên web).
-**FRs covered:** FR-2, FR-22, FR-56 · **Quyết định:** D-6
+Nhắc ghi sổ hằng ngày (web mức cố gắng), widget Android, lối tắt ghi nhanh (thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web; thêm 07/12/2026), khoá PIN/vân tay (PIN trên web), thông báo chung từ OurMoney (đẩy và banner Home; thêm 08/12/2026).
+**FRs covered:** FR-2, FR-22, FR-56, FR-61 · **Quyết định:** D-6
 
 **Tầng 5 — Tinh chỉnh**
 
@@ -4612,9 +4627,9 @@ So that tôi so sổ với sao kê nhanh mà không phải rời tay khỏi bàn
 
 ## Epic 12: Nhắc ghi sổ, widget và khoá app
 
-Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone. Từ Story 4.19 Cài đặt mở từ nút ⚙ "Hộ và Cài đặt" (desktop: mục sidebar cùng tên), nên "Cài đặt › …" trong các story dưới là ⚙ › Cài đặt › …; các mục mới (Bảo mật, Nhắc ghi sổ, Ghi nhanh) là `settings-row` (Story 4.18); lối vào ngoài app không đổi.
+Khoá app bằng PIN hoặc vân tay (PIN trên web), nhắc ghi sổ hằng ngày (Android chạy cả khi offline; web ở mức cố gắng), widget Android ghi nhanh và xem tổng Kỳ, và các lối tắt ghi nhanh từ ngoài app: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app (Android và bản web đã cài). Mọi lối vào chỉ mở form ghi qua một cổng (AD-28). Story 12.9 (thêm 08/12/2026) cho chủ sản phẩm gửi thông báo chung tới mọi người dùng: thông báo đẩy qua topic FCM và banner ở Home qua Remote Config, mở màn qua danh sách cho phép riêng (AD-29). Xong epic này UJ-2 đủ cả bước mở khoá trên bản web iPhone. Từ Story 4.19 Cài đặt mở từ nút ⚙ "Hộ và Cài đặt" (desktop: mục sidebar cùng tên), nên "Cài đặt › …" trong các story dưới là ⚙ › Cài đặt › …; các mục mới (Bảo mật, Nhắc ghi sổ, Ghi nhanh, Thông báo) là `settings-row` (Story 4.18); lối vào ngoài app không đổi.
 
-**FRs:** FR-2, FR-22, FR-56 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget, thông báo, ô Cài đặt nhanh không ghi), AD-5 (`sendDueReminders`), AD-15, AD-18, AD-21, AD-28 (lối vào ghi nhanh) · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ, Ghi nhanh), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397, UX-DR416–UX-DR420; component `pin-pad`, `widget`, `toggle-switch`
+**FRs:** FR-2, FR-22, FR-56, FR-61 · **Quyết định:** D-6 · **UJ:** UJ-2 (bước PIN) · **Kiến trúc:** AD-1 (widget, thông báo, ô Cài đặt nhanh không ghi), AD-5 (`sendDueReminders`, `setAnnouncementTopic`), AD-15, AD-17, AD-18, AD-21, AD-28 (lối vào ghi nhanh), AD-29 (thông báo chung) · **UX-DR:** UX-DR145, UX-DR173 (Bảo mật, Nhắc ghi sổ, Ghi nhanh, Thông báo), UX-DR177, UX-DR178, UX-DR272, UX-DR279, UX-DR321, UX-DR339, UX-DR346, UX-DR366–UX-DR368, UX-DR395–UX-DR397, UX-DR416–UX-DR420, UX-DR445–UX-DR449; component `pin-pad`, `widget`, `toggle-switch`, `announcement-banner`
 **UX-DR bổ sung (rà độ phủ):** UX-DR179
 
 ### Story 12.1: Khoá app bằng PIN hoặc sinh trắc
@@ -4838,6 +4853,93 @@ So that tôi bắt đầu ghi ngay từ biểu tượng app, trên Android lẫn
 **Given** test
 **When** chạy
 **Then** unit test cho việc đặt và gỡ lối tắt qua fake `QuickActions` theo đăng nhập, Vai trò, ngôn ngữ, và cho handler biến `type` thành location; test đọc `web/manifest.json` kiểm `shortcuts` trỏ đúng route có trong router; automation test (`integration_test`, Emulator, web) mở app ở `/transaction/new/income?source=pwa` → thấy S11 tab Thu, và với Người xem → Home kèm thông báo, có `takeScreenshot`; bước kiểm tay trên máy Android thật: ba lối tắt, ghim, chạm khi app lạnh và đang chạy nền, khoá app bật; Chrome Android với bản web đã cài: hai lối tắt
+
+### Story 12.9: Thông báo chung từ OurMoney (đẩy và trong app)
+
+As a chủ sản phẩm (Vuong, người vận hành OurMoney),
+I want gửi một thông báo tới mọi người dùng bằng thông báo đẩy và bằng banner ở Home, soạn và hẹn giờ trên Firebase Console, không viết code hay dựng máy chủ cho mỗi lần gửi,
+So that tôi báo được tin mới, và sau này chạy flash sale cho Gói trả phí dễ dàng.
+
+**Acceptance Criteria:**
+
+**Given** app Android đã đăng nhập (có Hộ hay chưa), cài đặt "Thông báo từ OurMoney" đang bật (mặc định bật [ASSUMPTION])
+**When** app khởi động, đăng nhập xong, hoặc đổi Ngôn ngữ giao diện
+**Then** `firebase_messaging` đăng ký máy vào đúng một topic theo Ngôn ngữ giao diện, `announcements_vi` hoặc `announcements_en` (đổi ngôn ngữ: huỷ topic cũ rồi đăng ký topic mới); topic thuộc project Firebase của flavor nên `dev` và `prod` tách sẵn; việc đăng ký không cần quyền thông báo, không đọc dữ liệu sổ; mọi Vai trò đều nhận: Chủ hộ, Người ghi, Người ghi tạm khoá, Người xem (FR-61, AD-29)
+**And** thêm `firebase_messaging` nếu Story 12.3 chưa thêm (cùng dòng FlutterFire với `firebase_core` 5.2.0, kiểm pub.dev, ghi vào §Stack của spine); chỉ `lib/services/impl/` import nó (AD-1)
+
+**Given** bản web, đã đăng nhập, cài đặt đang bật, quyền thông báo của trình duyệt đã cho (qua nhắc ghi sổ của Story 12.3 hoặc qua công tắc của story này)
+**When** app có token Web Push của thiết bị ở `users/{uid}/devices/{deviceId}` (Story 12.3)
+**Then** app gọi Command `setAnnouncementTopic` (`deviceId`, `enabled`, `language`) viết bằng `defineCommand` (kiểm đăng nhập, `server_updated_at`, một dòng `audit_log` không có token, log có cấu trúc); Command chỉ đọc token từ document thiết bị **của chính người gọi**, không nhận token từ client, rồi gọi Admin SDK `subscribeToTopic` / `unsubscribeFromTopic`; token đổi → gọi lại; token Web Push được giữ khi nhắc ghi sổ **hoặc** thông báo chung cần nó, tắt cả hai thì xoá như Story 12.3 (FR-61, FR-21, AD-5, AD-18, AD-29)
+**And** Safari iPhone chưa thêm vào màn hình chính hoặc iOS < 16.4: không có thông báo đẩy, chỉ có banner (UX-DR397, UX-DR446)
+
+**Given** ⚙ › Cài đặt (S34), nhóm mới "Thông báo" ngay sau Ghi nhanh (sau Nhắc ghi sổ khi Ghi nhanh ẩn) [ASSUMPTION: vị trí], một `settings-row` công tắc "Thông báo từ OurMoney" (en "News from OurMoney") với dòng phụ "Tin mới và ưu đãi từ OurMoney. Không chứa dữ liệu sổ của bạn."; mọi Vai trò; app Android và bản web
+**When** tắt hoặc bật lại
+**Then** huỷ hoặc đăng ký topic (Android trên máy; web qua `setAnnouncementTopic`); cài đặt theo thiết bị như FR-56 [ASSUMPTION]: Android lưu trên máy, web lưu `announcements_enabled` ở `users/{uid}/devices/{deviceId}` (nếu Rules của `devices` có danh sách trường: thêm trường và test Rules); đổi khi offline thì lưu ngay, đăng ký/huỷ chạy lại khi có mạng; công tắc chỉ tắt thông báo đẩy, banner vẫn hiện (FR-61, UX-DR441, UX-DR446)
+
+**Given** chưa có quyền thông báo (Android 13+ `POST_NOTIFICATIONS`, hoặc trình duyệt)
+**When** mở S34
+**Then** app không bao giờ xin quyền lúc khởi động chỉ vì thông báo chung; công tắc hiện tắt kèm dòng "Cần cho phép thông báo để nhận tin từ OurMoney"; chạm bật → luồng xin quyền dùng chung của Story 12.2 (câu giải thích "OurMoney cần quyền thông báo để gửi tin mới và ưu đãi. Thông báo không chứa dữ liệu sổ của bạn." → hộp thoại hệ thống); từ chối, hoặc quyền hay kênh "Thông báo chung" bị tắt sau đó → dòng `field-error` + "Mở cài đặt hệ thống", không hỏi lại tự động (FR-56, FR-61, UX-DR279, UX-DR446)
+
+**Given** app Android
+**When** khởi động hoặc đổi Ngôn ngữ giao diện
+**Then** có kênh `announcements` tên "Thông báo chung" (en "Announcements"), mức quan trọng mặc định [ASSUMPTION], riêng với kênh nhắc ghi sổ và kênh "Ghi nhanh"; `AndroidManifest.xml` đặt `com.google.firebase.messaging.default_notification_channel_id` = `announcements` để tin gửi từ Console khi app ở nền vào đúng kênh; icon nhỏ đơn sắc dùng chung với nhắc (FR-61, AD-29, UX-DR447)
+**And** tin tới khi app đang mở được hiện bằng `flutter_local_notifications` trên cùng kênh, cùng tiêu đề, nội dung và dữ liệu [ASSUMPTION]
+
+**Given** thông báo chung có custom data `announcement_id` và tuỳ chọn `route`
+**When** người dùng chạm (app lạnh, chạy nền hay đang mở; web: `notificationclick` trong service worker đưa tab app lên hoặc mở tab mới, chỉ với đường dẫn cùng origin)
+**Then** một hàm duy nhất trong `lib/app/` (cạnh hàm của AD-28) kiểm `route` theo danh sách cho phép của AD-29: `/home`, `/book`, `/reports`, `/accounts`, `/plan` với tuỳ chọn `offering=<id>` (`[A-Za-z0-9_-]{1,64}`); thiếu, lạ, có scheme, host hay query khác → `/home`; rồi đi qua `redirect` của router (chưa đăng nhập → S1, chưa đồng ý → S2, chưa có Hộ → S3; khoá app bật → S6 phủ trước); `/plan` khi chưa có màn Gói trả phí (FR-33, P3) → `/home`, không báo lỗi; không bao giờ mở URL ngoài app (FR-61, AD-28, AD-29, UX-DR447)
+
+**Given** Remote Config (đọc qua `FeatureFlags` của Story 1.10) có các khoá của AD-29: `announcement_id`, `announcement_title_vi|_en`, `announcement_body_vi|_en`, `announcement_cta_label_vi|_en`, `announcement_route`, `announcement_start`, `announcement_end`, `announcement_audience`
+**When** thêm khoá vào app
+**Then** mỗi khoá có mặc định đóng gói (`announcement_id` trống = không banner, `announcement_audience` = `all`, còn lại trống) trong `featureFlagDefaults` và `remoteconfig.template.json` (test hiện có giữ hai bên bằng nhau); Android nhận thay đổi thời gian thực (`onConfigUpdated`), web theo khoảng fetch của Story 1.10 (FR-36, FR-61, AD-14, AD-29)
+
+**Given** khoá hợp lệ, giờ máy trong [`announcement_start`, `announcement_end`) (trống = không giới hạn phía đó), Gói của Hộ đang mở khớp `announcement_audience`, và `announcement_id` chưa bị ẩn trên máy này
+**When** mở Home
+**Then** `announcement-banner` hiện dưới Period card và dưới banner đề xuất từ AI (nếu có), trên "Ghi nhanh" (thứ tự của Story 4.15; nút ghi nhanh của Story 4.11 vẫn ở màn đầu ở 360 × 800, cỡ chữ 100%); expanded hai cột: cột trái, cùng vị trí; gồm icon `campaign`, tiêu đề, nội dung, nút CTA `button-text` (chỉ khi có nhãn và route hợp lệ), nút ✕; chữ theo Ngôn ngữ giao diện, bộ `_en` trống thì dùng bộ `_vi` (FR-61, FR-43, UX-DR445, UX-DR448)
+**And** một banner tại một thời điểm, chỉ ở Home; không bao giờ chặn thao tác, không có ở S11, S6, S7 hay màn khác (FR-61)
+
+**Given** `announcement_audience`
+**When** đánh giá
+**Then** `all` → mọi người; `free` → Hộ đang mở ở Gói Miễn phí; `paid` → Hộ có Gói trả phí; Gói đọc qua port Gói của Hộ, P1–P2 luôn Miễn phí (như adapter `ThemeEntitlement`), nên `paid` chưa hiện cho ai trước P3; giá trị lạ → không banner; đổi Hộ → đánh giá lại (FR-33, FR-61, AD-29)
+
+**Given** giá trị Remote Config sai: `announcement_id` không khớp `[a-z0-9_-]{1,40}`, tiêu đề hoặc nội dung trống, tiêu đề > 60, nội dung > 160, nhãn CTA > 24 ký tự, ngày không đọc được hay thiếu múi giờ, start ≥ end
+**When** app đọc
+**Then** không hiện banner (không hiện nửa vời), không crash, ghi một cảnh báo không có nội dung qua `ErrorReporter`; route sai chỉ ẩn nút CTA; văn bản hiện là chữ thường: không HTML, không Markdown, không link tự động, ký tự điều khiển bị bỏ (FR-61, AD-29)
+
+**Given** banner đang hiện
+**When** chạm ✕ (nhãn đọc "Ẩn thông báo")
+**Then** banner biến mất ngay; `announcement_id` vào danh sách đã ẩn trên máy (giữ 20 mã gần nhất [ASSUMPTION]), không đồng bộ giữa các máy [ASSUMPTION]; mã đó không hiện lại trên máy này, mã mới thì hiện; tiêu điểm sang phần kế tiếp ("Ghi nhanh") (FR-61, UX-DR449)
+**And** chạm CTA mở route qua cùng hàm kiểm của AD-29, không tự ẩn banner [ASSUMPTION]
+**And** quá `announcement_end`, hoặc chủ sản phẩm xoá `announcement_id` → banner biến mất khi Home dựng lại hoặc app trở lại foreground
+
+**Given** mất mạng
+**When** mở Home
+**Then** dùng cấu hình Remote Config đã nhận gần nhất và giờ máy; chưa nhận lần nào → mặc định đóng gói, không banner; CTA vẫn mở màn trong app (NFR-1, FR-61)
+
+**Given** banner, flash sale
+**When** `announcement_route` là `/plan?offering=<id>`
+**Then** mã offering của RevenueCat được chuyển nguyên cho màn Gói trả phí khi màn đó có (P3, FR-33): offering có trong RevenueCat → dùng, không có → offering mặc định; story này không thêm RevenueCat, chỉ kiểm và truyền tham số; chỉ `lib/services/impl/` import RevenueCat (FR-33, FR-61, AD-1, AD-29)
+
+**Given** dữ liệu đi ra
+**When** gửi thông báo hay ghi thống kê
+**Then** nội dung giống nhau cho mọi người nhận, không có dữ liệu sổ của ai (số tiền, ghi chú, tên Tài khoản tiền, Danh mục, Quỹ, Hộ); giá Gói trả phí được phép; sự kiện Analytics `announcement_banner_shown` (một lần mỗi mã mỗi phiên), `announcement_banner_dismissed`, `announcement_cta_tapped`, `announcement_push_opened` chỉ mang tham số `announcement_id`, chỉ gửi sau khi đồng ý (AD-17), web không gửi vì không có Analytics (FR-61, AD-15, AD-17, CR-1)
+
+**Given** đăng xuất hoặc xoá tài khoản
+**When** app dọn dữ liệu trên máy
+**Then** Android huỷ topic; web xoá token push (Story 12.3, nên mất cả topic); danh sách đã ẩn giữ lại vì không phải dữ liệu người dùng [ASSUMPTION]; rời Hộ hay đổi Vai trò không đổi topic (AD-15, AD-29)
+
+**Given** banner và hàng S34
+**When** hiển thị ở sáng/tối, mọi chủ đề màu miễn phí, màn 360, cỡ chữ 200%
+**Then** chỉ dùng token sẵn có (`surface-container-low`, `outline-variant`, `primary`, `on-surface`, `on-surface-variant`, `label-lg`, `body-md`); `design_tokens_test` giữ nguyên số token màu và typography; `contrast_test` đạt cho cặp chữ của banner ở mọi chủ đề; chữ xuống dòng, không cắt; vùng chạm ✕ và CTA ≥ 48; trình đọc màn hình đọc banner thành một vùng "Thông báo từ OurMoney. <tiêu đề>. <nội dung>", CTA là nút theo nhãn; banner không phải live region [ASSUMPTION] (UX-DR445, UX-DR449, NFR-11)
+
+**Given** test
+**When** chạy
+**Then** unit test: danh sách cho phép (mọi route hợp lệ, lạ, có scheme/host, query lạ, `offering` sai dạng), đọc và kiểm khoá Remote Config (độ dài, ngày, múi giờ, audience, ngôn ngữ, bộ `_en` trống), quyết định hiện banner với đồng hồ giả (trước, trong, sau khoảng; đã ẩn; Gói), dịch vụ topic qua messaging giả (bật, tắt, đổi ngôn ngữ, đăng xuất), sự kiện Analytics chỉ có `announcement_id`; widget test: banner (hiện, ✕, CTA, sáng/tối, 200%, semantics) và hàng S34 (cho phép, từ chối, bị tắt sau, iPhone chưa thêm vào màn hình chính); test design-md cho `announcement-banner`; golden Home có banner, compact sáng và tối (Windows; Linux ở bước QA); Command test `setAnnouncementTopic` qua `firebase-functions-test` trên Firestore Emulator với messaging Admin giả (chỉ token của chính người gọi, `audit_log` không có token); không test nào gọi FCM, Remote Config hay RevenueCat thật
+**And** automation test (`integration_test`, Emulator, `FeatureFlags` giả có thông báo hợp lệ): Home thấy banner (`takeScreenshot`) → chạm CTA `/book` → Sổ → quay lại → ✕ → banner mất (`takeScreenshot`), khởi động lại vẫn không hiện; messaging giả đưa một lần chạm thông báo có `route=/plan?offering=flash_test` → Home (chưa có màn Gói); bước kiểm tay trong Verification: trên `dev`, gửi tin thử từ Firebase Console tới topic `announcements_vi` và tới token máy thử; app ở nền, đang mở, đã tắt; chạm mở đúng màn; Chrome máy tính nhận Web Push
+
+**Given** sổ tay vận hành
+**When** story xong
+**Then** có `docs/announcements.md` (tiếng Anh như `docs/firebase-environments.md`), ngắn: gửi thông báo đẩy trên Firebase Console › Messaging cho `dev` và `prod` (topic `announcements_vi` / `announcements_en`, kênh Android `announcements`, custom data `announcement_id` và `route`, hẹn giờ, luôn thử trên `dev` trước; gửi trên `prod` do Vuong làm); đặt banner bằng Remote Config (bảng khoá, giới hạn độ dài, định dạng ngày có múi giờ, nhóm nhận, điều kiện nền tảng nếu cần, xuất bản, gỡ); chạy flash sale (tạo offering trong RevenueCat → `announcement_route` `/plan?offering=<id>` và `announcement_audience` `free` → chiến dịch đẩy cùng `announcement_id` và `route` → hết hạn hoặc gỡ; trước P3 `/plan` về Home); quy tắc nội dung (không dữ liệu người dùng, không link ngoài) (FR-61, AD-16, AD-29)
 
 ## Epic 13: Tinh chỉnh theo thói quen
 

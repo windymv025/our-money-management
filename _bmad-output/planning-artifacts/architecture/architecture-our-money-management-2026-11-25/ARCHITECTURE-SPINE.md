@@ -7,8 +7,8 @@ paradigm: 'Ports & Adapters (hexagonal), client offline-first trên cache Firest
 scope: 'App Flutter (Android + web ở P1, iOS ở P3), backend Firebase, hosting Cloudflare; đủ cho P1 và giữ đường cho P2/P3'
 status: final
 created: '2026-11-25'
-updated: '2026-12-07'
-binds: [FR-1..FR-60, NFR-1..NFR-12, CR-1..CR-10]
+updated: '2026-12-08'
+binds: [FR-1..FR-61, NFR-1..NFR-12, CR-1..CR-10]
 sources:
   - ../../prds/prd-our-money-management-2026-11-24/prd.md
   - ../../prds/prd-our-money-management-2026-11-24/addendum.md
@@ -107,7 +107,7 @@ flowchart LR
 
 ### AD-5 — Command phía máy chủ cho thao tác vượt ranh giới tin cậy
 
-- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), CR-1, CR-8, CR-10
+- **Binds:** FR-3, FR-4, FR-6, FR-31, FR-33, FR-34, FR-37..FR-40, FR-47, FR-56 (web), FR-61 (web), CR-1, CR-8, CR-10
 - **Prevents:** nghiệp vụ lọt vào Rules hoặc trigger; tự phong Chủ hộ; hai Chủ hộ khi hai máy offline cùng chuyển quyền; xoá cứng mà máy khác không bao giờ biết.
 - **Rule:**
   - Command là callable hoặc scheduled Cloud Function viết bằng **TypeScript**, tên động từ camelCase, **cần mạng**; giao diện báo "Cần mạng".
@@ -116,7 +116,8 @@ flowchart LR
     - `deleteAccount` (dùng cả trong app lẫn trang web công khai);
     - `recordConsent`;
     - `createMcpToken`, `revokeMcpToken`, `approveMcpAuthorization` (AD-26);
-    - `sendDueReminders` (chạy theo lịch, Web Push).
+    - `sendDueReminders` (chạy theo lịch, Web Push);
+    - `setAnnouncementTopic` (đăng ký/huỷ token Web Push của thiết bị vào topic thông báo chung, AD-29; thêm 08/12/2026).
   - Từ P2–P3 thêm Command cho đồng ý của cha mẹ (CR-8), Gói, thao tác bị giới hạn bởi Gói, và proxy Trợ lý AI.
   - Mọi thay đổi Thành viên đi qua Command.
   - Ngoại lệ: endpoint MCP là HTTP function, không phải callable; nó không ghi sổ, chỉ ghi đề xuất, token, trạng thái OAuth (AD-26).
@@ -259,7 +260,7 @@ flowchart LR
 
 ### AD-15 — Dữ liệu trên máy và dữ liệu đi ra khỏi máy
 
-- **Binds:** FR-1, FR-2, FR-6, FR-22, FR-27..FR-31, FR-41, FR-49, FR-56, FR-57, NFR-8, CR-9
+- **Binds:** FR-1, FR-2, FR-6, FR-22, FR-27..FR-31, FR-41, FR-49, FR-56, FR-57, FR-61, NFR-8, CR-9
 - **Prevents:** dữ liệu kín tới máy người khác qua file, thông báo, báo lỗi hay sao lưu đám mây của Android; dữ liệu Hộ còn trên máy sau khi bị xoá khỏi Hộ.
 - **Rule:**
   - File xuất và nhập (Excel, CSV, JSON, PDF), widget, nhắc cục bộ được tạo **trên máy**, chỉ từ dữ liệu người đó đọc được. JSON dùng tên trường kỹ thuật cố định kèm `schema_version`.
@@ -270,7 +271,7 @@ flowchart LR
   - Khoá app là màn che, **không** phải mã hoá.
   - Khi đăng xuất, bị xoá khỏi Hộ, Hộ bị xoá hoặc xoá tài khoản:
     - dọn cache bằng `terminate` + `clearPersistence`, sau khi outbox của các Hộ khác đã trống;
-    - dọn kho widget, huỷ nhắc cục bộ, xoá token push của thiết bị;
+    - dọn kho widget, huỷ nhắc cục bộ, xoá token push của thiết bị, huỷ topic thông báo chung (AD-29);
     - không bao giờ âm thầm bỏ thay đổi chưa đồng bộ (FR-1).
   - Bản web có lựa chọn "Máy dùng chung" khi đăng nhập: dùng cache bộ nhớ, không ghi offline.
 
@@ -303,7 +304,7 @@ flowchart LR
 - **Prevents:** web mất offline hoặc kẹt bản cũ; trình đọc màn hình phải tự bật; đăng nhập Google hỏng trên Safari; cỡ chữ áp chỗ có chỗ không.
 - **Rule:**
   - Host trên **Cloudflare Workers Static Assets**.
-  - Một service worker tự viết lo cả cache vỏ app lẫn Web Push (gộp phần FCM), gắn phiên bản theo build. Bản mới có hiệu lực ở lần mở sau; `min_app_version` buộc tải lại.
+  - Một service worker tự viết lo cả cache vỏ app lẫn Web Push (gộp phần FCM: nhắc ghi sổ và thông báo chung, AD-29), gắn phiên bản theo build. Bản mới có hiệu lực ở lần mở sau; `min_app_version` buộc tải lại.
   - Đăng nhập Google trên web bằng **popup**.
   - **Bật semantics ngay khi khởi động.**
   - Cỡ chữ trong app (100–200%) áp **một lần ở gốc app** qua `textScaler`.
@@ -440,12 +441,29 @@ flowchart LR
   - Bề mặt ngoài app chỉ hiện nhãn cố định theo ngôn ngữ app; nhãn cho mã native được app ghi vào kho trên máy (cùng kho widget, AD-15) cùng cờ "được ghi" (đã đăng nhập, có Hộ, Vai trò được ghi). Kho này bị dọn khi đăng xuất, rời Hộ, bị xoá khỏi Hộ, xoá tài khoản; lúc đó app gỡ thông báo ghi nhanh và lối tắt động.
   - Thông báo ghi nhanh không phải foreground service (không có việc nền); kênh riêng mức thấp. Receiver `BOOT_COMPLETED`/`MY_PACKAGE_REPLACED` chỉ đọc cờ và nhãn trong kho trên máy để hiện lại thông báo.
   - Test: unit test cho danh sách cho phép và từng cổng của `redirect`; phần native kiểm tay trên máy Android thật (CI không có Android).
+  - Thông báo chung (AD-29) là lối vào ngoài app thứ hai nhưng **không** mở form: nó có danh sách cho phép riêng, đặt cạnh hàm của AD-28 trong `lib/app/`, và đi qua cùng `redirect`.
+
+### AD-29 — Thông báo chung từ OurMoney (FCM topic + banner Remote Config)
+
+- **Binds:** FR-61, FR-33 (route ưu đãi, P3), FR-36, FR-56 (luồng quyền), FR-21
+- **Prevents:** dựng máy chủ hay Command chỉ để gửi tin cho mọi người; thông báo mở URL ngoài app hay một màn tuỳ ý; nội dung từ xa chạy như HTML; tin của `dev` tới người dùng thật; banner tự tạo token màu riêng; RevenueCat lọt ra ngoài `services/impl/`.
+- **Rule:**
+  - **Đẩy:** topic FCM theo Ngôn ngữ giao diện, `announcements_vi` và `announcements_en`; mỗi thiết bị đăng ký đúng một topic, đổi ngôn ngữ thì đổi topic. Topic nằm trong project Firebase của flavor nên `dev` và `prod` tách sẵn. Chủ sản phẩm soạn và hẹn giờ trên Firebase Console › Messaging; không Command nào gửi thông báo chung.
+  - Android: `firebase_messaging` `subscribeToTopic` / `unsubscribeFromTopic` ngay trên máy (không cần quyền thông báo để đăng ký). Kênh `announcements` ("Thông báo chung"), riêng với kênh nhắc và "Ghi nhanh"; `AndroidManifest.xml` đặt `com.google.firebase.messaging.default_notification_channel_id` = `announcements`. Tin tới khi app đang mở được hiện lại bằng `flutter_local_notifications` trên cùng kênh.
+  - Web: SDK JS không đăng ký topic được, nên Command `setAnnouncementTopic` (`deviceId`, `enabled`, `language`) đọc token Web Push từ `users/{uid}/devices/{deviceId}` **của chính người gọi** và gọi Admin SDK; không bao giờ nhận token từ client. Token đổi thì gọi lại. Service worker của AD-18 hiện tin và, khi chạm, chỉ mở đường dẫn **cùng origin**.
+  - Cài đặt "Thông báo từ OurMoney" theo thiết bị, mặc định bật: Android lưu trên máy, web lưu `announcements_enabled` ở `users/{uid}/devices/{deviceId}`. Token Web Push được giữ khi nhắc ghi sổ **hoặc** thông báo chung cần nó. Đăng xuất, xoá tài khoản: huỷ topic (AD-15).
+  - **Banner:** khoá Remote Config đọc qua `FeatureFlags` (có mặc định đóng gói, có trong `remoteconfig.template.json`): `announcement_id` (trống = không banner; `[a-z0-9_-]{1,40}`), `announcement_title_vi|_en` (≤ 60 ký tự), `announcement_body_vi|_en` (≤ 160), `announcement_cta_label_vi|_en` (≤ 24, tuỳ chọn), `announcement_route`, `announcement_start`, `announcement_end` (ISO 8601 có múi giờ, tuỳ chọn), `announcement_audience` (`all` · `free` · `paid`, mặc định `all`). Bộ `_en` trống → dùng bộ `_vi`. Giá trị sai → không banner (route sai chỉ ẩn nút). Văn bản là chữ thường: không HTML, Markdown hay link tự động.
+  - Đã ẩn: danh sách `announcement_id` theo thiết bị, trên máy; không đồng bộ. Nhóm nhận đọc Gói của Hộ đang mở qua port Gói (P1–P2 luôn Miễn phí, như `ThemeEntitlement`).
+  - **Danh sách cho phép** (đẩy: custom data `route`; banner: `announcement_route`): `/home`, `/book`, `/reports`, `/accounts`, `/plan` với tuỳ chọn `offering=<id>` (`[A-Za-z0-9_-]{1,64}`). Thiếu, lạ, có scheme, host hay query khác → `/home`. Một hàm duy nhất trong `lib/app/` kiểm, rồi qua `redirect` của router (cổng như AD-28: S1, S2, S3, S6 phủ). `/plan` chưa có màn (trước P3, FR-33) → `/home`.
+  - **Flash sale:** `offering` là mã offering của RevenueCat, chuyển nguyên cho màn Gói; chỉ adapter trong `services/impl/` dùng nó với SDK RevenueCat (AD-1). Offering không có → offering mặc định.
+  - Dữ liệu đi ra: nội dung giống nhau cho mọi người nhận, không có dữ liệu sổ (AD-15). Analytics (sau đồng ý, AD-17): `announcement_banner_shown`, `announcement_banner_dismissed`, `announcement_cta_tapped`, `announcement_push_opened`, chỉ một tham số `announcement_id`.
+  - Test: unit test cho danh sách cho phép, đọc và kiểm khoá Remote Config, quyết định hiện banner (đồng hồ giả), dịch vụ topic qua messaging giả; Command trên Emulator với messaging Admin giả. Không test nào gọi FCM, Remote Config hay RevenueCat thật.
 
 ## Consistency Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `sync`, `consent` |
+| Thư mục | Cấp trên theo lớp (`presentation/ domain/ data/ services/ app/`). Trong mỗi lớp dùng **cùng bộ tên tính năng**: `auth`, `household`, `accounts`, `categories`, `transactions`, `recurring`, `installments`, `budgets`, `reports`, `book`, `day_notes`, `templates`, `import_export`, `settings`, `reminders`, `widget`, `quick_entry`, `announcements`, `sync`, `consent` |
 | Tên trong Dart | File `snake_case.dart`. Use case là danh từ hoá động từ (`AddTransaction`), một public `call`. Port là `XxxRepository`; adapter là `FirestoreXxxRepository` / `MemoryXxxRepository` |
 | Tên dữ liệu | Collection số nhiều `snake_case`; trường `snake_case`; enum lưu chuỗi `snake_case`; Command `camelCase` động từ; khoá Remote Config `snake_case` |
 | Entity, DTO | Entity bất biến (freezed); sealed cho `kind`, `AccountRef`, trạng thái đồng bộ, `Failure`. DTO và mapper chỉ trong `data/firestore/`, mỗi collection đúng một DTO, giữ trường lạ (AD-20) |
@@ -453,7 +471,7 @@ flowchart LR
 | Lỗi | `Result<T, Failure>`. `Failure`: cần mạng, không đủ quyền, không tìm thấy, xung đột, bị từ chối khi đồng bộ, dữ liệu không hợp lệ, cần đồng ý lại. Thông điệp lấy từ ARB theo loại |
 | Chuỗi, định dạng | ARB/gen-l10n `vi` + `en`. Không viết cứng chuỗi hiển thị. Số và ngày qua `intl` theo ngôn ngữ giao diện, tách khỏi `currency` |
 | Thời gian | `occurred_on` + `occurred_at` (AD-9). `created_at`, `edited_at`, `deleted_at`, `server_updated_at` trên mọi document sổ |
-| Cấu hình | Tính năng, hạn mức, `backend_provider`, `min_app_version` qua `FeatureFlags` (Remote Config). `min_write_schema` ở `config/app` (Firestore, để Rules đọc được) |
+| Cấu hình | Tính năng, hạn mức, `backend_provider`, `min_app_version`, banner thông báo chung (`announcement_*`, AD-29) qua `FeatureFlags` (Remote Config). `min_write_schema` ở `config/app` (Firestore, để Rules đọc được) |
 | Chất lượng | `very_good_analysis`; test domain trên `memory/`; contract test chung cho adapter và `LedgerWriter`; test Rules trên Emulator; golden test component chính; kiểm ở 360 px và cỡ chữ 200% |
 | Bảo mật build | Không secret trong app; secret của Functions nằm trong Secret Manager, mỗi Function một service account quyền tối thiểu; Android dùng `--obfuscate --split-debug-info`; web dùng minify, giữ source map riêng; quét phụ thuộc trong CI |
 
@@ -472,6 +490,7 @@ flowchart LR
 | firebase_crashlytics (Android) / firebase_analytics / firebase_app_check | 6.1.0 / 13.1.0 / 0.5.2 |
 | flutter_local_notifications / home_widget / local_auth | 23.0.4 / 0.10.0 / 3.0.2 |
 | quick_actions (thêm 07/12/2026: lối tắt biểu tượng app, AD-28; kiểm tra pub.dev 07/12/2026) | 1.1.1 |
+| firebase_messaging (thêm 08/12/2026: topic thông báo chung trên Android, token Web Push, AD-29; Story 12.3 hoặc 12.9 thêm, ai làm trước) | cùng dòng FlutterFire với firebase_core 5.2.0; chốt và kiểm pub.dev khi thêm |
 | uuid / decimal / intl / very_good_analysis | 4.6.0 / 3.2.7 / 0.20.3 / 11.0.0 |
 | flex_color_scheme (thêm 05/12/2026: dựng `ThemeData` từ `FlexScheme`, phụ thuộc `material_ui`, chỉ dùng trong `presentation/theme/`) | 9.0.0 |
 | material_symbols_icons / phosphor_flutter (thêm 05/12/2026: icon Rounded toàn app; icon Danh mục duotone, catalog là map hằng trong `presentation/`; Story 4.9: mã Dart của `phosphor_flutter` 2.1.0 không biên dịch với Dart 3.14, nên chỉ dùng gói cho font `PhosphorDuotone` và dựng `IconData` hằng từ mã điểm của gói) | 4.2960.0 / 2.1.0 |
@@ -525,7 +544,7 @@ audit_log/{id}                              nhật ký Command (chỉ máy chủ
 mcp_tokens/{token_id}                       token MCP (chỉ máy chủ ghi; AD-26)
 mcp_oauth_{clients|requests|codes|grants}/{id}   trạng thái OAuth của MCP (chỉ máy chủ ghi; AD-26)
 users/{uid}                                 hồ sơ, ngôn ngữ, cỡ chữ, màn mở đầu, màu Thu/Chi
-users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc theo thiết bị
+users/{uid}/devices/{deviceId}              token Web Push, cài đặt nhắc theo thiết bị, announcements_enabled (web, AD-29)
 users/{uid}/note_suggestions/{id}
 households/{hid}                            tên, owner_uid (bản sao do Command ghi), deleted_at
 households/{hid}/server/plan                Gói (chỉ máy chủ ghi)
@@ -590,10 +609,10 @@ lib/
   services/       interface: auth, error_reporter, analytics, feature_flags, notifications, widget, push
     impl/         Firebase, Crashlytics + interop web, local notifications, home_widget
   l10n/           app_vi.arb, app_en.arb
-web/              service worker (vỏ app + Web Push)
+web/              service worker (vỏ app + Web Push: nhắc, thông báo chung)
 functions/        TypeScript: src/commands/ (createHousehold, redeemInvite, changeRole, removeMember,
                   leaveHousehold, transferOwnership, deleteHousehold, deleteAccount, recordConsent, sendDueReminders,
-                  createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26)
+                  setAnnouncementTopic, createMcpToken, revokeMcpToken, approveMcpAuthorization), src/mcp/ (server, auth, read, propose; HTTP function `mcp`, AD-26)
 firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 ```
 
@@ -618,6 +637,7 @@ firestore.rules · storage.rules · test/rules/   test Rules trên Emulator
 | Ngôn ngữ, định dạng, cỡ chữ (FR-43..FR-45, NFR-11) | `l10n/`, `settings`, gốc app | Conventions, AD-18 |
 | Chủ đề màu (FR-25) | `presentation/theme` + `users/{uid}.theme_scheme` + port `ThemeEntitlement` (adapter P1–P2 luôn Miễn phí) | AD-1, AD-3; P3: AD-5, AD-6 |
 | Cấu hình từ xa (FR-36) | `services/feature_flags` | AD-14 |
+| Thông báo chung: topic FCM, banner Home, route ưu đãi (FR-61) | `announcements`; `firebase_messaging`, `services/feature_flags`, `web/` service worker, Command `setAnnouncementTopic` | AD-29, AD-5, AD-15, AD-17, AD-18 |
 | Quan sát (NFR-8, NFR-10) | `services/error_reporter`, Cloud Monitoring | AD-17, AD-15 |
 | Luồng làm quen (FR-32, P2), Tách Giao dịch (FR-18, P2) | `household`, `transactions` | AD-8, Deferred |
 | Kết nối AI qua MCP (FR-58..FR-60, P1) | HTTP function `mcp` + Command token + use case xác nhận qua LedgerWriter | AD-5, AD-6, AD-20, AD-26 |
