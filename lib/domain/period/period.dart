@@ -116,3 +116,17 @@ CalendarDay weekStartOf(
   );
   return day.addDays(-((day.weekday - weekStartDay) % DateTime.daysPerWeek));
 }
+
+/// The label of [period] (Story 10.1): `YYYY-MM` of the month that holds its
+/// first day. Budgets are stored under it, so changing the period start day
+/// moves the boundaries of a period but not the label of its budgets.
+String periodLabelOf(Period period) {
+  final start = period.start;
+  return '${start.year.toString().padLeft(4, '0')}-'
+      '${start.month.toString().padLeft(2, '0')}';
+}
+
+final RegExp _periodLabel = RegExp(r'^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+/// Whether [label] has the shape of a period label: `YYYY-MM`.
+bool isPeriodLabel(String label) => _periodLabel.hasMatch(label);

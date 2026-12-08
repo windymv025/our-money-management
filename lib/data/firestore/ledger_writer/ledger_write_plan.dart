@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/account_group_dto.dart';
+import 'package:our_money/data/firestore/ledger_writer/budget_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/category_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/history_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/installment_plan_dto.dart';
@@ -11,6 +12,7 @@ import 'package:our_money/data/firestore/ledger_writer/template_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transaction_dto.dart';
 import 'package:our_money/data/firestore/ledger_writer/transfer_side_dto.dart';
 import 'package:our_money/domain/accounts/account.dart';
+import 'package:our_money/domain/budgets/budget.dart';
 import 'package:our_money/domain/core/failure.dart';
 import 'package:our_money/domain/core/ids.dart';
 import 'package:our_money/domain/core/result.dart';
@@ -340,6 +342,7 @@ final class LedgerWritePlanner {
       TemplateChange() => _resolveTemplateChange(change),
       RecurringRuleChange() => _resolveRuleChange(change),
       InstallmentPlanChange() => _resolvePlanChange(change),
+      BudgetChange() => _resolveBudgetChange(change),
       PrivateZoneChange() => _resolveZoneChange(change),
       TransferSideChange() => _resolveSideChange(change),
     };
@@ -566,6 +569,36 @@ final class LedgerWritePlanner {
         documentLookups: [
           baseDocumentLookups + (checksParent || checksReceiver ? 1 : 0),
         ],
+        placement: _Placement(zone: null, accountId: after.id),
+      ),
+    );
+  }
+
+  /// A budget lives in the shared book only (Story 10.1): it must be valid.
+  /// The app creates a budget and updates its limit; there is no restore. An
+  /// update never repoints a budget at another category or period (the ID is
+  /// fixed by them). The rules read no other document.
+  Result<_ResolvedChange, Failure> _resolveBudgetChange(BudgetChange change) {
+    final after = change.after;
+    final before = change.before;
+    if (change.op == WriteOp.restore ||
+        (change.op == WriteOp.update) != (before != null)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (before != null &&
+        (before.id != after.id ||
+            before.categoryId != after.categoryId ||
+            before.periodLabel != after.periodLabel)) {
+      return const Err(InvalidDataFailure());
+    }
+    if (change.op != WriteOp.delete) {
+      if (validateBudget(after) case Err(:final error)) return Err(error);
+    }
+    return Ok(
+      _ResolvedChange(
+        change: change,
+        key: '$budgetsCollection/${after.id}',
+        documentLookups: const [baseDocumentLookups],
         placement: _Placement(zone: null, accountId: after.id),
       ),
     );
@@ -1012,6 +1045,8 @@ final class LedgerWritePlanner {
             changes.add(_writeTemplate(change, resolved, stamp, writes));
           case final RecurringRuleChange change:
             changes.add(_writeRule(change, resolved, stamp, writes));
+          case final BudgetChange change:
+            changes.add(_writeBudget(change, stamp, writes));
           case final InstallmentPlanChange change:
             changes.add(_writePlan(change, stamp, writes));
           case final PrivateZoneChange change:
@@ -1405,6 +1440,35 @@ final class LedgerWritePlanner {
       PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
     );
     return CategoryChange(change.op, before: change.before, after: stamped);
+  }
+
+  /// The `budgets` write of [change]: as for a category, a create sets the
+  /// whole document, an update merges the whole DTO, and a delete changes
+  /// only `deleted_at` and the protocol fields. Budgets have no edit history.
+  BudgetChange _writeBudget(
+    BudgetChange change,
+    WriteStamp stamp,
+    List<PlannedWrite> writes,
+  ) {
+    final editedAt = stamp.editedAt;
+    final stamped = change.after.withDeletedAt(
+      change.op == WriteOp.delete ? editedAt : null,
+    );
+    final path = _path(null, budgetsCollection, stamped.id);
+    final data = switch (change.op) {
+      WriteOp.create => BudgetDto.fromBudget(
+        stamped,
+        stamp: stamp,
+        createdBy: uid,
+        createdAt: editedAt,
+      ).toMap(),
+      WriteOp.update => BudgetDto.fromBudget(stamped, stamp: stamp).toMap(),
+      _ => {LedgerFields.deletedAt: stamped.deletedAt, ...stamp.toMap()},
+    };
+    writes.add(
+      PlannedWrite(path: path, data: data, merge: change.op != WriteOp.create),
+    );
+    return BudgetChange(change.op, before: change.before, after: stamped);
   }
 
   /// The `installment_plans` write of [change]: as for a category, a create

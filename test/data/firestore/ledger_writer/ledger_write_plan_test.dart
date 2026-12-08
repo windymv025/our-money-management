@@ -992,6 +992,68 @@ void main() {
     });
   });
 
+  group('budgets (Story 10.1)', () {
+    final saved = budget('food', '2026-12');
+
+    test('a budget goes to the shared book; create sets the whole document, '
+        'update merges, delete changes only deleted_at', () {
+      final created = _plan([LedgerOperation(BudgetChange.create(saved))])
+          .single;
+      final write = created.writes.single;
+      expect(write.path, '$_book/budgets/${saved.id}');
+      expect(write.merge, isFalse);
+      expect(write.data['category_id'], 'food');
+      expect(write.data['period_label'], '2026-12');
+      expect(write.data['amount'], 5000000);
+      expect(write.data['currency'], 'VND');
+      expect(write.data['created_by'], 'u1');
+      expect(write.data['created_at'], _nowMs);
+      expect(created.lookups, 3);
+
+      final edited = budget('food', '2026-12', amount: vnd(6000000));
+      final update = _plan([
+        LedgerOperation(BudgetChange.update(before: saved, after: edited)),
+      ]).single;
+      expect(update.writes.single.merge, isTrue);
+      expect(update.writes.single.data['amount'], 6000000);
+      expect(update.writes.single.data.containsKey('created_by'), isFalse);
+
+      final deleted = _plan([LedgerOperation(BudgetChange.delete(saved))])
+          .single;
+      expect(deleted.writes.single.data.keys.toSet(), {
+        'deleted_at',
+        ...LedgerFields.protocol,
+      });
+      expect((deleted.changes.single as BudgetChange).after.deletedAt, _nowMs);
+    });
+
+    test(
+      'refuses an amount of 0, a bad label, a restore and a changed pair',
+      () {
+        for (final operations in [
+          [
+            LedgerOperation(
+              BudgetChange.create(budget('food', '2026-12', amount: vnd(0))),
+            ),
+          ],
+          [LedgerOperation(BudgetChange.create(budget('food', '2026-13')))],
+          [LedgerOperation(BudgetChange(WriteOp.restore, after: saved))],
+          [
+            LedgerOperation(
+              BudgetChange.update(
+                before: saved,
+                after: budget('fuel', '2026-12'),
+              ),
+            ),
+          ],
+          [LedgerOperation(BudgetChange(WriteOp.update, after: saved))],
+        ]) {
+          expect(_failureOf(operations), const InvalidDataFailure());
+        }
+      },
+    );
+  });
+
   group('installment plans (Story 7.3)', () {
     final plan = InstallmentPlan(
       id: 'P',

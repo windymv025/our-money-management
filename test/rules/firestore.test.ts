@@ -56,7 +56,6 @@ const JOB = 'delete_household:hh-job';
 const UNMATCHED_DOCUMENTS = [
   // Below users/{uid}: its rule does not reach sub-collections.
   'users/alice/devices/d1',
-  'households/h1/budgets/b1',
   'households/h1/server/plan',
   'config/other',
   'some_collection/some_doc',
