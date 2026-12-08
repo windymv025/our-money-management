@@ -49,8 +49,8 @@ String accountGroupNameErrorMessage(AppLocalizations l10n, NameError error) =>
 /// The buttons of S24 for the top bar (`DestinationPage.actions`, Story
 /// 4.18): for the owner (manage_accounts_and_categories) "+" ("Tạo Tài khoản
 /// tiền", S25) and a menu ⋮ with "Tạo nhóm" and "Sắp xếp"; nothing for
-/// editors and viewers, and nothing while the ledger has no live account
-/// (the empty state has its own button) or while sorting.
+/// editors and viewers, and nothing while sorting (the empty state has its
+/// own button too).
 class MoneyAccountsActions extends ConsumerWidget {
   /// Creates the buttons.
   const new({super.key});

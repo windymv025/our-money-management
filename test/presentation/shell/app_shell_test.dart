@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:our_money/domain/household/household.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/accounts/funds_screen.dart';
 import 'package:our_money/presentation/accounts/money_accounts_screen.dart';
+import 'package:our_money/presentation/book/book_providers.dart';
 import 'package:our_money/presentation/book/book_screen.dart';
 import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
@@ -125,6 +127,28 @@ void main() {
   setUpAll(() async {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
     en = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  testWidgets('leaving the book clears its search; staying keeps it', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      location: '/book',
+      ledger: MemoryLedgerBackend(MemoryLedgerServer()),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    container.read(bookFilterProvider.notifier).setQuery('an');
+
+    await tester.tap(_inBottomNav(find.byIcon(Symbols.menu_book_rounded)));
+    await tester.pumpAndSettle();
+    expect(container.read(bookFilterProvider).hasQuery, isTrue);
+
+    await tester.tap(_inBottomNav(find.byIcon(Symbols.home_rounded)));
+    await tester.pumpAndSettle();
+    expect(container.read(bookFilterProvider).hasQuery, isFalse);
   });
 
   group('compact', () {
