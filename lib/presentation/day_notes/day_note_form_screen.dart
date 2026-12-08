@@ -140,11 +140,16 @@ class _DayNoteFormScreenState extends ConsumerState<DayNoteFormScreen> {
   }
 
   Future<void> _pickDay() async {
+    final current = DateTime(_day.year, _day.month, _day.day);
+    final earliest = DateTime(2000);
+    final latest = DateTime(2100, 12, 31);
+    // A note imported from a file may lie outside the usual range; the
+    // picker asserts when the initial date is outside it.
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(_day.year, _day.month, _day.day),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100, 12, 31),
+      initialDate: current,
+      firstDate: current.isBefore(earliest) ? current : earliest,
+      lastDate: current.isAfter(latest) ? current : latest,
     );
     if (!mounted || picked == null) return;
     setState(() => _day = CalendarDay(picked.year, picked.month, picked.day));

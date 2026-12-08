@@ -402,6 +402,7 @@ class _CalendarCell extends StatelessWidget {
                     )
                   : null,
               child: Stack(
+                alignment: AlignmentDirectional.topCenter,
                 children: [
                   Column(
                     mainAxisSize: MainAxisSize.min,
