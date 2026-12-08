@@ -376,7 +376,7 @@ void main() {
   });
 
   testWidgets('a whole week opens "Ngày" on that week', (tester) async {
-    await _pumpView(tester);
+    await _pumpView(tester, size: tallCompactSize);
 
     await _tapInView(tester, _row(11, 16));
 

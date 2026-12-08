@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
@@ -414,7 +415,7 @@ void main() {
       ('the owner', testHousehold()),
       ('an editor', testHousehold(role: HouseholdRole.editor)),
     ]) {
-      testWidgets('$name: "Ghi nhanh" with Chi and Thu, between "Kỳ này" '
+      testWidgets('$name: "Ghi nhanh" with three buttons, between "Kỳ này" '
           'and "Số dư"', (tester) async {
         await _pumpHome(tester, household: household);
 
@@ -428,73 +429,109 @@ void main() {
         );
         final expense = find.byKey(const ValueKey('quick-record-expense'));
         final income = find.byKey(const ValueKey('quick-record-income'));
-        expect(
-          find.descendant(
-            of: expense,
-            matching: find.text(vi.categoryKindExpense),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: income,
-            matching: find.text(vi.categoryKindIncome),
-          ),
-          findsOneWidget,
-        );
-        expect(tester.getTopLeft(expense).dy, tester.getTopLeft(income).dy);
-        expect(
-          tester.getTopLeft(expense).dx,
-          lessThan(tester.getTopLeft(income).dx),
-        );
-        for (final button in [expense, income]) {
+        final transfer = find.byKey(const ValueKey('quick-record-transfer'));
+        for (final (button, text) in [
+          (expense, vi.quickRecordExpense),
+          (income, vi.quickRecordIncome),
+          (transfer, vi.recordKindTransfer),
+        ]) {
+          expect(
+            find.descendant(of: button, matching: find.text(text)),
+            findsOneWidget,
+          );
           expect(
             tester.getSize(button).height,
-            greaterThanOrEqualTo(quickRecordButtonMinHeight),
+            greaterThanOrEqualTo(RecordButtonTokens.minHeight),
           );
-          final icon = tester.widget<Icon>(
-            find.descendant(of: button, matching: find.byType(Icon)),
-          );
-          expect(icon.size, quickRecordIconSize);
         }
+        // At 360 the three do not fit on one line: the primary alone on
+        // line 1, Thu then Chuyển khoản on line 2.
+        expect(
+          tester.getTopLeft(expense).dy,
+          lessThan(tester.getTopLeft(income).dy),
+        );
+        expect(tester.getTopLeft(income).dy, tester.getTopLeft(transfer).dy);
+        expect(
+          tester.getTopLeft(income).dx,
+          lessThan(tester.getTopLeft(transfer).dx),
+        );
+        // Start-aligned, as wide as the label.
+        expect(tester.getTopLeft(income).dx, tester.getTopLeft(expense).dx);
+        expect(tester.getSize(expense).width, lessThan(200));
+        // Icons: add, add, swap_horiz, 20, in the colour of the label.
+        final icons = [
+          for (final button in [expense, income, transfer])
+            tester.widget<Icon>(
+              find.descendant(of: button, matching: find.byType(Icon)),
+            ),
+        ];
+        expect(icons.map((icon) => icon.icon), [
+          Symbols.add_rounded,
+          Symbols.add_rounded,
+          Symbols.swap_horiz_rounded,
+        ]);
         final colors = AppColors.defaultLight;
+        expect(icons[0].size, RecordButtonTokens.iconSize);
+        expect(icons[0].color, colors.onPrimary);
+        expect(icons[1].color, colors.primary);
+        expect(icons[2].color, colors.primary);
+        // No shared panel, gradient or arrows.
         expect(
-          tester
-              .widget<Icon>(
-                find.descendant(of: expense, matching: find.byType(Icon)),
-              )
-              .color,
-          colors.expenseText,
+          find.descendant(
+            of: find.byType(QuickRecordPanel),
+            matching: find.byType(DecoratedBox),
+          ),
+          findsNothing,
         );
-        expect(
-          tester
-              .widget<Icon>(
-                find.descendant(of: income, matching: find.byType(Icon)),
-              )
-              .color,
-          colors.incomeText,
+        for (final arrow in [
+          Symbols.arrow_upward_rounded,
+          Symbols.arrow_downward_rounded,
+        ]) {
+          expect(
+            find.descendant(
+              of: find.byType(QuickRecordPanel),
+              matching: find.byIcon(arrow),
+            ),
+            findsNothing,
+          );
+        }
+        // The primary has the primary fill; the secondary ones none, with a
+        // 1px outline border.
+        Material materialOf(Finder button) => tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)).first,
         );
+        expect(materialOf(expense).color, colors.primary);
+        for (final button in [income, transfer]) {
+          final material = materialOf(button);
+          expect(material.color, Colors.transparent);
+          final side = (material.shape! as RoundedRectangleBorder).side;
+          expect(side.color, colors.outline);
+          expect(side.width, 1);
+        }
         final label = tester.widget<Text>(
           find.descendant(
             of: expense,
-            matching: find.text(vi.categoryKindExpense),
+            matching: find.text(vi.quickRecordExpense),
           ),
         );
-        expect(label.style?.fontSize, AppTypography.labelMd.fontSize);
-        final panel = tester.widget<DecoratedBox>(
-          find
-              .descendant(
-                of: find.byType(QuickRecordPanel),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
-        );
-        final gradient =
-            (panel.decoration as BoxDecoration).gradient! as LinearGradient;
-        expect(gradient.colors, [
-          colors.surfaceContainerLow,
-          colors.surfaceContainerHigh,
-        ]);
+        expect(label.style?.fontSize, AppTypography.labelLg.fontSize);
+      });
+
+      testWidgets('$name: the buttons read "Ghi khoản chi", "Ghi khoản thu" '
+          'and "Ghi Chuyển khoản" as buttons', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pumpHome(tester, household: household);
+        for (final (key, label) in [
+          ('quick-record-expense', vi.quickRecordExpenseSemantics),
+          ('quick-record-income', vi.quickRecordIncomeSemantics),
+          ('quick-record-transfer', vi.quickRecordTransferSemantics),
+        ]) {
+          final data = tester.getSemantics(find.byKey(ValueKey(key)));
+          expect(data.label, label);
+          expect(data.flagsCollection.isButton, isTrue);
+          expect(data.flagsCollection.isSelected, ui.Tristate.none);
+        }
+        semantics.dispose();
       });
     }
 
@@ -522,8 +559,9 @@ void main() {
       ('the owner', testHousehold()),
       ('an editor', testHousehold(role: HouseholdRole.editor)),
     ]) {
-      testWidgets('$name: the third button, after Thu, with the neutral '
-          'swap icon', (tester) async {
+      testWidgets('$name: the third button, after Thu, with the swap icon', (
+        tester,
+      ) async {
         await _pumpHome(tester, household: household);
         final income = find.byKey(const ValueKey('quick-record-income'));
         final transfer = find.byKey(const ValueKey('quick-record-transfer'));
@@ -539,19 +577,33 @@ void main() {
           tester.getTopLeft(transfer).dx,
           greaterThan(tester.getTopLeft(income).dx),
         );
-        expect(
-          tester.getSize(transfer).height,
-          greaterThanOrEqualTo(quickRecordButtonMinHeight),
-        );
         final icon = tester.widget<Icon>(
           find.descendant(of: transfer, matching: find.byType(Icon)),
         );
         expect(icon.icon, Symbols.swap_horiz_rounded);
-        expect(icon.size, quickRecordIconSize);
-        expect(icon.color, AppColors.defaultLight.transfer);
+        expect(icon.size, RecordButtonTokens.iconSize);
+        expect(icon.color, AppColors.defaultLight.primary);
         // Opening S11 on the transfer tab: record_transfer_test.dart.
       });
     }
+
+    testWidgets('wide content: the three buttons on one line, start-aligned, '
+        'not stretched', (tester) async {
+      await _pumpHome(tester, size: expandedSize);
+      final expense = find.byKey(const ValueKey('quick-record-expense'));
+      final income = find.byKey(const ValueKey('quick-record-income'));
+      final transfer = find.byKey(const ValueKey('quick-record-transfer'));
+      expect(tester.getTopLeft(expense).dy, tester.getTopLeft(income).dy);
+      expect(tester.getTopLeft(income).dy, tester.getTopLeft(transfer).dy);
+      expect(
+        tester.getTopLeft(expense).dx,
+        lessThan(tester.getTopLeft(income).dx),
+      );
+      expect(
+        tester.getTopRight(transfer).dx - tester.getTopLeft(expense).dx,
+        lessThan(500),
+      );
+    });
 
     testWidgets('200% text at 360, in both languages: the three buttons do '
         'not overflow', (tester) async {

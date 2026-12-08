@@ -195,8 +195,12 @@ String _rangeLabel(WidgetTester tester) =>
     tester.widget<Text>(_key('account-detail-range-label')).data!;
 
 Future<void> _tapShown(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
+  // Scrolls only when it cannot be tapped where it is: scrolling a visible
+  // button under the top bar would hide it.
+  if (finder.hitTestable().evaluate().isEmpty) {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -293,16 +297,59 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a tap on a day heading opens S11 with that day and this '
+      'account (Story 4.12)', (tester) async {
+    final router = await _pump(tester);
+
+    await tester.tap(find.byType(DayGroupHeader).first);
+    await tester.pumpAndSettle();
+
+    expect(
+      router.state.uri.toString(),
+      '/transaction/new/expense?date=${bookToday.iso}&account=$bookWalletId',
+    );
+    expect(find.byType(RecordFormScreen), findsOneWidget);
+    expect(find.text('Ví'), findsWidgets);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordFormScreen), findsNothing);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'day-heading');
+  });
+
+  testWidgets('a viewer has plain day headings on S26', (tester) async {
+    await _pump(tester, role: HouseholdRole.viewer);
+
+    expect(find.byType(DayGroupHeader), findsWidgets);
+    expect(find.byKey(const ValueKey('day-heading-add')), findsNothing);
+  });
+
+  testWidgets('the heading of a day shows the closing balance and the '
+      'in / out of the account', (tester) async {
+    await _pump(tester);
+
+    expect(
+      find.byKey(ValueKey('account-detail-day-closing-${bookToday.iso}')),
+      findsOneWidget,
+    );
+    final heading = tester.widget<DayGroupHeader>(
+      find.byType(DayGroupHeader).first,
+    );
+    expect(heading.account, isTrue);
+    expect(heading.closingBalance, 1051700);
+  });
+
   testWidgets('a day heading reads as one sentence', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
 
-    final heading = dayHeadingText(
+    final heading = daySpokenHeading(
       vi,
       AppLanguage.vi,
       bookToday,
       today: bookToday,
     );
+    expect(heading, 'Thứ Ba, 24/11/2026, hôm nay');
     expect(
       find.bySemanticsLabel(
         vi.accountDetailRowSpoken(
@@ -563,6 +610,20 @@ void main() {
       expect(find.text(vi.creditCardDebtNone), findsOneWidget);
       expect(find.text(vi.creditCardDebtExplain), findsNothing);
     });
+
+    testWidgets('golden: S27 compact, light', (tester) async {
+      await _pump(
+        tester,
+        location: '/household/accounts/visa',
+        server: cardServer(),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/${Platform.operatingSystem}/credit_card_detail_compact.png',
+        ),
+      );
+    }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
   });
 
   group('Trả góp đang chạy (Story 7.3)', () {
@@ -1016,6 +1077,16 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile(
         'goldens/${Platform.operatingSystem}/account_detail_compact.png',
+      ),
+    );
+  }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));
+
+  testWidgets('golden: S26 expanded, light', (tester) async {
+    await _pump(tester, size: expandedSize);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(
+        'goldens/${Platform.operatingSystem}/account_detail_expanded.png',
       ),
     );
   }, skip: !_goldenPlatforms.contains(Platform.operatingSystem));

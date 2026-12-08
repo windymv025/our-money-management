@@ -9,6 +9,7 @@ import 'package:our_money/domain/auth/auth_user.dart';
 import 'package:our_money/domain/categories/category.dart' show CategoryKind;
 import 'package:our_money/domain/consent/consent.dart';
 import 'package:our_money/domain/household/invite.dart' show inviteLinkSegment;
+import 'package:our_money/domain/period/calendar_day.dart';
 import 'package:our_money/domain/transactions/transaction.dart'
     show TransactionKind;
 import 'package:our_money/presentation/accounts/account_detail_screen.dart';
@@ -272,24 +273,38 @@ abstract final class AppRoutes {
   /// With [fromAccountId], [toAccountId] and [amountMinor] (Story 7.2, paying
   /// a credit card) the transfer starts with those sides and that amount in
   /// minor units: `?from=<id>&to=<id>&amount=<minor>`.
+  ///
+  /// With [date] (a day heading, Story 4.12) the form starts on that day,
+  /// `?date=YYYY-MM-DD`; with [accountId] (money account details) it starts
+  /// with that account, `?account=<id>`. Both are in-app only.
   static String newTransaction(
     TransactionKind kind, {
     String? templateId,
     String? fromAccountId,
     String? toAccountId,
     int? amountMinor,
+    CalendarDay? date,
+    String? accountId,
   }) {
     final query = <String, String>{
       transactionTemplateParameter: ?templateId,
       transactionFromParameter: ?fromAccountId,
       transactionToParameter: ?toAccountId,
       if (amountMinor != null) transactionAmountParameter: '$amountMinor',
+      if (date != null) transactionDateParameter: date.iso,
+      transactionAccountParameter: ?accountId,
     };
     return Uri(
       path: '/transaction/new/${kind.wireName}',
       queryParameters: query.isEmpty ? null : query,
     ).toString();
   }
+
+  /// Query parameter of the day S11 starts on (Story 4.12).
+  static const String transactionDateParameter = 'date';
+
+  /// Query parameter of the account S11 starts with (Story 4.12).
+  static const String transactionAccountParameter = 'account';
 
   /// Query parameter of the source account S11 starts a transfer with.
   static const String transactionFromParameter = 'from';
@@ -567,6 +582,11 @@ List<RouteBase> appRoutes() => [
       templateId:
           state.uri.queryParameters[AppRoutes.transactionTemplateParameter],
       transferPrefill: _transferPrefillOf(state.uri.queryParameters),
+      date: calendarDayOfQuery(
+        state.uri.queryParameters[AppRoutes.transactionDateParameter],
+      ),
+      accountId:
+          state.uri.queryParameters[AppRoutes.transactionAccountParameter],
     ),
   ),
   GoRoute(
@@ -622,7 +642,10 @@ List<RouteBase> appRoutes() => [
                   _ => null,
                 },
                 actions: switch (tab) {
-                  AppDestination.book => const [BookMoreMenu()],
+                  AppDestination.book => const [
+                    BookMoreMenu(),
+                    BookHeaderActions(),
+                  ],
                   AppDestination.reports => const [ReportsExportButton()],
                   _ => null,
                 },
@@ -977,6 +1000,11 @@ GoRouter router(Ref ref) {
   });
   return router;
 }
+
+/// The day of the `date` query of S11 (Story 4.12): `YYYY-MM-DD` of a real
+/// day, otherwise `null` (the form then opens as usual).
+CalendarDay? calendarDayOfQuery(String? value) =>
+    value == null ? null : CalendarDay.tryParse(value);
 
 /// The transfer prefill of the query of S11 (Story 7.2), or `null` when it
 /// names no account and no amount.

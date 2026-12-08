@@ -463,9 +463,9 @@ void main() {
             .color,
         Colors.transparent,
       );
-      // The household switcher, the eight items and the account menu button
-      // of the footer.
-      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(10));
+      // The household switcher, "+ Ghi giao dịch", the eight items and the
+      // account menu button of the footer.
+      expect(_inSidebar(find.byType(FocusRing)), findsNWidgets(11));
     });
 
     testWidgets('page has the destination heading and margin 32', (

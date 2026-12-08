@@ -209,6 +209,7 @@ Future<GoRouter> pumpBook(
   HouseholdRole role = HouseholdRole.owner,
   Locale locale = const Locale('vi'),
   double textScale = 1,
+  Brightness brightness = Brightness.light,
   MemoryPendingChangesRepository? pending,
   HouseholdMembersRepository? members,
   FakeHouseholdRepository? households,
@@ -221,6 +222,7 @@ Future<GoRouter> pumpBook(
   size: size,
   locale: locale,
   textScale: textScale,
+  brightness: brightness,
   households:
       households ?? FakeHouseholdRepository.owner(testHousehold(role: role)),
   pendingChanges: pending,

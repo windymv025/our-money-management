@@ -129,7 +129,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final pending = MemoryPendingChangesRepository()
       ..setPendingIds(testHouseholdId, {'tx-chi'});
-    await pumpBook(tester, pending: pending);
+    await pumpBook(tester, size: tallCompactSize, pending: pending);
 
     expect(
       _spoken(tester, 'tx-chi'),
@@ -429,7 +429,7 @@ void main() {
   });
 
   testWidgets('a quick double tap opens S12 once', (tester) async {
-    final router = await pumpBook(tester);
+    final router = await pumpBook(tester, size: tallCompactSize);
 
     await tester.tap(bookRow('tx-chi'));
     await tester.tap(bookRow('tx-chi'));
