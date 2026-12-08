@@ -39,7 +39,7 @@ enum ReportsPrimaryTab {
   /// "Báo cáo": the breakdowns.
   report,
 
-  /// "Xu hướng": not available yet (Story 10.3).
+  /// "Xu hướng": Thu, Chi and Còn lại over 6 periods (Story 10.3).
   trend,
 
   /// "Ngân sách" (Story 10.1).

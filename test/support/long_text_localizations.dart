@@ -605,8 +605,36 @@ class LongTextLocalizations implements AppLocalizations {
       lengthened(_base.reportsTabSelectedSpoken(name, index, count));
 
   @override
-  String reportsTabUnavailableSpoken(String name, int index, int count) =>
-      lengthened(_base.reportsTabUnavailableSpoken(name, index, count));
+  String trendTitleCategory(String category) =>
+      lengthened(_base.trendTitleCategory(category));
+
+  @override
+  String trendSummaryHighestExpense(String start, String end, String amount) =>
+      lengthened(_base.trendSummaryHighestExpense(start, end, amount));
+
+  @override
+  String trendSummaryHighestIncome(String start, String end, String amount) =>
+      lengthened(_base.trendSummaryHighestIncome(start, end, amount));
+
+  @override
+  String trendRowSpoken(
+    String period,
+    String income,
+    String expense,
+    String remaining,
+  ) => lengthened(_base.trendRowSpoken(period, income, expense, remaining));
+
+  @override
+  String trendRemoveFilter(String category) =>
+      lengthened(_base.trendRemoveFilter(category));
+
+  @override
+  String trendViewCategorySpoken(String category) =>
+      lengthened(_base.trendViewCategorySpoken(category));
+
+  @override
+  String trendWindowRange(String start, String end) =>
+      lengthened(_base.trendWindowRange(start, end));
 
   @override
   String reportsTabAvailableSpoken(String name, int index, int count) =>

@@ -10089,7 +10089,8 @@ Future<void> _accountKinds(
 
 /// Story 10.1: the budget tab of the reports. The owner taps "Sửa Ngân
 /// sách", picks an expense category, types a limit and saves; the tab shows
-/// it, and the server has `budgets/{budgetId(category, period label)}`.
+/// it, and the server has `budgets/{budgetId(category, period label)}`; then
+/// the trend tab (Story 10.3).
 Future<void> _budgets(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding,
@@ -10193,6 +10194,18 @@ Future<void> _budgets(
   expect(find.byKey(ValueKey('budget-bar-$categoryId-status')), findsOneWidget);
   expect(find.byKey(const ValueKey('budget-summary')), findsOneWidget);
   await takeScreenshot(binding, tester, '28d-budget-bar');
+
+  // 6. Story 10.3: "Xu hướng" shows Thu, Chi and Còn lại over 6 periods; the
+  // table has a row per period.
+  await _tap(tester, find.byKey(const ValueKey('reports-tab-trend')));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('trend-tab')));
+  expect(find.byKey(const ValueKey('trend-bars')), findsOneWidget);
+  expect(find.byKey(const ValueKey('trend-summary')), findsOneWidget);
+  await takeScreenshot(binding, tester, '28e-trend-tab');
+  await _tap(tester, find.byKey(const ValueKey('trend-toggle')));
+  expect(find.byKey(const ValueKey('trend-table')), findsOneWidget);
+  expect(find.byKey(ValueKey('trend-row-$label')), findsOneWidget);
+  await _tap(tester, find.byKey(const ValueKey('trend-toggle')));
 
   // The reports open on "Báo cáo" again for the steps that follow.
   await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));

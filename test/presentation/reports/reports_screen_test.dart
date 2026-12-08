@@ -151,8 +151,8 @@ void main() {
     vi = await AppLocalizations.delegate.load(const Locale('vi'));
   });
 
-  testWidgets('first open: "Báo cáo" selected, the other two dimmed and not '
-      'tappable, the current period, "Tóm tắt" with the card and its two '
+  testWidgets('first open: "Báo cáo" selected, the other two tappable, the '
+      'current period, "Tóm tắt" with the card and its two '
       'scope lines, the adjustments switch off, then the four breakdown tabs '
       'and Danh mục · Chi with the chart and the rows', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -162,13 +162,13 @@ void main() {
       tester.getSemantics(find.byKey(const ValueKey('reports-tab-report'))),
       isSemantics(label: 'Báo cáo, tab 1 trên 3, đã chọn', isSelected: true),
     );
-    // Story 10.1: "Ngân sách" can be tapped, "Xu hướng" is still dimmed.
+    // Stories 10.1 and 10.3: "Xu hướng" and "Ngân sách" can be tapped.
     expect(
       tester.getSemantics(find.byKey(const ValueKey('reports-tab-trend'))),
       isSemantics(
-        label: 'Xu hướng, tab 2 trên 3, chưa dùng được',
+        label: 'Xu hướng, tab 2 trên 3',
         isSelected: false,
-        hasTapAction: false,
+        hasTapAction: true,
       ),
     );
     expect(
@@ -505,7 +505,7 @@ void main() {
   });
 
   testWidgets('"Ngân sách" opens the budget tab, "Báo cáo" brings the reports '
-      'back with the range the user chose; "Xu hướng" does nothing', (
+      'back with the range the user chose; "Xu hướng" opens the trend', (
     tester,
   ) async {
     await _pump(tester);
@@ -526,7 +526,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('reports-tab-trend')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('budget-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('budget-tab')), findsNothing);
+    expect(find.byKey(const ValueKey('trend-tab')), findsOneWidget);
 
     await _tap(tester, find.byKey(const ValueKey('reports-tab-report')));
     expect(find.byKey(const ValueKey('budget-tab')), findsNothing);
@@ -543,7 +544,7 @@ void main() {
       tester
           .getSemantics(find.byKey(const ValueKey('reports-tab-trend')))
           .label,
-      'Trends, tab 2 of 3, not available yet',
+      'Trends, tab 2 of 3',
     );
     expect(
       tester.getSemantics(_row(bookFoodId)).label,

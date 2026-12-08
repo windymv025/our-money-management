@@ -26,6 +26,8 @@ import 'package:our_money/presentation/reports/category_chart.dart';
 import 'package:our_money/presentation/reports/fund_flow_list.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
 import 'package:our_money/presentation/reports/share_list.dart';
+import 'package:our_money/presentation/reports/trend_providers.dart';
+import 'package:our_money/presentation/reports/trend_tab.dart';
 import 'package:our_money/presentation/shell/app_destination.dart';
 import 'package:our_money/presentation/shell/window_class.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -80,7 +82,7 @@ String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
 /// scroll view, from the top:
 ///
 /// - the `primary-tabs` Báo cáo · Xu hướng · Ngân sách, "Báo cáo" selected;
-///   the other two dimmed, not tappable (Epic 10);
+///   the other two switch the content (Epic 10);
 /// - its own [ReportRangeSelector] (apart from the book's range);
 /// - "Tóm tắt" and the [PeriodCard] of the range: Thu, Chi, Còn lại ("Còn
 ///   lại trong Kỳ" for a period) and its two scope lines, and a third one,
@@ -164,6 +166,20 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     }
     if (!view.loaded) return scroll(const [BookSkeleton()]);
     final primary = ref.watch(reportsPrimaryProvider);
+    if (primary == ReportsPrimaryTab.trend) {
+      return scroll([
+        _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
+        const SizedBox(height: AppSpacing.spaceLg),
+        TrendTab(
+          adjustments: _AdjustmentsSwitch(
+            value: view.excludeAdjustments,
+            onChanged: ref
+                .read(reportsSelectionProvider.notifier)
+                .setExcludeAdjustments,
+          ),
+        ),
+      ]);
+    }
     if (primary == ReportsPrimaryTab.budget) {
       return scroll([
         _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
@@ -262,6 +278,10 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
             heading: heading,
             emptyText: emptyText,
             resetKey: (view.range, view.categoryKind),
+            onTrend: (id) {
+              ref.read(reportsTrendCategoryProvider.notifier).select(id);
+              _selectPrimary(ReportsPrimaryTab.trend);
+            },
           ),
         ];
       case ReportsTab.account:
@@ -430,10 +450,8 @@ class _Heading extends StatelessWidget {
 /// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in
 /// a row at least 48 tall, a thin `outline-variant` line under it. The
 /// [selected] tab is bold, with a [primaryTabIndicatorHeight] `primary` bar
-/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". "Báo cáo" and
-/// "Ngân sách" can be tapped to switch ([onSelect]); "Xu hướng" is dimmed and
-/// not tappable until Story 10.3, read "Xu hướng, tab 2 trên 3, chưa dùng
-/// được".
+/// under its name, read "Báo cáo, tab 1 trên 3, đã chọn". The other tabs can
+/// be tapped to switch ([onSelect]), read "Xu hướng, tab 2 trên 3".
 class _PrimaryTabs extends StatelessWidget {
   const new({required this.selected, required this.onSelect});
 
@@ -463,18 +481,9 @@ class _PrimaryTabs extends StatelessWidget {
                   key: ValueKey('reports-tab-$id'),
                   name: name,
                   selected: tab == selected,
-                  available: tab != ReportsPrimaryTab.trend,
-                  onTap: tab == ReportsPrimaryTab.trend || tab == selected
-                      ? null
-                      : () => onSelect(tab),
+                  onTap: tab == selected ? null : () => onSelect(tab),
                   spoken: tab == selected
                       ? l10n.reportsTabSelectedSpoken(
-                          name,
-                          index + 1,
-                          tabs.length,
-                        )
-                      : tab == ReportsPrimaryTab.trend
-                      ? l10n.reportsTabUnavailableSpoken(
                           name,
                           index + 1,
                           tabs.length,
@@ -498,7 +507,6 @@ class _PrimaryTab extends StatelessWidget {
     super.key,
     required this.name,
     required this.selected,
-    required this.available,
     required this.onTap,
     required this.spoken,
   });
@@ -506,11 +514,7 @@ class _PrimaryTab extends StatelessWidget {
   final String name;
   final bool selected;
 
-  /// Whether the tab can be used at all; one that cannot is dimmed.
-  final bool available;
-
-  /// Switches to the tab; `null` for the selected tab and one that cannot be
-  /// used.
+  /// Switches to the tab; `null` for the selected tab.
   final VoidCallback? onTap;
   final String spoken;
 
@@ -531,54 +535,51 @@ class _PrimaryTab extends StatelessWidget {
       label: spoken,
       onTap: onTap,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: available ? 1 : 0.5,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTouchTarget,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceXs,
-                    vertical: AppSpacing.spaceSmMd,
-                  ),
-                  child: selected
-                      ? IntrinsicWidth(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              text,
-                              const SizedBox(height: AppSpacing.spaceXs),
-                              DecoratedBox(
-                                key: const ValueKey('reports-tab-indicator'),
-                                decoration: BoxDecoration(
-                                  color: colors.primary,
-                                  borderRadius: const BorderRadius.all(
-                                    Radius.circular(AppRadius.full),
-                                  ),
-                                ),
-                                child: const SizedBox(
-                                  height: primaryTabIndicatorHeight,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.spaceXs,
+                  vertical: AppSpacing.spaceSmMd,
+                ),
+                child: selected
+                    ? IntrinsicWidth(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            text,
+                            const SizedBox(height: AppSpacing.spaceXs),
+                            DecoratedBox(
+                              key: const ValueKey('reports-tab-indicator'),
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(AppRadius.full),
                                 ),
                               ),
-                            ],
-                          ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.only(
-                            bottom:
-                                AppSpacing.spaceXs + primaryTabIndicatorHeight,
-                          ),
-                          child: text,
+                              child: const SizedBox(
+                                height: primaryTabIndicatorHeight,
+                              ),
+                            ),
+                          ],
                         ),
-                ),
-              ],
-            ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.only(
+                          bottom:
+                              AppSpacing.spaceXs + primaryTabIndicatorHeight,
+                        ),
+                        child: text,
+                      ),
+              ),
+            ],
           ),
         ),
       ),

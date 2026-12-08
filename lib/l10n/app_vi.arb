@@ -4117,24 +4117,6 @@
       }
     }
   },
-  "reportsTabUnavailableSpoken": "{name}, tab {index} trên {count}, chưa dùng được",
-  "@reportsTabUnavailableSpoken": {
-    "description": "What a screen reader says for a top tab of Reports that cannot be used yet (\"Xu hướng, tab 2 trên 3, chưa dùng được\").",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Xu hướng"
-      },
-      "index": {
-        "type": "int",
-        "example": "2"
-      },
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "reportsBreakdownLabel": "Báo cáo theo",
   "@reportsBreakdownLabel": {
     "description": "What a screen reader says for the group of breakdown tabs of Reports (Danh mục · Tài khoản tiền · Quỹ · Người tạo)."
@@ -6651,5 +6633,139 @@
   "budgetPeriodNext": "Kỳ sau",
   "@budgetPeriodNext": {
     "description": "Tooltip of the button to the budget period after."
+  },
+  "trendTitle": "Thu, Chi và Còn lại theo Kỳ",
+  "@trendTitle": {
+    "description": "Title of the trend chart of Reports."
+  },
+  "trendTitleCategory": "{category} theo Kỳ",
+  "@trendTitleCategory": {
+    "description": "Title of the trend chart filtered to one category.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendSummaryHighestExpense": "Chi cao nhất: {start} – {end}, {amount}",
+  "@trendSummaryHighestExpense": {
+    "description": "Text summary of the trend: the period with the largest expense.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/08"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/09"
+      },
+      "amount": {
+        "type": "String",
+        "example": "27.900.000 ₫"
+      }
+    }
+  },
+  "trendSummaryHighestIncome": "Thu cao nhất: {start} – {end}, {amount}",
+  "@trendSummaryHighestIncome": {
+    "description": "Text summary of the trend: the period with the largest income.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/08"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/09"
+      },
+      "amount": {
+        "type": "String",
+        "example": "27.900.000 ₫"
+      }
+    }
+  },
+  "trendSummaryNoExpense": "Không có khoản chi trong 6 Kỳ này",
+  "@trendSummaryNoExpense": {
+    "description": "Text summary of the trend when no period has an expense."
+  },
+  "trendSummaryNoIncome": "Không có khoản thu trong 6 Kỳ này",
+  "@trendSummaryNoIncome": {
+    "description": "Text summary of the trend when no period has an income."
+  },
+  "trendLegendIncome": "Thu",
+  "@trendLegendIncome": {
+    "description": "Legend of the trend chart: income bars."
+  },
+  "trendLegendExpense": "Chi",
+  "@trendLegendExpense": {
+    "description": "Legend of the trend chart: expense bars."
+  },
+  "trendLegendRemaining": "Còn lại",
+  "@trendLegendRemaining": {
+    "description": "Legend of the trend chart: the remaining line."
+  },
+  "trendTablePeriod": "Kỳ",
+  "@trendTablePeriod": {
+    "description": "First column heading of the trend table."
+  },
+  "trendRowSpoken": "{period}: Thu {income}, Chi {expense}, Còn lại {remaining}",
+  "@trendRowSpoken": {
+    "description": "What a screen reader says for a row of the trend table.",
+    "placeholders": {
+      "period": {
+        "type": "String",
+        "example": "05/08 – 04/09"
+      },
+      "income": {
+        "type": "String",
+        "example": "5.000.000 đồng"
+      },
+      "expense": {
+        "type": "String",
+        "example": "3.000.000 đồng"
+      },
+      "remaining": {
+        "type": "String",
+        "example": "2.000.000 đồng"
+      }
+    }
+  },
+  "trendRemoveFilter": "Bỏ lọc {category}",
+  "@trendRemoveFilter": {
+    "description": "Tooltip of the cross on the category chip of the trend tab.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendViewCategory": "Xem xu hướng",
+  "@trendViewCategory": {
+    "description": "Button under a category row of Reports that opens its trend."
+  },
+  "trendViewCategorySpoken": "Xem xu hướng của {category}",
+  "@trendViewCategorySpoken": {
+    "description": "What a screen reader says for the button that opens the trend of a category.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Ăn uống"
+      }
+    }
+  },
+  "trendWindowRange": "{start} – {end}",
+  "@trendWindowRange": {
+    "description": "Two days with a dash between: the days of a period or of the whole window of the trend.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "05/07/2026"
+      },
+      "end": {
+        "type": "String",
+        "example": "04/01/2027"
+      }
+    }
   }
 }
