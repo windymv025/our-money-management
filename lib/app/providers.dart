@@ -48,6 +48,7 @@ import 'package:our_money/domain/sync/sync_issues.dart'
     show syncReview;
 import 'package:our_money/domain/sync/sync_issues.dart' hide syncReview;
 import 'package:our_money/domain/templates/template_use_cases.dart';
+import 'package:our_money/domain/transactions/bulk_edit.dart';
 import 'package:our_money/domain/transactions/note_suggestion_harvester.dart';
 import 'package:our_money/domain/transactions/note_suggestion_repository.dart';
 import 'package:our_money/domain/transactions/note_suggestions.dart';
@@ -995,6 +996,18 @@ TransactionUseCases? transactionUseCases(Ref ref) {
     membershipId: ref.watch(
       ledgerScopeProvider.select((scope) => scope?.membershipId),
     ),
+    uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
+  );
+}
+
+/// The bulk edit use case (Story 11.2) on the [ledgerWriterProvider] for the
+/// user of the [ledgerScopeProvider]: `null` while there is no writer.
+@Riverpod(keepAlive: true)
+BulkEditTransactions? bulkEditTransactions(Ref ref) {
+  final writer = ref.watch(ledgerWriterProvider);
+  if (writer == null) return null;
+  return BulkEditTransactions(
+    writer,
     uid: ref.watch(ledgerScopeProvider.select((scope) => scope?.uid)),
   );
 }

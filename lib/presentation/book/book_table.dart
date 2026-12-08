@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_labels.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/open_transaction_detail.dart';
 import 'package:our_money/presentation/book/row_focus.dart';
 import 'package:our_money/presentation/book/transaction_row.dart';
@@ -31,6 +33,9 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 /// Loại, Danh mục, Tài khoản tiền, Ghi chú, Người tạo. Wider tables share
 /// the extra width out in the same proportions.
 const List<double> bookTableColumnMinWidths = [104, 152, 170, 200, 200, 120];
+
+/// Width of the checkbox column of a member who may record (Story 11.2).
+const double bookTableCheckboxWidth = 48;
 
 /// Width of the "Số tiền" column, which stays on the right edge.
 const double bookTableAmountWidth = 152;
@@ -139,6 +144,12 @@ class LinkedScrollGroup {
 /// closing it gives the focus back to the table on that row. The focused
 /// row follows its transaction when rows come or go above it. Each row
 /// reads the sentence of a `transaction-row` ([BookLabels.spokenSentence]).
+///
+/// For a member who may record, a checkbox column (Story 11.2) starts each
+/// row: clicking it, or Space on the focused row, chooses the transaction and
+/// puts the book in selection mode, which lasts while something is chosen.
+/// A row with another member's private fund has its box off, but takes the
+/// focus, and screen readers read why.
 class BookTable extends ConsumerStatefulWidget {
   /// Creates the table of [view] under [header], keeping [padding] clear
   /// of the window edges.
@@ -236,6 +247,22 @@ class _BookTableState extends ConsumerState<BookTable> {
     }
   }
 
+  /// Chooses or unchooses row [index] for a bulk edit, unless the member may
+  /// not or the row is off.
+  bool _toggle(int index) {
+    if (index < 0 || index >= _entries.length) return false;
+    if (!ref.read(canSelectRowsProvider)) return false;
+    final transaction = _entries[index].transaction;
+    if (rowBlocked(transaction, ref.read(ledgerScopeProvider)?.uid)) {
+      return false;
+    }
+    setState(() => _select(index));
+    ref
+        .read(rowSelectionProvider.notifier)
+        .toggle(transaction.id, leaveWhenEmpty: true);
+    return true;
+  }
+
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
@@ -245,6 +272,12 @@ class _BookTableState extends ConsumerState<BookTable> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.space) {
+      if (event is! KeyDownEvent) return KeyEventResult.ignored;
+      return _toggle(_selected)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       if (event is KeyDownEvent) unawaited(_open(_selected));
@@ -339,6 +372,11 @@ class _BookTableState extends ConsumerState<BookTable> {
     final pendingIds = ref.watch(pendingIdsProvider);
     final review = ref.watch(syncReviewProvider);
     final today = ref.watch(appClockProvider)();
+    final canSelect = ref.watch(canSelectRowsProvider);
+    final chosen = canSelect
+        ? ref.watch(rowSelectionProvider.select((state) => state.ids))
+        : const <String>{};
+    final uid = ref.watch(ledgerScopeProvider)?.uid;
     final view = widget.view;
     final results = view.results;
     _entries = [for (final day in results ?? view.days) ...day.entries];
@@ -362,7 +400,11 @@ class _BookTableState extends ConsumerState<BookTable> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final tableWidth = constraints.maxWidth - padding.horizontal;
-        final widths = _columnWidths(tableWidth - bookTableAmountWidth);
+        final widths = _columnWidths(
+          tableWidth -
+              bookTableAmountWidth -
+              (canSelect ? bookTableCheckboxWidth : 0),
+        );
         return Focus(
           focusNode: _tableFocus,
           onKeyEvent: _onKey,
@@ -428,6 +470,7 @@ class _BookTableState extends ConsumerState<BookTable> {
                               child: _HeadingRow(
                                 group: _columns,
                                 widths: widths,
+                                selectable: canSelect,
                               ),
                             ),
                           ),
@@ -453,6 +496,12 @@ class _BookTableState extends ConsumerState<BookTable> {
                               today: today,
                               group: _columns,
                               widths: widths,
+                              selectable: canSelect,
+                              chosen: chosen.contains(entry.transaction.id),
+                              blocked:
+                                  canSelect &&
+                                  rowBlocked(entry.transaction, uid),
+                              onToggle: () => _toggle(index),
                               focused: _focused && index == _selected,
                               last: index == _entries.length - 1,
                               onTap: () => unawaited(_open(index)),
@@ -490,12 +539,16 @@ class _LinkedRow extends StatefulWidget {
     required this.group,
     required this.cells,
     required this.amount,
+    this.leading,
     this.scrollbar = false,
   });
 
   final LinkedScrollGroup group;
   final List<Widget> cells;
   final Widget amount;
+
+  /// A cell that stays at the start while the others scroll sideways.
+  final Widget? leading;
   final bool scrollbar;
 
   @override
@@ -539,6 +592,7 @@ class _LinkedRowState extends State<_LinkedRow> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?widget.leading,
           Expanded(
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context)
@@ -572,10 +626,15 @@ Widget _cell(double width, Widget child) => SizedBox(
 /// The heading row: `surface-container-low`, `label-md`, each cell a
 /// heading.
 class _HeadingRow extends StatelessWidget {
-  const new({required this.group, required this.widths});
+  const new({
+    required this.group,
+    required this.widths,
+    required this.selectable,
+  });
 
   final LinkedScrollGroup group;
   final List<double> widths;
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
@@ -601,6 +660,9 @@ class _HeadingRow extends StatelessWidget {
       child: _LinkedRow(
         key: const ValueKey('book-table-heading'),
         group: group,
+        leading: selectable
+            ? const SizedBox(width: bookTableCheckboxWidth)
+            : null,
         scrollbar: true,
         cells: [
           for (final (index, title) in titles.indexed)
@@ -628,6 +690,10 @@ class _TableRow extends StatelessWidget {
     required this.today,
     required this.group,
     required this.widths,
+    required this.selectable,
+    required this.chosen,
+    required this.blocked,
+    required this.onToggle,
     required this.focused,
     required this.last,
     required this.onTap,
@@ -641,6 +707,16 @@ class _TableRow extends StatelessWidget {
   final DateTime today;
   final LinkedScrollGroup group;
   final List<double> widths;
+
+  /// Whether the checkbox column shows.
+  final bool selectable;
+
+  /// Whether the row is chosen for a bulk edit.
+  final bool chosen;
+
+  /// Whether the row cannot be chosen (another member's private fund).
+  final bool blocked;
+  final VoidCallback onToggle;
   final bool focused;
   final bool last;
   final VoidCallback onTap;
@@ -714,23 +790,31 @@ class _TableRow extends StatelessWidget {
       ),
     ];
     const radius = BorderRadius.all(Radius.circular(AppRadius.base));
+    final spoken = labels.spokenSentence(
+      entry,
+      moment: dayAndTimeText(
+        context,
+        l10n,
+        language,
+        day: day,
+        moment: transaction.occurredAt,
+        today: today,
+      ),
+      pending: pending,
+      notice: sync.text(l10n),
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
-        label: labels.spokenSentence(
-          entry,
-          moment: dayAndTimeText(
-            context,
-            l10n,
-            language,
-            day: day,
-            moment: transaction.occurredAt,
-            today: today,
-          ),
-          pending: pending,
-          notice: sync.text(l10n),
-        ),
+        selected: selectable ? chosen : null,
+        label: selectable && blocked
+            ? '$spoken. ${blockedReasonText(l10n, labels, transaction)}'
+            : spoken,
         onTap: onTap,
+        customSemanticsActions: {
+          if (selectable && !blocked)
+            CustomSemanticsAction(label: l10n.bookRowCheckbox): onToggle,
+        },
         excludeSemantics: true,
         child: FocusRing(
           focused: focused,
@@ -742,6 +826,7 @@ class _TableRow extends StatelessWidget {
               onTap: onTap,
               child: DecoratedBox(
                 decoration: BoxDecoration(
+                  color: chosen ? colors.surfaceContainer : null,
                   border: Border(
                     left: sync.rejected
                         ? BorderSide(
@@ -761,6 +846,22 @@ class _TableRow extends StatelessWidget {
                   child: _LinkedRow(
                     group: group,
                     cells: cells,
+                    leading: selectable
+                        ? GestureDetector(
+                            key: ValueKey('book-table-check-${transaction.id}'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: blocked ? null : onToggle,
+                            child: SizedBox(
+                              width: bookTableCheckboxWidth,
+                              child: Center(
+                                child: RowCheckbox(
+                                  selected: chosen,
+                                  enabled: !blocked,
+                                ),
+                              ),
+                            ),
+                          )
+                        : null,
                     amount: Padding(
                       padding: const EdgeInsets.all(AppSpacing.spaceSmMd),
                       child: Align(

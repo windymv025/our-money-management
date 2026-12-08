@@ -4992,6 +4992,15 @@ Future<void> _book(
   await _pumpUntilFound(tester, find.byType(TransactionDetailView));
   await _tap(tester, find.byType(BackButton));
   await _pumpUntilFound(tester, find.byType(BookBody));
+  // Story 11.2: a long press starts the selection mode with the batch
+  // action bar "Đã chọn 1"; ✕ leaves it.
+  await scrollTo(row(expense.id));
+  await tester.longPress(row(expense.id));
+  await _pumpUntilFound(tester, find.byKey(const ValueKey('batch-action-bar')));
+  expect(find.text(l10n.bookSelectionCount(1)), findsOneWidget);
+  await takeScreenshot(binding, tester, '22b2-batch-selection');
+  await _tap(tester, find.byKey(const ValueKey('batch-exit')));
+  expect(find.byKey(const ValueKey('batch-action-bar')), findsNothing);
 
   // S12 of the transfer: "Nguồn", "Đích" and its fee, no category.
   await scrollTo(row(transfer.id));

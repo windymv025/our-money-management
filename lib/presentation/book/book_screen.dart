@@ -18,6 +18,7 @@ import 'package:our_money/presentation/book/book_filter_bar.dart';
 import 'package:our_money/presentation/book/book_period_rows.dart';
 import 'package:our_money/presentation/book/book_period_selector.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/book/book_selection.dart';
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/book/book_summary.dart';
 import 'package:our_money/presentation/book/book_table.dart';
@@ -43,9 +44,11 @@ Widget bookBody(BuildContext context, EdgeInsets padding) =>
     RowFocusGroup(child: BookBody(padding: padding));
 
 /// The ⋮ button of the book's top bar (`book-more`, "Thêm"): its menu has
-/// "Xuất" (`book-export`), which opens the export sheet (S19, Story 5.1)
-/// with the book's range as "Kỳ đang xem". Nothing while no household is
-/// shown. Every role has it, viewers too.
+/// "Chọn" (`book-select`, Story 11.2) for a member who may record, on the day
+/// list and S14, which starts the selection mode, and "Xuất"
+/// (`book-export`), which opens the export sheet (S19, Story 5.1) with the
+/// book's range as "Kỳ đang xem". Nothing while no household is shown. Every
+/// role has the export, viewers too.
 class BookMoreMenu extends ConsumerWidget {
   /// Creates the button.
   const new({super.key});
@@ -55,16 +58,32 @@ class BookMoreMenu extends ConsumerWidget {
     final range = ref.watch(bookViewProvider.select((view) => view?.range));
     if (range == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
+    // Only the day list and S14 have rows to choose, and only a member who
+    // may record changes them.
+    final canSelect =
+        ref.watch(canSelectRowsProvider) &&
+        (windowClassOf(context) == WindowClass.expanded ||
+            ref.watch(
+              bookViewProvider.select((view) => view?.mode == BookViewMode.day),
+            ));
     return PopupMenuButton<_BookMenuAction>(
       key: const ValueKey('book-more'),
       tooltip: l10n.bookMore,
       icon: const Icon(Symbols.more_vert_rounded),
       onSelected: (action) => switch (action) {
+        _BookMenuAction.select =>
+          ref.read(rowSelectionProvider.notifier).enter(),
         _BookMenuAction.export => unawaited(
           showExportSheet(context, viewedRange: range),
         ),
       },
       itemBuilder: (_) => [
+        if (canSelect)
+          PopupMenuItem(
+            key: const ValueKey('book-select'),
+            value: _BookMenuAction.select,
+            child: Text(l10n.bookSelectAction),
+          ),
         PopupMenuItem(
           key: const ValueKey('book-export'),
           value: _BookMenuAction.export,
@@ -75,7 +94,7 @@ class BookMoreMenu extends ConsumerWidget {
   }
 }
 
-enum _BookMenuAction { export }
+enum _BookMenuAction { select, export }
 
 /// DESIGN `book-header-actions`: the "Chuyển khoản" (secondary) and "+ Giao
 /// dịch mới" (primary) buttons after the ⋮ menu in the header of the
@@ -218,6 +237,30 @@ class BookBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // In selection mode (Story 11.2) the list keeps clear of the action bar,
+    // which lies over the bottom of the body.
+    final selecting =
+        ref.watch(canSelectRowsProvider) &&
+        ref.watch(rowSelectionProvider.select((state) => state.active));
+    return BookSelectionLayer(
+      bottom: padding.bottom,
+      child: _content(
+        context,
+        ref,
+        selecting
+            ? padding.copyWith(bottom: padding.bottom + batchActionBarHeight)
+            : padding,
+        selecting: selecting,
+      ),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    WidgetRef ref,
+    EdgeInsets padding, {
+    required bool selecting,
+  }) {
     final l10n = AppLocalizations.of(context);
     final household = ref.watch(currentHouseholdProvider);
     final scrollPadding = padding.copyWith(
@@ -292,6 +335,13 @@ class BookBody extends ConsumerWidget {
             currency: view.currency,
             language: language,
             matchCount: view.resultCount,
+            matchAction: ref.watch(canSelectRowsProvider)
+                ? TextButton(
+                    key: const ValueKey('book-select-all-results'),
+                    onPressed: () => selectAllResults(ref, view),
+                    child: Text(l10n.bookSelectAllResults),
+                  )
+                : null,
             showScope: false,
           );
     }
@@ -352,7 +402,10 @@ class BookBody extends ConsumerWidget {
             header: header,
             padding: listPadding,
             language: language,
-            canRecord: current.can(HouseholdPermission.recordTransactions),
+            canRecord:
+                current.can(HouseholdPermission.recordTransactions) &&
+                !selecting,
+            selectable: current.can(HouseholdPermission.recordTransactions),
             footer: shownDays.isEmpty ? null : const ScopeNote(),
             empty: shownDays.isEmpty
                 ? (rowFocus == null
@@ -494,6 +547,7 @@ class _BookDayList extends StatefulWidget {
     required this.padding,
     required this.language,
     required this.canRecord,
+    required this.selectable,
     this.footer,
     this.empty,
   });
@@ -506,8 +560,12 @@ class _BookDayList extends StatefulWidget {
   final EdgeInsets padding;
   final AppLanguage language;
 
-  /// Whether the user may record: a day heading then opens S11 on its day.
+  /// Whether the user may record: a day heading then opens S11 on its day
+  /// (not in selection mode).
   final bool canRecord;
+
+  /// Whether the rows can be chosen (the user may record).
+  final bool selectable;
 
   @override
   State<_BookDayList> createState() => _BookDayListState();
@@ -670,6 +728,7 @@ class _BookDayListState extends State<_BookDayList> {
                   child: TransactionRow(
                     entry: entry,
                     moment: TransactionRowMoment.time,
+                    selectable: widget.selectable,
                   ),
                 ),
             ],

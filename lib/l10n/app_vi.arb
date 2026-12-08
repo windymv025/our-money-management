@@ -7075,5 +7075,217 @@
   "moneyAccountsMenu": "Tuỳ chọn",
   "@moneyAccountsMenu": {
     "description": "Tooltip of the more (3 dots) menu button of the money accounts and account detail screens."
+  },
+  "bookSelectAction": "Chọn",
+  "@bookSelectAction": {
+    "description": "The book's menu item that starts selecting transactions."
+  },
+  "bookSelectMultiple": "Chọn nhiều",
+  "@bookSelectMultiple": {
+    "description": "The screen reader action of a transaction row that starts selecting."
+  },
+  "bookSelectionCount": "Đã chọn {count}",
+  "@bookSelectionCount": {
+    "description": "Title of the batch action bar.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookSelectionExit": "Thoát chế độ chọn",
+  "@bookSelectionExit": {
+    "description": "Close button of the batch action bar."
+  },
+  "bookSelectionBar": "Thao tác với Giao dịch đã chọn",
+  "@bookSelectionBar": {
+    "description": "Label of the batch action bar."
+  },
+  "bookRowCheckbox": "Chọn Giao dịch",
+  "@bookRowCheckbox": {
+    "description": "Label of the checkbox of a transaction row."
+  },
+  "bookSelectionBlocked": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của {name}",
+  "@bookSelectionBlocked": {
+    "description": "Why the checkbox of a row is off; name is the member.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSelectionBlockedOther": "Không sửa hàng loạt được Giao dịch có Quỹ riêng của Thành viên khác",
+  "@bookSelectionBlockedOther": {
+    "description": "Why the checkbox of a row is off, member not known."
+  },
+  "bookBatchDate": "Đổi ngày",
+  "@bookBatchDate": {
+    "description": "Batch action."
+  },
+  "bookBatchNote": "Ghi chú",
+  "@bookBatchNote": {
+    "description": "Batch action."
+  },
+  "bookBatchAccount": "Tài khoản tiền",
+  "@bookBatchAccount": {
+    "description": "Batch action."
+  },
+  "bookBatchCategory": "Danh mục",
+  "@bookBatchCategory": {
+    "description": "Batch action."
+  },
+  "bookBatchTags": "Tag",
+  "@bookBatchTags": {
+    "description": "Batch action."
+  },
+  "bookBatchDelete": "Xoá",
+  "@bookBatchDelete": {
+    "description": "Batch action."
+  },
+  "bookSelectAllResults": "Chọn tất cả kết quả",
+  "@bookSelectAllResults": {
+    "description": "Button next to the number of matches that selects every result."
+  },
+  "bookBulkNoteTitle": "Thay Ghi chú",
+  "@bookBulkNoteTitle": {
+    "description": "Title of the dialog that asks the new note for the selected transactions."
+  },
+  "bookBulkNoteHint": "Ghi chú mới thay hẳn Ghi chú cũ. Để trống để xoá Ghi chú.",
+  "@bookBulkNoteHint": {
+    "description": "Hint of the bulk note dialog."
+  },
+  "bookBulkNext": "Tiếp tục",
+  "@bookBulkNext": {
+    "description": "Button of the bulk note dialog."
+  },
+  "bookBulkConfirmTitle": "Đổi hàng loạt",
+  "@bookBulkConfirmTitle": {
+    "description": "Title of the confirmation of a bulk edit."
+  },
+  "bookBulkDeleteTitle": "Xoá hàng loạt",
+  "@bookBulkDeleteTitle": {
+    "description": "Title of the confirmation of a bulk delete."
+  },
+  "bookBulkApply": "Đổi",
+  "@bookBulkApply": {
+    "description": "Confirm button of a bulk edit."
+  },
+  "bookBulkConfirmChange": "Đổi {count} Giao dịch",
+  "@bookBulkConfirmChange": {
+    "description": "Confirmation of a bulk edit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkConfirmChangeSkip": "Đổi {count} Giao dịch, bỏ qua {skipped} ({reasons})",
+  "@bookBulkConfirmChangeSkip": {
+    "description": "Confirmation of a bulk edit that leaves some transactions; reasons lists why.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkNothing": "Không Giao dịch nào đổi được: bỏ qua {skipped} ({reasons})",
+  "@bookBulkNothing": {
+    "description": "Shown when a bulk edit would change nothing.",
+    "placeholders": {
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkConfirmDelete": "Chuyển {count} Giao dịch vào Thùng rác (khôi phục trong 30 ngày)",
+  "@bookBulkConfirmDelete": {
+    "description": "Confirmation of a bulk delete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkConfirmDeleteSkip": "Chuyển {count} Giao dịch vào Thùng rác (khôi phục trong 30 ngày), bỏ qua {skipped} ({reasons})",
+  "@bookBulkConfirmDeleteSkip": {
+    "description": "Confirmation of a bulk delete that leaves some transactions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "bookBulkChanged": "Đã đổi {count} Giao dịch",
+  "@bookBulkChanged": {
+    "description": "Snackbar after a bulk edit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkDeleted": "Đã chuyển {count} Giao dịch vào Thùng rác",
+  "@bookBulkDeleted": {
+    "description": "Snackbar after a bulk delete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookBulkNeedsNetwork": "Cần có mạng để đổi trên 100 Giao dịch",
+  "@bookBulkNeedsNetwork": {
+    "description": "Snackbar when the device is offline and the selection is over 100."
+  },
+  "bookBulkReasonUnavailable": "không còn",
+  "@bookBulkReasonUnavailable": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonPrivateFund": "có Quỹ riêng của thành viên khác",
+  "@bookBulkReasonPrivateFund": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonInstallment": "Trả góp",
+  "@bookBulkReasonInstallment": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonTransfer": "Chuyển khoản",
+  "@bookBulkReasonTransfer": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonKind": "khác loại",
+  "@bookBulkReasonKind": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonCurrency": "khác tiền tệ",
+  "@bookBulkReasonCurrency": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonZone": "không chuyển được",
+  "@bookBulkReasonZone": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonUnchanged": "đã có giá trị này",
+  "@bookBulkReasonUnchanged": {
+    "description": "Reason a transaction is skipped."
+  },
+  "bookBulkReasonInvalid": "giá trị không dùng được",
+  "@bookBulkReasonInvalid": {
+    "description": "Reason a transaction is skipped."
   }
 }

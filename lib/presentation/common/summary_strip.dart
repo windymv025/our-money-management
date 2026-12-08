@@ -46,6 +46,7 @@ class SummaryStrip extends StatelessWidget {
     this.carryOver,
     this.inPeriod = false,
     this.matchCount,
+    this.matchAction,
     this.showScope = true,
     this.adjustmentsExcluded = false,
     this.selectedKind,
@@ -74,6 +75,10 @@ class SummaryStrip extends StatelessWidget {
   /// How many rows the results have, or `null` when the strip is not that of
   /// results.
   final int? matchCount;
+
+  /// A button after the "N Giao dịch khớp" line, such as "Chọn tất cả kết
+  /// quả" (Story 11.2); only with a [matchCount].
+  final Widget? matchAction;
 
   /// Whether the [ScopeNote] shows under the strip.
   final bool showScope;
@@ -211,6 +216,7 @@ class SummaryStrip extends StatelessWidget {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    ?matchAction,
                   ],
                 ),
                 const SizedBox(height: AppSpacing.spaceXs),
