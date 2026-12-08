@@ -30,7 +30,8 @@
      · Quyền riêng tư Quỹ riêng (S14 row: transfer into "Lan's private fund"; no inner Income/Expense)
      · HV-5 (refund display), Voice and Tone (vocabulary, amount/date formats)
    - DESIGN.md components: sidebar-nav, household-switcher, role-chip, period-selector, filter-chip,
-     filter-chip-active, text-field, button-primary, button-text, summary-card (tiles), book-table,
+     filter-chip-active, text-field, button-primary, button-text, button-secondary, sidebar-record-button,
+     book-header-actions (Sprint Change Proposal 08/12/2026), summary-card (tiles), book-table,
      checkbox, focus-ring, pending-pill, private-fund-badge, row-tag; Colors theme A (income-text /
      expense-text for amount text, transfer neutral, amber only for Pending sync); Layout › Expanded.
    - PRD: FR-7 (balance formula), FR-13, FR-14 (fee = Expense of source), FR-25, FR-50, FR-52.
@@ -79,6 +80,8 @@ body{background:#C9CDD4;font-family:var(--font);color:var(--on-surface);padding:
 .switcher svg.ico{color:var(--primary)}
 .switcher .grow{flex:1}
 .role-chip{display:inline-flex;align-items:center;margin:8px 0 16px 8px;padding:2px 8px;border-radius:var(--r-full);background:var(--surface-container-high);color:var(--on-surface-variant);font-size:12px;line-height:18px;font-weight:600;letter-spacing:.02em}
+.side-record{display:flex;align-items:center;gap:8px;width:fit-content;min-height:56px;margin:0 0 8px;padding:0 24px;border:0;border-radius:var(--r-lg);background:var(--primary);color:var(--on-primary);font:600 14px/20px var(--font);letter-spacing:.01em;box-shadow:none}
+.side-record svg.ico{width:24px;height:24px}
 .nav-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .nav-list a{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;color:var(--on-surface-variant);font-size:14px;line-height:20px;font-weight:600;letter-spacing:.01em}
 .nav-list a[aria-current="page"]{background:var(--primary-container);color:var(--on-primary-container)}
@@ -102,7 +105,9 @@ main{flex:1;min-width:0;padding:0 32px 32px}
 .page-head h1{margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
 .actions{display:flex;align-items:center;gap:8px}
 .btn-text{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:0;border-radius:var(--r-full);background:transparent;color:var(--primary);font:600 14px/20px var(--font);letter-spacing:.01em}
-.btn-primary{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border:0;border-radius:var(--r-lg);background:var(--primary);color:var(--on-primary);font:600 14px/20px var(--font);letter-spacing:.01em;box-shadow:var(--level-2)}
+.btn-primary{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border:0;border-radius:var(--r-lg);background:var(--primary);color:var(--on-primary);font:600 14px/20px var(--font);letter-spacing:.01em;box-shadow:none}
+/* button-secondary: outlined, theme colours only (book-header-actions "Chuyển khoản") */
+.btn-secondary{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:1px solid var(--outline);border-radius:var(--r-lg);background:transparent;color:var(--primary);font:600 14px/20px var(--font);letter-spacing:.01em}
 
 /* toolbar: period, search, chips */
 .controls{display:flex;flex-direction:column;gap:16px;margin-bottom:24px}
@@ -207,6 +212,10 @@ svg.xs{width:12px;height:12px;flex:none}
         </button>
         <span class="role-chip">Owner</span>
 
+        <!-- sidebar-record-button "+ Ghi giao dịch" (Sprint Change Proposal 08/12/2026): every screen, sized to
+             its label, opens record-form-panel on the Expense tab; hidden for Viewer and paused Recorder -->
+        <button class="side-record"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record transaction</button>
+
         <ul class="nav-list">
           <li><a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a></li>
           <li><a href="#" aria-current="page"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h11a3 3 0 0 1 3 3v15H7a2 2 0 0 1-2-2zM8 7v2h8V7zm0 4v2h6v-2z"/></svg>Book</a></li>
@@ -236,7 +245,8 @@ svg.xs{width:12px;height:12px;flex:none}
         <h1>Book</h1>
         <div class="actions">
           <button class="btn-text"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export</button>
-          <button class="btn-text"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Internal transfer</button>
+          <!-- book-header-actions: Export · Chuyển khoản (button-secondary) · Giao dịch mới (primary, no shadow) -->
+          <button class="btn-secondary"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Internal transfer</button>
           <button class="btn-primary"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>New transaction</button>
         </div>
       </div>

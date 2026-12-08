@@ -184,16 +184,17 @@ section > .sec-h { margin-bottom: 8px; }
 .tile-label { font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; color: var(--on-surface-variant); }
 .tile-fig { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em; }
 
-/* quick-record-button */
-.qr-panel {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 12px;
-  background: linear-gradient(to right, var(--sc-low), var(--sc-high));
-}
+/* quick-record-button (Sprint Change Proposal 08/12/2026): one primary + two outlined secondary,
+   each sized to its label, start-aligned; one row if they fit, else primary on line 1 and the
+   two secondary on line 2. No shared panel, no gradient, no income/expense colours. */
+.qr-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.qr-sec { display: flex; flex-wrap: wrap; gap: 8px; }
 .qr-btn {
-  min-height: 48px; padding: 6px 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
-  background: var(--sc-lowest); color: var(--on-surface); box-shadow: var(--level-1-row);
-  font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.02em; text-align: center;
+  min-height: 48px; padding: 0 16px; border-radius: 16px; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.01em;
 }
+.qr-primary { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+.qr-secondary { background: transparent; color: var(--primary); border: 1px solid var(--outline); }
 
 /* template-chip row (horizontal scroll; third chip runs off the edge) */
 .tpl-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
@@ -281,8 +282,6 @@ section > .sec-h { margin-bottom: 8px; }
     <symbol id="i-groups" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.8 6-5.8s6 2.5 6 5.8"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.3c2.7.3 4.5 2.6 4.5 5.7"/></symbol>
     <symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
-    <symbol id="i-minus-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
-    <symbol id="i-plus-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
     <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/></symbol>
     <symbol id="i-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15M6 13.5l6 6 6-6"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5v-15M6 10.5l6-6 6 6"/></symbol>
@@ -364,13 +363,16 @@ section > .sec-h { margin-bottom: 8px; }
             </div>
           </section>
 
-          <!-- quick-record-button ×3 in gradient panel; hidden for Viewer -->
+          <!-- quick-record-button: primary "+ Ghi khoản chi" then secondary "+ Thu", "⇄ Chuyển khoản"
+               (English mock copy); sized to label; hidden for Viewer -->
           <section aria-labelledby="h-quick-l">
             <h2 class="sec-h" id="h-quick-l">Quick record</h2>
-            <div class="qr-panel">
-              <button class="qr-btn" type="button"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-minus-circle"/></svg>Expense</button>
-              <button class="qr-btn" type="button"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-plus-circle"/></svg>Income</button>
-              <button class="qr-btn" type="button"><svg class="ic18 c-transfer" aria-hidden="true"><use href="#i-swap"/></svg>Internal transfer</button>
+            <div class="qr-row">
+              <button class="qr-btn qr-primary" type="button" aria-label="Add expense"><svg class="ic20" aria-hidden="true"><use href="#i-plus"/></svg>Add expense</button>
+              <div class="qr-sec">
+                <button class="qr-btn qr-secondary" type="button" aria-label="Add income"><svg class="ic20" aria-hidden="true"><use href="#i-plus"/></svg>Income</button>
+                <button class="qr-btn qr-secondary" type="button" aria-label="Add transfer"><svg class="ic20" aria-hidden="true"><use href="#i-swap"/></svg>Transfer</button>
+              </div>
             </div>
           </section>
 
@@ -576,13 +578,16 @@ section > .sec-h { margin-bottom: 8px; }
             </div>
           </section>
 
-          <!-- quick-record-button ×3 in gradient panel; hidden for Viewer -->
+          <!-- quick-record-button: primary "+ Ghi khoản chi" then secondary "+ Thu", "⇄ Chuyển khoản"
+               (English mock copy); sized to label; hidden for Viewer -->
           <section aria-labelledby="h-quick-d">
             <h2 class="sec-h" id="h-quick-d">Quick record</h2>
-            <div class="qr-panel">
-              <button class="qr-btn" type="button"><svg class="ic18 c-expense" aria-hidden="true"><use href="#i-minus-circle"/></svg>Expense</button>
-              <button class="qr-btn" type="button"><svg class="ic18 c-income" aria-hidden="true"><use href="#i-plus-circle"/></svg>Income</button>
-              <button class="qr-btn" type="button"><svg class="ic18 c-transfer" aria-hidden="true"><use href="#i-swap"/></svg>Internal transfer</button>
+            <div class="qr-row">
+              <button class="qr-btn qr-primary" type="button" aria-label="Add expense"><svg class="ic20" aria-hidden="true"><use href="#i-plus"/></svg>Add expense</button>
+              <div class="qr-sec">
+                <button class="qr-btn qr-secondary" type="button" aria-label="Add income"><svg class="ic20" aria-hidden="true"><use href="#i-plus"/></svg>Income</button>
+                <button class="qr-btn qr-secondary" type="button" aria-label="Add transfer"><svg class="ic20" aria-hidden="true"><use href="#i-swap"/></svg>Transfer</button>
+              </div>
             </div>
           </section>
 

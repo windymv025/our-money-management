@@ -51,7 +51,7 @@
 | 3.1 PRD | [N/A] | FR-5, FR-22, FR-25 không đổi; PRD không mô tả hình dạng nút |
 | 3.2 Spine kiến trúc | [N/A] | Không đổi AD; vẫn đi qua `openRecordForm` và điều kiện "được ghi" có sẵn |
 | 3.3 UX | [!] → [x] | DESIGN.md, EXPERIENCE.md đã sửa (mục 4) |
-| 3.4 Khác | [!] | Mockup `key-home-mobile.html` và `key-book-desktop.html` còn kiểu cũ; DESIGN ghi rõ DESIGN thắng mockup. Không sửa mockup |
+| 3.4 Khác | [!] → [x] | Mockup `key-home-mobile.html` và `key-book-desktop.html` đã vẽ lại theo các nút mới (08/12/2026) |
 | 4 Hướng đi | [x] | Điều chỉnh trực tiếp: thêm một story |
 
 **Ảnh hưởng kỹ thuật (cho Story 4.11):**
@@ -120,7 +120,7 @@
 
 ### Không đổi
 
-PRD, spine kiến trúc, mockup (DESIGN thắng mockup, đã ghi trong DESIGN).
+PRD, spine kiến trúc. Mockup `key-home-mobile.html` và `key-book-desktop.html` đã cập nhật theo các nút mới (08/12/2026).
 
 ## 5. Bàn giao
 
