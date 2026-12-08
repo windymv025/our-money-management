@@ -462,9 +462,9 @@ FR-60 [P1] AI đề xuất thêm/sửa/xoá Giao dịch; Thành viên xác nhậ
   - Cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được xem, kể cả Quỹ riêng của chính họ (FR-13). Dòng Chuyển khoản bỏ qua cột Danh mục (FR-14).
   - File Excel xuất từ OurMoney (FR-31) dùng cùng bộ cột nên nhập lại được qua FR-57. [ASSUMPTION]
 FR-61 [P1] Đám tiệc: Chủ hộ và Người ghi tạo, sửa, xoá (mềm), khôi phục Đám tiệc (loại gợi ý + tự thêm, tên, ngày, địa điểm, dịch vụ, Ngân sách dự kiến, khoản dự kiến, trạng thái Sắp tới/Đã qua/Đã xong, ghi chú); danh sách S47; ghi offline; thuộc sổ chung. (Thêm 08/12/2026; không theo Money Manager.)
-FR-62 [P1] Chi phí và Thu của Đám tiệc: Thu/Chi gắn một Đám tiệc (ô Đám tiệc ở S11; Chuyển khoản không gắn), là Giao dịch thường; nhãn Đám tiệc trên dòng; lọc theo Đám tiệc ở Sổ, S14; Báo cáo lọc Tất cả / một Đám tiệc / Không tính Đám tiệc; file xuất có cột và trường Đám tiệc.
+FR-62 [P1] Chi phí và Thu của Đám tiệc: Thu/Chi gắn một Đám tiệc (ô Đám tiệc ở S11; Chuyển khoản không gắn), là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, Sổ và mọi Báo cáo; dòng gọn như dòng thường cộng một nhãn Đám tiệc, chi tiết chỉ ở S48 (Vuong xác nhận 08/12); lọc theo Đám tiệc ở Sổ, S14; Báo cáo lọc Tất cả / một Đám tiệc / Không tính Đám tiệc; file xuất có cột và trường Đám tiệc.
 FR-63 [P1] Khách mời và Tiền mừng: danh sách Khách mời (họ tên, quan hệ gợi ý + tự thêm, Tiền mừng, số người đi cùng, có đến, hình thức nhận, ghi chú), Thêm nhanh, tìm/sắp xếp/lọc, Tra cứu Khách mời qua mọi Đám tiệc; Khách mời không là Giao dịch, Tiền mừng vào sổ bằng vài khoản Thu gắn Đám tiệc, có đối chiếu và "Ghi phần chênh vào sổ".
-FR-64 [P1] Tổng kết, biểu đồ và Excel của Đám tiệc: Ngân sách, Đã chi, Còn lại/Vượt, Tiền mừng, Lời/Lỗ = Thu − Chi gắn Đám tiệc, số người dự; biểu đồ Chi theo Danh mục, Ngân sách theo khoản dự kiến, Tiền mừng theo quan hệ; file Excel mẫu (Khách mời, Chi phí), nhập có xem trước/dòng lỗi/chống trùng/hoàn tác, xuất một Đám tiệc.
+FR-64 [P1] Tổng kết, biểu đồ và Excel của Đám tiệc: Thu, Chi, Tổng = Thu − Chi gắn Đám tiệc (có dấu, dương màu Thu, âm màu Chi; không gọi là lời/lỗ — Vuong xác nhận 08/12), Ngân sách, Còn lại/Vượt, Tiền mừng, số người dự; biểu đồ Chi theo Danh mục, Ngân sách theo khoản dự kiến, Tiền mừng theo quan hệ; file Excel mẫu (Khách mời, Chi phí), nhập có xem trước/dòng lỗi/chống trùng/hoàn tác, xuất một Đám tiệc.
   - Theo quyền xem (FR-13): khoản Chi gắn Đám tiệc trong Quỹ riêng của người khác không vào tổng của người xem.
   - NFR riêng: tổng kết và biểu đồ ≤ 1 giây với 1.000 Khách mời, 200 khoản Chi [ASSUMPTION]; Analytics, log, báo lỗi không mang tên Đám tiệc, dữ liệu Khách mời.
 
@@ -1663,13 +1663,13 @@ UX-DR446: **Cài đặt › Thông báo** (S34, Story 12.9) — nhóm "Thông b�
 UX-DR447: **S47 Thông báo chung (đẩy)** (FR-61) — Android kênh "Thông báo chung" (en "Announcements"), mức mặc định `[ASSUMPTION]`, riêng với nhắc và "Ghi nhanh"; web thông báo trình duyệt mức cố gắng; nội dung theo Ngôn ngữ giao diện (mỗi ngôn ngữ một topic); app đang mở vẫn hiện `[ASSUMPTION]`; chạm → Trang chủ, Sổ, Báo cáo, Tài khoản hoặc màn Gói trả phí kèm ưu đãi (P3), còn lại / chưa có → Trang chủ; cổng như UX-DR419 (S1, S3, S6); không mở trang web ngoài. (EXPERIENCE §Danh mục bề mặt S47, §Thông báo chung từ OurMoney)
 UX-DR448: **Vị trí banner ở Home** (Story 12.9) — sau Period card và banner đề xuất từ AI (nếu có), trước "Ghi nhanh" (thứ tự UX-DR434); expanded: cột trái cùng vị trí (UX-DR435); chỉ ở Home, một banner tại một thời điểm, không chặn thao tác. (EXPERIENCE §IA › Home, Component Patterns)
 UX-DR449: **Hành vi banner** (Story 12.9) — hiện khi thông báo hợp lệ, trong khoảng bắt đầu–kết thúc (giờ máy), Hộ thuộc nhóm nhận (mọi người · Gói Miễn phí · Gói trả phí), chưa bị ẩn trên máy; ✕ "Ẩn thông báo" ẩn mã đó trên máy (không đồng bộ `[ASSUMPTION]`), tiêu điểm sang "Ghi nhanh"; CTA không tự ẩn `[ASSUMPTION]`; hết hạn / bị gỡ → mất khi Home dựng lại; offline dùng cấu hình gần nhất; sai hoặc quá dài (60 / 160 / 24 ký tự) → không banner; tiếng Anh trống → tiếng Việt; trình đọc màn hình đọc một vùng "Thông báo từ OurMoney. <tiêu đề>. <nội dung>", không live region `[ASSUMPTION]`; thống kê chỉ mang mã thông báo. FR-61. (EXPERIENCE §Thông báo chung từ OurMoney)
-UX-DR421: **S47 Đám tiệc** — Hộ › Đám tiệc / sidebar Events (giữa Funds và Categories): nhóm Sắp tới / Đã qua – Đã xong, `event-card`, "Tạo Đám tiệc" (Chủ hộ, Người ghi), Tra cứu Khách mời, ⋮ Tải file mẫu, Đám tiệc đã xoá; trống có `empty-state`. FR-61, FR-63. (EXPERIENCE §Đám tiệc)
+UX-DR421: **S47 Đám tiệc** — Hộ › Đám tiệc (hub Hộ, mở từ đâu cũng vậy; sau Story 4.16 là menu ⚙) / sidebar Events (giữa Funds và Categories): nhóm Sắp tới / Đã qua – Đã xong, `event-card`, "Tạo Đám tiệc" (Chủ hộ, Người ghi), Tra cứu Khách mời, ⋮ Tải file mẫu, Đám tiệc đã xoá; trống có `empty-state`. FR-61, FR-63. (EXPERIENCE §Đám tiệc)
 UX-DR422: **S48 Chi tiết Đám tiệc** — màn con giữ bottom-nav Hộ; `primary-tabs` Tổng quan · Chi phí · Khách mời; Tổng quan có `event-summary`, dải đối chiếu Tiền mừng + "Ghi phần chênh vào sổ", ba `chart-frame`; Chi phí là `transaction-row` theo ngày + khoản dự kiến "Ghi vào sổ"; Khách mời có tóm tắt, tìm, lọc, sắp xếp, `guest-row` ảo hoá; expanded hai cột, Khách mời dạng bảng. FR-61…FR-64. (EXPERIENCE §Đám tiệc)
 UX-DR423: **S49 Form Đám tiệc** — loại (chip + "Loại khác…"), tên, ngày (+ ngày kết thúc), địa điểm, dịch vụ, Ngân sách, khoản dự kiến, ghi chú; "Đánh dấu đã xong"/"Mở lại", "Xoá Đám tiệc" với `confirm-dialog` nêu số Giao dịch ở lại Sổ. FR-61. (EXPERIENCE §Đám tiệc)
 UX-DR424: **S50 Form Khách mời và Thêm nhanh** — họ tên gợi ý từ Đám tiệc trước, quan hệ chip theo loại Đám tiệc, Tiền mừng, đi cùng (− +), Có đến, hình thức nhận, ghi chú; "Lưu và thêm tiếp" giữ sheet, giữ quan hệ, đọc "Đã thêm <tên>"; trùng tên chỉ cảnh báo. FR-63. (EXPERIENCE §Đám tiệc)
 UX-DR425: **Nhập/xuất Excel Đám tiệc** — cùng bố cục, trạng thái, lỗi của S35; xem trước hai phần Khách mời và Chi phí; cần mạng; hoàn tác; xuất `<tên>.xlsx` (Tổng kết, Khách mời, Chi phí) chạy offline, mọi Vai trò. FR-64. (EXPERIENCE §Đám tiệc)
-UX-DR426: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14; chip lọc Đám tiệc sau Tag; bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-62. (EXPERIENCE §Đám tiệc, §Component Patterns)
-UX-DR427: **event-card, event-chip, event-summary, guest-row, biểu đồ Đám tiệc** theo DESIGN §Components › Đám tiệc; không token màu hay chữ mới. (DESIGN)
+UX-DR426: **Đám tiệc trong S11, Sổ, Báo cáo** — `input-chip` "Đám tiệc" cạnh Tag, Ảnh (chỉ Thu, Chi); `event-chip` trên dòng Sổ, S12, S14 là thứ duy nhất thêm vào dòng (dòng gọn như Giao dịch thường); chip lọc Đám tiệc sau Tag; bộ lọc S16 Tất cả / một Đám tiệc / Không tính Đám tiệc với chú thích phạm vi. FR-62. (EXPERIENCE §Đám tiệc, §Component Patterns)
+UX-DR427: **event-card, event-chip, event-summary, guest-row, biểu đồ Đám tiệc** theo DESIGN §Components › Đám tiệc; không token màu hay chữ mới; tổng kết hiện Thu, Chi, Tổng = Thu − Chi (dương `income-text`, âm `expense-text`, 0 trung tính), không chữ "lời/lỗ". (DESIGN)
 UX-DR428: **Riêng tư Đám tiệc** — khoản Thu/Chi gắn Đám tiệc trong Quỹ riêng của người khác không có dòng, không vào tổng; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện trên tổng kết; Khách mời cả Hộ thấy. FR-13, FR-63. (EXPERIENCE §Quyền riêng tư)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
@@ -2028,7 +2028,7 @@ Thành viên nối Claude (hoặc AI khác hỗ trợ MCP) với sổ của mìn
 **FRs covered:** FR-58, FR-59, FR-60
 
 ### Epic 15: Đám tiệc — chi phí, Khách mời và Tiền mừng
-Gia đình ghi một đám cưới, thôi nôi, tân gia hay tang lễ: Ngân sách, khoản Chi và Thu gắn Đám tiệc ngay trong sổ, danh sách Khách mời và Tiền mừng, tổng kết Lời/Lỗ với biểu đồ, nhập Khách mời và Chi phí từ Excel mẫu, xuất Đám tiệc ra Excel. Thêm 08/12/2026, chạy sau Epic 14; chỉ có ở OurMoney.
+Gia đình ghi một đám cưới, thôi nôi, tân gia hay tang lễ: Ngân sách, khoản Chi và Thu gắn Đám tiệc ngay trong sổ, danh sách Khách mời và Tiền mừng, tổng kết Thu, Chi, Tổng (Thu − Chi) với biểu đồ, nhập Khách mời và Chi phí từ Excel mẫu, xuất Đám tiệc ra Excel. Thêm 08/12/2026, chạy sau Epic 14; chỉ có ở OurMoney.
 **FRs covered:** FR-61, FR-62, FR-63, FR-64 · **UJ:** UJ-7
 
 ## Epic 1: Mở app, đăng nhập và đồng ý — trên Android lẫn web
@@ -5203,7 +5203,9 @@ So that tôi không phải sao chép mã kết nối.
 
 ## Epic 15: Đám tiệc — chi phí, Khách mời và Tiền mừng
 
-Gia đình ghi lại từng Đám tiệc (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, khoản Chi và Thu gắn Đám tiệc (Giao dịch thật trong sổ), danh sách Khách mời và Tiền mừng; xem tổng kết, biểu đồ và Lời/Lỗ; nhập Khách mời và Chi phí từ file Excel mẫu, xuất một Đám tiệc ra Excel. Yêu cầu của chủ sản phẩm, 08/12/2026 (sprint-change-proposal-2026-12-08-party-book.md). Chỉ có ở OurMoney, không theo Money Manager. Chạy sau Epic 14.
+Gia đình ghi lại từng Đám tiệc (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, khoản Chi và Thu gắn Đám tiệc (Giao dịch thật trong sổ), danh sách Khách mời và Tiền mừng; xem tổng kết Thu, Chi, Tổng (Thu − Chi) và biểu đồ; nhập Khách mời và Chi phí từ file Excel mẫu, xuất một Đám tiệc ra Excel. Yêu cầu của chủ sản phẩm, 08/12/2026 (sprint-change-proposal-2026-12-08-party-book.md). Chỉ có ở OurMoney, không theo Money Manager. Chạy sau Epic 14.
+
+**Quyết định của Vuong (08/12/2026):** (1) Sổ đi đám để backlog, không là story của epic này; epic chỉ có Tra cứu Khách mời để đáp lễ. (2) Không nói "lời/lỗ" ở đâu cả: tổng kết hiện Thu, Chi và **Tổng = Thu − Chi** có dấu, dương màu Thu (`income-text`), âm màu Chi (`expense-text`), 0 trung tính — cặp màu người dùng chọn (Story 13.1). (3) Mọi khoản Thu, Chi của Đám tiệc là Giao dịch thường trên Tài khoản tiền hay Quỹ thật sự nhận/trả tiền, tính vào Số dư của nó, hiện trong Sổ và mọi Báo cáo; ở đó dòng gọn như dòng thường (Danh mục, ghi chú) cộng một `event-chip` tên Đám tiệc; mọi chi tiết chỉ ở màn Đám tiệc (S48).
 
 **FRs:** FR-61, FR-62, FR-63, FR-64 (và phần mở rộng của FR-24, FR-25, FR-31) · **UJ:** UJ-7 · **NFR:** NFR riêng của Đám tiệc (PRD §4.17), NFR-1, NFR-11 · **Kiến trúc:** AD-2, AD-3, AD-6, AD-7, AD-8, AD-11, AD-12, AD-15, AD-20, AD-21, AD-25, AD-29 · **UX-DR:** UX-DR421–UX-DR428; component `event-card`, `event-chip`, `event-summary`, `guest-row`, `chart-frame`, `budget-bar`, `primary-tabs`, `input-chip`, `filter-chip`
 
@@ -5237,7 +5239,7 @@ So that mọi màn Đám tiệc sau này ghi được khi mất mạng, đồng 
 
 **Given** hàm thuần `eventTotals` trong `domain/events/`
 **When** tính từ một Đám tiệc, Khách mời và Giao dịch của `LedgerStore` theo quyền xem của người xem
-**Then** trả: Đã chi, Thu đã ghi sổ, tổng Tiền mừng theo danh sách Khách mời, chênh lệch, Lời/Lỗ = Thu − Chi, Còn lại hoặc Vượt so với Ngân sách, số Khách mời, số người dự (Khách mời có đến cộng người đi cùng), phân bổ Chi theo Danh mục, Tiền mừng theo quan hệ, Ngân sách so với thực chi theo `budget_items.category_id`; đi qua `ledgerVisibility` / `balanceContribution` và hàm quy đổi của `domain/money/`; không lưu gì (FR-64, AD-10, AD-11)
+**Then** trả: Thu (Thu đã ghi sổ), Chi (Đã chi), Tổng = Thu − Chi (có dấu), tổng Tiền mừng theo danh sách Khách mời, chênh lệch, Còn lại hoặc Vượt so với Ngân sách, số Khách mời, số người dự (Khách mời có đến cộng người đi cùng), phân bổ Chi theo Danh mục, Tiền mừng theo quan hệ, Ngân sách so với thực chi theo `budget_items.category_id`; đi qua `ledgerVisibility` / `balanceContribution` và hàm quy đổi của `domain/money/`; không lưu gì (FR-64, AD-10, AD-11)
 **And** unit test cho: Chi âm (hoàn tiền) trừ vào Đã chi, Giao dịch Tiền tệ phụ quy đổi về Tiền chính, Giao dịch đã xoá không tính, khoản Chi trong Quỹ riêng của người khác không có trong tổng của người xem, Danh mục đã xoá giải theo `effectiveCategoryId` (AD-27), Khách mời của Đám tiệc đã xoá không tính
 **And** hàm suy ra danh sách gợi ý loại và quan hệ (cố định + đã dùng trong Hộ, bỏ trùng không phân biệt hoa thường) có unit test (AD-29)
 
@@ -5253,8 +5255,8 @@ So that cả nhà cùng theo dõi một đám cưới hay tang lễ từ lúc ch
 
 **Acceptance Criteria:**
 
-**Given** hub Hộ (compact) hoặc sidebar (expanded)
-**When** mở mục "Đám tiệc" (giữa Quỹ và Danh mục; sidebar "Events" giữa Funds và Categories)
+**Given** hub Hộ (compact; mở hub từ đâu cũng vậy — sau Story 4.16 là menu ⚙ trên thanh trên) hoặc sidebar (expanded)
+**When** mở mục "Đám tiệc" (giữa Quỹ và Danh mục; sidebar "Events" giữa Funds và Categories) [ASSUMPTION: UX-Q28]
 **Then** S47 hiện hai nhóm **Sắp tới** (ngày gần nhất trước) và **Đã qua / Đã xong** (mới nhất trước), mỗi hàng là `event-card` (icon loại, tên, loại · ngày · địa điểm, `row-tag` trạng thái); Hộ chưa có Đám tiệc → `empty-state` "Chưa có Đám tiệc nào." kèm "Tạo Đám tiệc" (FR-61, UX-DR421, UX-DR427)
 **And** Người xem và Người ghi tạm khoá không thấy nút tạo, sửa, xoá (ẩn, không mờ) (FR-5)
 
@@ -5297,7 +5299,8 @@ So that chi phí đám cưới nằm đúng trong sổ mà tôi vẫn tách đư
 
 **Given** một Giao dịch có `event_id`
 **When** hiện ở Sổ (mọi cách xem), Home › Giao dịch gần đây, S12, bảng S14
-**Then** dòng có `event-chip` tên Đám tiệc, chạm mở S48; Đám tiệc đã xoá hiện "<tên> (đã xoá)" và không chạm được (FR-62, UX-DR426, UX-DR427)
+**Then** dòng giữ đúng dạng của Giao dịch thường (Danh mục, ghi chú, Tài khoản tiền hay Quỹ, số tiền) và chỉ thêm một `event-chip` (icon `celebration` + tên Đám tiệc), chạm mở S48; không hiện Khách mời, Ngân sách hay tổng của Đám tiệc trên dòng; Đám tiệc đã xoá hiện "<tên> (đã xoá)" và không chạm được (FR-62, UX-DR426, UX-DR427; Vuong xác nhận 08/12)
+**And** khoản Thu, Chi gắn Đám tiệc tính vào Số dư của Tài khoản tiền hay Quỹ ghi trên Giao dịch, vào tổng Sổ, Period card và mọi tab Báo cáo (bộ lọc mặc định "Tất cả") như mọi Giao dịch; có unit test so tổng có và không có `event_id` cho cùng dữ liệu (FR-62, AD-11)
 
 **Given** S48 tab Chi phí
 **When** mở
@@ -5368,15 +5371,16 @@ So that nhà mình biết ai đã mừng bao nhiêu và tra lại được khi �
 ### Story 15.5: Tổng kết, đối chiếu Tiền mừng và biểu đồ của một Đám tiệc
 
 As a Thành viên,
-I want xem một Đám tiệc đã chi bao nhiêu so với Ngân sách, nhận bao nhiêu Tiền mừng, lời hay lỗ, kèm biểu đồ,
+I want xem một Đám tiệc đã chi bao nhiêu so với Ngân sách, nhận bao nhiêu Tiền mừng, Tổng Thu trừ Chi là bao nhiêu, kèm biểu đồ,
 So that cả nhà nhìn lại đám cưới bằng con số rõ ràng.
 
 **Acceptance Criteria:**
 
 **Given** S48 tab Tổng quan
 **When** mở
-**Then** `event-summary` hiện Lời/Lỗ (= Thu gắn Đám tiệc − Chi gắn Đám tiệc, theo Tiền chính), Ngân sách, Đã chi, Còn lại hoặc Vượt, Tiền mừng đã ghi sổ, số Khách mời, số người dự, `budget-bar` Ngân sách so với Đã chi, chú thích "Không gồm Quỹ riêng của người khác"; mọi số lấy từ `eventTotals` (Story 15.1), không số nào được lưu (FR-64, AD-11, AD-29, UX-DR427)
-**And** Đám tiệc không có Ngân sách thì bỏ dòng Ngân sách, Còn lại và `budget-bar`; chưa có Giao dịch thì Lời/Lỗ hiện "—"
+**Then** `event-summary` hiện **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** theo Tiền chính, có dấu: dương `+` màu `income-text`, âm `−` màu `expense-text`, 0 màu trung tính (`on-surface`), theo cặp màu Thu/Chi người dùng chọn (Story 13.1); rồi Ngân sách, Còn lại hoặc Vượt, Tiền mừng đã ghi sổ, số Khách mời, số người dự, `budget-bar` Ngân sách so với Đã chi, chú thích "Không gồm Quỹ riêng của người khác"; mọi số lấy từ `eventTotals` (Story 15.1), không số nào được lưu (FR-64, AD-11, AD-29, UX-DR427)
+**And** Đám tiệc không có Ngân sách thì bỏ dòng Ngân sách, Còn lại và `budget-bar`; chưa có Giao dịch thì Tổng hiện "—"
+**And** không chuỗi ARB nào của Đám tiệc (`vi`, `en`) chứa "lời", "lỗ", "lãi", "profit", "loss"; có test quét các khoá ARB của Đám tiệc giữ quy tắc này (Vuong xác nhận 08/12)
 
 **Given** tổng Tiền mừng theo danh sách Khách mời khác Tiền mừng đã ghi sổ
 **When** xem Tổng quan
@@ -5385,11 +5389,11 @@ So that cả nhà nhìn lại đám cưới bằng con số rõ ràng.
 
 **Given** tab Tổng quan có dữ liệu
 **When** xem biểu đồ
-**Then** có ba `chart-frame`: Chi theo Danh mục (donut, màu `chart-1`… theo thứ tự như Báo cáo), Ngân sách so với thực chi theo khoản dự kiến (chỉ khi có khoản dự kiến; các `budget-bar` xếp dọc), Tiền mừng theo quan hệ (thanh ngang, nhãn quan hệ · số người · tổng); mỗi khung có dòng tóm tắt bằng chữ ("Chi lớn nhất: Nhà hàng 150.000.000 ₫, 64%") và bảng số liệu đọc được bằng trình đọc màn hình (FR-64, NFR-11, UX-DR427)
+**Then** có ba `chart-frame`: Chi theo Danh mục (donut, màu `chart-1`… theo thứ tự như Báo cáo), Ngân sách so với thực chi theo khoản dự kiến (chỉ khi có khoản dự kiến; các `budget-bar` xếp dọc), Tiền mừng theo quan hệ (thanh ngang, nhãn quan hệ · số người · tổng); mỗi khung có dòng tóm tắt bằng chữ ("Chi lớn nhất: Nhà hàng 150.000.000 ₫, 64%") và bảng số liệu đọc được bằng trình đọc màn hình; nhãn và chú giải chỉ dùng Thu, Chi, Tổng (FR-64, NFR-11, UX-DR427)
 
 **Given** S47
 **When** danh sách hiện
-**Then** mỗi `event-card` có Lời/Lỗ có dấu theo màu Thu/Chi (chưa có Giao dịch: "—"), tính bằng cùng `eventTotals` (FR-61, UX-DR427)
+**Then** mỗi `event-card` có Tổng (Thu − Chi) có dấu, dương màu Thu, âm màu Chi, 0 trung tính (chưa có Giao dịch: "—"), tính bằng cùng `eventTotals` (FR-61, UX-DR427)
 
 **Given** Lan có khoản Chi gắn Đám tiệc trong Quỹ riêng
 **When** Minh và Lan cùng mở Tổng quan
@@ -5401,11 +5405,11 @@ So that cả nhà nhìn lại đám cưới bằng con số rõ ràng.
 
 **Given** golden test
 **When** chạy
-**Then** có golden cho `event-summary` (lời, lỗ, không Ngân sách), `event-card`, `guest-row`, ba biểu đồ, ở chế độ sáng và tối, cỡ chữ 100% và 200%
+**Then** có golden cho `event-summary` (Tổng dương, Tổng âm, Tổng bằng 0, không Ngân sách), `event-card`, `guest-row`, ba biểu đồ, ở chế độ sáng và tối, cỡ chữ 100% và 200%
 
 **Given** `integration_test`
 **When** chạy
-**Then** luồng: Đám tiệc có khoản Chi và Khách mời → Tổng quan thấy chênh → "Ghi phần chênh vào sổ" → Lưu → chênh về 0, Lời/Lỗ đổi; có `takeScreenshot` ở Tổng quan trước và sau, và ở biểu đồ
+**Then** luồng: Đám tiệc có khoản Chi và Khách mời → Tổng quan thấy chênh → "Ghi phần chênh vào sổ" → Lưu → chênh về 0, Thu và Tổng đổi; có `takeScreenshot` ở Tổng quan trước và sau, và ở biểu đồ
 
 ### Story 15.6: Nhập và xuất Excel cho Đám tiệc
 

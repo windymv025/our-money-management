@@ -59,7 +59,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **Xã hội / gia đình:** vợ chồng cùng nhìn một con số, không phải hỏi nhau "khoản này anh ghi chưa?"; cho con xem để học quản lý tiền mà không sợ con sửa sổ.
 - **Cảm xúc:** yên tâm rằng sổ đúng; không bị quảng cáo làm phiền lúc đang ghi.
 - **Chuyển đổi:** bỏ app cũ mà không mất lịch sử giao dịch nhiều năm.
-- **Gia đình / xã hội:** lo một đám cưới, thôi nôi hay đám tang mà vẫn biết đã chi bao nhiêu, ai mừng bao nhiêu, cuối cùng lời hay lỗ, và tra lại được khi đi đáp lễ (§4.17).
+- **Gia đình / xã hội:** lo một đám cưới, thôi nôi hay đám tang mà vẫn biết đã chi bao nhiêu, ai mừng bao nhiêu, cuối cùng Thu trừ Chi còn bao nhiêu, và tra lại được khi đi đáp lễ (§4.17).
 
 ### 2.2 Không phải người dùng (v1)
 
@@ -118,7 +118,7 @@ Các nguyên tắc dưới đây (lấy từ tài liệu kỹ thuật, mục 1, 
 - **UJ-7. Minh và Lan lo đám cưới em gái Lan.** *(Thêm 08/12/2026, §4.17.)*
   - **Bối cảnh:** ba tháng trước đám cưới, nhà dự chi 250 triệu; tiền đặt cọc nhà hàng, may áo dài, thuê xe đi từ nhiều Tài khoản tiền.
   - **Diễn biến:** Minh tạo Đám tiệc "Cưới Hà" (loại Cưới, ngày 20/03/2027, nhà hàng Hoa Sen, Ngân sách 250.000.000 ₫, khoản dự kiến: nhà hàng, trang trí, áo cưới) → mỗi lần chi, Lan chọn Đám tiệc "Cưới Hà" ở form Giao dịch → tải file Excel mẫu, điền 180 Khách mời từ danh sách mời, nhập vào Đám tiệc → tối đám cưới, hai vợ chồng bóc phong bì, dùng Thêm nhanh ghi Tiền mừng từng người → sáng hôm sau ghi hai khoản Thu "Tiền mừng": tiền mặt vào Tiền mặt, tiền khách chuyển vào Techcombank.
-  - **Cao trào:** màn Đám tiệc hiện đã chi 236 triệu (dưới Ngân sách 14 triệu), Tiền mừng 268 triệu, lời 32 triệu; biểu đồ Chi theo Danh mục và Tiền mừng theo quan hệ.
+  - **Cao trào:** màn Đám tiệc hiện đã chi 236 triệu (dưới Ngân sách 14 triệu), Tiền mừng 268 triệu, Tổng (Thu − Chi) +32 triệu màu Thu; biểu đồ Chi theo Danh mục và Tiền mừng theo quan hệ.
   - **Kết thúc:** Báo cáo tháng 3 lọc "Không tính Đám tiệc" để xem chi tiêu thường ngày; Minh xuất Đám tiệc ra Excel gửi bố mẹ.
   - **Ngoại lệ:** tổng Tiền mừng theo danh sách lệch tiền đã ghi sổ → màn Đám tiệc báo số chênh và cho "Ghi phần chênh vào sổ"; sáu tháng sau bạn của Hà mời cưới → Lan tra cứu Khách mời để biết bạn đó đã mừng bao nhiêu.
 
@@ -777,14 +777,14 @@ AI tạo được đề xuất: thêm Giao dịch (Thu, Chi, Chuyển khoản), 
 
 ### 4.17 Đám tiệc
 
-**Mô tả:** Gia đình ghi lại từng Đám tiệc mình tổ chức (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, các khoản Chi, địa điểm và dịch vụ nhận tiệc, danh sách Khách mời và Tiền mừng; sau đám xem lại thu chi bằng biểu đồ và biết **lời hay lỗ**. Khoản Chi và khoản Thu tiền mừng của Đám tiệc là Giao dịch thật trong sổ, nên Số dư, Sổ và Báo cáo luôn đúng; danh sách Khách mời là dữ liệu riêng của Đám tiệc, không phải Giao dịch. Nhập được Khách mời và Chi phí từ file Excel theo mẫu tải trong app. Yêu cầu của chủ sản phẩm, 08/12/2026 ([sprint-change-proposal-2026-12-08-party-book.md](../../sprint-change-proposal-2026-12-08-party-book.md)). **Money Manager không có tính năng này, nên quy tắc Money Manager không áp dụng** (§0). Realizes UJ-7.
+**Mô tả:** Gia đình ghi lại từng Đám tiệc mình tổ chức (cưới, đám hỏi, sinh nhật, đầy tháng/thôi nôi, tân gia, tang lễ…): Ngân sách dự kiến, các khoản Chi, địa điểm và dịch vụ nhận tiệc, danh sách Khách mời và Tiền mừng; sau đám xem lại thu chi bằng biểu đồ và thấy **Tổng = Thu − Chi** của đám (con số có dấu, không gọi là lời hay lỗ — Vuong xác nhận 08/12). Khoản Chi và khoản Thu tiền mừng của Đám tiệc là Giao dịch thật trong sổ, tính vào Tài khoản tiền hay Quỹ mà tiền thật sự vào/ra, nên Số dư, Sổ và Báo cáo luôn đúng; trong Sổ và Báo cáo chúng gọn như Giao dịch thường, chi tiết của Đám tiệc chỉ xem ở màn Đám tiệc (Vuong xác nhận 08/12); danh sách Khách mời là dữ liệu riêng của Đám tiệc, không phải Giao dịch. Nhập được Khách mời và Chi phí từ file Excel theo mẫu tải trong app. Yêu cầu của chủ sản phẩm, 08/12/2026 ([sprint-change-proposal-2026-12-08-party-book.md](../../sprint-change-proposal-2026-12-08-party-book.md)). **Money Manager không có tính năng này, nên quy tắc Money Manager không áp dụng** (§0). Realizes UJ-7.
 
 #### FR-61: Đám tiệc
 Chủ hộ và Người ghi tạo, sửa, xoá được Đám tiệc; mọi Thành viên xem được.
 - Mỗi Đám tiệc có: loại, tên, ngày tổ chức (một ngày, hoặc từ ngày – đến ngày), địa điểm (nhà hàng, nhà riêng…), dịch vụ nhận tiệc và người liên hệ (ô ghi chú tự do), Ngân sách dự kiến (một số tiền theo Tiền chính), các khoản dự kiến (tuỳ chọn: tên, Danh mục, số tiền), trạng thái, ghi chú.
 - Loại gợi ý sẵn: Cưới, Đám hỏi, Sinh nhật, Đầy tháng/Thôi nôi, Tân gia, Tang lễ, Khác; người dùng gõ được loại mới, loại đã dùng trong Hộ hiện lại làm gợi ý. `[ASSUMPTION]`
 - Trạng thái: **Sắp tới** (ngày tổ chức chưa qua), **Đã qua** (ngày đã qua nhưng chưa chốt), **Đã xong** (người dùng bấm "Đánh dấu đã xong"; vẫn sửa được). `[ASSUMPTION]`
-- Danh sách Đám tiệc (S47) sắp xếp sắp tới trước, rồi mới nhất trước; mỗi Đám tiệc hiện loại, tên, ngày, trạng thái, đã chi, đã nhận, lời/lỗ.
+- Danh sách Đám tiệc (S47) sắp xếp sắp tới trước, rồi mới nhất trước; mỗi Đám tiệc hiện loại, tên, ngày, trạng thái, Thu, Chi và Tổng (Thu − Chi, có dấu, màu như ở FR-64).
 - Xoá là xoá mềm, khôi phục được trong 30 ngày (như FR-14). Xoá Đám tiệc không xoá Giao dịch đã gắn: chúng ở lại sổ, nhãn Đám tiệc trên dòng ghi "(đã xoá)"; Khách mời ẩn theo Đám tiệc và trở lại khi khôi phục. `[ASSUMPTION]`
 - Ghi được khi mất mạng như mọi Giao dịch (FR-20).
 - Đám tiệc thuộc sổ chung của Hộ; chưa có Đám tiệc riêng tư trong P1. `[ASSUMPTION]`
@@ -793,8 +793,8 @@ Chủ hộ và Người ghi tạo, sửa, xoá được Đám tiệc; mọi Thà
 Một khoản Thu hoặc Chi được gắn với một Đám tiệc.
 - Ở form Giao dịch (S11) có ô "Đám tiệc" (tuỳ chọn) cho Thu và Chi; Chuyển khoản nội bộ không gắn được Đám tiệc (phí chuyển khoản cũng không). `[ASSUMPTION]`
 - Ghi khoản Chi từ màn Đám tiệc (S48) mở S11 với Đám tiệc đã chọn sẵn. Khoản dự kiến chưa trả được "Ghi vào sổ" thành khoản Chi đã điền sẵn tên, Danh mục, số tiền.
-- Khoản Chi gắn Đám tiệc là khoản Chi bình thường: vào Số dư, Sổ, Báo cáo, Ngân sách theo Danh mục như mọi khoản Chi; nguồn tiền có thể là Quỹ riêng (khi đó người khác không thấy khoản đó, FR-13).
-- Dòng Giao dịch gắn Đám tiệc có nhãn tên Đám tiệc ở Sổ, chi tiết Giao dịch, bảng S14; chạm nhãn mở S48.
+- Khoản Thu, Chi gắn Đám tiệc là Giao dịch Thu, Chi bình thường trên đúng Tài khoản tiền hay Quỹ mà tiền thật sự vào hoặc ra: tính vào Số dư của Tài khoản tiền/Quỹ đó, vào Sổ, mọi Báo cáo và Ngân sách theo Danh mục như mọi Giao dịch; nguồn tiền có thể là Quỹ riêng (khi đó người khác không thấy khoản đó, FR-13). (Vuong xác nhận 08/12)
+- Trong Sổ, chi tiết Giao dịch, bảng S14 và Báo cáo, dòng Giao dịch gắn Đám tiệc gọn như dòng thường: Danh mục và ghi chú (nói chi cho việc gì) như mọi Giao dịch, cộng **một nhãn tên Đám tiệc** cho biết đến từ hay chi cho Đám tiệc nào; không thêm gì khác. Chạm nhãn mở S48; mọi chi tiết (Khách mời, Ngân sách, phân bổ, biểu đồ) chỉ có ở S48. (Vuong xác nhận 08/12)
 - Tìm kiếm và lọc (FR-25) có điều kiện "Đám tiệc" (một hay nhiều Đám tiệc). Báo cáo theo khoảng (FR-24) có bộ lọc Đám tiệc: **Tất cả**, **chỉ một Đám tiệc**, hoặc **Không tính Đám tiệc** (để chi tiêu thường ngày không bị một đám cưới làm lệch). `[ASSUMPTION]`
 - File xuất Excel/CSV của sổ (FR-31) có thêm cột "Đám tiệc" (tên) ở cuối; file JSON có Đám tiệc, Khách mời và `event_id` trên Giao dịch.
 
@@ -810,8 +810,8 @@ Chủ hộ và Người ghi ghi được danh sách Khách mời của một Đ�
 
 #### FR-64: Tổng kết, biểu đồ và file Excel của Đám tiệc
 Mọi Thành viên xem được tổng kết của một Đám tiệc; Chủ hộ và Người ghi nhập được, mọi Thành viên xuất được.
-- **Tổng kết** (S48): Ngân sách dự kiến, Đã chi, Còn lại so với Ngân sách (hoặc Vượt), Tiền mừng đã ghi sổ, Tiền mừng theo danh sách Khách mời, **Lời/Lỗ = Thu gắn Đám tiệc − Chi gắn Đám tiệc** (theo quy tắc tổng của FR-24 và Tiền chính của FR-11), số Khách mời, số người dự (Khách mời có đến cộng người đi cùng). Mọi con số được tính, không lưu (như FR-7).
-- **Biểu đồ:** Chi theo Danh mục; Ngân sách so với thực chi theo khoản dự kiến (khi có); Tiền mừng theo quan hệ (tổng và số Khách mời mỗi quan hệ). Mỗi biểu đồ có dòng tóm tắt bằng chữ (NFR-11).
+- **Tổng kết** (S48): **Thu** (tổng Thu gắn Đám tiệc), **Chi** (tổng Chi gắn Đám tiệc) và **Tổng = Thu − Chi** (theo quy tắc tổng của FR-24 và Tiền chính của FR-11), hiện có dấu: dương theo màu Thu, âm theo màu Chi (màu Thu/Chi người dùng chọn, FR-25), bằng 0 màu trung tính. App không gọi con số này là "lời" hay "lỗ" ở đâu cả (Vuong xác nhận 08/12). Kèm Ngân sách dự kiến, Còn lại so với Ngân sách (hoặc Vượt), Tiền mừng đã ghi sổ, Tiền mừng theo danh sách Khách mời, số Khách mời, số người dự (Khách mời có đến cộng người đi cùng). Mọi con số được tính, không lưu (như FR-7).
+- **Biểu đồ** (nhãn chỉ dùng Thu, Chi, Tổng): Chi theo Danh mục; Ngân sách so với thực chi theo khoản dự kiến (khi có); Tiền mừng theo quan hệ (tổng và số Khách mời mỗi quan hệ). Mỗi biểu đồ có dòng tóm tắt bằng chữ (NFR-11).
 - Tổng kết theo quyền xem (FR-13): người khác không thấy khoản Chi gắn Đám tiệc trả từ Quỹ riêng của người khác; chú thích "Không gồm Quỹ riêng của người khác" luôn hiện.
 - **File Excel mẫu** tải trong app: sheet Hướng dẫn, sheet Khách mời (Họ tên, Quan hệ, Tiền mừng, Số người đi cùng, Có đến, Hình thức nhận, Ghi chú), sheet Chi phí (Ngày, Nội dung, Danh mục, Danh mục con, Số tiền, Tài khoản tiền, Ghi chú); ô Quan hệ, Có đến, Hình thức nhận, Danh mục, Tài khoản tiền có danh sách chọn lấy từ Hộ lúc tải; tên cột theo Ngôn ngữ giao diện (FR-43), có nhận diện phiên bản mẫu.
 - **Nhập** file mẫu vào một Đám tiệc: xem trước số dòng hợp lệ, từng dòng lỗi kèm lý do, quan hệ mới sẽ thêm, Danh mục/Tài khoản tiền chưa khớp (chọn ánh xạ); không ghi gì tới khi xác nhận; nhập lại cùng file không tạo trùng; hoàn tác được cả một lần nhập — cùng cách làm của FR-57. Dòng Chi phí thành khoản Chi gắn Đám tiệc; cột Tài khoản tiền chỉ nhận Tài khoản tiền người nhập được dùng (FR-13). Cần mạng.
@@ -934,7 +934,7 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 
 - **Đọc thông báo biến động số dư trên Android** (F10) để gợi ý Giao dịch, kèm hàng chờ xác nhận — quyết định của chủ sản phẩm: không còn là điểm khác biệt (Money Lover, MISA đã có), rủi ro chính sách Google Play và không làm được trên iOS. Khi làm: hàng chờ cho phép chọn Tài khoản tiền (kể cả Quỹ) và Danh mục ngay lúc xác nhận; mẫu nhận diện thông báo của từng ngân hàng chỉnh từ xa được (FR-36), không cần phát hành app.
 - **Đồng bộ ngân hàng qua Casso/SePay** (F13), dự kiến thuộc Gói trả phí như tài liệu kỹ thuật vì có phí dịch vụ. `[ASSUMPTION: đi cùng F10 vì cùng nhóm nhập tự động]`
-- **Sổ đi đám** (Q-EV-1): ghi Tiền mừng nhà mình đã mừng ở đám của người khác, để đáp lễ cho cân. Bản P1 chỉ có tra cứu Khách mời (FR-63); khoản Chi đi đám vẫn ghi như khoản Chi thường. `[ASSUMPTION]`
+- **Sổ đi đám** (Q-EV-1): ghi Tiền mừng nhà mình đã mừng ở đám của người khác, để đáp lễ cho cân. Bản P1 chỉ có tra cứu Khách mời (FR-63); khoản Chi đi đám vẫn ghi như khoản Chi thường. (Vuong xác nhận 08/12: để backlog, không là story của Epic 15.)
 - Nguyên tắc giữ lại cho backlog: mọi Giao dịch đến từ nguồn tự động phải vào hàng chờ để Người dùng xác nhận, không ghi thẳng vào sổ.
 
 ## 10. Chỉ số thành công
@@ -1014,10 +1014,10 @@ Lộ trình không gắn ngày: mỗi giai đoạn kết thúc khi đạt cổng
 - ~~**Q15.**~~ Đã giải (25/11/2026): Thành viên được ghi khác ghi được Chuyển khoản vào Quỹ riêng của người khác, không ghi được Chuyển khoản ra hay Thu/Chi bên trong (FR-13).
 - **Q-MCP-1.** Từ P3, kết nối AI qua MCP (§4.16) có gắn với Gói trả phí không (ví dụ chỉ Premium)? Bản P1 không giới hạn theo Gói.
 - **Q-MCP-2.** Có cần công cụ MCP đọc Số dư/tổng theo Kỳ tính ở máy chủ không? Bản đầu không có (spine AD-11, AD-26).
-- **Q-EV-1.** Sổ đi đám (Tiền mừng nhà mình mừng người khác, để đáp lễ): làm ngay sau Epic 15 hay để backlog? Đề xuất: backlog; mô hình dữ liệu Đám tiệc mở rộng được (thêm trường, không đổi gì đã có).
-- **Q-EV-2.** Lời/Lỗ tính theo Tiền mừng **đã ghi sổ** (mặc định, khớp Số dư và Báo cáo) hay theo **danh sách Khách mời**? Hiện hiện cả hai, Lời/Lỗ theo sổ.
+- ~~**Q-EV-1.**~~ Đã giải (08/12/2026, Vuong xác nhận): Sổ đi đám (Tiền mừng nhà mình mừng người khác) để backlog, không là story của Epic 15; Epic 15 chỉ có Tra cứu Khách mời để đáp lễ; mô hình dữ liệu Đám tiệc mở rộng được (thêm trường, không đổi gì đã có).
+- ~~**Q-EV-2.**~~ Đã giải (08/12/2026, Vuong xác nhận): tổng kết hiện Thu, Chi và Tổng = Thu − Chi theo Giao dịch **đã ghi sổ** (khớp Số dư và Báo cáo), dương màu Thu, âm màu Chi; không gọi là lời/lỗ. Tổng theo danh sách Khách mời hiện riêng để đối chiếu.
 - **Q-EV-3.** Có cần Đám tiệc riêng tư (chỉ người tạo thấy) hay ẩn danh sách Khách mời với Người xem không? Bản P1: cả Hộ thấy.
-- **Q-EV-4.** Tiền mừng bằng vàng, hiện vật: chỉ ghi chú (mặc định) hay có ô "giá trị ước tính" tính vào Lời/Lỗ?
+- **Q-EV-4.** Tiền mừng bằng vàng, hiện vật: chỉ ghi chú (mặc định) hay có ô "giá trị ước tính" tính vào Tổng (Thu − Chi)?
 
 ## 13. Danh sách giả định
 
@@ -1101,9 +1101,9 @@ Mỗi dòng tóm tắt một chỗ gắn `[ASSUMPTION]`; khi xác nhận hoặc 
 - FR-61 — Danh sách loại gợi ý và loại tự thêm suy ra từ dữ liệu; trạng thái Sắp tới/Đã qua/Đã xong; xoá Đám tiệc không xoá Giao dịch đã gắn; Đám tiệc thuộc sổ chung, chưa có Đám tiệc riêng tư (Q-EV-3).
 - FR-62 — Chuyển khoản không gắn Đám tiệc; bộ lọc Báo cáo có "Không tính Đám tiệc".
 - FR-63 — Quan hệ gợi ý theo loại Đám tiệc; 1.000 Khách mời mỗi Đám tiệc; Tiền mừng vào sổ bằng vài khoản Thu theo Tài khoản tiền, không mỗi Khách mời một Giao dịch; không thu số điện thoại, địa chỉ, ngày sinh.
-- FR-64 — Lời/Lỗ theo Thu/Chi gắn Đám tiệc (Q-EV-2); NFR ≤ 1 giây.
+- FR-64 — Tổng = Thu − Chi theo Giao dịch gắn Đám tiệc đã ghi sổ, không gọi là lời/lỗ (Q-EV-2, Vuong xác nhận 08/12); NFR ≤ 1 giây.
 - §7 — Hộ tự ghi danh sách Khách mời không cần đồng ý của từng Khách mời (cần xác nhận pháp lý).
-- §9.1 — Đám tiệc thuộc P1, làm sau Epic 14; §9.4 — Sổ đi đám ở backlog (Q-EV-1).
+- §9.1 — Đám tiệc thuộc P1, làm sau Epic 14; §9.4 — Sổ đi đám ở backlog (Q-EV-1, Vuong xác nhận 08/12).
 
 **NFR, pháp lý**
 - NFR-2, NFR-5, NFR-9, NFR-10, NFR-11 — các ngưỡng định lượng.
