@@ -1112,7 +1112,7 @@ UX-DR48: **transaction-row.** Nền `surface-container-lowest`, radius `md`, pad
   - *Đang chọn* — nền `surface-container` + `checkbox` đã tích ở đầu hàng; hàng không chọn được (Chuyển khoản có Quỹ riêng của người khác) giữ ô chọn tắt (độ mờ 0.38) + dòng lý do `body-sm` dưới meta.
   (DESIGN frontmatter line 244–273; §Components "Sổ và hàng" line ~1083–1094)
 
-UX-DR49: **day-group-header.** Là heading: chấm `primary` + ngày ("Thứ Tư, 25/11/2026 · Hôm nay") `label-lg` `on-surface`; tổng ngày bên phải `label-md` tabular-nums theo thứ tự cố định Thu (`income-text`) rồi Chi (`expense-text`), mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi. (DESIGN frontmatter line 274–281; §Components line ~1095)
+UX-DR49: **day-group-header.** (Sửa theo Sprint Change Proposal 08/12/2026, tiêu đề ngày; chi tiết ở UX-DR425.) Là heading: số ngày `headline-lg`, chip thứ, tháng.năm `body-sm` ("28 · T7 · 11.2026", hôm nay thêm "Hôm nay"); không còn chấm `primary` và dòng "Thứ Tư, 25/11/2026"; tổng ngày bên phải, thẳng cột số tiền của hàng, `label-md` tabular-nums theo thứ tự cố định Thu (`income-text`) rồi Chi (`expense-text`), mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi. (DESIGN frontmatter line 274–281; §Components line ~1095)
 
 UX-DR50: **carry-over-row.** Dòng đầu Kỳ "Chuyển từ Kỳ trước": nền `surface-container-low` (khác thẻ trắng của Giao dịch), radius `md`, padding `space-sm-md space-md`, icon `east`, nhãn `label-lg` `on-surface-variant`, số `headline-sm` tabular-nums có dấu theo chiều (dương `income-text`, âm `expense-text`). Không có bóng, không chạm được. (DESIGN frontmatter line 732–742; §Components line ~1096)
 
@@ -1311,11 +1311,11 @@ UX-DR146: **S7 Màn bắt buộc cập nhật** — Màn hệ thống chặn, c�
 UX-DR147: **S8 Trang xoá tài khoản công khai** — URL web ngoài app, một trang, không dùng khung điều hướng của app; đăng nhập (Google/email) → luồng hai bước như S37; trạng thái lỗi (xem §Đăng nhập). Offline: "Cần mạng" + Thử lại. FR-31, CR-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Đăng nhập và tài khoản, HV-21)
 UX-DR148: **S9 Household switcher** — Ở thanh trên (mobile) / đầu sidebar (desktop). Danh sách Hộ kèm Vai trò; chọn → toàn app đổi Hộ; cuối danh sách "Tạo Hộ mới" (→ S3) · "Tham gia bằng mã" (→ nhập mã → S4). Chỉ một Hộ hiện tại. FR-3, FR-4. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, §Component Patterns)
 UX-DR149: **S10 Home** — Tab Trang chủ / Home. Ghi nhanh + liếc số dư: dòng chờ đồng bộ, Period card, nút ghi nhanh, hàng Mẫu, Số dư theo nhóm, 5 Giao dịch gần đây (bố cục ở §2). Biến thể Vai trò: Người xem không có nút ghi nhanh, hàng Mẫu, [+]. Quyền riêng tư: Quỹ riêng của mình hiện trong Số dư với private-fund-badge; Quỹ riêng của người khác không có dòng, không vào tổng; Period card luôn ghi "Không gồm Quỹ riêng của người khác". Hộ mới: khối Số dư là empty-state. FR-7, FR-13, FR-16, FR-20, FR-23, FR-25. Phase P1. Mockup: `mockups/key-home-mobile.html`. (EXPERIENCE §Danh mục bề mặt, §IA › Home, UJ-2)
-UX-DR150: **S11 Form Giao dịch** — Ghi Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu. Điểm vào mobile: [+], nút ghi nhanh, hàng Mẫu, widget, nhắc, Sao chép (S12), nút "Trả" ở S27; desktop: `{components.record-form-panel}` từ "+ Ghi giao dịch" trên sidebar ở mọi màn (UX-DR423), nút ghi nhanh ở Home, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book (UX-DR424). Không có với Người xem. Chi tiết trường và hành vi ở §6. FR-11, FR-14, FR-16, FR-19, FR-45, FR-53; HV-1…5, 12, 16, 17. Phase P1. Mockup: `mockups/key-quick-add-mobile.html` (từ Mẫu, offline, trạng thái lỗi), `mockups/key-record-form-transfer-mobile.html` (đủ trường, Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích). (EXPERIENCE §Danh mục bề mặt, §S11 Form Giao dịch, UJ-2, UJ-3)
+UX-DR150: **S11 Form Giao dịch** — Ghi Thu / Chi / Chuyển khoản nội bộ; ghi từ Mẫu. Điểm vào mobile: [+], nút ghi nhanh, hàng Mẫu, tiêu đề ngày ở Sổ › Ngày, S26, S27 (UX-DR426), widget, nhắc, Sao chép (S12), nút "Trả" ở S27; desktop: `{components.record-form-panel}` từ "+ Ghi giao dịch" trên sidebar ở mọi màn (UX-DR423), nút ghi nhanh ở Home, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book (UX-DR424), tiêu đề ngày ở S26, S27; ở S26/S27 mọi lối ghi điền sẵn Tài khoản tiền đó (UX-DR427). Không có với Người xem. Chi tiết trường và hành vi ở §6. FR-11, FR-14, FR-16, FR-19, FR-45, FR-53; HV-1…5, 12, 16, 17. Phase P1. Mockup: `mockups/key-quick-add-mobile.html` (từ Mẫu, offline, trạng thái lỗi), `mockups/key-record-form-transfer-mobile.html` (đủ trường, Chuyển khoản có phí, Chi trên thẻ, picker Danh mục, picker Đích). (EXPERIENCE §Danh mục bề mặt, §S11 Form Giao dịch, UJ-2, UJ-3)
 UX-DR151: **S12 Chi tiết Giao dịch** — Lịch sử sửa, ảnh, Sao chép, Xoá, khối Trả góp. Điểm vào: chạm dòng (mobile); Enter / chạm dòng bảng → ngăn bên (desktop). Biến thể Vai trò/riêng tư: Người xem không có Sửa/Xoá/Sao chép; Chuyển khoản chạm Quỹ riêng của người khác theo bảng quyền §Quyền riêng tư › S12 hành động. Xoá → S12 đóng, tiêu điểm tới hàng kế tiếp + snackbar. FR-14, FR-15, FR-19, FR-51, FR-53. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-1, HV-6, §Quyền riêng tư)
 UX-DR152: **S13 Sổ (mobile)** — Tab Sổ; cách xem Ngày · Lịch · Tuần · Tháng · Tổng kết · Notes; tìm, lọc, chọn nhiều, Xuất (menu ⋮ chứa "Chọn" và "Xuất"). Không có trên desktop (thay bằng S14). Người xem: xem, tìm, lọc, xuất; không chọn nhiều/sửa. Tổng luôn ghi chú phạm vi Quỹ riêng. FR-25, FR-31, FR-52, FR-54, FR-55; HV-7…10. Phase P1. Mockup: `mockups/key-book-mobile.html`. (EXPERIENCE §Danh mục bề mặt, UJ-2)
 UX-DR153: **S14 Sổ dạng bảng (desktop)** — Book trên expanded: `{components.book-table}`, lọc nhiều điều kiện, thẻ tóm tắt theo Tài khoản tiền, thanh chọn nhiều, dải "Tổng của kết quả" ở chân bảng; không có bộ chuyển cách xem; điều hướng bàn phím đầy đủ (§7). Không có trên mobile. FR-7, FR-21, FR-25, FR-52. Phase P1. Mockup: `mockups/key-book-desktop.html`. (EXPERIENCE §Danh mục bề mặt, UJ-3, §Bàn phím trên desktop)
-UX-DR154: **S15 Form Ghi chú theo ngày** — Mở từ Sổ (Ngày, Lịch, Notes); cùng hành vi mobile/desktop; màn sửa toàn phần (không bottom-nav). Chủ hộ, Người ghi. FR-55; HV-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-10)
+UX-DR154: **S15 Form Ghi chú theo ngày** — Mở từ Sổ (Ngày: chạm `day-note-card` để sửa; Lịch; Notes), không từ tiêu đề ngày (UX-DR426); cùng hành vi mobile/desktop; màn sửa toàn phần (không bottom-nav). Chủ hộ, Người ghi. FR-55; HV-10. Phase P1. Mockup: không. (EXPERIENCE §Danh mục bề mặt, HV-10)
 UX-DR155: **S16 Báo cáo theo khoảng** — Báo cáo › tab Báo cáo (Reports › Báo cáo trên desktop). Breakdown theo Danh mục, Tài khoản tiền, Quỹ, Người tạo; công tắc "Loại Giao dịch điều chỉnh khỏi Thu/Chi"; Xuất. Mọi Vai trò xem theo quyền xem; con số không gồm Quỹ riêng của người khác, có chú thích. FR-8, FR-13, FR-24, FR-31, FR-50; HV-3, HV-18. Phase P1. Mockup: `mockups/key-period-report-mobile.html` cột 1. (EXPERIENCE §Danh mục bề mặt, UJ-3, UJ-5)
 UX-DR156: **S17 Xu hướng** — Báo cáo › tab Xu hướng: xu hướng nhiều khoảng; xu hướng của một Danh mục. FR-24; HV-8. Phase P1. Mockup: `mockups/key-period-report-mobile.html` cột 2. (EXPERIENCE §Danh mục bề mặt, HV-8)
 UX-DR157: **S18 Ngân sách** — Báo cáo › tab Ngân sách (D): đặt và so với thực chi. Chủ hộ đặt/sửa; mọi Thành viên xem theo quyền xem. FR-26; HV-11. Phase P1. Mockup: `mockups/key-budget-mobile.html`. (EXPERIENCE §Danh mục bề mặt, UJ-3, HV-11)
@@ -1369,7 +1369,7 @@ UX-DR201: `confirm-dialog` (xoá, sửa hàng loạt, đổi cài đặt tính l
 UX-DR202: `bottom-sheet` / `picker-sheet`: đóng bằng vuốt xuống, chạm scrim, Back hoặc nút "Đóng" chạm được; giữ tiêu điểm bên trong khi mở. (EXPERIENCE §Component Patterns)
 UX-DR203: `snackbar` (sau Lưu, Xoá, sửa hàng loạt): một câu trạng thái, thông báo lịch sự cho trình đọc màn hình, tự ẩn sau 4 giây `[ASSUMPTION]`, không chứa hành động bắt buộc. (EXPERIENCE §Component Patterns)
 UX-DR204: `toggle-switch`: đổi ngay; công tắc làm tính lại báo cáo (Carry-over, Chuyển khoản tính như Chi) → confirm-dialog trước; công tắc loại Giao dịch điều chỉnh trong Báo cáo giữ theo phiên xem `[ASSUMPTION]`; đọc "bật"/"tắt". (EXPERIENCE §Component Patterns)
-UX-DR205: `day-group-header` (Sổ › Ngày): heading ngày + Thu/Chi của ngày có dấu; Ghi chú theo ngày (`day-note-card`) ngay dưới. (EXPERIENCE §Component Patterns; FR-55)
+UX-DR205: `day-group-header` (Sổ › Ngày, S26, S27): heading ngày kiểu Money Manager + Thu/Chi của ngày có dấu (S26/S27: Tiền vào / Tiền ra + Số dư cuối ngày); Thành viên được ghi chạm để ghi ngày đó (UX-DR426); Ghi chú theo ngày (`day-note-card`) ngay dưới, không mở từ tiêu đề. (EXPERIENCE §Component Patterns; FR-55)
 UX-DR206: `carry-over-row` (Sổ › Ngày, Lịch, Tổng kết): "Chuyển từ Kỳ trước"; không phải Giao dịch, không chạm được, không có trong Báo cáo/Ngân sách/Tuần/Tháng. (EXPERIENCE §Component Patterns; FR-54)
 UX-DR207: `calendar-cell` (Sổ › Lịch): chạm ô → cách xem Ngày ở ngày đó `[ASSUMPTION, theo MM]`; hành vi đọc ở §Accessibility. `period-row` (Sổ › Tuần, Tháng): chạm dòng → cách xem Ngày lọc theo khoảng đó `[ASSUMPTION]`. (EXPERIENCE §Component Patterns)
 UX-DR208: `account-group-header` + `account-card` (S24, Home): tiêu đề nhóm + tổng nhóm (âm: `−`, chữ Chi); thu gọn/mở theo từng Người dùng, đọc "đã mở"/"đã thu gọn"; thẻ: tên + dòng loại + Số dư, tag "Không tính vào tổng", "Tính như Chi"; chạm → S26 (thẻ tín dụng → S27). (EXPERIENCE §Component Patterns; FR-7, FR-50)
@@ -1494,7 +1494,7 @@ UX-DR311: Heading và landmark: Home "Kỳ này", "Ghi nhanh", "Mẫu giao dịc
 UX-DR312: Ở bản tiếng Anh, chuỗi tiếng Việt hiện thay chỗ chưa dịch mang mã `vi` trong semantics; dữ liệu người dùng đọc bằng giọng của Ngôn ngữ giao diện (giới hạn chấp nhận). (EXPERIENCE §Accessibility Floor › Ngôn ngữ của từng phần)
 UX-DR313: Điều khiển bị tắt (Lưu, ⇄, ô chọn, Nhập offline, công tắc nhắc trên iPhone web) vẫn nhận tiêu điểm và đọc lý do làm gợi ý; mọi trường có nhãn hiện cố định, nhãn đọc trùng chữ hiện. (EXPERIENCE §Accessibility Floor › Trình đọc màn hình)
 UX-DR314: Thứ tự tiêu điểm theo thứ tự đọc; S11: loại → số tiền → Danh mục → Tài khoản tiền → ngày → ghi chú → Tag/Ảnh → trường điều kiện → Lưu. Focus-ring hiện trên mọi phần tử khi dùng bàn phím (desktop, bàn phím rời, switch access). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
-UX-DR315: Sau Lưu S11: form đóng, tiêu điểm về đúng nút đã mở ([+], nút ghi nhanh, chip Mẫu, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book); Book desktop: tiêu điểm vào hàng vừa thêm (kể cả khi mở từ sidebar); đóng không lưu → về nút đã mở; kèm thông báo trạng thái. (EXPERIENCE §Accessibility Floor › Tiêu điểm)
+UX-DR315: Sau Lưu S11: form đóng, tiêu điểm về đúng nút đã mở ([+], nút ghi nhanh, chip Mẫu, "+ Ghi giao dịch" trên sidebar, "Giao dịch mới" / "Chuyển khoản" ở đầu trang Book, tiêu đề ngày); Book desktop: tiêu điểm vào hàng vừa thêm (kể cả khi mở từ sidebar); đóng không lưu → về nút đã mở; kèm thông báo trạng thái. (EXPERIENCE §Accessibility Floor › Tiêu điểm)
 UX-DR316: Hộp thoại, sheet, ngăn bên giữ tiêu điểm bên trong khi mở; đóng → trả về phần tử đã mở. Xoá từ S12: S12 đóng, tiêu điểm tới hàng kế tiếp (hoặc hàng trước nếu là hàng cuối) + snackbar. Không phần tử nhận tiêu điểm nào bị thanh dính che (cuộn đệm bằng chiều cao vùng dính). (EXPERIENCE §Accessibility Floor › Tiêu điểm)
 UX-DR317: Vùng chạm ≥ 48dp trên Android và web điện thoại cho mọi phần tử tương tác (phím số, chip, nút ✕ của chip có vùng riêng, nút ‹ ›, ô chọn); desktop với con trỏ ≥ 24×24 px. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
 UX-DR318: Mọi cử chỉ có cách khác một chạm: nhấn giữ (Chọn nhiều), kéo sắp xếp (Lên/Xuống), vuốt ảnh (Trước/Sau + "Ảnh 2 trên 5"), vuốt đóng sheet (nút Đóng). Hỗ trợ cả dọc và ngang. (EXPERIENCE §Accessibility Floor › Vùng chạm và thao tác)
@@ -1550,7 +1550,7 @@ UX-DR358: **HV-8 Cách xem Ngày / Lịch** (FR-25, FR-55): Ngày — nhóm theo
 UX-DR359: **HV-8 Cách xem Tuần / Tháng / Tổng kết / Notes / màn mở đầu** (FR-25, FR-55; vị trí E, I): Tuần — mỗi tuần trong Kỳ một period-row Thu/Chi/Còn lại, tuần đầu/cuối có thể ngắn hơn, không Carry-over. Tháng — mỗi Kỳ trong năm một dòng, bộ chọn khoảng đổi theo năm `[ASSUMPTION]`, không Carry-over. Tổng kết — Thu, Chi, Còn lại của Kỳ (gồm Carry-over khi bật), chi theo Tài khoản tiền, Ngân sách rút gọn (budget-bar). Notes — mọi Ghi chú theo ngày, mới nhất trước `[ASSUMPTION]`, chạm → S15. Màn mở đầu của Sổ: Cài đặt › Hiển thị, Ngày hoặc Lịch, theo Người dùng. (EXPERIENCE HV-8)
 UX-DR360: **HV-8 Xu hướng** (FR-24): tab Xu hướng — mỗi Kỳ một nhóm cột Thu/Chi + đường Còn lại; dòng tóm tắt ("Chi cao nhất: 05/08 – 04/09, 27.900.000 ₫") + "Xem dạng bảng"; cửa sổ 6 Kỳ kết thúc ở Kỳ đang chọn, period-selector lùi/tiến một Kỳ `[ASSUMPTION]`; xu hướng một Danh mục từ "Xem xu hướng" trong hàng Danh mục đã mở ở tab Báo cáo → tab Xu hướng lọc theo Danh mục đó, có chip ✕ bỏ lọc. (EXPERIENCE HV-8)
 UX-DR361: **HV-9 Carry-over** (FR-54; vị trí A): S23 công tắc "Chuyển số dư sang Kỳ sau" (Chủ hộ, mặc định tắt); bật/tắt → hộp thoại nói các cách xem sổ sẽ tính lại; khi bật **chỉ** vào Sổ › Ngày (carry-over-row đầu Kỳ), Lịch, Tổng kết; **không** vào Báo cáo, Ngân sách, Sổ › Tuần/Tháng, "Tổng của kết quả", thẻ theo Tài khoản tiền S14, màn Tài khoản tiền (luôn Số dư luỹ kế); Period card Home và widget tổng không gồm `[ASSUMPTION — UX-Q18]`. (EXPERIENCE HV-9)
-UX-DR362: **HV-10 Ghi chú theo ngày** (FR-55): Chủ hộ, Người ghi; tạo từ tiêu đề nhóm ngày (Ngày), ô ngày (Lịch, qua menu của ô) hoặc nút "Tạo" ở Notes `[ASSUMPTION điểm vào]`; S15: ngày, nội dung, màu tuỳ chọn (sáu màu `accentPalette` thành hàng ô tròn, mỗi ô có nhãn đọc tên màu, kèm "Không màu" `[ASSUMPTION]`); một ngày nhiều ghi chú; ghi offline được, có pill `[ASSUMPTION pill]`; cả Hộ thấy; tìm kiếm Sổ tìm cả ghi chú này. (EXPERIENCE HV-10)
+UX-DR362: **HV-10 Ghi chú theo ngày** (FR-55): Chủ hộ, Người ghi; tạo từ ô ngày (Lịch, qua menu của ô) hoặc nút "Tạo" ở Notes `[ASSUMPTION điểm vào]`, sửa bằng cách chạm `day-note-card`; không tạo từ tiêu đề ngày (từ Story 4.12 chạm tiêu đề ngày là ghi Giao dịch, UX-DR426) `[ASSUMPTION]`; S15: ngày, nội dung, màu tuỳ chọn (sáu màu `accentPalette` thành hàng ô tròn, mỗi ô có nhãn đọc tên màu, kèm "Không màu" `[ASSUMPTION]`); một ngày nhiều ghi chú; ghi offline được, có pill `[ASSUMPTION pill]`; cả Hộ thấy; tìm kiếm Sổ tìm cả ghi chú này. (EXPERIENCE HV-10)
 UX-DR363: **HV-11 Ngân sách — xem** (FR-26; vị trí D): tab Ngân sách theo period-selector; thứ tự: dòng tóm tắt bằng chữ ("1 Danh mục vượt Ngân sách: Ăn uống, vượt 600.000 ₫") → hàng tổng Ngân sách (tổng đã chi / tổng hạn mức) → mỗi Danh mục có Ngân sách một budget-bar ("đã chi / hạn mức" + "Còn X"/"Vượt X") → Danh mục chưa có Ngân sách ghi "Chưa đặt", không thanh → chú thích "Không gồm Quỹ riêng của người khác" → "Xem dạng bảng"; mọi Thành viên xem theo quyền xem. Mockup `mockups/key-budget-mobile.html`. (EXPERIENCE HV-11)
 UX-DR364: **HV-11 Ngân sách — thực chi, đặt/sửa, Kỳ mới** (FR-26): thực chi = tổng Chi của Danh mục ở tab Báo cáo cùng khoảng; công tắc "Loại Giao dịch điều chỉnh" ở tab Báo cáo cũng áp cho tab Ngân sách, khi bật ghi "Đã loại Giao dịch điều chỉnh". Chủ hộ: "Sửa Ngân sách" (ẩn với người khác) → chọn Danh mục (danh sách, chạm một hàng `[ASSUMPTION]`) → màn con toàn phần (quay lại + "Ngân sách <Danh mục>", không bottom-nav): Danh mục, Kỳ, amount-input + bàn phím số (dòng kết quả trung tính), dòng "Sao từ Kỳ trước: X", nút "Lưu · X". Kỳ mới tự sao từ Kỳ trước, hiện "Sao từ Kỳ trước", sửa được. Sổ › Tổng kết hiện bản rút gọn; không có cảnh báo vượt (FR-29 là P2). (EXPERIENCE HV-11)
 UX-DR365: **HV-12 Ảnh** (FR-19): S11 chip "Ảnh" → chụp hoặc chọn nhiều; hàng photo-thumb, xoá từng ảnh trước khi lưu; S12: chạm ảnh → xem toàn màn có nút Trước / Sau, nhãn "Ảnh 2 trên 5" (vuốt cũng được), "Lưu về máy", "Đóng"; mọi Thành viên xem được. (EXPERIENCE HV-12)
@@ -1622,6 +1622,9 @@ UX-DR421: **button-secondary** — nút phụ có viền: không nền, viền 1
 UX-DR422: **Nút ghi nhanh ở Home (phương án B)** — `quick-record-button`: thứ tự "+ Ghi khoản chi" (nút chính, nền `primary`, chữ `on-primary`, không bóng) · "+ Thu" · "⇄ Chuyển khoản" (nút phụ UX-DR421); icon `add`, `add`, `swap_horiz` cỡ 20 theo màu chữ của nút; mỗi nút rộng theo nhãn, căn trái, cách nhau `space-sm`, không kéo giãn trên màn rộng; một hàng nếu vừa, không vừa thì nút chính dòng 1, hai nút phụ dòng 2 [Vuong xác nhận 08/12]; không khung chung, không gradient, không mũi tên ↑/↓; tiêu điểm bàn phím chỉ là `focus-ring`, không đổi nền; nhãn đọc "Ghi khoản chi", "Ghi khoản thu", "Ghi Chuyển khoản" [Vuong xác nhận 08/12]; heading "Ghi nhanh" giữ nguyên; chỉ hiện với Thành viên được ghi (FR-5). (DESIGN `quick-record-button`; EXPERIENCE §IA › Home, §Component Patterns; Sprint Change Proposal 08/12/2026)
 UX-DR423: **Nút "+ Ghi giao dịch" trên sidebar (phương án D)** — `sidebar-record-button` (expanded): cố định trong `sidebar-nav` dưới household-switcher, trên mục Home, ở mọi màn; nền `primary`, chữ và icon `add` `on-primary`, `label-lg`, cao 56, radius `lg`, rộng theo nhãn, không bóng; mở `record-form-panel` tab Chi (ngăn bên trên Book, hộp thoại ở màn khác); ẩn với Người xem, Người ghi tạm khoá, không để lại khoảng trống; nhãn đọc "Ghi giao dịch"; thuộc khung điều hướng nên không tính vào giới hạn "một nút chính mỗi màn" [Vuong xác nhận 08/12]. (DESIGN `sidebar-record-button`; EXPERIENCE §IA › Khung điều hướng; Sprint Change Proposal 08/12/2026)
 UX-DR424: **Nút đầu trang Book (desktop)** — `book-header-actions` (S14, expanded), căn phải theo thứ tự đọc Xuất (menu ⋮ hiện có) · "Chuyển khoản" (UX-DR421, icon `swap_horiz`) → `record-form-panel` tab Chuyển khoản · "+ Giao dịch mới" (nút chính `primary` / `on-primary`, không bóng) → tab Chi; hai nút ghi ẩn với Người xem, Người ghi tạm khoá, Xuất vẫn còn; compact/medium không có (đã có [+]). (DESIGN `book-header-actions`; EXPERIENCE §Bàn phím trên desktop; Sprint Change Proposal 08/12/2026)
+UX-DR425: **Tiêu đề ngày kiểu Money Manager** — `day-group-header` (Sổ › Ngày, danh sách ngày dưới Lịch, S26, S27): một hàng cao ≥ 48, padding `space-sm space-md`; trái: số ngày `headline-lg` (`on-surface`, hôm nay `primary`), chip thứ viết tắt `label-sm` bo `rounded.sm` (vi CN, T2…T7; en Sun, Mon…Sat) — Chủ nhật `error-container` / `on-error-container`, Thứ Bảy `primary-fixed` / `on-primary-fixed-variant` (theo chủ đề màu), ngày thường `surface-container-highest` / `on-surface-variant` —, tháng.năm `body-sm` `on-surface-variant` ("11.2026"), "Hôm nay" `label-md` `primary` khi là hôm nay; phải: Thu rồi Chi `label-md` tabular-nums có dấu cả khi 0, màu theo cặp Người dùng chọn (`income-text`, `expense-text`), căn phải và thẳng cột số tiền của `transaction-row`; biến thể S26/S27: Tiền vào / Tiền ra + "Số dư cuối ngày" `body-sm`; ở hẹp / chữ lớn cụm tổng xuống dòng, không cắt; không token màu hay typography mới; ngoài phạm vi: gom hàng của ngày vào một thẻ. (DESIGN `day-group-header`; EXPERIENCE §Component Patterns; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
+UX-DR426: **Chạm tiêu đề ngày để ghi** — với Thành viên được ghi, chạm cả tiêu đề ngày hoặc Enter/Space mở S11 (expanded: `record-form-panel`) tab Chi, `occurred_on` = ngày đó, `occurred_at` = ngày đó + giờ phút hiện tại (chỉ để sắp xếp); icon `add_circle` 20 `primary` cuối cụm trái `[ASSUMPTION: vị trí]`; hover/nhấn nền `surface-container-low`, tiêu điểm `focus-ring`; tiêu đề vẫn là heading và thêm vai trò nút, hành động "Ghi giao dịch ngày 28/11/2026"; đóng form → tiêu điểm về tiêu đề; Người xem, Người ghi tạm khoá: chỉ heading, không icon, không chạm; không mở S15 Ghi chú theo ngày; S14 (`book-table`) không có tiêu đề ngày nên không có lối này. Theo Money Manager (FR-25). (EXPERIENCE §Component Patterns, §S11, §Accessibility Floor; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
+UX-DR427: **Điền sẵn Tài khoản tiền ở S26/S27** — mọi lối ghi trong chi tiết Tài khoản tiền (S26, gồm Quỹ; S27 thẻ tín dụng): [+] (compact/medium), "+ Ghi giao dịch" trên sidebar (expanded, UX-DR423), tiêu đề ngày (UX-DR426) mở S11 với Tài khoản tiền đó: Chi/Thu là Tài khoản tiền của Giao dịch, Chuyển khoản là Nguồn (Đích trống); tiêu đề ngày điền thêm ngày; Tài khoản tiền đã ẩn / Quỹ đã lưu trữ: không điền, form mở với mặc định, không thông báo `[ASSUMPTION]`; Sổ đang lọc theo Tài khoản tiền không điền `[ASSUMPTION]`; mở có điền sẵn không mở bản nháp đang giữ, như Mẫu `[ASSUMPTION]`; `openRecordForm` thêm `date`, `accountId`, route trong app thêm query `date`, `account`; lối vào từ ngoài app (AD-28) không đổi. Theo Money Manager (FR-7, FR-11). (EXPERIENCE §S11 › Điền sẵn theo ngữ cảnh, HV-15; Sprint Change Proposal 08/12/2026, tiêu đề ngày)
 
 ##### Câu hỏi mở / giả định ảnh hưởng P1
 
@@ -1832,7 +1835,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-4 | Epic 2 | Mời Thành viên bằng link/mã |
 | FR-5 | Epic 2 | Phân quyền theo Vai trò ở giao diện và máy chủ |
 | FR-6 | Epic 2 | Vòng đời Thành viên |
-| FR-7 | Epic 3 | Tài khoản tiền, nhóm, Tính vào tổng |
+| FR-7 | Epic 3, Epic 4 (điền sẵn ở chi tiết Tài khoản tiền) | Tài khoản tiền, nhóm, Tính vào tổng; Story 4.12 điền sẵn Tài khoản tiền khi ghi từ S26/S27 |
 | FR-8 | Epic 3 | Điều chỉnh số dư (D-1 áp ở Epic 6 cho Quỹ riêng) |
 | FR-9 | Epic 7 | Thẻ tín dụng, sao kê |
 | FR-10 | Epic 7 | Vay nợ và tài sản |
@@ -1850,7 +1853,7 @@ Ký hiệu: `(1/2)`, `(2/3)`… = FR trải qua nhiều epic theo tầng Q14. NF
 | FR-22 | Epic 12 (1/2), Epic 13 (2/2) | Widget Android (D-6), lối tắt ghi nhanh: thông báo ghi nhanh, ô Cài đặt nhanh, lối tắt biểu tượng app Android và bản web (Story 12.6–12.8, thêm 07/12/2026) / độ trong suốt widget |
 | FR-23 | Epic 4 | Kỳ tuỳ chỉnh |
 | FR-24 | Epic 4 (1/2), Epic 10 (2/2) | Báo cáo cơ bản / xu hướng nhiều khoảng |
-| FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc / màu Thu/Chi, màn mở đầu |
+| FR-25 | Epic 3 (1/3), Epic 4 (2/3), Epic 13 (3/3) | Sổ theo Ngày cơ bản / Tuần, Tháng, Lịch, Tổng kết, tìm kiếm, lọc, tiêu đề ngày chạm để ghi (Story 4.12) / màu Thu/Chi, màn mở đầu |
 | FR-26 | Epic 10 | Ngân sách cơ bản |
 | FR-27 | — | P3, ngoài phạm vi lần này |
 | FR-28 | — | P2, ngoài phạm vi lần này |
@@ -1923,7 +1926,7 @@ Mở đầu bằng lõi ghi: domain tiền/Kỳ, hình dạng Giao dịch, `Ledg
 
 ### Epic 4: Xem sổ, Kỳ và báo cáo cơ bản
 Sổ theo Tuần/Tháng/Lịch/Tổng kết, tìm kiếm và lọc, Kỳ tuỳ chỉnh, báo cáo theo Danh mục và Quỹ. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager — trên một **Hộ thử** (P6).
-**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc), FR-12 (icon Danh mục)
+**FRs covered:** FR-23, FR-24 (cơ bản), FR-25 (Tuần, Tháng, Lịch, Tổng kết, tìm, lọc, tiêu đề ngày), FR-12 (icon Danh mục), FR-7 và FR-14 (điền sẵn khi ghi, Story 4.12)
 
 **Cổng phát hành**
 
@@ -3042,8 +3045,8 @@ So that danh sách Danh mục gọn mà báo cáo, Ngân sách và Số dư vẫ
 
 Sổ theo Lịch, Tuần, Tháng, Tổng kết; tìm kiếm và lọc nhiều điều kiện trên điện thoại lẫn bảng máy tính; Kỳ tuỳ chỉnh; báo cáo theo Danh mục, Tài khoản tiền, Quỹ, Người tạo. Hết epic này là mốc chủ sản phẩm tự dùng song song Money Manager trên một **Hộ thử** (P6).
 
-**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc), FR-12 (icon Danh mục) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
-**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026); UX-DR74, UX-DR194, UX-DR315, UX-DR421–UX-DR424 (nút ghi ở Home và desktop, Sprint Change Proposal 08/12/2026)
+**FRs:** FR-23, FR-24 (cơ bản), FR-25 (Lịch, Tuần, Tháng, Tổng kết, tìm, lọc; tiêu đề ngày, Story 4.12), FR-12 (icon Danh mục), FR-7 và FR-14 (ghi từ tiêu đề ngày, điền sẵn Tài khoản tiền ở S26/S27, Story 4.12) · **NFR:** NFR-11 (báo cáo) · **Kiến trúc:** AD-2, AD-9, AD-11 · **UX-DR:** UX-DR19–UX-DR22 (bảng màu biểu đồ), UX-DR125, UX-DR152, UX-DR153, UX-DR155, UX-DR162, UX-DR187–UX-DR190, UX-DR196, UX-DR197, UX-DR207, UX-DR210–UX-DR213, UX-DR298, UX-DR307, UX-DR309, UX-DR311, UX-DR358, UX-DR359, UX-DR376; component `period-selector`, `view-switcher`, `filter-chip`, `filter-chip-active`, `calendar-cell`, `period-row`, `chart-frame`, `primary-tabs`, `segmented-tabs`, `summary-card`
+**UX-DR bổ sung (rà độ phủ):** UX-DR127 (A), UX-DR241, UX-DR242, UX-DR260, UX-DR261, UX-DR403, UX-DR404; UX-DR28, UX-DR407, UX-DR408 (bộ icon, Sprint Change Proposal 05/12/2026); UX-DR32, UX-DR416 (ô nhập viền làm nhẹ, Sprint Change Proposal 07/12/2026); UX-DR74, UX-DR194, UX-DR315, UX-DR421–UX-DR424 (nút ghi ở Home và desktop, Sprint Change Proposal 08/12/2026); UX-DR49, UX-DR205, UX-DR425–UX-DR427 (tiêu đề ngày chạm để ghi, điền sẵn Tài khoản tiền, Sprint Change Proposal 08/12/2026)
 
 ### Story 4.1: Kỳ tuỳ chỉnh và ngày đầu tuần
 
@@ -3337,6 +3340,72 @@ So that tôi không nhầm nút ghi với bộ lọc và ghi được một kho�
 **Given** `integration_test/app_test.dart` trên Firebase Emulator
 **When** chạy luồng ghi Giao dịch
 **Then** có bước: Home compact chạm "+ Ghi khoản chi" → S11 tab Chi → Lưu → tiêu điểm về nút; rồi đặt cửa sổ expanded (`tester.view.physicalSize`, ≥ 840 logic) [Vuong xác nhận 08/12: cách đổi cỡ trong test]: nút "+ Ghi giao dịch" có ở sidebar trên Home và Báo cáo, chạm mở `record-form-panel` tab Chi; ở Book chạm "Chuyển khoản" mở tab Chuyển khoản; với Người xem không có các nút này; `takeScreenshot` ở Home compact và sidebar expanded
+
+### Story 4.12: Tiêu đề ngày chạm để ghi và điền sẵn Tài khoản tiền
+
+As a Chủ hộ hoặc Người ghi,
+I want tiêu đề ngày dễ đọc như Money Manager, chạm vào là ghi một khoản cho đúng ngày đó, và trong chi tiết Tài khoản tiền thì form đã điền sẵn Tài khoản tiền,
+So that tôi liếc sổ nhanh và ghi bù một khoản của ngày cũ hay của một tài khoản mà không phải chọn lại ngày và Tài khoản tiền.
+
+**Acceptance Criteria:**
+
+**Given** cách xem Ngày của Sổ (S13, compact/medium, cả danh sách ngày dưới Lịch), S26 và S27 ở mọi cỡ cửa sổ
+**When** hiển thị một nhóm ngày
+**Then** `day-group-header` là một hàng cao tối thiểu 48, padding `space-sm space-md`: bên trái số ngày `headline-lg` `on-surface` ("28"), chip thứ viết tắt `label-sm` bo `rounded.sm` padding `space-2xs space-xs` (vi "CN", "T2"…"T7" từ ARB; en "Sun", "Mon"…"Sat", dùng lại `bookWeekdayShort`), tháng.năm `body-sm` `on-surface-variant` ("11.2026"); bên phải Thu rồi Chi của ngày `label-md` tabular-nums, có dấu cả khi bằng 0, căn phải (UX-DR425, UX-DR49, UX-DR205, FR-25)
+**And** chip Chủ nhật nền `error-container` chữ `on-error-container`; chip Thứ Bảy nền `primary-fixed` chữ `on-primary-fixed-variant`; Thứ Hai–Thứ Sáu nền `surface-container-highest` chữ `on-surface-variant`; không token màu hay typography mới, không mã hex (`color_literal_scan_test` vẫn qua) (UX-DR425)
+**And** hôm nay: số ngày `primary` và chữ "Hôm nay" (`label-md` `primary`) sau tháng.năm; không còn chấm `primary` và dòng "Thứ Tư, 25/11/2026 · Hôm nay"; Thu/Chi theo `income-text` / `expense-text` của cặp màu Người dùng chọn (Story 13.1 khi có), không phải màu cố định (UX-DR425, FR-25)
+**And** lề phải của tiêu đề bằng padding của `transaction-row` nên mép phải của tổng ngày thẳng với mép phải số tiền của các hàng bên dưới (có widget test so toạ độ mép phải); ngày bắt đầu tuần (Story 4.1) không ảnh hưởng chip (UX-DR425)
+
+**Given** S26 hoặc S27 ở cách xem Ngày
+**When** hiển thị một nhóm ngày
+**Then** dùng cùng tiêu đề (biến thể Tài khoản tiền): cụm trái như trên; bên phải Tiền vào / Tiền ra của Tài khoản tiền đó; dòng "Số dư cuối ngày: X" `body-sm` dưới tiêu đề (âm: `expense-text`); `_DayHeading` riêng của `account_detail_screen.dart` được thay bằng biến thể này, không còn hai cách vẽ tiêu đề ngày (UX-DR425, FR-7)
+
+**Given** bề rộng 320 đến 1600 và cỡ chữ 100%, 130%, 200%
+**When** đặt tiêu đề ngày
+**Then** cụm tổng xuống dòng dưới cụm trái khi không vừa và vẫn căn phải; số ngày, chip, tháng.năm, "Hôm nay" và số tiền không bị cắt, không tràn; chip giãn theo chữ; `layout_stress_test` có ca cho tiêu đề ngày ở Sổ và S26 (UX-DR425, NFR-11)
+
+**Given** Thành viên được ghi (Chủ hộ, Người ghi không tạm khoá) ở Sổ › Ngày (S13), S26 hoặc S27
+**When** chạm bất kỳ đâu trên tiêu đề ngày, hoặc tiêu điểm ở tiêu đề rồi nhấn Enter/Space
+**Then** S11 mở qua `openRecordForm` (compact/medium: màn toàn phần; expanded: `record-form-panel`) ở tab Chi, `occurred_on` = ngày của tiêu đề, `occurred_at` = ngày đó với giờ phút hiện tại trên máy (chỉ để sắp xếp; ngày lưu không suy ra từ `occurred_at`); mọi trường sửa được; ✕ khi chưa đổi gì đóng ngay, không hỏi "Bỏ Giao dịch này?" (UX-DR426, FR-11, FR-14, FR-25)
+**And** có icon `add_circle` 20 `primary` ở cuối cụm trái (ngay sau tháng.năm / "Hôm nay"), không đẩy cột tổng khỏi thẳng hàng `[ASSUMPTION: vị trí icon]`; hover và lúc nhấn nền `surface-container-low` bo `rounded.md`; tiêu điểm bàn phím là `focus-ring` quanh cả tiêu đề; vùng chạm ≥ 48 (UX-DR425, UX-DR426)
+**And** sau Lưu hoặc đóng không lưu, tiêu điểm về đúng tiêu đề đã mở; Giao dịch mới hiện dưới ngày đó (UX-DR315, UX-DR426)
+**And** chạm tiêu đề không mở S15 Ghi chú theo ngày; `day-note-card` (Story 11.3) vẫn ngay dưới tiêu đề và có lối riêng (UX-DR426, UX-DR362)
+
+**Given** Người xem, hoặc Người ghi tạm khoá
+**When** xem các tiêu đề ngày
+**Then** tiêu đề chỉ là heading: không có icon `add_circle`, không có nền hover, không nhận chạm hay tiêu điểm như nút; Vai trò đổi khi đang mở thì tiêu đề đổi theo ngay, dùng cùng điều kiện "được ghi" với [+] (FR-5, UX-DR426)
+
+**Given** trình đọc màn hình (TalkBack, VoiceOver, trình đọc trên desktop)
+**When** tới một tiêu đề ngày
+**Then** nó vẫn là heading (nhảy theo heading được) và đọc ngày đủ chữ, không đọc chip viết tắt, rồi tổng: "Thứ Bảy, 28/11/2026, hôm nay. Thu 0 đồng, Chi 392.000 đồng" (S26/S27: Tiền vào, Tiền ra, Số dư cuối ngày); với Thành viên được ghi nó còn là nút với hành động "Ghi giao dịch ngày 28/11/2026" (en "Record a transaction on 28/11/2026" `[ASSUMPTION câu chữ en]`); chip, tháng.năm và icon không đọc riêng; nhãn qua ARB `vi` và `en`; có semantics test cho cả Người ghi và Người xem (UX-DR426, UX-DR311)
+
+**Given** S26 hoặc S27 của Tài khoản tiền A (gồm Quỹ chung, Quỹ riêng của chính mình, thẻ ghi nợ, thẻ tín dụng) mà Thành viên được ghi
+**When** mở form từ [+] (compact/medium), "+ Ghi giao dịch" trên sidebar (expanded, Story 4.11) hoặc từ tiêu đề ngày
+**Then** S11 mở tab Chi với Tài khoản tiền = A (tiêu đề ngày: thêm ngày đó như trên); đổi sang Thu giữ A; đổi sang Chuyển khoản thì A là Nguồn, Đích để trống; A là thẻ tín dụng thì có trường Trả góp như thường; mở ở nơi khác (Home, Sổ, Báo cáo…) không điền Tài khoản tiền như hiện nay (UX-DR427, FR-7, FR-9, FR-11, FR-14)
+**And** A đã ẩn, hoặc là Quỹ đã lưu trữ: không điền A (không ghi mới vào đó được); form mở với Tài khoản tiền mặc định như [+] ở nơi khác, không có thông báo; ngày từ tiêu đề ngày vẫn điền `[ASSUMPTION]` (UX-DR427, FR-7, FR-13)
+**And** Sổ (S13) đang lọc theo Tài khoản tiền: [+] và tiêu đề ngày không điền Tài khoản tiền, chỉ tiêu đề ngày điền ngày `[ASSUMPTION]` (UX-DR427)
+
+**Given** `openRecordForm` và route S11
+**When** mở có điền sẵn
+**Then** `openRecordForm` nhận thêm tham số tuỳ chọn `date` (`CalendarDay`) và `accountId`, truyền tới `RecordFormPanel` / `RecordFormScreen`; route compact `/transaction/new/<kind>` nhận thêm query trong app `date=YYYY-MM-DD` và `account=<id>` cạnh `from`, `to`, `amount` của Story 7.2 `[ASSUMPTION: tên query]`; giá trị không dùng được (ngày sai dạng, Tài khoản tiền không có, đã xoá, đã ẩn, Quỹ riêng của người khác) bị bỏ qua và form mở như thường; có unit test cho `AppRoutes.newTransaction` và cho phần đọc query (UX-DR427, AD-28)
+**And** danh sách cho phép của lối vào từ ngoài app (AD-28, Story 12.2) không đổi: bề mặt ngoài app không bao giờ mang `date` hay `account`; cổng của `redirect` (đăng nhập, đồng ý, Hộ, Vai trò, khoá app) áp cho các location này như mọi `/transaction/new/...` (AD-28, FR-5)
+**And** mở có điền sẵn theo cùng quy tắc bản nháp với Mẫu và nút "Trả": không mở bản nháp đang giữ trên máy, bản nháp của form này thay nó `[ASSUMPTION]`; có widget test (EXPERIENCE §S11 › Bản nháp)
+
+**Given** chế độ sáng và tối, và từng chủ đề màu miễn phí (deepBlue, bigStone, money, indigoM3, sakura) của Story 1.11
+**When** dựng tiêu đề ngày
+**Then** chip Thứ Bảy và số ngày hôm nay đổi theo chủ đề; chip Chủ nhật giữ tông `error-container` ở mọi chủ đề; `contrast_test` có các cặp chữ chip trên nền chip (Chủ nhật, Thứ Bảy, ngày thường), tháng.năm trên nền màn, icon `add_circle` trên nền màn (≥ 3:1), đạt ≥ 4.5:1 cho chữ ở mọi chủ đề, sáng lẫn tối (DESIGN §Chủ đề màu, UX-DR425)
+
+**Given** test thiết kế đọc frontmatter DESIGN.md (`test/support/design_md.dart`)
+**When** chạy
+**Then** có test mới (ví dụ thêm vào `test/presentation/book/book_design_md_test.dart` của Story 4.11, hoặc file mới `day_group_header_design_md_test.dart`) so hằng số của `day-group-header` (minHeight, padding, cỡ icon, typography và màu theo khoá) với frontmatter; `dayGroupMarkerSize` và chỗ dùng nó (`day_group_header.dart`, `account_detail_screen.dart`) bị bỏ; `design_tokens_test.dart` vẫn qua không sửa (84 màu, 13 typography); test hiện có cập nhật theo chữ mới: `book_screen_test.dart` (tìm chữ tiêu đề, vị trí), `book_calendar_test.dart`, `account_detail_screen_test.dart` ("a day heading reads as one sentence"), `record_transfer_prefill_test.dart` vẫn qua; thêm test cho `dayHeadingText` / nhãn đọc mới và cho chip theo thứ (UX-DR425)
+
+**Given** golden test
+**When** chạy
+**Then** golden Windows chụp lại trong story, golden Linux ở bước QA của epic: ít nhất `book_day_compact`, `account_detail_compact`; thêm golden `book_day_compact_dark`, một golden S27 (`credit_card_detail_compact`), một golden S26 expanded (`account_detail_expanded`) và một golden Sổ ở chủ đề không mặc định (ví dụ sakura) có đủ chip Chủ nhật, Thứ Bảy, ngày thường và hôm nay; `book_table_expanded` không đổi (S14 không có tiêu đề ngày)
+
+**Given** `integration_test/app_test.dart` trên Firebase Emulator
+**When** chạy luồng Sổ và Tài khoản tiền
+**Then** có bước: Sổ › Ngày chạm tiêu đề của một ngày cũ → S11 tab Chi với ngày đó → Lưu → Giao dịch nằm dưới ngày đó; mở S26 của một Tài khoản tiền, chạm [+] → S11 đã chọn Tài khoản tiền đó, đổi sang Chuyển khoản thì nó là Nguồn; chạm tiêu đề ngày ở S26 → có cả ngày và Tài khoản tiền; với Người xem tiêu đề không mở form; `takeScreenshot` ở Sổ › Ngày (tiêu đề mới) và S11 đã điền sẵn; các bước cũ tìm `DayGroupHeader` (`header.day`) vẫn chạy
 
 ## Epic 5: Quyền với dữ liệu và sẵn sàng lên Google Play
 
@@ -4135,7 +4204,7 @@ So that nhìn lại sổ cả nhà hiểu vì sao hôm đó chi khác thường.
 
 **Acceptance Criteria:**
 
-**Given** tiêu đề nhóm ngày (Ngày), menu của ô ngày (Lịch) hoặc nút "Tạo" ở Notes
+**Given** menu của ô ngày (Lịch) hoặc nút "Tạo" ở Notes (không phải tiêu đề nhóm ngày: từ Story 4.12 chạm tiêu đề ngày là ghi Giao dịch ngày đó, UX-DR426) `[ASSUMPTION]`
 **When** mở S15 (màn sửa toàn phần)
 **Then** nhập ngày, nội dung, màu tuỳ chọn (sáu màu thành hàng ô tròn, mỗi ô có nhãn đọc, kèm "Không màu"); một ngày có nhiều ghi chú; lưu vào `day_notes` qua `LedgerWriter`, ghi được khi offline (FR-55, UX-DR154, UX-DR362)
 **And** Chủ hộ, Người ghi tạo/sửa/xoá; mọi Thành viên của Hộ thấy; có test Rules

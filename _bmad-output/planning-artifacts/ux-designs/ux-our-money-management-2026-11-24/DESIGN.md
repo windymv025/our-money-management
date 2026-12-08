@@ -292,12 +292,42 @@ components:
     selectedBackground: '{colors.surface-container}'
     numerals: tabular-nums
   day-group-header:
-    typography: '{typography.label-lg}'
-    color: '{colors.on-surface}'
-    markerColor: '{colors.primary}'
+    # Money Manager daily-view heading (Sprint Change Proposal 08/12/2026, day heading; Story 4.12).
+    # No new colour or typography tokens: every value below is an existing token. The primary dot
+    # (markerColor) and the one-line "Thứ Bảy, 28/11/2026" label are gone.
+    # Start: day number, weekday chip, month.year (+ "Hôm nay"); end: income then expense of the day.
+    minHeight: 48px
+    padding: '{spacing.space-sm} {spacing.space-md}'   # end inset = transaction-row padding: totals line up with the row amounts
+    gap: '{spacing.space-sm}'
+    dayNumberTypography: '{typography.headline-lg}'
+    dayNumberColor: '{colors.on-surface}'
+    todayDayNumberColor: '{colors.primary}'
+    weekdayChipTypography: '{typography.label-sm}'
+    weekdayChipRadius: '{rounded.sm}'
+    weekdayChipPadding: '{spacing.space-2xs} {spacing.space-xs}'
+    weekdayChipBackground: '{colors.surface-container-highest}'   # Monday to Friday: neutral
+    weekdayChipForeground: '{colors.on-surface-variant}'
+    sundayChipBackground: '{colors.error-container}'              # Sunday: red-ish in every theme (as in Money Manager); decorative, the weekday is also text
+    sundayChipForeground: '{colors.on-error-container}'
+    saturdayChipBackground: '{colors.primary-fixed}'              # Saturday: follows the selected colour theme
+    saturdayChipForeground: '{colors.on-primary-fixed-variant}'
+    monthYearTypography: '{typography.body-sm}'                   # "11.2026"
+    monthYearColor: '{colors.on-surface-variant}'
+    todayLabelTypography: '{typography.label-md}'                 # "Hôm nay" after month.year
+    todayLabelColor: '{colors.primary}'
     subtotalTypography: '{typography.label-md}'
-    subtotalIncome: '{colors.income-text}'
+    subtotalIncome: '{colors.income-text}'                        # the user's chosen pair (Story 13.1)
     subtotalExpense: '{colors.expense-text}'
+    subtotalAlign: end
+    closingBalanceTypography: '{typography.body-sm}'              # S26/S27 only: "Số dư cuối ngày: X" under the heading
+    closingBalanceColor: '{colors.on-surface-variant}'            # negative: expense-text
+    addIcon: add_circle                                           # only for members who may record
+    addIconSize: 20px
+    addIconColor: '{colors.primary}'
+    hoverBackground: '{colors.surface-container-low}'
+    pressedBackground: '{colors.surface-container-low}'
+    radius: '{rounded.md}'                                        # shape of the hover, pressed and focus area
+    focus: '{components.focus-ring}'
     numerals: tabular-nums
   pending-pill:
     background: '{colors.pending-container}'
@@ -1077,9 +1107,9 @@ Một họ chữ cho mọi vai trò: **Plus Jakarta Sans** (400/600/700) — hì
 | Vai trò | Token | Dùng ở |
 |---|---|---|
 | Display | `{typography.display-lg}`, `display-lg-mobile` | Biểu thức trong ô số tiền (mobile); số lớn trên desktop |
-| Headline | `{typography.headline-lg}` / `headline-md` / `headline-sm` | Tiêu đề màn hình / kết quả ô số tiền, phím phép tính / số tiền trong hàng Giao dịch, nhãn nút Lưu, tiêu đề hộp thoại |
+| Headline | `{typography.headline-lg}` / `headline-md` / `headline-sm` | Tiêu đề màn hình, số ngày của `day-group-header` / kết quả ô số tiền, phím phép tính / số tiền trong hàng Giao dịch, nhãn nút Lưu, tiêu đề hộp thoại |
 | Body | `{typography.body-lg}` / `body-md` / `body-sm` | Giá trị ô nhập / ghi chú Giao dịch, nội dung hộp thoại / meta, chú thích phạm vi trên thẻ tóm tắt |
-| Label | `{typography.label-lg}` / `label-md` / `label-sm` | Tiêu đề hàng, mục nav desktop, nút / nhãn bottom-nav, chip, tiêu đề cột bảng, tổng ngày, eyebrow / **chỉ** pill và tag trên hàng |
+| Label | `{typography.label-lg}` / `label-md` / `label-sm` | Tiêu đề hàng, mục nav desktop, nút / nhãn bottom-nav, chip, tiêu đề cột bảng, tổng ngày, eyebrow / **chỉ** pill, tag trên hàng và chip thứ của `day-group-header` |
 | Currency | `{typography.currency-display}` / `currency-body` | Còn lại của Kỳ trên Home / Số dư Tài khoản tiền |
 
 **Số tiền.**
@@ -1128,7 +1158,7 @@ Thanh trên và thanh dưới trong mờ (85% / 90% + blur). Khi hệ điều h�
 
 Thang bo góc "roundness 8": `{rounded.sm}` 4 · `{rounded.DEFAULT}` 8 · `{rounded.md}` 12 · `{rounded.lg}` 16 · `{rounded.xl}` 24 · `{rounded.full}`. Không có góc vuông.
 
-- `{rounded.sm}` — khung checkbox.
+- `{rounded.sm}` — khung checkbox, chip thứ của `day-group-header`.
 - `{rounded.DEFAULT}` — ô con trong thẻ, nút ‹ ›, view-switcher, snackbar, ảnh thu nhỏ.
 - `{rounded.md}` — ô nhập (`text-field`, `date-time-field`), thẻ, hàng Giao dịch, phím số, mục sidebar, khung period-selector, dòng Carry-over, thẻ Ghi chú theo ngày, khung bảng Book.
 - `{rounded.lg}` — ô số tiền, nút chính, nút phụ có viền (`button-secondary`), nút ghi (`quick-record-button`, `sidebar-record-button`, `book-header-actions`), khung biểu đồ.
@@ -1179,7 +1209,14 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
   - *Bị máy chủ từ chối* — gờ trái 4px `{colors.error}` + `{components.field-error}` dưới meta nêu lý do.
   - *Bản sửa không được giữ* — dòng thông báo `body-sm` dưới meta, biểu tượng `history`, chữ `{colors.on-surface-variant}`.
   - *Đang chọn* — `selectedBackground` + `{components.checkbox}` đã tích ở đầu hàng. Hàng không chọn được (Chuyển khoản có Quỹ riêng của người khác) giữ ô chọn tắt (độ mờ 0.38) + dòng lý do `body-sm` dưới meta.
-- **day-group-header** — chấm `{colors.primary}` + ngày ("Thứ Tư, 25/11/2026 · Hôm nay"); tổng ngày bên phải theo thứ tự cố định Thu rồi Chi, mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi. Là tiêu đề (heading).
+- **day-group-header** (sửa theo Sprint Change Proposal 08/12/2026, tiêu đề ngày; Story 4.12; theo cách xem Ngày của Money Manager) — một hàng, cao tối thiểu 48:
+  - *Bên trái* — số ngày lớn `dayNumberTypography` ("28"); chip thứ viết tắt `weekdayChip*` ("T7"; vi: CN, T2…T7; en: Sun, Mon…Sat), bo `{rounded.sm}`: Chủ nhật nền `{colors.error-container}` chữ `{colors.on-error-container}` (đỏ nhạt ở mọi chủ đề, như Money Manager), Thứ Bảy nền `{colors.primary-fixed}` chữ `{colors.on-primary-fixed-variant}` (theo chủ đề màu đang chọn), Thứ Hai–Thứ Sáu trung tính `{colors.surface-container-highest}` / `{colors.on-surface-variant}`; tháng.năm nhỏ `monthYearTypography` ("11.2026"). Hôm nay: số ngày `{colors.primary}` và chữ "Hôm nay" sau tháng.năm (có chữ, không chỉ màu). Không còn chấm `{colors.primary}` và dòng "Thứ Tư, 25/11/2026".
+  - *Bên phải* — tổng ngày căn phải, thứ tự cố định Thu rồi Chi, mỗi số có dấu (`+5.000.000 ₫`, `−392.000 ₫`), **cả khi bằng 0** (`+0 ₫`) để vị trí không đổi; màu theo cặp Thu/Chi Người dùng chọn (`income-text`, `expense-text`, Story 13.1). Lề phải của tiêu đề bằng padding của `transaction-row` nên cột tổng ngày thẳng với cột số tiền của các hàng bên dưới.
+  - *Chạm để ghi* — với Thành viên được ghi, cả tiêu đề là vùng chạm mở S11 tab Chi với ngày đó; icon `add_circle` 20 `{colors.primary}` đứng cuối cụm bên trái (ngay sau tháng.năm / "Hôm nay"), không đứng sau cột tổng, để cột tổng vẫn thẳng với số tiền của hàng `[ASSUMPTION: vị trí icon]`. Hover và lúc nhấn: nền `{colors.surface-container-low}` bo `{rounded.md}`; tiêu điểm: `{components.focus-ring}` quanh cả tiêu đề. Người xem, Người ghi tạm khoá: không có icon, không có nền hover, không chạm được.
+  - *Biến thể chi tiết Tài khoản tiền* (S26, S27) — cùng cụm trái và cách chạm; bên phải là Tiền vào / Tiền ra của Tài khoản tiền đó; dòng "Số dư cuối ngày: X" `closingBalanceTypography` dưới tiêu đề (âm: `{colors.expense-text}`).
+  - *Hẹp, cỡ chữ lớn* — cụm tổng xuống dòng dưới cụm trái và vẫn căn phải; số ngày, chip và tháng.năm không bị cắt; chip giãn theo chữ.
+  - Là tiêu đề (heading); với Thành viên được ghi cũng là nút (EXPERIENCE §Component Patterns, §Accessibility Floor).
+  - Ngoài phạm vi (để sau): gom các hàng của một ngày vào một thẻ có đường chia như Money Manager; hàng vẫn là thẻ `transaction-row` riêng.
 - **carry-over-row** — dòng đầu Kỳ "Chuyển từ Kỳ trước", nền `{colors.surface-container-low}` (khác thẻ trắng của Giao dịch), biểu tượng `east`, số có dấu theo chiều. Không có bóng, không chạm được.
 - **day-note-card** — Ghi chú theo ngày ngay dưới tiêu đề nhóm ngày: biểu tượng ghi chú + nội dung; màu Người dùng chọn chỉ là gờ trái 4px trang trí, không mang nghĩa. `[ASSUMPTION]` tạm thời: chọn từ sáu màu `accentPalette` (đạt ≥ 3:1 trên nền thẻ `{colors.surface-container-low}`: sáng 3.34–10.36, tối 3.59–9.13; không amber); chưa chọn → `accentDefault`.
 - **pending-pill** — "Pending sync" / "Chờ đồng bộ" + biểu tượng `sync` (tĩnh, không quay). Cùng kiểu cho dòng đếm "N Giao dịch chờ đồng bộ" trên Home (dòng đầu nội dung, ngay dưới `offline-banner`, không tương tác) và chân sidebar.
@@ -1258,6 +1295,7 @@ Giá trị nằm ở frontmatter; phần dưới chỉ ghi ý đồ, biến th�
 | Ô số tiền theo đồng, có phím `000` | Hiểu số theo nghìn; chip +10k / +50k |
 | Một household-switcher trên top-app-bar; nút [+] giữa bottom-nav | Chuông thông báo trên header; switcher lặp; FAB góc phải |
 | Nút ghi là nút thật: một nút chính `{colors.primary}` + nút phụ có viền, rộng theo nhãn, nhãn động từ hoặc có dấu cộng; desktop có "+ Ghi giao dịch" trên sidebar | Nút ghi trông như bộ lọc hay segmented control (ô bằng nhau trong một khung chung, nhãn danh từ, mũi tên ↑/↓, nền xám khi có tiêu điểm); tô nút ghi bằng màu Thu/Chi; desktop không có lối ghi ở mọi màn |
+| Tiêu đề ngày kiểu Money Manager: số ngày lớn, chip thứ (Chủ nhật `error-container`, Thứ Bảy `primary-fixed`, ngày thường trung tính), tháng.năm nhỏ, tổng ngày thẳng cột số tiền; chạm để ghi ngày đó | Mã hex hay token màu mới cho chip thứ; chỉ dùng màu để báo Chủ nhật/Thứ Bảy/Hôm nay (chip có chữ, "Hôm nay" có chữ); tô chip bằng `income`/`expense` (đổi theo màu Thu/Chi Người dùng chọn) |
 | Thẻ và hàng `{rounded.md}`, chip/pill `{rounded.full}` | Góc vuông; bo thẻ 20–24px |
 | `minHeight` và chữ xuống dòng ở cỡ chữ 200%, vùng chạm 48dp | `height` cố định cắt số tiền, nhãn hay dấu tiếng Việt; vùng chạm dưới 48dp trên điện thoại (dưới 24px trên desktop) |
 | Bóng là token `elevation` có cặp `-dark` | Giá trị `rgba` / hex viết thẳng trong thành phần; bóng sáng giữ nguyên ở chế độ tối |
