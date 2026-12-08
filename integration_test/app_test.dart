@@ -1065,6 +1065,13 @@ void main() {
     await _bookFilter(tester, binding, l10n);
     _expectHub(tester, l10n);
 
+    // Story 4.12: Sổ › Ngày, a tap on the heading of today opens S11 on the
+    // expense tab with that day, ✕ closes it with no question; on S26 of
+    // "Ví E2E", [+] opens S11 with that account, and the heading with the
+    // day and the account. Nothing is saved. It ends on the hub.
+    await _dayHeadingRecord(tester, binding, l10n);
+    _expectHub(tester, l10n);
+
     // Story 4.6: Báo cáo of the period of today: the card's Thu and Chi as
     // the domain adds them up, a row per category of the expense with its
     // amount, a row opened, then Thu, then "Xem dạng bảng". Story 4.7: the
@@ -1121,6 +1128,40 @@ void main() {
     expect(find.byType(AppSidebarNav), findsOneWidget);
     expect(find.byType(AppBottomNav), findsNothing);
     expect(find.byType(AppTopBar), findsNothing);
+    // "+ Ghi giao dịch" at the top of the sidebar opens the record panel;
+    // closing it without saving gives the focus back to the button.
+    final sidebarRecord = find.byKey(const ValueKey('sidebar-record'));
+    expect(sidebarRecord, findsOneWidget);
+    await tester.tap(sidebarRecord);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('record-form-panel-close')),
+      findsOneWidget,
+    );
+    await takeScreenshot(binding, tester, '10a-sidebar-record');
+    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+    await tester.pumpAndSettle();
+    // Story 4.11: on Sổ, the app bar carries "Chuyển khoản" and the filled
+    // "Giao dịch mới" button; the second opens the record panel.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarNav),
+        matching: find.text(AppDestination.book.label(l10n)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book-transfer')), findsOneWidget);
+    final bookNew = find.byKey(const ValueKey('book-new-transaction'));
+    expect(bookNew, findsOneWidget);
+    await takeScreenshot(binding, tester, '10b-book-record-buttons');
+    await tester.tap(bookNew);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('record-form-panel-close')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('record-form-panel-close')));
+    await tester.pumpAndSettle();
     final funds = AppDestination.funds.label(l10n);
     await tester.tap(
       find.descendant(
@@ -4676,11 +4717,17 @@ Future<void> _book(
   expect(find.byType(PeriodCard), findsOneWidget);
   final header = find.byType(DayGroupHeader).first;
   expect(tester.widget<DayGroupHeader>(header).day, today);
+  // Story 4.12: the number of the day, the month.year and "Hôm nay".
   expect(
-    find.descendant(
-      of: header,
-      matching: find.text(dayHeadingText(l10n, language, today, today: today)),
-    ),
+    find.descendant(of: header, matching: find.text('${today.day}')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: header, matching: find.text(dayMonthYearText(today))),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: header, matching: find.text(l10n.bookDayTodayLabel)),
     findsOneWidget,
   );
   // Today's expense: 392.000 and the fee 3.300; the transfer is left out.
@@ -5720,6 +5767,83 @@ Future<void> _periodSettings(
   await takeScreenshot(binding, tester, '29g-household-currencies');
 
   // Back to the hub.
+  router.go(AppRoutes.household);
+  await _pumpUntilFound(tester, find.byType(HouseholdHub));
+}
+
+/// Story 4.12: the day heading records on its day, and S26 fills the
+/// account.
+///
+/// 1. Sổ › Ngày: the heading of today is a button; a tap opens S11 on the
+///    expense tab with that day in the route; ✕ closes it with no question
+///    and the focus goes back to the heading.
+/// 2. S26 of "Ví E2E": the + button opens S11 with that account; closed
+///    again, a tap on a day heading opens S11 with the day and the account.
+///
+/// Nothing is saved. It ends on the hub.
+Future<void> _dayHeadingRecord(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  AppLocalizations l10n,
+) async {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(OurMoneyApp)),
+  );
+  final router = container.read(routerProvider);
+  final today = CalendarDay.localDateOf(DateTime.now());
+  final wallet = container
+      .read(ledgerStoreProvider)!
+      .current
+      .snapshot
+      .accounts
+      .singleWhere(
+        (account) => account.name == 'Ví E2E' && account.deletedAt == null,
+      );
+  Uri location() => router.state.uri;
+  Finder field(String key) => find.byKey(ValueKey(key));
+
+  // 1. Sổ › Ngày.
+  await _tap(tester, _inBottomNav(find.text(AppDestination.book.label(l10n))));
+  await _pumpUntilFound(tester, find.byType(DayGroupHeader));
+  expect(find.byKey(const ValueKey('day-heading-add')), findsWidgets);
+  await takeScreenshot(binding, tester, '31a-book-day-heading');
+  await _tap(tester, find.byType(DayGroupHeader).first);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(location().path, '/transaction/new/expense');
+  expect(location().queryParameters['date'], today.iso);
+  expect(
+    tester
+        .widget<SegmentedButton<TransactionKind>>(field('record-form-kind'))
+        .selected,
+    {TransactionKind.expense},
+  );
+  await takeScreenshot(binding, tester, '31b-record-from-day-heading');
+  await _tap(tester, find.byType(CloseButton));
+  expect(find.text(l10n.recordDiscardTitle), findsNothing);
+  expect(find.byType(RecordFormScreen), findsNothing);
+  expect(find.byType(BookBody), findsOneWidget);
+
+  // 2. S26: [+] fills the account, the heading fills the day too.
+  router.go(AppRoutes.accountDetail(AppDestination.moneyAccounts, wallet.id));
+  await _pumpUntilFound(tester, find.byType(AccountDetailBody));
+  await _pumpUntilFound(tester, find.byType(DayGroupHeader));
+  await _tap(tester, field('fab-record'));
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(location().queryParameters['account'], wallet.id);
+  expect(
+    tester.widget<RecordPickerField>(field('record-form-account')).value,
+    wallet.name,
+  );
+  await _tap(tester, find.byType(CloseButton));
+  expect(find.byType(RecordFormScreen), findsNothing);
+
+  await _tap(tester, find.byType(DayGroupHeader).first);
+  await _pumpUntilFound(tester, find.byType(RecordFormScreen));
+  expect(location().queryParameters['date'], today.iso);
+  expect(location().queryParameters['account'], wallet.id);
+  await _tap(tester, find.byType(CloseButton));
+  expect(find.byType(RecordFormScreen), findsNothing);
+
   router.go(AppRoutes.household);
   await _pumpUntilFound(tester, find.byType(HouseholdHub));
 }
