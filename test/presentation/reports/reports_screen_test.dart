@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import 'package:our_money/domain/ledger/ledger_rules.dart';
 import 'package:our_money/domain/transactions/transaction.dart';
 import 'package:our_money/l10n/gen/app_localizations.dart';
 import 'package:our_money/presentation/book/book_providers.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/reports_providers.dart';
@@ -19,6 +22,7 @@ import '../../support/book_harness.dart';
 import '../../support/fake_file_sharer.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/reports_menu.dart';
 import '../../support/shell_harness.dart';
 
 /// The space between an amount and its symbol.
@@ -79,6 +83,7 @@ _pump(
   bool subcategoriesEnabled = true,
   HouseholdRole role = HouseholdRole.owner,
   FakeFileSharer? fileSharer,
+  Brightness brightness = Brightness.light,
 }) async {
   final households = FakeHouseholdRepository.owner(
     testHousehold(
@@ -96,6 +101,7 @@ _pump(
     size: size,
     textScale: textScale,
     fileSharer: fileSharer,
+    brightness: brightness,
   );
   return (
     households: households,
@@ -191,18 +197,25 @@ void main() {
 
     expect(_range(tester), '05/11/2026 – 04/12/2026');
     expect(_noCaption, findsNothing);
-    final card = tester.widget<PeriodCard>(_summary);
+    final card = tester.widget<SummaryStrip>(_summary);
     expect(card.income, 5000000);
     expect(card.expense, 395300);
-    expect(card.showDayOfPeriod, isTrue);
-    expect(card.remainingInPeriod, isTrue);
+    expect(card.inPeriod, isTrue);
     expect(find.text(vi.scopeNoteLine), findsOneWidget);
 
-    for (final heading in [
-      vi.reportsSummaryHeading,
-      vi.reportsChartHeading,
-      'Chi tiết theo Danh mục',
-    ]) {
+    // "Tóm tắt" is only a screen reader heading since Story 4.16.
+    expect(find.text(vi.reportsSummaryHeading), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(vi.reportsSummaryHeading)),
+      isSemantics(label: vi.reportsSummaryHeading, isHeader: true),
+    );
+    // "Biểu đồ" is a screen reader heading only too.
+    expect(find.text(vi.reportsChartHeading), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(vi.reportsChartHeading)),
+      isSemantics(label: vi.reportsChartHeading, isHeader: true),
+    );
+    for (final heading in const ['Chi tiết theo Danh mục']) {
       expect(
         tester.getSemantics(find.text(heading)),
         isSemantics(isHeader: true),
@@ -215,29 +228,14 @@ void main() {
       tester.getTopLeft(_label).dy,
       tester.getTopLeft(_summary).dy,
       tester.getTopLeft(_breakdownTabs).dy,
-      tester.getTopLeft(_kindSwitch).dy,
       tester.getTopLeft(_chart).dy,
       tester.getTopLeft(_row(bookFoodId)).dy,
     ];
     expect(ys, orderedEquals([...ys]..sort()));
 
-    // The switch, off, between the card and the breakdown tabs.
-    final adjustments = find.byKey(const ValueKey('reports-adjustments'));
-    expect(
-      tester.getSemantics(adjustments),
-      isSemantics(
-        label: vi.reportsExcludeAdjustments,
-        hasToggledState: true,
-        isToggled: false,
-      ),
-    );
-    expect(
-      tester.getTopLeft(adjustments).dy,
-      inExclusiveRange(
-        tester.getTopLeft(_summary).dy,
-        tester.getTopLeft(_breakdownTabs).dy,
-      ),
-    );
+    // The ⋮ menu of the top bar has the adjustments item, unchecked.
+    expect(find.byKey(const ValueKey('reports-adjustments')), findsNothing);
+    expect(await reportsAdjustmentsChecked(tester), isFalse);
     expect(find.byKey(const ValueKey('period-card-note')), findsNothing);
 
     // Danh mục · Tài khoản tiền · Quỹ · Người tạo, every one usable.
@@ -266,10 +264,28 @@ void main() {
         ),
       );
     }
+    // Chi · Thu are the two cells of the strip, Chi chosen (Story 4.16).
     expect(
       tester.getSemantics(_expense),
-      isSemantics(label: vi.categoryKindExpense, isSelected: true),
+      isSemantics(
+        label:
+            '${vi.summaryStripKindSelected(vi.categoryKindExpense)} '
+            '395.300 đồng',
+        isButton: true,
+        isSelected: true,
+        hasTapAction: true,
+      ),
     );
+    expect(
+      tester.getSemantics(_income),
+      isSemantics(
+        label: '${vi.categoryKindIncome} 5.000.000 đồng',
+        isButton: true,
+        isSelected: false,
+        hasTapAction: true,
+      ),
+    );
+    expect(_kindSwitch, findsNothing);
 
     // The expense rows, largest first.
     expect(
@@ -310,6 +326,31 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('360 × 800 at 100% text: the figures come first and the chart '
+      'starts in the upper half (Story 4.16)', (tester) async {
+    await _pump(tester, size: compactSize);
+
+    // Tabs → selector → strip with its scope note → segmented tabs → chart.
+    final ys = [
+      tester.getTopLeft(find.byKey(const ValueKey('reports-tab-report'))).dy,
+      tester.getTopLeft(_label).dy,
+      tester.getTopLeft(_summary).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('scope-note'))).dy,
+      tester.getTopLeft(_breakdownTabs).dy,
+      tester.getTopLeft(_chart).dy,
+    ];
+    expect(ys, orderedEquals([...ys]..sort()));
+    // The chart starts in the upper half of the phone: under the app bar
+    // (76), the tabs, selector, strip with its note and the segments, which
+    // at their minimum sizes already end at y = 383, so y = 320 is out of
+    // reach; the largest height here is the spec's residual risk.
+    expect(ys.last, lessThanOrEqualTo(400));
+    // No card, no switch, no separate Chi · Thu switch.
+    expect(find.byType(PeriodCard), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(_kindSwitch, findsNothing);
+  });
+
   testWidgets('Thu: the income rows, its summary line; Chi again', (
     tester,
   ) async {
@@ -329,7 +370,7 @@ void main() {
       'Thu lớn nhất: Lương 5.000.000$_nbsp₫, 100%',
     );
     // The card does not change.
-    expect(tester.widget<PeriodCard>(_summary).expense, 395300);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 395300);
 
     await _tap(tester, _expense);
     expect(_row(bookFoodId), findsOneWidget);
@@ -610,7 +651,7 @@ void main() {
       tester.getTopLeft(_row(bookFeeCategoryId)).dy,
       lessThan(tester.getTopLeft(travel).dy),
     );
-    expect(tester.widget<PeriodCard>(_summary).expense, 375300);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 375300);
   });
 
   testWidgets('an expense on the parent itself: "Chỉ Ăn uống" under it', (
@@ -670,7 +711,7 @@ void main() {
       'changes', (tester) async {
     await _pump(tester, ledger: TestLedger(bookLedger([bookTransfer])));
 
-    final card = tester.widget<PeriodCard>(_summary);
+    final card = tester.widget<SummaryStrip>(_summary);
     expect(card.income, 0);
     expect(card.expense, 0);
     expect(_empty, findsOneWidget);
@@ -736,16 +777,15 @@ void main() {
 
     await _tap(tester, _previous);
     expect(_range(tester), '05/10/2026 – 04/11/2026');
-    expect(tester.widget<PeriodCard>(_summary).expense, 0);
-    expect(tester.widget<PeriodCard>(_summary).showDayOfPeriod, isFalse);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 0);
 
     await _tap(tester, _label);
     expect(find.byKey(const ValueKey('reports-range-period')), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('reports-range-year')));
     expect(_range(tester), '05/01/2026 – 04/01/2027');
     expect(_noCaption, findsNothing);
-    expect(tester.widget<PeriodCard>(_summary).expense, 395300);
-    expect(tester.widget<PeriodCard>(_summary).remainingInPeriod, isFalse);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 395300);
+    expect(tester.widget<SummaryStrip>(_summary).inPeriod, isFalse);
 
     await _tap(tester, _label);
     await _tap(tester, find.byKey(const ValueKey('reports-range-custom')));
@@ -789,11 +829,11 @@ void main() {
     await _tap(tester, find.text(material.okButtonLabel));
 
     expect(_range(tester), '10/11/2026 – 24/11/2026');
-    expect(tester.widget<PeriodCard>(_summary).expense, 395300);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 395300);
 
     await _tap(tester, find.byKey(const ValueKey('reports-period-next')));
     expect(_range(tester), '25/11/2026 – 09/12/2026');
-    expect(tester.widget<PeriodCard>(_summary).expense, 0);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 0);
 
     // The sheet closed without a choice: the same range.
     await _tap(tester, _label);
@@ -836,7 +876,7 @@ void main() {
   testWidgets('a viewer sees the same reports', (tester) async {
     await _pump(tester, role: HouseholdRole.viewer);
 
-    expect(tester.widget<PeriodCard>(_summary).expense, 395300);
+    expect(tester.widget<SummaryStrip>(_summary).expense, 395300);
     expect(_row(bookFoodId), findsOneWidget);
     expect(_chart, findsOneWidget);
   });
@@ -895,7 +935,11 @@ void main() {
         tester.getBottomLeft(name).dy,
         lessThanOrEqualTo(tester.getTopLeft(amount).dy),
       );
-      expect(_inside(_body, find.byType(FittedBox)), findsNothing);
+      // Only the figures of the strip scale down.
+      expect(
+        _inside(_body, find.byType(FittedBox)).evaluate().length,
+        _inside(_summary, find.byType(FittedBox)).evaluate().length,
+      );
       final scrollable = find
           .descendant(
             of: find.byKey(const ValueKey('reports-body')),
@@ -917,8 +961,21 @@ void main() {
     await _tap(tester, _previous);
     expect(_range(tester), '05/10/2026 – 04/11/2026');
 
+    // In the ⋮ menu "Tuỳ chọn báo cáo" (Story 4.16).
+    expect(
+      tester
+          .widget<PopupMenuButton<Object?>>(
+            find.byKey(const ValueKey('reports-more')),
+          )
+          .tooltip,
+      vi.reportsOptions,
+    );
+    await openReportsMenu(tester);
     final export = find.byKey(const ValueKey('reports-export'));
-    expect(tester.widget<IconButton>(export).tooltip, vi.exportTitle);
+    expect(
+      find.descendant(of: export, matching: find.text(vi.exportTitle)),
+      findsOne,
+    );
     await tester.tap(export);
     await tester.pumpAndSettle();
 
@@ -935,10 +992,14 @@ void main() {
     );
   });
 
-  testWidgets('a viewer has "Xuất" too', (tester) async {
+  testWidgets('a viewer has "Xuất" and the adjustments item too', (
+    tester,
+  ) async {
     await _pump(tester, role: HouseholdRole.viewer);
+    await openReportsMenu(tester);
 
     expect(find.byKey(const ValueKey('reports-export')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reports-adjustments')), findsOneWidget);
   });
 
   testWidgets('no household: no "Xuất"', (tester) async {
@@ -948,7 +1009,7 @@ void main() {
       households: FakeHouseholdRepository.none(),
     );
 
-    expect(find.byKey(const ValueKey('reports-export')), findsNothing);
+    expect(find.byKey(const ValueKey('reports-more')), findsNothing);
   });
 
   testWidgets('the ledger on its first load: the skeleton', (tester) async {
@@ -963,4 +1024,17 @@ void main() {
     expect(find.byKey(const ValueKey('book-skeleton')), findsOneWidget);
     expect(_summary, findsNothing);
   });
+
+  for (final (name, brightness) in [
+    ('reports_category_compact', Brightness.light),
+    ('reports_category_compact_dark', Brightness.dark),
+  ]) {
+    testWidgets('S16 compact golden $name (Story 4.16)', (tester) async {
+      await _pump(tester, size: compactSize, brightness: brightness);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${Platform.operatingSystem}/$name.png'),
+      );
+    }, skip: !{'linux', 'windows'}.contains(Platform.operatingSystem));
+  }
 }

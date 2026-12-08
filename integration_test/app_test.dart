@@ -6692,7 +6692,7 @@ Future<void> _reports(
     to: period.last,
     mainCurrency: 'VND',
   );
-  final card = tester.widget<PeriodCard>(summary);
+  final card = tester.widget<SummaryStrip>(summary);
   expect(card.income, totals.income);
   expect(card.expense, totals.expense);
 
@@ -6739,8 +6739,9 @@ Future<void> _reports(
 
   // 5. Tài khoản tiền · Chi: a row per account, its whole amount; they add
   // up to the expense of the card.
-  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
+  // Chi · Thu are the cells of the strip on Danh mục only: choose Chi there.
   await _tap(tester, find.byKey(const ValueKey('reports-kind-expense')));
+  await _tap(tester, find.byKey(const ValueKey('reports-breakdown-account')));
   final byAccount = accountBreakdown(
     snapshot,
     from: period.first,
@@ -6825,8 +6826,13 @@ Future<void> _reports(
 
   // 8. "Loại Giao dịch điều chỉnh khỏi Thu/Chi": the card without balance
   // adjustments, and its note; then counted again.
-  final adjustments = find.byKey(const ValueKey('reports-adjustments'));
-  await _tap(tester, adjustments);
+  // It is a checked item of the ⋮ menu of the top bar (Story 4.16).
+  Future<void> toggleAdjustments() async {
+    await _tap(tester, find.byKey(const ValueKey('reports-more')));
+    await _tap(tester, find.byKey(const ValueKey('reports-adjustments')));
+  }
+
+  await toggleAdjustments();
   final withoutAdjustments = incomeExpenseTotals(
     snapshot,
     from: period.first,
@@ -6834,15 +6840,15 @@ Future<void> _reports(
     mainCurrency: 'VND',
     excludeAdjustments: true,
   );
-  final excluded = tester.widget<PeriodCard>(summary);
+  final excluded = tester.widget<SummaryStrip>(summary);
   expect(excluded.income, withoutAdjustments.income);
   expect(excluded.expense, withoutAdjustments.expense);
   expect(find.text(l10n.reportsAdjustmentsExcluded), findsOneWidget);
   await Scrollable.ensureVisible(tester.element(summary));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '31f-reports-no-adjustments');
-  await _tap(tester, adjustments);
-  expect(tester.widget<PeriodCard>(summary).income, totals.income);
+  await toggleAdjustments();
+  expect(tester.widget<SummaryStrip>(summary).income, totals.income);
   expect(find.text(l10n.reportsAdjustmentsExcluded), findsNothing);
 
   // 9. Danh mục · Thu, adjustments left out, ‹ the period before; Home,
@@ -6850,7 +6856,7 @@ Future<void> _reports(
   // choice.
   await _tap(tester, find.byKey(const ValueKey('reports-breakdown-category')));
   await _tap(tester, find.byKey(const ValueKey('reports-kind-income')));
-  await _tap(tester, adjustments);
+  await toggleAdjustments();
   await Scrollable.ensureVisible(tester.element(rangeText));
   await tester.pumpAndSettle();
   await _tap(tester, find.byKey(const ValueKey('reports-period-previous')));
@@ -6894,8 +6900,8 @@ Future<void> _reports(
     mainCurrency: 'VND',
     excludeAdjustments: true,
   );
-  expect(tester.widget<PeriodCard>(summary).income, keptTotals.income);
-  expect(tester.widget<PeriodCard>(summary).expense, keptTotals.expense);
+  expect(tester.widget<SummaryStrip>(summary).income, keptTotals.income);
+  expect(tester.widget<SummaryStrip>(summary).expense, keptTotals.expense);
   await Scrollable.ensureVisible(tester.element(rangeText));
   await tester.pumpAndSettle();
   await takeScreenshot(binding, tester, '31g-reports-kept');
@@ -7292,6 +7298,7 @@ Future<void> _export(
   // 3. Báo cáo › Xuất, Excel: one workbook of four sheets.
   await goTab(AppDestination.reports);
   await _pumpUntilFound(tester, find.byKey(const ValueKey('reports-summary')));
+  await _tap(tester, find.byKey(const ValueKey('reports-more')));
   await _tap(tester, find.byKey(const ValueKey('reports-export')));
   await _pumpUntilFound(tester, sheet);
   await takeScreenshot(binding, tester, '32c-export-reports');

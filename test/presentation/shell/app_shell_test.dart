@@ -16,7 +16,6 @@ import 'package:our_money/presentation/categories/categories_screen.dart';
 import 'package:our_money/presentation/common/empty_state.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/home/home_body.dart';
-import 'package:our_money/presentation/home/period_card.dart';
 import 'package:our_money/presentation/household/household_hub.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/household/household_settings_screen.dart';
@@ -858,9 +857,9 @@ void main() {
               }
               if (destination == AppDestination.reports) {
                 // The reports since Story 4.6: no ledger here, so the
-                // card at 0 and "Không có Giao dịch trong khoảng này".
+                // strip at 0 and "Không có Giao dịch trong khoảng này".
                 expect(find.byType(ReportsBody), findsOneWidget);
-                expect(find.byType(PeriodCard), findsOneWidget);
+                expect(find.byType(SummaryStrip), findsOneWidget);
                 expect(find.text(l10n.reportsEmptyTitle), findsOneWidget);
                 continue;
               }

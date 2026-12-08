@@ -4352,6 +4352,36 @@
   "@reportsBreakdownCreator": {
     "description": "Breakdown tab of Reports: by the member who created the transaction (not available yet)."
   },
+  "reportsOptions": "Tuỳ chọn báo cáo",
+  "@reportsOptions": {
+    "description": "Tooltip and screen reader name of the more (⋮) menu of Reports."
+  },
+  "reportsOptionOn": "đã bật",
+  "@reportsOptionOn": {
+    "description": "What a screen reader adds to a checked menu item of Reports."
+  },
+  "reportsOptionOff": "đã tắt",
+  "@reportsOptionOff": {
+    "description": "What a screen reader adds to an unchecked menu item of Reports."
+  },
+  "summaryStripKindSelected": "{kind}, đã chọn",
+  "@summaryStripKindSelected": {
+    "description": "Screen reader name of the selected Chi or Thu cell of the totals strip of Reports.",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "Chi"
+      }
+    }
+  },
+  "budgetEditShort": "Sửa",
+  "@budgetEditShort": {
+    "description": "Text button at the end of the period row of the budget tab; screen readers say the longer budgetEdit."
+  },
+  "budgetEmptyAction": "Đặt Ngân sách",
+  "@budgetEmptyAction": {
+    "description": "Owner button of the empty budget state that starts setting a category limit."
+  },
   "reportsKindLabel": "Chi hay Thu",
   "@reportsKindLabel": {
     "description": "What a screen reader says for the Chi · Thu switch of the category breakdown of Reports."

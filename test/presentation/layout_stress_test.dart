@@ -68,6 +68,7 @@ import '../support/ledger_fixtures.dart';
 import '../support/ledger_seed.dart';
 import '../support/long_text_localizations.dart';
 import '../support/record_harness.dart' show typeOnKeypad;
+import '../support/reports_menu.dart';
 import '../support/shell_harness.dart' show pumpShell;
 import '../support/sync_issues_fixtures.dart';
 
@@ -1079,6 +1080,53 @@ void main() {
           );
         });
 
+        testWidgets('S18 "Ngân sách" (Story 4.16): "Sửa" at the end of the '
+            'period row, the total, the note and the rows', (tester) async {
+          final server = MemoryLedgerServer();
+          for (final account in bookAccounts) {
+            seedAccount(server, account);
+          }
+          for (final category in bookCategories) {
+            seedCategory(server, category);
+          }
+          seedTransaction(
+            server,
+            expense(
+              'big',
+              amount: vnd(123456789000),
+              categoryId: bookMarketId,
+              account: owned(bookWalletId),
+              occurredOn: bookToday,
+              occurredAt: localAt(bookToday, 7),
+            ),
+          );
+          seedBudget(server, budget(bookFoodId, '2026-11'));
+          await pumpAt(
+            tester,
+            location: '/reports',
+            ledger: MemoryLedgerBackend(server),
+          );
+          await tester.tap(find.byKey(const ValueKey('reports-tab-budget')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const ValueKey('budget-edit')), findsOneWidget);
+          expect(find.byKey(const ValueKey('scope-note')), findsOneWidget);
+          final body = find.byKey(const ValueKey('reports-body'));
+          for (var i = 0; i < 10; i++) {
+            await tester.drag(body, const Offset(0, -300));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+          await tester.drag(body, const Offset(0, 5000));
+          await tester.pumpAndSettle();
+          await toggleReportsAdjustments(tester);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey('period-card-note')),
+            findsOneWidget,
+          );
+        });
+
         testWidgets('S16 "Báo cáo" by account and by fund, adjustments left '
             'out (Story 4.7)', (tester) async {
           const fundId = 'acc-fund';
@@ -1156,7 +1204,7 @@ void main() {
             expect(tester.takeException(), isNull);
           }
 
-          await tap(find.byKey(const ValueKey('reports-adjustments')));
+          await toggleReportsAdjustments(tester);
           expect(
             find.byKey(const ValueKey('period-card-note')),
             findsOneWidget,

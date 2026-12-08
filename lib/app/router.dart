@@ -646,7 +646,7 @@ List<RouteBase> appRoutes() => [
                     BookMoreMenu(),
                     BookHeaderActions(),
                   ],
-                  AppDestination.reports => const [ReportsExportButton()],
+                  AppDestination.reports => const [ReportsMoreMenu()],
                   _ => null,
                 },
               ),

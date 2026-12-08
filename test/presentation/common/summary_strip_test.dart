@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/domain/categories/category.dart';
 import 'package:our_money/domain/settings/user_settings.dart';
 import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/theme/app_colors.dart';
@@ -162,6 +163,87 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  group('selectable Chi and Thu cells (Story 4.16)', () {
+    Widget selectable(CategoryKind kind, ValueChanged<CategoryKind> onSelect) =>
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SummaryStrip(
+              income: 12500000,
+              expense: 8240000,
+              currency: 'VND',
+              language: AppLanguage.vi,
+              inPeriod: true,
+              selectedKind: kind,
+              onSelectKind: onSelect,
+              kindKeyPrefix: 'reports-kind',
+            ),
+          ),
+        );
+
+    final income = find.byKey(const ValueKey('reports-kind-income'));
+    final expense = find.byKey(const ValueKey('reports-kind-expense'));
+
+    testWidgets('the chosen cell has a 3px primary bar and is read "đã '
+        'chọn"; a tap chooses the other; Còn lại is not a button', (
+      tester,
+    ) async {
+      setUpTestView(tester);
+      final semantics = tester.ensureSemantics();
+      final chosen = <CategoryKind>[];
+      await tester.pumpWidget(
+        themedApp(home: selectable(CategoryKind.expense, chosen.add)),
+      );
+
+      Color? bar(String key) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find.byKey(ValueKey('$key-indicator')),
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color;
+      final colors = AppColors.defaultLight;
+      expect(bar('reports-kind-expense'), colors.primary);
+      expect(bar('reports-kind-income'), Colors.transparent);
+      expect(
+        tester
+            .getSize(
+              find.byKey(const ValueKey('reports-kind-expense-indicator')),
+            )
+            .height,
+        SummaryStripTokens.selectableIndicatorHeight,
+      );
+      expect(tester.getSize(expense).height, greaterThanOrEqualTo(48));
+      expect(tester.getSemantics(expense).label, 'Chi, đã chọn 8.240.000 đồng');
+      expect(tester.getSemantics(income).label, 'Thu 12.500.000 đồng');
+      expect(find.bySemanticsLabel('Còn lại 4.260.000 đồng'), findsOneWidget);
+
+      await tester.tap(income);
+      await tester.tap(expense);
+      expect(chosen, [CategoryKind.income, CategoryKind.expense]);
+      semantics.dispose();
+    });
+
+    testWidgets('stacked at 130%, both cells can still be chosen', (
+      tester,
+    ) async {
+      setUpTestView(tester, size: const Size(360, 800), textScale: 1.3);
+      final chosen = <CategoryKind>[];
+      await tester.pumpWidget(
+        themedApp(home: selectable(CategoryKind.expense, chosen.add)),
+      );
+
+      await tester.tap(income);
+      expect(chosen, [CategoryKind.income]);
+      expect(
+        tester.getTopLeft(income).dy,
+        lessThan(tester.getTopLeft(expense).dy),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('English reads the same way', (tester) async {

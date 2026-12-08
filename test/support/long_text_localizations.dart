@@ -206,6 +206,10 @@ class LongTextLocalizations implements AppLocalizations {
   );
 
   @override
+  String summaryStripKindSelected(String kind) =>
+      lengthened(_base.summaryStripKindSelected(kind));
+
+  @override
   String homePeriodRange(String start, String end) =>
       lengthened(_base.homePeriodRange(start, end));
 
@@ -714,6 +718,10 @@ class LongTextLocalizations implements AppLocalizations {
   @override
   String budgetSummaryOverMany(int count, String names, String amount) =>
       lengthened(_base.budgetSummaryOverMany(count, names, amount));
+
+  @override
+  String budgetSpentOfLimit(String spent, String limit) =>
+      lengthened(_base.budgetSpentOfLimit(spent, limit));
 
   @override
   String budgetLeft(String amount) => lengthened(_base.budgetLeft(amount));

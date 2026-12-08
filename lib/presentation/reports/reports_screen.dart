@@ -15,10 +15,8 @@ import 'package:our_money/presentation/book/book_providers.dart'
     show bookSnapshotProvider, fundOwnerNamesProvider, memberNamesProvider;
 import 'package:our_money/presentation/book/book_skeleton.dart';
 import 'package:our_money/presentation/budgets/budget_tab.dart';
-import 'package:our_money/presentation/categories/category_form_screen.dart'
-    show categoryKindLabel;
 import 'package:our_money/presentation/common/empty_state.dart';
-import 'package:our_money/presentation/home/period_card.dart';
+import 'package:our_money/presentation/common/summary_strip.dart';
 import 'package:our_money/presentation/household/household_identity.dart';
 import 'package:our_money/presentation/import_export/export_sheet.dart';
 import 'package:our_money/presentation/reports/category_breakdown_list.dart';
@@ -40,33 +38,62 @@ import 'package:our_money/presentation/theme/focus_ring.dart';
 Widget reportsBody(BuildContext context, EdgeInsets padding) =>
     ReportsBody(padding: padding);
 
-/// The "Xuất" button of the reports (`reports-export`): opens the export
-/// sheet (S19, Story 5.1) with the reports' range as "Kỳ đang xem".
-/// Nothing while no household is shown. Every role has it, viewers too.
-class ReportsExportButton extends ConsumerWidget {
-  /// Creates the button.
+/// The ⋮ menu of the reports' top bar (`reports-more`, "Tuỳ chọn báo cáo"),
+/// for all three tabs: "Xuất" (`reports-export`) opens the export sheet (S19,
+/// Story 5.1) with the reports' range as "Kỳ đang xem", and the checked item
+/// "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (`reports-adjustments`, off by
+/// default, kept for the session) leaves balance adjustments out of the
+/// strip, the breakdowns, the trend and the budgets' spend (Story 4.7).
+/// Nothing while no household is shown. Every role has both items, viewers
+/// too.
+class ReportsMoreMenu extends ConsumerWidget {
+  /// Creates the menu.
   const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final range = ref.watch(reportsViewProvider.select((view) => view?.range));
-    if (range == null) return const SizedBox.shrink();
-    return IconButton(
-      key: const ValueKey('reports-export'),
-      tooltip: AppLocalizations.of(context).exportTitle,
-      icon: const Icon(Symbols.file_download_rounded),
-      onPressed: () => unawaited(showExportSheet(context, viewedRange: range)),
+    final view = ref.watch(reportsViewProvider);
+    if (view == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final excluded = view.excludeAdjustments;
+    return PopupMenuButton<_ReportsMenuAction>(
+      key: const ValueKey('reports-more'),
+      tooltip: l10n.reportsOptions,
+      icon: const Icon(Symbols.more_vert_rounded),
+      onSelected: (action) => switch (action) {
+        _ReportsMenuAction.export => unawaited(
+          showExportSheet(context, viewedRange: view.range),
+        ),
+        _ReportsMenuAction.adjustments =>
+          ref
+              .read(reportsSelectionProvider.notifier)
+              .setExcludeAdjustments(!excluded),
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const ValueKey('reports-export'),
+          value: _ReportsMenuAction.export,
+          child: Text(l10n.exportTitle),
+        ),
+        CheckedPopupMenuItem(
+          key: const ValueKey('reports-adjustments'),
+          value: _ReportsMenuAction.adjustments,
+          checked: excluded,
+          child: Semantics(
+            value: excluded ? l10n.reportsOptionOn : l10n.reportsOptionOff,
+            child: Text(l10n.reportsExcludeAdjustments),
+          ),
+        ),
+      ],
     );
   }
 }
 
+enum _ReportsMenuAction { export, adjustments }
+
 /// Height of the indicator under the selected top tab (DESIGN
 /// `primary-tabs`).
 const double primaryTabIndicatorHeight = 3;
-
-/// Minimum height of the row of the switch "Loại Giao dịch điều chỉnh khỏi
-/// Thu/Chi".
-const double reportsSwitchMinHeight = 64;
 
 /// The name of the breakdown [tab].
 String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
@@ -84,16 +111,15 @@ String reportsTabLabel(AppLocalizations l10n, ReportsTab tab) => switch (tab) {
 /// - the `primary-tabs` Báo cáo · Xu hướng · Ngân sách, "Báo cáo" selected;
 ///   the other two switch the content (Epic 10);
 /// - its own [ReportRangeSelector] (apart from the book's range);
-/// - "Tóm tắt" and the [PeriodCard] of the range: Thu, Chi, Còn lại ("Còn
-///   lại trong Kỳ" for a period) and its two scope lines, and a third one,
-///   "Đã loại Giao dịch điều chỉnh", while balance adjustments are left
-///   out;
-/// - the switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (`reports-
-///   adjustments`, off by default, kept for the session): on, the card and
-///   every breakdown leave balance adjustments out (Story 4.7);
-/// - the `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo and,
-///   but on Quỹ, Chi · Thu (one choice for the three tabs);
-/// - Danh mục, Tài khoản tiền, Người tạo: "Biểu đồ" and the
+/// - the [SummaryStrip] of the range, Thu · Chi · Còn lại ("Còn lại trong Kỳ"
+///   is read for a period) with its `scope-note`, which adds "Đã loại Giao
+///   dịch điều chỉnh" while balance adjustments are left out (the ⋮ menu,
+///   [ReportsMoreMenu], Story 4.7); on Danh mục the Chi and Thu cells choose
+///   the kind of the breakdown (Chi by default), on the other tabs they are
+///   only figures; "Tóm tắt" is only its screen reader heading (Story 4.16);
+/// - the `segmented-tabs` Danh mục · Tài khoản tiền · Quỹ · Người tạo;
+/// - Danh mục, Tài khoản tiền, Người tạo: the screen reader heading "Biểu
+///   đồ" and the
 ///   [CategoryChart] (none without a row above 0), then "Chi tiết theo"
 ///   the tab and the rows: the [CategoryBreakdownList] (two levels) or the
 ///   [ShareList]; tapping a part of the chart shows its row there. While
@@ -170,28 +196,14 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
       return scroll([
         _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
         const SizedBox(height: AppSpacing.spaceLg),
-        TrendTab(
-          adjustments: _AdjustmentsSwitch(
-            value: view.excludeAdjustments,
-            onChanged: ref
-                .read(reportsSelectionProvider.notifier)
-                .setExcludeAdjustments,
-          ),
-        ),
+        const TrendTab(),
       ]);
     }
     if (primary == ReportsPrimaryTab.budget) {
       return scroll([
         _PrimaryTabs(selected: primary, onSelect: _selectPrimary),
         const SizedBox(height: AppSpacing.spaceLg),
-        BudgetTab(
-          adjustments: _AdjustmentsSwitch(
-            value: view.excludeAdjustments,
-            onChanged: ref
-                .read(reportsSelectionProvider.notifier)
-                .setExcludeAdjustments,
-          ),
-        ),
+        const BudgetTab(),
       ]);
     }
     final language = ref.watch(appLanguageProvider);
@@ -211,9 +223,15 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
     /// The chart of [breakdown] under "Biểu đồ", when a row is above 0.
     List<Widget> chart(String Function(String id) nameOf, GlobalKey list) => [
       if (breakdown.largest != null) ...[
-        const SizedBox(height: AppSpacing.spaceLg),
-        _Heading(l10n.reportsChartHeading),
         const SizedBox(height: AppSpacing.spaceSm),
+        // "Biểu đồ" is only for screen readers: the chart has its own title,
+        // and the figures come first (Story 4.16).
+        Semantics(
+          container: true,
+          header: true,
+          label: l10n.reportsChartHeading,
+          child: const SizedBox.shrink(),
+        ),
         CategoryChart(
           breakdown: breakdown,
           tabLabel: tabLabel,
@@ -334,25 +352,25 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
         onKind: (kind) => selection.selectKind(kind, shown: view),
         onCustom: selection.selectCustom,
       ),
-      const SizedBox(height: AppSpacing.spaceLg),
-      _Heading(l10n.reportsSummaryHeading),
       const SizedBox(height: AppSpacing.spaceSm),
-      PeriodCard(
+      // "Tóm tắt" is only for screen readers: the strip is the summary.
+      Semantics(
+        container: true,
+        header: true,
+        label: l10n.reportsSummaryHeading,
+        child: const SizedBox.shrink(),
+      ),
+      SummaryStrip(
         key: const ValueKey('reports-summary'),
-        period: view.period,
-        currency: view.currency,
-        language: language,
         income: view.income,
         expense: view.expense,
-        home: false,
-        showDayOfPeriod: view.showsDayOfPeriod,
-        remainingInPeriod: view.kind == ReportRangeKind.period,
+        currency: view.currency,
+        language: language,
+        inPeriod: view.kind == ReportRangeKind.period,
         adjustmentsExcluded: view.excludeAdjustments,
-      ),
-      const SizedBox(height: AppSpacing.spaceSm),
-      _AdjustmentsSwitch(
-        value: view.excludeAdjustments,
-        onChanged: selection.setExcludeAdjustments,
+        selectedKind: tab == ReportsTab.category ? view.categoryKind : null,
+        onSelectKind: selection.selectCategoryKind,
+        kindKeyPrefix: 'reports-kind',
       ),
       if (!view.hasData)
         EmptyState(
@@ -362,7 +380,7 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           body: l10n.reportsEmptyBody,
         )
       else ...[
-        const SizedBox(height: AppSpacing.spaceLg),
+        const SizedBox(height: AppSpacing.spaceSm),
         _Segments<ReportsTab>(
           key: const ValueKey('reports-breakdown'),
           label: l10n.reportsBreakdownLabel,
@@ -372,75 +390,10 @@ class _ReportsBodyState extends ConsumerState<ReportsBody> {
           labelOf: (tab) => reportsTabLabel(l10n, tab),
           onSelected: selection.selectTab,
         ),
-        if (tab != ReportsTab.fund) ...[
-          const SizedBox(height: AppSpacing.spaceSm),
-          _Segments<CategoryKind>(
-            key: const ValueKey('reports-kind'),
-            label: l10n.reportsKindLabel,
-            keyPrefix: 'reports-kind',
-            values: const [CategoryKind.expense, CategoryKind.income],
-            selected: view.categoryKind,
-            labelOf: (kind) => categoryKindLabel(l10n, kind),
-            onSelected: selection.selectCategoryKind,
-          ),
-        ],
         ...details,
       ],
     ]);
   }
-}
-
-/// The switch "Loại Giao dịch điều chỉnh khỏi Thu/Chi" (`reports-
-/// adjustments`): a row on `surface-container-lowest` with `rounded.md`
-/// corners, at least [reportsSwitchMinHeight] tall, its label wrapping at
-/// large text; screen readers hear it on or off. No confirmation.
-class _AdjustmentsSwitch extends StatelessWidget {
-  const new({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.md));
-    return Material(
-      color: colors.surfaceContainerLowest,
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: SwitchListTile(
-        key: const ValueKey('reports-adjustments'),
-        value: value,
-        onChanged: onChanged,
-        minTileHeight: reportsSwitchMinHeight,
-        shape: const RoundedRectangleBorder(borderRadius: radius),
-        title: Text(
-          l10n.reportsExcludeAdjustments,
-          style: AppTypography.bodyMd.copyWith(color: colors.onSurface),
-        ),
-      ),
-    );
-  }
-}
-
-/// A heading of the reports, read as a header.
-class _Heading extends StatelessWidget {
-  const new(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    header: true,
-    child: Text(
-      text,
-      style: AppTypography.headlineSm.copyWith(
-        color: context.appColors.onSurface,
-      ),
-    ),
-  );
 }
 
 /// DESIGN `primary-tabs` of the reports: Báo cáo · Xu hướng · Ngân sách in

@@ -142,6 +142,13 @@ void main() {
             4.5,
           ),
           ('strip Còn lại', colors.onSurface, colors.surfaceContainerLow, 4.5),
+          // Story 4.16: the bar under the chosen Chi or Thu cell.
+          (
+            'selected cell bar of the strip',
+            colors.primary,
+            colors.surfaceContainerLow,
+            3.0,
+          ),
           ('scope note text', colors.onSurfaceVariant, colors.surface, 4.5),
           (
             'scope note text on a card',

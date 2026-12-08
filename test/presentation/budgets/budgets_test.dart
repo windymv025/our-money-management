@@ -22,6 +22,7 @@ import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
 import '../../support/ledger_seed.dart';
 import '../../support/record_harness.dart';
+import '../../support/reports_menu.dart';
 
 /// The platforms whose golden files are kept: Windows (local) and Linux
 /// (CI).
@@ -163,7 +164,17 @@ void main() {
         '01/11/2026 – 30/11/2026',
       );
       expect(find.byKey(_edit), findsOneWidget);
-      expect(find.text(_vi.budgetEdit), findsOneWidget);
+      // The text button "Sửa" at the end of the period row, read "Sửa Ngân
+      // sách" (Story 4.16).
+      expect(find.text(_vi.budgetEditShort), findsOneWidget);
+      expect(tester.getSemantics(find.byKey(_edit)).label, _vi.budgetEdit);
+      expect(
+        tester.getCenter(find.byKey(_edit)).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.byKey(const ValueKey('budget-period'))).dy,
+          epsilon: 24,
+        ),
+      );
 
       // Ăn uống has its own limit; Đi lại copies September's.
       expect(
@@ -350,6 +361,14 @@ void main() {
       await _openTab(tester, server);
       expect(find.byKey(const ValueKey('budget-empty')), findsOneWidget);
       expect(find.text(_vi.budgetNoCategories), findsOneWidget);
+      // The empty state has its own button for the owner (Story 4.16).
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('budget-empty')),
+          matching: find.text(_vi.budgetEmptyAction),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('in English', (tester) async {
@@ -357,7 +376,7 @@ void main() {
       seedBudget(server, budget(foodId, '2026-09'));
       await _openTab(tester, server, locale: const Locale('en'));
       final en = lookupAppLocalizations(const Locale('en'));
-      expect(find.text(en.budgetEdit), findsOneWidget);
+      expect(find.text(en.budgetEditShort), findsOneWidget);
       expect(find.text(en.budgetCopiedLabel), findsOneWidget);
       expect(find.text(en.budgetNotSet), findsOneWidget);
       expect(find.text('Period 11/2026'), findsOneWidget);
@@ -456,15 +475,19 @@ void main() {
 
       double top(Finder finder) => tester.getTopLeft(finder).dy;
       final order = [
-        top(find.byKey(const ValueKey('budget-summary'))),
         top(find.byKey(const ValueKey('budget-total'))),
+        top(find.byKey(const ValueKey('scope-note'))),
+        top(find.byKey(const ValueKey('budget-summary'))),
         top(find.byKey(const ValueKey('budget-bar-$foodId'))),
         top(_row(travelId)),
-        top(find.byKey(const ValueKey('budget-private-note'))),
         top(find.byKey(const ValueKey('budget-view-toggle'))),
       ];
       expect(order, [...order]..sort());
-      expect(find.text(_vi.budgetPrivateNote), findsOneWidget);
+      expect(find.text(_vi.scopeNoteLinePrivateFunds), findsOneWidget);
+      // The first line of the tab, the total, starts high on a phone: under
+      // the top bar and the tabs, no big button or switch before it (Story
+      // 4.16).
+      expect(top(find.byKey(const ValueKey('budget-total'))), lessThan(260));
       expect(find.text(_vi.budgetViewTable), findsOneWidget);
     });
 
@@ -540,19 +563,13 @@ void main() {
         _text(tester, 'budget-bar-$foodId-amounts'),
         _vi.budgetSpentOfLimit(_money(700000), _money(1000000)),
       );
-      expect(
-        find.byKey(const ValueKey('budget-adjustments-note')),
-        findsNothing,
-      );
-      await tapShown(tester, find.byKey(const ValueKey('reports-adjustments')));
+      expect(find.byKey(const ValueKey('period-card-note')), findsNothing);
+      await toggleReportsAdjustments(tester);
       expect(
         _text(tester, 'budget-bar-$foodId-amounts'),
         _vi.budgetSpentOfLimit(_money(300000), _money(1000000)),
       );
-      expect(
-        _text(tester, 'budget-adjustments-note'),
-        _vi.reportsAdjustmentsExcluded,
-      );
+      expect(_text(tester, 'period-card-note'), _vi.reportsAdjustmentsExcluded);
     });
 
     testWidgets('‹ shows the period before: its days, its spend and its '

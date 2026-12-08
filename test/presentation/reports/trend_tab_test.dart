@@ -11,6 +11,7 @@ import 'package:our_money/presentation/reports/trend_providers.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/reports_menu.dart';
 import '../../support/shell_harness.dart';
 
 final Finder _body = find.byType(ReportsBody);
@@ -200,11 +201,8 @@ void main() {
     await _pump(tester);
     await _openTrend(tester);
 
-    await _tap(tester, find.byKey(const ValueKey('reports-adjustments')));
-    expect(
-      find.byKey(const ValueKey('trend-adjustments-note')),
-      findsOneWidget,
-    );
+    await toggleReportsAdjustments(tester);
+    expect(find.byKey(const ValueKey('period-card-note')), findsOneWidget);
     expect(find.text(vi.reportsAdjustmentsExcluded), findsOneWidget);
     expect(
       ProviderScope.containerOf(tester.element(_tab))
@@ -213,7 +211,7 @@ void main() {
       isTrue,
     );
 
-    await _tap(tester, find.byKey(const ValueKey('reports-adjustments')));
+    await toggleReportsAdjustments(tester);
     expect(find.byKey(const ValueKey('trend-adjustments-note')), findsNothing);
   });
 

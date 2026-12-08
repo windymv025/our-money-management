@@ -18,6 +18,7 @@ import 'package:our_money/presentation/reports/reports_screen.dart';
 import '../../support/book_harness.dart';
 import '../../support/fake_household_repository.dart';
 import '../../support/ledger_fixtures.dart';
+import '../../support/reports_menu.dart';
 import '../../support/shell_harness.dart';
 
 // Story 4.7: the tabs Tài khoản tiền, Quỹ and Người tạo of the reports, and
@@ -42,7 +43,6 @@ final Finder _kindSwitch = find.byKey(const ValueKey('reports-kind'));
 final Finder _kindEmpty = find.byKey(const ValueKey('reports-kind-empty'));
 final Finder _empty = find.byKey(const ValueKey('reports-empty'));
 final Finder _income = find.byKey(const ValueKey('reports-kind-income'));
-final Finder _adjustments = find.byKey(const ValueKey('reports-adjustments'));
 final Finder _note = find.byKey(const ValueKey('period-card-note'));
 final Finder _fundEmpty = find.byKey(const ValueKey('reports-fund-empty'));
 
@@ -186,13 +186,14 @@ void main() {
         tester.getSemantics(_tab(ReportsTab.account)),
         isSemantics(label: vi.reportsBreakdownAccount, isSelected: true),
       );
-      expect(_kindSwitch, findsOneWidget);
+      // Only figures on this tab (Story 4.16).
+      expect(_kindSwitch, findsNothing);
       expect(find.text('Chi tiết theo Tài khoản tiền'), findsOneWidget);
       expect(
         tester.getSemantics(find.text('Chi tiết theo Tài khoản tiền')),
         isSemantics(isHeader: true),
       );
-      expect(find.text(vi.reportsChartHeading), findsOneWidget);
+      expect(find.bySemanticsLabel(vi.reportsChartHeading), findsOneWidget);
       expect(_inside(_chart, find.text('Chi theo Tài khoản tiền')), findsOne);
       expect(_inside(_chart, find.text('−395.300$_nbsp₫')), findsOneWidget);
       expect(
@@ -223,7 +224,7 @@ void main() {
         ),
       );
       // The card does not change.
-      final card = tester.widget<PeriodCard>(_summary);
+      final card = tester.widget<SummaryStrip>(_summary);
       expect(card.expense, 395300);
       expect(card.income, 5000000);
 
@@ -249,8 +250,8 @@ void main() {
 
     testWidgets('Thu: Techcombank 5.000.000, 100%', (tester) async {
       await _pump(tester);
-      await _tap(tester, _tab(ReportsTab.account));
       await _tap(tester, _income);
+      await _tap(tester, _tab(ReportsTab.account));
 
       expect(_account(bookWalletId), findsNothing);
       final bank = _account(bookBankId);
@@ -303,7 +304,7 @@ void main() {
         _inside(_account('acc-off'), find.text('Tiết kiệm')),
         findsOneWidget,
       );
-      expect(tester.widget<PeriodCard>(_summary).expense, 394000);
+      expect(tester.widget<SummaryStrip>(_summary).expense, 394000);
     });
 
     testWidgets('tapping a part of the bar scrolls to its row', (tester) async {
@@ -330,7 +331,9 @@ void main() {
 
       expect(tester.widget<Text>(_kindEmpty).data, vi.bookSummaryNoExpense);
       expect(_chart, findsNothing);
+      await _tap(tester, _tab(ReportsTab.category));
       await _tap(tester, _income);
+      await _tap(tester, _tab(ReportsTab.account));
       expect(_account(bookBankId), findsOneWidget);
     });
 
@@ -373,7 +376,9 @@ void main() {
         isSemantics(label: 'Lan, Chi 392.000 đồng, 99%', isButton: false),
       );
 
+      await _tap(tester, _tab(ReportsTab.category));
       await _tap(tester, _income);
+      await _tap(tester, _tab(ReportsTab.creator));
       expect(lan, findsNothing);
       expect(_inside(minh, find.text('+5.000.000$_nbsp₫')), findsOneWidget);
       expect(_inside(minh, find.text('100%')), findsOneWidget);
@@ -426,7 +431,7 @@ void main() {
       );
       expect(_chart, findsNothing);
       expect(_creator('uid-lan'), findsNothing);
-      expect(tester.widget<PeriodCard>(_summary).expense, 395300);
+      expect(tester.widget<SummaryStrip>(_summary).expense, 395300);
     });
   });
 
@@ -481,7 +486,7 @@ void main() {
       expect(deposit.dy, greaterThan(income.dy));
       expect(deposit.dx, income.dx);
       // Deposits and withdrawals leave the card as it is.
-      final card = tester.widget<PeriodCard>(_summary);
+      final card = tester.widget<SummaryStrip>(_summary);
       expect(card.income, 5000000);
       expect(card.expense, 595300);
       semantics.dispose();
@@ -513,7 +518,7 @@ void main() {
           bookLedger([..._defaultDay(), ..._fundMoves], [_house]),
         ),
       );
-      await _tap(tester, _adjustments);
+      await toggleReportsAdjustments(tester);
       await _tap(tester, _tab(ReportsTab.account));
       final wallet = _account(bookWalletId);
       await _show(tester, wallet);
@@ -534,7 +539,11 @@ void main() {
       for (var i = 1; i < ys.length; i++) {
         expect(ys[i], greaterThan(ys[i - 1]));
       }
-      expect(_inside(_body, find.byType(FittedBox)), findsNothing);
+      // Only the figures of the strip scale down.
+      expect(
+        _inside(_body, find.byType(FittedBox)).evaluate().length,
+        _inside(_summary, find.byType(FittedBox)).evaluate().length,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -668,24 +677,18 @@ void main() {
         tester,
         ledger: TestLedger(bookLedger([..._defaultDay(), _adjustment])),
       );
-      final card = tester.widget<PeriodCard>(_summary);
+      final card = tester.widget<SummaryStrip>(_summary);
       expect(card.income, 5050000);
       expect(_note, findsNothing);
-      expect(tester.getSize(_adjustments).height, greaterThanOrEqualTo(64));
+      // The ⋮ menu has it, unchecked (Story 4.16).
+      expect(await reportsAdjustmentsChecked(tester), isFalse);
 
-      await _tap(tester, _adjustments);
+      await toggleReportsAdjustments(tester);
 
-      expect(
-        tester.getSemantics(_adjustments),
-        isSemantics(
-          label: vi.reportsExcludeAdjustments,
-          hasToggledState: true,
-          isToggled: true,
-        ),
-      );
+      expect(await reportsAdjustmentsChecked(tester), isTrue);
       expect(container.read(reportsSelectionProvider).excludeAdjustments, true);
-      expect(tester.widget<PeriodCard>(_summary).income, 5000000);
-      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
+      expect(tester.widget<SummaryStrip>(_summary).income, 5000000);
+      expect(tester.widget<SummaryStrip>(_summary).adjustmentsExcluded, isTrue);
       expect(
         _inside(_summary, find.text(vi.reportsAdjustmentsExcluded)),
         findsOne,
@@ -695,8 +698,8 @@ void main() {
         tester.getTopLeft(_note).dy,
         greaterThan(tester.getTopLeft(find.text(vi.scopeNoteLine)).dy),
       );
-      await _tap(tester, _tab(ReportsTab.account));
       await _tap(tester, _income);
+      await _tap(tester, _tab(ReportsTab.account));
       expect(_account(bookWalletId), findsNothing);
       expect(_account(bookBankId), findsOneWidget);
       await _tap(tester, _tab(ReportsTab.creator));
@@ -720,10 +723,10 @@ void main() {
       );
       router.go('/reports');
       await tester.pumpAndSettle();
-      expect(tester.widget<PeriodCard>(_summary).income, 5000000);
+      expect(tester.widget<SummaryStrip>(_summary).income, 5000000);
 
-      await _tap(tester, _adjustments);
-      expect(tester.widget<PeriodCard>(_summary).income, 5050000);
+      await toggleReportsAdjustments(tester);
+      expect(tester.widget<SummaryStrip>(_summary).income, 5050000);
       expect(_note, findsNothing);
       expect(
         _inside(_creator('test-uid'), find.text('+5.050.000$_nbsp₫')),
@@ -732,16 +735,15 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('on a range with no data: the switch stays, with the '
+    testWidgets('on a range with no data: the menu item stays, with the '
         'empty state', (tester) async {
       await _pump(tester, ledger: TestLedger(bookLedger([bookTransfer])));
 
       expect(_empty, findsOneWidget);
-      expect(_adjustments, findsOneWidget);
-      expect(
-        tester.getTopLeft(_adjustments).dy,
-        lessThan(tester.getTopLeft(_empty).dy),
-      );
+      expect(await reportsAdjustmentsChecked(tester), isFalse);
+      await toggleReportsAdjustments(tester);
+      expect(await reportsAdjustmentsChecked(tester), isTrue);
+      expect(_empty, findsOneWidget);
     });
 
     testWidgets("on: a fund's Chi leaves its adjustment out; off: back in", (
@@ -769,14 +771,14 @@ void main() {
       );
       final expenseCell = _fundCell(_houseId, 'expense');
 
-      await _tap(tester, _adjustments);
+      await toggleReportsAdjustments(tester);
       await _tap(tester, _tab(ReportsTab.fund));
       expect(
         _inside(expenseCell, find.text('−200.000$_nbsp₫')),
         findsOneWidget,
       );
 
-      await _tap(tester, _adjustments);
+      await toggleReportsAdjustments(tester);
       expect(
         _inside(expenseCell, find.text('−230.000$_nbsp₫')),
         findsOneWidget,
@@ -791,7 +793,7 @@ void main() {
           bookLedger([..._defaultDay(), ..._fundMoves], [_house]),
         ),
       );
-      await _tap(tester, _adjustments);
+      await toggleReportsAdjustments(tester);
       await _tap(tester, _tab(ReportsTab.fund));
 
       router.go('/home');
@@ -799,16 +801,16 @@ void main() {
       router.go('/reports');
       await tester.pumpAndSettle();
 
-      expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
+      expect(await reportsAdjustmentsChecked(tester), isTrue);
       expect(_fund(_houseId), findsOneWidget);
-      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
+      expect(tester.widget<SummaryStrip>(_summary).adjustmentsExcluded, isTrue);
 
       // Another range keeps the switch on.
       await _tap(tester, find.byKey(const ValueKey('reports-period-next')));
-      expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
-      expect(tester.widget<PeriodCard>(_summary).adjustmentsExcluded, isTrue);
+      expect(await reportsAdjustmentsChecked(tester), isTrue);
+      expect(tester.widget<SummaryStrip>(_summary).adjustmentsExcluded, isTrue);
       await _tap(tester, find.byKey(const ValueKey('reports-period-previous')));
-      expect(tester.widget<SwitchListTile>(_adjustments).value, isTrue);
+      expect(await reportsAdjustmentsChecked(tester), isTrue);
 
       households.emit([
         testHousehold(id: testInviteHouseholdId, periodStartDay: 5),

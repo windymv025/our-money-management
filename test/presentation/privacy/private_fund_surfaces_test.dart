@@ -462,21 +462,22 @@ void main() {
       expect(card.income, sharedIncome);
       expect(card.expense, sharedExpense);
       expect(find.text(vi.scopeNoteLine), findsOneWidget);
-      for (final tab in ReportsTab.values) {
+      // Chi · Thu are the cells of the strip, on Danh mục only (Story 4.16):
+      // pick the kind there, then visit the other tabs.
+      for (final kind in ['income', 'expense']) {
         await _tap(
           tester,
-          find.byKey(ValueKey('reports-breakdown-${tab.name}')),
+          find.byKey(const ValueKey('reports-breakdown-category')),
         );
-        if (tab == ReportsTab.fund) {
-          // The fund tab has no Chi · Thu switch.
-          expect(find.byKey(const ValueKey('reports-kind')), findsNothing);
-          _expectSealed(tester, 'Báo cáo › ${tab.name}');
-          continue;
-        }
-        for (final kind in ['income', 'expense']) {
-          final segment = find.byKey(ValueKey('reports-kind-$kind'));
-          expect(segment, findsOneWidget, reason: '${tab.name} › $kind');
-          await _tap(tester, segment);
+        final segment = find.byKey(ValueKey('reports-kind-$kind'));
+        expect(segment, findsOneWidget, reason: 'category › $kind');
+        await _tap(tester, segment);
+        _expectSealed(tester, 'Báo cáo › category › $kind');
+        for (final tab in ReportsTab.values.skip(1)) {
+          await _tap(
+            tester,
+            find.byKey(ValueKey('reports-breakdown-${tab.name}')),
+          );
           _expectSealed(tester, 'Báo cáo › ${tab.name} › $kind');
         }
       }
